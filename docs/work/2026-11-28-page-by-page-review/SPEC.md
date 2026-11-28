@@ -2,7 +2,7 @@
 
 | Version | Source | Status |
 |---|---|---|
-| 1.1 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
+| 1.2 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
 
 ## Goal
 
@@ -29,6 +29,9 @@ in groups, one PR per group, with before/after screenshots.
   «not available» (the technical reason stays in the tooltip); «Repository», «reset» translated.
 - Performance table on the phone: the four main columns. Settings search placeholder short enough for a phone.
 - Chat: a leading emoji of a server text (⚠️ 🔄 🤖, Telegram's) is not drawn on the site.
+
+3b: Agenda shows three lists side by side on a laptop (shell panel, its own side list, the grid): the side list folds
+by the room the page has; windows drawn as a band by default; development entries in the agenda in plain words.
 
 ## Group 2 — Settings (waits for Marko's choice)
 

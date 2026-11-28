@@ -44,7 +44,7 @@ export class ChronosAgenda extends HestiaElement {
 
   static styles = [...HestiaElement.styles, calStyles, css`
     :host { display: flex; flex: 1; min-height: 0; height: 100%; }
-    .cal { display: flex; flex: 1; min-height: 0; width: 100%; }
+    .cal { container: agenda / inline-size; display: flex; flex: 1; min-height: 0; width: 100%; }
     .side { width: var(--side-w, 256px); flex-shrink: 0; border-right: 1px solid var(--border); padding: 14px 12px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 16px; background: var(--bg); box-sizing: border-box; }
     .new-wrap { display: flex; align-self: flex-start; }
@@ -103,7 +103,9 @@ export class ChronosAgenda extends HestiaElement {
     .lts, .llv { color: var(--text-3); } .lm { white-space: pre-wrap; word-break: break-word; color: var(--text); }
     .muted { font-size: 13px; color: var(--text-3); } .bad { font-size: 13px; color: var(--danger); }
     .ics-p { font-size: 13.5px; color: var(--text-2); margin: 0 0 10px; line-height: 1.5; } .ics-p.small { font-size: 12.5px; color: var(--text-3); }
-    @media (max-width: 1100px) {
+    /* The side list folds by the room the page really has (shell panel open or not), not by the screen
+       (2026-11-28 page review: three columns of lists on a laptop). */
+    @container agenda (max-width: 1200px) {
       .side { position: fixed; z-index: 700; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow-3); }
       .side.open { transform: none; }
       .side.open + .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 690; }

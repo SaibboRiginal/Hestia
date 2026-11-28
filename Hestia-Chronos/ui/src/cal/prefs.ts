@@ -33,7 +33,7 @@ export interface CalendarPrefs {
 }
 
 export const DEFAULT_PREFS: CalendarPrefs = {
-  windowsMode: 'lane', frequentMode: 'compact', frequentPerDay: 3,
+  windowsMode: 'band', frequentMode: 'compact', frequentPerDay: 3,
   focused: true, frequentDays: 7, rareCount: 3, rareDays: 7, pastDays: 7, scrollHour: 7,
   workStart: 9, workEnd: 18,
 };

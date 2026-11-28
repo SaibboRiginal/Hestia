@@ -98,7 +98,7 @@ class AgendaClient(_SharedAgendaClient):
 
     def show_task(self, task_id: str, title: str, start_at: str, description: str = "",
                   parent: str | None = None) -> None:
-        self.show(self.task_key(task_id), tr("Forge: {0}", title[:80]), start_at, description=description[:500],
+        self.show(self.task_key(task_id), tr("Development: {0}", title[:80]), start_at, description=description[:500],
                   params={"task_id": task_id}, parent=parent or None)
 
     def hide_task(self, task_id: str) -> None:
