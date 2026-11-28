@@ -67,3 +67,19 @@ export function tr(text: string, ...args: unknown[]): string {
   if (!args.length) return out;
   return format(out, args) ?? format(named(plain), args) ?? named(plain);
 }
+
+/** People's name of a module (mirror of `hestia_common.areas.MODULE_LABELS`): a page never shows a module id
+ * («hecate» → «Accounts and devices»). An unknown id is capitalised. Built at each call, so the language is current. */
+export function moduleLabel(id: string): string {
+  const key = String(id || '').toLowerCase().replace(/^hestia[-_]/, '');
+  const labels: Record<string, string> = {
+    hub: tr('System map'), archive: tr('Archive'), argus: tr('System health'), athena: tr('Thoughts'), chronos: tr('Agenda'),
+    hecate: tr('Accounts and devices'), hephaestus: tr('Development'), hermes: tr('Notifications'), iris: tr('Email'),
+    metis: tr('Improvement'), oracle: tr('Assistant'), themis: tr('Settings'), mcp: tr('Commands'), echo: tr('Voice'),
+    atlas: tr('Web search'), scout: tr('House hunting'), hercules: tr('Training'), hygieia: tr('Self care'),
+    wardrobe: tr('Wardrobe'), plutus: tr('Expenses'), kairos: tr('Deadlines'), hera: tr('People'), demeter: tr('Nutrition'),
+    lares: tr('Home'), apollo: tr('Images'), aphrodite: tr('Look'), calliope: tr('Documents'), psyche: tr('Mood'),
+    webui: tr('Site'), telegram: 'Telegram', dummy: tr('alt::Test'),
+  };
+  return labels[key] ?? (key ? key.charAt(0).toUpperCase() + key.slice(1) : '');
+}

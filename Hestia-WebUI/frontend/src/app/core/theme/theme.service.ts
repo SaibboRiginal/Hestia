@@ -13,6 +13,9 @@ interface SavedLook { style: string; knobs: Partial<LookKnobs>; }
  * Applies a theme by writing its tokens as CSS variables on <html>.
  * 'auto' follows the OS light/dark preference. Over the colours: the interface style (looks.ts) and its knobs.
  */
+/** Themes removed (the old Claude palette, 2026-11-28): a saved choice moves to Aurora in the same mode. */
+const RETIRED: Record<string, string> = { 'terracotta-light': 'aurora-light', 'terracotta-dark': 'aurora-dark' };
+
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
   readonly themes = THEMES;
@@ -22,7 +25,7 @@ export class ThemeService {
 
   readonly active = computed<ThemeDef>(() => {
     const sel = this.selected();
-    const id = sel === 'auto' ? (this.systemDark() ? DEFAULT_DARK : DEFAULT_LIGHT) : sel;
+    const id = sel === 'auto' ? (this.systemDark() ? DEFAULT_DARK : DEFAULT_LIGHT) : (RETIRED[sel] ?? sel);
     return THEMES.find(t => t.id === id) ?? THEMES[0];
   });
 

@@ -43,6 +43,8 @@ Execution endpoints above are implemented as policy-gated remediation flows (tas
 
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Forge panel: tests passed check (success), failed x (danger), skipped minus; changed docs edit.
 
+Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the engines card of Development says «pronto» / «non disponibile» (the technical reason stays in the tooltip); repository and budget reset in plain words.
+
 Hephaestus ships its own inside view on the client plugin contract (`hestia_common.plugin_client`, SPEC
 `docs/work/2026-10-18-core-modules-and-external-mcp` §A2/A3): `app/core/webui_plugin.py` declares it, kind `core`
 (WebUI sidebar section *Sistema*), `api_prefix` `/api/hephaestus/` (remediation and Forge share it).

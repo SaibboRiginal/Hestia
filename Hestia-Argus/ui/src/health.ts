@@ -3,7 +3,7 @@
  * what Argus did (alert, repair request, recheck in the agenda, recovery), closed incidents, log viewer with
  * filters, «Recheck» per service. SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A2.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, ago, duration, statusOf, stripStyles, when } from './util';
 
 const WINDOWS = [{ value: 60, label: tr('1 hour') }, { value: 360, label: tr('6 hours') }, { value: 1440, label: tr('24 hours') }];
@@ -110,7 +110,7 @@ export class ArgusHealth extends HestiaElement {
   private renderIncident(i: any, open: boolean) {
     const [tone, label] = statusOf(i.status);
     return html`<div class="card incident">
-      <div class="row wrap"><b>${i.service}</b><hxk-badge tone=${open ? tone : 'success'}>${open ? label : tr('resolved')}</hxk-badge>
+      <div class="row wrap"><b>${moduleLabel(i.service)}</b><hxk-badge tone=${open ? tone : 'success'}>${open ? label : tr('resolved')}</hxk-badge>
         <span class="small muted grow">${open ? tr("for {0}", duration(i.duration_seconds)) : tr("lasted {0} · {1}", duration(i.duration_seconds), when(i.closed_at))}</span>
         ${open ? html`<hxk-button size="sm" icon="refresh" ?loading=${this.busy === i.service} @click=${() => this.recheck(i.service, true)}>${tr("Recheck")}</hxk-button>` : nothing}</div>
       ${open && i.error ? html`<div class="small muted">${i.error}</div>` : nothing}
@@ -130,7 +130,7 @@ export class ArgusHealth extends HestiaElement {
     return html`<div class="card">${names.map(n => {
       const s = h.services[n]; const [tone, lab] = statusOf(s.status);
       return html`<div class="svc">
-        <div class="name"><b class="truncate">${n}</b><span class="small muted tnum">${s.uptime_pct == null ? '–' : `${s.uptime_pct}% ok`} · ${ago(s.checked_at)}</span></div>
+        <div class="name"><b class="truncate">${moduleLabel(n)}</b><span class="small muted tnum">${s.uptime_pct == null ? '–' : `${s.uptime_pct}% ok`} · ${ago(s.checked_at)}</span></div>
         <div class="bar" title=${s.error || ''}><div class="strip">${[...String(s.strip || '')].map(c => html`<span class=${c}></span>`)}</div></div>
         <div class="right"><hxk-badge tone=${tone}>${lab}</hxk-badge>
           <hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.busy === n} @click=${() => this.recheck(n, s.status !== 'up')}>${tr("Recheck")}</hxk-button></div>
@@ -159,7 +159,7 @@ export class ArgusHealth extends HestiaElement {
         : !rows.length ? html`<hxk-state kind="empty" text=${tr("No event with these filters.")}></hxk-state>`
         : html`<div class="card">${rows.slice(0, 300).map(e => html`<div class="log">
             <hxk-badge tone=${LEVEL_TONE[e.level] || 'neutral'}>${e.level}</hxk-badge>
-            <div class="grow"><div class="row wrap"><b>${e.service}</b><span class="t tnum">${new Date(e.timestamp).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span></div>
+            <div class="grow"><div class="row wrap"><b>${moduleLabel(e.service)}</b><span class="t tnum">${new Date(e.timestamp).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span></div>
               <div class="msg">${e.message}</div></div></div>`)}
             ${rows.length > 300 ? html`<div class="small muted">${tr("I show the 300 most recent of")} ${rows.length}.</div>` : nothing}</div>`}
     </section>`;
@@ -176,9 +176,9 @@ export class ArgusHealth extends HestiaElement {
       <hxk-stat .items=${[
         { label: tr('Healthy services'), value: `${ov.healthy}/${ov.total}`, tone: ov.unhealthy ? 'warning' : 'success' },
         { label: tr('Unhealthy'), value: ov.unhealthy, tone: ov.unhealthy ? 'danger' : 'neutral',
-          list: Object.entries(this.hist?.services || {}).filter(([, s]: [string, any]) => s.status !== 'up').map(([n]) => n) },
+          list: Object.entries(this.hist?.services || {}).filter(([, s]: [string, any]) => s.status !== 'up').map(([n]) => moduleLabel(n)) },
         { label: tr('Open incidents'), value: ov.open_incidents, tone: ov.open_incidents ? 'danger' : 'neutral',
-          list: open.map((i: any) => ({ title: String(i.service || ''), subtitle: String(i.error || '') })) },
+          list: open.map((i: any) => ({ title: moduleLabel(String(i.service || '')), subtitle: String(i.error || '') })) },
         { label: tr('Checks'), value: ov.cycles, hint: tr('Check cycles since the last start') },
       ]}></hxk-stat>
       ${open.length ? html`<section><h2>${tr("Open incidents")}</h2>${open.map(i => this.renderIncident(i, true))}</section>` : nothing}

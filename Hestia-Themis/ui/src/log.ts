@@ -4,7 +4,7 @@
  * key (the same as «Undo last» in Settings); proposals still wait for your Approve / Reject.
  * SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A2.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, tr, moduleLabel } from '@hestia/webui-sdk';
 
 const API = '/api/settings';
 const WHO_FILTERS = [
@@ -128,7 +128,7 @@ export class ThemisLog extends HestiaElement {
 
   private renderChange(r: any) {
     return html`<div class="r"><div class="grow col" style="gap:3px">
-        <div class="row wrap"><span class="t">${r.label}</span><span class="small muted">${r.module}</span>
+        <div class="row wrap"><span class="t">${r.label}</span><span class="small muted">${moduleLabel(r.module)}</span>
           ${KIND[r.kind] ? html`<hxk-badge tone=${r.kind === 'approved' ? 'success' : 'neutral'}>${KIND[r.kind]}</hxk-badge>` : nothing}
           ${r.scope !== 'system' ? html`<hxk-badge tone="info">${SCOPE[r.scope] || r.scope}${r.scope_id && r.scope !== 'profile' ? ` ${r.scope_id}` : ''}</hxk-badge>` : nothing}</div>
         <div class="ch"><span class="old">${val(r.old_value)}</span> → <b>${val(r.new_value)}</b></div>

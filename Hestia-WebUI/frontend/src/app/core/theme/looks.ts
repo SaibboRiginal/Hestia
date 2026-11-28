@@ -25,7 +25,7 @@ export interface StyleDef {
 
 export const STYLES: StyleDef[] = [
   {
-    id: 'classic', label: tr('Classic'), help: tr('Warm and calm: serif titles, soft corners, full surfaces.'),
+    id: 'classic', label: tr('Classic'), help: tr('Calm: soft corners and full surfaces.'),
     knobs: { corners: 'normal', borders: 'normal', glass: 'no', motion: 'normal' }, tokens: {},
   },
   {
@@ -33,7 +33,7 @@ export const STYLES: StyleDef[] = [
     knobs: { corners: 'rounded', borders: 'light', glass: 'glass', motion: 'lively' }, tokens: {},
   },
   {
-    id: 'net', label: tr('Net'), help: tr('Precise: all sans serif, almost square corners, marked borders and no shadows.'),
+    id: 'net', label: tr('Net'), help: tr('Precise: almost square corners, marked borders and no shadows.'),
     knobs: { corners: 'squared', borders: 'marked', glass: 'no', motion: 'reduced' },
     tokens: {
       '--font-serif': 'var(--font-sans)', '--font-chat': 'var(--font-sans)',

@@ -464,10 +464,10 @@ export class HephaestusDevelopment extends HestiaElement {
       ${st ? html`<div class="engines">
         ${Object.entries(st.engines ?? {}).map(([name, e]) => html`<div class="eng"><span class="sdot" data-tone=${e.available ? 'success' : 'neutral'}></span>
           <b>${engineLabel(name)}</b>${name === st.engine_default ? html`<hxk-badge tone="accent">${tr("default")}</hxk-badge>` : nothing}
-          <span class="muted small truncate" title=${e.detail}>${e.detail}</span></div>`)}
-        <div class="eng muted small">Repository: ${st.repo_ok ? (st.base_branch || 'ok') : tr('not mounted')} ${tr("· queued:")} ${(st.queue ?? []).length}</div>
+          <span class="muted small truncate" title=${e.detail || ''}>${e.available ? tr('m::ready') : tr('not available')}</span></div>`)}
+        <div class="eng muted small">${tr('Code')}: ${st.repo_ok ? (st.base_branch || 'ok') : tr('not mounted')} ${tr("· queued:")} ${(st.queue ?? []).length}</div>
         ${ph ? html`<div class="eng small"><span class="muted">${tr("Claude budget:")}</span> <hxk-badge tone=${ph.tone}>${ph.label}</hxk-badge>
-          <span class="muted truncate">${b.reason || ''}${b.next_reset ? ` · reset ${when(b.next_reset)}` : ''}</span></div>` : nothing}
+          <span class="muted truncate">${b.reason || ''}${b.next_reset ? ` · ${tr('starts again {0}', when(b.next_reset))}` : ''}</span></div>` : nothing}
       </div>` : nothing}
     </div>`;
   }

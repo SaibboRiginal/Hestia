@@ -3,7 +3,7 @@
  * Events: cal-act (DetailAction), cal-pick-occ (CalEvent picked from a summary chip), close. Ported from the WebUI's
  * event-details component.
  */
-import { LitElement, css, html, nothing, tokens, kitStyles, tr } from '@hestia/webui-sdk';
+import { LitElement, css, html, nothing, tokens, kitStyles, tr, moduleLabel } from '@hestia/webui-sdk';
 import type { HestiaHost } from '@hestia/webui-sdk';
 import { type CalEvent, STATUS_META, TYPE_META, WINDOW_TEXT, fire, ownerLabel } from './models';
 import { fmt } from './date';
@@ -107,7 +107,7 @@ export class ChronosCalDetails extends LitElement {
         ${e.item?.description ? html`<dt>${ic('list', 14)}</dt><dd class="desc">${e.item.description}</dd>` : nothing}
         ${flex ? html`<dt>${ic('clock', 14)}</dt><dd>${tr("Flexible time between")} ${flex.earliest || '…'} e ${flex.latest || '…'}${tr(": it starts before or after your appointments")}${e.occ.run?.flex ? html`<span class="detail">${tr("This time at")}
           ${fmt.time(new Date(e.occ.run.flex.at))}, ${e.occ.run.flex.reason}</span>` : nothing}</dd>` : nothing}
-        ${e.item?.action ? html`<dt>${ic('zap', 14)}</dt><dd><code>${e.item.action.method || 'POST'} ${e.item.action.service}${e.item.action.path}</code></dd>` : nothing}
+        ${e.item?.action ? html`<dt>${ic('zap', 14)}</dt><dd>${moduleLabel(e.item.action.service)}</dd>` : nothing}
         ${e.occ.run ? html`<dt>${ic(e.occ.run.ok ? 'check' : 'alert', 14)}</dt>
           <dd class=${e.occ.run.ok ? '' : 'err'}>${tr("This run:")} ${e.occ.run.ok ? 'ok' : tr('f::failed')}${e.occ.run.duration_ms ? ` · ${e.occ.run.duration_ms} ms` : ''}
             ${(e.failedCount ?? 0) > 1 ? tr(" · failed {0} times in the last days", e.failedCount) : ''}

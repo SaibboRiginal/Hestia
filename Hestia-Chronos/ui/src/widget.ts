@@ -1,5 +1,5 @@
 /** <chronos-failed-widget> — «Failed jobs»: agenda jobs whose last run failed in the last 24 h, with «Retry». */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, tr, moduleLabel } from '@hestia/webui-sdk';
 import { API, retry, when } from './util';
 import { areaIcon, hhmm } from './week';
 
@@ -38,7 +38,7 @@ export class ChronosFailedWidget extends HestiaElement {
       <div class="big" style=${rows.length ? 'color:var(--danger)' : ''} @click=${() => this.host.navigate('runs', { status: 'failed' })}>${rows.length}</div>
       ${!rows.length ? html`<span class="small muted">${tr("All good")}</span>` : small ? nothing
         : rows.slice(0, 3).map(c => html`<div class="j"><div class="grow"><div class="truncate">${c.label}</div>
-            <div class="small muted truncate">${c.owner} · ${when(c.at)}</div></div>
+            <div class="small muted truncate">${moduleLabel(c.owner)} · ${when(c.at)}</div></div>
             <hxk-button size="sm" icon="refresh" ?loading=${this.busy === c.id} @click=${() => this.run(c)}>${tr("Try again")}</hxk-button></div>`)}
     </div>`;
   }

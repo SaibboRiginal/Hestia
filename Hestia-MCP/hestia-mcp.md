@@ -178,3 +178,5 @@ app keep «Hestia».
 ### Page pattern (2026-11-28)
 
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+Page review (2026-11-28): the groups of the Commands page are titled with `moduleLabel`, never the service id.

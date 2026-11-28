@@ -2,7 +2,7 @@
  * <iris-email> — «Email»: one look at the mailbox for all of Hestia (Hecate), Iris hands each module the mails it
  * subscribed to. Shows the watcher (last check, Gmail push), the subscriptions per module and the last deliveries.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, tr, moduleLabel } from '@hestia/webui-sdk';
 
 const API = '/api/email';
 
@@ -109,7 +109,7 @@ export class IrisEmail extends HestiaElement {
     return html`<hxk-card heading=${tr("Who receives what")} subtitle=${tr("Each module asks for its emails with its own rules")}>
       ${!subs.length ? html`<hxk-state kind="empty" text=${tr("No subscribed module")}></hxk-state>` : subs.map(s => html`<div class="r">
         <div class="grow col" style="gap:3px">
-          <div class="row wrap"><span class="t">${s.title || s.key}</span><hxk-badge tone="accent">${s.owner}</hxk-badge>
+          <div class="row wrap"><span class="t">${s.title || s.key}</span><hxk-badge tone="accent">${moduleLabel(s.owner)}</hxk-badge>
             ${s.last_ring === 'failed' ? html`<hxk-badge tone="warning" title=${tr("The module didn't answer: the emails wait for it in the archive")}>${tr("waiting")}</hxk-badge>` : nothing}</div>
           <div class="det">${rule(s)}</div>
           <div class="small muted tnum">${s.delivered_total || 0} ${tr("delivered · last")} ${when(s.last_delivery_at)}</div>
@@ -124,7 +124,7 @@ export class IrisEmail extends HestiaElement {
     return html`<hxk-card heading=${tr("Latest deliveries")}>
       ${!rows.length ? html`<hxk-state kind="empty" text=${tr("No delivery since the last start")}></hxk-state>` : rows.map(d => html`<div class="r">
         <div class="grow col" style="gap:3px">
-          <div class="row wrap"><span class="t">${d.count} → ${d.owner}</span>
+          <div class="row wrap"><span class="t">${d.count} → ${moduleLabel(d.owner)}</span>
             ${d.ring_ok === false ? html`<hxk-badge tone="warning">${tr("module unreachable")}</hxk-badge>` : nothing}
             ${d.source === 'backfill' ? html`<hxk-badge tone="neutral">${tr("reviewed")}</hxk-badge>` : nothing}</div>
           ${d.subjects?.length ? html`<div class="det">${d.subjects.join(' · ')}</div>` : nothing}

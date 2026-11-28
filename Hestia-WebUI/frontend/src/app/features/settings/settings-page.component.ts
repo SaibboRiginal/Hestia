@@ -31,7 +31,7 @@ const KEY_ROWS: Record<string, string> = { 'oracle.chat.tone': 'tone', 'oracle.c
       <h1>{{ "Settings" | tr }}</h1>
       <label class="search">
         <hx-icon name="search" [size]="16" />
-        <input #q class="hx-input" type="search"  [placeholder]="'Search in all the settings (Ctrl+F)' | tr" [value]="store.query()"
+        <input #q class="hx-input" type="search"  [placeholder]="'Search the settings' | tr" [title]="'Search in all the settings (Ctrl+F)' | tr" [value]="store.query()"
                (input)="store.search($any($event.target).value)" (keydown.escape)="store.search('')"  [attr.aria-label]="'Search settings' | tr" />
         @if (store.query()) { <span class="count">{{ totalHits() === 1 ? ('1 result' | tr) : ('{0} results' | tr: totalHits()) }}</span> }
       </label>
