@@ -259,6 +259,13 @@ def test_options_and_find(hy):
     assert catalog.product_key("CeraVe", "Crème") == "cerave_creme"
 
 
+def test_journal_tags_have_people_labels(hy):
+    # 2026-11-28 page review: the diary showed «little_sleep», «illness» (the stored values) as chips.
+    tags = hy.options("tags")
+    assert {t["value"] for t in tags} == set(catalog.JOURNAL_TAGS)
+    assert all(t["label"] != t["value"] and t["label"].startswith("tag::") for t in tags)
+
+
 def test_store_unavailable(hy):
     hy.store.hub.down = True
     with pytest.raises(StoreUnavailable):

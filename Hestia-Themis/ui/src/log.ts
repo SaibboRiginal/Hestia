@@ -32,9 +32,25 @@ function when(iso?: string | null): string {
 
 function val(v: unknown): string {
   if (v === null || v === undefined) return tr('default');
-  if (typeof v === 'boolean') return v ? tr('yes') : 'no';
-  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  if (typeof v === 'boolean') return v ? tr('yes') : tr('no');
+  const s = typeof v === 'string' ? v : typeof v === 'number' ? String(v) : words(v);
   return s.length > 60 ? s.slice(0, 59) + '…' : s || '""';
+}
+
+/** A list or an object said in words: the names it holds («Code · Gemini → Local»), never raw JSON
+ * (2026-11-28 page review: model chains showed `{"code":{"label":…`). */
+function words(v: unknown): string {
+  const labels: string[] = [];
+  const walk = (x: unknown) => {
+    if (labels.length > 6 || x === null || typeof x !== 'object') return;
+    const o = x as Record<string, unknown>;
+    if (typeof o.label === 'string') { labels.push(o.label); return; }
+    for (const y of Array.isArray(x) ? x : Object.values(o)) walk(y);
+  };
+  walk(v);
+  if (labels.length) return labels.join(' → ');
+  const n = Array.isArray(v) ? v.length : Object.keys(v as object).length;
+  return n ? tr('{0} values', n) : tr('empty');
 }
 
 export class ThemisLog extends HestiaElement {

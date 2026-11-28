@@ -63,13 +63,30 @@ const UNIT: Record<string, [string, string]> = {
 export function describeRRule(rule?: string | null): string {
   if (!rule) return tr('Doesn\'t repeat');
   const m = parseRRule(rule);
-  if (m.freq === 'custom') return tr('Rule: {0}', m.raw);
+  if (m.freq === 'custom') return describeCustom(m.raw);
   const [one, many] = (UNIT[m.freq] ?? ['', '']).map(u => u && tr(u));
   let s = m.interval === 1 ? tr("Every {0}", one) : tr("Every {0} {1}", m.interval, many);
   if (m.freq === 'DAILY' && m.interval === 1) s = tr('Every day');
   if (m.freq === 'WEEKLY' && m.byday.length) s += `: ${m.byday.map(d => WEEKDAY_LABELS[d]).join(', ')}`;
   if (m.count) s += tr(', {0} times', m.count);
   else if (m.until) s += tr(", until {0}", new Date(m.until).toLocaleDateString(locale()));
+  return s;
+}
+
+/** A rule the editor cannot build (BYMONTHDAY, BYHOUR…) still said in words, never as raw RRULE text
+ * (2026-11-28 page review: «Regola: FREQ=MONTHLY;BYMONTHDAY=1» on the standard activities page). */
+function describeCustom(raw: string): string {
+  const parts: Record<string, string> = {};
+  for (const kv of raw.split(';')) { const [k, v] = kv.split('='); if (k && v) parts[k.toUpperCase()] = v; }
+  const freq = (parts['FREQ'] || '').toUpperCase();
+  const interval = Math.max(1, parseInt(parts['INTERVAL'] || '1', 10) || 1);
+  const [one, many] = (UNIT[freq] ?? ['', '']).map(u => u && tr(u));
+  if (!one) return tr('Repeats with its own rule');
+  let s = freq === 'DAILY' && interval === 1 ? tr('Every day') : interval === 1 ? tr('Every {0}', one) : tr('Every {0} {1}', interval, many);
+  const days = (parts['BYDAY'] || '').split(',').filter(d => (WEEKDAYS as readonly string[]).includes(d));
+  if (days.length) s += `: ${days.map(d => WEEKDAY_LABELS[d]).join(', ')}`;
+  if (parts['BYMONTHDAY']) s += tr(', on day {0}', parts['BYMONTHDAY'].split(',').join(', '));
+  // BYHOUR/BYMINUTE: the caller already says the time of the entry («at 23:00»), never twice.
   return s;
 }
 

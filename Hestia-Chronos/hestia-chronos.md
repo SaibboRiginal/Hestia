@@ -367,6 +367,8 @@ Settings › System:
   (Marko's choice, 2026-10-19).
 - Chronos down → «Chronos not reachable».
 
+Page review group 3 (2026-11-28): a rule the editor cannot build (BYMONTHDAY, BYHOUR…) is said in words («Every month, on day 1»), never «Rule: FREQ=…»; on the phone the filters button has the filter icon (not a second menu icon); the focused-view hint is one short sentence (the count in the tooltip).
+
 Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): calendar list, runs, widget and details name modules with `moduleLabel` (`ownerLabel` falls back to it); the details show the module, not the raw `METHOD service/path`; in the list a run that worked shows only «ok» (no raw answer).
 
 Bundle `ui/` → Dockerfile Node stage → `/ui/dist/webui/chronos.js`; manifest keys in the Hub registration

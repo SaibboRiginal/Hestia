@@ -68,6 +68,10 @@ METRICS: dict[str, list[dict]] = {
 }
 
 JOURNAL_TAGS = ["cycle", "stress", "sun", "trip", "sport", "little_sleep", "new product", "nutrition", "illness"]
+# People's words for the tags (translated at the edge; `tag::` keeps «sun» apart from the weekday «Sun»).
+JOURNAL_TAG_LABELS = {"cycle": "tag::Cycle", "stress": "tag::Stress", "sun": "tag::Sun", "trip": "tag::Trip",
+                      "sport": "tag::Sport", "little_sleep": "tag::Little sleep", "new product": "tag::New product",
+                      "nutrition": "tag::Nutrition", "illness": "tag::Illness"}
 
 # Advisory conflicts between active families (SPEC §4): same day, never blocking. Custom ones are options too.
 CONFLICTS: list[dict] = [

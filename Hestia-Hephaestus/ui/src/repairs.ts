@@ -106,11 +106,12 @@ export class HephaestusRepairs extends HestiaElement {
     if (!this.tasks) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     const list = this.tasks.filter(t => !this.filter || t.state === this.filter);
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Repairs")} sub=${tr("Automatic interventions on the services, with runbooks and consent")} ask=${tr("Repairs")}>
+      <hxk-page-head heading=${tr("Repairs")} sub=${tr("When a service breaks, I repair it: you decide on the real thing")} ask=${tr("Repairs")}>
         <hxk-button variant="ghost" icon="refresh" title=${tr("Refresh")} @click=${() => this.load()}></hxk-button></hxk-page-head>
       <hxk-stat .items=${this.stats()}></hxk-stat>
-      ${this.info ? html`<div class="note">${tr("Mode:")} ${this.info.mode === 'policy_gated_execution' ? tr('run with consent rules') : this.info.mode}
-        · ${this.info.runbook_count} ${tr("runbook · in production")} ${this.info.production_execution_allowed ? tr('allowed') : tr('never without you')}</div>` : nothing}
+      ${this.info ? html`<div class="note">${this.info.production_execution_allowed
+        ? tr('I know {0} kinds of repair and I can apply them on my own.', this.info.runbook_count)
+        : tr('I know {0} kinds of repair: I try them as a test, and for real only with your ok.', this.info.runbook_count)}</div>` : nothing}
       <div class="filter"><hxk-field label=${tr("Show")} type="enum" .options=${FILTERS} .value=${this.filter}
         @change=${(e: any) => (this.filter = e.detail || '')}></hxk-field></div>
       ${list.length ? html`<div class="card">${list.map(t => {

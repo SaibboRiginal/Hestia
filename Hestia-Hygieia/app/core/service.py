@@ -137,7 +137,7 @@ class Hygieia:
     def options(self, name: str) -> list[dict]:
         custom = [o for o in self.items("option") if o.get("list") == name and not o.get("archived")]
         base = {"areas": catalog.AREAS, "categories": catalog.CATEGORIES, "actives": catalog.ACTIVES,
-                "conflicts": catalog.CONFLICTS, "tags": [{"value": t, "label": t} for t in catalog.JOURNAL_TAGS]}.get(name, [])
+                "conflicts": catalog.CONFLICTS, "tags": [{"value": t, "label": catalog.JOURNAL_TAG_LABELS.get(t, t)} for t in catalog.JOURNAL_TAGS]}.get(name, [])
         if name == "metrics":
             out = {area: list(ms) for area, ms in catalog.METRICS.items()}
             for o in custom:

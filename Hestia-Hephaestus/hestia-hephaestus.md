@@ -43,6 +43,8 @@ Execution endpoints above are implemented as policy-gated remediation flows (tas
 
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Forge panel: tests passed check (success), failed x (danger), skipped minus; changed docs edit.
 
+Page review group 3 (2026-11-28): Repairs explains itself in plain words (how many kinds of repair, tried first and applied for real only with your ok), no «runbook», «policy_gated_execution».
+
 Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the engines card of Development says «pronto» / «non disponibile» (the technical reason stays in the tooltip); repository and budget reset in plain words.
 
 Hephaestus ships its own inside view on the client plugin contract (`hestia_common.plugin_client`, SPEC
