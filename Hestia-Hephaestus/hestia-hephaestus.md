@@ -529,3 +529,7 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 ### Page pattern (2026-11-28)
 
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+### Development header (2026-11-28)
+
+One header like every page (title, «New development», «Ask»); Task/Repository, Pause, Copy for AI and Refresh in the toolbar below; the settings gear no longer covers a button. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

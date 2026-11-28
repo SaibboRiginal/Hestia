@@ -634,3 +634,7 @@ shared files (Oracle), people, deadlines, documents, workouts, expenses, clothes
 ### Page events (`host.event`, 2026-11-28)
 
 `HestiaHost.event?(kind, data)` joins the SDK types (`PageEventKind`: `mood_logged`, `workout_done`, `deadline_done`, `budget_over`, `item_added`, or any string). A page calls it after an action succeeded; the WebUI maps it with fixed rules to a mascot reaction (unknown kinds are ignored). Dossier `docs/work/2026-11-27-webui-rethink` piece 4.
+
+### Plain errors in the plugin (2026-11-28)
+
+The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
