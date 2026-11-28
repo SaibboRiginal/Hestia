@@ -67,6 +67,8 @@ Hub Monitor Logs / Docker Tails │
 
 Tiles «Unhealthy» and «Open incidents» open their list (dossier `docs/work/2026-11-18-real-test-problems` D).
 
+Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): Health (services, incidents, journal) and Performance name modules with the SDK `moduleLabel` («Account e dispositivi», never «hecate»); on the phone Performance keeps module, memory, processor and response.
+
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Action history icons: detected alert, status arrows-v, alert bell, remediation wrench, recheck pulse, recovered check-circle; a failed action shows x-circle (danger).
 
 Argus ships its "inside view" on the client plugin contract (`hestia_common.plugin_client`, `kind="core"`, order

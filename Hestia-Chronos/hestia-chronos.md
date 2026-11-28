@@ -367,6 +367,8 @@ Settings › System:
   (Marko's choice, 2026-10-19).
 - Chronos down → «Chronos not reachable».
 
+Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): calendar list, runs, widget and details name modules with `moduleLabel` (`ownerLabel` falls back to it); the details show the module, not the raw `METHOD service/path`; in the list a run that worked shows only «ok» (no raw answer).
+
 Bundle `ui/` → Dockerfile Node stage → `/ui/dist/webui/chronos.js`; manifest keys in the Hub registration
 (`register_on_hub(extra_capabilities=…)`).
 

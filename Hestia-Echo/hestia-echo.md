@@ -190,3 +190,8 @@ Echo's Hub capabilities declare `owns_tool_domains: ["voice"]`, so Oracle's doma
 
 ## Module agent (Oracle operating mode «agents», 2026-11-17)
 The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's operating mode `agents` they are this module's agent (job area, rules, label in the clients), which works only with this module's tools. Dossier `docs/work/2026-11-06-modules-as-agents`.
+
+
+## WebUI page (2026-11-28)
+
+Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice page has the page pattern title line («Voce», «Come ti ascolto e come parlo») above its tabs, so on the phone nothing sits under the shell's menu button.
