@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-11-28
 
+- WebUI: after an update the module pages no longer fail with «does not provide an export named 'tr'»: the browser always takes the shared plugin runtime from the server (the saved copy only offline), and the old saved copies are dropped → `Hestia-WebUI/hestia-webui.md` [ext-chat]
 - WebUI rethought, piece 4: a click on the mascot opens the conversation in course (or the last one) right next to it, holding it starts the voice talk, and the mascot reacts to what you do on the site (mood logged, workout with a new record, deadline done, month over budget) with a short sentence and, when it fits, a button to talk about it; without a mascot only those offers appear as a notice → `docs/work/2026-11-27-webui-rethink/` [ext-chat]
 - WebUI rethought, piece 3: one box finds everything (Ctrl+K or `/`): pages, actions, settings, conversations, memories, people, deadlines, workouts, expenses, clothes, documents, email, plus quick maths and dates; Tab asks the assistant a quick question right there, «Continue in chat» opens it → `docs/work/2026-11-27-webui-rethink/` [ext-chat]
 - WebUI rethought, piece 2: every page has the same header (title, one line, one main button, «Ask» to talk about the page), every empty page says what to do with an example to say in chat, no more technical numbers or module names for people (and a check that blocks them) → `docs/work/2026-11-27-webui-rethink/` [ext-chat]

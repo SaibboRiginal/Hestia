@@ -128,6 +128,9 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - PWA: `public/manifest.webmanifest` + `public/sw.js` (registered in production only). Offline the shell, catalog,
   settings and plugin bundles come from cache; plugin calls reject with `offline`; the rail shows an "offline" mark.
   The home-network "no token" answer is remembered for offline starts. Logout clears the data cache.
+  The SDK runtime (`/plugins/_sdk/sdk.js`, one URL for every build) is network first: a cached copy is used only
+  offline, so an updated module bundle never runs against an old SDK (2026-11-28: «does not provide an export named
+  'tr'» after an update; caches renamed v2 to drop the old copies).
 - Dashboards from the chat: Hestia reads `webui_widgets` / `webui_dashboards` and proposes `webui.dashboards`
   (Themis, layer `client:webui`); the confirm card appears in the same chat (ChatHub sends the answer with
   `client: webui`, shows the outcome as a notice) and the WebUI reloads its config (also every 60 s).
