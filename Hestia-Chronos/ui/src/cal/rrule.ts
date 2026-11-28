@@ -74,7 +74,7 @@ export function describeRRule(rule?: string | null): string {
 }
 
 /** A rule the editor cannot build (BYMONTHDAY, BYHOUR…) still said in words, never as raw RRULE text
- * (2026-11-28 page review: «Regola: FREQ=MONTHLY;BYMONTHDAY=1» on the standard activities page). */
+ * (2026-11-28 page review: «Rule: FREQ=MONTHLY;BYMONTHDAY=1» on the standard activities page). */
 function describeCustom(raw: string): string {
   const parts: Record<string, string> = {};
   for (const kv of raw.split(';')) { const [k, v] = kv.split('='); if (k && v) parts[k.toUpperCase()] = v; }
