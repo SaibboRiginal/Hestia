@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-11-28
 
+- Page-by-page review, group 3a: repeat rules in words instead of codes, Repairs and Self care diary in plain words, Deadlines and Wardrobe lists that fit the phone, Agenda filters button no longer looks like a second menu, settings log without raw code → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
 - Page-by-page review, group 1: one typeface and no Terracotta theme (the last Claude-like elements), module tabs that no longer slide under the menu button or the gear on the phone, people's names instead of module ids (Health, Performance, Agenda, Email, Commands, log), Voice page with its title, no raw job answers, Performance readable on the phone → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
 - After your real test: the chat answers again with Claude Code (every message was put in the queue), the Usage tab works and keeps the usage, model settings open the Models page instead of raw text, a «Search everything» box always in sight, the mascot no longer covers buttons, the Development header fits, errors in plain words, one fix proposal per problem instead of three → `docs/work/2026-11-28-real-test-webui-fixes/` [ext-chat]
 - WebUI: after an update the module pages no longer fail with «does not provide an export named 'tr'»: the browser always takes the shared plugin runtime from the server (the saved copy only offline), and the old saved copies are dropped → `Hestia-WebUI/hestia-webui.md` [ext-chat]

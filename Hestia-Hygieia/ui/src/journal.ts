@@ -68,7 +68,7 @@ export class HygieiaJournal extends HestiaElement {
         <div class="card list">${(this.data.items || []).length ? this.data.items.map((j: any) => html`<div class="entry">
           <span class="muted tnum" style="min-width:70px">${dayLabel(j.date, false)}</span>
           <div class="grow">${Object.entries(j.scores || {}).map(([k, v]) => `${label(ms, k)} ${v}`).join(' · ')}
-            ${(j.tags || []).length ? html`<div class="small muted">${j.tags.join(', ')}</div>` : nothing}
+            ${(j.tags || []).length ? html`<div class="small muted">${j.tags.map((t: string) => (this.m?.tags || []).find((o: any) => o.value === t)?.label ?? t).join(', ')}</div>` : nothing}
             ${j.note ? html`<div class="small">${j.note}</div>` : nothing}</div>
           <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.drop(j.id)}></hxk-button></div>`)
           : html`<div class="empty">${tr("No note for this area.")}</div>`}</div>`}

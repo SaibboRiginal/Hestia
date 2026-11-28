@@ -399,7 +399,7 @@ export class ChronosAgenda extends HestiaElement {
       ${this.renderSide()}
       <section class="main">
         <header class="bar">
-          <button class="ib side-btn" aria-label=${tr("Filters")} @click=${() => (this.sideOpen = !this.sideOpen)}>${ic('sidebar', 18)}</button>
+          <button class="ib side-btn" aria-label=${tr("Filters")} title=${tr("Filters")} @click=${() => (this.sideOpen = !this.sideOpen)}>${ic('filter', 18)}</button>
           <hxk-button size="sm" @click=${() => s.today()}>${tr("Today")}</hxk-button>
           <button class="ib" aria-label=${this.stepLabel(-1)} title=${this.stepLabel(-1) + ' (←)'} @click=${() => s.step(-1)}>${ic('chevron-left', 16)}</button>
           <button class="ib" aria-label=${this.stepLabel(1)} title=${this.stepLabel(1) + ' (→)'} @click=${() => s.step(1)}>${ic('chevron-right', 16)}</button>
@@ -414,7 +414,7 @@ export class ChronosAgenda extends HestiaElement {
         </header>
         ${s.error ? html`<div class="err">${ic('alert', 16)} ${s.error}<hxk-button size="sm" variant="ghost" @click=${() => void s.load()}>${tr("Try again")}</hxk-button></div>` : nothing}
         ${s.vp.focused && s.hiddenByPolicy() > 0 ? html`<div class="hint-bar">${ic('filter', 14)}
-          <span>${s.hiddenByPolicy()} ${tr("next module entries hidden from the")} <b>${tr("focused view")}</b> ${tr('(beyond the set horizon).')}</span>
+          <span title=${tr('{0} entries hidden', s.hiddenByPolicy())}>${tr('Entries of the modules far ahead are hidden.')}</span>
           <button class="lnk" @click=${() => s.setVp({ focused: false })}>${tr("Show everything")}</button>
           <button class="lnk" @click=${(e: Event) => (this.viewRect = (e.currentTarget as HTMLElement).getBoundingClientRect())}>${tr("Rules…")}</button></div>` : nothing}
         <div class="view">${this.renderView()}</div>

@@ -22,7 +22,8 @@ const tone = (n: number, lead: number) => n < 0 ? 'danger' : n <= Math.min(lead,
 const styles = css`
   .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .click { cursor: pointer; }
-  .dl { display: flex; gap: 12px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+  .dl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--border); }
+  .dl > .grow { min-width: min(100%, 220px); }   /* phone: the buttons go under the title, never squeeze it */
   .dl:last-child { border-bottom: 0; }
   .form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
   .advice { background: var(--accent-soft); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; }
@@ -78,7 +79,7 @@ export class KairosList extends Base {
     return html`<div class="dl">
       <div class="grow click" @click=${() => this.host.navigate('deadline/' + d.id)}>
         <div>${d.title}${d.amount ? html` <span class="muted">· ${money(d.amount)}</span>` : nothing}</div>
-        <div class="small muted">${d.category_label} · ${dayLabel(d.due)}${d.recurrence !== 'none' ? ` · ${RECURRENCE[d.recurrence]}` : ''}</div></div>
+        <div class="small muted">${d.category_label} · ${dayLabel(d.due)}${d.recurrence && d.recurrence !== 'none' && RECURRENCE[d.recurrence] ? ` · ${RECURRENCE[d.recurrence]}` : ''}</div></div>
       ${d.status === 'open' ? html`<hxk-badge tone=${tone(d.in_days, d.lead_days)}>${when(d.in_days)}</hxk-badge>
         <hxk-button size="sm" variant="ghost" @click=${() => this.act(d, 'snooze')}>${tr("After")}</hxk-button>
         <hxk-button size="sm" icon="check" @click=${() => this.act(d, 'done')}>${tr("Done")}</hxk-button>` : nothing}
@@ -138,7 +139,7 @@ export class KairosDetail extends Base {
     if (d === null) return html`<hxk-state kind="error" text=${tr("Deadline not found.")}></hxk-state>`;
     return html`<div class="page">
       <div class="between"><div><h1>${d.title}</h1><div class="small muted">${d.category_label} · ${dayLabel(d.due)} · ${when(d.in_days)}</div></div>
-        ${d.status === 'open' ? html`<hxk-button variant="primary" icon="check" @click=${async () => { const r = await call(this.host, 'POST', `/${d.id}/done`); if (r.ok) { this.d = r.data; this.host.toast(tr('Done'), 'success'); this.host.event?.('deadline_done'); } }}>${tr("Done")}</hxk-button>` : html`<hxk-badge>${d.status === 'done' ? 'done' : d.status === 'proposed' ? tr('to confirm') : d.status}</hxk-badge>`}</div>
+        ${d.status === 'open' ? html`<hxk-button variant="primary" icon="check" @click=${async () => { const r = await call(this.host, 'POST', `/${d.id}/done`); if (r.ok) { this.d = r.data; this.host.toast(tr('Done'), 'success'); this.host.event?.('deadline_done'); } }}>${tr("Done")}</hxk-button>` : html`<hxk-badge>${d.status === 'done' ? tr('f::Done') : d.status === 'proposed' ? tr('to confirm') : d.status}</hxk-badge>`}</div>
       <div class="card col"><div class="between"><h3>${tr("Tip")}</h3><hxk-button size="sm" variant="ghost" icon="sparkle" ?loading=${this.thinking} @click=${() => this.advise()}>${tr("Ask for advice")}</hxk-button></div>
         ${d.advice ? html`<div class="advice">${d.advice}</div>` : html`<div class="small muted">${tr("No advice for now.")}</div>`}</div>
       <div class="card col">${this.form(this.draft, (k, v) => { this.draft = { ...this.draft, [k]: v }; })}

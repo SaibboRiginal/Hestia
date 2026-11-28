@@ -11,9 +11,9 @@ export class WardrobeVocab extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, tab: { state: true }, rows: { state: true }, dirty: { state: true }, busy: { state: true } };
   declare tab: string; declare rows: any[]; declare dirty: boolean; declare busy: boolean;
   static styles = [...WardrobeElement.styles, wardrobeStyles, css`
-    .r { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--border); }
+    .r { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
     .r.sub { padding-left: 26px; } .r.hidden input.in { opacity: .5; }
-    .r input.lab { flex: 1; min-width: 0; }
+    .r input.lab { flex: 1 1 160px; min-width: 0; }   /* phone: the name keeps its room, the rest wraps (2026-11-28) */
     input[type=color] { width: 32px; height: 28px; border: none; background: none; padding: 0; cursor: pointer; }
   `];
   constructor() { super(); this.tab = 'category'; this.rows = []; this.dirty = false; this.busy = false; }
@@ -60,7 +60,7 @@ export class WardrobeVocab extends WardrobeElement {
           <input class="in lab" placeholder=${tr("Name")} .value=${r.label} @input=${(e: any) => this.edit(i, 'label', e.target.value)}>
           ${isCat && !r.parent ? html`<select class="in" @change=${(e: any) => this.edit(i, 'kind', e.target.value)}>${Object.entries(m?.kinds || {}).map(([k, v]) => html`<option value=${k} ?selected=${r.kind === k}>${v}</option>`)}</select>` : nothing}
           ${isCat ? html`<select class="in" title=${tr("Position in the outfit")} @change=${(e: any) => this.edit(i, 'slot', e.target.value)}>${Object.entries(m?.slots || {}).map(([k, v]) => html`<option value=${k} ?selected=${r.slot === k}>${v}</option>`)}</select>` : nothing}
-          <hxk-button size="sm" variant="ghost" title="Su" @click=${() => this.move(i, -1)}>↑</hxk-button>
+          <hxk-button size="sm" variant="ghost" title=${tr("Move up")} @click=${() => this.move(i, -1)}>↑</hxk-button>
           <hxk-button size="sm" variant="ghost" title=${r.hidden ? tr('Show') : tr('Hide')} @click=${() => this.edit(i, 'hidden', !r.hidden)}>${r.hidden ? tr('Show') : tr('Hide')}</hxk-button>
           ${isCat && !r.parent ? html`<hxk-button size="sm" variant="ghost" icon="plus" title=${tr("Subcategory")} @click=${() => this.add(r.key)}></hxk-button>` : nothing}
           ${!r.key ? html`<hxk-button size="sm" variant="ghost" icon="x" @click=${() => { this.rows = rows.filter((_, j) => j !== i); }}></hxk-button>` : nothing}

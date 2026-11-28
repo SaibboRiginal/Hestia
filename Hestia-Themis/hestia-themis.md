@@ -167,4 +167,6 @@ Themis's own fixed texts read the personal settings with `Themis.personal(key)` 
 
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
+Page review group 3 (2026-11-28): in the log a list or object value is said with the names it holds («Code · Gemini → Local») or «N values», never raw JSON.
+
 Page review (2026-11-28): the settings log names the module with `moduleLabel`.

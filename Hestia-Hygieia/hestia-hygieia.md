@@ -180,6 +180,8 @@ The Hub registration declares `capabilities.when_to_use` (one line in the assist
 
 The pages use the shared header; the in-page nav row of Today and the back link of the journal are gone (sub-pages are shell tabs). Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
+Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review` group 3): diary tags carry people's labels (`catalog.JOURNAL_TAG_LABELS`, `tag::Little sleep`…, translated at the edge); the stored values stay the same; past entries show the labels too.
+
 ### Plain errors in the plugin (2026-11-28)
 
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

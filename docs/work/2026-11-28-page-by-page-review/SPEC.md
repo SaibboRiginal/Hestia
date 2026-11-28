@@ -2,7 +2,7 @@
 
 | Version | Source | Status |
 |---|---|---|
-| 1.0 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
+| 1.1 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
 
 ## Goal
 
@@ -35,6 +35,11 @@ in groups, one PR per group, with before/after screenshots.
 Two menus side by side today (shell panel + the page's own list). Proposal: one menu.
 
 ## Group 3 — module pages one by one
+
+3a (phone pass): Agenda filters button with the filter icon and a one-line hint for far entries; repeat rules always in
+words; Repairs without jargon; Self care diary tags in words; Deadlines rows wrap on the phone (no «undefined»);
+Wardrobe vocabularies wrap; Settings log values without raw JSON. Note: the «cut titles» of the first audit came from
+the scroll of the page before, fixed in group 1 (new page starts at the top).
 
 ## Acceptance criteria
 
