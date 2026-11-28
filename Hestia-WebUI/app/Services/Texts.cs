@@ -33,7 +33,10 @@ public class Texts
     /// <summary><c>T("{0} not reachable", module)</c>: the owner's language, placeholders filled.</summary>
     public string T(string english, params object?[] args)
     {
-        Refresh();
+        var pending = Refresh();
+        // Nothing loaded yet (first text after a restart): wait for the catalog a moment instead of answering in
+        // English (2026-11-28: «I can't answer right now…» reached the owner in English).
+        if (_messages.Count == 0 && pending is not null) pending.Wait(TimeSpan.FromSeconds(3));
         var text = _messages.TryGetValue(english, out var tr) && !string.IsNullOrEmpty(tr) ? tr : english;
         return args.Length == 0 ? text : string.Format(text, args);
     }
@@ -50,10 +53,13 @@ public class Texts
         _loadedAt = DateTime.UtcNow;
     }
 
-    private void Refresh()
+    private Task? _current;
+
+    private Task? Refresh()
     {
-        if (DateTime.UtcNow - _loadedAt < Fresh || Interlocked.Exchange(ref _loading, 1) == 1) return;
-        _ = Task.Run(async () =>
+        if (DateTime.UtcNow - _loadedAt < Fresh) return null;
+        if (Interlocked.Exchange(ref _loading, 1) == 1) return _current;
+        return _current = Task.Run(async () =>
         {
             try
             {

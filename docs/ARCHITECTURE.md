@@ -655,6 +655,8 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    Bundles import `@hestia/webui-sdk` from the client's shared runtime (one URL, `/plugins/_sdk/sdk.js`): a client must
    always load the runtime of its current build (the WebUI service worker serves it network first, cache only offline),
    never a cached older one, or an updated bundle fails on a missing export.
+   `host.api` errors are sentences for people (a server failure never shows its technical text); a plugin decides on
+   the `status`, never on the error text.
    Each module owns one `order` decade for its pages and quick actions (Scout 20s, Hercules 30s, Hygieia 40s,
    Wardrobe 50s, Plutus 60s, Kairos 70s, Demeter 80s, Hera 90s, then — the hundreds 100–190 being core — Calliope 200s,
    Apollo 210s, Aphrodite 220s, Lares 230s, Psyche 240s; a new module takes the next free one). Core/system modules declare `kind="core"` and take the

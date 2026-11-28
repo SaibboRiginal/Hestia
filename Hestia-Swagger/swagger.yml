@@ -4036,7 +4036,7 @@ paths:
             - `{"type":"signal","event":"memory.preference.*|subscription.*|action.*|tool.summary","content":"...","data":{...}}` — side-channel event
             - `{"type":"question","question_id":"...","header":"...","prompt":"...","kind":"...","options":[...],"allow_other":bool}` — interactive prompt; id `ask_…` = the assistant itself asked (tool ask_user): the turn stopped there, the answer continues it (oracle-offline v3 A)
         "503":
-          description: "No model can answer now (`/health` models = none): the client queues the message like an unreachable Oracle (oracle-offline v3 E)"
+          description: "No model can answer now (`/health` models = none): the client queues the message like an unreachable Oracle (oracle-offline v3 E). Never in brain mode External with the agent logged in: the agent answers (2026-11-28)."
 
   /api/chat/document/json:
     post:

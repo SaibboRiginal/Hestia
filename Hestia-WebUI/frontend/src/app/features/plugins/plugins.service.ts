@@ -332,13 +332,16 @@ export class PluginsService {
       // Plugin data carries English source texts too (labels, titles, areas): same translation as every API answer
       // (the HTTP interceptor does not see fetch).
       if (data && typeof data === 'object') data = localize(data);
+      // `error` is a sentence for people (2026-11-28: «unreachable» was shown as is). A module's own detail is shown
+      // only for 4xx (it explains what to change); a server failure never shows its technical text.
       const error = resp.ok ? undefined
-        : resp.status === 403 ? 'forbidden'
-        : resp.status === 502 || resp.status === 503 ? 'unreachable'
-        : (typeof data?.detail === 'string' ? data.detail : `HTTP ${resp.status}`);
+        : resp.status === 403 ? tr('Not allowed')
+        : resp.status === 502 || resp.status === 503 || resp.status === 504 ? tr('Not available right now')
+        : resp.status >= 500 ? tr('Something went wrong, try again')
+        : (typeof data?.detail === 'string' ? data.detail : tr('Not accepted, check and try again'));
       return { status: resp.status, ok: resp.ok, data, error };
     } catch {
-      return { status: 0, ok: false, data: null as T, error: 'offline' };
+      return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
     }
   }
 

@@ -52,7 +52,7 @@ export class HubMap extends HestiaElement {
     this.busy = probe;
     const r = await this.host.api('GET', `${API}/map`, { query: probe ? { probe: 'true' } : undefined });
     this.busy = false;
-    if (!r.ok) { this.error = r.error === 'offline' ? tr('You are offline') : tr('Hub not reachable'); return; }
+    if (!r.ok) { this.error = r.status === 0 ? tr('You are offline') : tr('Hub not reachable'); return; }
     this.error = ''; this.data = r.data;
   }
 

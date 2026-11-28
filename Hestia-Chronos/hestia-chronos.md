@@ -567,3 +567,7 @@ name of a renamed tool (`RENAMED_TOOLS`). Scout plans its one-off `scout.retry_w
 ### Page pattern (2026-11-28)
 
 The agenda pages use the shared page header and empty state; owner labels use people names («You», the assistant's name), never module names. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+### Plain errors in the plugin (2026-11-28)
+
+The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

@@ -374,7 +374,7 @@ export class HerculesToday extends HestiaElement {
 
   private async skipToday() {
     const r = await this.host.api('POST', `${API}/days/skip`, { body: {} });
-    if (!r.ok) { this.host.toast(r.error === 'offline' ? tr('A connection is needed') : (r.error || tr('alt::Failed')), 'warning'); return; }
+    if (!r.ok) { this.host.toast(r.status === 0 ? tr('A connection is needed') : (r.error || tr('alt::Failed')), 'warning'); return; }
     await this.L.sync();
     this.loadNext();
     this.host.toast(tr('Skipped today'), 'info', { label: tr('Cancel'), run: async () => { await this.host.api('DELETE', `${API}/days/skip`); this.loadNext(); } });

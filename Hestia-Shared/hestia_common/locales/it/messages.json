@@ -8227,5 +8227,15 @@
   "One less thing to think about.": "Una cosa in meno a cui pensare.",
   "«{0}» is over budget this month.": "«{0}» ha superato il budget questo mese.",
   "This month is over budget.": "Questo mese hai superato il budget.",
-  "Where can I save this month?": "Dove posso risparmiare questo mese?"
+  "Where can I save this month?": "Dove posso risparmiare questo mese?",
+  "Not allowed": "Non permesso",
+  "Something went wrong, try again": "Qualcosa è andato storto, riprova",
+  "Not accepted, check and try again": "Non accettato, controlla e riprova",
+  "Where the models run: on this computer or on online services.": "Dove girano i modelli: su questo computer o su servizi online.",
+  "Which models answer, in order: when one runs out, the next one takes over until the first is back.": "Quali modelli rispondono, in ordine: quando uno finisce, passa al successivo finché il primo non torna.",
+  "Which models each kind of work uses. Empty = the suggested choice.": "Quali modelli usa ogni tipo di lavoro. Vuoto = la scelta consigliata.",
+  "Internal: {assistant} thinks with the models above. External: Claude Code or Codex do the thinking with {assistant}'s tools; messages and memories stay here.": "Interna: {assistant} ragiona con i modelli qui sopra. Esterna: ragionano Claude Code o Codex con gli strumenti di {assistant}; messaggi e ricordi restano qui.",
+  "It needs its own login, made once in the guided setup.": "Serve il suo accesso, fatto una volta nella configurazione guidata.",
+  "E.g. sonnet or opus for Claude Code. Empty = its default.": "Es. sonnet o opus per Claude Code. Vuoto = quello predefinito.",
+  "Classic: {assistant} uses every tool the request needs. Module agents: {assistant} hands each part (agenda, expenses, training…) a job, and each one works on its own.": "Classico: {assistant} usa tutti gli strumenti che servono alla richiesta. Agenti dei moduli: {assistant} affida un compito a ogni parte (agenda, spese, allenamento…) e ognuna lavora per conto suo."
 }

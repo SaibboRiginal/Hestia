@@ -210,3 +210,7 @@ Provider «Workouts» for the WebUI «Search everything» box: `GET /api/hercule
 ### Mascot reactions (2026-11-28)
 
 When a workout is finished the live page tells the WebUI `host.event("workout_done", {records})` (records = new PRs, first lifts excluded): the mascot cheers, prouder with a record. Dossier `docs/work/2026-11-27-webui-rethink` piece 4.
+
+### Plain errors in the plugin (2026-11-28)
+
+The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

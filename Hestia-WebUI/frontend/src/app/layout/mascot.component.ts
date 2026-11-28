@@ -100,7 +100,7 @@ function readPlace(): Place | null {
          cursor: grab; border-radius: 50%; touch-action: none; user-select: none; transition: top var(--dur-fast) var(--ease); }
     .m.drag { cursor: grabbing; transition: none; }
     .m:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
-    .m:not([style*="top"]) { bottom: 96px; }
+    .m:not([style*="top"]) { bottom: 10px; }   /* in the strip the shell keeps free for it (main.with-mascot) */
     svg, img { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(0,0,0,.25)); pointer-events: none; }
     img { object-fit: contain; }
     .fill { fill: var(--accent); }
@@ -151,14 +151,14 @@ function readPlace(): Place | null {
     [data-reaction=nudge] { animation: hx-shake .5s ease-in-out 2; }
     @keyframes hx-sway { 50% { transform: rotate(-4deg); } }
     @keyframes hx-shake { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
-    .say { position: fixed; z-index: 7; bottom: ${96 + 8}px; max-width: min(280px, calc(100vw - 120px)); display: flex; flex-direction: column; gap: 6px;
+    .say { position: fixed; z-index: 7; bottom: 84px; max-width: min(280px, calc(100vw - 120px)); display: flex; flex-direction: column; gap: 6px;
            padding: 9px 30px 9px 12px; border-radius: 14px 14px 4px 14px; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
            border: 1px solid var(--border); box-shadow: var(--shadow-2); font-size: 13.5px; color: var(--text); }
     .say.left { border-radius: 14px 14px 14px 4px; }
     .say button { align-self: flex-start; font-size: 13px; color: var(--accent); padding: 0; }
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
-    @media (max-width: 860px) { .m { width: 48px; height: 48px; } .m:not([style*="top"]) { bottom: 140px; } .say { bottom: 196px; } }   /* above the bubble and the bottom bar */
+    @media (max-width: 860px) { .m { width: 48px; height: 48px; } .m:not([style*="top"]) { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } .say { bottom: calc(128px + env(safe-area-inset-bottom, 0px)); } }   /* above the bottom bar */
   `],
 })
 export class MascotComponent {

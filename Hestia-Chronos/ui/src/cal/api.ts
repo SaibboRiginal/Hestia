@@ -25,7 +25,7 @@ export class AgendaApi {
   private async call<T = any>(method: HttpMethod, path: string, opts?: { query?: Record<string, any>; body?: unknown }): Promise<T> {
     const r: ApiResult<T> = await this.host.api<T>(method, `${API}${path}`, opts);
     if (!r.ok) {
-      const offline = r.status === 0 || r.error === 'unreachable' || r.error === 'offline';
+      const offline = r.status === 0 || [502, 503, 504].includes(r.status);
       throw new AgendaError(offline ? tr('Not available') : r.error || tr('Operation failed'), offline);
     }
     return r.data;

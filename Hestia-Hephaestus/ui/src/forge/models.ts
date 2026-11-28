@@ -160,7 +160,7 @@ export async function call<T = any>(host: HestiaHost, method: 'GET' | 'POST', pa
                                     opts: { query?: Record<string, any>; body?: unknown } = {}): Promise<T> {
   const r = await host.api<T>(method, path, opts);
   if (!r.ok) {
-    const offline = r.status === 0 || r.error === 'offline' || r.error === 'unreachable';
+    const offline = r.status === 0 || [502, 503, 504].includes(r.status);
     throw new ApiError(offline ? tr('Not available') : (r.error || tr("Error {0}", r.status)), r.status);
   }
   return r.data;

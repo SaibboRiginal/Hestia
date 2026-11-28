@@ -9,7 +9,7 @@ export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: 
                                     opts?: { query?: Record<string, any>; body?: unknown; quiet?: boolean }): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, path.startsWith('/') ? path : `${API}/${path}`, opts);
   if (!r.ok && !opts?.quiet && method !== 'GET') {
-    const msg = r.error === 'offline' || r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error');
+    const msg = r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error');
     host.toast(msg, 'warning');
   }
   return r;

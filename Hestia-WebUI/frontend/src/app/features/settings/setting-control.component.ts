@@ -68,10 +68,12 @@ import { tr, TrPipe } from '../../core/i18n';
       }
       @case ('object') {
         @if (editorLink(it.editor); as link) {
-          <a class="editor" [routerLink]="link.path">{{ link.label }}</a>
+          <!-- One editor only (2026-11-28: raw JSON here was impossible to fill): the page made for it. -->
+          <a class="editor big" [routerLink]="link.path" [queryParams]="link.query">{{ link.label }}</a>
+        } @else {
+          <textarea class="hx-textarea mono" rows="5" [value]="json(it.value)" [disabled]="disabled()"
+                    [attr.aria-label]="it.label" (change)="commitJson($any($event.target).value)"></textarea>
         }
-        <textarea class="hx-textarea mono" rows="5" [value]="json(it.value)" [disabled]="disabled()"
-                  [attr.aria-label]="it.label" (change)="commitJson($any($event.target).value)"></textarea>
       }
       @default {
         <input class="hx-input" [value]="text(it.value)" [disabled]="disabled()" [attr.aria-label]="it.label"
@@ -95,6 +97,8 @@ import { tr, TrPipe } from '../../core/i18n';
     .unit, .hint { font-size: 12px; color: var(--text-3); }
     .editor { font-size: 13px; color: var(--accent); text-decoration: none; }
     .editor:hover { text-decoration: underline; }
+    .editor.big { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 500; }
+    .editor.big:hover { text-decoration: none; background: var(--surface-2); }
     .conn { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
     .conn .val { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
     hx-segmented { align-self: flex-start; flex-wrap: wrap; }
@@ -145,8 +149,8 @@ export class SettingControlComponent {
     return editor?.startsWith('connection:') ? editor.slice('connection:'.length) : null;
   }
 
-  editorLink(editor?: string): { path: string; label: string } | null {
-    return editor?.startsWith('llm_') ? { path: '/p/oracle/brain', label: tr('Change the models') } : null;
+  editorLink(editor?: string): { path: string; query: Record<string, string>; label: string } | null {
+    return editor?.startsWith('llm_') ? { path: '/p/oracle/brain', query: { tab: 'models' }, label: tr('Change the models') } : null;
   }
 
   commitJson(v: string) {

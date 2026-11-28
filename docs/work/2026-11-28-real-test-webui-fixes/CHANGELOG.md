@@ -1,0 +1,1 @@
+- v1.0 — 2026-11-28 — first version: eight fixes from Marko's real test — screenshots and «non funziona un cazzo» — [ext-chat]

@@ -909,3 +909,7 @@ Memory, Brain and Shared files use the shared page header and empty state; peopl
 ### Search everything (2026-11-28)
 
 Three providers for the WebUI «Search everything» box (`hestia_common.search`): `GET /api/ui/search/chats` (conversations whose title or messages hold the words, Archive searches the text; opens the conversation), `/api/ui/search/memory` (what the assistant remembers) and `/api/ui/search/files` (shared files by name, title, summary, tags). Dossier `docs/work/2026-11-27-webui-rethink` piece 3.
+
+### External mode never refuses the chat (2026-11-28)
+
+With brain mode «External» and the agent logged in, `/api/chat` no longer answers 503 «no model available» when the general chain has no usable step (the agent answers the turn); `/health` reads `models: ok`. Settings › Assistant › Models: providers, chains and uses open the Models tab (`?tab=models`), help texts in plain words. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

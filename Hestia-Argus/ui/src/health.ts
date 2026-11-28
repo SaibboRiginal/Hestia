@@ -74,7 +74,7 @@ export class ArgusHealth extends HestiaElement {
       this.host.api('GET', `${API}/history`, { query: { minutes: this.minutes, buckets: 60 } }),
       this.host.api('GET', `${API}/incidents`, { query: { limit: 100 } }),
     ]);
-    if (!ov.ok) { this.error = ov.error === 'offline' ? tr('You are offline') : tr('Not available'); return; }
+    if (!ov.ok) { this.error = ov.status === 0 ? tr('You are offline') : tr('Not available'); return; }
     this.error = ''; this.ov = ov.data;
     if (hist.ok) this.hist = hist.data;
     if (inc.ok) this.inc = inc.data;
@@ -98,7 +98,7 @@ export class ArgusHealth extends HestiaElement {
     this.busy = service;
     const r = await this.host.api('POST', `${API}/recheck/${encodeURIComponent(service)}`, { body: { trigger: 'webui' } });
     this.busy = '';
-    if (!r.ok) { this.host.toast(r.error === 'unreachable' ? tr('Not available') : tr('Recheck failed'), 'danger'); return; }
+    if (!r.ok) { this.host.toast([502, 503, 504].includes(r.status) ? tr('Not available') : tr('Recheck failed'), 'danger'); return; }
     const h = r.data?.health;
     this.host.toast(r.data?.message || `${service}: ${statusOf(h)[1]}`, h === 'up' ? 'success' : 'warning');
     this.load();

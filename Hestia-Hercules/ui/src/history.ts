@@ -27,7 +27,7 @@ export class HerculesHistory extends LocalPage {
   private async preview(file: File) {
     const text = await file.text();
     const r = await this.host.api('POST', `${API}/import/preview`, { body: { text } });
-    if (!r.ok) { this.host.toast(r.error === 'offline' ? tr('A connection is needed') : (r.error || tr('File not recognised')), 'warning'); return; }
+    if (!r.ok) { this.host.toast(r.status === 0 ? tr('A connection is needed') : (r.error || tr('File not recognised')), 'warning'); return; }
     this.importing = { text, preview: r.data, mapping: Object.fromEntries((r.data.mapping || []).map((m: any) => [m.name, m.exercise_id || ''])) };
   }
   private async commit() {
