@@ -933,9 +933,17 @@ class AthenaHintIngestRequest(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
+def _external_agent_answers() -> bool:
+    """External mode (Claude Code, Codex) with the agent logged in: the agent answers the turn, not the chain."""
+    from core.services import external_agent, llm_chains
+    return external_agent.mode_for(llm_chains.GENERAL) == "external" and external_agent.available()[0]
+
+
 def _models_state() -> str:
     try:
         from core.services import llm_chains
+        if _external_agent_answers():
+            return "ok"
         return llm_chains.models_state()["state"]
     except Exception:
         return "ok"
@@ -946,6 +954,9 @@ def _no_usable_model() -> bool:
     still tried (a success clears it), so the chat refuses only what cannot work."""
     try:
         from core.services import llm_chains
+        # 2026-11-28: every message was queued while Claude Code (external mode) worked.
+        if _external_agent_answers():
+            return False
         return llm_chains.models_state()["usable_steps"] == 0
     except Exception:
         return False

@@ -95,3 +95,14 @@ class TestUsageStore:
 
     def test_bad_group(self, client):
         assert client.get(f"{BASE}/summary", params={"group": "nope"}).status_code == 400
+
+
+@pytest.mark.unit
+def test_every_imported_router_is_mounted():
+    """2026-11-28 real test: the Usage tab said «unreachable» and every usage row was dropped: main.py imported
+    ``llm_usage_store`` but never mounted it (the router tests mount it on their own app, so they could not see it)."""
+    import re
+    src = (_ARCHIVE_ROOT / "app" / "main.py").read_text(encoding="utf-8")
+    names = [n.strip() for n in re.search(r"from \.routers import ([^\n]+)", src).group(1).split(",")]
+    missing = [n for n in names if f"include_router({n}." not in src]
+    assert not missing, missing

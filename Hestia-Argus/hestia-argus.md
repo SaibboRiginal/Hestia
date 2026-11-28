@@ -290,3 +290,7 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 ### Page pattern (2026-11-28)
 
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+### One proposal per trouble (2026-11-28)
+
+Recurring errors and backup paths become at most one Development proposal per service and kind (error / backup path) per cooldown, even when the log lines differ. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

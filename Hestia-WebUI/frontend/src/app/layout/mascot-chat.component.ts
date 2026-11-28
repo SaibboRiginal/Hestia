@@ -67,7 +67,7 @@ import { SessionService } from '../services/session.service';
     .dots { display: inline-flex; gap: 3px; } .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .4; animation: hx-dot 1s infinite; }
     .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
     @keyframes hx-dot { 50% { opacity: 1; } }
-    @media (max-width: 860px) { .mc, :host-context([data-mascot-side=left]) .mc { left: 16px; right: 16px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); height: min(70vh, 520px); } }
+    @media (max-width: 860px) { .mc, :host-context([data-mascot-side=left]) .mc { left: 16px; right: 16px; width: auto; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); height: min(62vh, 520px); } }
     @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   `],
 })

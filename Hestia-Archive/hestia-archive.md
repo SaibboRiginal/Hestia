@@ -287,3 +287,7 @@ Tool titles are plain Italian without emoji; each tool says where it goes on Tel
 
 ## Module agent (Oracle operating mode «agents», 2026-11-17)
 The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's operating mode `agents` they are this module's agent (job area, rules, label in the clients), which works only with this module's tools. Dossier `docs/work/2026-11-06-modules-as-agents`.
+
+### Usage store mounted (2026-11-28)
+
+`/api/llm-usage-store` (Oracle's model usage) was imported but never mounted: usage rows were dropped and the Usage tab failed. Mounted; `test_every_imported_router_is_mounted` guards it. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

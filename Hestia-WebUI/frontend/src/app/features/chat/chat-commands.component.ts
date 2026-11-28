@@ -162,7 +162,7 @@ export class ChatCommandsComponent {
       { body: { command: c.command, args } });
     let html: string;
     if (!r.ok || r.data?.ok === false) {
-      html = `<p>${esc(r.data?.error || (r.error === 'offline' ? tr('You are offline: try again when you are back online') : tr('Command failed')))}</p>`;
+      html = `<p>${esc(r.data?.error || (r.status === 0 ? tr('You are offline: try again when you are back online') : tr('Command failed')))}</p>`;
     } else {
       html = await this.readable(c, r.data?.result);
     }

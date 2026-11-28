@@ -46,7 +46,7 @@ Any tech that outputs custom elements is allowed, always with these shared style
 
 ## Host API (`el.host`)
 
-`api` · `image` · `upload` (resized on device, base64) · `navigate` / `link` · `openSetting(key?)` (Impostazioni on one
+`api` (error = a sentence for people; test `status`: 0 offline, 502/503/504 module not available) · `image` · `upload` (resized on device, base64) · `navigate` / `link` · `openSetting(key?)` (Impostazioni on one
 setting, or on the module's own; the shell already draws a gear to the module's settings on every page) · `toast` (with Annulla) · `confirm` ·
 `assistant` ("Crea con Hestia") · `notify` (browser notification) · `config` (per-client prefs) · `store(name)`
 (IndexedDB per module, offline) · `online` · `on('refresh'|'theme'|'visible'|'hidden'|'online'|'offline')` ·

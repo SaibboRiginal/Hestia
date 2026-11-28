@@ -56,3 +56,14 @@ def test_title_falls_back_to_a_plain_sentence(monkeypatch):
     monkeypatch.setattr(oracle_client, "analyze", lambda prompt, voice=False: "")
     text = fp.title_for("oracle", "error", "Traceback ...\nKeyError: 'x'")
     assert "«" in text and "oracle" not in text.lower()
+
+
+def test_one_proposal_per_service_and_kind_per_cooldown(monkeypatch):
+    """2026-11-28 real test: three different backup-path lines of the assistant became three tasks at the same minute.
+    Within the cooldown a service gets one proposal per kind; another kind or another service still gets its own."""
+    monkeypatch.setattr(cfg, "get_int", lambda key, default=0: {cfg.FORGE_THRESHOLD: 1, cfg.FORGE_WINDOW: 3600,
+                                                                cfg.FORGE_COOLDOWN: 3600}[key])
+    assert fp.observe("oracle", "WARNING", "[🔄] event=chain_step_failed step=cloud")
+    assert fp.observe("oracle", "WARNING", "[🔄] event=embedding_fallback provider=local") is None
+    assert fp.observe("oracle", "ERROR", "KeyError: x")
+    assert fp.observe("iris", "WARNING", "[🔄] event=gmail_fallback")

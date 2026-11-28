@@ -40,6 +40,8 @@ export class OracleBrain extends HestiaElement {
 
   connectedCallback() {
     super.connectedCallback();
+    const tab = String(this.ctx?.query?.tab || '');   // «Change the models» in Settings opens the Models tab
+    if (tab === 'use' || tab === 'models') this.tab = tab;
     this.load();
     this.onHost('refresh', () => this.load());
     this.onHost('visible', () => this.load());

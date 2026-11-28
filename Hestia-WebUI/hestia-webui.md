@@ -727,3 +727,11 @@ shows its value with «Edit in Connections» instead of a field. `/p/hecate/devi
 ### Page pattern (2026-11-28)
 
 Every plugin page opens with the SDK `hxk-page-head` (title, one line, one primary action, «Ask» on the page) and shows `hxk-empty` when there is nothing yet (DESIGN-SYSTEM §9). The assistant drawer examples never name modules. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+### Real test fixes (2026-11-28)
+
+- «Search everything» box at the top of the side panel (opens the Ctrl+K box).
+- The mascot sits in a strip the shell keeps free at the bottom (`main.with-mascot`), never over a control.
+- `host.api` errors are sentences for people (403 «Not allowed», 502/503/504 «Not available right now», 5xx «Something went wrong, try again», 4xx the module's detail, no network «You are offline»).
+- Settings: an object setting with its own editor (`llm_*`) shows only the link to it, no JSON.
+- The chat queued notice has no emoji and is translated also right after a restart (`Texts` waits up to 3 s for the catalog). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.

@@ -55,8 +55,9 @@ export class HephaestusDevelopment extends HestiaElement {
   static styles = [...HestiaElement.styles, css`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; height: 100%; }
     button.plain { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; padding: 0; text-align: left; }
-    .phead { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 14px 18px 12px; border-bottom: 1px solid var(--border); }
-    .ptitle { min-width: 0; flex: 1 1 220px; } .ptitle h1 { font-size: 22px; } .ptitle .sub { color: var(--text-3); font-size: 12.5px; }
+    .phead { display: flex; flex-direction: column; gap: 8px; padding: 14px 56px 10px 18px; border-bottom: 1px solid var(--border); min-width: 0; }
+    .tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; } .tools .grow { flex: 1; }
+    .ptitle { min-width: 0; flex: none; } .ptitle h1 { font-size: 22px; } .ptitle .sub { color: var(--text-3); font-size: 12.5px; }
     .seg { display: inline-flex; background: var(--surface-2); border-radius: var(--radius-md); padding: 2px; }
     .seg button { font: inherit; border: 0; background: none; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px;
       padding: 4px 10px; border-radius: calc(var(--radius-md) - 2px); color: var(--text-2); }
@@ -130,7 +131,7 @@ export class HephaestusDevelopment extends HestiaElement {
     .fld .h { font-size: 12px; color: var(--text-3); }
     .fld textarea, .fld input, .fld select { width: 100%; }
     @media (max-width: 860px) {
-      .phead { padding: 10px 12px; }
+      .phead { padding: 10px 48px 10px 12px; }
       .thead { padding: 10px 12px; flex-wrap: wrap; } .acts { flex-basis: 100%; justify-content: flex-start; }
       .chat { padding: 12px 12px 16px; } .composer { padding: 8px 12px 10px; } .ctabs { padding: 8px 12px 0; }
       .two { grid-template-columns: 1fr; } .hint { display: none; } .hide-phone { display: none; }
@@ -312,20 +313,26 @@ export class HephaestusDevelopment extends HestiaElement {
   private header() {
     const s = this.store, st = s.status, c = s.counts;
     const sub = c.review ? tr("{0} to review · {assistant} develops on separate branches", c.review) : tr('{assistant} develops on separate branches: nothing changes until you approve');
+    // One header like every page (2026-11-28: the row overflowed and the settings gear covered «New development»):
+    // title + one primary action + «Ask»; the views and the task tools go in the toolbar below.
     return html`<div class="phead">
-      <hxk-page-head class="ptitle" heading=${tr("Development")} sub=${sub}></hxk-page-head>
-      <div class="seg" role="tablist">
-        <button class=${this.mode === 'tasks' ? 'on' : ''} @click=${() => this.setMode('tasks')}>${icon('terminal', 14)} ${tr("Task")}</button>
-        <button class=${this.mode === 'repo' ? 'on' : ''} @click=${() => this.setMode('repo')}>${icon('branch', 14)} ${tr("Repository")}</button>
+      <hxk-page-head class="ptitle" heading=${tr("Development")} sub=${sub} ask=${tr("Development")}
+        @hxk-ask=${(e: Event) => { e.stopPropagation(); this.askHestia(); }}>
+        <hxk-button variant="primary" icon="plus" @click=${() => this.openNew()}>${tr("New development")}</hxk-button>
+      </hxk-page-head>
+      <div class="tools">
+        <div class="seg" role="tablist">
+          <button class=${this.mode === 'tasks' ? 'on' : ''} @click=${() => this.setMode('tasks')}>${icon('terminal', 14)} ${tr("Task")}</button>
+          <button class=${this.mode === 'repo' ? 'on' : ''} @click=${() => this.setMode('repo')}>${icon('branch', 14)} ${tr("Repository")}</button>
+        </div>
+        <span class="grow"></span>
+        ${st ? html`<hxk-button size="sm" variant=${st.paused ? 'primary' : 'ghost'} icon=${st.paused ? 'play' : 'pause'} ?loading=${s.busy}
+          title=${st.paused ? tr('Resume automatic development') : tr('Pause: no task starts by itself')}
+          @click=${() => this.togglePause(!st.paused)}>${st.paused ? tr('Resume') : tr('Pause')}</hxk-button>` : nothing}
+        ${this.mode === 'tasks' ? html`<hxk-button size="sm" variant=${this.picking ? 'primary' : 'ghost'} icon="copy" title=${tr("Choose some tasks and copy them for another AI (markdown)")}
+          @click=${() => { this.picking = !this.picking; this.picked = new Set(); }}><span class="hide-phone">${tr("Copy for AI")}</span></hxk-button>` : nothing}
+        <hxk-button size="sm" variant="ghost" icon="refresh" title=${tr("Refresh")} @click=${() => this.store.refresh()}></hxk-button>
       </div>
-      ${st ? html`<hxk-button variant=${st.paused ? 'primary' : 'ghost'} icon=${st.paused ? 'play' : 'pause'} ?loading=${s.busy}
-        title=${st.paused ? tr('Resume automatic development') : tr('Pause: no task starts by itself')}
-        @click=${() => this.togglePause(!st.paused)}>${st.paused ? tr('Resume') : tr('Pause')}</hxk-button>` : nothing}
-      <hxk-button variant="ghost" icon="refresh" title=${tr("Refresh")} @click=${() => this.store.refresh()}></hxk-button>
-      ${this.mode === 'tasks' ? html`<hxk-button variant=${this.picking ? 'primary' : 'ghost'} title=${tr("Choose some tasks and copy them for another AI (markdown)")}
-        @click=${() => { this.picking = !this.picking; this.picked = new Set(); }}>${icon('copy', 15)} <span class="hide-phone">${tr("Copy for AI")}</span></hxk-button>` : nothing}
-      <hxk-button variant="ghost" icon="sparkle" title=${tr("Describe to {assistant} what is needed: it proposes or creates the development")} @click=${() => this.askHestia()}><span class="hide-phone">${tr("Ask {assistant}")}</span></hxk-button>
-      <hxk-button variant="primary" icon="plus" @click=${() => this.openNew()}>${tr("New development")}</hxk-button>
     </div>`;
   }
 

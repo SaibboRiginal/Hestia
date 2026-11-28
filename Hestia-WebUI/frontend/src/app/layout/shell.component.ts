@@ -14,6 +14,7 @@ import { PluginsService } from '../features/plugins/plugins.service';
 import { CommandPaletteComponent } from '../features/plugins/command-palette.component';
 import { MetisService } from '../services/metis.service';
 import { AppearanceService } from '../services/appearance.service';
+import { MascotService } from '../services/mascot.service';
 import { AppearanceLayerComponent } from './appearance-layer.component';
 import { LiveOverlayComponent } from './live-overlay.component';
 import { QuickBubbleComponent } from './quick-bubble.component';
@@ -124,6 +125,8 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           <span class="p-title">{{ groupLabel() }}</span>
           <button class="icon-btn" (click)="togglePanel()" [attr.aria-label]="'Close the panel' | tr" [title]="'Close the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         </div>
+        <!-- The search box, always in sight (2026-11-28: «Ctrl+K works, but where do I press it?»). -->
+        <button class="p-search" (click)="openSearch()"><hx-icon name="search" [size]="15" /><span>{{ "Search everything" | tr }}</span><kbd>{{ shortcut }}</kbd></button>
         @switch (nav.group()) {
           @case ('chat') {
             <a hx-btn variant="primary" size="sm" icon="plus" class="new-chat" routerLink="/chat" (click)="newChat()">{{ "New conversation" | tr }}</a>
@@ -185,7 +188,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       </aside>
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
-      <main>
+      <main [class.with-mascot]="mascot.present()">
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>
@@ -273,6 +276,10 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
              transition: width var(--dur) var(--ease); }
     .panel hx-resize { right: 0; }
     .p-head { display: flex; align-items: center; gap: 8px; padding: 2px 4px 10px 10px; flex-shrink: 0; }
+    .p-search { display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; padding: 0 10px; height: 34px; flex-shrink: 0;
+                border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--text-3); font-size: 13.5px; text-align: left; }
+    .p-search span { flex: 1; } .p-search:hover { border-color: var(--accent); color: var(--text-2); }
+    .p-search kbd { font: inherit; font-size: 11.5px; padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; color: var(--text-3); }
     .p-title { flex: 1; font: 700 17px/1.2 var(--font-display, var(--font-sans)); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .p-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; padding: 0 8px 8px; scrollbar-width: thin; }
     .p-sect { font: 600 11px var(--font-sans); color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; padding: 14px 10px 4px; }
@@ -305,6 +312,8 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .icon-btn:hover { background: var(--surface-2); color: var(--text); }
     .panel-closed .panel { display: none; }
     main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; background: transparent; }
+    /* The mascot lives in its own strip at the bottom: it never covers a control (2026-11-28: it hid the last row of Settings). */
+    main.with-mascot { padding-bottom: 76px; }
     .opener { display: none; position: absolute; top: 14px; left: 10px; z-index: 5; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-1); }
     .panel-closed .opener { display: inline-grid; }
     .panel-closed main { --head-inset: 44px; }
@@ -358,6 +367,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       .mobile-open .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 790; }
       .opener, .panel-closed .opener { display: inline-grid; top: 12px; }
       main { --head-inset: 44px; padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+      main.with-mascot { padding-bottom: calc(62px + 72px + env(safe-area-inset-bottom, 0px)); }
       .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 700;
                 padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--bg-subtle); border-top: 1px solid var(--border); }
       .tabbar a, .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; min-height: 52px; justify-content: center;
@@ -370,6 +380,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
 export class ShellComponent {
   /** The site calls itself with the name the owner chose (docs/work/2026-11-17-client-names). */
   readonly name = assistantName();
+  readonly shortcut = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘K' : 'Ctrl K';
   auth = inject(AuthService);
   signalR = inject(SignalRService);
   assistant = inject(AssistantService);
@@ -384,6 +395,7 @@ export class ShellComponent {
   private toasts = inject(ToastService);
   private metis = inject(MetisService);
   private look = inject(AppearanceService);
+  readonly mascot = inject(MascotService);
   private settings = inject(SettingsService);
   private router = inject(Router);
 

@@ -15,7 +15,7 @@ export interface ApiResult<T = any> {
   status: number;          // HTTP status from the module (0 = offline / unreachable)
   ok: boolean;
   data: T;
-  error?: string;          // 'offline' | 'unreachable' | 'forbidden' | module detail
+  error?: string;          // a sentence for people, already translated (status 0 = offline, 502/503/504 = module not available)
 }
 
 export interface Upload {

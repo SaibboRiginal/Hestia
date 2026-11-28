@@ -74,9 +74,12 @@ def observe(service: str, level: str, message: str) -> str | None:
         _kinds[sig] = kind
         if len(hits) == 1:
             _first_seen[sig] = now
-        if len(hits) < threshold or now - _proposed_at.get(sig, 0) < cooldown:
+        # One proposal per service and kind per cooldown: different log lines of the same trouble (2026-11-28: three
+        # «keeps using the backup path» proposals for the assistant at the same minute) become one task.
+        area = f"{service}|{kind}"
+        if len(hits) < threshold or now - max(_proposed_at.get(sig, 0), _proposed_at.get(area, 0)) < cooldown:
             return None
-        _proposed_at[sig] = now
+        _proposed_at[sig] = _proposed_at[area] = now
     return sig
 
 

@@ -162,6 +162,23 @@ def test_recent_failure_does_not_refuse_the_chat(monkeypatch):
     assert main._no_usable_model() is True
 
 
+@pytest.mark.unit
+def test_external_agent_answers_even_with_no_usable_chain(monkeypatch):
+    """2026-11-28 real test: brain mode «External» with Claude Code logged in, chain steps not usable → every message was
+    queued («I can't answer right now») although the agent worked. External mode + agent available never refuses;
+    /health reads «ok» too."""
+    import main
+    from core.services import external_agent, llm_chains
+    monkeypatch.setattr(llm_chains, "models_state", lambda: {"state": "none", "usable_steps": 0, "steps": 1})
+    monkeypatch.setattr(external_agent, "mode_for", lambda use_case: "external")
+    monkeypatch.setattr(external_agent, "available", lambda agent="": (True, "ok"))
+    assert main._no_usable_model() is False
+    assert main._models_state() == "ok"
+    monkeypatch.setattr(external_agent, "available", lambda agent="": (False, "not logged in"))
+    assert main._no_usable_model() is True
+    assert main._models_state() == "none"
+
+
 
 @pytest.mark.unit
 def test_a_new_message_closes_open_questions():
