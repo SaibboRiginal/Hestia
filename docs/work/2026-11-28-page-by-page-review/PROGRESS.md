@@ -5,5 +5,7 @@
 - [x] Group 1: bench screenshots after, PR #147 merged
 - [ ] Group 2: Settings with one menu (decision card to Marko)
 - [x] Group 3a: Agenda filters icon + short hint, RRULE in words, Repairs in plain words, diary tags, deadlines on phone, vocabularies on phone, log values without JSON
-- [ ] Group 3a: bench screenshots, PR, merge
-- [ ] Group 3b: what is left after a new audit pass
+- [x] Group 3a: bench screenshots, PR #148 merged
+- [x] Group 3b: Agenda side list folds by available room, windows as band by default, Forge agenda entries in plain words
+- [ ] Group 3b: PR, merge
+- [ ] Group 3c: desktop/tablet pass of what is left

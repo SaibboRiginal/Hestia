@@ -165,7 +165,8 @@ Proactive dispatch core — the only outbound messenger to the user's clients.
   Summaries built from stored notices (digest) apply the same rule to old rows.
 - The same on the site pages (2026-11-28): a plugin page shows a module with the SDK `moduleLabel(id)` (mirror of
   `module_label`), never its id, and a job that worked shows «ok», not its raw answer. One typeface (no serif).
-  Stored codes (repeat rules, tags, JSON values) are said in words, never shown raw.
+  Stored codes (repeat rules, tags, JSON values) are said in words, never shown raw; texts a module writes into
+  the agenda carry no emoji and no module name («Development: …», not «Forge: ⏳ …»).
 - Voice: a module that wants its notifications also as audio says so with its own setting `<module>.notifications.voice`
   (`hestia_common.reminders.voice_setting`) and the event flag `_voice`; Hermes sends the text first, then the audio
   made by Echo as an `update` (Telegram: voice message replying to it; WebUI inbox: «Ascolta»). Superseded → audio dropped.

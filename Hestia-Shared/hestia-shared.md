@@ -620,7 +620,7 @@ No library change.
 
 `hxk-page-head` and `hxk-empty` join the kit (README of `webui-sdk`); both send `hxk-ask`, which `HestiaElement` turns into `host.assistant(...)` with the page as context. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
-WebUI SDK `moduleLabel(id)` (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): people's name of a module in the owner's language, mirror of `hestia_common.areas.MODULE_LABELS`; plugin pages use it wherever a `service`/`owner`/`module` field is shown. Italian catalog (2026-11-28 group 3a): agenda labels say «attività» instead of «job»; `tag::` texts for the Self care diary tags.
+WebUI SDK `moduleLabel(id)` (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): people's name of a module in the owner's language, mirror of `hestia_common.areas.MODULE_LABELS`; plugin pages use it wherever a `service`/`owner`/`module` field is shown. Italian catalog (2026-11-28 group 3a): agenda labels say «attività» instead of «job»; `tag::` texts for the Self care diary tags. Group 3b: Italian for the development states shown in the agenda («pronto da rivedere», «in verifica»…).
 
 ### Search providers (`hestia_common.search`, 2026-11-28)
 

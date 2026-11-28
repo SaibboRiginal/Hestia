@@ -8260,5 +8260,12 @@
   "I know {0} kinds of repair and I can apply them on my own.": "Conosco {0} tipi di riparazione e posso applicarli {g:da sola|da solo}.",
   "I know {0} kinds of repair: I try them as a test, and for real only with your ok.": "Conosco {0} tipi di riparazione: prima li provo, e li applico davvero solo col tuo ok.",
   "{0} values": "{0} valori",
-  "empty": "vuoto"
+  "empty": "vuoto",
+  "Development: {0}": "Sviluppo: {0}",
+  "Development stopped: {0}": "Sviluppo fermato: {0}",
+  "waiting to start": "in attesa di partire",
+  "being checked": "in verifica",
+  "ready for your review": "pronto da rivedere",
+  "waiting for the usage limit": "in attesa del limite d'uso",
+  "being applied": "in applicazione"
 }

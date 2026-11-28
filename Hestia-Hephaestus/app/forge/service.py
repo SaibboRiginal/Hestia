@@ -354,15 +354,16 @@ class Forge:
         self._agenda_pool.submit(self._mirror_agenda, dict(task))
 
     # ── assistant agenda mirror ─────────────────────────────────────────────
+    # People's words for the agenda entry (no emoji: the site draws its own icons; 2026-11-28 page review).
     _AGENDA_LABELS = {
-        "proposed": "⏳ to approve",
-        "queued": "🔨 queued",
-        "running": "🔨 in progress",
-        "reviewing": "🔎 automatic review",
-        "awaiting_review": "👀 diff to review",
-        "waiting_limit": "⏸ waiting for Claude's limit",
-        "approved": "🔀 merging",
-        "merging": "🔀 merging",
+        "proposed": "to approve",
+        "queued": "waiting to start",
+        "running": "in progress",
+        "reviewing": "being checked",
+        "awaiting_review": "ready for your review",
+        "waiting_limit": "waiting for the usage limit",
+        "approved": "being applied",
+        "merging": "being applied",
     }
 
     def _mirror_agenda(self, task: dict) -> None:
@@ -375,7 +376,7 @@ class Forge:
         try:
             if state in {"failed", "rolled_back"}:
                 last = (task.get("history") or [{}])[-1]
-                self.agenda.fail_task(task["id"], tr("Forge {0}: {1}", state, str(last.get('note') or '')[:200]))
+                self.agenda.fail_task(task["id"], tr("Development stopped: {0}", str(last.get('note') or '')[:200]))
                 return
             if state in TERMINAL_STATES:
                 self.agenda.hide_task(task["id"])
@@ -384,8 +385,7 @@ class Forge:
                 return  # handled by _schedule (needs the window time)
             label = self._AGENDA_LABELS.get(state)
             if label:
-                self.agenda.show_task(task["id"], f"{label}: {title_of(task)}", _now(),
-                                      f"Task Forge {task['id']} ({state}). Engine: {task.get('engine_requested') or self._default_engine}.",
+                self.agenda.show_task(task["id"], f"{title_of(task)} ({tr(label)})", _now(), title_of(task),
                                       parent=task.get("agenda_parent"))
         except Exception as exc:
             logger.debug("event=forge_agenda_mirror_failed task_id=%s error=%s", task.get("id"), exc)
