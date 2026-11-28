@@ -1,13 +1,15 @@
 /* Hestia WebUI service worker (SPEC docs/work/2026-10-17-client-plugins §4.5b).
  * Offline = last seen app shell, plugin catalog, client settings and every plugin bundle.
  * - navigations: network first, cached shell when offline
- * - app assets (hashed js/css), SDK runtime, plugin bundles: stale-while-revalidate
+ * - app assets (hashed js/css), plugin bundles (versioned by content): stale-while-revalidate
+ * - SDK runtime (/plugins/_sdk/, same URL for every build): network first, cached copy only offline, so a new
+ *   plugin bundle never meets an old SDK («does not provide an export named …»)
  * - catalog + settings reads: network first, last copy when offline
  * Everything else (/api/* writes, chat, images) goes straight to the network: no silent queue.
  * Web Push (brainstorm C15): Hermes sends {id, title, body, level, link:{module,page,params?}, pending}; a tap opens
  * the link's plugin page (or «Notifications»), focusing an open tab when there is one. No secret ever travels here. */
-const SHELL = 'hestia-shell-v1';
-const DATA = 'hestia-data-v1';
+const SHELL = 'hestia-shell-v2';   // v2: drops the SDK copies cached by v1
+const DATA = 'hestia-data-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(['/', '/api/webui/manifest.webmanifest', '/icon.svg'])).catch(() => {}));
@@ -63,8 +65,13 @@ self.addEventListener('fetch', e => {
     }).catch(async () => (await caches.match('/')) || Response.error()));
     return;
   }
-  // Plugin bundles are versioned by the module (?v=<ui_version>), the SDK by the WebUI build.
-  if (/^\/api\/webui\/plugins\/[^/]+\/bundle\//.test(p) || p.startsWith('/plugins/_sdk/')) {
+  // The SDK keeps one URL across WebUI builds: always the server's copy while online.
+  if (p.startsWith('/plugins/_sdk/')) {
+    e.respondWith(networkFirst(req, DATA));
+    return;
+  }
+  // Plugin bundles are versioned by the module (?v=<ui_version>, a hash of manifest + bundle).
+  if (/^\/api\/webui\/plugins\/[^/]+\/bundle\//.test(p)) {
     e.respondWith(staleWhileRevalidate(req, DATA, e));
     return;
   }

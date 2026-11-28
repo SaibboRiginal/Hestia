@@ -652,6 +652,9 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    and own their configuration (visibility, dashboards) as their own Themis settings — no central UI module. A plugin
    calls only its own module, under its `api_prefix` (a route the page needs outside it is served by the
    module under the prefix too, e.g. Chronos `/api/agenda/routines`; the proxy rule never widens; the prefix itself without its last `/`, the API root, is part of it). Contract: `docs/work/2026-10-17-client-plugins/SPEC.md` §4.
+   Bundles import `@hestia/webui-sdk` from the client's shared runtime (one URL, `/plugins/_sdk/sdk.js`): a client must
+   always load the runtime of its current build (the WebUI service worker serves it network first, cache only offline),
+   never a cached older one, or an updated bundle fails on a missing export.
    Each module owns one `order` decade for its pages and quick actions (Scout 20s, Hercules 30s, Hygieia 40s,
    Wardrobe 50s, Plutus 60s, Kairos 70s, Demeter 80s, Hera 90s, then — the hundreds 100–190 being core — Calliope 200s,
    Apollo 210s, Aphrodite 220s, Lares 230s, Psyche 240s; a new module takes the next free one). Core/system modules declare `kind="core"` and take the
