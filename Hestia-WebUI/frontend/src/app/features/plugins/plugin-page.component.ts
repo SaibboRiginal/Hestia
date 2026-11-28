@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
@@ -24,14 +24,14 @@ import { TrPipe } from '../../core/i18n';
       @if (match(); as m) {
         @if (nav.family(); as f) {
           @if (f.tabs.length) {
-            <nav class="tabs" [attr.aria-label]="f.top.label">
+            <div class="tabbar"><nav class="tabs" [attr.aria-label]="f.top.label">
               @for (t of f.tabs; track t.id) {
                 <a [routerLink]="t.link" [class.on]="t.id === f.active" [attr.aria-current]="t.id === f.active ? 'page' : null">
                   <hx-icon [name]="t.icon" [size]="15" />{{ t.label }}
                   @if (t.badge) { <b>{{ t.badge > 99 ? '99+' : t.badge }}</b> }
                 </a>
               }
-            </nav>
+            </nav></div>
           }
         }
         @if (hasSettings()) {
@@ -48,9 +48,12 @@ import { TrPipe } from '../../core/i18n';
             --head-inset-end: 34px; }   /* the SDK keeps the title line clear of the gear */
     .gear { position: absolute; top: 18px; right: 14px; z-index: 5; }
     /* Sub-pages are tabs of their page (docs/work/2026-11-27-webui-rethink §3.4), the same strip for every module. */
-    .tabs { display: flex; gap: 2px; padding: 10px 56px 0 24px; padding-left: max(24px, var(--head-inset, 0px)); border-bottom: 1px solid var(--border);
-            overflow-x: auto; flex-shrink: 0; scrollbar-width: none; }
-    .tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-bottom: 2px solid transparent; margin-bottom: -1px;
+    /* The strip scrolls between the menu button (phone) and the gear: margins, not padding, so a tab never slides
+       under either of them (2026-11-28 page review). */
+    .tabbar { border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tabs { display: flex; gap: 2px; padding-top: 10px; margin: 0 56px 0 max(24px, var(--head-inset, 0px));
+            overflow-x: auto; scrollbar-width: none; }
+    .tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border-bottom: 2px solid transparent;
               color: var(--text-2); white-space: nowrap; text-decoration: none; font-size: 13.5px; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
     .tabs a:hover { color: var(--text); background: var(--surface-2); }
     .tabs a.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
@@ -58,7 +61,8 @@ import { TrPipe } from '../../core/i18n';
     .tabs b { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--radius-full); background: var(--accent); color: var(--accent-contrast); font: 600 10px/16px var(--font-sans); text-align: center; }
     :host:has(.tabs) .gear { top: 12px; }
     :host:has(.tabs) { --head-inset: 0px; }
-    @media (max-width: 860px) { .tabs { padding: 8px 44px 0 52px; } }
+    @media (max-width: 860px) { .tabs { padding-top: 8px; margin: 0 38px 0 52px;
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); } }
     @media (max-width: 860px) { .gear { top: 14px; right: 6px; } }
     .center { flex: 1; display: grid; place-items: center; padding: 24px; }
     /* Phone: the shell's menu button sits on the title line of the plugin page (SDK .page > :first-child reads
@@ -72,8 +76,13 @@ export class PluginPageComponent {
   private router = inject(Router);
   private settings = inject(CentralSettingsStore);
 
+  private host = inject(ElementRef<HTMLElement>);
+
   constructor() {
     if (!this.settings.modules().length) void this.settings.loadModules();   // which modules have settings
+    // The same page component serves every plugin page: a new page starts at the top (2026-11-28: pages opened
+    // scrolled down, title hidden, with the scroll of the page before).
+    effect(() => { const r = this.route(); void r.module; void r.path; untracked(() => { this.host.nativeElement.scrollTop = 0; }); });
   }
   readonly hasSettings = computed(() => this.settings.modulesById().has(this.route().module));
 

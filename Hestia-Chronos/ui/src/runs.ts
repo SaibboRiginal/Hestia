@@ -3,7 +3,7 @@
  * duration, who started it) and the rules each module registered. «Retry» = the agenda's run-now action.
  * The calendar stays the WebUI Agenda page. SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A2.
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, tr, moduleLabel } from '@hestia/webui-sdk';
 import { API, STATUS, ms, retry, when } from './util';
 
 const FILTERS = [{ id: '', label: tr('All') }, { id: 'ok', label: tr('Succeeded') }, { id: 'failed', label: tr('f.pl::Failed') }, { id: 'skipped', label: tr('Skipped') }];
@@ -70,7 +70,7 @@ export class ChronosRuns extends HestiaElement {
       <div class="grow col" style="gap:3px">
         <div class="row wrap"><span class="t">${row.title}</span><hxk-badge tone=${st.tone}>${st.text}</hxk-badge>
           ${row.item_status === 'failed' ? html`<hxk-badge tone="danger" title=${tr("It used up the attempts: the agenda doesn't retry it by itself")}>${tr("stopped")}</hxk-badge>` : nothing}</div>
-        <div class="small muted tnum">${when(row.at)} · ${row.owner}${row.duration_ms !== null && row.duration_ms !== undefined ? ` · ${ms(row.duration_ms)}` : ''}
+        <div class="small muted tnum">${when(row.at)} · ${moduleLabel(row.owner)}${row.duration_ms !== null && row.duration_ms !== undefined ? ` · ${ms(row.duration_ms)}` : ''}
           ${row.manual ? html` ${tr("· by hand")}${row.by && row.by !== 'user' ? ` (${row.by})` : ''}` : row.by && row.by !== 'agenda' ? html` · ${row.by}` : nothing}</div>
         ${row.status === 'failed' && row.detail ? html`<div class="det">${row.detail}</div>` : nothing}
         ${this.open === id ? html`<div class="small muted">${tr("Key")} <code>${row.key}</code>${row.occurrence && !row.manual ? html` · ${tr("occurrence")} ${when(row.occurrence)}` : nothing}
@@ -87,7 +87,7 @@ export class ChronosRuns extends HestiaElement {
     if (!owners?.length) return nothing;
     return html`<hxk-card heading=${tr("Rules per module")} subtitle=${tr("What each module recorded in the assistant's agenda")}>
       <div class="own">${owners.map(o => html`<div class="o">
-        <b>${o.owner}</b>
+        <b>${moduleLabel(o.owner)}</b>
         <div class="small muted">${o.rules} ${tr("rules ·")} ${Object.entries(o.types || {}).map(([t, n]) => `${n} ${TYPES[t] || t}`).join(', ')}</div>
         <div class="row wrap">
           ${o.active ? html`<hxk-badge tone="success">${o.active} ${tr("f.pl::active")}</hxk-badge>` : nothing}
@@ -115,7 +115,7 @@ export class ChronosRuns extends HestiaElement {
         <select aria-label=${tr("Period")} @change=${(e: any) => this.set('hours', Number(e.target.value))}>
           ${PERIODS.map(p => html`<option value=${p.h} ?selected=${this.hours === p.h}>${p.label}</option>`)}</select>
         ${d?.owners?.length ? html`<select aria-label=${tr("Module")} @change=${(e: any) => this.set('owner', e.target.value)}>
-          <option value="">${tr("All modules")}</option>${d.owners.map((o: any) => html`<option value=${o.owner} ?selected=${this.owner === o.owner}>${o.owner}</option>`)}</select>` : nothing}
+          <option value="">${tr("All modules")}</option>${d.owners.map((o: any) => html`<option value=${o.owner} ?selected=${this.owner === o.owner}>${moduleLabel(o.owner)}</option>`)}</select>` : nothing}
       </div>
       ${!d ? html`<hxk-state kind="loading"></hxk-state>`
         : d.runs.length ? html`<div class="card">${d.runs.map((r: any) => this.renderRow(r))}</div>`

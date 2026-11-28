@@ -6,7 +6,7 @@
  * `?command=<tool>` opens that tool's form (Now, Discover, notification buttons); `&args=<json>` fills it and
  * `&run=1` runs it at once when nothing required is missing (brainstorm W7).
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, tr, moduleLabel } from '@hestia/webui-sdk';
 
 const API = '/api/mcp/ui';
 
@@ -219,7 +219,7 @@ export class McpCommands extends HestiaElement {
           title=${tr("Use a spoken command, or have a new tool proposed")}>${tr("Ask {assistant}")}</hxk-button></hxk-page-head>
       <div class="body">
         <div class="card list">
-          ${groups.length ? groups.map(g => html`<h4>${g.service} <span>${g.items.length}</span></h4>
+          ${groups.length ? groups.map(g => html`<h4>${moduleLabel(g.service)} <span>${g.items.length}</span></h4>
             ${g.items.map(c => html`<button class="it ${this.sel?.command === c.command ? 'on' : ''}" @click=${() => this.select(c)}>
               <span class="grow truncate">${c.title || c.command}</span><span class="m">${c.method}</span></button>`)}`)
             : html`<hxk-state kind="empty" text=${this.q ? tr('No command found') : tr('No tool available')}></hxk-state>`}

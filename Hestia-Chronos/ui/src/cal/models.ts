@@ -1,4 +1,4 @@
-import { tr } from '@hestia/webui-sdk';
+import { tr, moduleLabel } from '@hestia/webui-sdk';
 /** Assistant agenda (Chronos /api/agenda/*) types and labels used by the calendar page. Ported from the WebUI calendar. */
 
 export type AgendaType = 'event' | 'task' | 'job' | 'window';
@@ -124,7 +124,7 @@ export const OWNER_LABELS: Record<string, string> = {
 };
 
 export function ownerLabel(owner: string): string {
-  return OWNER_LABELS[owner] ?? owner.charAt(0).toUpperCase() + owner.slice(1);
+  return OWNER_LABELS[owner] ?? moduleLabel(owner);
 }
 
 /** What a module lets the user create (registered by the module, served by Chronos /api/agenda/templates). */

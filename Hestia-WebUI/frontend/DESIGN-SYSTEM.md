@@ -33,7 +33,7 @@ new control flow (`@if`, `@for`, `@switch`). Default look = theme **Aurora** (te
 | `--focus-ring`, `--overlay`, `--shadow-1..3` | focus outline, modal backdrop, elevation |
 | `--user-bubble`, `--user-bubble-text` | chat user message |
 | `--cal-1..8` | categorical palette (calendar owners, charts) |
-| `--font-sans`, `--font-serif`, `--font-mono`, `--font-chat` | UI / headings / code / assistant replies |
+| `--font-sans`, `--font-mono` | the one typeface of the site (Inter) / code. `--font-serif` and `--font-chat` still exist and point to `--font-sans`: one typeface everywhere, no serif (2026-11-28) |
 | `--radius-xs..xl`, `--radius-full` | corner radii |
 | `--dur-fast`, `--dur`, `--ease` | motion |
 
@@ -44,13 +44,13 @@ new control flow (`@if`, `@for`, `@switch`). Default look = theme **Aurora** (te
 | `--head-inset` | phone only: room for the shell's menu button on a plugin page's first line |
 
 **New theme** = one `makeTheme(id, label, mode, pair, { bg, surface, text, accent })` line in `THEMES`
-(every other colour is derived with the same steps as the Terracotta pair), or a full entry for hand-tuned colours.
+(every other colour is derived with the same steps as the Aurora pair), or a full entry for hand-tuned colours.
 `pair` is the same family in the other mode. It appears in Impostazioni automatically. `ThemeService.set(id)` /
 `toggleMode()` (keeps the family); `'auto'` follows the OS. Tip for tints: `color-mix(in srgb, var(--c) 15%, transparent)`.
 
 ### Styles (second axis, `core/theme/looks.ts`, 2026-10-29)
 
-Over the colours the user picks a **style** — `classic` (serif titles, full surfaces), `glass` (default) (translucent blurred panels on a shaded
+Over the colours the user picks a **style** — `classic` (soft corners, full surfaces), `glass` (default) (translucent blurred panels on a shaded
 backdrop, rounder, lively motion), `net` (sans everywhere, almost square corners, strong borders, no shadows) — and
 can change its four knobs one by one: **corners** (radius scale), **borders** (`--border*` lighter/stronger),
 **transparency** (`--surface`, `--bg-subtle`, `--surface-2` with alpha + `--glass`), **animations** (`--dur*`;

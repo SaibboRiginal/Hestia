@@ -46,7 +46,7 @@ export function outcome(ev: CalEvent, now: number): Outcome | null {
   const started = ev.start.getTime() <= now, ended = (ev.end ?? ev.start).getTime() < now;
   if (o.run) {
     if (!o.run.ok) return { label: tr('failed') + ((ev.failedCount ?? 0) > 1 ? ' ×' + ev.failedCount : ''), tone: 'danger', detail: o.run.detail || undefined };
-    return { label: 'ok' + (o.run.duration_ms ? ' · ' + dur(o.run.duration_ms) : ''), tone: 'success', detail: o.run.detail || undefined };
+    return { label: 'ok' + (o.run.duration_ms ? ' · ' + dur(o.run.duration_ms) : ''), tone: 'success' };   // a run that worked shows no raw answer (2026-11-28 review)
   }
   if (o.status && o.status !== 'confirmed') {
     const s = STATUS_META[o.status] ?? STATUS_META.confirmed;

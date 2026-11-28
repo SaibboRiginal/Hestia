@@ -5,7 +5,7 @@
  * Reads GET /api/argus/performance and /api/argus/performance/history. Dossier 2026-10-24-whole-cindy-brainstorm
  * D16 + Cindy 25 (W3) + W7.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 
 const API = '/api/argus';
 const METRICS = [{ id: 'mem_mb', label: tr('Memory'), unit: 'MB' }, { id: 'cpu', label: tr('Processor'), unit: '%' },
@@ -46,6 +46,9 @@ export class ArgusPerformance extends HestiaElement {
     tbody tr { cursor: pointer; }
     td.over { color: var(--danger); font-weight: 600; }
     .scroll { overflow-x: auto; }
+    /* Phone: the four numbers that matter; the rest is in the detail below (2026-11-28 review). */
+    @media (max-width: 560px) { th:nth-child(n+5), td:nth-child(n+5) { display: none; }
+      th, td { padding: 6px 5px; } td:first-child { white-space: normal; } }
     .chips { display: flex; gap: 6px; flex-wrap: wrap; }
     .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border-strong);
       background: var(--surface); color: var(--text-2); cursor: pointer; }
@@ -111,7 +114,7 @@ export class ArgusPerformance extends HestiaElement {
       ${services.length ? html`<div class="card scroll"><table>
         <thead><tr><th>${tr("Module")}</th><th>${tr("Memory")}</th><th>${tr("Processor")}</th><th>${tr("Answer")}</th><th>${tr("Turned on by")}</th><th>${tr("Restarts")}</th></tr></thead>
         <tbody>${services.map(([name, m]) => html`<tr class=${name === this.pick ? 'sel' : ''} @click=${() => this.select(name)}>
-          <td>${name.replace(/^hestia[-_]/, '')}</td>
+          <td>${moduleLabel(name)}</td>
           <td class=${t.memory_mb && m.mem_mb > t.memory_mb ? 'over' : ''}>${num(m.mem_mb)} MB</td>
           <td class=${t.cpu_percent && m.cpu > t.cpu_percent ? 'over' : ''}>${num(m.cpu, 1)}%</td>
           <td class=${t.response_ms && m.ms > t.response_ms ? 'over' : ''}>${num(m.ms)} ms</td>
@@ -119,7 +122,7 @@ export class ArgusPerformance extends HestiaElement {
         <div class="small muted" style="margin-top:6px">${tr("Limits: memory")} ${num(t.memory_mb)} ${tr("MB, processor")} ${num(t.cpu_percent)}%, ${tr("response")} ${num(t.response_ms)} ${tr("ms. Beyond the limit a notice arrives.")}</div>
       </div>` : html`<hxk-state kind="empty" text=${tr("No data: memory and processor need read access to Docker.")}></hxk-state>`}
       ${this.pick ? html`<div class="card col">
-        <div class="row wrap"><b>${this.pick.replace(/^hestia[-_]/, '')}</b><span class="small muted">${tr("last 24 hours")}</span><span class="grow"></span>
+        <div class="row wrap"><b>${moduleLabel(this.pick)}</b><span class="small muted">${tr("last 24 hours")}</span><span class="grow"></span>
           <div class="chips">${METRICS.map(m => html`<button class="chip" aria-pressed=${this.metric === m.id} @click=${() => (this.metric = m.id)}>${m.label}</button>`)}</div></div>
         ${this.chart()}
       </div>` : nothing}

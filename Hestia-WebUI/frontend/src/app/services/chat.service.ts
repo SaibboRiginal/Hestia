@@ -683,6 +683,8 @@ export class ChatService {
 
   private finalizeStreaming(streamId: string, content: string | null, domain?: string, sessionId?: string, error = false,
                             stopped = false): void {
+    // A leading emoji (⚠️ 🔄 🤖: Telegram's) is not drawn on the site, which uses its own icons.
+    if (content) content = content.replace(/^[\p{Extended_Pictographic}\u{FE0F}\s]+/u, '');
     this.messages.update(msgs => msgs.map(m =>
       m.id === streamId
         ? {

@@ -72,6 +72,8 @@ Texts in the owner's language: write the English text and wrap it, `tr('Save')`,
 plugin, so a module-level constant can be wrapped too; add the Italian text to
 `Hestia-Shared/hestia_common/locales/it/messages.json` (the test `test_every_webui_and_plugin_text_has_an_italian_translation`
 checks it). Dates and numbers: `toLocaleDateString(locale(), …)`, never a literal `'it-IT'`. Never wrap SVG paths or CSS.
+A module id (`hecate`, `service`, `owner` fields) is never shown: `moduleLabel(id)` gives its people's name in the
+owner's language («hecate» → «Account e dispositivi»; mirror of `hestia_common.areas.MODULE_LABELS`, 2026-11-28).
 
 Helpers: `plural(n, one, many)` for counts («1 capo», «2 capi»); `this.markEmpty(bool)` in a widget with nothing to
 show (the dashboard shrinks the cell). Touch targets follow `--tap`, scrollbars are thin and themed, and every

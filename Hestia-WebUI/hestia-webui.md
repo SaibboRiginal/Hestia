@@ -262,8 +262,8 @@ move/resize, skip/restore, pause, run now, cancel, "only this occurrence" vs "wh
 (tools from Hestia-MCP `tools/list` as client `webui`, run with `tools/call` — `HubClient.McpListToolsAsync` /
 `McpCallToolAsync`; arguments come from each tool's JSON schema),
 **Sviluppo** (Forge tasks + repository, see below), **Documenti**, **Impostazioni** (themes, tone, reasoning display, instructions, session).
-Look (2026-10-29, default changed 2026-11-27 to **Aurora** + **Vetro**, ring logo `<hx-logo>`): 16 colour themes (Aurora, Terracotta, Ardesia, Oceano, Foresta, Lavanda, Cipria, Sabbia and their dark twins,
-Mezzanotte) × 3 styles (Classico, Vetro, Netto) with knobs for corners, borders, transparency/blur and animations,
+Look (2026-10-29, default changed 2026-11-27 to **Aurora** + **Vetro**, ring logo `<hx-logo>`): 14 colour themes (Aurora, Ardesia, Oceano, Foresta, Lavanda, Cipria, Sabbia and their dark twins,
+Mezzanotte; Terracotta retired 2026-11-28, a saved choice moves to Aurora) in one typeface (no serif) × 3 styles (Classico, Vetro, Netto) with knobs for corners, borders, transparency/blur and animations,
 per browser (`core/theme/looks.ts`); thin themed scrollbars; the rail shows one state dot (assistant state; the
 connection only when it is not «Connected»).
 Rules for new UI: **`frontend/DESIGN-SYSTEM.md`**.

@@ -252,10 +252,12 @@ export class EchoVoice extends HestiaElement {
   }
 
   render() {
-    return html`
+    // The page pattern (title line, then its tabs): the title clears the shell's menu button and gear (2026-11-28 review).
+    return html`<div class="page">
+      <hxk-page-head heading=${tr("Voice")} sub=${tr("How I listen and how I speak")}></hxk-page-head>
       <div class="tabs" role="tablist">${TABS.map(t => html`<button role="tab" aria-selected=${this.tab === t.id}
         @click=${() => this.select(t.id)}>${t.label}</button>`)}</div>
       ${this.tab === 'test' ? this.testTab() : this.tab === 'yours' ? html`<echo-your-voice .host=${this.host}></echo-your-voice>` : this.tab === 'engines' ? html`<echo-blocks .host=${this.host}></echo-blocks>`
-        : this.tab === 'usage' ? this.usageTab() : this.audio()}`;
+        : this.tab === 'usage' ? this.usageTab() : this.audio()}</div>`;
   }
 }

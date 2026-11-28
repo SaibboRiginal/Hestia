@@ -11,8 +11,8 @@
   --border: #e5e3d8; --border-strong: #d1cfc5; --text: #141413; --text-2: #3d3d3a; --text-3: #73726c;
   --accent: #c96442; --accent-hover: #b55a3b; --accent-contrast: #fff; --accent-soft: rgba(201,100,66,.12);
   --focus-ring: rgba(201,100,66,.45);
-  --font-sans: 'Inter', system-ui, sans-serif; --font-serif: 'Source Serif 4', Georgia, serif;
-  --font-mono: 'JetBrains Mono', monospace; --font-chat: var(--font-serif);
+  --font-sans: 'Inter', system-ui, sans-serif; --font-serif: var(--font-sans);
+  --font-mono: 'JetBrains Mono', monospace; --font-chat: var(--font-sans);
   --radius-sm: 6px; --radius-md: 10px; --radius-lg: 14px; --radius-xl: 20px; --radius-full: 9999px;
   --ease: cubic-bezier(.2,0,0,1); --dur-fast: 120ms; --dur: 200ms;
 }
