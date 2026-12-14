@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-14
 
+- Settings search highlights the words it found in every setting, as in VS Code → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
+
 - Settings in VS Code style: the main menu stays, the page menu is a list of chapters (Personal, Data, Your spaces, System) lit while you scroll one continuous list; one search and the «Only changed» / «Advanced» filters for the whole page; on the phone a «Go to» menu → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
 
 ## 2026-11-28

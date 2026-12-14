@@ -303,7 +303,8 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   (non-core modules) and *Sistema* (core modules), sorted by name. The chapter in view is lit while scrolling
   (scroll spy on `[data-ch]` anchors); a click scrolls to it. The header holds the search (Ctrl/⌘+F, Esc clears;
   all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate (N)* for
-  the whole page; while searching the chapters column shows only chapters with matches and their count. Phone
+  the whole page; while searching the chapters column shows only chapters with matches and their count, and the
+  words found are highlighted in the list (`search-highlight.ts`, CSS Custom Highlight API `settings-hit`). Phone
   (≤760px): the column becomes a sticky «Vai a» menu. Module health is not shown here (Sistema › Salute).
   Deep links `/settings?section=assistant`, `/settings?module=oracle`, `/settings?key=<key>`, `/settings?tab=transfer`.
 - Personali use the same rows as Sistema (`<hx-setting-shell>`); tone and instructions are the profile values in
