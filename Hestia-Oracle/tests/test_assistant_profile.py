@@ -16,7 +16,7 @@ def _memory(facts):
     return svc
 
 
-def _build(memory=None, *, max_tokens=1500, instructions=None):
+def _build(memory=None, *, max_tokens=5000, instructions=None):
     with patch.object(oracle_settings, "get_int", return_value=max_tokens), \
             patch.object(oracle_settings, "chat_instructions", return_value=instructions or []):
         return assistant_profile.build(memory)
@@ -38,8 +38,11 @@ class TestProfile:
 
     def test_cap_drops_memory_first(self):
         facts = [f"Fatto numero {i} " + "x" * 200 for i in range(20)]
-        out = _build(_memory(facts), max_tokens=1200)
-        assert len(out["text"]) <= 1200 * 4 + 200   # fixed parts are never cut, memory fills what is left
+        fixed_tokens = _build()["tokens_estimate"]
+        cap = fixed_tokens + 300
+        out = _build(_memory(facts), max_tokens=cap)
+        assert len(out["text"]) <= cap * 4 + 200    # fixed parts are never cut, memory fills what is left
+        assert out["memories"] > 0
         assert out["memories"] < 20
 
     def test_revision_follows_content(self):
@@ -57,3 +60,9 @@ class TestProfile:
         with patch.object(oracle_settings, "get_int", return_value=1500), \
                 patch.object(oracle_settings, "chat_instructions", return_value=[]):
             assert assistant_profile.build(None, client="other")["client"] == "claude"
+
+    def test_default_cap_leaves_room_for_instructions_and_memory(self):
+        """The full system prompt (2026-12-14) is ~3,000 tokens: the default must still carry the owner's
+        instructions and memories into the other AI."""
+        out = _build(_memory(["Va in palestra il martedì"]), max_tokens=5000, instructions=["Tono: diretto"])
+        assert "Tono: diretto" in out["text"] and out["memories"] == 1

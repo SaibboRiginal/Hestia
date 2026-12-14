@@ -31,11 +31,11 @@ def _final(reply):
 @pytest.mark.unit
 def test_persona_is_a_person_short_and_keeps_rules():
     text = prompt_config.analyst_persona_default()
-    assert "a person who lives with them" in text and "the personal assistant of" in text
-    assert "LENGTH: 1-2 sentences" in text and "Never invent" in text
+    assert "a person who lives alongside them" in text and "the personal assistant of" in text
+    assert "LENGTH\n1-2 sentences by default" in text and "Never invent" in text
     # Tool rules live with the tools, client format with the client: the persona is only who she is.
     assert "TOOL RULES" not in text and "HTML" not in text and "Markdown" not in text
-    assert "Never say done/saved" in prompt_config.prompt("tool_rules")
+    assert "Never say done, saved, removed or recorded" in prompt_config.prompt("tool_rules")
 
 
 @pytest.mark.unit
@@ -181,7 +181,7 @@ def test_agent_loop_preambles_speak_as_hestia():
     for key in ("agent_loop_system_preamble", "agent_loop_system_preamble_compact"):
         text = prompt_config.prompt(key, tools_json="[]", tools_list="")
         assert "engine" not in text and "Speak as Hestia, always." in text and "TOOL RULES:" in text
-    assert "NAME: Hestia" in prompt_config.analyst_persona_default()
+    assert "Your name is Hestia." in prompt_config.analyst_persona_default()
 
 
 @pytest.mark.unit
@@ -241,7 +241,7 @@ def test_chain_agent_reads_the_persona_at_every_call(ident):
 @pytest.mark.unit
 def test_style_lets_her_chat_and_bans_bot_phrases():
     text = prompt_config.conversation_style_contract()
-    assert "ONE real question about them" in text and "Task or data: go to the point" in text
+    assert "ONE real question about them" in text and "A task or a question about data: go to the point" in text
     assert "one-word greeting" not in text and "I am here" in text and "Let me know" in text
 
 
