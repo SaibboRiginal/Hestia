@@ -183,4 +183,4 @@ body.hx-resizing * { transition: none !important; }
 .hx-tip.on { opacity: 1; visibility: visible; }
 
 /* Words found by the Settings search (features/settings/search-highlight.ts, CSS Custom Highlight API). */
-::highlight(settings-hit) { background-color: var(--warning-soft); color: var(--text); text-decoration: underline 2px var(--warning); text-underline-offset: 3px; }
+::highlight(settings-hit) { background-color: color-mix(in srgb, var(--warning) 38%, transparent); color: var(--text); }
