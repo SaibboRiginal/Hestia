@@ -958,6 +958,25 @@ def gateway_calendar_delete(event_id: str, provider: str, calendar_id: str = "pr
 _owned_calendars: dict[tuple[str, str], str] = {}
 
 
+@app.get("/api/gateway/calendar/calendars/options")
+def gateway_calendar_options():
+    """The owner's calendars as choices (Themis ``options_source`` of «Calendar to import»): the main one first,
+    then the others of every linked account. Empty when no account is linked."""
+    found: list[dict] = []
+    for name in sorted(_calendar_registry.active_names):
+        target = _calendar_registry.get(name)
+        if target is None:
+            continue
+        try:
+            found += [{**c, "provider": name} for c in target.list_calendars()]
+        except Exception as exc:
+            logger.warning("[🔄] event=calendar_list_failed provider=%s error=%s", name, exc)
+    if not found:
+        return {"options": []}
+    return {"options": [{"value": "primary", "label": tr("Main calendar")}] + [
+        {"value": c["id"], "label": f"{c['name']} · {c['provider'].title()}"} for c in found if not c["primary"]]}
+
+
 @app.post("/api/gateway/calendar/calendars")
 def gateway_calendar_ensure(body: dict):
     """Id of a Hestia-owned calendar (e.g. «Workouts»), created on the provider when missing. Idempotent:

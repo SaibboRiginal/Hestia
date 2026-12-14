@@ -124,8 +124,6 @@ read at use time, so changes apply live unless marked *restart*. Safety switches
 | Key | Type | Default | Notes |
 |-----|------|---------|-------|
 | `argus.poll.interval` | int (s) | `60` | Seconds between monitor cycles |
-| `argus.auth_check.enabled` | bool | `true` | Periodic Google/Outlook provider auth check |
-| `argus.auth_check.every_cycles` | int | `5` | Auth check every N monitor cycles |
 | `argus.logs.source` | enum | `hub` | `hub` (Hub `/api/monitor/logs`) or `docker` (socket tail) |
 | `argus.logs.hub_limit` | int | `200` | Max log rows per service per poll/report (hub source) |
 | `argus.logs.seen_cache_size` | int | `5000` | Dedupe memory for hub-sourced log events (min 500) |
@@ -298,3 +296,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 Recurring errors and backup paths become at most one Development proposal per service and kind (error / backup path) per cooldown, even when the log lines differ. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: repair and fix-proposal help texts say «maintenance» / «development» instead of module names; log source option «Central door».
+
+**2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: developer knobs (logs, caches, timeouts) are `technical` (Settings › Technical settings). The periodic Google/Outlook access check is gone from here: the accounts module (Hecate, `hecate.auth.recheck_interval`) checks and notifies once.

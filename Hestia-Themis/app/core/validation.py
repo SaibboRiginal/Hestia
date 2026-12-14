@@ -51,6 +51,10 @@ def validate(defn: dict, value: Any) -> Any:
         return _number(defn, value, float)
     if kind == "enum":
         allowed = [o.get("value") for o in defn.get("options") or []]
+        if not allowed and defn.get("options_source"):     # choices given live by a module (calendars, engines…)
+            if isinstance(value, (dict, list)) or len(str(value)) > 500:
+                raise SettingValueError(tr("text expected"))
+            return value
         if value in allowed:
             return value
         text = str(value)

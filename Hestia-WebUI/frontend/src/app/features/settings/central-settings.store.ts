@@ -37,6 +37,13 @@ export function matches(query: string, ...texts: (string | null | undefined)[]):
 /** The owner's own data, declared by Themis: shown in Settings → Personal. */
 export function isPersonalKey(key: string): boolean { return key.startsWith('themis.personal.'); }
 
+/** The reminder settings every space declares the same way (`hestia_common.reminders`): on/off, how many a week,
+ *  by voice. Personal shows them as one table, a row per space, instead of six copies in six chapters
+ *  (2026-12-14 settings cleanup). */
+const REMINDER_KEY = /^([a-z0-9_]+)\.(reminder\.enabled|reminder\.max_per_week|notifications\.voice)$/;
+export function isReminderKey(key: string): boolean { return REMINDER_KEY.test(key); }
+export interface ReminderRow { module: string; label: string; enabled?: SettingItem; perWeek?: SettingItem; voice?: SettingItem; }
+
 /** Personal settings that Personal edits with its own rows (profile values via the WebUI settings API). */
 const PERSONAL_COVERED = new Set(['oracle.chat.tone', 'oracle.chat.instructions']);
 
@@ -73,12 +80,31 @@ export class CentralSettingsStore {
 
   /** Personal (scope user) settings and the owner's own data (`themis.personal.*`: names, language, places…) live in
    *  Settings → Personal, not in a module chapter (2026-12-14 review: they were hidden under System). */
-  readonly systemItems = computed(() => this.items().filter(i => i.scope !== 'user' && !isPersonalKey(i.key)));
+  readonly systemItems = computed(() => this.items().filter(i => (i.scope !== 'user' || !!i.technical) && !isPersonalKey(i.key)
+    && (!!i.technical || !isReminderKey(i.key))
+    && !!i.technical === this.technical()));
+  /** Technical settings mode (`/settings?level=technical`): only the knobs for whoever develops or debugs Hestia. */
+  readonly technical = signal(false);
+  readonly technicalCount = computed(() => this.items().filter(i => i.technical).length);
   /** The owner's own data, matching the search; Personal shows them in its sections (`personalSectionOf`). */
   readonly personalCentral = computed(() => this.items().filter(i => isPersonalKey(i.key)
     && matches(this.query(), i.label, i.help, i.key, i.group)).sort((a, b) => a.order - b.order));
+  /** One row per space with reminders (Personal → Notifications and reminders), matching the search. */
+  readonly reminderRows = computed<ReminderRow[]>(() => {
+    const rows = new Map<string, ReminderRow>();
+    for (const i of this.items()) {
+      const m = REMINDER_KEY.exec(i.key);
+      if (!m || i.technical) continue;
+      const row = rows.get(m[1]) ?? { module: m[1], label: moduleLabel(i.module || m[1]) };
+      if (m[2] === 'reminder.enabled') row.enabled = i;
+      else if (m[2] === 'reminder.max_per_week') row.perWeek = i;
+      else row.voice = i;
+      rows.set(m[1], row);
+    }
+    return [...rows.values()].sort((a, b) => a.label.localeCompare(b.label));
+  });
   /** Personal settings without a dedicated row in Personal (shown there as generic rows). */
-  readonly personalExtra = computed(() => this.items().filter(i => i.scope === 'user' && !PERSONAL_COVERED.has(i.key)
+  readonly personalExtra = computed(() => this.items().filter(i => i.scope === 'user' && !i.technical && !PERSONAL_COVERED.has(i.key)
     && matches(this.query(), i.label, i.help, i.key, i.group, moduleLabel(i.module))));
 
   /** Settings matching the search, or every system setting: the page is one list in chapters, like VS Code
@@ -91,9 +117,9 @@ export class CentralSettingsStore {
 
   /** Items after the "changed only" / "advanced" filters. */
   readonly visible = computed(() => this.scoped().filter(i =>
-    (this.showAdvanced() || !i.advanced || isModified(i)) && (!this.onlyModified() || isModified(i))));
+    (this.technical() || this.showAdvanced() || !i.advanced || isModified(i)) && (!this.onlyModified() || isModified(i))));
 
-  readonly hiddenAdvanced = computed(() => this.showAdvanced() ? 0 : this.scoped().filter(i => i.advanced && !isModified(i)).length);
+  readonly hiddenAdvanced = computed(() => this.showAdvanced() || this.technical() ? 0 : this.scoped().filter(i => i.advanced && !isModified(i)).length);
 
   /** Search hits per module (sidebar counters while searching). */
   readonly hitsByModule = computed(() => {
@@ -154,7 +180,8 @@ export class CentralSettingsStore {
   reveal(item: SettingItem): void {
     this.query.set('');
     this.onlyModified.set(false);
-    if (item.advanced) this.showAdvanced.set(true);
+    this.technical.set(!!item.technical);
+    if (item.advanced && !item.technical) this.showAdvanced.set(true);
   }
 
   async loadModules(): Promise<void> {

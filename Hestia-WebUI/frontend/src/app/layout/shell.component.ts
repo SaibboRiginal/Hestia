@@ -164,9 +164,12 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
           @case ('settings') {
             <div class="p-scroll">
-              <a class="item" routerLink="/settings" routerLinkActive="active" (click)="mobileOpen.set(false)"><hx-icon name="settings" [size]="17" /><span>{{ "Settings" | tr }}</span></a>
+              <a class="item" routerLink="/settings" routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' }" (click)="mobileOpen.set(false)"><hx-icon name="settings" [size]="17" /><span>{{ "Settings" | tr }}</span></a>
               <div class="p-sect">{{ "System" | tr }}</div>
               @for (l of nav.systemLinks(); track l.id) { <ng-container *ngTemplateOutlet="plain; context: { $implicit: l }" /> }
+              <a class="item" routerLink="/settings" [queryParams]="{ level: 'technical' }" routerLinkActive="active"
+                 [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', fragment: 'ignored', matrixParams: 'ignored' }"
+                 (click)="mobileOpen.set(false)"><hx-icon name="wrench" [size]="17" /><span>{{ "Technical settings" | tr }}</span></a>
               @if (!auth.local()) {
                 <button class="item dim" (click)="logout()" [title]="'Log out' | tr"><hx-icon name="logout" [size]="17" /><span>{{ "Log out" | tr }}</span></button>
               }

@@ -464,3 +464,5 @@ more (`HECATE_ENABLE_PROVIDER_*` removed: listed once their app is typed, config
 linked only from its card or Telegram (an old `GARMIN_EMAIL/PASSWORD` pair is used once if there are no tokens).
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: Gmail instant notices translated; new email check help without module names.
+
+**2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: `GET /api/gateway/calendar/calendars/options` (calendars of every linked account, main one first; providers `list_calendars()`) feeds «Calendar to import» of the agenda; `GET /api/gateway/phone/wifi/options` offers the Wi-Fi names the phone reported (memory only, last 5) for «Home Wi-Fi». Only this module checks the linked accounts (the duplicate check of system health was removed). Cooldowns and caches are `technical`.

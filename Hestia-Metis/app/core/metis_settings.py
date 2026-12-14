@@ -38,7 +38,7 @@ settings.declare([
             order=2, help="Which answer ratings (e.g. excellent, good) go into the training dataset."),
     setting(GOOD_LABELS, "Ratings considered good", "list", ["excellent", "good"], group=_GROUP, order=3,
             advanced=True,
-            help="In the weak points report, answers with these ratings don't count as errors."),
+            help="In the weak points report, answers with these ratings don't count as errors.", technical=True),
     setting(TRACES_KEEP_DAYS, "Days of conversations kept for training", "int", 365, group=_GROUP,
             min=7, max=3650, order=4,
             help="Each of your exchanges with the assistant stays local to build the training dataset; after these days it is deleted."),

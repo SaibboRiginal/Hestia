@@ -183,6 +183,8 @@ def agenda_rules() -> list[dict]:
 
 
 # ── Phone ────────────────────────────────────────────────────────────────────
+_seen_wifi: list[str] = []      # Wi-Fi names the phone reported, latest first (memory only, at most 5)
+
 def _home(wifi: str, explicit) -> bool | None:
     if isinstance(explicit, bool):
         return explicit
@@ -218,7 +220,12 @@ def phone_push(body: dict = Body(...), x_hestia_phone_token: str = Header(defaul
                          name="phone-notification").start()
         logger.info("event=phone_notification app=%s", app_name)
         return {"status": "ok"}
-    wifi = str(body.get("wifi") or "").strip()
+    wifi = str(body.get("wifi") or "").strip()[:64]
+    if wifi:                                   # offered as a choice in «Home Wi-Fi» (no typing the name)
+        if wifi in _seen_wifi:
+            _seen_wifi.remove(wifi)
+        _seen_wifi.insert(0, wifi)
+        del _seen_wifi[5:]
     state = {"home": _home(wifi, body.get("home")), "charging": body.get("charging") if isinstance(
         body.get("charging"), bool) else None, "battery": body.get("battery"), "at": at}
     _phone_state.clear()
@@ -233,6 +240,16 @@ def phone_push(body: dict = Body(...), x_hestia_phone_token: str = Header(defaul
                      name="phone-state").start()
     logger.info("event=phone_state home=%s charging=%s", state["home"], state["charging"])
     return {"status": "ok", "state": dict(_phone_state)}
+
+
+@router.get("/api/gateway/phone/wifi/options")
+def phone_wifi_options():
+    """Choices of «Home Wi-Fi» (Themis ``options_source``): the networks the phone said it was on, latest first,
+    then the ones already chosen. Empty until the phone sends its state once."""
+    chosen = [str(n) for n in (hecate_settings.get(PHONE_HOME_WIFI) or []) if str(n).strip()]
+    out = [{"value": n, "label": tr("{0} (the phone's network now)", n) if i == 0 else n}
+           for i, n in enumerate(_seen_wifi)]
+    return {"options": out + [{"value": n, "label": n} for n in chosen if n not in _seen_wifi] if out else []}
 
 
 @router.get("/api/gateway/phone/status")

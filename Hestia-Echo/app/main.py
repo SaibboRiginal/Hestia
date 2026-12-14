@@ -91,11 +91,12 @@ settings.declare([
     setting("echo.voice.max_chars", "Longest reading", "int", 1200, group="Voice", order=8, min=200, max=10000,
             unit="characters", help="Beyond it, the voice reads the start and says the rest is in the text."),
     setting("echo.listening.max_seconds", "Longest audio accepted", "int", 600, group="Voice", order=9, min=30,
-            max=7200, unit="s", advanced=True),
+            max=7200, unit="s", advanced=True, technical=True),
     setting("echo.live.silence_ms", "Pause that ends the live turn", "int", 1250, group="Voice", order=10,
             min=300, max=5000, unit="ms", help="In live mode: how much silence means «I'm done talking»."),
     setting(COOLDOWN_KEY, "Pause of an engine without quota", "int", 60, group="Voice", order=11, min=1, max=1440,
-            unit="min", advanced=True, help="When the provider does not say when the quota refills."),
+            unit="min", advanced=True, technical=True,
+            help="When the provider does not say when the quota refills."),
     setting("echo.audio.space_mb", "Space for audio", "int", 2048, group="Audio kept", order=20, min=100,
             max=200000, unit="MB",
             help="Beyond it, I first remove the oldest generated audio (it is remade from the text). I never remove your recordings: if they alone exceed the limit I tell you."),
@@ -108,13 +109,13 @@ settings.declare([
             order=40, min=0.1, max=0.9,
             help="With your voiceprint recorded, voices below this similarity (TV, other people) become silence before listening. Higher = stricter."),
     setting("echo.voiceprint.uses", "Where I recognise only your voice", "list", ["webui.live.listening"],
-            group="Your voice", order=41,
-            help="Voice uses where I filter other voices (e.g. webui.live.listening, telegram.voice_note). Without a recorded voiceprint I filter nothing."),
+            group="Your voice", order=41, options_source=f"{API}/usecases/options",
+            help="Where I filter out the other voices (TV, other people). Without a recorded voiceprint I filter nothing."),
     setting("echo.dictionary.confirmations", "Corrections to learn a word", "int", 2, group="Your voice",
             order=42, min=1, max=10, unit="times",
             help="After how many of your corrections a word enters the dictionary I pass to recognition."),
     setting("echo.pricing", "Prices", "object", {}, group="Voice", order=30, advanced=True,
-            help="«provider/model» → {minute: € per minute listened, mchars: € per million characters read}, for the Usage panel."),
+            help="«provider/model» → {minute: € per minute listened, mchars: € per million characters read}, for the Usage panel.", technical=True),
 ])
 
 hub = Hub(HUB_API_URL)
@@ -262,6 +263,13 @@ def chains():
 @app.get(f"{API}/usecases")
 def usecases():
     return {"items": blocks.describe_usecases()}
+
+
+@app.get(f"{API}/usecases/options")
+def usecase_options():
+    """Listening uses as choices (Themis ``options_source`` of «Where I recognise only your voice»)."""
+    return {"options": [{"value": u["id"], "label": u["label"]} for u in blocks.describe_usecases()
+                        if u.get("direction") == "listen"]}
 
 
 _PARTS = {"providers": PROVIDERS_KEY, "chains": CHAINS_KEY, "usecases": USECASES_KEY}

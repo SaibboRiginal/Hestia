@@ -1,7 +1,7 @@
 """Argus settings declared to Themis (central settings).
 
 Every tunable of the monitor (poll interval, log source, alert cooldown/batching,
-auto-remediation, repair rechecks, Forge proposals, provider auth checks) lives here;
+auto-remediation, repair rechecks, Forge proposals) lives here;
 env keeps only secrets and infrastructure (Hub URL, base URL, port, docs path).
 All values are read at use time (``settings.get``) → ``apply="live"``, except the
 per-container log buffer size (deque allocated once per container).
@@ -38,8 +38,6 @@ REPAIR_RECHECK_MAX = "argus.repair.recheck_max"
 ORACLE_GRACE = "argus.oracle.grace"
 REPAIR_RESTARTS = "argus.repair.max_restarts"
 REPAIR_RESTART_AFTER = "argus.repair.restart_after"
-AUTH_CHECK_ENABLED = "argus.auth_check.enabled"
-AUTH_CHECK_EVERY = "argus.auth_check.every_cycles"
 FORGE_ENABLED = "argus.forge.enabled"
 FORGE_THRESHOLD = "argus.forge.threshold"
 FORGE_WINDOW = "argus.forge.window"
@@ -53,7 +51,6 @@ STORAGE_DB_GB = "argus.storage.database_gb"
 STORAGE_GROWTH_MB = "argus.storage.growth_mb_day"
 
 _REMEDIATE_ON = {"key": REMEDIATE_ENABLED, "equals": True}
-_AUTH_ON = {"key": AUTH_CHECK_ENABLED, "equals": True}
 _FORGE_ON = {"key": FORGE_ENABLED, "equals": True}
 _DOCKER = {"key": LOG_SOURCE, "equals": "docker"}
 
@@ -62,32 +59,27 @@ settings.declare([
     # ── Checks ──────────────────────────────────────────────────────────────
     setting(POLL_INTERVAL, "Check interval", "int", 60, group="Checks", min=10, max=3600, unit="s",
             order=0, help="How often I check the modules' health and logs. Lower = faster notices."),
-    setting(AUTH_CHECK_ENABLED, "Google/Outlook access check", "bool", True, group="Checks", order=1,
-            help="Periodically checks that linked accounts work and tells you if they need to be signed in again."),
-    setting(AUTH_CHECK_EVERY, "Access check frequency", "int", 5, group="Checks", min=1, max=1440,
-            unit="cycles", order=2, depends_on=_AUTH_ON,
-            help="Every how many check cycles I verify the accesses (5 cycles of 60 s = every 5 minutes)."),
     # ── Log ─────────────────────────────────────────────────────────────────
     setting(LOG_SOURCE, "Log source", "enum", "hub", group="Logs", advanced=True, order=10,
             options=[("hub", "Central door (recommended)"), ("docker", "Docker (direct reading of the containers)")],
-            help="Where I read the module logs from. Docker needs access to the Docker socket."),
+            help="Where I read the module logs from. Docker needs access to the Docker socket.", technical=True),
     setting(HUB_LOG_LIMIT, "Log lines per module", "int", 200, group="Logs", min=10, max=5000, advanced=True,
-            order=11, help="How many log lines (warnings and errors) I read at most per module at each check."),
+            order=11, help="How many log lines (warnings and errors) I read at most per module at each check.", technical=True),
     setting(SEEN_CACHE_SIZE, "Memory of events already seen", "int", 5000, group="Logs", min=500, max=100000,
             advanced=True, order=12,
-            help="How many log events I remember so as not to tell you twice about the same."),
+            help="How many log events I remember so as not to tell you twice about the same.", technical=True),
     setting(IGNORE_HEALTH_ACCESS, "Ignore health checks in the logs", "bool", True, group="Logs", order=13,
             advanced=True, depends_on=_DOCKER,
-            help="Discards the containers' /health access lines (only noise)."),
+            help="Discards the containers' /health access lines (only noise).", technical=True),
     setting(IGNORE_PATTERNS, "Texts to ignore in the logs", "list",
             ["Outlook not linked"], group="Logs", order=14, depends_on=_DOCKER,
             help="Log lines containing one of these texts do not create notices."),
     setting(BUFFER_SIZE, "Lines in memory per container", "int", 500, group="Logs", min=50, max=10000,
             advanced=True, apply="restart", order=15, depends_on=_DOCKER,
-            help="How many log lines I keep in memory for each container."),
+            help="How many log lines I keep in memory for each container.", technical=True),
     setting(BACKFILL_MINUTES, "Past logs at startup", "int", 0, group="Logs", min=0, max=1440, unit="min",
             advanced=True, order=16, depends_on=_DOCKER,
-            help="How far back before startup I reread the logs of each container (0 = none)."),
+            help="How far back before startup I reread the logs of each container (0 = none).", technical=True),
     # ── Alerts ──────────────────────────────────────────────────────────────
     setting(ALERT_COOLDOWN, "Pause between identical notices", "int", 60, group="Notices", min=1, max=10080, unit="min",
             order=20, help="After a notice about a module, for how long I don't repeat it."),
@@ -102,10 +94,10 @@ settings.declare([
             help="Maintenance prepares the repair and shows it, without running it."),
     setting(REMEDIATE_ENVIRONMENT, "Environment", "enum", "dev", group="Repair", oracle="read", order=32,
             options=[("dev", "Development"), ("staging", "alt::Test"), ("prod", "Production")], advanced=True,
-            depends_on=_REMEDIATE_ON, help="Environment given to maintenance in repair requests."),
+            depends_on=_REMEDIATE_ON, help="Environment given to maintenance in repair requests.", technical=True),
     setting(REMEDIATE_TIMEOUT, "Wait for a repair answer", "int", 15, group="Repair", min=1, max=300,
             unit="s", advanced=True, order=33, depends_on=_REMEDIATE_ON,
-            help="How long I wait for maintenance when I ask for a repair."),
+            help="How long I wait for maintenance when I ask for a repair.", technical=True),
     setting(REPAIR_RECHECK, "First recheck", "int", 10, group="Repair", min=1, max=1440, unit="min",
             order=34, help="After how long I check a stopped module again (then the time doubles at each attempt)."),
     setting(REPAIR_RECHECK_MAX, "Longest recheck", "int", 360, group="Repair", min=1, max=10080,
@@ -127,10 +119,10 @@ settings.declare([
             help="How many times the same error must appear in the window before the proposal."),
     setting(FORGE_WINDOW, "Counting window", "int", 3600, group="Fix proposals", min=60,
             max=604800, unit="s", order=42, depends_on=_FORGE_ON, advanced=True,
-            help="Period in which I count repetitions of the same error."),
+            help="Period in which I count repetitions of the same error.", technical=True),
     setting(FORGE_COOLDOWN, "Pause between identical proposals", "int", 86400, group="Fix proposals", min=60,
             max=2592000, unit="s", order=43, depends_on=_FORGE_ON, advanced=True,
-            help="After a proposal for an error, for how long I don't repeat it."),
+            help="After a proposal for an error, for how long I don't repeat it.", technical=True),
     # ── Performance (Cindy D16 + 25): thresholds of the performance alerts ──
     setting(PERF_EVERY, "Measurement frequency", "int", 5, group="Performance", min=1, max=1440, unit="cycles",
             order=50, help="Every how many check cycles I measure memory, processor and response times."),
@@ -140,7 +132,7 @@ settings.declare([
             unit="%", order=52, help="Above this processor use (for several measurements in a row) I tell you."),
     setting(PERF_CPU_SAMPLES, "Measurements in a row above the limit", "int", 3, group="Performance", min=1, max=100,
             unit="measurements", order=53, advanced=True,
-            help="How many consecutive measurements above the processor limit before the notice (a short peak does not count)."),
+            help="How many consecutive measurements above the processor limit before the notice (a short peak does not count).", technical=True),
     setting(PERF_RESPONSE_MS, "Slow answer", "int", 3000, group="Performance", min=100, max=60000,
             unit="ms", order=54, help="If a module answers slower than this for several measurements in a row I tell you."),
     setting(STORAGE_DB_GB, "Largest data size", "int", 10, group="Performance", min=1, max=10000,

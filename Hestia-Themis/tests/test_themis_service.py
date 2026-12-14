@@ -171,3 +171,15 @@ def test_confirm_card_shows_choice_labels():
     themis._emit = lambda *a: None
     p = themis.propose("oracle.chat.tone", "direct", proposer="oracle", origin={"client": "webui", "session_id": "s"})
     assert p["confirm"]["prompt"].startswith("«Tono delle risposte»: Caldo → Diretto")
+
+
+@pytest.mark.unit
+def test_enum_with_live_choices_accepts_the_module_value():
+    """A list given live by a module (calendars, voice engines) has no static options: its value is accepted, not
+    refused as «not allowed» (2026-12-14 settings cleanup)."""
+    from app.core.validation import validate
+    defn = setting("chronos.sync.calendar_id", "Calendar to import", "enum", "primary",
+                   options_source="hecate:/api/gateway/calendar/calendars/options")
+    assert validate(defn, "abc@group.calendar.google.com") == "abc@group.calendar.google.com"
+    with pytest.raises(Exception):
+        validate(defn, {"x": 1})

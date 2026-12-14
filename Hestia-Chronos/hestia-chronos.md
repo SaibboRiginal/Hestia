@@ -579,3 +579,5 @@ The agenda pages use the shared page header and empty state; owner labels use pe
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «Tired with modules failing» help without module names.
+
+**2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: «Calendar to import» (`chronos.sync.calendar_id`) is a list of your calendars (Hecate options), the main one by default. Agenda tick, task attempts, reminder poll and calendar days back are `technical`.

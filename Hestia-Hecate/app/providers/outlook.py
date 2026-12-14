@@ -189,6 +189,12 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
     def _auth_headers(self) -> dict:
         return {"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"}
 
+    def list_calendars(self) -> list[dict]:
+        who = "me" if self._user_id == "me" else f"users/{self._user_id}"
+        rows = self._get(f"{_GRAPH_BASE}/{who}/calendars").get("value", [])
+        return [{"id": str(r.get("id")), "name": str(r.get("name") or r.get("id")),
+                 "primary": bool(r.get("isDefaultCalendar"))} for r in rows]
+
     def _events_url(self, calendar_id: str) -> str:
         who = "me" if self._user_id == "me" else f"users/{self._user_id}"
         if calendar_id == "primary" or not calendar_id:

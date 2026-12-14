@@ -47,7 +47,6 @@ _unhealthy_lock = threading.Lock()
 _seen_log_fingerprints: set[str] = set()
 _seen_log_order: deque[str] = deque()
 _seen_log_lock = threading.Lock()
-_monitor_cycle_count: int = 0
 
 # ── Repair follow-up in the assistant agenda ────────────────────────────────
 # A service that stays down is not forgotten: Argus plans "argus.repair.<svc>"
@@ -186,141 +185,11 @@ def _monitor_loop() -> None:
         time.sleep(cfg.get_int(cfg.POLL_INTERVAL, 10))
 
 
-def _check_provider_auth() -> None:
-    """Discover auth-capable gateway services from Hub and verify their
-    provider status.  Emits ``service.action_required`` events for any
-    provider that is configured but not currently active.
-
-    Service-agnostic — any service registered with the ``domain:auth_api``
-    topology tag and a ``/api/gateway/auth/status`` endpoint is checked.
-    """
-    import requests as _req
-
-    # 1) Discover auth-capable services via Hub topology tags
-    try:
-        registry_resp = _req.get(
-            f"{hub_client.HUB_API_URL}/registry/services", timeout=6)
-        if registry_resp.status_code != 200:
-            logger.warning(
-                "event=provider_auth_registry_fetch_failed status=%s",
-                registry_resp.status_code)
-            return
-        all_services = (registry_resp.json() or {}).get("services") or []
-    except Exception as exc:
-        logger.warning("event=provider_auth_registry_fetch_error error=%s", exc)
-        return
-
-    auth_services: list[dict] = []
-    for svc in all_services:
-        if not isinstance(svc, dict):
-            continue
-        topology = svc.get("topology_tags") or []
-        if not isinstance(topology, list):
-            continue
-        if "domain:auth_api" in topology:
-            auth_services.append(svc)
-
-    if not auth_services:
-        return  # No auth-capable services registered — nothing to check
-
-    # 2) Query each auth service's provider status
-    for svc in auth_services:
-        svc_name = str(svc.get("name", "")).strip()
-        if not svc_name:
-            continue
-        try:
-            resp = _req.post(
-                f"{hub_client.HUB_API_URL}/route/{svc_name}/api/gateway/auth/status",
-                json={
-                    "method": "GET",
-                    "headers": {},
-                    "query": {},
-                    "body": None,
-                    "timeout_seconds": 8,
-                },
-                timeout=10,
-            )
-            if resp.status_code != 200:
-                logger.warning(
-                    "event=provider_auth_check_non200 service=%s status=%s",
-                    svc_name, resp.status_code)
-                continue
-            routed = resp.json() or {}
-            status_code = int(routed.get("status_code", 500))
-            if status_code >= 400:
-                logger.warning(
-                    "event=provider_auth_check_error service=%s status=%s",
-                    svc_name, status_code)
-                continue
-            data = routed.get("payload") or {}
-        except Exception as exc:
-            logger.warning(
-                "event=provider_auth_check_request_failed service=%s error=%s",
-                svc_name, exc)
-            continue
-
-        # 3) Emit action_required events for configured-but-inactive providers
-        providers = data.get("providers") or []
-        runtime = data.get("runtime") or {}
-        # Provider names differ between the env list and the runtime registry
-        # ("microsoft" vs "outlook"): normalize, or Outlook is "broken" forever.
-        _aliases = {"microsoft": "outlook", "outlook": "outlook", "google": "google"}
-        active = {_aliases.get(str(a).lower(), str(a).lower()) for a in (runtime.get("active") or [])}
-        for p in providers:
-            if not isinstance(p, dict):
-                continue
-            p_name = str(p.get("provider", "")).strip()
-            configured = bool(p.get("configured", False))
-            if not configured or not p_name:
-                continue
-            if _aliases.get(p_name.lower(), p_name.lower()) in active:
-                continue  # Already active
-
-            _ts = datetime.now(timezone.utc).strftime("%Y%m%d-%H")
-            try:
-                _req.post(
-                    f"{hub_client.HUB_API_URL}/route/hermes/api/events/ingest",
-                    json={
-                        "method": "POST",
-                        "headers": {},
-                        "query": {},
-                        "body": {
-                            "event_type": "service.action_required",
-                            "domain": "system",
-                            "entity_id": f"argus-auth-{svc_name}-{p_name}-{_ts}",
-                            "payload": {
-                                "action": f"reauth_{p_name}",
-                                "_message": tr("⚠️ <b>{0}</b> on <b>{1}</b> needs to sign in again. "
-                                               "Use the button below.", p_name.title(), svc_name.title()),
-                                "_actions": [
-                                    {
-                                        "text": tr("🔑 Sign in to {0} again", p_name.title()),
-                                        "command": f"gateway_auth_initiate_{p_name}",
-                                    }
-                                ],
-                                "service": svc_name,
-                                "source": "argus.provider_auth_check",
-                            },
-                        },
-                        "timeout_seconds": 8,
-                    },
-                    timeout=10,
-                )
-            except Exception as exc:  # Hermes/Hub down must not abort the monitor cycle
-                logger.warning("[🔄] event=argus_provider_auth_event_failed service=%s provider=%s error=%s",
-                               svc_name, p_name, exc)
-                continue
-            logger.info(
-                "event=argus_provider_auth_event_sent service=%s provider=%s",
-                svc_name, p_name)
-
-
 def _performance_alert(service: str, metric: str, message: str) -> None:
     send_alert(ServiceAlert(service=service, kind="performance", level="WARNING", message=message, metric=metric))
 
 
 def _run_once() -> None:
-    global _monitor_cycle_count
     t0 = time.perf_counter()
     logger.info("event=monitor_cycle_start")
     services = hub_client.discover_services()
@@ -330,11 +199,8 @@ def _run_once() -> None:
     performance.maybe_sample(health, hub_api_url=hub_client.HUB_API_URL, route=hub_client.route,
                              alert=_performance_alert)
 
-    # --- Provider auth check (periodic) ---
-    if cfg.get_bool(cfg.AUTH_CHECK_ENABLED):
-        _monitor_cycle_count += 1
-        if _monitor_cycle_count % cfg.get_int(cfg.AUTH_CHECK_EVERY, 1) == 0:
-            _check_provider_auth()
+    # Linked accounts (Google/Outlook) are checked by the module that owns them, with one setting (2026-12-14
+    # settings cleanup: the second check here sent the same notice twice).
 
     # --- Oracle watch: its own notice replaces the generic one below ---
     oracle = health.get(oracle_watch.ORACLE)
