@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-14
 
+- The assistant's system prompt rewritten in full: same personality, plus backbone (no empty praise, owns mistakes, stays calm), memory used with measure (only when it changes the answer, never sensitive or open matters first, never «I remember»), clearer style and formatting, rules for web content, searches on today's facts and confirmation before irreversible steps; the memory saves only what you said; her first message never opens on hard topics → `docs/work/2026-12-14-oracle-system-prompt/` [ext-chat]
+
 - Settings search highlights the words it found in every setting, as in VS Code → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
 
 - Settings in VS Code style: the main menu stays, the page menu is a list of chapters (Personal, Data, Your spaces, System) lit while you scroll one continuous list; one search and the «Only changed» / «Advanced» filters for the whole page; on the phone a «Go to» menu → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]

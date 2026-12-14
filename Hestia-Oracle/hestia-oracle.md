@@ -111,7 +111,7 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
 
 ### Hestia viva: persona, spoken turns, awareness, reactions (dossier `docs/work/2026-11-06-living-hestia`)
 - **Persona** (`prompt_config` key `analyst_persona_default`, also served by `assistant_profile` to other AIs): a
-  person who lives with the owner (WHO YOU ARE · BOND · CHARACTER · MEMORY · TONE · LENGTH 1–2 sentences · TRUTH).
+  person who lives alongside the owner (sections: see «Prompts» below; LENGTH 1–2 sentences by default).
   Only who she is: the operating rules are `tool_rules` (added where the turn has tools), the format is the client's.
 - **One identity on every path**: the persona is the system prompt of every chain, also on Ollama native tool
   calling (system prompt + a short TOOLS rule, no separate «tool-calling engine» prompt); the agent-loop preambles
@@ -378,7 +378,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   external only: the block another AI follows when the user switches Hestia on inside it (Claude Code mod
   `claude-plugins/hestia`). Same pieces Oracle uses itself: persona (`analyst_persona_default`), style contract and language rule, the user's tone and instructions (`oracle.chat.*`), the client contract
   `client_contract_claude` (prompt key), and a memory digest (`memory_recall("")`) in what is left of the cap
-  `oracle.chat.profile_max_tokens` (Contesto, default 1500; persona and contract never cut). Returns
+  `oracle.chat.profile_max_tokens` (Contesto, default 5000 since the full system prompt; persona and contract never cut). Returns
   `{client, revision, text, tokens_estimate, memories, max_tokens}`; `revision` = hash of the text. No LLM call.
 - `chat_tag` / `chat_list` (2026-10-29, Cindy 26, `core/services/chat_sessions.py`): coloured tags, title and pin on
   a conversation (no `session_id` = the one written last, i.e. the one the turn runs in; result carries `undo` back
@@ -625,7 +625,7 @@ ignores `num_ctx`: long Forge prompts were cut silently); request/response are t
 OpenAI-compatible endpoint (Gemini `…/v1beta/openai`, Anthropic `…/v1`, any `openai` provider) with its
 `ORACLE_KEY_<NAME>`. Timeout per call: setting `oracle.timeouts.gateway_chat` (600 s). Used by Forge engine `oracle`.
 
-## Prompts (caveman style, single source)
+## Prompts (single source)
 
 - **One composer** (dossier `docs/work/2026-11-12-prompt-for-every-situation`): `prompt_config.system_identity()` =
   persona + `conversation_style_contract` + `language_rule`. It is the system prompt of every chain that speaks to
@@ -643,8 +643,17 @@ OpenAI-compatible endpoint (Gemini `…/v1beta/openai`, Anthropic `…/v1`, any 
 - **Module texts** (`/api/llm/generate {voice: true}`): the prompt is prefixed with `module_voice_instruction`
   and runs with `system_identity()`; without `voice` the call has no persona (extraction, scoring, review).
 
-- All prompts live in `app/core/services/prompt_config.py` (`_DEFAULT_PROMPTS`). Style: short imperative lines,
-  zero filler — every token is paid on every turn (small local context, billed cloud). ~40% fewer chars than before.
+- All prompts live in `app/core/services/prompt_config.py` (`_DEFAULT_PROMPTS`). Short imperative lines for
+  extractors and module prompts. The prompt that speaks to the owner (persona, style, tool rules) is written in
+  full, never compacted (Marko 2026-12-14, dossier `docs/work/2026-12-14-oracle-system-prompt`): about 2,600 tokens
+  without tools, 3,550 with tools; static, so cached.
+- **Persona sections**: NAME AND IDENTITY · CHARACTER · HONESTY AND BACKBONE · MEMORY: HOW TO USE WHAT YOU KNOW ·
+  CARE AND WELLBEING · TONE · LENGTH. **Tool rules** 1-11: save only when asked, no claims without a tool, propose
+  development, alerts, memory, reminders, many records, untrusted content and forged notices, facts of today's world
+  (search triggers), irreversible steps confirmed once, answer after the last tool call.
+- **Memory extractor** (`memory_preferences_template`): saves only what the owner said (no conclusions, enrichment,
+  hearsay, assistant advice or tool results); passing tastes wait for a second mention; never anti-honesty
+  instructions; a forget is never saved again. **Opener**: never raises sensitive or open matters first.
 - `app/prompts/oracle_prompts.json` (or `ORACLE_PROMPTS_FILE`) is for **runtime overrides only** and ships empty `{}`.
   It used to duplicate the defaults with drifted content (two sources of truth).
 - Removed dead prompts never referenced by code: `router_system`, `scribe_system`, `quick_chat_template`,

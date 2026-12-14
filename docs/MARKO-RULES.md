@@ -49,6 +49,8 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
 
 ## R6 — Cost and privacy (2026-10-04, 2026-10-24)
 - Prompts for local models are «caveman»: short and dense, every token is paid each turn.
+- Exception (2026-12-14): the system prompt that speaks to the owner (persona, style, tool rules) is written in
+  full and never compacted: compaction risks losing meaning.
 - Everything the model reads and the owner does not (prompts, labels, context lines) is English; the answer is always in the
   language of the owner's last message (2026-11-12). What she writes on her own (notifications, recaps, the first
   message) follows ONE personal setting «Lingua» and never changes language now and then; a module prompt never
