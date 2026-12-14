@@ -647,3 +647,9 @@ ends=(low, high))` gives a float the words of its slider ends; `editor="date"` a
 `unit_id` (clients convert durations with it). `reminders.reminder_settings` gives «Most reminders per week» a help
 line. Italian catalog: the settings texts rewritten without module names, the English leftovers (addresses, Gmail
 instant notices, WebUI settings) and the new Personal chapters. New gate `tools/governance/check_settings_texts.py`.
+
+**2026-12-14 (settings cleanup step 2)**: `settings_client.setting(..., technical=True)` marks a developer knob
+(implies `advanced`): clients keep it off the Settings page and list it in Technical settings; `declare_log_level()`
+is technical. The reminder settings of `hestia_common.reminders` are shown by the WebUI as one table in Personal.
+Italian catalog: Technical settings, the reminders table, «connect it first» for empty live lists, the site voice
+uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi choice.

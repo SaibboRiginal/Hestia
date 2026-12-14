@@ -3636,6 +3636,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/gateway/phone/wifi/options:
+    get:
+      tags: [Hecate]
+      summary: "Choices of «Home Wi-Fi» (Themis options_source): networks the phone reported, latest first, then the chosen ones → {options}"
+      servers:
+        - url: http://localhost:19003
+      responses:
+        "200": {description: "{options: [{value, label}]}"}
+
   /api/gateway/phone/status:
     get:
       tags: [Hecate]
@@ -3644,6 +3653,15 @@ paths:
         - url: http://localhost:19003
       responses:
         "200": {description: OK}
+
+  /api/gateway/calendar/calendars/options:
+    get:
+      tags: [Hecate]
+      summary: "The owner's calendars as choices (Themis options_source of «Calendar to import»): main one first → {options}"
+      servers:
+        - url: http://localhost:19003
+      responses:
+        "200": {description: "{options: [{value, label}]} (empty when no account is linked)"}
 
   /api/gateway/calendar/calendars:
     post:
@@ -9361,7 +9379,7 @@ paths:
                 owner: {type: string, example: argus}
                 definitions:
                   type: array
-                  description: "setting(): {key, label, type: enum|bool|int|float|string|text|model|time|duration|list|object, default, group, help, options[{value,label}], min, max, unit, apply: live|restart, scope: system|user, depends_on, oracle: propose|read|none, advanced, order, options_source, fields, row, column, editor (places|date|llm_*|voice_*|connection:<card>), ends [low, high] (slider words for a float), unit_id (declared unit, untranslated, in served items)}"
+                  description: "setting(): {key, label, type: enum|bool|int|float|string|text|model|time|duration|list|object, default, group, help, options[{value,label}], min, max, unit, apply: live|restart, scope: system|user, depends_on, oracle: propose|read|none, advanced, order, options_source, fields, row, column, editor (places|date|llm_*|voice_*|connection:<card>), ends [low, high] (slider words for a float), unit_id (declared unit, untranslated, in served items), technical (off the Settings page, listed in Settings › Technical settings; implies advanced)}"
                   items: {type: object}
                 presets:
                   type: array
@@ -13862,6 +13880,15 @@ paths:
         - url: http://localhost:19021
       responses:
         "200": {description: OK}
+
+  /api/voice/usecases/options:
+    get:
+      tags: [Echo]
+      summary: "Listening uses as choices (Themis options_source of «Where I recognise only your voice») → {options}"
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: "{options: [{value, label}]}"}
 
   /api/voice/blocks/{part}:
     put:

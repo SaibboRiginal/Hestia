@@ -119,47 +119,47 @@ settings.declare([
 
     # ── Retrospective (expert) ──────────────────────────────────────────────
     setting(RETRO_WINDOW, "Outcomes remembered", "int", 24, group=_G_RETRO, min=1, max=500, advanced=True,
-            help="How many recent outcomes the assistant considers to understand what is going wrong."),
+            help="How many recent outcomes the assistant considers to understand what is going wrong.", technical=True),
     setting(RETRO_FAILURE_URGENCY_BOOST, "Urgency boost for failures", "float", 0.07, group=_G_RETRO,
             min=0.0, max=0.5, advanced=True,
-            help="How much each consecutive failure raises the urgency of new ideas."),
+            help="How much each consecutive failure raises the urgency of new ideas.", technical=True),
     setting(RETRO_UNRESOLVED_URGENCY_BOOST, "Urgency boost for open commitments", "float", 0.04, group=_G_RETRO,
             min=0.0, max=0.5, advanced=True,
-            help="How much each unresolved commitment raises the urgency of new ideas."),
+            help="How much each unresolved commitment raises the urgency of new ideas.", technical=True),
     setting(RETRO_UNRESOLVED_USEFULNESS_BOOST, "Usefulness boost for open commitments", "float", 0.03,
             group=_G_RETRO, min=0.0, max=0.5, advanced=True,
-            help="How much each unresolved commitment raises the estimated usefulness of new ideas."),
+            help="How much each unresolved commitment raises the estimated usefulness of new ideas.", technical=True),
     setting(COMMITMENT_TTL, "Duration of a commitment", "int", 86400, group=_G_RETRO, min=60, max=2592000, unit="s",
             advanced=True,
-            help="After how long an unresolved suggestion expires (also for the suggestions given to the chat)."),
+            help="After how long an unresolved suggestion expires (also for the suggestions given to the chat).", technical=True),
 
     # ── Oracle hints ────────────────────────────────────────────────────────
     setting(HINTS_ENABLED, "Suggestions to the assistant", "bool", True, group=_G_HINTS,
             help="Its ideas reach the chat too, so the assistant takes them into account when you talk to it."),
     setting(HINTS_TIMEOUT, "Wait to send a suggestion", "int", 8, group=_G_HINTS, min=1, max=120, unit="s",
             advanced=True, depends_on=_ON_HINTS,
-            help="How long to wait for the chat when a suggestion is passed to it."),
+            help="How long to wait for the chat when a suggestion is passed to it.", technical=True),
 
     # ── Thinking records ────────────────────────────────────────────────────
     setting(THINKING_ARCHIVE_ENABLED, "Save thoughts in the archive", "bool", True, group=_G_RECORDS,
             help="Keeps every thought cycle (what it saw, considered and decided)."),
     setting(THINKING_STORE_MAX, "Thoughts kept in memory", "int", 100, group=_G_RECORDS, min=5, max=1000,
-            advanced=True, help="How many recent thought cycles stay ready to show you."),
+            advanced=True, help="How many recent thought cycles stay ready to show you.", technical=True),
     setting(TASK_STORE_MAX, "Tasks kept in memory", "int", 500, group=_G_RECORDS, min=50, max=5000,
             apply="restart", advanced=True,
-            help="How many recent tasks the assistant remembers (from the next restart)."),
+            help="How many recent tasks the assistant remembers (from the next restart).", technical=True),
 
     # ── Observer + strategist ───────────────────────────────────────────────
     setting(OBSERVE_TIMEOUT, "Module observation wait", "float", 8.0, group=_G_STRATEGY, min=1, max=60,
             unit="s", advanced=True,
-            help="How long to wait for each part when the assistant collects the system state."),
+            help="How long to wait for each part when the assistant collects the system state.", technical=True),
     setting(OBSERVE_ENTITY_WINDOW_HOURS, "News considered", "int", 24, group=_G_STRATEGY, min=1, max=720,
             unit="h", help="How far back to look for new module data (e.g. listings, events)."),
     setting(STRATEGIST_ENABLED, "Ideas with the model", "bool", True, group=_G_STRATEGY,
             help="The assistant uses the model to turn what it observes into ideas and proposals."),
     setting(STRATEGIST_TIMEOUT, "Wait for ideas from the model", "float", 20.0, group=_G_STRATEGY, min=5, max=300,
             unit="s", advanced=True, depends_on=_ON_STRATEGIST,
-            help="How long to wait for the model for each round of ideas."),
+            help="How long to wait for the model for each round of ideas.", technical=True),
     setting(STRATEGIST_MAX_CANDIDATES, "Ideas per cycle", "int", 3, group=_G_STRATEGY, min=1, max=10,
             depends_on=_ON_STRATEGIST,
             help="How many ideas at most the assistant evaluates in each cycle."),
@@ -176,24 +176,24 @@ settings.declare([
             unit="days", help="Consolidates the memory of the conversations active in the last N days."),
     setting(MEMORY_LOOKBACK_HOURS, "Shortest interval per session", "int", 24, group=_G_MEMORY, min=1, max=720,
             unit="h", advanced=True,
-            help="The same conversation is not consolidated again before this time."),
+            help="The same conversation is not consolidated again before this time.", technical=True),
     setting(MEMORY_ORACLE_TIMEOUT, "Memory analysis wait", "int", 30, group=_G_MEMORY, min=5, max=600,
-            unit="s", advanced=True, help="How long to wait for the model that extracts the facts to remember."),
+            unit="s", advanced=True, help="How long to wait for the model that extracts the facts to remember.", technical=True),
     setting(MEMORY_PREFERENCE_DECAY_DAYS, "Preference forgetting", "int", 90, group=_G_MEMORY, min=7, max=3650,
             unit="days",
             help="Preferences no longer confirmed for this long lose importance."),
     setting(MEMORY_REINFORCE_THRESHOLD, "Confirmations to reinforce", "int", 3, group=_G_MEMORY, min=1, max=50,
-            advanced=True, help="How many times a pattern must repeat before becoming a strong preference."),
+            advanced=True, help="How many times a pattern must repeat before becoming a strong preference.", technical=True),
 
     # ── Skill curation ──────────────────────────────────────────────────────
     setting(SKILLS_MIN_SESSIONS, "Sessions to create a skill", "int", 3, group=_G_SKILLS, min=1, max=50,
             help="How many similar conversations are needed to draw a skill from them."),
     setting(SKILLS_SIM_THRESHOLD, "Similarity between conversations", "float", 0.90, group=_G_SKILLS,
             min=0.5, max=1.0, advanced=True,
-            help="How similar two conversations must be to be grouped."),
+            help="How similar two conversations must be to be grouped.", technical=True),
     setting(SKILLS_DEDUP_THRESHOLD, "Similarity for duplicate skills", "float", 0.95, group=_G_SKILLS,
             min=0.5, max=1.0, advanced=True,
-            help="Beyond this similarity two skills are considered the same and are merged."),
+            help="Beyond this similarity two skills are considered the same and are merged.", technical=True),
     setting(SKILLS_STALE_DAYS, "Unused skills to deprecate", "int", 30, group=_G_SKILLS, min=1, max=3650,
             unit="days", help="A skill not used for this long is deprecated."),
     setting(SKILLS_HARD_DELETE_DAYS, "Unused skills to delete", "int", 90, group=_G_SKILLS, min=1,
@@ -201,7 +201,7 @@ settings.declare([
             help="A rarely used skill idle for this long is deleted."),
     setting(SKILLS_CORE_USE_COUNT, "Uses for a core skill", "int", 50, group=_G_SKILLS, min=1, max=10000,
             advanced=True,
-            help="A skill used successfully more than this becomes core."),
+            help="A skill used successfully more than this becomes core.", technical=True),
 
     # ── Life reflection (signals of the modules → links between domains → the evening recap) ─
     setting(REFLECTION_MAX_PER_DAY, "Observations per day", "int", 2, group=_G_REFLECTION, min=1, max=5,
@@ -212,12 +212,12 @@ settings.declare([
             unit="weeks", help="How many weeks with data are needed before linking two habits."),
     setting(REFLECTION_MIN_CORRELATION, "Weakest link strength", "float", 0.6, group=_G_REFLECTION,
             min=0.3, max=0.95, advanced=True,
-            help="How much two trends must move together (correlation) to count."),
+            help="How much two trends must move together (correlation) to count.", technical=True),
     setting(REFLECTION_REPEAT_DAYS, "Don't repeat before", "int", 14, group=_G_REFLECTION, min=1, max=180,
             unit="days", advanced=True, help="The same observation does not come back before this."),
     setting(REFLECTION_DETAIL_BUDGET, "Details asked of each area", "int", 600, group=_G_REFLECTION, min=100,
             max=3000, unit="characters", advanced=True,
-            help="How much text to ask an area when a signal deserves a closer look."),
+            help="How much text to ask an area when a signal deserves a closer look.", technical=True),
 
     # ── She writes first (docs/work/2026-11-12-identity-and-proactivity). WHEN = agenda window athena.talk ──
     setting(TALK_MAX_PER_DAY, "How many times a day", "int", 2, group=_G_TALK, min=0, max=6,
@@ -240,7 +240,7 @@ settings.declare([
 
     # ── Conversation audit ──────────────────────────────────────────────────
     setting(AUDIT_TIMEOUT, "Audit wait", "float", 40.0, group=_G_AUDIT, min=5, max=600, unit="s",
-            advanced=True, help="How long to wait for the model that rates the answers."),
+            advanced=True, help="How long to wait for the model that rates the answers.", technical=True),
     setting(AUDIT_MAX_TURNS, "Answers per audit", "int", 20, group=_G_AUDIT, min=1, max=100,
             help="How many recent answers an audit evaluates if you don't say otherwise."),
 
@@ -251,7 +251,7 @@ settings.declare([
     setting(RECAP_MAX_CHARS, "Longest recap", "int", 900, group=_G_RECAP, min=200, max=4000,
             unit="characters", help="The recap stays under this length."),
     setting(RECAP_PIECE_TIMEOUT, "Wait for each area", "float", 5.0, group=_G_RECAP, min=1, max=30, unit="s",
-            advanced=True, help="How long to wait for each area (training, expenses…) before making the recap without it."),
+            advanced=True, help="How long to wait for each area (training, expenses…) before making the recap without it.", technical=True),
 ]).declare_log_level()
 settings.follow_personal()      # the owner's language: texts for people written by the model
 

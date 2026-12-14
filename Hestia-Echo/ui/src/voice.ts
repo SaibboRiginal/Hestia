@@ -56,6 +56,8 @@ export class EchoVoice extends HestiaElement {
 
   connectedCallback() {
     super.connectedCallback();
+    const tab = String(this.ctx?.query?.tab || '');   // «Change the voice engines» in Settings opens the Engines tab
+    if (TABS.some(t => t.id === tab)) this.tab = tab;
     this.onHost('refresh', () => this.loadTab());
   }
   disconnectedCallback() { super.disconnectedCallback(); this.playing?.pause(); if (this.recording) this.rec.stop(); }

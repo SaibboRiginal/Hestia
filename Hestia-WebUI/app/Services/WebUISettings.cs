@@ -88,7 +88,7 @@ public class WebUISettings
         int order, string help, string oracle = "read") => new()
     {
         ["key"] = key, ["label"] = label, ["type"] = type, ["default"] = def, ["group"] = "Plugins and dashboards",
-        ["help"] = help, ["apply"] = "live", ["scope"] = "user", ["oracle"] = oracle, ["advanced"] = true,
+        ["help"] = help, ["apply"] = "live", ["scope"] = "user", ["oracle"] = oracle, ["advanced"] = true, ["technical"] = true,
         ["order"] = order,
     };
 

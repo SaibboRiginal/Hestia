@@ -339,3 +339,5 @@ app keep «Hestia».
 The page is «House hunting» with the shared header; Statistics is a tab of the shell, so the in-page Statistics/back buttons are gone. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: mail senders and extraction help without module names.
+
+**2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.

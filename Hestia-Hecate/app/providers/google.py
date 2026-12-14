@@ -115,6 +115,16 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
                                      eventId=event_id, body=patch).execute()
         return True
 
+    def list_calendars(self) -> list[dict]:
+        out, page = [], None
+        while True:
+            resp = self._service.calendarList().list(pageToken=page, maxResults=250).execute()
+            out += [{"id": str(r.get("id")), "name": str(r.get("summary") or r.get("id")), "primary": bool(r.get("primary"))}
+                    for r in resp.get("items", [])]
+            page = resp.get("nextPageToken")
+            if not page:
+                return out
+
     def ensure_calendar(self, name: str) -> str:
         """Find the calendar by its title among the user's calendars, else create it (scope ``calendar``)."""
         wanted = str(name or "").strip()

@@ -32,6 +32,8 @@ export interface SettingItem {
   scope: 'system' | 'user';
   oracle: 'propose' | 'read' | 'none';
   advanced: boolean;
+  /** A knob for whoever develops or debugs Hestia: only in System › Technical settings. */
+  technical?: boolean;
   order: number;
   depends_on?: { key: string; equals?: unknown; not_equals?: unknown };
   row?: string;

@@ -138,6 +138,26 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
                   }
                 </div>
               }
+              @case ('reminders') {
+                <table class="rem">
+                  <thead><tr><th>{{ "Space" | tr }}</th><th>{{ "Reminders" | tr }}</th><th>{{ "At most a week" | tr }}</th><th>{{ "By voice too" | tr }}</th></tr></thead>
+                  <tbody>
+                    @for (row of reminderRows(); track row.module) {
+                      <tr>
+                        <td class="sp">{{ row.label }}</td>
+                        <td>@if (row.enabled; as e) { <hx-toggle [checked]="!!e.value" [attr.title]="('Reminders' | tr) + ' · ' + row.label" (changed)="store.set(e, $event)" /> }</td>
+                        <td>@if (row.perWeek; as w) {
+                          <select class="hx-select n" [disabled]="!row.enabled?.value" [attr.aria-label]="('At most a week' | tr) + ' · ' + row.label"
+                                  (change)="store.set(w, +$any($event.target).value)">
+                            @for (n of weekCounts(w); track n) { <option [value]="n" [selected]="w.value === n">{{ n }}</option> }
+                          </select>
+                        }</td>
+                        <td>@if (row.voice; as v) { <hx-toggle [checked]="!!v.value" [attr.title]="('By voice too' | tr) + ' · ' + row.label" (changed)="store.set(v, $event)" /> }</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              }
               @case ('new_session') { <button hx-btn size="sm" (click)="newSession()">{{ "New session" | tr }}</button> }
               @case ('reset') { <button hx-btn size="sm" icon="refresh" (click)="reset()">{{ "f::Restore" | tr }}</button> }
             }
@@ -184,6 +204,11 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
     .knobs { display: flex; flex-direction: column; gap: 10px; width: 100%; }
     .knob { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .kl { width: 110px; font-size: 13px; color: var(--text-2); }
+    .rem { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .rem th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-3); padding: 0 8px 6px 0; }
+    .rem td { padding: 6px 8px 6px 0; border-top: 1px solid var(--border); vertical-align: middle; }
+    .rem .sp { font-weight: 500; }
+    .rem .n { width: 72px; }
   `],
 })
 export class PersonalSettingsComponent implements OnInit {
@@ -225,7 +250,7 @@ export class PersonalSettingsComponent implements OnInit {
       .filter(s => q || (this.all() ? s.id !== 'plugin' : s.id === this.section()))
       .map(s => ({ section: s,
         central: this.store.personalCentral().filter(i => personalSectionOf(i.key) === s.id),
-        rows: PERSONAL_ROWS.filter(r => r.section === s.id
+        rows: PERSONAL_ROWS.filter(r => r.section === s.id && (r.id !== 'reminders' || this.reminderRows().length)
           && (!q || matches(q, r.label, r.help, r.keywords, s.label, 'personal'))) }))
       .filter(s => s.rows.length || s.central.length || (s.section.id === 'assistant' && this.store.personalExtra().length));
   });
@@ -250,6 +275,12 @@ export class PersonalSettingsComponent implements OnInit {
     denied: tr('The browser blocks them: allow them from the site settings.'), off: tr('Off on this device.'),
     on: tr('Active on this device.'), busy: tr('alt::One moment…'),
   })[this.push.state()]);
+
+  readonly reminderRows = this.store.reminderRows;
+  weekCounts(w: SettingItem): number[] {
+    const lo = w.min ?? 1, hi = w.max ?? 7;
+    return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  }
 
   ngOnInit(): void { void this.push.refresh(); void this.look.loadPets(); }
 

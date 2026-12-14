@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { ActivatedRoute, ParamMap, Router } from '@angular/router';
+import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { IconComponent, ResizeHandleComponent, ToggleComponent, savedWidth } from '../../ui';
 import { CentralSettingsStore, moduleLabel } from './central-settings.store';
@@ -29,12 +29,12 @@ interface Part { id: string; label: string; chapters: Chapter[]; }
 
 @Component({
   selector: 'app-settings-page',
-  imports: [TrPipe, IconComponent, ResizeHandleComponent, ToggleComponent, PersonalSettingsComponent, SystemSettingsComponent,
+  imports: [TrPipe, RouterLink, IconComponent, ResizeHandleComponent, ToggleComponent, PersonalSettingsComponent, SystemSettingsComponent,
             PluginSettingsComponent, TransferSettingsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="top">
-      <h1>{{ "Settings" | tr }}</h1>
+      <h1>{{ store.technical() ? ("Technical settings" | tr) : ("Settings" | tr) }}</h1>
       <label class="search">
         <hx-icon name="search" [size]="16" />
         <input #q class="hx-input" type="search" [placeholder]="'Search the settings' | tr" [title]="'Search in all the settings (Ctrl+F)' | tr" [value]="store.query()"
@@ -43,7 +43,7 @@ interface Part { id: string; label: string; chapters: Chapter[]; }
       </label>
       <div class="filters">
         <hx-toggle [label]="'Only changed' | tr" [checked]="store.onlyModified()" (changed)="store.onlyModified.set($event)" />
-        <hx-toggle [label]="advancedLabel()" [checked]="store.showAdvanced()" (changed)="store.showAdvanced.set($event)" />
+        @if (!store.technical()) { <hx-toggle [label]="advancedLabel()" [checked]="store.showAdvanced()" (changed)="store.showAdvanced.set($event)" /> }
       </div>
     </header>
 
@@ -74,7 +74,11 @@ interface Part { id: string; label: string; chapters: Chapter[]; }
           </select>
         </label>
 
-        @if (pTotal() || !searching()) {
+        @if (store.technical()) {
+          <p class="technote">{{ "Knobs for whoever develops or debugs {assistant}: timeouts, caches, internal limits, log level. Change them only if you know why; the assistant can still propose them." | tr }}
+            <a routerLink="/settings">{{ "Back to the settings" | tr }}</a></p>
+        }
+        @if (!store.technical() && (pTotal() || !searching())) {
           @if (!store.onlyModified()) {
             <h2 class="part" data-part="personal">{{ "Personal" | tr }}</h2>
             <app-personal-settings [all]="true" [query]="store.query()" />
@@ -91,6 +95,10 @@ interface Part { id: string; label: string; chapters: Chapter[]; }
         <app-system-settings [parts]="systemParts()" />
         @if (searching() && !totalHits()) {
           <p class="none">{{ "No setting matches «{0}»." | tr: store.query() }}</p>
+        }
+        @if (!store.technical() && !searching() && store.technicalCount()) {
+          <a class="techlink" routerLink="/settings" [queryParams]="{ level: 'technical' }">
+            <hx-icon name="wrench" [size]="15" /> {{ "Technical settings ({0})" | tr: store.technicalCount() }}</a>
         }
       </main>
     </div>`,
@@ -119,6 +127,10 @@ interface Part { id: string; label: string; chapters: Chapter[]; }
     .group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 14px 12px; background: var(--surface); }
     .gh { padding: 8px 0 6px; }
     .gh h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+    .technote { font-size: 13px; color: var(--text-2); margin: 14px 0 4px; line-height: 1.5; }
+    .technote a, .techlink { color: var(--accent); text-decoration: none; }
+    .techlink { display: inline-flex; align-items: center; gap: 6px; margin: 28px 0 0; font-size: 13.5px; }
+    .technote a:hover, .techlink:hover { text-decoration: underline; }
     .none { color: var(--text-3); font-size: 13.5px; padding: 20px 0; }
     .jump { display: none; }
     @media (max-width: 760px) {
@@ -151,7 +163,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     return hits;
   });
   readonly pTotal = computed(() => this.store.onlyModified() ? 0 : [...this.pHits().values()].reduce((a, b) => a + b, 0));
-  readonly totalHits = computed(() => this.pTotal() + this.store.visible().length);
+  readonly totalHits = computed(() => (this.store.technical() ? 0 : this.pTotal()) + this.store.visible().length);
   /** «Advanced» alone; while searching it says how many matches it would add (a bare total helped nobody). */
   readonly advancedLabel = computed(() => this.searching() && this.store.hiddenAdvanced()
     ? tr('Advanced ({0})', this.store.hiddenAdvanced()) : tr('Advanced'));
@@ -175,14 +187,14 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     const hits = this.store.hitsByModule();
     const changed = new Map<string, number>();
     if (only && !q) for (const i of this.store.visible()) changed.set(i.module, (changed.get(i.module) ?? 0) + 1);
-    const personal: Chapter[] = only ? [] : PERSONAL_SECTIONS
+    const personal: Chapter[] = only || this.store.technical() ? [] : PERSONAL_SECTIONS
       .map(s => ({ id: 'p:' + s.id, label: s.label, icon: s.icon, hits: this.pHits().get(s.id) ?? 0 }))
       .filter(c => !q || c.hits);
     const mods = (ids: string[]): Chapter[] => ids.map(id => ({ id, label: moduleLabel(id), hits: hits.get(id) ?? 0 }))
       .filter(c => q ? c.hits : !only || changed.has(c.id));
     const out: Part[] = [
       { id: 'personal', label: tr('Personal'), chapters: personal },
-      { id: 'data', label: tr('Data'), chapters: q || only ? [] : [{ id: 'transfer', label: tr('Export and import'), icon: 'download' }] },
+      { id: 'data', label: tr('Data'), chapters: q || only || this.store.technical() ? [] : [{ id: 'transfer', label: tr('Export and import'), icon: 'download' }] },
       ...this.systemParts().map((p, i) => ({ id: 'sys' + i, label: p.label, chapters: mods(p.modules) })),
     ];
     return out.filter(p => p.chapters.length);
@@ -230,6 +242,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   /** The address says where to scroll (also while the page is open: a shortcut from the palette lands here). */
   private async follow(p: ParamMap) {
     const key = p.get('key'), module = p.get('module'), section = p.get('section'), row = p.get('row');
+    if (!key) this.store.technical.set(p.get('level') === 'technical');
     if (key) { await this.goToKey(key); return; }   // the owner's data lands in Personal, the rest in its module
     const target = module ? module : p.get('tab') === 'transfer' ? 'transfer'
       : section && PERSONAL_SECTIONS.some(s => s.id === section) ? 'p:' + section : '';
@@ -247,7 +260,8 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
     if (!this.store.items().length) await this.store.loadItems();
     const item = this.store.items().find(i => i.key === key);
     if (item) this.store.reveal(item);
-    void this.router.navigate([], { queryParams: { key: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { queryParams: { key: null, level: item?.technical ? 'technical' : null },
+      queryParamsHandling: 'merge', replaceUrl: true });
     if (item) this.flash(KEY_ROWS[key] ? `[data-row="${KEY_ROWS[key]}"]` : `[data-setting="${key}"]`);
   }
 

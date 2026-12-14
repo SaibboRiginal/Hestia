@@ -157,6 +157,10 @@ def test_phone_webhook(api, monkeypatch):
     client.post("/api/gateway/phone/push", json={"type": "notification", "app": "Banca", "title": "Pagamento",
                                                  "text": "12,50 € presso ESSELUNGA"}, headers=h)
     assert sent["feeds"][-1][0] == "phone.notification" and sent["feeds"][-1][1]["app"] == "Banca"
+    # «Home Wi-Fi» offers the network the phone reported, so the owner ticks it instead of typing it
+    opts = client.get("/api/gateway/phone/wifi/options").json()["options"]
+    assert opts[0]["value"] == "casanet" and "casanet" in opts[0]["label"]
+    assert any(o["value"] == "CasaNet" for o in opts)
 
 
 def test_feed_publisher_finds_subscribers_and_pushes():

@@ -299,7 +299,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 
 - One page, VS Code style (2026-12-14): the shell menu stays, the page has a **chapters** column (resizable,
   width kept per browser) and one list of every setting that scrolls from top to bottom. Parts: *Personali*
-  (Tu e l'assistente, Aspetto, Assistente, Messaggi di sistema, Luoghi e unità, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
+  (Tu e l'assistente, Aspetto, Assistente, Notifiche e promemoria, Luoghi e unità, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
   (non-core modules) and *Sistema* (core modules), sorted by name. The chapter in view is lit while scrolling
   (scroll spy on `[data-ch]` anchors); a click scrolls to it. The header holds the search (Ctrl/⌘+F, Esc clears;
   all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate* (the count only while searching) for
@@ -320,6 +320,17 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   the declared unit; a float between close limits is a slider with the words of its `ends` (default «Basso / Alto»);
   `editor: date` is a date picker. The HTTP interceptor does not translate `/central-settings/items` again: Themis
   already serves them in the owner's language (a second pass turned «Account» into «Conto»).
+- **Technical settings** (2026-12-14, step 2): a setting declared `technical=True` (timeouts, caches, internal limits,
+  log level, the WebUI's own sidebar/plugin state) is not on the page; `/settings?level=technical` (link «Impostazioni
+  tecniche» in the settings panel and at the page bottom with the count) shows only those, same chapters and search,
+  without Personali/Dati and the *Avanzate* filter. `/settings?key=<key>` of a technical key opens that mode.
+- **Reminders** of every space (`<module>.reminder.enabled|max_per_week`, `<module>.notifications.voice`, declared by
+  `hestia_common.reminders`) are one table in *Notifiche e promemoria* (a row per space: on/off, most a week, by voice),
+  not repeated in the module chapters (`isReminderKey`, `reminderRows`).
+- Live choices: an `enum` or `list` with `options_source` loads its choices from the module (calendars, voice uses,
+  Wi-Fi the phone reported); a `list` with choices is a set of checkboxes (saved values never in the list stay ticked);
+  an empty live list says «Ancora niente da scegliere: collegalo prima» with a link to Collegamenti. A `model` field
+  offers static `options` as suggestions. Voice JSON editors (`voice_*`) link to the Voice page, tab Engines.
 - A module chapter = its groups; a group with presets shows *Economico / … /
   Personalizzato* (custom = values match no preset). Settings that declare `row` + `column` render as a table.
 - Settings with `editor: places` (personal «Places», `themis.personal.places`) use `<hx-places-editor>`

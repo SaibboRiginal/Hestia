@@ -405,6 +405,9 @@ def test_endpoints_and_manifest(monkeypatch):
     assert client.get("/api/voice/chains").json()["items"]["listen"]["steps"][0]["state"] == "ready"
     assert client.get("/api/voice/usage").json()["totals"]["calls"] == 1
     assert client.get("/api/voice/providers/options").json()["options"][1]["value"] == "uno"
+    listen = client.get("/api/voice/usecases/options").json()["options"]
+    assert any(o["value"] == "echo.test.listening" for o in listen)
+    assert not any(o["value"] == "echo.test.voice" for o in listen)        # only listening uses
     manifest = client.get("/api/ui/manifest").json()
     assert manifest["kind"] == "core" and manifest["clients"]["webui"]["page"][0]["id"] == "voice"
     caps = main._registration()["capabilities"]

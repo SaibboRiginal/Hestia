@@ -43,6 +43,10 @@ class AbstractCalendarProvider(ABC):
         """Re-acquire credentials / access tokens. Returns True if provider is still available after refresh."""
         pass
 
+    def list_calendars(self) -> list[dict]:
+        """The owner's calendars as ``[{"id", "name", "primary"}]`` (read only); empty when not supported."""
+        return []
+
     def ensure_calendar(self, name: str) -> str:
         """Id of the calendar called ``name``, created when missing (Hestia-owned calendars, e.g. «Workouts»)."""
         raise NotImplementedError(f"{self.name}: secondary calendars not supported")

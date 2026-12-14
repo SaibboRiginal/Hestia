@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { SegmentedComponent, SegmentOption, TimeFieldComponent, ToastService, ToggleComponent } from '../../ui';
@@ -38,7 +38,11 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
         <hx-toggle [checked]="!!it.value" [disabled]="disabled()" (changed)="commit.emit($event)" />
       }
       @case ('enum') {
-        @if (segmented()) {
+        @if (dynamicEmpty()) {
+          <!-- A list that comes from an account or an engine you have not connected yet: say where to do it
+               instead of an empty menu (2026-12-14 settings review). -->
+          <a class="editor" routerLink="/connections">{{ "Nothing to choose yet: connect it first" | tr }}</a>
+        } @else if (segmented()) {
           <hx-segmented [options]="segments()" [value]="indexOf(it.value)" (changed)="pick($event)"
                         [class.off]="disabled()" />
         } @else {
@@ -69,9 +73,19 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
                   [attr.aria-label]="it.label" (change)="commitText($any($event.target).value)"></textarea>
       }
       @case ('list') {
+        @if (options().length) {
+          <!-- A list with known values (e.g. voice uses) is a set of checkboxes, not names to type. -->
+          <span class="checks">
+            @for (o of options(); track $index) {
+              <label class="check"><input type="checkbox" [checked]="has(it.value, o.value)" [disabled]="disabled()"
+                     (change)="toggleIn(o.value, $any($event.target).checked)" /> {{ o.label }}</label>
+            }
+          </span>
+        } @else {
         <textarea class="hx-textarea mono" rows="3" [value]="lines(it.value)" [disabled]="disabled()"
                   [attr.aria-label]="it.label"  [placeholder]="'one value per line' | tr"
                   (change)="commitList($any($event.target).value)"></textarea>
+        }
       }
       @case ('object') {
         @if (editorLink(it.editor); as link) {
@@ -129,6 +143,8 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
     .unit, .hint { font-size: 12px; color: var(--text-3); }
     .editor { font-size: 13px; color: var(--accent); text-decoration: none; }
     .editor:hover { text-decoration: underline; }
+    .checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+    .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
     .editor.big { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--border); border-radius: var(--radius-md); font-weight: 500; }
     .editor.big:hover { text-decoration: none; background: var(--surface-2); }
     .conn { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
@@ -151,7 +167,35 @@ export class SettingControlComponent {
   readonly loadingChoices = signal(false);
   readonly listId = computed(() => 'opts-' + this.item().key.replace(/[^a-z0-9]/gi, '-'));
 
-  readonly options = computed(() => this.item().options ?? []);
+  /** Static choices, or the ones the owning module gives (calendars, engines…), loaded once per setting. The current
+   *  value stays in the list even when the module no longer offers it, so it is never shown as something else. */
+  readonly options = computed<SettingOption[]>(() => {
+    const it = this.item();
+    const list = it.options?.length ? it.options : it.options_source ? this.choices() : [];
+    if (it.type === 'list' && Array.isArray(it.value)) {
+      if (!list.length) return list;
+      const extra = it.value.filter(v => !list.some(o => this.same(o.value, v)));
+      return [...list, ...extra.map(v => ({ value: v, label: String(v) }))];
+    }
+    const v = it.value;
+    if (it.type !== 'enum' || v === '' || v == null || list.some(o => this.same(o.value, v))) return list;
+    return [...list, { value: v, label: String(v) }];
+  });
+  readonly dynamicEmpty = computed(() => {
+    const it = this.item();
+    return !!it.options_source && !it.options?.length && this.loaded() && !this.choices().length;
+  });
+  private readonly loaded = signal(false);
+  private loadedKey = '';
+
+  constructor() {
+    effect(() => {
+      const it = this.item();
+      if ((it.type !== 'enum' && it.type !== 'list') || !it.options_source || it.options?.length || this.loadedKey === it.key) return;
+      this.loadedKey = it.key;
+      untracked(() => this.loadChoices().then(() => this.loaded.set(true)));
+    });
+  }
 
   /** A time setting (declared in ms, s, min, hours, days…) is shown in the most readable unit — «1 hour», not
    *  «3600 s» — with a unit menu; the stored value stays in the declared unit (2026-12-14 settings review). */
@@ -208,6 +252,12 @@ export class SettingControlComponent {
     if (Number.isNaN(n)) { this.toast.error(tr('Invalid number')); return; }
     this.commit.emit(n);
   }
+  has(list: unknown, v: unknown) { return Array.isArray(list) && list.some(x => this.same(x, v)); }
+  toggleIn(v: unknown, on: boolean) {
+    const cur = Array.isArray(this.item().value) ? (this.item().value as unknown[]) : [];
+    const rest = cur.filter(x => !this.same(x, v));
+    this.commit.emit(on ? [...rest, v] : rest);
+  }
   commitList(v: string) { this.commit.emit(v.split('\n').map(s => s.trim()).filter(Boolean)); }
   /** Object values with a dedicated editor: link to it (the JSON stays editable below). */
   /** `connection:<module>.<id>` → the card that edits this value (Connections page). */
@@ -216,7 +266,9 @@ export class SettingControlComponent {
   }
 
   editorLink(editor?: string): { path: string; query: Record<string, string>; label: string } | null {
-    return editor?.startsWith('llm_') ? { path: '/p/oracle/brain', query: { tab: 'models' }, label: tr('Change the models') } : null;
+    if (editor?.startsWith('llm_')) return { path: '/p/oracle/brain', query: { tab: 'models' }, label: tr('Change the models') };
+    if (editor?.startsWith('voice_')) return { path: '/p/echo/voice', query: { tab: 'engines' }, label: tr('Change the voice engines') };
+    return null;
   }
 
   commitJson(v: string) {

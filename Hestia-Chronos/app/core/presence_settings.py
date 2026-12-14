@@ -152,7 +152,7 @@ settings.declare([
     setting(ORACLE_LINE, "The assistant sees its own state", "bool", True, group=_G, order=31,
             help="One line in the chat context: state and last interaction (e.g. to say «welcome back»)."),
     setting(STATES, "State definitions", "object", BUILTIN_STATES, group=_G, advanced=True, order=90,
-            help="States as data: kind base/overlay, priority, label, when (groups of conditions on the signals), effects. «Awake», «Waiting» and «Do not disturb» are key states: they can be changed but not deleted. Restore to go back to the default states."),
+            help="States as data: kind base/overlay, priority, label, when (groups of conditions on the signals), effects. «Awake», «Waiting» and «Do not disturb» are key states: they can be changed but not deleted. Restore to go back to the default states.", technical=True),
 ])
 settings.declare_log_level()
 

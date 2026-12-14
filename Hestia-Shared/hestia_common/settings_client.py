@@ -60,7 +60,7 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
             unit: str = "", apply: str = "live", scope: str = "system", depends_on: dict | None = None,
             oracle: str = "propose", advanced: bool = False, order: int = 0,
             options_source: str = "", fields: dict | None = None, row: str = "", column: str = "",
-            editor: str = "", ends: tuple[str, str] | None = None) -> dict:
+            editor: str = "", ends: tuple[str, str] | None = None, technical: bool = False) -> dict:
     """Build one setting definition (validated by Themis against its type).
 
     ``options``: for ``enum`` a list of values or ``(value, label)`` pairs.
@@ -74,6 +74,9 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
     it show the generic editor.
     ``ends``: for a ``float`` between ``min`` and ``max``, the words at the two ends of its slider (e.g. «More
     messages», «Only the most useful»): clients show a slider instead of a bare number.
+    ``technical``: a knob for whoever develops or debugs Hestia (timeouts, caches, buffers, internal thresholds, log
+    level): not on the Settings page, listed in System › Technical settings and still open to the assistant. Implies
+    ``advanced`` for clients that do not know the level.
     ``oracle``: what the assistant may do — ``propose`` (default, always confirmed by the user),
     ``read``, or ``none`` for safety switches.
     """
@@ -86,7 +89,9 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
         opts = [{"value": o[0], "label": o[1]} if isinstance(o, (tuple, list)) else
                 (o if isinstance(o, dict) else {"value": o, "label": str(o)}) for o in options]
     out = {"key": key, "label": label, "type": type, "default": default, "group": group, "help": help,
-           "apply": apply, "scope": scope, "oracle": oracle, "advanced": bool(advanced), "order": int(order)}
+           "apply": apply, "scope": scope, "oracle": oracle, "advanced": bool(advanced or technical), "order": int(order)}
+    if technical:
+        out["technical"] = True
     for name, value in (("options", opts), ("min", min), ("max", max), ("unit", unit or None),
                         ("depends_on", depends_on), ("options_source", options_source or None),
                         ("fields", fields), ("row", row or None), ("column", column or None),
@@ -235,7 +240,7 @@ class SettingsClient:
         boot = str(os.getenv("LOG_LEVEL", "INFO")).upper()   # level the service starts with (default)
         self.declare([setting(key, "Log level", "enum", boot if boot in {"TRACE", "DEBUG", "INFO", "WARNING",
                                                                                 "ERROR"} else "INFO",
-                              group="Diagnostics", advanced=True,
+                              group="Diagnostics", technical=True,
                               options=[("TRACE", "Trace (most detail)"), ("DEBUG", "Debug (everything)"),
                                        ("INFO", "Normal"),
                                        ("WARNING", "Warnings only"), ("ERROR", "Errors only")],

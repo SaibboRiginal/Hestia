@@ -25,7 +25,7 @@ Not settings (stay in env): secrets (tokens, API keys, passwords) and infrastruc
 
 | | |
 |---|---|
-| Definition | declared by the owning module: `key` (`<module>.<group>.<name>`), label, help, `type` (enum, bool, int, float, string, text, model, time, duration, list, object), default, options/min/max/unit, `apply` (live/restart), `scope` (system/user), `depends_on`, `oracle` (propose/read/none), `advanced` |
+| Definition | declared by the owning module: `key` (`<module>.<group>.<name>`), label, help, `type` (enum, bool, int, float, string, text, model, time, duration, list, object), default, options/min/max/unit, `apply` (live/restart), `scope` (system/user), `depends_on`, `oracle` (propose/read/none), `advanced`, `technical` (developer knob: off the Settings page, in Technical settings; implies advanced) |
 | System value | one value for Hestia (`scope=system`), pushed to the module on change (`POST /api/settings/reload`) |
 | User value | layered: **profile** (your defaults) → **client** (webui/telegram) → **session**; a new session copies profile+client (`/api/settings/sessions/{id}/init`) |
 | Preset | named bundle of values for one group (e.g. Economico / Qualità); editing any value → group shows `custom` |
@@ -42,6 +42,8 @@ Hub from that module (e.g. `hecate:/api/gateway/weather/places`).
 Clients show the owner's data (`themis.personal.*`) under Settings › Personal, never as a «Settings» chapter of the
 system (2026-12-14); `themis.personal.birth_date` has `editor: date`. Served items carry `unit_id` (the declared unit,
 untranslated) and translated `ends` (slider words) besides the translated label, help, group, unit and options.
+An `enum` with `options_source` and no static options accepts the value the module offers (validation does not
+refuse it as «not allowed»; 2026-12-14).
 
 ## Flows
 

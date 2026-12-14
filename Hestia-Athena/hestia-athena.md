@@ -450,3 +450,5 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 The Thoughts, Signals, Learning and Recaps pages use the shared page header and empty state; Thoughts no longer shows scores, thresholds, the formula or setting paths (the owner reads the ideas, not the maths). Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: labels and help no longer name modules («Thinks on its own», «Propose code improvements», groups «Suggestions to the chat», «Code improvements»); recap tone options «Friendly / Dry» translated; «Relevance threshold» is a slider «More messages ↔ Only the most useful».
+
+**2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.

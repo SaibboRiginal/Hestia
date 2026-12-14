@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-14
 
+- Settings cleanup, step 2: about 140 technical knobs (timeouts, caches, log levels…) leave the Settings page and live in «Technical settings»; the reminders of every space are one table under Personal › Notifications and reminders; choices instead of typing (your calendars, the voice uses as ticks, the phone's Wi-Fi, the external agent's model), an empty list says to connect the account first; the double account check removed → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
+
 - Settings cleanup, step 1: your name, language, places and birthday are under Personal (birthday with a calendar), times read as minutes/hours/days instead of seconds, thresholds are sliders with words, no module names and no English left in the settings, a help line on every base setting, personal instructions save by themselves → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
 
 - The assistant's system prompt rewritten in full: same personality, plus backbone (no empty praise, owns mistakes, stays calm), memory used with measure (only when it changes the answer, never sensitive or open matters first, never «I remember»), clearer style and formatting, rules for web content, searches on today's facts and confirmation before irreversible steps; the memory saves only what you said; her first message never opens on hard topics → `docs/work/2026-12-14-oracle-system-prompt/` [ext-chat]
