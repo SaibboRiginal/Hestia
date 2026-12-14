@@ -10,5 +10,5 @@ export const i18nInterceptor: HttpInterceptorFn = (req, next) =>
     ? event.clone({ body: localize(event.body) }) : event)));
 
 /** Settings come already in the owner's language (Themis translates labels, help, groups and choices): translating
- * them again turned an Italian word that is also an English source into something else («Account» → «Conto»). */
+ * them again turned an Italian word that is also an English source into something else (the group «Account» became the word for a bank account). */
 const ALREADY_TRANSLATED = /\/api\/webui\/central-settings\/items/;

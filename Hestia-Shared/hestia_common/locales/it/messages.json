@@ -8394,5 +8394,6 @@
   "Time without interaction before moving from «Awake» to «Waiting».": "Tempo senza interazioni prima di passare da «Sveglio» a «In attesa».",
   "Time without interaction before «Deep sleep» at any hour; 0 = only at night.": "Tempo senza interazioni prima del «Sonno profondo» a qualsiasi ora; 0 = solo di notte.",
   "How often I check the modules' health and logs. Lower = faster notices.": "Ogni quanto controllo salute e log dei moduli. Più basso = avvisi più rapidi.",
-  "If you used me from an app (Telegram, site) within this time, the notification rings only there; in the others it arrives silently. 0 = rings everywhere.": "Se mi hai usato da un'app (Telegram, sito) entro questo tempo, la notifica suona solo lì; nelle altre arriva in silenzio. 0 = suona dappertutto."
+  "If you used me from an app (Telegram, site) within this time, the notification rings only there; in the others it arrives silently. 0 = rings everywhere.": "Se mi hai usato da un'app (Telegram, sito) entro questo tempo, la notifica suona solo lì; nelle altre arriva in silenzio. 0 = suona dappertutto.",
+  "second": "secondo"
 }
