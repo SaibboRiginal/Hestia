@@ -6,7 +6,7 @@ restart ``hestia_<svc>`` + health check, never itself, never during a Forge depl
   to ``argus.repair.max_restarts`` (Themis, 0 = never). Each try is an action of the incident (journal).
 - every try failed → one Hermes notice with generic text (``replaces: system.repair.<svc>``), no more restarts;
 - back up → the notice is closed («Back to normal»), counters reset.
-Off with the existing «Automatic repair» (``argus.remediate.enabled``).
+Off with «When a part stops» = «Only tell me» (``argus.remediate.mode``).
 """
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def observe(service: str, healthy: bool, *, now: float | None = None) -> str | N
             logger.info("event=immune_recovered service=%s attempts=%s", service, st["attempts"])
             return "recovered"
         return None
-    if service in _NEVER or not cfg.get_bool(cfg.REMEDIATE_ENABLED):
+    if service in _NEVER or not cfg.remediate_on():
         return None
     limit = cfg.get_int(cfg.REPAIR_RESTARTS, 0)
     after = max(1, cfg.get_int(cfg.REPAIR_RESTART_AFTER, 1))

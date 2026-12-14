@@ -110,7 +110,8 @@ class TestMonitorHooks:
                 patch.object(ms, "send_alert"), patch.object(ms, "send_recovery"), \
                 patch.object(ms, "_collect_new_log_events", return_value=[]), \
                 patch.object(ms, "_report_degraded"), patch.object(ms, "_plan_recheck"), \
-                patch.object(ms.cfg, "get_bool", return_value=False):
+                patch.object(ms.cfg, "get_bool", return_value=False), \
+                patch.object(ms.cfg, "remediate_on", return_value=False):
             with patch.object(ms.health_poller, "poll_all", return_value=down):
                 ms._run_once()
             assert hh.incidents()["open"][0]["service"] == "scout"

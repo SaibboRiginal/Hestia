@@ -452,3 +452,5 @@ The Thoughts, Signals, Learning and Recaps pages use the shared page header and 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: labels and help no longer name modules («Thinks on its own», «Propose code improvements», groups «Suggestions to the chat», «Code improvements»); recap tone options «Friendly / Dry» translated; «Relevance threshold» is a slider «More messages ↔ Only the most useful».
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
+
+**2026-12-14 settings cleanup step 3**: Presets on «Proactive thinking»: Discreet / Normal / Enterprising (cycle interval, relevance threshold, proposals and first messages per day, talkativeness).

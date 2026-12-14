@@ -15,6 +15,9 @@ from .models import RemediationApproveRequest, RemediationRequest, RemediationRo
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 
+# Sources whose auto_approve expresses the owner's «Repair alone» setting (System health monitor and rechecks).
+OWNER_CHOICE_SOURCES = frozenset({"argus.monitor", "argus.recheck"})
+
 class RemediationService:
     def __init__(
         self,
@@ -282,7 +285,15 @@ class RemediationService:
             return False
         if request.environment.lower() == "prod":
             return True
+        if self._owner_said_alone(request):
+            return False
         return self._require_approval_for_mutation
+
+    @staticmethod
+    def _owner_said_alone(request: RemediationRequest) -> bool:
+        """System health's own repair requests carry auto_approve only when the owner chose «Repair alone»
+        (``argus.remediate.mode``, 2026-12-14): that choice is the ok, no confirmation asked."""
+        return bool(request.auto_approve) and request.source in OWNER_CHOICE_SOURCES
 
     def _execute_task(self, task: dict[str, Any], approved_by: str, note: str | None = None) -> dict[str, Any]:
         t_task = time.perf_counter()
@@ -355,7 +366,8 @@ class RemediationService:
             task["state"] = "pending_approval"
             self._append_task_note(
                 task, "Mutation requires explicit approval by policy")
-        elif request.auto_approve and not request.dry_run and not self._allow_auto_approve_non_prod:
+        elif (request.auto_approve and not request.dry_run and not self._allow_auto_approve_non_prod
+              and not self._owner_said_alone(request)):
             task["state"] = "pending_approval"
             self._append_task_note(
                 task, "Auto-approve blocked by policy for non-production mutation")

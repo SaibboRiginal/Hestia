@@ -83,3 +83,21 @@ def test_failed_repair_is_stopped(svc):
     task["state"] = "failed"
     out = _undo(svc, task["task_id"])
     assert out["state"] == "rolled_back" and out["rollback_result"]["status"] == "cancelled"
+
+
+@pytest.mark.unit
+def test_repair_alone_is_the_owners_ok_only_from_system_health(svc, monkeypatch):
+    """«Repair alone» (argus.remediate.mode): the monitor's auto_approve runs the repair even with confirmation on;
+    the same flag from anyone else still waits (2026-12-14 settings cleanup)."""
+    from app.core import remediation_service as rs
+    from app.core.models import RemediationRequest
+    from app.core.runbooks import RUNBOOKS
+
+    monkeypatch.setattr(rs.fs, "get_bool", lambda *_a, **_k: True)  # confirmation required, auto-approve allowed
+    svc.replies["/api/module/maintenance/reconcile"] = (True, {"mutation_count": 1, "details": {}})
+    mine = svc.create_task(RemediationRequest(service="archive", issue="down", dry_run=False, auto_approve=True,
+                                              source="argus.monitor"), RUNBOOKS["rbk_service_health_triage"])
+    other = svc.create_task(RemediationRequest(service="archive", issue="down", dry_run=False, auto_approve=True,
+                                               source="argus"), RUNBOOKS["rbk_service_health_triage"])
+    assert mine["state"] != "pending_approval"
+    assert other["state"] == "pending_approval"

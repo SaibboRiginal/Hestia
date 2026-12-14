@@ -10,6 +10,7 @@ import { PluginSettingsComponent } from '../plugins/plugin-settings.component';
 import { TransferSettingsComponent } from './transfer-settings.component';
 import { markHits } from './search-highlight';
 import { tr, TrPipe } from '../../core/i18n';
+import { activityOf, activityOrder } from './activities';
 
 /**
  * Settings, like VS Code (2026-12-14, Marko's choice: the shell menu stays, the page menu is a list of chapters, easy
@@ -178,7 +179,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   private isCore(id: string) { return (this.plugins.modules().get(id)?.kind ?? 'core') === 'core'; }
   readonly systemParts = computed(() => [
     { label: tr('Your spaces'), modules: this.moduleIds().filter(m => !this.isCore(m)) },
-    { label: tr('System'), modules: this.moduleIds().filter(m => this.isCore(m)) },
+    { label: tr('System'), modules: this.moduleIds().filter(m => this.isCore(m)), byActivity: true },
   ]);
 
   /** The chapter list; while searching only the chapters with matches, with their number. */
@@ -192,10 +193,21 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       .filter(c => !q || c.hits);
     const mods = (ids: string[]): Chapter[] => ids.map(id => ({ id, label: moduleLabel(id), hits: hits.get(id) ?? 0 }))
       .filter(c => q ? c.hits : !only || changed.has(c.id));
+    // System: one chapter per activity (brain, voice, notifications…), its count = the sum of its modules.
+    const acts = (chs: Chapter[]): Chapter[] => {
+      const out = new Map<string, Chapter>();
+      for (const c of [...chs].sort((a, b) => activityOrder(a.id) - activityOrder(b.id))) {
+        const a = activityOf(c.id), cur = out.get(a.id);
+        if (cur) cur.hits = (cur.hits ?? 0) + (c.hits ?? 0);
+        else out.set(a.id, { id: 'a:' + a.id, label: a.label, icon: a.icon, hits: c.hits ?? 0 });
+      }
+      return [...out.values()];
+    };
     const out: Part[] = [
       { id: 'personal', label: tr('Personal'), chapters: personal },
       { id: 'data', label: tr('Data'), chapters: q || only || this.store.technical() ? [] : [{ id: 'transfer', label: tr('Export and import'), icon: 'download' }] },
-      ...this.systemParts().map((p, i) => ({ id: 'sys' + i, label: p.label, chapters: mods(p.modules) })),
+      ...this.systemParts().map((p, i) => ({ id: 'sys' + i, label: p.label,
+        chapters: p.byActivity ? acts(mods(p.modules)) : mods(p.modules) })),
     ];
     return out.filter(p => p.chapters.length);
   });
@@ -279,9 +291,10 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   /** A chapter from the list: its top at the top of the content (retries while the page is still drawing). */
   go(id: string, tries = 0) {
     const main = this.mainEl()?.nativeElement;
-    const el = this.find(`[data-ch="${CSS.escape(id)}"]`);
+    // A module of the system part has no chapter of its own: `?module=oracle` lands on its section, its activity lit.
+    const el = this.find(`[data-ch="${CSS.escape(id)}"]`) ?? this.find(`[data-mod="${CSS.escape(id)}"]`);
     if (!main || !el) { if (tries > 0) setTimeout(() => this.go(id, tries - 1), 100); return; }
-    this.active.set(id);
+    this.active.set(el.dataset['ch'] ?? el.dataset['act'] ?? id);
     this.locked = Date.now() + 700;        // the smooth scroll passes other chapters: keep this one lit
     const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop - (this.phone() ? 56 : 8);
     main.scrollTo({ top, behavior: 'smooth' });

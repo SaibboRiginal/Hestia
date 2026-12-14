@@ -320,6 +320,11 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   the declared unit; a float between close limits is a slider with the words of its `ends` (default «Basso / Alto»);
   `editor: date` is a date picker. The HTTP interceptor does not translate `/central-settings/items` again: Themis
   already serves them in the owner's language (a second pass turned «Account» into «Conto»).
+- **System chapters by activity** (2026-12-14, step 3, `activities.ts`): the System part is split by what you change
+  (Cervello e modelli, Voce, Notifiche e messaggi, Calendario e account, Pensieri e proposte, Manutenzione e riparazioni,
+  Sviluppo, Dati e sicurezza), each with its core modules (module name as a small heading only when an activity has more
+  than one); `data-ch="a:<id>"` anchors the chapter, `data-mod` the module (`?module=hecate` lands there, its activity lit).
+  *Moduli e Home* is one row per module with a count of its pages/widgets/quick actions, opened on click.
 - **Technical settings** (2026-12-14, step 2): a setting declared `technical=True` (timeouts, caches, internal limits,
   log level, the WebUI's own sidebar/plugin state) is not on the page; `/settings?level=technical` (link «Impostazioni
   tecniche» in the settings panel and at the page bottom with the count) shows only those, same chapters and search,

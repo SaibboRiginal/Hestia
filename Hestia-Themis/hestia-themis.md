@@ -175,3 +175,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 Page review group 3 (2026-11-28): in the log a list or object value is said with the names it holds («Code · Gemini → Local») or «N values», never raw JSON.
 
 Page review (2026-11-28): the settings log names the module with `moduleLabel`.
+
+**2026-12-14 settings cleanup step 3**: Preset groups are served with each choice translated (label, help), not only the group name.

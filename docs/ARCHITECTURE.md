@@ -757,7 +757,9 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    «Athena not reachable»); the gate `tools/governance/check_module_names.py` (precheck and CI) scans the `tr()` texts of
    the WebUI and every plugin; `check_settings_texts.py` does the same for the settings modules declare (also: every
    text translated, a help line on every base setting). A knob only a developer touches is declared `technical=True`: it
-   lives in Settings › Technical settings, never on the Settings page (2026-12-14). Every plugin page uses the SDK `hxk-page-head` and `hxk-empty` (one page pattern,
+   lives in Settings › Technical settings, never on the Settings page (2026-12-14).
+   The System part of Settings is in chapters by activity (WebUI `activities.ts`); a choice that drives several
+   knobs is a preset or one enum (e.g. `argus.remediate.mode` tell/ask/alone), never two switches that cancel each other. Every plugin page uses the SDK `hxk-page-head` and `hxk-empty` (one page pattern,
    `Hestia-WebUI/frontend/DESIGN-SYSTEM.md` §9).
    **One search for everything** (2026-11-28): a module with data the owner looks for declares a search provider
    (`plugin_client.search` / `ModuleKit.search`, answers with `hestia_common.search.results`); the WebUI box (Ctrl+K)

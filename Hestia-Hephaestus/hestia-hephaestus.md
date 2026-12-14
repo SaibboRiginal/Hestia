@@ -543,3 +543,5 @@ One header like every page (title, «New development», «Ask»); Task/Repositor
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: group «Development» (was «Development (Forge)»), engine option «Assistant (models of the use «Development»)», help texts without module names.
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
+
+**2026-12-14 settings cleanup step 3**: Requests from the System health monitor (`argus.monitor`, `argus.recheck`) with `auto_approve` are the owner's «Repair alone» choice: executed without confirmation outside production. `hephaestus.remediate.require_approval` / `auto_approve_non_prod` are technical.

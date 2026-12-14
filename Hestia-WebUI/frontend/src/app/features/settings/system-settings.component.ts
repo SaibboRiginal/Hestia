@@ -7,6 +7,7 @@ import { SettingRowComponent, showValue } from './setting-row.component';
 import { PluginOutletComponent } from '../plugins/plugin-outlet.component';
 import { PluginsService } from '../plugins/plugins.service';
 import { tr, TrPipe } from '../../core/i18n';
+import { Activity, activityOf, activityOrder } from './activities';
 
 
 interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingItem>; }
@@ -59,8 +60,11 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
 
         @for (s of chapters(); track s.module; let i = $index) {
           @if (s.part && s.part !== chapters()[i - 1]?.part) { <h2 class="part">{{ s.part }}</h2> }
-          <section class="chapter" [attr.data-ch]="s.module">
-          <h3 class="modhead">{{ name(s.module) }}</h3>
+          @if (s.act && s.act.id !== chapters()[i - 1]?.act?.id) {
+            <h3 class="acthead" [attr.data-ch]="'a:' + s.act.id"><hx-icon [name]="s.act.icon" [size]="17" /> {{ s.act.label }}</h3>
+          }
+          <section class="chapter" [attr.data-ch]="s.act ? null : s.module" [attr.data-mod]="s.module" [attr.data-act]="s.act ? 'a:' + s.act.id : null">
+          @if (!s.act || s.shared) { <h3 class="modhead" [class.sub]="!!s.act">{{ name(s.module) }}</h3> }
           @for (g of s.groups; track g.group) {
             <div class="group">
               <div class="gh">
@@ -127,6 +131,8 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
     .chapter { display: flex; flex-direction: column; gap: 10px; }
     .part { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 26px 0 -6px; }
     .modhead { font-size: 18px; font-weight: 600; color: var(--text); margin: 18px 0 0; }
+    .acthead { font-size: 18px; font-weight: 600; color: var(--text); margin: 18px 0 0; display: flex; align-items: center; gap: 8px; }
+    .modhead.sub { font-size: 13px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; margin: 6px 0 0; }
     .group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 14px 4px; background: var(--surface); }
     .gh { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0 6px; }
     .gh h4 { font-size: 14px; font-weight: 600; }
@@ -148,7 +154,7 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
 export class SystemSettingsComponent {
   readonly store = inject(CentralSettingsStore);
   /** The parts of the chapter list (e.g. «Your spaces», «System»): a heading before the first module of each. */
-  parts = input<{ label: string; modules: string[] }[]>([]);
+  parts = input<{ label: string; modules: string[]; byActivity?: boolean }[]>([]);
   private plugins = inject(PluginsService);
 
   /** settings_panel contributions of a module, in manifest order. */
@@ -167,8 +173,14 @@ export class SystemSettingsComponent {
     }
     const parts = this.parts();
     const at = (m: string) => { const i = parts.findIndex(p => p.modules.includes(m)); return i < 0 ? parts.length : i; };
-    return out.map(s => ({ ...s, part: parts[at(s.module)]?.label }))
-      .sort((a, b) => at(a.module) - at(b.module) || moduleLabel(a.module).localeCompare(moduleLabel(b.module)));
+    // The system part is in chapters by activity (`activities.ts`): a heading per activity, and the module's name
+    // under it only when the activity gathers more than one module.
+    const byAct = (m: string) => parts[at(m)]?.byActivity ? activityOf(m) : undefined;
+    const rows = out.map(s => ({ ...s, part: parts[at(s.module)]?.label, act: byAct(s.module) as Activity | undefined, shared: false }))
+      .sort((a, b) => at(a.module) - at(b.module) || (a.act ? activityOrder(a.module) - activityOrder(b.module) : 0)
+        || moduleLabel(a.module).localeCompare(moduleLabel(b.module)));
+    for (const r of rows) r.shared = !!r.act && rows.filter(x => x.act?.id === r.act!.id).length > 1;
+    return rows;
   });
   private ctxCache = new Map<string, object>();
   panelCtx(p: { id: string; module: string; local_id: string }) {

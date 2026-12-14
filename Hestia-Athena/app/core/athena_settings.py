@@ -13,6 +13,7 @@ from .shared_imports import import_shared_symbol
 
 SettingsClient = import_shared_symbol("hestia_common.settings_client", "SettingsClient")
 setting = import_shared_symbol("hestia_common.settings_client", "setting")
+preset = import_shared_symbol("hestia_common.settings_client", "preset")
 
 PROPOSALS_PER_DAY = "athena.settings.proposals_per_day"
 
@@ -252,6 +253,14 @@ settings.declare([
             unit="characters", help="The recap stays under this length."),
     setting(RECAP_PIECE_TIMEOUT, "Wait for each area", "float", 5.0, group=_G_RECAP, min=1, max=30, unit="s",
             advanced=True, help="How long to wait for each area (training, expenses…) before making the recap without it.", technical=True),
+], presets=[
+    # One choice instead of five numbers (2026-12-14 settings cleanup): how much the assistant thinks and speaks up.
+    preset("discreet", "Discreet", group=_G_LOOP, help="Thinks less often and writes to you only for what really matters.",
+           values={LOOP_INTERVAL: 900, GATE_THRESHOLD: 0.75, PROPOSALS_PER_DAY: 1, TALK_MAX_PER_DAY: 1, TALK_EAGERNESS: 2}),
+    preset("normal", "Normal", group=_G_LOOP, help="The suggested balance.",
+           values={LOOP_INTERVAL: 300, GATE_THRESHOLD: 0.55, PROPOSALS_PER_DAY: 2, TALK_MAX_PER_DAY: 2, TALK_EAGERNESS: 3}),
+    preset("enterprising", "Enterprising", group=_G_LOOP, help="Thinks often, proposes more and writes to you first more willingly.",
+           values={LOOP_INTERVAL: 120, GATE_THRESHOLD: 0.4, PROPOSALS_PER_DAY: 4, TALK_MAX_PER_DAY: 4, TALK_EAGERNESS: 4}),
 ]).declare_log_level()
 settings.follow_personal()      # the owner's language: texts for people written by the model
 

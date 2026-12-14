@@ -220,7 +220,9 @@ class Themis:
             from hestia_common.settings_client import translated
             lang = self.owner_language()
             items = [translated(i, lang) for i in items]
-            presets = [translated(p, lang) for p in presets]
+            # the group and each choice of it (label, help): «Calm» is read in the owner's language too
+            presets = [dict(translated(p, lang), presets=[translated(x, lang) for x in p.get("presets") or []])
+                       for p in presets]
         return {"revision": self.revision, "items": items, "presets": presets}
 
     def preset_states(self, module: str | None, items: list[dict]) -> list[dict]:
