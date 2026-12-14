@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-14
+
+- Settings in VS Code style: the main menu stays, the page menu is a list of chapters (Personal, Data, Your spaces, System) lit while you scroll one continuous list; one search and the «Only changed» / «Advanced» filters for the whole page; on the phone a «Go to» menu → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
+
 ## 2026-11-28
 
 - Page-by-page review, group 3b: the Agenda no longer shows three lists side by side on a laptop (its side list opens from the filters button), the week is not covered by dashed columns, development entries in the agenda in plain words without emoji → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]

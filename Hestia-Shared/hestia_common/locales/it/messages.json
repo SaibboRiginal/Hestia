@@ -8267,5 +8267,9 @@
   "being checked": "in verifica",
   "ready for your review": "pronto da rivedere",
   "waiting for the usage limit": "in attesa del limite d'uso",
-  "being applied": "in applicazione"
+  "being applied": "in applicazione",
+  "Chapters": "Capitoli",
+  "Go to": "Vai a",
+  "No setting matches «{0}».": "Nessuna impostazione corrisponde a «{0}».",
+  "Your spaces": "I tuoi spazi"
 }
