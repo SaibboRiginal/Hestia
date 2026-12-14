@@ -38,7 +38,7 @@ kit = ModuleKit("apollo", port=19022, api=API, domain="images", title="Images", 
 app = kit.app
 COMFY_ADDRESS = "apollo.comfyui.address"
 kit.settings.declare([
-    setting(COMFY_ADDRESS, "ComfyUI address", "string", "", group="Images", editor="connection:apollo.comfyui",
+    setting(COMFY_ADDRESS, "Image server address", "string", "", group="Images", editor="connection:apollo.comfyui",
             help="Where your ComfyUI answers (e.g. http://192.168.1.50:8188): set it in Connections → ComfyUI, which also tests it."),
 ])
 connections = Connections("apollo", f"{API}/", env_file=Path(__file__).resolve().parent / ".env")

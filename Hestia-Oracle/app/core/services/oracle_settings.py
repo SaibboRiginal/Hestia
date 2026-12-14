@@ -68,7 +68,8 @@ def _definitions() -> list[dict]:
         setting(BRAIN_MODEL, "External agent model", "string", "sonnet", group="Models", order=6,
                 help="E.g. sonnet or opus for Claude Code. Empty = its default."),
         setting(BRAIN_FALLBACK, "If the external agent does not answer", "enum", "internal", group="Models", order=7,
-                options=BRAIN_FALLBACKS),
+                options=BRAIN_FALLBACKS,
+                help="What happens to your message when the external agent is down."),
         setting(OPERATING_MODE, "Operating mode", "enum", "classic", group="Models", order=8, options=OPERATING_MODES,
                 help="Classic: {assistant} uses every tool the request needs. Module agents: {assistant} hands each part (agenda, expenses, training…) a job, and each one works on its own."),
         setting(AGENTS_MAX_PER_TURN, "Agents per answer", "int", 4, group="Models", order=9, min=1, max=12,
@@ -268,9 +269,9 @@ _TIMEOUTS = [
             help="Beyond this time the step is skipped or the backup plan is used.")
     for i, (name, (label, default)) in enumerate(TIMEOUTS.items())
 ] + [
-    setting(GATEWAY_CHAT_TIMEOUT, "Longest time · Forge requests to the model", "int", 600, group="Timings",
+    setting(GATEWAY_CHAT_TIMEOUT, "Longest time · development requests to the model", "int", 600, group="Timings",
             min=30, max=3600, unit="s", order=20, advanced=True,
-            help="A Forge request to the model (use forge.codice) that exceeds this time fails."),
+            help="A development request to the model that exceeds this time fails."),
     setting(OLLAMA_TIMEOUT, "Longest time · Ollama answer", "int", 120, group="Timings", min=10, max=1800,
             unit="s", order=21, help="How long I wait for an answer from the local model."),
     setting(OLLAMA_EMBED_TIMEOUT, "Longest time · Ollama embedding", "int", 60, group="Timings", min=5,
@@ -329,11 +330,11 @@ _APPROVAL = [
             help="Names of commands that always ask confirmation, whatever their type."),
 ]
 _RUNTIME = [
-    setting(HINTS_ENABLED, "Use Athena's suggestions", "bool", True, group="Memory", order=9,
-            help="Athena's observations (what interests you now) guide the answers. Off = ignored."),
-    setting(HINTS_TTL, "Duration of Athena's suggestions", "int", 7200, group="Memory", min=60, max=604800,
-            unit="s", order=10, advanced=True, help="How long an Athena suggestion stays valid."),
-    setting(HINTS_MAX, "Athena suggestions kept", "int", 300, group="Memory", min=10, max=5000,
+    setting(HINTS_ENABLED, "Use the ideas of its thoughts", "bool", True, group="Memory", order=9,
+            help="What it noticed thinking on its own (what interests you now) guides the answers. Off = ignored."),
+    setting(HINTS_TTL, "Duration of a thought suggestion", "int", 7200, group="Memory", min=60, max=604800,
+            unit="s", order=10, advanced=True, help="How long a suggestion from its thoughts stays valid."),
+    setting(HINTS_MAX, "Thought suggestions kept", "int", 300, group="Memory", min=10, max=5000,
             order=11, advanced=True),
     setting(SCHEMAS_CACHE_TTL, "Module schema cache", "int", 30, group="Diagnostics", min=0,
             max=3600, unit="s", order=10, advanced=True),

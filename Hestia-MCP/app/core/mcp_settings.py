@@ -25,9 +25,9 @@ settings = SettingsClient("mcp").follow_personal()
 settings.declare([
     setting(TOOLS_CACHE_TTL, "Tool cache duration", "int", 60, group="Tools", min=5, max=3600,
             unit="s", help="How long I keep the modules' tool list in memory before asking again. Lower = news seen sooner, more calls."),
-    setting(HUB_DISCOVERY_TIMEOUT, "Hub registry wait", "int", 8, group="Tools", min=1, max=60,
+    setting(HUB_DISCOVERY_TIMEOUT, "Module list wait", "int", 8, group="Tools", min=1, max=60,
             unit="s", advanced=True,
-            help="How long I wait for Hub when I ask for the list of modules and their tools."),
+            help="How long I wait for the list of modules and their tools."),
     setting(SERVER_TIMEOUT, "Wait for a module answer", "int", 10, group="Tools", min=1, max=300,
             unit="s", advanced=True,
             help="How long I wait for a module when I list its tools or run one."),

@@ -6,6 +6,10 @@ import { CentralSettingsApi, SettingItem, SettingOption } from './central-settin
 import { PlacesEditorComponent } from './places-editor.component';
 import { tr, TrPipe } from '../../core/i18n';
 
+/** Seconds in each time unit a setting may declare. */
+const SECONDS: Record<string, number> = { ms: 0.001, s: 1, min: 60, minutes: 60, h: 3600, hours: 3600, days: 86400, weeks: 604800 };
+const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
+
 /**
  * <hx-setting-control [item] [disabled] (commit)="store.set(item, $event)" />
  * The input for one central setting, chosen by its declared type. Emits only a complete value
@@ -19,7 +23,10 @@ import { tr, TrPipe } from '../../core/i18n';
   template: `
     @let it = item();
     @let card = connectionOf(it.editor);
-    @if (it.editor === 'places') {
+    @if (it.editor === 'date') {
+      <input class="hx-input date" type="date" [value]="text(it.value)" [disabled]="disabled()" [attr.aria-label]="it.label"
+             (change)="commitText($any($event.target).value)" />
+    } @else if (it.editor === 'places') {
       <hx-places-editor [key]="it.key" [value]="it.value" [disabled]="disabled()" (commit)="commit.emit($event)" />
     } @else if (card) {
       <!-- Set and tested from its card in Connections (hestia_common.connections): one editor only. -->
@@ -52,8 +59,8 @@ import { tr, TrPipe } from '../../core/i18n';
         </datalist>
         @if (loadingChoices()) { <span class="hint">{{ "loading models…" | tr }}</span> }
       }
-      @case ('int') { <ng-container [ngTemplateOutlet]="num" /> }
-      @case ('float') { <ng-container [ngTemplateOutlet]="num" /> }
+      @case ('int') { <ng-container [ngTemplateOutlet]="dur() ? durTpl : num" /> }
+      @case ('float') { <ng-container [ngTemplateOutlet]="dur() ? durTpl : slider() ? sliderTpl : num" /> }
       @case ('time') {
         <hx-time [value]="text(it.value)" [disabled]="disabled()" (valueChange)="$event && commit.emit($event)" />
       }
@@ -82,6 +89,26 @@ import { tr, TrPipe } from '../../core/i18n';
       }
     }
     }
+    <ng-template #sliderTpl>
+      @let sl = slider()!;
+      <span class="slider">
+        <span class="end">{{ sl.low }}</span>
+        <input type="range" [min]="item().min" [max]="item().max" [step]="sl.step" [value]="item().value" [disabled]="disabled()"
+               [attr.aria-label]="item().label" (change)="commitNumber($any($event.target).value)" />
+        <span class="end">{{ sl.high }}</span>
+        <span class="val">{{ item().value }}</span>
+      </span>
+    </ng-template>
+    <ng-template #durTpl>
+      @let d = dur()!;
+      <span class="num">
+        <input class="hx-input" type="number" min="0" step="any" [value]="d.shown" [disabled]="disabled()" [attr.aria-label]="item().label"
+               (change)="commitDuration($any($event.target).value, d.unit)" (keydown.enter)="blur($event)" />
+        <select class="hx-select unitsel" [disabled]="disabled()" [attr.aria-label]="'Unit' | tr" (change)="unit.set($any($event.target).value)">
+          @for (u of d.units; track u) { <option [value]="u" [selected]="u === d.unit">{{ unitLabel(u) }}</option> }
+        </select>
+      </span>
+    </ng-template>
     <ng-template #num>
       <span class="num">
         <input class="hx-input" type="number" [value]="item().value" [disabled]="disabled()" [attr.aria-label]="item().label"
@@ -94,6 +121,11 @@ import { tr, TrPipe } from '../../core/i18n';
     :host { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .num { display: inline-flex; align-items: center; gap: 8px; }
     .num .hx-input { width: 130px; }
+    .date { width: 180px; }
+    .unitsel { width: auto; min-width: 92px; }
+    .slider { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
+    .slider input { flex: 1; min-width: 120px; accent-color: var(--accent); }
+    .slider .val { font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; }
     .unit, .hint { font-size: 12px; color: var(--text-3); }
     .editor { font-size: 13px; color: var(--accent); text-decoration: none; }
     .editor:hover { text-decoration: underline; }
@@ -120,6 +152,40 @@ export class SettingControlComponent {
   readonly listId = computed(() => 'opts-' + this.item().key.replace(/[^a-z0-9]/gi, '-'));
 
   readonly options = computed(() => this.item().options ?? []);
+
+  /** A time setting (declared in ms, s, min, hours, days…) is shown in the most readable unit — «1 hour», not
+   *  «3600 s» — with a unit menu; the stored value stays in the declared unit (2026-12-14 settings review). */
+  readonly unit = signal<string | null>(null);
+  readonly dur = computed(() => {
+    const it = this.item();
+    const base = SECONDS[it.unit_id ?? ''];
+    if (!base || typeof it.value !== 'number') return null;
+    const units = DUR_UNITS.filter(u => SECONDS[u] >= base && (u !== 'ms' || base < 1) && SECONDS[u] / base <= 604800);
+    const secs = it.value * base;
+    const best = [...units].reverse().find(u => secs >= SECONDS[u] && Number.isInteger(+(secs / SECONDS[u]).toFixed(6))) ?? units[0];
+    const unit = this.unit() && units.includes(this.unit()!) ? this.unit()! : best;
+    return { units, unit, shown: +(secs / SECONDS[unit]).toFixed(3) };
+  });
+  /** A number between two close limits (a threshold, a similarity) is a slider with words at its ends, not a bare
+   *  «0.55» to guess (2026-12-14 settings review). */
+  readonly slider = computed(() => {
+    const it = this.item();
+    if (it.min == null || it.max == null || it.max - it.min > 1 || typeof it.value !== 'number') return null;
+    return { low: it.ends?.[0] ?? tr('Low'), high: it.ends?.[1] ?? tr('High'), step: (it.max - it.min) / 100 };
+  });
+  unitLabel(u: string) {
+    const one = this.dur()?.shown === 1;
+    return ((one ? { ms: 'ms', s: tr('second'), min: tr('minute'), h: tr('hour'), days: tr('day'), weeks: tr('week') }
+      : { ms: 'ms', s: tr('seconds'), min: tr('minutes'), h: tr('hours'), days: tr('days'), weeks: tr('weeks') }) as Record<string, string>)[u] ?? u;
+  }
+  commitDuration(v: string, unit: string) {
+    if (v.trim() === '') return;
+    const n = Number(v);
+    if (Number.isNaN(n) || n < 0) { this.toast.error(tr('Invalid number')); return; }
+    const it = this.item();
+    const raw = n * SECONDS[unit] / SECONDS[it.unit_id!];
+    this.commit.emit(it.type === 'int' ? Math.round(raw) : raw);
+  }
   readonly segmented = computed(() => {
     const o = this.options();
     return !this.compact() && o.length > 1 && o.length <= 4 && o.reduce((n, x) => n + String(x.label).length, 0) <= 44;

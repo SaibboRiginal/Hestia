@@ -185,3 +185,5 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review` group 3): di
 ### Plain errors in the plugin (2026-11-28)
 
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «Deadline alert».

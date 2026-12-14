@@ -922,3 +922,5 @@ Three providers for the WebUI «Search everything» box (`hestia_common.search`)
 ### External mode never refuses the chat (2026-11-28)
 
 With brain mode «External» and the agent logged in, `/api/chat` no longer answers 503 «no model available» when the general chain has no usable step (the agent answers the turn); `/health` reads `models: ok`. Settings › Assistant › Models: providers, chains and uses open the Models tab (`?tab=models`), help texts in plain words. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «If the external agent does not answer»; thought suggestions and development timeout labels without module names.

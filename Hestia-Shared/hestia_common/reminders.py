@@ -31,7 +31,8 @@ def reminder_settings(module: str, *, group: str = "Reminders", help: str = "", 
         setting(key, "Reminders", "bool", False, group=group, order=order,
                 help=help or "One at a time: the new one replaces the previous one and counts how many times you skipped it."),
         setting(f"{module}.reminder.max_per_week", "Most reminders per week", "int", max_per_week,
-                group=group, min=1, max=7, order=order + 1, depends_on={"key": key, "equals": True}),
+                group=group, min=1, max=7, order=order + 1, depends_on={"key": key, "equals": True},
+                help="At most this many reminders a week, even when you are behind."),
     ]
 
 

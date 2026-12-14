@@ -337,3 +337,5 @@ app keep «Hestia».
 ### Page pattern (2026-11-28)
 
 The page is «House hunting» with the shared header; Statistics is a tab of the shell, so the in-page Statistics/back buttons are gone. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: mail senders and extraction help without module names.

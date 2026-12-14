@@ -172,3 +172,5 @@ Provider «Expenses» for the WebUI «Search everything» box: `GET /api/finance
 ### Mascot reactions (2026-11-28)
 
 The overview of the month in course tells the WebUI `host.event("budget_over", {category?})` when a category (or the whole month) is over budget, once a month per browser (`localStorage` `hx.plutus.over_budget_told`): the mascot nudges with «Where can I save?». Dossier `docs/work/2026-11-27-webui-rethink` piece 4.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «Alert threshold»; payment senders help without module names.

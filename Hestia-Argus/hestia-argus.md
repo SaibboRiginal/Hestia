@@ -296,3 +296,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### One proposal per trouble (2026-11-28)
 
 Recurring errors and backup paths become at most one Development proposal per service and kind (error / backup path) per cooldown, even when the log lines differ. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: repair and fix-proposal help texts say «maintenance» / «development» instead of module names; log source option «Central door».

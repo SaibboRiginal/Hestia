@@ -462,3 +462,5 @@ The Hub registration declares `capabilities.when_to_use` (one line in the assist
 card in Connections (old `.env` lines keep working and are moved in once); Google/Outlook have no on/off switch any
 more (`HECATE_ENABLE_PROVIDER_*` removed: listed once their app is typed, configured once signed in); Garmin is
 linked only from its card or Telegram (an old `GARMIN_EMAIL/PASSWORD` pair is used once if there are no tokens).
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: Gmail instant notices translated; new email check help without module names.

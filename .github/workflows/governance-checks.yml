@@ -62,6 +62,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tools/governance/check_module_names.py
 
+      - name: Settings read well (translated, no module names, help on base settings)
+        if: ${{ !cancelled() }}
+        run: python tools/governance/check_settings_texts.py
+
       - name: Install gate dependencies
         if: ${{ !cancelled() }}
         env:

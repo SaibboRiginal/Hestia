@@ -299,10 +299,10 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 
 - One page, VS Code style (2026-12-14): the shell menu stays, the page has a **chapters** column (resizable,
   width kept per browser) and one list of every setting that scrolls from top to bottom. Parts: *Personali*
-  (Aspetto, Assistente, Messaggi di sistema, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
+  (Tu e l'assistente, Aspetto, Assistente, Messaggi di sistema, Luoghi e unità, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
   (non-core modules) and *Sistema* (core modules), sorted by name. The chapter in view is lit while scrolling
   (scroll spy on `[data-ch]` anchors); a click scrolls to it. The header holds the search (Ctrl/⌘+F, Esc clears;
-  all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate (N)* for
+  all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate* (the count only while searching) for
   the whole page; while searching the chapters column shows only chapters with matches and their count, and the
   words found are highlighted in the list (`search-highlight.ts`, CSS Custom Highlight API `settings-hit`). Phone
   (≤760px): the column becomes a sticky «Vai a» menu. Module health is not shown here (Sistema › Salute).
@@ -310,6 +310,16 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 - Personali use the same rows as Sistema (`<hx-setting-shell>`); tone and instructions are the profile values in
   Themis (WebUI settings API), any other `scope: user` setting a module declares appears under *Assistente*
   as a normal `<hx-setting>`. User-scope settings are not repeated in the module pages.
+- The owner's own data declared by Themis (`themis.personal.*`, `isPersonalKey`) is shown in Personali, never under
+  Sistema (2026-12-14 review): *Tu e l'assistente* (names, she/he, language) and *Luoghi e unità* (places, currency,
+  week start, birthday with a date picker), mapped by `personalSectionOf` in `personal-rows.ts`. *Istruzioni personali*
+  save by themselves after a pause in typing or on leaving the field («Salvo…» / «Salvato»), like every other row.
+  *Notifiche su questo dispositivo* not ready on the server offers «Riprova».
+- Controls by meaning (2026-12-14, `setting-control.component.ts`): a time setting (declared unit `unit_id` ms, s, min,
+  h/hours, days) is a number plus a unit menu, shown in the most readable unit («1 ore», not «3600 s») and stored in
+  the declared unit; a float between close limits is a slider with the words of its `ends` (default «Basso / Alto»);
+  `editor: date` is a date picker. The HTTP interceptor does not translate `/central-settings/items` again: Themis
+  already serves them in the owner's language (a second pass turned «Account» into «Conto»).
 - A module chapter = its groups; a group with presets shows *Economico / … /
   Personalizzato* (custom = values match no preset). Settings that declare `row` + `column` render as a table.
 - Settings with `editor: places` (personal «Places», `themis.personal.places`) use `<hx-places-editor>`
