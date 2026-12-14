@@ -168,7 +168,7 @@ Proactive dispatch core — the only outbound messenger to the user's clients.
   Stored codes (repeat rules, tags, JSON values) are said in words, never shown raw; texts a module writes into
   the agenda carry no emoji and no module name («Development: …», not «Forge: ⏳ …»).
   Settings (2026-12-14) is one scrolling list with a chapters column (VS Code style): Personal, Data, Your spaces,
-  System; module health is shown only in System › Health, never in Settings.
+  System; module health is shown only in System › Health, never in Settings. Its search highlights the words found.
 - Voice: a module that wants its notifications also as audio says so with its own setting `<module>.notifications.voice`
   (`hestia_common.reminders.voice_setting`) and the event flag `_voice`; Hermes sends the text first, then the audio
   made by Echo as an `update` (Telegram: voice message replying to it; WebUI inbox: «Ascolta»). Superseded → audio dropped.
