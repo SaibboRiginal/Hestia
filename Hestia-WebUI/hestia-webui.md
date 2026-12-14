@@ -297,20 +297,20 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 
 ### Impostazioni (2026-10-10, VS Code-like since 2026-10-11, `features/settings/`)
 
-- One page, no tabs: a search box in the header (Ctrl/⌘+F, Esc clears) over **every** setting, personal and
-  system, filtered locally and instantly (all words must appear in label, help, key, group or module); a
-  resizable sidebar (drag the edge, double-click resets, width kept per browser) with *Personali* (Aspetto,
-  Assistente, Messaggi di sistema, Sessione) and *Sistema* (Panoramica + modules with health dot and settings
-  count; while searching every entry shows its number of matches, the others are dimmed).
-  Deep links `/settings?section=assistente`, `/settings?tab=system`, `/settings?tab=system&module=oracle`.
+- One page, VS Code style (2026-12-14): the shell menu stays, the page has a **chapters** column (resizable,
+  width kept per browser) and one list of every setting that scrolls from top to bottom. Parts: *Personali*
+  (Aspetto, Assistente, Messaggi di sistema, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
+  (non-core modules) and *Sistema* (core modules), sorted by name. The chapter in view is lit while scrolling
+  (scroll spy on `[data-ch]` anchors); a click scrolls to it. The header holds the search (Ctrl/⌘+F, Esc clears;
+  all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate (N)* for
+  the whole page; while searching the chapters column shows only chapters with matches and their count. Phone
+  (≤760px): the column becomes a sticky «Vai a» menu. Module health is not shown here (Sistema › Salute).
+  Deep links `/settings?section=assistant`, `/settings?module=oracle`, `/settings?key=<key>`, `/settings?tab=transfer`.
 - Personali use the same rows as Sistema (`<hx-setting-shell>`); tone and instructions are the profile values in
   Themis (WebUI settings API), any other `scope: user` setting a module declares appears under *Assistente*
   as a normal `<hx-setting>`. User-scope settings are not repeated in the module pages.
-- Sistema: *Panoramica* +
-  modules with a health dot and pending proposals; *Panoramica* = module cards (health from Hub, version, settings count, proposals) and the
-  services without settings yet. A module = its groups; a group with presets shows *Economico / … /
+- A module chapter = its groups; a group with presets shows *Economico / … /
   Personalizzato* (custom = values match no preset). Settings that declare `row` + `column` render as a table.
-  Filters *Solo modificate* and *Avanzate (N)*.
 - Settings with `editor: places` (personal «Places», `themis.personal.places`) use `<hx-places-editor>`
   (`places-editor.component.ts`): inline rows name / address / kind (Casa, Lavoro, Altro; one Casa), add/remove,
   each row shows how Hecate resolved it (options from `hecate:/api/gateway/weather/places`). Weather icons (sun,

@@ -2,7 +2,7 @@
 
 | Version | Source | Status |
 |---|---|---|
-| 1.2 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
+| 1.3 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
 
 ## Goal
 
@@ -33,9 +33,19 @@ in groups, one PR per group, with before/after screenshots.
 3b: Agenda shows three lists side by side on a laptop (shell panel, its own side list, the grid): the side list folds
 by the room the page has; windows drawn as a band by default; development entries in the agenda in plain words.
 
-## Group 2 — Settings (waits for Marko's choice)
+## Group 2 — Settings, VS Code style (Marko, 2026-12-14)
 
-Two menus side by side today (shell panel + the page's own list). Proposal: one menu.
+Marko chose «doppio menu, ma stile VS Code»: the shell's main menu stays; the page's own menu becomes a table of
+chapters and the settings are one list that scrolls from top to bottom.
+
+- Chapters in parts: Personal (Appearance, Assistant, System messages, Session, Modules and Home), Data (Export and
+  import), Your spaces (non-core modules), System (core modules), each sorted by name. The chapter in view is lit
+  while scrolling; a click scrolls to it.
+- One search box and the filters «Only changed» / «Advanced» in the page header, for the whole page; while searching
+  the chapters list shows only the chapters with matches and their count.
+- Module cards with health and version are gone from Settings: health belongs to System › Health.
+- Phone: the chapters list becomes a «Go to» menu that stays at the top while scrolling.
+- Deep links keep working (`?module=`, `?key=`, `?section=`, `?tab=transfer`).
 
 ## Group 3 — module pages one by one
 

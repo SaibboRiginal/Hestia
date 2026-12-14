@@ -74,12 +74,12 @@ export class CentralSettingsStore {
   readonly personalExtra = computed(() => this.items().filter(i => i.scope === 'user' && !PERSONAL_COVERED.has(i.key)
     && matches(this.query(), i.label, i.help, i.key, i.group, moduleLabel(i.module))));
 
-  /** Settings matching the search (whole system), or the selected module's. */
+  /** Settings matching the search, or every system setting: the page is one list in chapters, like VS Code
+   *  (2026-12-14, Marko's choice: chapters, easy to search and filter). */
   readonly scoped = computed(() => {
     const q = this.query().trim();
-    if (q) return this.systemItems().filter(i => matches(q, i.label, i.help, i.key, i.group, moduleLabel(i.module)));
-    const m = this.selected();
-    return m ? this.systemItems().filter(i => i.module === m) : [];
+    return q ? this.systemItems().filter(i => matches(q, i.label, i.help, i.key, i.group, moduleLabel(i.module)))
+      : this.systemItems();
   });
 
   /** Items after the "changed only" / "advanced" filters. */
@@ -98,7 +98,7 @@ export class CentralSettingsStore {
   /** Visible items grouped by module, then by group (search across modules shows several). */
   readonly sections = computed(() => {
     const out: { module: string; groups: { group: string; items: SettingItem[]; presets?: PresetGroup }[] }[] = [];
-    for (const i of [...this.visible()].sort((a, b) => a.module.localeCompare(b.module) || a.order - b.order)) {
+    for (const i of [...this.visible()].sort((a, b) => moduleLabel(a.module).localeCompare(moduleLabel(b.module)) || a.order - b.order)) {
       let m = out.find(x => x.module === i.module);
       if (!m) out.push(m = { module: i.module, groups: [] });
       let g = m.groups.find(x => x.group === i.group);

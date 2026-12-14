@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { BadgeComponent, ButtonComponent, EmptyStateComponent, IconComponent, SegmentedComponent, SegmentOption, SpinnerComponent, Tone, ToggleComponent } from '../../ui';
-import { ModuleInfo, PresetGroup, Proposal, SettingItem } from './central-settings.api';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
+import { ButtonComponent, EmptyStateComponent, IconComponent, SegmentedComponent, SegmentOption, SpinnerComponent } from '../../ui';
+import { PresetGroup, Proposal, SettingItem } from './central-settings.api';
 import { CentralSettingsStore, isModified, moduleLabel } from './central-settings.store';
 import { SettingControlComponent } from './setting-control.component';
 import { SettingRowComponent, showValue } from './setting-row.component';
@@ -8,25 +8,19 @@ import { PluginOutletComponent } from '../plugins/plugin-outlet.component';
 import { PluginsService } from '../plugins/plugins.service';
 import { tr, TrPipe } from '../../core/i18n';
 
-export const HEALTH: Record<string, { tone: Tone; label: string }> = {
-  healthy: { tone: 'success', label: tr('active') },
-  degraded: { tone: 'warning', label: tr('with problems') },
-  unavailable: { tone: 'danger', label: tr('does not answer') },
-  unregistered: { tone: 'neutral', label: tr('not recorded') },
-  unknown: { tone: 'neutral', label: tr('unknown state') },
-};
 
 interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingItem>; }
 
 /**
- * Settings → System content: every module's settings (Themis). Overview = module status cards
- * ("half a dashboard"); a module = its groups, presets, settings; a search shows every match.
- * The sidebar and the search box live in the page (shared with Personal).
+ * Settings → the modules' settings (Themis), one chapter per module (`data-ch` = module id) in one scrolling list,
+ * like VS Code: groups, presets, settings and the module's own panels; a search keeps only the matches.
+ * The chapter list, the search box and the filters live in the page (shared with Personal).
+ * Module health is not shown here: it belongs to System › Health (2026-12-14).
  */
 @Component({
   selector: 'app-system-settings',
-  imports: [TrPipe, BadgeComponent, ButtonComponent, EmptyStateComponent, IconComponent, SegmentedComponent, SpinnerComponent,
-            ToggleComponent, SettingRowComponent, SettingControlComponent, PluginOutletComponent],
+  imports: [TrPipe, ButtonComponent, EmptyStateComponent, IconComponent, SegmentedComponent, SpinnerComponent,
+            SettingRowComponent, SettingControlComponent, PluginOutletComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="main">
@@ -47,45 +41,7 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
         </div>
       } }
 
-      @if (!store.selected() && !store.query()) {
-        <div class="cards">
-          @for (m of store.modules(); track m.module) {
-            <button class="card" (click)="store.select(m.module)">
-              <div class="ch"><span class="cn">{{ name(m.module) }}</span>
-                <hx-badge [tone]="health(m).tone" dot>{{ health(m).label }}</hx-badge></div>
-              <div class="cm">{{ m.definitions }} {{ "settings" | tr }}@if (m.groups?.length) { · {{ m.groups!.join(', ') }} }</div>
-              <div class="cf">
-                @if (m.version) { <span>v{{ m.version }}</span> }
-                @if (m.pending_proposals) { <hx-badge tone="accent">{{ m.pending_proposals === 1 ? ('1 proposal' | tr) : ('{0} proposals' | tr: m.pending_proposals) }}</hx-badge> }
-              </div>
-            </button>
-          }
-        </div>
-        @if (store.others().length) {
-          <h4 class="sub">{{ "Other services (no settings yet)" | tr }}</h4>
-          <div class="others">
-            @for (m of store.others(); track m.module) {
-              <hx-badge [tone]="health(m).tone" dot [title]="health(m).label">{{ name(m.module) }}</hx-badge>
-            }
-          </div>
-        }
-        @if (!store.modules().length && !store.offline()) {
-          <hx-empty icon="settings"  [title]="'No module has declared settings yet' | tr">
-            {{ "Modules register by themselves at start." | tr }}
-          </hx-empty>
-        }
-      } @else {
-        <div class="bar">
-          <div class="hx-grow">
-            @if (store.query()) { <h3>{{ "System" | tr }}</h3> }
-            @else { @if (current(); as m) {
-              <h3>{{ name(m.module) }} <hx-badge [tone]="health(m).tone" dot>{{ health(m).label }}</hx-badge></h3>
-            } }
-          </div>
-          <hx-toggle  [label]="'Only changed' | tr" [checked]="store.onlyModified()" (changed)="store.onlyModified.set($event)" />
-          <hx-toggle [label]="advancedLabel()" [checked]="store.showAdvanced()" (changed)="store.showAdvanced.set($event)" />
-        </div>
-
+      @if (!store.offline() || store.items().length) {
         @if (store.restartNeeded().length) {
           <div class="hx-notices"><div class="hx-notice" data-level="warning"><hx-icon name="refresh" [size]="15" />
             <span class="nt">{{ "Restart needed" | tr }}</span>
@@ -93,7 +49,7 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
         }
 
         @if (store.loading() && !store.items().length) { <div class="center"><hx-spinner /></div> }
-        @else if (!store.sections().length) {
+        @else if (!chapters().length) {
           <hx-empty icon="search"  [title]="'Nothing to show' | tr">
             @if (store.onlyModified()) { {{ "No setting changed here." | tr }} }
             @else if (store.hiddenAdvanced()) { {{ "I'm here" | tr }} {{ store.hiddenAdvanced() }} {{ "advanced settings: turn on «Advanced»." | tr }} }
@@ -101,10 +57,10 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
           </hx-empty>
         }
 
-        @for (s of store.sections(); track s.module) {
-          @if (store.query()) {
-            <button class="modhead" (click)="store.select(s.module)">{{ name(s.module) }} <hx-icon name="chevron-right" [size]="14" /></button>
-          }
+        @for (s of chapters(); track s.module; let i = $index) {
+          @if (s.part && s.part !== chapters()[i - 1]?.part) { <h2 class="part">{{ s.part }}</h2> }
+          <section class="chapter" [attr.data-ch]="s.module">
+          <h3 class="modhead">{{ name(s.module) }}</h3>
           @for (g of s.groups; track g.group) {
             <div class="group">
               <div class="gh">
@@ -148,43 +104,29 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
               }
             </div>
           }
+          <!-- Panels a module adds to its own settings (plugin contribution settings_panel), e.g. Backup. -->
+          @if (!store.query()) { @for (p of panelsOf(s.module); track p.id) {
+            <div class="group panel">
+              <div class="gh"><h4><hx-icon [name]="p.icon || 'puzzle'" [size]="15" /> {{ p.label }}</h4></div>
+              @if (p.help) { <p class="ph">{{ p.help }}</p> }
+              <hx-plugin-outlet [module]="p.module" [element]="p.element" [ctx]="panelCtx(p)" />
+            </div>
+          } }
+          </section>
         }
-
-        <!-- Panels a module adds to its own settings (plugin contribution settings_panel), e.g. Backup. -->
-        @if (!store.query()) { @for (p of panels(); track p.id) {
-          <div class="group panel">
-            <div class="gh"><h4><hx-icon [name]="p.icon || 'puzzle'" [size]="15" /> {{ p.label }}</h4></div>
-            @if (p.help) { <p class="ph">{{ p.help }}</p> }
-            <hx-plugin-outlet [module]="p.module" [element]="p.element" [ctx]="panelCtx(p)" />
-          </div>
-        } }
       }
     </section>`,
   styles: [`
     :host { display: block; }
-    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
     .main { display: flex; flex-direction: column; gap: 14px; }
     .proposal { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--radius-lg);
                 background: var(--accent-soft); color: var(--text); flex-wrap: wrap; }
     .proposal hx-icon { color: var(--accent); }
     .pt { font-size: 13.5px; } .pd { font-size: 12.5px; color: var(--text-2); margin-top: 2px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-    .card { text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius-lg);
-            border: 1px solid var(--border); background: var(--surface); transition: background var(--dur-fast); }
-    .card:hover { background: var(--surface-2); }
-    .ch { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .cn { font-family: var(--font-serif); font-size: 17px; color: var(--text); }
-    .cm { font-size: 12.5px; color: var(--text-3); }
-    .cf { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); min-height: 21px; }
-    .sub { font-size: 13px; font-weight: 600; color: var(--text-2); margin-top: 6px; }
-    .others { display: flex; flex-wrap: wrap; gap: 6px; }
-    .bar { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-    @media (max-width: 760px) { .bar > .hx-grow { flex-basis: 100%; } }
-    .bar h3 { font-size: 17px; font-family: var(--font-serif); font-weight: 500; display: flex; align-items: center; gap: 8px; }
     .center { display: flex; justify-content: center; padding: 30px; }
-    .modhead { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-serif);
-               font-size: 16px; color: var(--text); margin-top: 6px; }
-    .modhead:hover { color: var(--accent); }
+    .chapter { display: flex; flex-direction: column; gap: 10px; }
+    .part { font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); margin: 26px 0 -6px; }
+    .modhead { font-size: 18px; font-weight: 600; color: var(--text); margin: 18px 0 0; }
     .group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 14px 4px; background: var(--surface); }
     .gh { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 0 6px; }
     .gh h4 { font-size: 14px; font-weight: 600; }
@@ -205,12 +147,28 @@ interface Grid { rows: string[]; columns: string[]; cell: Map<string, SettingIte
 })
 export class SystemSettingsComponent {
   readonly store = inject(CentralSettingsStore);
+  /** The parts of the chapter list (e.g. «Your spaces», «System»): a heading before the first module of each. */
+  parts = input<{ label: string; modules: string[] }[]>([]);
   private plugins = inject(PluginsService);
 
-  /** settings_panel contributions of the selected module, in manifest order. */
-  readonly panels = computed(() => {
-    const m = this.store.selected();
-    return m ? this.plugins.settingsPanels().filter(p => p.module === m).sort((a, b) => a.order - b.order) : [];
+  /** settings_panel contributions of a module, in manifest order. */
+  panelsOf(module: string) {
+    return this.plugins.settingsPanels().filter(p => p.module === module).sort((a, b) => a.order - b.order);
+  }
+
+  /** One chapter per module with something to show: its settings, or (not searching) a panel of its own. */
+  readonly chapters = computed(() => {
+    const out: { module: string; groups: ReturnType<CentralSettingsStore['sections']>[number]['groups']; part?: string }[] =
+      [...this.store.sections()];
+    if (!this.store.query() && !this.store.onlyModified()) {
+      for (const p of this.plugins.settingsPanels()) {
+        if (!out.some(s => s.module === p.module)) out.push({ module: p.module, groups: [] });
+      }
+    }
+    const parts = this.parts();
+    const at = (m: string) => { const i = parts.findIndex(p => p.modules.includes(m)); return i < 0 ? parts.length : i; };
+    return out.map(s => ({ ...s, part: parts[at(s.module)]?.label }))
+      .sort((a, b) => at(a.module) - at(b.module) || moduleLabel(a.module).localeCompare(moduleLabel(b.module)));
   });
   private ctxCache = new Map<string, object>();
   panelCtx(p: { id: string; module: string; local_id: string }) {
@@ -219,13 +177,10 @@ export class SystemSettingsComponent {
     return ctx;
   }
 
-  readonly current = computed(() => this.store.modulesById().get(this.store.selected() ?? '') ?? null);
-  readonly advancedLabel = computed(() => this.store.hiddenAdvanced() ? tr("Advanced ({0})", this.store.hiddenAdvanced()) : tr('Advanced'));
 
   name = moduleLabel;
   modified = isModified;
   show = showValue;
-  health(m: ModuleInfo) { return HEALTH[m.health ?? 'unknown'] ?? HEALTH['unknown']; }
 
   proposer(p: Proposal) { return p.proposer === 'athena' || p.proposer === 'oracle' ? tr('{assistant}') : p.proposer; }
   private itemOf(p: Proposal) { return this.store.items().find(i => i.key === p.key); }

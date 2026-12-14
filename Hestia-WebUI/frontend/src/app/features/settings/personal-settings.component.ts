@@ -37,7 +37,7 @@ export function personalHits(query: string): Map<string, number> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (s of shown(); track s.section.id) {
-      <div class="group">
+      <div class="group" [attr.data-ch]="'p:' + s.section.id">
         <div class="gh"><h4><hx-icon [name]="s.section.icon" [size]="15" /> {{ s.section.label }}</h4></div>
         @for (r of s.rows; track r.id) {
           <hx-setting-shell [label]="r.label" [help]="r.help" [wide]="!!r.wide" [attr.data-row]="r.id">
@@ -183,6 +183,8 @@ export function personalHits(query: string): Map<string, number> {
 export class PersonalSettingsComponent implements OnInit {
   readonly store = inject(CentralSettingsStore);
   section = input<string | null>(null);
+  /** Every section one after the other (the chapters of the settings page). */
+  all = input(false);
   query = input('');
 
   theme = inject(ThemeService);
@@ -214,7 +216,7 @@ export class PersonalSettingsComponent implements OnInit {
   readonly shown = computed(() => {
     const q = this.query().trim();
     return PERSONAL_SECTIONS
-      .filter(s => q || s.id === this.section())
+      .filter(s => q || (this.all() ? s.id !== 'plugin' : s.id === this.section()))
       .map(s => ({ section: s, rows: PERSONAL_ROWS.filter(r => r.section === s.id
         && (!q || matches(q, r.label, r.help, r.keywords, s.label, 'personal'))) }))
       .filter(s => s.rows.length || (s.section.id === 'assistant' && this.store.personalExtra().length));
