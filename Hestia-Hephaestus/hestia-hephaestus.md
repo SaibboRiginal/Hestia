@@ -539,3 +539,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Development header (2026-11-28)
 
 One header like every page (title, «New development», «Ask»); Task/Repository, Pause, Copy for AI and Refresh in the toolbar below; the settings gear no longer covers a button. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: group «Development» (was «Development (Forge)»), engine option «Assistant (models of the use «Development»)», help texts without module names.

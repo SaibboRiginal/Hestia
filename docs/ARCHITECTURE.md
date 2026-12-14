@@ -755,7 +755,8 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    too; the gate `tools/governance/check_english.py` (precheck and CI) fails on any Italian word outside `tr(…)`.
    **No module names for people** (2026-11-28): a text a person reads never names a module («Not available», never
    «Athena not reachable»); the gate `tools/governance/check_module_names.py` (precheck and CI) scans the `tr()` texts of
-   the WebUI and every plugin. Every plugin page uses the SDK `hxk-page-head` and `hxk-empty` (one page pattern,
+   the WebUI and every plugin; `check_settings_texts.py` does the same for the settings modules declare (also: every
+   text translated, a help line on every base setting). Every plugin page uses the SDK `hxk-page-head` and `hxk-empty` (one page pattern,
    `Hestia-WebUI/frontend/DESIGN-SYSTEM.md` §9).
    **One search for everything** (2026-11-28): a module with data the owner looks for declares a search provider
    (`plugin_client.search` / `ModuleKit.search`, answers with `hestia_common.search.results`); the WebUI box (Ctrl+K)

@@ -39,6 +39,9 @@ Casa; options resolved by Hecate). Group «You and the assistant» (dossier `doc
 `docs/work/2026-11-14-personal-language`): read by
 Oracle, Hermes and the WebUI through `hestia_common.identity`. `options_source` may name another module: `"<module>:/path"` is fetched through
 Hub from that module (e.g. `hecate:/api/gateway/weather/places`).
+Clients show the owner's data (`themis.personal.*`) under Settings › Personal, never as a «Settings» chapter of the
+system (2026-12-14); `themis.personal.birth_date` has `editor: date`. Served items carry `unit_id` (the declared unit,
+untranslated) and translated `ends` (slider words) besides the translated label, help, group, unit and options.
 
 ## Flows
 

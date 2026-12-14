@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-14
 
+- Settings cleanup, step 1: your name, language, places and birthday are under Personal (birthday with a calendar), times read as minutes/hours/days instead of seconds, thresholds are sliders with words, no module names and no English left in the settings, a help line on every base setting, personal instructions save by themselves → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
+
 - Settings search highlights the words it found in every setting, as in VS Code → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]
 
 - Settings in VS Code style: the main menu stays, the page menu is a list of chapters (Personal, Data, Your spaces, System) lit while you scroll one continuous list; one search and the «Only changed» / «Advanced» filters for the whole page; on the phone a «Go to» menu → `docs/work/2026-11-28-page-by-page-review/` [ext-chat]

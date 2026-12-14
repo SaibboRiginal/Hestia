@@ -71,6 +71,7 @@ settings.declare([
     setting("hygieia.alerts.enabled", "Product alerts", "bool", True, group="Notices",
             help="Deadlines and products running out, one per product."),
     setting("hygieia.alerts.expiry_days", "Deadline alert", "int", 30, group="Notices", min=1, max=180, unit="days",
+            help="How many days before a product expires you get the alert.",
             depends_on={"key": "hygieia.alerts.enabled", "equals": True}),
     setting("hygieia.alerts.restock_days", "Buy again alert", "int", 14, group="Notices", min=1, max=90, unit="days",
             help="When the estimate says it runs out within these days.",

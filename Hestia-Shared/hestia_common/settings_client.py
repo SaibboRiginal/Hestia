@@ -60,7 +60,7 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
             unit: str = "", apply: str = "live", scope: str = "system", depends_on: dict | None = None,
             oracle: str = "propose", advanced: bool = False, order: int = 0,
             options_source: str = "", fields: dict | None = None, row: str = "", column: str = "",
-            editor: str = "") -> dict:
+            editor: str = "", ends: tuple[str, str] | None = None) -> dict:
     """Build one setting definition (validated by Themis against its type).
 
     ``options``: for ``enum`` a list of values or ``(value, label)`` pairs.
@@ -69,8 +69,11 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
     ``fields``: for ``object`` the sub-fields (each a ``setting``-like dict without key).
     ``row``/``column``: optional table layout hint — settings of one group sharing rows and columns are
     shown by clients as a grid (e.g. row "Code", column "Model"); ``label`` stays the full name.
-    ``editor``: optional name of a dedicated client editor for an ``object`` value (e.g. ``llm_chains``);
-    clients without it show the generic JSON editor.
+    ``editor``: optional name of a dedicated client editor for an ``object`` value (e.g. ``llm_chains``), or a
+    finer control for a plain type (``date`` = a date picker for a ``string`` stored as YYYY-MM-DD); clients without
+    it show the generic editor.
+    ``ends``: for a ``float`` between ``min`` and ``max``, the words at the two ends of its slider (e.g. «More
+    messages», «Only the most useful»): clients show a slider instead of a bare number.
     ``oracle``: what the assistant may do — ``propose`` (default, always confirmed by the user),
     ``read``, or ``none`` for safety switches.
     """
@@ -87,7 +90,7 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
     for name, value in (("options", opts), ("min", min), ("max", max), ("unit", unit or None),
                         ("depends_on", depends_on), ("options_source", options_source or None),
                         ("fields", fields), ("row", row or None), ("column", column or None),
-                        ("editor", editor or None)):
+                        ("editor", editor or None), ("ends", list(ends) if ends else None)):
         if value is not None:
             out[name] = value
     return out
@@ -98,9 +101,13 @@ def translated(definition: dict, lang: str) -> dict:
     label, help, group, unit and the labels of static options. Keys and values never change."""
     from hestia_common import i18n
     out = dict(definition)
+    if out.get("unit"):
+        out["unit_id"] = out["unit"]      # the declared unit, untranslated: clients convert durations with it
     for name in ("label", "help", "group", "unit"):
         if isinstance(out.get(name), str) and out[name]:
             out[name] = i18n.t(out[name], lang=lang)
+    if isinstance(out.get("ends"), list):
+        out["ends"] = [i18n.t(e, lang=lang) if isinstance(e, str) else e for e in out["ends"]]
     if isinstance(out.get("options"), list):
         out["options"] = [dict(o, label=i18n.t(o["label"], lang=lang)) if isinstance(o, dict) and
                           isinstance(o.get("label"), str) else o for o in out["options"]]
@@ -124,8 +131,8 @@ PERSONAL: dict[str, dict] = {d["key"]: d for d in (
     setting("themis.personal.places", "alt::Places", "list", [], group="Personal", editor="places",
             options_source="hecate:/api/gateway/weather/places",
             help="Your places (Home, Work, Gym…): one is Home, the default place for the weather; the agenda and the workouts recognise events at these places. The city is enough, or the address with the city."),
-    setting("themis.personal.birth_date", "Date of birth", "string", "", group="Personal",
-            help="YYYY-MM-DD. Your birthday goes into the special events (you can change it there too)."),
+    setting("themis.personal.birth_date", "Date of birth", "string", "", group="Personal", editor="date",
+            help="Your birthday goes into the special events (you can change it there too)."),
     # Who you are and who the assistant is (docs/work/2026-11-12-identity-and-proactivity): read by every prompt
     # that speaks to the owner through ``hestia_common.identity``.
     setting("themis.personal.owner_name", "Your name", "string", "", group="You and the assistant", order=1,

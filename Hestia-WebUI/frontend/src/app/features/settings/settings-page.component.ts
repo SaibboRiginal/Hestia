@@ -142,21 +142,24 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   private mainEl = viewChild<ElementRef<HTMLElement>>('main');
 
   /** The chapter in view (lit on the left): 'p:<section>' · 'transfer' · module id. */
-  readonly active = signal('p:look');
+  readonly active = signal('p:you');
   readonly searching = computed(() => !!this.store.query().trim());
   readonly pHits = computed(() => {
-    const hits = personalHits(this.store.query());
+    const hits = personalHits(this.store.query(), this.store.query().trim() ? this.store.personalCentral() : []);
     const extra = this.store.personalExtra().length;
     if (extra) hits.set('assistant', (hits.get('assistant') ?? 0) + extra);
     return hits;
   });
   readonly pTotal = computed(() => this.store.onlyModified() ? 0 : [...this.pHits().values()].reduce((a, b) => a + b, 0));
   readonly totalHits = computed(() => this.pTotal() + this.store.visible().length);
-  readonly advancedLabel = computed(() => this.store.hiddenAdvanced() ? tr('Advanced ({0})', this.store.hiddenAdvanced()) : tr('Advanced'));
+  /** «Advanced» alone; while searching it says how many matches it would add (a bare total helped nobody). */
+  readonly advancedLabel = computed(() => this.searching() && this.store.hiddenAdvanced()
+    ? tr('Advanced ({0})', this.store.hiddenAdvanced()) : tr('Advanced'));
 
   /** Modules with settings or a settings panel, split as the rail splits them: your spaces, then the system. */
   private readonly moduleIds = computed(() => {
-    const ids = new Set(this.store.modules().filter(m => m.definitions).map(m => m.module));
+    // Modules with settings of the system (the owner's own data of Themis lives in Personal, not in a chapter).
+    const ids = new Set(this.store.systemItems().map(i => i.module));
     for (const p of this.plugins.settingsPanels()) ids.add(p.module);
     return [...ids].sort((a, b) => moduleLabel(a).localeCompare(moduleLabel(b)));
   });
@@ -227,7 +230,7 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   /** The address says where to scroll (also while the page is open: a shortcut from the palette lands here). */
   private async follow(p: ParamMap) {
     const key = p.get('key'), module = p.get('module'), section = p.get('section'), row = p.get('row');
-    if (key) { await this.goToKey(key); return; }
+    if (key) { await this.goToKey(key); return; }   // the owner's data lands in Personal, the rest in its module
     const target = module ? module : p.get('tab') === 'transfer' ? 'transfer'
       : section && PERSONAL_SECTIONS.some(s => s.id === section) ? 'p:' + section : '';
     if (row) {

@@ -34,6 +34,9 @@ export function matches(query: string, ...texts: (string | null | undefined)[]):
   return words.every(w => hay.includes(w));
 }
 
+/** The owner's own data, declared by Themis: shown in Settings → Personal. */
+export function isPersonalKey(key: string): boolean { return key.startsWith('themis.personal.'); }
+
 /** Personal settings that Personal edits with its own rows (profile values via the WebUI settings API). */
 const PERSONAL_COVERED = new Set(['oracle.chat.tone', 'oracle.chat.instructions']);
 
@@ -68,8 +71,12 @@ export class CentralSettingsStore {
   private revision = '';
   private timer: ReturnType<typeof setInterval> | null = null;
 
-  /** Personal (scope user) settings live in Settings → Personal, not in a module page. */
-  readonly systemItems = computed(() => this.items().filter(i => i.scope !== 'user'));
+  /** Personal (scope user) settings and the owner's own data (`themis.personal.*`: names, language, places…) live in
+   *  Settings → Personal, not in a module chapter (2026-12-14 review: they were hidden under System). */
+  readonly systemItems = computed(() => this.items().filter(i => i.scope !== 'user' && !isPersonalKey(i.key)));
+  /** The owner's own data, matching the search; Personal shows them in its sections (`personalSectionOf`). */
+  readonly personalCentral = computed(() => this.items().filter(i => isPersonalKey(i.key)
+    && matches(this.query(), i.label, i.help, i.key, i.group)).sort((a, b) => a.order - b.order));
   /** Personal settings without a dedicated row in Personal (shown there as generic rows). */
   readonly personalExtra = computed(() => this.items().filter(i => i.scope === 'user' && !PERSONAL_COVERED.has(i.key)
     && matches(this.query(), i.label, i.help, i.key, i.group, moduleLabel(i.module))));

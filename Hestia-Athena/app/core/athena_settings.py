@@ -81,10 +81,10 @@ RECAP_PIECE_TIMEOUT = "athena.recap.piece_timeout_seconds"
 
 _G_LOOP = "Proactive thinking"
 _G_RETRO = "Retrospective"
-_G_HINTS = "Suggestions to Oracle"
+_G_HINTS = "Suggestions to the chat"
 _G_RECORDS = "Thought log"
 _G_STRATEGY = "Observation and strategy"
-_G_FORGE = "Improvements (Forge)"
+_G_FORGE = "Code improvements"
 _G_MEMORY = "Memory consolidation"
 _G_SKILLS = "Skill care"
 _G_AUDIT = "Conversation audit"
@@ -101,24 +101,25 @@ _ON_STRATEGIST = {"key": STRATEGIST_ENABLED, "equals": True}
 settings = SettingsClient("athena")
 settings.declare([
     setting(PROPOSALS_PER_DAY, "Settings proposals per day", "int", 2, group="Proposals", min=0, max=10,
-            help="How many settings changes Athena can propose to you per day (0 = none). Each proposal always waits for your confirmation."),
+            help="How many settings changes the assistant can propose to you per day (0 = none). Each proposal always waits for your confirmation."),
 
     # ── Loop ────────────────────────────────────────────────────────────────
-    setting(LOOP_ENABLED, "Athena on", "bool", True, group=_G_LOOP, order=0,
-            help="If off, Athena does not observe, think or propose anything on her own."),
+    setting(LOOP_ENABLED, "Thinks on its own", "bool", True, group=_G_LOOP, order=0,
+            help="If off, the assistant does not observe, think or propose anything on its own."),
     setting(LOOP_INTERVAL, "Interval between cycles", "int", 300, group=_G_LOOP, min=30, max=86400, unit="s",
             order=1, depends_on=_ON_LOOP,
-            help="How often Athena does a round of observation and reflection. Shorter = more reactive but uses the model more."),
+            help="How often the assistant does a round of observation and reflection. Shorter = more reactive but uses the model more."),
     setting(LOOP_IDLE_SECONDS, "Requested pause from chat", "int", 300, group=_G_LOOP, min=0, max=7200, unit="s",
             order=2, depends_on=_ON_LOOP,
-            help="Fallback: used only if the assistant's state (Chronos) does not answer. Athena thinks only if you haven't chatted for at least this long (0 = thinks even while you chat). Normally the state decides: it thinks when you are not «Awake»."),
+            help="Fallback: used only if the assistant's state does not answer. It thinks only if you haven't chatted for at least this long (0 = thinks even while you chat). Normally the state decides: it thinks when you are not «Awake»."),
     setting(GATE_THRESHOLD, "Relevance threshold", "float", 0.55, group=_G_LOOP, min=0.0, max=1.0, order=3,
+            ends=("More messages", "Only the most useful"),
             depends_on=_ON_LOOP,
-            help="How relevant an idea must be for Athena to send it to you. Higher = fewer messages, only the most useful."),
+            help="How relevant an idea must be for the assistant to send it to you. Higher = fewer messages, only the most useful."),
 
     # ── Retrospective (expert) ──────────────────────────────────────────────
     setting(RETRO_WINDOW, "Outcomes remembered", "int", 24, group=_G_RETRO, min=1, max=500, advanced=True,
-            help="How many recent outcomes Athena considers to understand what is going wrong."),
+            help="How many recent outcomes the assistant considers to understand what is going wrong."),
     setting(RETRO_FAILURE_URGENCY_BOOST, "Urgency boost for failures", "float", 0.07, group=_G_RETRO,
             min=0.0, max=0.5, advanced=True,
             help="How much each consecutive failure raises the urgency of new ideas."),
@@ -130,45 +131,45 @@ settings.declare([
             help="How much each unresolved commitment raises the estimated usefulness of new ideas."),
     setting(COMMITMENT_TTL, "Duration of a commitment", "int", 86400, group=_G_RETRO, min=60, max=2592000, unit="s",
             advanced=True,
-            help="After how long an unresolved suggestion expires (also for suggestions given to Oracle)."),
+            help="After how long an unresolved suggestion expires (also for the suggestions given to the chat)."),
 
     # ── Oracle hints ────────────────────────────────────────────────────────
     setting(HINTS_ENABLED, "Suggestions to the assistant", "bool", True, group=_G_HINTS,
-            help="Athena passes her ideas to Oracle, so the assistant takes them into account when you talk to it."),
+            help="Its ideas reach the chat too, so the assistant takes them into account when you talk to it."),
     setting(HINTS_TIMEOUT, "Wait to send a suggestion", "int", 8, group=_G_HINTS, min=1, max=120, unit="s",
             advanced=True, depends_on=_ON_HINTS,
-            help="How long to wait for Oracle when Athena passes it a suggestion."),
+            help="How long to wait for the chat when a suggestion is passed to it."),
 
     # ── Thinking records ────────────────────────────────────────────────────
     setting(THINKING_ARCHIVE_ENABLED, "Save thoughts in the archive", "bool", True, group=_G_RECORDS,
-            help="Keeps in Archive every thought cycle (what it saw, considered and decided)."),
+            help="Keeps every thought cycle (what it saw, considered and decided)."),
     setting(THINKING_STORE_MAX, "Thoughts kept in memory", "int", 100, group=_G_RECORDS, min=5, max=1000,
-            advanced=True, help="How many recent thought cycles Athena keeps ready to show you."),
+            advanced=True, help="How many recent thought cycles stay ready to show you."),
     setting(TASK_STORE_MAX, "Tasks kept in memory", "int", 500, group=_G_RECORDS, min=50, max=5000,
             apply="restart", advanced=True,
-            help="How many recent tasks Athena remembers (from the next restart)."),
+            help="How many recent tasks the assistant remembers (from the next restart)."),
 
     # ── Observer + strategist ───────────────────────────────────────────────
     setting(OBSERVE_TIMEOUT, "Module observation wait", "float", 8.0, group=_G_STRATEGY, min=1, max=60,
             unit="s", advanced=True,
-            help="How long to wait for each module when Athena collects the system state."),
+            help="How long to wait for each part when the assistant collects the system state."),
     setting(OBSERVE_ENTITY_WINDOW_HOURS, "News considered", "int", 24, group=_G_STRATEGY, min=1, max=720,
             unit="h", help="How far back to look for new module data (e.g. listings, events)."),
     setting(STRATEGIST_ENABLED, "Ideas with the model", "bool", True, group=_G_STRATEGY,
-            help="Athena uses the model to turn what she observes into ideas and proposals."),
+            help="The assistant uses the model to turn what it observes into ideas and proposals."),
     setting(STRATEGIST_TIMEOUT, "Wait for ideas from the model", "float", 20.0, group=_G_STRATEGY, min=5, max=300,
             unit="s", advanced=True, depends_on=_ON_STRATEGIST,
             help="How long to wait for the model for each round of ideas."),
     setting(STRATEGIST_MAX_CANDIDATES, "Ideas per cycle", "int", 3, group=_G_STRATEGY, min=1, max=10,
             depends_on=_ON_STRATEGIST,
-            help="How many ideas at most Athena evaluates in each cycle."),
+            help="How many ideas at most the assistant evaluates in each cycle."),
 
     # ── Forge hand-off (acts without the user: assistant may only read it) ─
-    setting(FORGE_ENABLED, "Propose improvements to Forge", "bool", True, group=_G_FORGE, oracle="read",
-            help="Athena sends code improvement ideas to Forge. Forge follows the permissions you chose; the merge always asks you."),
+    setting(FORGE_ENABLED, "Propose code improvements", "bool", True, group=_G_FORGE, oracle="read",
+            help="Code improvement ideas go to development, which follows the permissions you chose; the merge always asks you."),
     setting(FORGE_MAX_PER_DAY, "Improvements per day", "int", 2, group=_G_FORGE, min=0, max=20,
             depends_on=_ON_FORGE, oracle="read",
-            help="How many improvement requests Athena can send to Forge each day."),
+            help="How many improvement requests can go to development each day."),
 
     # ── Memory consolidation ────────────────────────────────────────────────
     setting(MEMORY_ACTIVE_DAYS, "Recent sessions considered", "int", 7, group=_G_MEMORY, min=1, max=90,
@@ -186,7 +187,7 @@ settings.declare([
 
     # ── Skill curation ──────────────────────────────────────────────────────
     setting(SKILLS_MIN_SESSIONS, "Sessions to create a skill", "int", 3, group=_G_SKILLS, min=1, max=50,
-            help="How many similar conversations are needed for Athena to draw a skill from them."),
+            help="How many similar conversations are needed to draw a skill from them."),
     setting(SKILLS_SIM_THRESHOLD, "Similarity between conversations", "float", 0.90, group=_G_SKILLS,
             min=0.5, max=1.0, advanced=True,
             help="How similar two conversations must be to be grouped."),
@@ -245,7 +246,7 @@ settings.declare([
 
     # ── Daily recap (docs/work/2026-10-20-daily-recap). WHEN = agenda job, not a setting ──
     setting(RECAP_STYLE, "Recap tone", "enum", "friendly", group=_G_RECAP,
-            options=["friendly", "dry"],
+            options=[("friendly", "Friendly"), ("dry", "Dry")],
             help="How the daily recap is written to you: friendly (a few more words) or dry (just the facts). You move the time in the calendar."),
     setting(RECAP_MAX_CHARS, "Longest recap", "int", 900, group=_G_RECAP, min=200, max=4000,
             unit="characters", help="The recap stays under this length."),

@@ -61,7 +61,7 @@ TZ = os.getenv("TZ") or "Europe/Rome"
 API = "/api/voice"
 
 # ── settings (Themis) ────────────────────────────────────────────────────────
-MODES = [("internal", "Internal: Echo chains"), ("external", "External: one voice engine does everything, Echo is the door")]
+MODES = [("internal", "Internal: its own chains"), ("external", "External: one voice engine does everything")]
 FALLBACKS = [("internal", "Back to the internal chains"), ("none", "None: tell me it's not working")]
 LANGUAGES = [("auto", "Follow the conversation"), ("it", "Italiano"), ("en", "alt::English"), ("es", "Spanish"),
              ("fr", "French"), ("de", "German")]
@@ -77,14 +77,17 @@ settings.declare([
     setting(USECASES_KEY, "Voice uses", "object", {}, group="Voice", order=2, editor="voice_usecases",
             help="For each declared use (Telegram voice messages, dictation, answers read aloud…): chain and mode. Empty = the suggested choice."),
     setting(MODE_KEY, "Voice mode", "enum", "internal", group="Voice", order=3, options=MODES,
-            help="Internal: Echo uses its chains. External: Echo passes everything to a voice engine (yours or in the cloud) and is only the door. Each use can choose its own."),
+            help="Internal: the voice uses its own chains. External: everything goes to a voice engine (yours or in the cloud). Each use can choose its own."),
     setting(EXTERNAL_KEY, "External engine", "enum", "", group="Voice", order=4, options_source=f"{API}/providers/options",
+            help="The engine that listens and speaks when the mode is External (you add engines in Voice → Providers).",
             depends_on={"key": MODE_KEY, "equals": "external"}),
     setting(EXTERNAL_MODEL_KEY, "External engine model or voice", "string", "", group="Voice", order=5,
             depends_on={"key": MODE_KEY, "equals": "external"}, help="Empty = the engine's default."),
     setting(FALLBACK_KEY, "If the external engine does not answer", "enum", "internal", group="Voice", order=6,
-            options=FALLBACKS, depends_on={"key": MODE_KEY, "equals": "external"}),
-    setting("echo.language", "Language", "enum", "auto", group="Voice", order=7, options=LANGUAGES),
+            options=FALLBACKS, depends_on={"key": MODE_KEY, "equals": "external"},
+            help="What happens to a voice message when the external engine is down."),
+    setting("echo.language", "Language", "enum", "auto", group="Voice", order=7, options=LANGUAGES,
+            help="The language the voice listens and speaks in. «Follow the conversation» uses the language you write in."),
     setting("echo.voice.max_chars", "Longest reading", "int", 1200, group="Voice", order=8, min=200, max=10000,
             unit="characters", help="Beyond it, the voice reads the start and says the rest is in the text."),
     setting("echo.listening.max_seconds", "Longest audio accepted", "int", 600, group="Voice", order=9, min=30,
@@ -101,6 +104,7 @@ settings.declare([
             help="After the last listen. Listening again regenerates them from the text."),
     # ── Your voice (Cindy 10 + 17, dossier docs/work/2026-10-24-whole-cindy-brainstorm W4) ──
     setting("echo.voiceprint.threshold", "How much it must resemble your voice", "float", 0.45, group="Your voice",
+            ends=("Tolerant", "Strict"),
             order=40, min=0.1, max=0.9,
             help="With your voiceprint recorded, voices below this similarity (TV, other people) become silence before listening. Higher = stricter."),
     setting("echo.voiceprint.uses", "Where I recognise only your voice", "list", ["webui.live.listening"],

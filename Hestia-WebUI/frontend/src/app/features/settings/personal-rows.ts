@@ -5,9 +5,11 @@ export interface PersonalSection { id: string; label: string; icon: string; }
 export interface PersonalRow { id: string; section: string; label: string; help: string; keywords: string; wide?: boolean; }
 
 export const PERSONAL_SECTIONS: PersonalSection[] = [
+  { id: 'you', label: tr('You and the assistant'), icon: 'user' },
   { id: 'look', label: tr('Look'), icon: 'palette' },
   { id: 'assistant', label: tr('Assistant'), icon: 'chat' },
   { id: 'messages', label: tr('System messages'), icon: 'bell' },
+  { id: 'units', label: tr('Places and units'), icon: 'map-pin' },
   { id: 'session', label: tr('Session'), icon: 'refresh' },
   { id: 'plugin', label: tr('Modules and Home'), icon: 'puzzle' },
 ];
@@ -45,3 +47,8 @@ export const PERSONAL_ROWS: PersonalRow[] = [
   { id: 'reset', section: 'session', label: tr('Restore personal settings'), keywords: tr('defaults reset'),
     help: tr('Tone, reasoning, instructions and system messages go back to defaults.') },
 ];
+
+/** The owner's own data (`themis.personal.*`, central settings) and the Personal section that shows it. */
+const UNITS_KEYS = new Set(['themis.personal.places', 'themis.personal.currency', 'themis.personal.week_start',
+  'themis.personal.birth_date']);
+export function personalSectionOf(key: string): string { return UNITS_KEYS.has(key) ? 'units' : 'you'; }

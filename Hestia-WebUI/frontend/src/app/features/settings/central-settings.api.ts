@@ -24,6 +24,10 @@ export interface SettingItem {
   min?: number;
   max?: number;
   unit?: string;
+  /** The declared unit, untranslated (s, min, h, hours, days…): durations are shown in the most readable unit. */
+  unit_id?: string;
+  /** Words at the two ends of a float slider (low, high). */
+  ends?: string[];
   apply: 'live' | 'restart';
   scope: 'system' | 'user';
   oracle: 'propose' | 'read' | 'none';

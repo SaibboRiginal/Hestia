@@ -53,7 +53,7 @@ settings.declare([
              help="ID of the Google/Outlook calendar read; «primary» = the main one."),
     _setting(REMINDERS_LOOK_AHEAD_HOURS, "First reminder", "int", 26, group="Reminders", min=3, max=168,
              unit="h", order=30,
-             help="How many hours before an event the first reminder arrives (then 2 hours and 30 minutes before)."),
+             help="How long before an event the first reminder arrives (then 2 hours and 30 minutes before)."),
     _setting(REMINDERS_POLL, "Reminder check every", "int", 300, group="Reminders", min=30,
              max=3600, unit="s", advanced=True, order=31,
              help="How often I check whether there is a reminder to send."),

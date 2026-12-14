@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.0 |
 | **Source** | user via external chat (Marko, 2026-12-14: «hai ricontrollato tutte le pagine di settings… criticali sempre e trova controproposte» → review doc; 13:08 «concordo con tutto») |
-| **Status** | Draft — waiting for the go to develop |
+| **Status** | In progress (go 2026-12-14 13:11: all three steps) |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 

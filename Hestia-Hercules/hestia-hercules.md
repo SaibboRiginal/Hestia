@@ -214,3 +214,5 @@ When a workout is finished the live page tells the WebUI `host.event("workout_do
 ### Plain errors in the plugin (2026-11-28)
 
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on bar weight, increments, max formula (Epley vs Brzycki) and load reduction.

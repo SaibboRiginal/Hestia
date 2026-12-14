@@ -1,5 +1,5 @@
-import { PERSONAL_ROWS, PERSONAL_SECTIONS } from './personal-rows';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input } from '@angular/core';
+import { PERSONAL_ROWS, PERSONAL_SECTIONS, personalSectionOf } from './personal-rows';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ThemeService } from '../../core/theme/theme.service';
@@ -15,11 +15,13 @@ import { SettingRowComponent } from './setting-row.component';
 import { SettingShellComponent } from './setting-shell.component';
 import { tr, TrPipe } from '../../core/i18n';
 
-export { PERSONAL_ROWS, PERSONAL_SECTIONS } from './personal-rows';
+export { PERSONAL_ROWS, PERSONAL_SECTIONS, personalSectionOf } from './personal-rows';
+import { SettingItem } from './central-settings.api';
 
-/** Personal rows matching a search (for the sidebar counters). */
-export function personalHits(query: string): Map<string, number> {
+/** Personal rows matching a search (for the chapter counters); `central` = the owner's data already filtered. */
+export function personalHits(query: string, central: SettingItem[] = []): Map<string, number> {
   const out = new Map<string, number>();
+  for (const i of central) { const s = personalSectionOf(i.key); out.set(s, (out.get(s) ?? 0) + 1); }
   for (const r of PERSONAL_ROWS) {
     const s = PERSONAL_SECTIONS.find(x => x.id === r.section)!;
     if (matches(query, r.label, r.help, r.keywords, s.label, 'personal')) out.set(r.section, (out.get(r.section) ?? 0) + 1);
@@ -39,6 +41,7 @@ export function personalHits(query: string): Map<string, number> {
     @for (s of shown(); track s.section.id) {
       <div class="group" [attr.data-ch]="'p:' + s.section.id">
         <div class="gh"><h4><hx-icon [name]="s.section.icon" [size]="15" /> {{ s.section.label }}</h4></div>
+        @for (it of s.central; track it.key) { <hx-setting [item]="it" /> }
         @for (r of s.rows; track r.id) {
           <hx-setting-shell [label]="r.label" [help]="r.help" [wide]="!!r.wide" [attr.data-row]="r.id">
             @switch (r.id) {
@@ -102,6 +105,8 @@ export function personalHits(query: string): Map<string, number> {
                   @if (push.state() === 'on') { <button hx-btn size="sm" (click)="push.disable()">{{ "alt::Turn off" | tr }}</button> }
                   @else if (push.state() === 'off' || push.state() === 'busy') {
                     <button hx-btn size="sm" variant="primary" icon="bell" [loading]="push.state() === 'busy'" (click)="enablePush()">{{ "f::Active" | tr }}</button>
+                  } @else if (push.state() === 'unavailable') {
+                    <button hx-btn size="sm" icon="refresh" (click)="push.refresh()">{{ "Try again" | tr }}</button>
                   }
                 </div>
               }
@@ -114,9 +119,9 @@ export function personalHits(query: string): Map<string, number> {
                 <hx-segmented [options]="thinking" [value]="settings.settings().thinkingDisplay" (changed)="save({ thinkingDisplay: $event })" />
               }
               @case ('instructions') {
-                <textarea class="hx-textarea" rows="4" [(ngModel)]="custom"  [attr.aria-label]="'Personal instructions' | tr"></textarea>
-                <button hx-btn size="sm" variant="primary" [disabled]="custom === settings.settings().customPrompt"
-                        (click)="save({ customPrompt: custom })">{{ "Save instructions" | tr }}</button>
+                <textarea class="hx-textarea" rows="4" [(ngModel)]="custom" (ngModelChange)="typed()" (blur)="saveInstructions()"
+                          [attr.aria-label]="'Personal instructions' | tr"></textarea>
+                <span class="saved">{{ instrState() === 'saving' ? ('Saving…' | tr) : instrState() === 'saved' ? ('Saved' | tr) : '' }}</span>
               }
               @case ('notice_mode') {
                 <select class="hx-select"  [attr.aria-label]="'Where to show them' | tr" (change)="notices.update({ mode: $any($event.target).value })">
@@ -148,6 +153,7 @@ export function personalHits(query: string): Map<string, number> {
     .gh h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
     .hx-select { width: 100%; }
     textarea { width: 100%; }
+    .saved { font-size: 12px; color: var(--text-3); min-height: 16px; }
     .look { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13.5px; color: var(--text-2); }
     .look span { flex: 1; min-width: 180px; }
     .toggles { display: flex; flex-wrap: wrap; gap: 12px 22px; }
@@ -217,9 +223,11 @@ export class PersonalSettingsComponent implements OnInit {
     const q = this.query().trim();
     return PERSONAL_SECTIONS
       .filter(s => q || (this.all() ? s.id !== 'plugin' : s.id === this.section()))
-      .map(s => ({ section: s, rows: PERSONAL_ROWS.filter(r => r.section === s.id
-        && (!q || matches(q, r.label, r.help, r.keywords, s.label, 'personal'))) }))
-      .filter(s => s.rows.length || (s.section.id === 'assistant' && this.store.personalExtra().length));
+      .map(s => ({ section: s,
+        central: this.store.personalCentral().filter(i => personalSectionOf(i.key) === s.id),
+        rows: PERSONAL_ROWS.filter(r => r.section === s.id
+          && (!q || matches(q, r.label, r.help, r.keywords, s.label, 'personal'))) }))
+      .filter(s => s.rows.length || s.central.length || (s.section.id === 'assistant' && this.store.personalExtra().length));
   });
 
   readonly tones: SegmentOption[] = [
@@ -238,7 +246,7 @@ export class PersonalSettingsComponent implements OnInit {
     { id: 'subscriptions', label: tr('Notifications') }, { id: 'other', label: tr('More (documents, agenda, development)') },
   ];
   readonly pushLabel = computed(() => ({
-    unsupported: tr('This browser doesn\'t receive push notifications.'), unavailable: tr('Not active on the server yet.'),
+    unsupported: tr('This browser doesn\'t receive push notifications.'), unavailable: tr('Not ready on the server yet: it gets ready by itself a few minutes after the first start.'),
     denied: tr('The browser blocks them: allow them from the site settings.'), off: tr('Off on this device.'),
     on: tr('Active on this device.'), busy: tr('alt::One moment…'),
   })[this.push.state()]);
@@ -252,6 +260,23 @@ export class PersonalSettingsComponent implements OnInit {
 
   setGroup(id: NoticeGroup, on: boolean) {
     this.notices.update({ groups: { ...this.notices.prefs().groups, [id]: on } });
+  }
+
+  /** Personal instructions save by themselves, like every other setting: after a pause in typing or on leaving
+   *  the field (2026-12-14 settings review: it was the only row with a «Save» button). */
+  readonly instrState = signal<'' | 'saving' | 'saved'>('');
+  private instrTimer: ReturnType<typeof setTimeout> | null = null;
+  typed() {
+    this.instrState.set('');
+    if (this.instrTimer) clearTimeout(this.instrTimer);
+    this.instrTimer = setTimeout(() => void this.saveInstructions(), 1200);
+  }
+  async saveInstructions() {
+    if (this.instrTimer) { clearTimeout(this.instrTimer); this.instrTimer = null; }
+    if (this.custom === (this.settings.settings().customPrompt ?? '')) return;
+    this.instrState.set('saving');
+    try { await this.settings.update({ customPrompt: this.custom }); this.instrState.set('saved'); }
+    catch { this.instrState.set(''); this.toast.error(tr('Saving failed')); }
   }
 
   async save(p: Record<string, string>) {

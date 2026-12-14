@@ -9361,7 +9361,7 @@ paths:
                 owner: {type: string, example: argus}
                 definitions:
                   type: array
-                  description: "setting(): {key, label, type: enum|bool|int|float|string|text|model|time|duration|list|object, default, group, help, options[{value,label}], min, max, unit, apply: live|restart, scope: system|user, depends_on, oracle: propose|read|none, advanced, order, options_source, fields}"
+                  description: "setting(): {key, label, type: enum|bool|int|float|string|text|model|time|duration|list|object, default, group, help, options[{value,label}], min, max, unit, apply: live|restart, scope: system|user, depends_on, oracle: propose|read|none, advanced, order, options_source, fields, row, column, editor (places|date|llm_*|voice_*|connection:<card>), ends [low, high] (slider words for a float), unit_id (declared unit, untranslated, in served items)}"
                   items: {type: object}
                 presets:
                   type: array

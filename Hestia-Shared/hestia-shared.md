@@ -640,3 +640,10 @@ shared files (Oracle), people, deadlines, documents, workouts, expenses, clothes
 ### Plain errors in the plugin (2026-11-28)
 
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-14 (settings cleanup step 1, `docs/work/2026-12-14-settings-cleanup`)**: `settings_client.setting(...,
+ends=(low, high))` gives a float the words of its slider ends; `editor="date"` asks clients for a date picker
+(`themis.personal.birth_date`); `translated()` also translates `ends` and keeps the untranslated declared unit as
+`unit_id` (clients convert durations with it). `reminders.reminder_settings` gives «Most reminders per week» a help
+line. Italian catalog: the settings texts rewritten without module names, the English leftovers (addresses, Gmail
+instant notices, WebUI settings) and the new Personal chapters. New gate `tools/governance/check_settings_texts.py`.

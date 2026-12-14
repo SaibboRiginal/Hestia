@@ -36,10 +36,10 @@ REPAIR_RETRY_MINUTES = "hephaestus.remediate.retry_minutes"
 REPAIR_MAX_ATTEMPTS = "hephaestus.remediate.max_attempts"
 UPDATE_CHANNEL = "hephaestus.update.channel"
 
-_ENGINES = [("oracle", "Oracle (chain «Forge · development»)"), ("claude", "Claude Code")]
+_ENGINES = [("oracle", "Assistant (models of the use «Development»)"), ("claude", "Claude Code")]
 _MODES = [("ask", "Always ask"), ("auto", "Develops by itself, the merge asks"),
           ("full_auto", "Everything by itself if the tests pass")]
-_FORGE = "Development (Forge)"
+_FORGE = "Development"
 _REPAIR = "Repairs"
 _UPDATE = "Updates"
 
@@ -47,20 +47,20 @@ settings = SettingsClient("hephaestus").follow_personal()
 settings.declare([
     # Manual brake, user only: the assistant can read it but never propose a change.
     setting(PAUSED, "Development paused", "bool", False, group=_FORGE, order=-1, oracle="read",
-            help="If on, no development task starts by itself (Athena, Argus, repairs, Claude windows): they stay proposed quietly until you press Start. Your direct requests start anyway."),
+            help="If on, no development task starts by itself (ideas of the assistant, error fixes, repairs, Claude windows): they stay proposed quietly until you press Start. Your direct requests start anyway."),
     setting(DEDUP_DAYS, "No double proposals for", "int", 7, group=_FORGE, min=0, max=90, unit="days",
             order=-1,
             help="If a module proposes a task equal or very similar to one of the last days (even rejected) I don't create another. 0 = check off. Your requests are not filtered."),
     setting(ENGINE, "Default development engine", "enum", "oracle", group=_FORGE,
             options=_ENGINES, order=0,
-            help="Who writes the code when you ask for a change. Oracle uses the chain of the use «Forge · development» (Oracle → Models). If it is not available the next one is used."),
+            help="Who writes the code when you ask for a change. «Assistant» uses the models of the use «Development» (Brain → Models). If it is not available the next one is used."),
     # Safety switches: the assistant can read them but never propose a change.
     setting(MODE["local"], "Permissions · local engine", "enum", "auto", group=_FORGE,
             options=_MODES, order=1, oracle="read",
-            help="How much autonomy Forge has when Forge's chain uses only local (free) models."),
+            help="How much autonomy development has when it uses only local (free) models."),
     setting(MODE["cloud"], "Permissions · cloud and Claude", "enum", "ask", group=_FORGE,
             options=_MODES, order=2, oracle="read",
-            help="How much autonomy Forge has when it uses paid or pay-per-use engines."),
+            help="How much autonomy development has when it uses paid or pay-per-use engines."),
     setting(FALLBACK, "Order of backup engines", "list", ["oracle", "claude"], group=_FORGE,
             order=3, advanced=True,
             help="If the default engine is not available I try these, in order (oracle, claude)."),
@@ -76,7 +76,7 @@ settings.declare([
             help="If on, tasks with no indication merge by themselves when the tests pass (always within the permissions)."),
     setting(AUTO_ROLLBACK, "Undo an unhealthy deploy by itself", "bool", True, group=_FORGE, order=8,
             oracle="read",
-            help="After the deploy, if a service does not answer healthy, Forge undoes the merge and restarts."),
+            help="After the deploy, if a service does not answer healthy, the merge is undone and the service restarted."),
     setting(PUSH_BRANCH, "Publish the branch on the remote", "bool", False, group=_FORGE, order=9,
             oracle="read", advanced=True,
             help="Git-pushes the task branch to the remote (origin) after the tests."),
@@ -102,7 +102,7 @@ settings.declare([
             min=1, max=1440, unit="min", order=23,
             help="After a failed repair I retry after this time × number of attempts."),
     setting(REPAIR_MAX_ATTEMPTS, "Most attempts", "int", 3, group=_REPAIR, min=1, max=20, order=24,
-            help="After the last failed attempt the problem goes to Forge as a code fix."),
+            help="After the last failed attempt the problem goes to development as a code fix."),
     setting(UPDATE_CHANNEL, "Which updates", "enum", "stable", group=_UPDATE, order=30, oracle="read",
             options=[("stable", "Published versions (recommended)"), ("news", "Each piece of news as soon as it's ready")],
             help="Published versions: tested and with notes. Every news: the latest code, sooner but less tested. I always ask you before installing."),

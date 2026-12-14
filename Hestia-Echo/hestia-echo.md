@@ -195,3 +195,5 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 ## WebUI page (2026-11-28)
 
 Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice page has the page pattern title line («Voce», «Come ti ascolto e come parlo») above its tabs, so on the phone nothing sits under the shell's menu button.
+
+**2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «External engine», «If the external engine does not answer» and «Language»; mode options without the module name; «How much it must resemble your voice» is a slider «Tolerant ↔ Strict».
