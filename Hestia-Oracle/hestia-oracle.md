@@ -926,3 +926,5 @@ With brain mode «External» and the agent logged in, `/api/chat` no longer answ
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «If the external agent does not answer»; thought suggestions and development timeout labels without module names.
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: «External agent model» is a `model` field with suggestions (Sonnet, Opus, Haiku, Codex models; any name accepted). Timeouts, caches, experiments and the other developer knobs are `technical`. The documents audio use is labelled «Documents · audio».
+
+**2026-12-14 settings cleanup step 3**: Presets on «Models»: Saving / Balanced / Best (agents per answer, previous messages, today's agenda in the context).

@@ -653,3 +653,5 @@ instant notices, WebUI settings) and the new Personal chapters. New gate `tools/
 is technical. The reminder settings of `hestia_common.reminders` are shown by the WebUI as one table in Personal.
 Italian catalog: Technical settings, the reminders table, «connect it first» for empty live lists, the site voice
 uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi choice.
+
+**2026-12-14 (settings cleanup step 3)**: Italian catalog for the System activity chapters («Cervello e modelli»…), the repair choice («Dimmelo e basta / Ripara chiedendomelo / Ripara da sola»), the presets (Discreta/Normale/Intraprendente, Tranquillo/Normale/Vigile, Risparmio/Equilibrato/Il meglio) and the Modules and Home counts.

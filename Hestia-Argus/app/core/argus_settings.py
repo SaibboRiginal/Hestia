@@ -12,12 +12,12 @@ import sys
 from pathlib import Path
 
 try:
-    from hestia_common.settings_client import SettingsClient, setting
+    from hestia_common.settings_client import SettingsClient, preset, setting
 except ModuleNotFoundError:  # local run: shared package next to the module
     _shared_pkg = Path(__file__).resolve().parents[3] / "Hestia-Shared"
     if str(_shared_pkg) not in sys.path:
         sys.path.insert(0, str(_shared_pkg))
-    from hestia_common.settings_client import SettingsClient, setting
+    from hestia_common.settings_client import SettingsClient, preset, setting
 
 POLL_INTERVAL = "argus.poll.interval"
 LOG_SOURCE = "argus.logs.source"
@@ -29,8 +29,7 @@ IGNORE_HEALTH_ACCESS = "argus.logs.ignore_health_access"
 IGNORE_PATTERNS = "argus.logs.ignore_patterns"
 ALERT_COOLDOWN = "argus.alerts.cooldown"
 ALERT_BATCH_WINDOW = "argus.alerts.batch_window"
-REMEDIATE_ENABLED = "argus.remediate.enabled"
-REMEDIATE_DRY_RUN = "argus.remediate.dry_run"
+REMEDIATE_MODE = "argus.remediate.mode"
 REMEDIATE_ENVIRONMENT = "argus.remediate.environment"
 REMEDIATE_TIMEOUT = "argus.remediate.timeout"
 REPAIR_RECHECK = "argus.repair.recheck"
@@ -50,7 +49,7 @@ PERF_RESPONSE_MS = "argus.performance.response_ms"
 STORAGE_DB_GB = "argus.storage.database_gb"
 STORAGE_GROWTH_MB = "argus.storage.growth_mb_day"
 
-_REMEDIATE_ON = {"key": REMEDIATE_ENABLED, "equals": True}
+_REMEDIATE_ON = {"key": REMEDIATE_MODE, "not_equals": "tell"}
 _FORGE_ON = {"key": FORGE_ENABLED, "equals": True}
 _DOCKER = {"key": LOG_SOURCE, "equals": "docker"}
 
@@ -87,11 +86,11 @@ settings.declare([
             unit="s", order=21,
             help="I wait this long without new problems before sending you a single summary message."),
     # ── Automatic repair (safety: the assistant can only read) ───────
-    setting(REMEDIATE_ENABLED, "Automatic repair", "bool", True, group="Repair", oracle="read",
-            order=30, help="When a part stops, maintenance repairs it at once."),
-    setting(REMEDIATE_DRY_RUN, "Simulation only", "bool", True, group="Repair", oracle="read", order=31,
-            depends_on=_REMEDIATE_ON,
-            help="Maintenance prepares the repair and shows it, without running it."),
+    # One three-way choice instead of «Automatic repair» + «Simulation only» (2026-12-14 settings cleanup: with
+    # simulation on by default, automatic repair never repaired anything).
+    setting(REMEDIATE_MODE, "When a part stops", "enum", "ask", group="Repair", oracle="read", order=30,
+            options=[("tell", "Only tell me"), ("ask", "Repair asking me"), ("alone", "Repair alone")],
+            help="Only tell me: a notice and nothing else. Asking me: the repair is prepared and waits for your ok. Alone: it is run at once (never in production) and you are told."),
     setting(REMEDIATE_ENVIRONMENT, "Environment", "enum", "dev", group="Repair", oracle="read", order=32,
             options=[("dev", "Development"), ("staging", "alt::Test"), ("prod", "Production")], advanced=True,
             depends_on=_REMEDIATE_ON, help="Environment given to maintenance in repair requests.", technical=True),
@@ -140,6 +139,14 @@ settings.declare([
     setting(STORAGE_GROWTH_MB, "Most growth per day", "int", 500, group="Performance", min=10,
             max=100000, unit="MB", order=56,
             help="If the saved data grow more than this in a day I tell you (usually an error that writes too much)."),
+], presets=[
+    # How closely system health watches (2026-12-14 settings cleanup).
+    preset("calm", "Calm", group="Checks", help="Checks every 2 minutes and measures less: fewer notices, less work.",
+           values={POLL_INTERVAL: 120, PERF_EVERY: 10}),
+    preset("normal", "Normal", group="Checks", help="The suggested balance: a check a minute.",
+           values={POLL_INTERVAL: 60, PERF_EVERY: 5}),
+    preset("watchful", "Watchful", group="Checks", help="Checks every 30 seconds and measures often: you know at once.",
+           values={POLL_INTERVAL: 30, PERF_EVERY: 3}),
 ]).declare_log_level()
 
 
@@ -168,3 +175,13 @@ def ignore_patterns() -> list[str]:
     if isinstance(raw, str):
         raw = raw.split(",")
     return [str(p).strip().lower() for p in raw if str(p).strip()]
+
+
+def remediate_on() -> bool:
+    """Repairs are requested at all (not «Only tell me»)."""
+    return get_str(REMEDIATE_MODE) != "tell"
+
+
+def remediate_alone() -> bool:
+    """«Repair alone»: the request carries the owner's ok (no confirmation)."""
+    return get_str(REMEDIATE_MODE) == "alone"

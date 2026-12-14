@@ -12,5 +12,9 @@
 - [x] Step 2: duplicates — the second account check (System health) removed, the module that owns the accounts keeps it; calendar days back, notice cooldowns and tool caches technical
 - [x] Step 2: reminders of every space in one table (Personal › Notifications and reminders), off the module chapters
 - [x] Step 2: right controls — calendar picker (Hecate calendars options), voice uses as checkboxes (Echo usecases options), Home Wi-Fi offers the phone's network, external agent model with suggestions, empty live list shows «connect it first» → Connections, voice JSON → Voice page Engines tab; Themis accepts live enum values
-- [ ] Step 2: PR, merge
-- [ ] Step 3: chapters by activity, three-way choices, presets, Modules and Home — PR
+- [x] Step 2: PR #154 merged
+- [x] Step 3: System chapters by activity (`activities.ts`: Brain and models, Voice, Notifications and messages, Calendar and accounts, Thoughts and proposals, Maintenance and repairs, Development, Data and security); `?module=x` lands on the module inside its activity
+- [x] Step 3: repairs as one three-way choice `argus.remediate.mode` (tell / ask / alone, default ask) replacing «Automatic repair» + «Simulation only»; Hephaestus treats auto_approve from the monitor as the owner's ok (never in production); its approval knobs technical
+- [x] Step 3: presets — Thoughts (Discreet/Normal/Enterprising), System health checks (Calm/Normal/Watchful), Brain (Saving/Balanced/Best); preset choices translated by Themis
+- [x] Step 3: Modules and Home = one row per module with a count, pages/widgets/quick actions only when opened
+- [ ] Step 3: PR, merge

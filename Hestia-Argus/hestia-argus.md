@@ -133,14 +133,13 @@ read at use time, so changes apply live unless marked *restart*. Safety switches
 | `argus.logs.backfill_minutes` | int (min) | `0` | Past logs read on first poll of a container (docker source) |
 | `argus.alerts.cooldown` | int (min) | `60` | Minimum time between repeated alerts with the same fingerprint |
 | `argus.alerts.batch_window` | int (s) | `20` | Quiet time before a burst is sent as one notification |
-| `argus.remediate.enabled` | bool | `true` | Auto remediation intents to Hephaestus — `oracle=read` |
-| `argus.remediate.dry_run` | bool | `true` | Remediation intents in dry-run mode — `oracle=read` |
+| `argus.remediate.mode` | enum | `ask` | When a part stops: `tell` (notice only), `ask` (repair prepared, waits for the owner's ok), `alone` (run at once with `auto_approve`, never in prod) — `oracle=read` |
 | `argus.remediate.environment` | enum | `dev` | `dev`/`staging`/`prod` forwarded to Hephaestus — `oracle=read` |
 | `argus.remediate.timeout` | int (s) | `15` | Hub-routed timeout of the remediation request |
 | `argus.repair.recheck` | int (min) | `10` | First agenda recheck after a service goes down (doubles each attempt) |
 | `argus.repair.recheck_max` | int (min) | `360` | Backoff cap for agenda rechecks |
 | `argus.oracle.grace` | int (s) | `60` | Oracle down this long → presence signal `oracle.offline` + Hermes notice (0 = at once); also used for «Limited» |
-| `argus.repair.max_restarts` | int | `3` (0–5) | Immune system: container restarts of a down module before giving up (0 = never restart) — depends on `remediate.enabled` |
+| `argus.repair.max_restarts` | int | `3` (0–5) | Immune system: container restarts of a down module before giving up (0 = never restart) — off with `remediate.mode = tell` |
 | `argus.repair.restart_after` | int (s) | `120` (30–3600) | Immune system: down this long → first restart; then the wait doubles |
 | `argus.forge.enabled` | bool | `true` | Recurring errors become Forge fix proposals — `oracle=read` |
 | `argus.forge.threshold` | int | `3` | Occurrences of one signature inside the window |
@@ -298,3 +297,5 @@ Recurring errors and backup paths become at most one Development proposal per se
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: repair and fix-proposal help texts say «maintenance» / «development» instead of module names; log source option «Central door».
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: developer knobs (logs, caches, timeouts) are `technical` (Settings › Technical settings). The periodic Google/Outlook access check is gone from here: the accounts module (Hecate, `hecate.auth.recheck_interval`) checks and notifies once.
+
+**2026-12-14 settings cleanup step 3**: «Automatic repair» + «Simulation only» became one choice `argus.remediate.mode` (simulation on by default meant nothing was ever repaired). Presets on «Checks»: Calm / Normal / Watchful (poll interval, measurement frequency).

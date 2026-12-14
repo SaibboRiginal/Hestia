@@ -384,8 +384,18 @@ def _advanced_except_models(defs: list[dict]) -> list[dict]:
     return defs
 
 
+# Brain: one choice for how much each answer may use (2026-12-14 settings cleanup).
+_PRESETS = [
+    preset("saving", "Saving", group="Models", help="Fewer agents and a shorter context: cheaper, a bit less aware.",
+           values={AGENTS_MAX_PER_TURN: 2, HISTORY_LIMIT: 4, TODAY_AGENDA: False}),
+    preset("balanced", "Balanced", group="Models", help="The suggested balance.",
+           values={AGENTS_MAX_PER_TURN: 4, HISTORY_LIMIT: 6, TODAY_AGENDA: True}),
+    preset("best", "Best", group="Models", help="More agents and a longer context: smarter answers, more tokens.",
+           values={AGENTS_MAX_PER_TURN: 8, HISTORY_LIMIT: 12, TODAY_AGENDA: True}),
+]
 settings.declare(_advanced_except_models(_definitions() + _CHAT + _CONTEXT + _AGENT + _TIMEOUTS + _PROVIDER
-                                         + _MEMORY + _APPROVAL + _RUNTIME + _DOCUMENTS + _AB)).declare_log_level()
+                                         + _MEMORY + _APPROVAL + _RUNTIME + _DOCUMENTS + _AB),
+                 presets=_PRESETS).declare_log_level()
 settings.follow_personal()      # who the owner is and who the assistant is (hestia_common.identity)
 
 

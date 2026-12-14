@@ -110,12 +110,12 @@ def recheck(service: str) -> dict:
     if service == oracle_watch.ORACLE:
         oracle_watch.observe(report_status if target is not None else None, error)
     ok, response = (False, {"skipped": "auto_remediate_disabled"})
-    if cfg.get_bool(cfg.REMEDIATE_ENABLED):
+    if cfg.remediate_on():
         ok, response = hub_client.request_hephaestus_remediation(
             source="argus.recheck", service=service, issue=f"service_{report_status}",
             severity="critical" if report_status == "down" else "warning",
             requested_action="auto_health_recovery", environment=cfg.get_str(cfg.REMEDIATE_ENVIRONMENT),
-            dry_run=cfg.get_bool(cfg.REMEDIATE_DRY_RUN), auto_approve=False,
+            dry_run=False, auto_approve=cfg.remediate_alone(),
             metadata={"status": report_status, "error": error, "recheck_attempt": _repair_attempts.get(service, 0)})
         health_history.note_action(service, "remediation", tr("Repair asked again to Hephaestus"), ok=ok)
     _plan_recheck(service, report_status, error)
@@ -233,8 +233,8 @@ def _run_once() -> None:
                         ),
                     )
                 )
-            if cfg.get_bool(cfg.REMEDIATE_ENABLED) and not was_unhealthy:
-                dry_run = cfg.get_bool(cfg.REMEDIATE_DRY_RUN)
+            if cfg.remediate_on() and not was_unhealthy:
+                dry_run = False
                 ok, response = hub_client.request_hephaestus_remediation(
                     source="argus.monitor",
                     service=name,
@@ -243,7 +243,7 @@ def _run_once() -> None:
                     requested_action="auto_health_recovery",
                     environment=cfg.get_str(cfg.REMEDIATE_ENVIRONMENT),
                     dry_run=dry_run,
-                    auto_approve=False,
+                    auto_approve=cfg.remediate_alone(),
                     metadata={
                         "status": report.status,
                         "error": report.error,

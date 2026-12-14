@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-14
 
+- Settings cleanup, step 3: System settings in chapters by what you want to change (brain and models, voice, notifications, calendar and accounts, thoughts, maintenance, development, data); repairs are one choice «Only tell me / Repair asking me / Repair alone» (simulation no longer on by default); one-click presets for thoughts, system checks and the brain; Modules and Home is one row per module → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
+
 - Settings cleanup, step 2: about 140 technical knobs (timeouts, caches, log levels…) leave the Settings page and live in «Technical settings»; the reminders of every space are one table under Personal › Notifications and reminders; choices instead of typing (your calendars, the voice uses as ticks, the phone's Wi-Fi, the external agent's model), an empty list says to connect the account first; the double account check removed → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
 
 - Settings cleanup, step 1: your name, language, places and birthday are under Personal (birthday with a calendar), times read as minutes/hours/days instead of seconds, thresholds are sliders with words, no module names and no English left in the settings, a help line on every base setting, personal instructions save by themselves → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]

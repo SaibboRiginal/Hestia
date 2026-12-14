@@ -183,3 +183,12 @@ def test_enum_with_live_choices_accepts_the_module_value():
     assert validate(defn, "abc@group.calendar.google.com") == "abc@group.calendar.google.com"
     with pytest.raises(Exception):
         validate(defn, {"x": 1})
+
+
+@pytest.mark.unit
+def test_preset_choices_are_translated_like_their_group():
+    """The presets of a group (Calm / Watchful…) reach clients in the owner's language, not only the group name."""
+    from hestia_common.settings_client import preset, translated
+    group = {"group": "Checks", "presets": [preset("calm", "Calm", group="Checks", values={})]}
+    out = dict(translated(group, "it"), presets=[translated(x, "it") for x in group["presets"]])
+    assert out["presets"][0]["label"] == "Tranquillo"

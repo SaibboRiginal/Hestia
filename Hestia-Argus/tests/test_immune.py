@@ -25,6 +25,7 @@ def env(monkeypatch):
     settings = {immune.cfg.REPAIR_RESTARTS: 3, immune.cfg.REPAIR_RESTART_AFTER: 120}
     monkeypatch.setattr(immune.cfg, "get_int", lambda key, default=0: settings.get(key, default))
     monkeypatch.setattr(immune.cfg, "get_bool", lambda key: True)
+    monkeypatch.setattr(immune.cfg, "remediate_on", lambda: True)
     monkeypatch.setattr(immune.hermes_client, "publish_event", lambda **kw: events.append(kw) or True)
 
     def route(service, path, method="GET", body=None, **kw):
