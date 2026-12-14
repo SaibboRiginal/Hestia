@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, HostListener, OnDestroy, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { IconComponent, ResizeHandleComponent, ToggleComponent, savedWidth } from '../../ui';
@@ -8,6 +8,7 @@ import { SystemSettingsComponent } from './system-settings.component';
 import { PluginsService } from '../plugins/plugins.service';
 import { PluginSettingsComponent } from '../plugins/plugin-settings.component';
 import { TransferSettingsComponent } from './transfer-settings.component';
+import { markHits } from './search-highlight';
 import { tr, TrPipe } from '../../core/i18n';
 
 /**
@@ -187,11 +188,35 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
   private sub?: Subscription;
   private host = inject(ElementRef<HTMLElement>);
 
+  private hitsObserver?: MutationObserver;
+  private hitsFrame = 0;
+
+  constructor() {
+    // Found words are highlighted in the list while searching (also after the list re-renders).
+    effect(() => {
+      const el = this.mainEl()?.nativeElement;
+      this.store.query();
+      if (el && !this.hitsObserver) {
+        this.hitsObserver = new MutationObserver(() => this.markHits());
+        this.hitsObserver.observe(el, { childList: true, subtree: true, characterData: true });
+      }
+      this.markHits();
+    });
+  }
+
+  private markHits() {
+    cancelAnimationFrame(this.hitsFrame);
+    this.hitsFrame = requestAnimationFrame(() => markHits(this.mainEl()?.nativeElement, this.store.query()));
+  }
+
   ngOnInit() {
     void this.store.init();
     this.sub = this.route.queryParamMap.subscribe(p => void this.follow(p));
   }
-  ngOnDestroy() { this.sub?.unsubscribe(); this.store.stopPolling(); }
+  ngOnDestroy() {
+    this.sub?.unsubscribe(); this.store.stopPolling();
+    this.hitsObserver?.disconnect(); cancelAnimationFrame(this.hitsFrame); markHits(null, '');
+  }
 
   search(q: string) {
     this.store.search(q);

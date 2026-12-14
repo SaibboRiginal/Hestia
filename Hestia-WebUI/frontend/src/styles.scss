@@ -181,3 +181,6 @@ body.hx-resizing * { transition: none !important; }
   box-shadow: 0 4px 14px rgba(0, 0, 0, .22); pointer-events: none; opacity: 0; visibility: hidden;
   transition: opacity 120ms var(--ease, ease); white-space: pre-line; overflow-wrap: anywhere; }
 .hx-tip.on { opacity: 1; visibility: visible; }
+
+/* Words found by the Settings search (features/settings/search-highlight.ts, CSS Custom Highlight API). */
+::highlight(settings-hit) { background-color: var(--warning-soft); color: var(--text); text-decoration: underline 2px var(--warning); text-underline-offset: 3px; }

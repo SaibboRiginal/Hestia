@@ -2,7 +2,7 @@
 
 | Version | Source | Status |
 |---|---|---|
-| 1.3 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
+| 1.4 | user via external chat (Marko, 2026-11-28: «rivedere ogni singola pagina un po alla volta, con tutte le risoluzioni e mobile» · «vedo ancora elementi di Claude nell'UI, semplificare tutte le pagine dei moduli e impostazioni») | in progress |
 
 ## Goal
 
@@ -44,6 +44,7 @@ chapters and the settings are one list that scrolls from top to bottom.
 - One search box and the filters «Only changed» / «Advanced» in the page header, for the whole page; while searching
   the chapters list shows only the chapters with matches and their count.
 - Module cards with health and version are gone from Settings: health belongs to System › Health.
+- While searching, the words found are highlighted in the list (Marko, 2026-12-14).
 - Phone: the chapters list becomes a «Go to» menu that stays at the top while scrolling.
 - Deep links keep working (`?module=`, `?key=`, `?section=`, `?tab=transfer`).
 
