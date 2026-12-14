@@ -50,8 +50,11 @@ def declarations():
     for path in sorted(files):
         if "/tests/" in path.as_posix():
             continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if "setting(" not in text:          # no declaration here (and newer syntax than the CI Python is not our job)
+            continue
         try:
-            tree = ast.parse(path.read_text(encoding="utf-8"))
+            tree = ast.parse(text)
         except (SyntaxError, UnicodeDecodeError) as e:
             yield path, getattr(e, "lineno", 0) or 0, "(file does not parse)", False, {"help": ""}
             continue
