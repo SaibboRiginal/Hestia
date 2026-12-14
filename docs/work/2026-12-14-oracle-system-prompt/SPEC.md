@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat |
 | **Status** | Done |
 
@@ -31,6 +31,8 @@ Hestia, almost word for word, without breaking the Verity persona. No compaction
 - Opener: never raises sensitive or open matters first unless the owner talked about them today.
 - Left out on Marko's request (v1.1): Claude's extra safeguards (suicide notes, eating numbers, child doses,
   crisis contacts, mania). Marko's own CARE AND WELLBEING lines stay.
+- Claude mod (`assistant_profile`): default `oracle.chat.profile_max_tokens` 1500 → 5000 (max 12000), else the
+  owner's instructions and memories no longer fit next to the full persona.
 - Cost: chat turn with tools about 3,550 tokens (o200k), without tools about 2,600. Static, so cached.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)

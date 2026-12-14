@@ -378,7 +378,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   external only: the block another AI follows when the user switches Hestia on inside it (Claude Code mod
   `claude-plugins/hestia`). Same pieces Oracle uses itself: persona (`analyst_persona_default`), style contract and language rule, the user's tone and instructions (`oracle.chat.*`), the client contract
   `client_contract_claude` (prompt key), and a memory digest (`memory_recall("")`) in what is left of the cap
-  `oracle.chat.profile_max_tokens` (Contesto, default 1500; persona and contract never cut). Returns
+  `oracle.chat.profile_max_tokens` (Contesto, default 5000 since the full system prompt; persona and contract never cut). Returns
   `{client, revision, text, tokens_estimate, memories, max_tokens}`; `revision` = hash of the text. No LLM call.
 - `chat_tag` / `chat_list` (2026-10-29, Cindy 26, `core/services/chat_sessions.py`): coloured tags, title and pin on
   a conversation (no `session_id` = the one written last, i.e. the one the turn runs in; result carries `undo` back
