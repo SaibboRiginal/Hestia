@@ -75,7 +75,7 @@ export class CentralSettingsStore {
     && matches(this.query(), i.label, i.help, i.key, i.group, moduleLabel(i.module))));
 
   /** Settings matching the search, or every system setting: the page is one list in chapters, like VS Code
-   *  (2026-12-14, Marko: «stile VS Code, capitoli, si può cercare/filtrare»). */
+   *  (2026-12-14, Marko's choice: chapters, easy to search and filter). */
   readonly scoped = computed(() => {
     const q = this.query().trim();
     return q ? this.systemItems().filter(i => matches(q, i.label, i.help, i.key, i.group, moduleLabel(i.module)))

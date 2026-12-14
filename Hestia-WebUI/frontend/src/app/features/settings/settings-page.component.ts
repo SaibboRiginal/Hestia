@@ -11,8 +11,8 @@ import { TransferSettingsComponent } from './transfer-settings.component';
 import { tr, TrPipe } from '../../core/i18n';
 
 /**
- * Settings, like VS Code (2026-12-14, Marko: «doppio menu stile VS Code: la sidebar principale rimane, il menu interno
- * sono capitoli, così si può cercare/filtrare»): one search box and two filters over every setting; on the left the
+ * Settings, like VS Code (2026-12-14, Marko's choice: the shell menu stays, the page menu is a list of chapters, easy
+ * to search and filter): one search box and two filters over every setting; on the left the
  * chapters (Personal, Data, Your spaces, System, a module each); on the right one list that scrolls through all the
  * chapters, the one in view lit on the left. A search keeps only the matches, and the chapters that have some.
  * Deep links scroll to their place: /settings?module=oracle · ?section=assistant · ?tab=transfer · ?key=<central
