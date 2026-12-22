@@ -171,3 +171,7 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Plain errors in the plugin (2026-11-28)
 
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+### Connections kept open (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+uvicorn runs with `--timeout-keep-alive 75`: with its default of 5 seconds the Hub closed a connection a client was about
+to use again, and now and then a page or a module got «connection reset» (502/503) for no reason.

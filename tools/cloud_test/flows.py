@@ -609,6 +609,9 @@ def flow_agenda(ctx: dict) -> None:
     step(A, "«Run now» of hygieia.planner from Chronos → run ok")(run_now)
 
 
+RESTING = ("idle", "sleep", "deep_sleep")      # the same silence has another name at night
+
+
 def flow_presence(ctx: dict) -> None:
     A = "Assistant presence"
 
@@ -636,12 +639,12 @@ def flow_presence(ctx: dict) -> None:
         deadline, st = time.time() + 150, {}
         while time.time() < deadline:
             st = http("GET", f"{WEBUI}/api/webui/presence")[1]
-            if st.get("base") == "idle":
+            if st.get("base") in RESTING:
                 break
             time.sleep(10)
         waited = int(150 - (deadline - time.time()))
         setting("chronos.presence.idle_after", 5)
-        need(st.get("base") == "idle", f"with idle_after=1 after {waited} s the state is {st.get('base')}")
+        need(st.get("base") in RESTING, f"with idle_after=1 after {waited} s the state is {st.get('base')}")
         chat("eccomi di nuovo")
         again = http("GET", f"{WEBUI}/api/webui/presence")[1]
         need(again.get("base") == "awake", f"after the chat: {again.get('base')}")
@@ -838,7 +841,16 @@ def browser():
     from playwright.sync_api import sync_playwright  # noqa: PLC0415
     exe = next(iter(sorted(Path("/opt/pw-browsers").glob("chromium-*/chrome-linux*/chrome"))), None)
     pw = sync_playwright().start()
-    return pw, pw.chromium.launch(executable_path=str(exe) if exe else None)
+    br = pw.chromium.launch(executable_path=str(exe) if exe else None)
+    new_page = br.new_page
+
+    def page(**options):
+        """The first visit of a browser opens the guided setup until it is finished: here it counts as already seen."""
+        pg = new_page(**options)
+        pg.add_init_script("sessionStorage.setItem('hestia_setup_seen', '1')")
+        return pg
+    br.new_page = page
+    return pw, br
 
 
 def _errors_on(page) -> list[str]:
@@ -939,12 +951,12 @@ def flow_webui(ctx: dict) -> None:
     def webui_chat_presence():
         setting("chronos.presence.idle_after", 1)
         deadline = time.time() + 150
-        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") != "idle":
+        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") not in RESTING:
             time.sleep(10)
         page = br.new_page(viewport={"width": 1280, "height": 900})
         page.goto(f"{WEBUI}/chat", wait_until="networkidle", timeout=60000)
         deadline = time.time() + 150      # opening the page may count: wait for idle again, then type
-        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") != "idle":
+        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") not in RESTING:
             time.sleep(10)
         idle = http("GET", f"{WEBUI}/api/webui/presence")[1].get("base")
         box = page.locator("textarea").first
@@ -955,7 +967,7 @@ def flow_webui(ctx: dict) -> None:
         page.close()
         st = http("GET", f"{WEBUI}/api/webui/presence")[1]
         setting("chronos.presence.idle_after", 5)
-        need(idle == "idle", f"before writing the state was {idle}")
+        need(idle in RESTING, f"before writing the state was {idle}")
         need(st.get("base") == "awake", f"after a message in the WebUI chat the state is still «{st.get('label')}»")
         return "from «Waiting» a message in the WebUI chat brings back «Awake»; answer with the tool in the screenshot"
     step(A, "WebUI chat: writing brings the presence back to «Awake»")(webui_chat_presence)

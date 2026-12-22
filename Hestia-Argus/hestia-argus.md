@@ -299,3 +299,6 @@ Recurring errors and backup paths become at most one Development proposal per se
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: developer knobs (logs, caches, timeouts) are `technical` (Settings › Technical settings). The periodic Google/Outlook access check is gone from here: the accounts module (Hecate, `hecate.auth.recheck_interval`) checks and notifies once.
 
 **2026-12-14 settings cleanup step 3**: «Automatic repair» + «Simulation only» became one choice `argus.remediate.mode` (simulation on by default meant nothing was ever repaired). Presets on «Checks»: Calm / Normal / Watchful (poll interval, measurement frequency).
+
+### Texts for people (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The state of a service is named by `health_history.status_text` in the owner's language in cards and notices.

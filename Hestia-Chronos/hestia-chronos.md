@@ -581,3 +581,7 @@ The plugin decides «offline» / «not available» on `r.status` (the host now g
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «Tired with modules failing» help without module names.
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: «Calendar to import» (`chronos.sync.calendar_id`) is a list of your calendars (Hecate options), the main one by default. Agenda tick, task attempts, reminder poll and calendar days back are `technical`.
+
+### The last choice wins (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+«Do not disturb» and a state picked by hand replace each other (`presence._forget`): «Do not disturb» turned on after a
+state picked by hand answered ok and changed nothing. Errors for people (agenda, routines, special days) go through `tr`.

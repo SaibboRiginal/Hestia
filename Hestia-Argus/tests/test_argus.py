@@ -130,3 +130,11 @@ def test_back_online_message_names_the_area_not_the_module(monkeypatch):
     alert_worker.send_recovery("chronos")
     payload = sent[0]["payload"]
     assert "chronos" not in payload["_message"] and "<code>" not in payload["_message"] and payload["_title"]
+
+
+@pytest.mark.unit
+def test_health_states_are_sentences():
+    """Daily use 2026-12-22: cards and notices showed «down» and «degraded»."""
+    from services.health_history import status_text
+    assert not {status_text(s) for s in ("up", "down", "degraded")} & {"up", "down", "degraded"}
+    assert status_text("other") == "other"

@@ -159,3 +159,7 @@ Page review (2026-11-28, group 3): Vocabularies rows wrap on the phone, the name
 Provider «Clothes» for the WebUI «Search everything» box: `GET /api/wardrobe/search/clothes?q=` (the wardrobe's own item search, then outfits). Dossier `docs/work/2026-11-27-webui-rethink` piece 3.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on photo size, suggested outfits and goal period.
+
+### Search in the owner's words (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The search text of a garment and of an outfit holds the codes, the English labels and the labels in the owner's language
+(category, colour, style, occasion, season, state).

@@ -107,3 +107,13 @@ class TestPriceDrop:
 
     def test_still_queued_batch_is_not_doubled(self):
         assert self._run([_told(300000, state="queued")], 250000).call_count == 0
+
+
+@pytest.mark.unit
+def test_a_cheaper_house_is_not_called_new(monkeypatch):
+    """Daily use 2026-12-22: a price drop was announced as a new listing."""
+    from modules import entity_batch_dispatcher as d
+    monkeypatch.setattr(d, "tr", lambda text, *a: text.format(*a) if a else text)
+    assert "Price drop" in d._header([{"previous_price": 250000}])
+    assert "New real estate listing<" in d._header([{"previous_price": None}])
+    assert "New real estate listings" in d._header([{"previous_price": 250000}, {}])

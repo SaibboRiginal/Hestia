@@ -13,7 +13,7 @@ Provides cross-cutting utilities consumed by all Hestia services:
   service 200 server threads (Oracle, Hub) so calls that wait long never leave pages and chat without a thread.
 - `task_lifecycle.py` — Background thread lifecycle management utilities.
 - `i18n.py` — `t`/`tr` and `localize(payload)` (people texts of a payload in the owner's language; strings under
-  `KEEP_KEYS` stay, lists and objects under them are walked unless the key is in `DATA_KEYS`; tags always stripped).
+  `KEEP_KEYS` and codes such as enum values stay: only text keys and labels are translated; lists and objects under them are walked unless the key is in `DATA_KEYS`; tags always stripped).
 - `env_keys.py` — `reload(path, prefix)`: a module re-reads the `prefix*` lines of its own `.env` into `os.environ`
   (values never logged nor returned) and gets the names back. Oracle (`ORACLE_KEY_`) and Echo (`ECHO_KEY_`) use it
   at startup and in `…/setup/reload-keys`, so a key saved by the guided setup works without re-creating the container.
@@ -413,7 +413,9 @@ Fixed texts: `from hestia_common.i18n import t as tr` and `tr("English text")` /
 English source is the key of `locales/<lang>/messages.json` (today only `it`); a missing language or text shows the
 English source. Context tags (`pl::`, `f::`, `abbr::`…) split one English word into two Italian ones and are
 stripped by `i18n.bare`. `i18n.localize(payload)` translates every catalog key in a JSON payload (not under
-`KEEP_KEYS`): labels declared at import (manifests, capabilities, agenda rules, areas) are plain English and are
+`KEEP_KEYS`): only under text keys and labels: a
+code that happens to be an English word (`today`, `system`) must reach the client as it is, and the client translates its
+label. `i18n.t_once(text)` translates a text that may already be in the owner's language. Labels declared at import (manifests, capabilities, agenda rules, areas) are plain English and are
 translated there, at the edge. `i18n.month_name` / `weekday_name` give date words; `display.money` follows the
 language. `SettingsClient.follow_personal()` registers the language reader of the process
 (`i18n.use`); `i18n.current()` is the code. A module-level constant is translated where it is used
