@@ -657,3 +657,11 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 **2026-12-14 (settings cleanup step 3)**: Italian catalog for the System activity chapters («Cervello e modelli»…), the repair choice («Dimmelo e basta / Ripara chiedendomelo / Ripara da sola»), the presets (Discreta/Normale/Intraprendente, Tranquillo/Normale/Vigile, Risparmio/Equilibrato/Il meglio) and the Modules and Home counts.
 
 **2026-12-22 (Hestia inside Claude ready to test, dossier `docs/work/2026-10-30-hestia-in-claude` v2.2)**: Italian texts of the install lines on the *Accessi AI* card added to `locales/it/messages.json` (the old single «Install (Claude Code terminal)» line removed). No library change.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: `connections.send_keys(module, {env: value})` is the only way a module saves a key; `clean_key` drops «Bearer »; `Connections(env_file, legacy=)` and `env_keys.reload` make the file win over the container's variables at start (empty line = removed); `AddressConnector` asks again an answer older than 60 s. In the kit, `hxk-connections` confirms every `danger` action and keeps what was typed when a form is refused (never passwords or codes).
+
+**2026-12-22 (own Google app only, dossier `docs/work/2026-10-30-one-click-setup` v2.31)**: the two Italian texts of the built-in Google app removed from `locales/it/messages.json`. No library change.
+
+### Characters on the site (2026-12-22)
+
+`locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). Dossier `docs/work/2026-12-22-mascot-game`.

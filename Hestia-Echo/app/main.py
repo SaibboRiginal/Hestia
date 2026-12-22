@@ -70,7 +70,7 @@ settings = SettingsClient("echo").follow_personal()      # owner language for fi
 settings.declare([
     setting(PROVIDERS_KEY, "Voice providers", "object", DEFAULT_PROVIDERS, group="Voice", order=0,
             editor="voice_providers",
-            help="Where the voice engines are: name, standard (local Whisper, Piper, Kokoro, OpenAI compatible, Google, ElevenLabs, Wyoming), address and options. The key lives only in the .env file as ECHO_KEY_<NAME>."),
+            help="Where the voice engines are: name, standard (local Whisper, Piper, Kokoro, OpenAI compatible, Google, ElevenLabs, Wyoming), address and options. The key is typed on the provider's card, on the Voice page."),
     setting(CHAINS_KEY, "Listening and voice chains", "object", DEFAULT_CHAINS, group="Voice", order=1,
             editor="voice_chains",
             help="Ordered provider/model or voice lists, each for listening or for voice: if a step fails or runs out of quota I move to the next."),
@@ -247,6 +247,22 @@ def provider_options():
     """Options of «External engine» (Themis ``options_source``)."""
     return {"options": [{"value": "", "label": "—"}] + [
         {"value": p["name"], "label": p["label"]} for p in blocks.providers().values()]}
+
+
+@app.post(API + "/providers/{name}/key")
+def provider_key(name: str, body: dict = Body(...)):
+    """The key of a provider typed on its card (empty = removed): ``ECHO_KEY_<NAME>`` in Echo's .env through
+    Hephaestus, used at once. Never logged nor returned."""
+    from hestia_common.connections import ConnectError, clean_key, send_keys
+    from .core.blocks import key_env
+    if name not in blocks.providers():
+        raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
+    env = key_env(name)
+    try:
+        send_keys("echo", {env: clean_key(body.get("key"))})
+    except ConnectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"status": "ok", "key_set": bool(os.getenv(env, "").strip())}
 
 
 @app.post(API + "/providers/{name}/retry")

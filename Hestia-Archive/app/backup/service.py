@@ -187,7 +187,7 @@ class BackupService:
     def _secret(self) -> str:
         pw = (self.passphrase() or "").strip()
         if not pw:
-            self._problem("passphrase", tr("Backup stopped"), tr("Backup stopped: the passphrase is missing (HESTIA_BACKUP_PASSPHRASE in the .env file). Without it I can neither encrypt nor open backups."),
+            self._problem("passphrase", tr("Backup stopped"), tr("Backup stopped: the passphrase is missing. Type it in the guided setup, step Backup: without it I can neither encrypt nor open backups."),
                           level="error")
             raise BackupFailed("passphrase", "passphrase missing")
         return pw

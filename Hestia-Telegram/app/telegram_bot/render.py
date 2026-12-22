@@ -90,7 +90,7 @@ def _label_of(key: str) -> str:
 
 
 def _word(value: str) -> str:
-    """«in_use» → «In uso»; a word no catalog knows is a code: nothing."""
+    """«in_use» → the label in the owner's language; a word no catalog knows is a code: nothing."""
     from hestia_common import i18n
     plain = value.replace("_", " ").strip()
     if i18n.current() == i18n.SOURCE:

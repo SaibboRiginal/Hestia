@@ -1,9 +1,9 @@
 """Aphrodite — how the clients look («Look», dossier docs/work/2026-10-24-whole-cindy-brainstorm W5 A2).
 
-Profiles (palette, a light effect, a background) and pets (a small companion with a few poses). Aphrodite decides
+Profiles (palette, a light effect, a background); the characters on the clients are in ``characters.py``. Aphrodite decides
 by itself which profile is on: a special moment of today pushed by the calendar (the owner's birthday, the owner's
 important events), then the holidays (Christmas, New Year, Valentine's Day, Easter, Halloween…), then the season.
-Marko's only switch is per client: ``auto`` off = the standard look. The pet is a per-client choice. Pictures are
+Marko's only switch is per client: ``auto`` off = the standard look. The assistant's figure and the pet are per-client choices. Pictures are
 asked to the image module (``POST /api/images/jobs`` with a callback here); clients only read ``GET /now``.
 """
 from __future__ import annotations
@@ -16,15 +16,11 @@ from zoneinfo import ZoneInfo
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+from .characters import NONE, Characters
+
 logger = logging.getLogger("hestia_aphrodite.service")
 
 EFFECTS = ("none", "snow", "leaves", "petals", "sun", "hearts", "confetti", "pumpkins", "stars")
-POSES = ("idle", "happy", "sleep")
-# Mascots drawn by the clients themselves (animated, no picture needed: dossier 2026-11-18-real-test-problems G).
-# key → English name (translated when served). The default when the client never chose is the first one.
-DRAWN = {"ember": "Little flame", "cat": "Cat", "owl": "Owl"}
-DEFAULT_PET = "builtin:ember"
-NO_PET = "none"
 CLIENTS = {"webui": "Site"}
 
 
@@ -98,6 +94,7 @@ class Appearance:
         self.hub = hub
         self.tz = ZoneInfo(tz_name)
         self.get = get
+        self.characters = Characters(store)
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
@@ -165,16 +162,16 @@ class Appearance:
 
     # ── per client ──────────────────────────────────────────────────────────
     def choice(self, client: str) -> dict:
+        """``assistant`` / ``pet``: a character id, ``none`` = nobody, '' = never chosen (the built-in one)."""
         self.store.refresh()
-        return {"client": client, "auto": True, "pet": "", **(self.store.data("choice", client) or {})}
+        return {"client": client, "auto": True, "assistant": "", "pet": "", **(self.store.data("choice", client) or {})}
 
-    def set_choice(self, client: str, *, auto: bool | None = None, pet: str | None = None) -> dict:
+    def set_choice(self, client: str, *, auto: bool | None = None, assistant: str | None = None, pet: str | None = None) -> dict:
         client = str(client or "webui")[:20]
         old = self.choice(client)
-        if pet and pet != NO_PET:
-            pet = self.pet(pet)["id"]
-        data = {"auto": old["auto"] if auto is None else bool(auto), "pet": old["pet"] if pet is None else pet,
-                "updated_at": now_iso()}
+        data = {"auto": old["auto"] if auto is None else bool(auto), "updated_at": now_iso()}
+        for role, ref in (("assistant", assistant), ("pet", pet)):
+            data[role] = old[role] if ref is None else ref if ref in ("", NONE) else self.characters.get(ref, role)["id"]
         self.store.upsert("choice", client, data)
         return {"client": client, **data}
 
@@ -182,90 +179,22 @@ class Appearance:
         c = self.choice(client)
         key, why = self.active() if c["auto"] else ("standard", tr("chosen by you"))
         p = self.profile(key)
-        pet = None
-        if c["pet"] != NO_PET:
-            try:
-                pet = self.pet(c["pet"] or DEFAULT_PET)
-            except NotFound:          # a deleted pet: the built-in mascot comes back
-                pet = self.pet(DEFAULT_PET)
         return {"client": client, "auto": c["auto"], "profile": {
             "key": key, "name": p["name"], "palette": p.get("palette") or {}, "effect": p.get("effect") or "none",
-            "background": p.get("background")}, "why": why, "pet": pet and {
-            "id": pet["id"], "name": pet["name"], "images": pet.get("images") or {}, "drawn": pet.get("drawn", "")}}
-
-    # ── pets ────────────────────────────────────────────────────────────────
-    @staticmethod
-    def drawn_pets() -> list[dict]:
-        """The mascots the clients draw (animated, always there, cannot be deleted)."""
-        return [{"id": f"builtin:{k}", "name": tr(v), "drawn": k, "builtin": True, "images": {}} for k, v in DRAWN.items()]
-
-    def pets(self) -> list[dict]:
-        self.store.refresh()
-        return self.drawn_pets() + sorted(self.store.items("pet"), key=lambda p: p["name"].casefold())
-
-    def pet(self, ref: str) -> dict:
-        ref = str(ref or "")
-        drawn = next((p for p in self.drawn_pets() if ref in (p["id"], p["drawn"])
-                      or p["name"].casefold() == ref.casefold()), None)
-        if drawn:
-            return drawn
-        self.store.refresh()
-        p = self.store.data("pet", ref) or next((p for p in self.store.items("pet")
-                                                  if p["name"].casefold() == ref.casefold()), None)
-        if not p:
-            raise NotFound(tr("no pet «{0}»", ref))
-        return p
-
-    def save_pet(self, body: dict, pid: str | None = None) -> dict:
-        old = self.pet(pid) if pid else {}
-        if old.get("builtin"):
-            raise Invalid(tr("the built-in mascots cannot be changed"))
-        name = str(body.get("name") or old.get("name") or "").strip()[:30]
-        if not name:
-            raise Invalid(tr("what is its name?"))
-        data = {"name": name, "species": str(body.get("species", old.get("species") or "cat"))[:30],
-                "look": str(body.get("look", old.get("look") or ""))[:300], "images": old.get("images") or {},
-                "updated_at": now_iso()}
-        for pose in POSES:                                   # an uploaded picture (blob id) wins over a generated one
-            if body.get(f"image_{pose}"):
-                data["images"][pose] = str(body[f"image_{pose}"])
-        pid = old.get("id") or new_id("pet")
-        self.store.upsert("pet", pid, data, ref_id=name.casefold())
-        return {**data, "id": pid}
-
-    def delete_pet(self, ref: str) -> dict:
-        p = self.pet(ref)
-        if p.get("builtin"):
-            raise Invalid(tr("the built-in mascots cannot be deleted"))
-        self.store.delete("pet", p["id"])
-        return {"deleted": True}
+            "background": p.get("background")}, "why": why,
+            "assistant": self.characters.shown(c["assistant"], "assistant"), "pet": self.characters.shown(c["pet"], "pet")}
 
     # ── pictures from the image module ──────────────────────────────────────
-    def generate(self, target: str, ref: str) -> dict:
-        """Ask pictures: a profile's background or every pose of a pet. The result comes back by push (``done``)."""
-        asks = []
-        if target == "profile":
-            p = self.profile(ref)
-            if not p.get("prompt"):
-                raise Invalid(tr("this profile has no description for the background"))
-            asks.append((f"profile:{p['id']}:background", p["prompt"], "background", 1536, 864))
-        elif target == "pet":
-            p = self.pet(ref)
-            if p.get("builtin"):
-                raise Invalid(tr("the built-in mascots are drawn by the site: no pictures to make"))
-            look = f"{p['look']} " if p.get("look") else ""
-            for pose, words in (("idle", "sitting calmly"), ("happy", "happy, jumping"), ("sleep", "sleeping curled up")):
-                asks.append((f"pet:{p['id']}:{pose}", f"cute small {p['species']} mascot, {look}{words}, flat "
-                             "sticker illustration, plain white background", "mascot", 512, 512))
-        else:
-            raise Invalid("target: profile o pet")
-        jobs = []
-        for ref_key, prompt, purpose, w, h in asks:
-            out = self.hub.ok("apollo", "POST", "api/images/jobs", body={
-                "prompt": prompt, "purpose": purpose, "width": w, "height": h, "ref": ref_key, "by": "aphrodite",
-                "callback": {"service": "aphrodite", "path": "/api/appearance/images/done"}}, timeout=15) or {}
-            jobs.append({"ref": ref_key, "job_id": out.get("id"), "status": out.get("status"), "error": out.get("error")})
-        return {"asked": len(jobs), "jobs": jobs}
+    def generate(self, ref: str) -> dict:
+        """Ask a profile's background. The result comes back by push (``image_done``)."""
+        p = self.profile(ref)
+        if not p.get("prompt"):
+            raise Invalid(tr("this profile has no description for the background"))
+        key = f"profile:{p['id']}:background"
+        out = self.hub.ok("apollo", "POST", "api/images/jobs", body={
+            "prompt": p["prompt"], "purpose": "background", "width": 1536, "height": 864, "ref": key, "by": "aphrodite",
+            "callback": {"service": "aphrodite", "path": "/api/appearance/images/done"}}, timeout=15) or {}
+        return {"asked": 1, "jobs": [{"ref": key, "job_id": out.get("id"), "status": out.get("status"), "error": out.get("error")}]}
 
     def image_done(self, body: dict) -> dict:
         ref = str(body.get("ref") or "")
@@ -279,11 +208,6 @@ class Appearance:
             p = self.profile(oid)
             data = {k: v for k, v in p.items() if k not in ("id", "builtin")}
             self.store.upsert("profile", oid, {**data, "background": blobs[0], "updated_at": now_iso()})
-        elif kind == "pet" and slot in POSES:
-            p = self.pet(oid)
-            images = {**(p.get("images") or {}), slot: blobs[0]}
-            self.store.upsert("pet", oid, {**{k: v for k, v in p.items() if k != "id"}, "images": images,
-                                           "updated_at": now_iso()}, ref_id=p["name"].casefold())
         else:
             return {"stored": False}
         return {"stored": True}

@@ -29,20 +29,3 @@ def test_manifest_elements_are_in_the_bundle():
     assert used == _bundle_elements()
     assert web["entry"] == "/ui/webui/aphrodite.js" and web["api_prefix"] == "/api/appearance/"
     assert main.kit.registration()["capabilities"]["ui_manifest"].endswith("/api/ui/manifest")
-
-
-@pytest.mark.api
-def test_pet_picture_upload_and_read(monkeypatch):
-    from fastapi.testclient import TestClient
-    from app import main
-    hub = ApolloHub()
-    monkeypatch.setattr(main, "look", Appearance(Store(hub, "appearance-store", min_refresh_seconds=0), hub))
-    monkeypatch.setattr(main.kit, "hub", hub)
-    c = TestClient(main.app)
-    pid = c.post("/api/appearance/tools/pet", json={"name": "Pip"}).json()["id"]
-    pet = c.post(f"/api/appearance/pets/{pid}/image/happy", json={"mime": "image/png", "data_b64": "AAAA"}).json()
-    bid = pet["images"]["happy"]
-    assert hub.blobs[bid]["meta"] == {"pet": pid, "pose": "happy"}
-    assert c.get(f"/api/appearance/image/{bid}").json() == {"mime": "image/png", "data_b64": "AAAA"}
-    assert c.get("/api/appearance/image/nope").status_code == 404
-    assert c.post(f"/api/appearance/pets/{pid}/image/jump", json={"data_b64": "AAAA"}).status_code == 422

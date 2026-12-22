@@ -70,3 +70,21 @@ def test_old_google_lines_saved_as_key_then_emptied(monkeypatch):
     assert calls["saved"][0] == "google_service_account"
     assert calls["cleared"] == ["GOOGLE_REFRESH_TOKEN", "GOOGLE_CREDENTIALS_JSON"] and m._GOOGLE_OLD_ENV == []
     assert "GOOGLE_CREDENTIALS_JSON" not in os.environ
+
+
+def test_a_token_that_cannot_be_written_keeps_its_old_line(monkeypatch, tmp_path):
+    """data/ not writable: the refresh token exists only in .env, so that line must not be emptied."""
+    import app.main as m
+    from providers import google as gp
+    blocked = tmp_path / "file"
+    blocked.write_text("x")
+    monkeypatch.setattr(gp, "_TOKEN_FILE", blocked / "google_token.json")
+    monkeypatch.setattr(gp, "token_move_failed", False)
+    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "rt")
+    assert gp.adopt_env_token() is False
+    cleared = []
+    monkeypatch.setattr(m._google_provider, "token_move_failed", gp.token_move_failed)
+    monkeypatch.setattr(m, "_GOOGLE_OLD_ENV", ["GOOGLE_REFRESH_TOKEN"])
+    monkeypatch.setattr(m.connections.hub, "clear_legacy", cleared.append)
+    m._adopt_old_google_lines()
+    assert cleared == []

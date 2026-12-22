@@ -38,7 +38,7 @@ One line installs or repairs everything (prerequisites, `.env` with generated se
 / `Install-Hestia.cmd` on Windows (it must run both as a file and as text through `irm | iex`: ASCII only, no
 `[ValidateSet]` in `param`; CI tries both). Installer messages are in English by default and in Italian when the
 computer is (`T 'en' 'it'` / `$(t "en" "it")`, `--lang` / `-Lang` / `HESTIA_LANG`), and Hestia goes where the installer is launched (a Hestia folder as it is,
-otherwise `Hestia` inside it; a busy port names its holder and another Hestia's containers are stopped on the owner's yes; the image download shows each module as it arrives; no model is pulled before the setup, which downloads the picked one; no tag = local build, never a crash). Google: the release Hecate image brings Hestia's own desktop OAuth client (repository secrets `HESTIA_GOOGLE_CLIENT_*`, BuildKit secret, `/opt/hestia/google_client.json`), so linking is one button and Google's login; an owner's own client wins, `install.sh` on Linux (macOS on the simple path). Releases = tags `vX.Y.Z`:
+otherwise `Hestia` inside it; a busy port names its holder and another Hestia's containers are stopped on the owner's yes; the image download shows each module as it arrives; no model is pulled before the setup, which downloads the picked one; no tag = local build, never a crash). Google: every owner types the OAuth client of their own Google app in its card; none ships in the images, `install.sh` on Linux (macOS on the simple path). Releases = tags `vX.Y.Z`:
 CI publishes every service image in `ghcr.io/saibboriginal/hestia` (`<service>-<version>`) and the installer pulls
 them through `docker-compose.images.yml`; without that override compose builds locally as always (development,
 Forge). After the install the WebUI opens the guided setup `/setup`: the only writer of secrets from a screen
@@ -367,6 +367,10 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
 - Old lines written by hand in a module's `.env` before its Connections card (MCP servers, Garmin pair, Google
   refresh token / token JSON / service account) are moved once into the card's place (setting, key or `data/` file)
   and then emptied through Hephaestus (`secrets.LEGACY_CLEARABLE`, `Connections.clear_legacy`); nothing reads them after.
+- Every key typed by a person goes the same way (`hestia_common.connections.send_keys` → Hephaestus): connection cards
+  and the provider cards of models (Oracle) and voice (Echo). At start the module's `.env` wins over the container's
+  variables (`Connections`, `env_keys.reload`): Docker reads `env_file` only when a container is created, so after a
+  restart a key saved later would be missing and a removed one would come back.
 - **Hestia inside another AI** (2026-10-30): the repo is also a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` → `claude-plugins/hestia`, `claude-plugins/hestia-dev`). The `hestia` mod is a
   client like Telegram: a band above Claude's prompt with modes *off · tools · Hestia* (default off: no network,
@@ -466,7 +470,8 @@ images in Archive blobs, `callback` push to the requester or a Hermes notice. De
 
 ### Hestia-Aphrodite 🌸
 Appearance module «Look» (port 19023, `look_*` tools): decides the look of each client (today's special
-moment, dated profiles, holidays, season), pets, per-client choice (`auto` off = standard); pictures asked to Apollo;
+moment, dated profiles, holidays, season), the characters that live on the clients (the assistant's figure and a pet: sprite sheets,
+built-in or the owner's), per-client choice (`auto` off = standard); pictures asked to Apollo;
 clients read `GET /api/appearance/now`. Rows in Archive `appearance-store`. Details: `Hestia-Aphrodite/hestia-aphrodite.md`.
 
 ### Weekly plan — coaches (contract, 2026-10-20)
@@ -771,6 +776,10 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    (`mood_logged`, `workout_done`, `deadline_done`, `budget_over`); the WebUI's fixed rules (no model) choose the mascot's
    reaction (`cheer · proud · comfort · nudge`, 15 s quiet time). A page never draws a reaction or names a pose; the
    mascot never knows which page spoke.
+   **Characters move by themselves** (2026-12-22): how they look is Aphrodite's (`GET /now`), how they move is the client's
+   (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
+   grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
+   client does what it can and ignores the rest; the characters never press or move anything on the page.
 
 ## Logging Contract (Global Observability)
 

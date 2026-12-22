@@ -114,20 +114,14 @@
  "look_now": {
   "summary": "Che aspetto ha adesso il sito e perché."
  },
- "look_pet": {
-  "summary": "Crea un animaletto da compagnia e ne chiede le immagini."
- },
- "look_pets": {
-  "summary": "Gli animaletti creati."
- },
  "look_generate": {
-  "summary": "Disegna di nuovo le immagini di un tema o dell'animaletto."
+  "summary": "Ridisegna lo sfondo di un tema."
  },
  "look_next": {
   "summary": "I temi dei prossimi giorni."
  },
  "look_choice": {
-  "summary": "Accende o spegne i temi del periodo e sceglie l'animaletto."
+  "summary": "Accende o spegne i temi del periodo e sceglie chi abita il sito."
  },
  "assistant_profile": {
   "summary": "Chi è l'assistente, il tono che hai scelto e cosa ricorda di te."
@@ -1168,5 +1162,8 @@
  },
  "mood_today": {
   "summary": "L'umore di oggi."
+ },
+ "look_characters": {
+  "summary": "Chi può abitare il sito: le figure dell'assistente e gli animaletti, e chi c'è adesso."
  }
 }

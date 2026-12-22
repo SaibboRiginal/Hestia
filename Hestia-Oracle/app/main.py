@@ -220,6 +220,8 @@ from core.services import activity_log  # noqa: E402
 from core.services import prompt_config as _prompt_config  # noqa: E402
 from core.services import awareness  # noqa: E402
 from core.services import reaction_marker  # noqa: E402
+from core.services import stage_marker  # noqa: E402
+from hestia_common.stage import clean_stage  # noqa: E402
 from core.services import queued_chat  # noqa: E402
 from core.services import quoted_context  # noqa: E402
 
@@ -441,6 +443,21 @@ def llm_setup_pulls():
     """Model downloads started by the setup: ``{id, what, source, state, size, done, error}``."""
     from core.services import llm_setup
     return {"status": "ok", "downloads": llm_setup.pulls()}
+
+
+@app.post("/api/ui/models/providers/{name}/key")
+def ui_models_provider_key(name: str, body: dict):
+    """The key of a provider typed on its card (empty = removed): ``ORACLE_KEY_<NAME>`` in Oracle's .env through
+    Hephaestus, used at once. Never logged nor returned."""
+    from core.services import llm_providers
+    from hestia_common.connections import ConnectError, clean_key, send_keys
+    if name not in llm_providers.providers():
+        raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
+    try:
+        send_keys("oracle", {llm_providers.key_env(name): clean_key(body.get("key"))})
+    except ConnectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"status": "ok", "key_set": bool(llm_providers.api_key(name))}
 
 
 @app.post("/api/ui/models/quota/reset")
@@ -832,6 +849,9 @@ class ChatRequest(BaseModel):
     # The turn was heard and is answered aloud (WebUI «Talk», Telegram voice note with spoken replies): the answer
     # follows the voice contract (docs/work/2026-11-06-living-hestia F1).
     spoken: bool = False
+    # Who is on the owner's screen ({who: [assistant, pet], places: [names of blocks]}): the model may give them
+    # orders, sent back as `mascot.stage` signals (docs/work/2026-12-22-mascot-game).
+    stage: Optional[dict] = None
 
 
 class ChatResponse(BaseModel):
@@ -1112,6 +1132,9 @@ def chat_endpoint(req: ChatRequest, request: Request):
         reacts = (req.client or "") in reaction_marker.CLIENTS and turn_origin["level"] == "user"
         if reacts:
             instructions = "\n".join(p for p in (instructions, reaction_marker.INSTRUCTION) if p)
+        stage = clean_stage(req.stage) if turn_origin["level"] == "user" else None
+        if stage:
+            instructions = "\n".join(p for p in (instructions, stage_marker.instruction(stage)) if p)
         queued = [q for q in (req.queued or []) if isinstance(q, dict) and str(q.get("text") or "").strip()]
         if queued:
             message = queued_chat.compose(queued)
@@ -1132,6 +1155,8 @@ def chat_endpoint(req: ChatRequest, request: Request):
                 origin=turn_origin)
         if reacts:
             stream = reaction_marker.filter_stream(stream)
+        if stage:
+            stream = stage_marker.filter_stream(stream)
         # The owner's turn goes ahead of background work in the local-model queue (llm_bus).
         stream = llm_bus.bind(stream, llm_bus.for_origin(turn_origin))
         stream = llm_stats.bind_session(current_session, stream, client=req.client or "")

@@ -5,8 +5,6 @@ from __future__ import annotations
 
 import os
 
-from urllib.parse import urlparse
-
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -40,6 +38,9 @@ class FakeGoogle:
 
     def cancel(self):
         self.s["pending"] = False
+
+    def unlink(self):
+        self.s["linked"] = False
 
 
 class FakeSettings:
@@ -79,7 +80,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(connections, "hub", hub)
     g = FakeGoogle()
     hub.register(connections.GoogleConnector(state=lambda: dict(g.s), save_client=g.save, initiate=g.initiate,
-                                             complete=g.complete, cancel=g.cancel))
+                                             complete=g.complete, cancel=g.cancel, unlink=g.unlink))
     svc = GarminService(tmp_path / "g", factory=lambda e=None, p=None: FakeGarmin(e, p, mfa=bool(e)), env=lambda k: None)
     synced = []
     hub.register(connections.GarminConnector(svc, sync=lambda: synced.append(1) or {"status": "ok"},
@@ -233,13 +234,67 @@ def test_external_mcp_servers_add_test_remove_and_adopt_old_env(world, monkeypat
     assert "old-key" not in listed and "Bearer" not in listed
 
 
-def test_google_with_the_builtin_app_is_one_button_then_login(world):
-    """The release brings Hestia's own Google app: no client form, one button, Google's page; «use your own» stays."""
+
+def _card(world, cid):
+    return [i for i in world["c"].get("/api/gateway/connections").json()["items"] if i["id"] == cid][0]
+
+
+def test_google_can_be_unlinked_and_every_form_can_be_cancelled(world):
+    """2026-12-22 review: Google had no «Unlink»; «Change Google Cloud access» and Garmin's code had no way back."""
     c, g = world["c"], world["g"]
-    g.s.update(client_set=True, builtin=True)
-    item = c.get("/api/gateway/connections").json()["items"][0]
-    assert item["id"] == "google" and item["step"]["fields"] == [] and item["step"]["submit"]
-    assert [a["id"] for a in item["actions"]] == ["client"] and item["actions"][0]["label"] in ("Use your own Google app", "Usa la tua app Google")
-    r = c.post("/api/gateway/connections/google", json={"values": {}}).json()
-    assert urlparse(r["open_url"]).hostname == "accounts.google.com" and "Hestia" in r["item"]["step"]["text"]
-    assert g.calls == []                               # nothing saved: the built-in client is used as it is
+    g.s.update(client_set=True, linked=True)
+    assert [a["id"] for a in _card(world, "google")["actions"]] == ["again", "forget"]
+    assert c.delete("/api/gateway/connections/google").json()["item"]["state"] == "not_connected"
+    r = c.post("/api/gateway/connections/google/client").json()["item"]
+    assert r["step"]["fields"] and [a["id"] for a in r["actions"]] == ["cancel"]
+    assert c.post("/api/gateway/connections/google/cancel").json()["item"]["step"]["fields"] == []
+    c.post("/api/gateway/connections/garmin", json={"values": {"email": "me@example.org", "password": "pw"}})
+    assert [a["id"] for a in _card(world, "garmin")["actions"]] == ["cancel"]
+    r = c.post("/api/gateway/connections/garmin/cancel").json()["item"]
+    assert [f["name"] for f in r["step"]["fields"]] == ["email", "password"]
+
+
+def test_google_link_again_shows_where_to_paste_the_code(world):
+    """Linked, then «Link again» from the phone: the card must offer the paste field, not say «connected»."""
+    g = world["g"]
+    g.s.update(client_set=True, linked=True)
+    r = world["c"].post("/api/gateway/connections/google/again").json()
+    assert r["item"]["state"] == "waiting" and r["item"]["step"]["fields"][0]["name"] == "code"
+
+
+def test_google_says_why_in_words(world):
+    world["g"].s.update(client_set=True, error="OAuth token refresh error: file: ('invalid_grant: Token has been revoked')")
+    detail = _card(world, "google")["detail"]
+    assert detail and "invalid_grant" not in detail and "OAuth" not in detail
+
+
+def test_changing_the_outlook_app_drops_the_old_secret(world, monkeypatch):
+    for k, v in (("CLIENT_ID", "11111111-aaaa"), ("TENANT", "common"), ("CLIENT_SECRET", "old")):
+        monkeypatch.setenv(f"HECATE_KEY_OUTLOOK_{k}", v)
+    world["hub"].register(connections.OutlookConnector(
+        linked=lambda: True, initiate=lambda: {}, poll=lambda: {}, cancel=lambda: None, unlink=lambda: None,
+        connections=world["hub"]))
+    r = world["c"].post("/api/gateway/connections/outlook/client").json()["item"]
+    assert r["step"]["fields"][0]["value"] == "11111111-aaaa" and [a["id"] for a in r["actions"]] == ["cancel"]
+    world["c"].post("/api/gateway/connections/outlook", json={"values": {"client_id": "22222222-bbbb"}})
+    assert world["saved"]["HECATE_KEY_OUTLOOK_CLIENT_SECRET"] == ""
+
+
+def test_after_a_restart_the_file_wins_over_the_container(tmp_path, monkeypatch):
+    """Docker keeps the variables a container was created with: a removed key or an emptied old line must not return."""
+    env = tmp_path / ".env"
+    env.write_text("HECATE_KEY_PHONE=new\nHECATE_KEY_MCP_X=\nHECATE_MCP_X_URL=\nHUB_API_URL=\n", encoding="utf-8")
+    for k, v in (("HECATE_KEY_PHONE", "old"), ("HECATE_KEY_MCP_X", "gone"), ("HECATE_MCP_X_URL", "https://x/mcp"),
+                 ("HUB_API_URL", "http://hub/api")):
+        monkeypatch.setenv(k, v)
+    Connections("hecate", "/api/gateway/", env_file=env, legacy=connections.OLD_LINES)
+    assert os.environ["HECATE_KEY_PHONE"] == "new"
+    assert "HECATE_KEY_MCP_X" not in os.environ and "HECATE_MCP_X_URL" not in os.environ
+    assert os.environ["HUB_API_URL"] == "http://hub/api"             # infrastructure is not ours to touch
+
+
+def test_a_pasted_bearer_is_cleaned_and_a_broken_key_is_explained():
+    from hestia_common.connections import ConnectError, clean_key, send_keys
+    assert clean_key(" Bearer abc ") == "abc"
+    with pytest.raises(ConnectError):
+        send_keys("hecate", {"HECATE_KEY_MCP_X": "two words"})       # refused here: no call is made

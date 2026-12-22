@@ -241,7 +241,7 @@ class Wardrobe:
                  *[m.get("name") for m in p.get("materials") or []], *self._words("style", p.get("styles")), *self._words("occasion", p.get("occasions")),
                  *(p.get("tags") or []), *[domain.SEASONS.get(s, s) for s in p.get("seasons") or []],
                  domain.STATUSES.get(p.get("status") or ""), p.get("pattern")]
-        # Labels are stored in English: people look for «camicia azzurra» in their own words, the assistant for «light_blue».
+        # Labels are stored in English: people search in their own words, the assistant for «light_blue».
         parts += [tr(x) for x in parts if isinstance(x, str)] + [c.get("key") for c in p.get("colors") or []]
         return _norm(" ".join(str(x) for x in parts if x))
 

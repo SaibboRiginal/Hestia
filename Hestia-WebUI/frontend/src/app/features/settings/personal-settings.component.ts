@@ -1,5 +1,6 @@
 import { PERSONAL_ROWS, PERSONAL_SECTIONS, personalSectionOf } from './personal-rows';
 import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { ThemeService } from '../../core/theme/theme.service';
@@ -8,6 +9,8 @@ import { NoticeGroup, NoticeMode, NoticePrefsService, NoticeStyle } from '../../
 import { SessionService } from '../../services/session.service';
 import { PushService } from '../../services/push.service';
 import { AppearanceService } from '../../services/appearance.service';
+import { MascotService } from '../../services/mascot.service';
+import type { Character } from '../../layout/characters/sprite';
 import { SettingsService, THINKING_DISPLAY_OPTIONS } from '../../services/settings.service';
 import { ButtonComponent, DialogService, IconComponent, SegmentedComponent, SegmentOption, ToastService, ToggleComponent } from '../../ui';
 import { CentralSettingsStore, matches } from './central-settings.store';
@@ -35,7 +38,7 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
  */
 @Component({
   selector: 'app-personal-settings',
-  imports: [TrPipe, FormsModule, RouterLink, SettingShellComponent, SettingRowComponent, ButtonComponent, IconComponent, SegmentedComponent, ToggleComponent],
+  imports: [NgTemplateOutlet, TrPipe, FormsModule, RouterLink, SettingShellComponent, SettingRowComponent, ButtonComponent, IconComponent, SegmentedComponent, ToggleComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (s of shown(); track s.section.id) {
@@ -88,16 +91,10 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
                   <a hx-btn size="sm" icon="palette" routerLink="/p/aphrodite/look">{{ "Choose" | tr }}</a>
                 </div>
               }
-              @case ('mascot') {
-                <div class="look">
-                  @if (look.hasLook()) {
-                    <select class="hx-select" [attr.aria-label]="'Mascot' | tr" (focus)="look.loadPets()" (change)="look.choosePet($any($event.target).value)">
-                      <option value="none" [selected]="!look.now()?.pet">{{ "None" | tr }}</option>
-                      @for (p of mascots(); track p.id) { <option [value]="p.id" [selected]="look.now()?.pet?.id === p.id">{{ p.name }}</option> }
-                    </select>
-                    <a hx-btn size="sm" variant="ghost" icon="plus" routerLink="/p/aphrodite/look">{{ "Make your own" | tr }}</a>
-                  } @else { <span>{{ "Not available" | tr }}</span> }
-                </div>
+              @case ('assistant_figure') { <ng-container *ngTemplateOutlet="character; context: { $implicit: 'assistant' }" /> }
+              @case ('pet') { <ng-container *ngTemplateOutlet="character; context: { $implicit: 'pet' }" /> }
+              @case ('characters_size') {
+                <hx-segmented [options]="sizes" [value]="'' + mascot.size()" (changed)="mascot.setSize(+$any($event))" />
               }
               @case ('push') {
                 <div class="look">
@@ -165,7 +162,18 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
         }
         @if (s.section.id === 'assistant') { @for (it of store.personalExtra(); track it.key) { <hx-setting [item]="it" /> } }
       </div>
-    }`,
+    }
+    <ng-template #character let-role>
+      <div class="look">
+        @if (look.hasLook()) {
+          <select class="hx-select" [attr.aria-label]="(role === 'pet' ? 'Pet' : 'Figure') | tr" (focus)="look.loadCharacters()" (change)="look.choose(role, $any($event.target).value)">
+            <option value="none" [selected]="!$any(look.now())?.[role]">{{ "None" | tr }}</option>
+            @for (p of who(role); track p.id) { <option [value]="p.id" [selected]="$any(look.now())?.[role]?.id === p.id">{{ p.name }}</option> }
+          </select>
+          <a hx-btn size="sm" variant="ghost" icon="palette" routerLink="/p/aphrodite/look">{{ "Look at them" | tr }}</a>
+        } @else { <span>{{ "Not available" | tr }}</span> }
+      </div>
+    </ng-template>`,
   styles: [`
     :host { display: flex; flex-direction: column; gap: 14px; }
     .group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 14px 4px; background: var(--surface); }
@@ -223,12 +231,14 @@ export class PersonalSettingsComponent implements OnInit {
   notices = inject(NoticePrefsService);
   push = inject(PushService);
   look = inject(AppearanceService);
-  /** The mascots to choose from; the current one is there even before the list is loaded. */
-  readonly mascots = computed(() => {
-    const list = this.look.pets();
-    const cur = this.look.now()?.pet;
-    return cur && !list.some(p => p.id === cur.id) ? [{ id: cur.id, name: cur.name }, ...list] : list;
-  });
+  readonly mascot = inject(MascotService);
+  readonly sizes: SegmentOption[] = [{ value: '0.75', label: tr('Small') }, { value: '1', label: tr('Normal') }, { value: '1.5', label: tr('Large') }];
+  /** Who can live on the site for a role; the current one is there even before the list is loaded. */
+  who(role: Character['role']): { id: string; name: string }[] {
+    const list = this.look.characters().filter(c => c.role === role);
+    const cur = this.look.now()?.[role];
+    return cur && !list.some(p => p.id === cur.id) ? [cur, ...list] : list;
+  }
   private session = inject(SessionService);
   private toast = inject(ToastService);
   private dialogs = inject(DialogService);
@@ -282,7 +292,7 @@ export class PersonalSettingsComponent implements OnInit {
     return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
   }
 
-  ngOnInit(): void { void this.push.refresh(); void this.look.loadPets(); }
+  ngOnInit(): void { void this.push.refresh(); void this.look.loadCharacters(); }
 
   async enablePush() {
     if (await this.push.enable()) this.toast.success(tr('Notifications active on this device'));

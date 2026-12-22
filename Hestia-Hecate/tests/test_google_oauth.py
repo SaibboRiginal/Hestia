@@ -68,7 +68,7 @@ def test_initiate_missing_client_creds(client, monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "")
     resp = client.post("/api/gateway/auth/initiate/google")
     assert resp.status_code == 400
-    assert "Desktop app" in resp.json()["detail"]["hint"]
+    assert "Google" in resp.json()["detail"]["error"] and "KEY" not in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit
@@ -128,7 +128,7 @@ def test_complete_reports_google_error_with_hint(client, google_env, monkeypatch
         400, {"error": "redirect_uri_mismatch", "error_description": "Bad Request"})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert "Desktop app" in resp.json()["detail"]["hint"]
+    assert "App desktop" in resp.json()["detail"]["hint"]
 
 
 @pytest.mark.unit
@@ -138,7 +138,7 @@ def test_complete_without_refresh_token(client, google_env, monkeypatch):
         200, {"access_token": "a", "expires_in": 3600})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert resp.json()["detail"]["error"]
+    assert "duraturo" in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit
@@ -239,23 +239,3 @@ def test_client_typed_in_webui_is_kept_and_used(client, monkeypatch, tmp_path):
     state = client.get("/api/gateway/auth/google").json()
     assert state["client_set"] is True and "GOCSPX" not in json.dumps(state)
 
-
-def test_builtin_client_one_login_own_client_wins(tmp_path, monkeypatch):
-    """Marko 2026-11-27 (one button, then the login): the release image brings a desktop client; the owner's own
-    client typed in the card wins; with the built-in one the redirect is the loopback (desktop clients accept no other)."""
-    builtin = tmp_path / "google_client.json"
-    monkeypatch.setenv("HECATE_GOOGLE_BUILTIN_FILE", str(builtin))
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "")
-    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URI", "https://tunnel.example.org/api/gateway/auth/callback/google")
-    assert google_oauth.client_credentials() == ("", "") and not google_oauth.builtin_in_use()
-    builtin.write_text(json.dumps({"client_id": "hestia.apps.googleusercontent.com", "client_secret": "s3cret"}))
-    assert google_oauth.client_credentials() == ("hestia.apps.googleusercontent.com", "s3cret")
-    assert google_oauth.builtin_in_use() and google_oauth.redirect_uri() == google_oauth.DEFAULT_REDIRECT_URI
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "mine.apps.googleusercontent.com")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "minesecret")
-    assert google_oauth.client_credentials() == ("mine.apps.googleusercontent.com", "minesecret")
-    assert not google_oauth.builtin_in_use() and urlparse(google_oauth.redirect_uri()).hostname == "tunnel.example.org"
-    builtin.write_text("not json")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "")
-    assert google_oauth.client_credentials() == ("", "")

@@ -34,7 +34,9 @@ WHITELIST: dict[str, Target] = {
 }
 # Modules whose connection cards save a key (hestia_common.connections: «<MODULE>_KEY_<NAME>» in their own .env).
 CONNECTION_MODULES: dict[str, str] = {"apollo": "Hestia-Apollo/app/.env", "lares": "Hestia-Lares/app/.env",
-                                      "hecate": "Hestia-Hecate/app/.env", "hermes": "Hestia-Hermes/src/.env"}
+                                      "hecate": "Hestia-Hecate/app/.env", "hermes": "Hestia-Hermes/src/.env",
+                                      # the providers of models and voice: their key is typed on their own page
+                                      "oracle": "Hestia-Oracle/app/.env", "echo": "Hestia-Echo/app/.env"}
 _CONNECTION_KEY = re.compile(r"^(" + "|".join(m.upper() for m in CONNECTION_MODULES) + r")_KEY_[A-Z0-9_]{1,40}$")
 # Old lines written by hand before a card existed: only emptied, once their value moved into the card.
 LEGACY_CLEARABLE: dict[str, re.Pattern] = {

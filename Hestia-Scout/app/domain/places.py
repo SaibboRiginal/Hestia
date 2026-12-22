@@ -47,7 +47,7 @@ def city_of(payload: dict) -> str:
 
 
 def _title(name: str) -> str:
-    """«SESTO SAN GIOVANNI» → «Sesto San Giovanni»; «Reggio nell'Emilia» stays as written."""
+    """«SESTO SAN GIOVANNI» → «Sesto San Giovanni»; a name with small words inside stays as written."""
     return name.title() if name.isupper() or name.islower() else name
 
 

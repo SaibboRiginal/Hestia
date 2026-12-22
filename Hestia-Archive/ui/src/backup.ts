@@ -107,7 +107,8 @@ export class ArchiveBackupPanel extends HestiaElement {
   private notes() {
     const st = this.st, out = [];
     if (!st.passphrase_set) out.push(html`<div class="note" data-tone="danger"><hxk-icon name="alert" size="16" tone="danger"></hxk-icon>
-      <span>${tr("The backup passphrase is missing: add")} <code>HESTIA_BACKUP_PASSPHRASE</code> ${tr("to the .env file and restart. Save it in a password manager too: without it, backups cannot be opened.")}</span></div>`);
+      <span class="grow">${tr("The backup passphrase is missing. Save it in a password manager too: without it, backups cannot be opened.")}</span>
+      <a href="/setup?step=backup">${tr("Type the passphrase")}</a></div>`);
     if (st.drive && !st.drive.connected || st.drive && st.drive.scope_ok === false) out.push(html`<div class="note" data-tone="warning">
       <hxk-icon name="unlock" size="16" tone="warning"></hxk-icon><span class="grow">${tr("Google Drive not linked")}${tr(". Link Google again granting access to Drive (it only sees the files {assistant} creates).")}</span>
       <hxk-button size="sm" icon="link" ?loading=${this.busy === 'connect'} @click=${() => this.connect()}>${tr("Link Google Drive")}</hxk-button></div>`);

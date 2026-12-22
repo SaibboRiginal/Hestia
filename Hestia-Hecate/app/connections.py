@@ -14,12 +14,15 @@ import secrets as _secrets
 from pathlib import Path
 from typing import Any, Callable
 
-from hestia_common.connections import ConnectError, Connections, Connector, field
+from hestia_common.connections import ConnectError, Connections, Connector, clean_key, field
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hecate.connections")
 
-hub = Connections("hecate", "/api/gateway/", env_file=Path(__file__).resolve().parent / ".env")
+# Lines written by hand before the cards (same names as Hephaestus' ``LEGACY_CLEARABLE``).
+OLD_LINES = (r"HECATE_MCP_[A-Z0-9_]+_(URL|KEY)|GARMIN_(EMAIL|PASSWORD)|GOOGLE_(REFRESH_TOKEN|TOKEN_JSON|"
+             r"CREDENTIALS_JSON|SERVICE_ACCOUNT_JSON)")
+hub = Connections("hecate", "/api/gateway/", env_file=Path(__file__).resolve().parent / ".env", legacy=OLD_LINES)
 register = hub.register
 
 
@@ -45,7 +48,8 @@ class GarminConnector(Connector):
                     "actions": actions + ([{"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]
                                           if s.get("tokens") else [])}
         if s.get("waiting_code"):
-            return {"state": "waiting", "detail": tr("Waiting for the code."), "actions": [],
+            return {"state": "waiting", "detail": tr("Waiting for the code."),
+                    "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
                     "step": {"kind": "form", "text": tr("Garmin sent you a code (mail or SMS): type it here."),
                              "fields": [field("code", tr("Garmin code"), "text", "123456")], "submit": tr("Confirm")}}
         return {"state": "not_connected", "detail": "", "actions": [],
@@ -71,6 +75,9 @@ class GarminConnector(Connector):
         return {}
 
     def action(self, name: str) -> dict:
+        if name == "cancel":
+            self.g.cancel()
+            return {}
         if name != "sync":
             raise ConnectError(tr("Unknown action."))
         out = self.sync() or {}
@@ -90,16 +97,16 @@ class GoogleConnector(Connector):
     CONSOLE = "https://console.cloud.google.com/apis/credentials"
 
     def __init__(self, *, state: Callable[[], dict], save_client: Callable[[dict], None], initiate: Callable[[], dict],
-                 complete: Callable[[str], None], cancel: Callable[[], None]):
-        self._state, self._save, self._initiate, self._complete, self._cancel = (
-            state, save_client, initiate, complete, cancel)
+                 complete: Callable[[str], None], cancel: Callable[[], None], unlink: Callable[[], None]):
+        self._state, self._save, self._initiate, self._complete, self._cancel, self._unlink = (
+            state, save_client, initiate, complete, cancel, unlink)
         self.editing = False
 
     def _client_step(self) -> dict:
         return {"kind": "form", "text": tr("A Google Cloud access (free) is needed, only once."),
                 "guide": [tr("Open Google Cloud, Credentials, and create a project if you don't have one."),
-                          "Enable Google Calendar API, Gmail API and Google Drive API.",
-                          "«Create credentials» → «OAuth client ID» → type Desktop app.",
+                          tr("Enable Google Calendar API, Gmail API and Google Drive API."),
+                          tr("«Create credentials» → «OAuth client ID» → type Desktop app."),
                           tr("Copy the client ID and secret here, or paste the JSON file it lets you download.")],
                 "link": {"label": tr("Open Google Cloud"), "url": self.CONSOLE},
                 "fields": [field("client_id", tr("Client ID"), "text", "…apps.googleusercontent.com"),
@@ -109,27 +116,35 @@ class GoogleConnector(Connector):
 
     def state(self) -> dict:
         s = self._state()
-        if s.get("linked") and not self.editing:
+        if not s.get("pending") and s.get("linked") and not self.editing:
             return {"state": "connected", "detail": tr("Connected."), "step": None,
-                    "actions": [{"id": "again", "label": tr("Link again"), "icon": "refresh"}]}
+                    "actions": [{"id": "again", "label": tr("Link again"), "icon": "refresh"},
+                                {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]}
         if not s.get("client_set") or self.editing:
-            return {"state": "not_connected", "detail": "", "step": self._client_step(), "actions": []}
+            return {"state": "not_connected", "detail": "", "step": self._client_step(),
+                    "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}] if self.editing else []}
         if s.get("pending"):
             paste = [] if s.get("public_redirect") else [field("code", tr("Address of the last page (or just the code)"))]
             return {"state": "waiting", "detail": tr("Waiting for Google."), "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
                     "step": {"kind": "wait", "url": s.get("auth_url") or "",
                              "text": tr("On Google's page choose the account and grant access: this updates by itself.")
-                                     + (tr(" If Google says the app is not verified: «Advanced», then «Go to Hestia».")
-                                        if s.get("builtin") else "")
                                      + ("" if s.get("public_redirect") else
                                         tr(" If in the end the page does not open (from the phone), paste its address here.")),
                              "fields": paste, "submit": tr("Confirm") if paste else ""}}
         err = str(s.get("error") or "")
-        return {"state": "not_connected", "detail": "" if err.startswith("Google not authorized") else err[:200],
-                "actions": [{"id": "client", "icon": "edit",
-                             "label": "Use your own Google app" if s.get("builtin") else "Change Google Cloud access"}],
+        return {"state": "not_connected", "detail": self._why(err),
+                "actions": [{"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"}],
                 "step": {"kind": "form", "text": tr("Google's page opens: choose the account and grant access."),
                          "fields": [], "submit": tr("Link Google")}}
+
+    @staticmethod
+    def _why(error: str) -> str:
+        """Why the saved access does not work, in words (the technical reason is in the log)."""
+        if not error or error.startswith("Google not authorized"):
+            return ""
+        if "invalid_grant" in error:
+            return tr("Google's access expired or was removed: link it again.")
+        return tr("Google does not accept the saved access: link it again.")
 
     def submit(self, values: dict) -> dict:
         s = self._state()
@@ -146,6 +161,7 @@ class GoogleConnector(Connector):
 
     def action(self, name: str) -> dict:
         if name == "cancel":
+            self.editing = False
             self._cancel()
             return {}
         if name == "client":
@@ -154,6 +170,12 @@ class GoogleConnector(Connector):
         if name == "again":
             return {"open_url": (self._initiate() or {}).get("auth_url") or ""}
         raise ConnectError(tr("Unknown action."))
+
+    def forget(self) -> dict:
+        self.editing = False
+        self._cancel()
+        self._unlink()
+        return {"message": tr("Google unlinked.")}
 
 
 class PhoneConnector(Connector):
@@ -230,13 +252,15 @@ class OutlookConnector(Connector):
         self.editing = False
 
     def _client_step(self) -> dict:
+        from providers import outlook
+        cid, tenant, _ = outlook.client()
         return {"kind": "form", "text": tr("An app of your Microsoft account is needed (free), only once."),
                 "guide": [tr("Open Microsoft Entra, «App registrations», «New registration»: any name, accounts «personal and work»."),
                           tr("In «Authentication» turn on «Allow public client flows»; in «API permissions» add Calendars.ReadWrite."),
                           tr("Copy here the «Application (client) ID»; tenant: leave «common» unless your organization gave you one.")],
                 "link": {"label": tr("Open Microsoft Entra"), "url": self.PORTAL},
-                "fields": [field("client_id", tr("Client ID"), "text", "00000000-0000-0000-0000-000000000000"),
-                           field("tenant", tr("Tenant"), "text", "common"),
+                "fields": [field("client_id", tr("Client ID"), "text", "00000000-0000-0000-0000-000000000000", cid),
+                           field("tenant", tr("Tenant"), "text", "common", tenant if cid else ""),
                            field("client_secret", tr("Client secret (only for a work app)"), "password")],
                 "submit": tr("Save and link")}
 
@@ -256,11 +280,12 @@ class OutlookConnector(Connector):
                                  "fields": [], "submit": ""}}
             self.flow = {}
             if out.get("error"):
-                return {"state": "not_connected", "detail": str(out["error"])[:200], "actions": self._actions(),
+                return {"state": "not_connected", "detail": "", "actions": self._actions(),
                         "step": {"kind": "form", "text": tr("Microsoft's sign-in did not end: try again."), "fields": [],
                                  "submit": tr("Link Outlook")}}
         if not has_client or self.editing:
-            return {"state": "not_connected", "detail": "", "step": self._client_step(), "actions": []}
+            return {"state": "not_connected", "detail": "", "step": self._client_step(),
+                    "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}] if self.editing else []}
         if self._linked():
             return {"state": "connected", "detail": tr("Connected."), "step": None, "actions": self._actions()}
         return {"state": "not_connected", "detail": "", "actions": self._actions(),
@@ -279,8 +304,11 @@ class OutlookConnector(Connector):
             if not (8 <= len(cid) <= 80) or any(c.isspace() for c in cid):
                 raise ConnectError(tr("Copy the «Application (client) ID» from Microsoft Entra."))
             keys = {"outlook_client_id": cid, "outlook_tenant": tenant}
+            old = outlook.client()
             if str(values.get("client_secret") or "").strip():
                 keys["outlook_client_secret"] = str(values["client_secret"]).strip()
+            elif old[2] and old[0] != cid:
+                keys["outlook_client_secret"] = ""          # the secret of the app used before
             self.connections.save_secrets(keys)
             self.editing = False
         out = self._initiate() or {}
@@ -289,7 +317,7 @@ class OutlookConnector(Connector):
 
     def action(self, name: str) -> dict:
         if name == "cancel":
-            self.flow = {}
+            self.flow, self.editing = {}, False
             self._cancel()
             return {}
         if name == "client":
@@ -298,7 +326,8 @@ class OutlookConnector(Connector):
         raise ConnectError(tr("Unknown action."))
 
     def forget(self) -> dict:
-        self.flow = {}
+        self.flow, self.editing = {}, False
+        self._cancel()
         self._unlink()
         return {"message": tr("Outlook unlinked.")}
 
@@ -380,8 +409,10 @@ class GmailPushConnector(Connector):
         raise ConnectError(tr("Unknown action."))
 
     def forget(self) -> dict:
+        self.editing = False
         for key in (self.topic_key, self.subscription_key):
-            self.settings.put(key, "", actor="user", reason="connection card")
+            if not self.settings.put(key, "", actor="user", reason="connection card"):
+                raise ConnectError(tr("I couldn't save it: try again in a minute."))
         if self.connections.has_key("gmail_pubsub_account"):
             self.connections.save_secret("gmail_pubsub_account", "")
         self.restart()
@@ -436,7 +467,7 @@ class ExternalMcpConnector(Connector):
         from core import outbound
         name = str(values.get("name") or "").strip().lower().replace("-", "_").replace(" ", "_")
         url = str(values.get("url") or "").strip()
-        key = str(values.get("key") or "").strip()
+        key = clean_key(values.get("key"))
         if not outbound.NAME_RE.match(name):
             raise ConnectError(tr("The name: letters, numbers and _, at most 31."))
         if not outbound.valid_url(url):

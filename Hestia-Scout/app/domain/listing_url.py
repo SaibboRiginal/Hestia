@@ -1,5 +1,5 @@
 """One identity per listing: the same house arrives as ``http`` or ``https``, with or without ``www``, with a language
-prefix (``/en/immobile/…``) or a page behind it (``/annunci/123/contact``). Each spelling used to be another house."""
+prefix (``/en/…``) or a page behind it (``…/123/contact``). Each spelling used to be another house."""
 from __future__ import annotations
 
 import re

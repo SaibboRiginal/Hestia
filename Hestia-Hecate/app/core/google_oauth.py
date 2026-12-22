@@ -92,9 +92,6 @@ def redirect_uri() -> str:
     3. localhost loopback (auto-completes only from the Docker host; elsewhere the
        user pastes the final URL in chat).
     """
-    if builtin_in_use():
-        # A desktop client accepts only the loopback: no tunnel, the phone pastes the last address as usual.
-        return DEFAULT_REDIRECT_URI
     explicit = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
     if explicit and is_public_redirect(explicit):
         return explicit
@@ -137,37 +134,11 @@ def is_public_redirect(uri: str) -> bool:
     return bool(host) and host not in {"localhost", "127.0.0.1", "::1"}
 
 
-# The Google app that comes with Hestia (Marko 2026-11-27: one button, then the login): a «Desktop app» OAuth client
-# written into the Hecate image by the release build (GitHub secrets, never in the repository). Outside /code, which
-# compose mounts over. Google says a desktop client's secret is not confidential; the owner's own client always wins.
-BUILTIN_CLIENT_FILE = "/opt/hestia/google_client.json"
-
-
-def own_client() -> tuple[str, str]:
-    """The OAuth client typed in the «Google» card (Connections or the guided setup): ``HECATE_KEY_GOOGLE_CLIENT_ID`` /
-    ``HECATE_KEY_GOOGLE_CLIENT_SECRET`` in Hecate's own .env, written by Hestia (``hestia_common.connections``)."""
-    return (os.getenv("HECATE_KEY_GOOGLE_CLIENT_ID", "").strip(), os.getenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "").strip())
-
-
-def builtin_client() -> tuple[str, str]:
-    """The client that comes with the release image; empty on a local build or a fork without it."""
-    try:
-        data = json.loads(Path(os.getenv("HECATE_GOOGLE_BUILTIN_FILE", BUILTIN_CLIENT_FILE)).read_text(encoding="utf-8"))
-        cid, secret = str(data.get("client_id") or "").strip(), str(data.get("client_secret") or "").strip()
-        return (cid, secret) if cid.endswith(".apps.googleusercontent.com") and secret else ("", "")
-    except (OSError, ValueError, AttributeError):
-        return "", ""
-
-
-def builtin_in_use() -> bool:
-    """True when no own client is typed and the release one is there: one button and Google's login."""
-    return not all(own_client()) and all(builtin_client())
-
-
 def client_credentials() -> tuple[str, str]:
-    """The owner's own client when typed, else the one that comes with Hestia."""
-    own = own_client()
-    return own if all(own) else builtin_client()
+    """The owner's own OAuth client typed in the «Google» card (Connections or the guided setup):
+    ``HECATE_KEY_GOOGLE_CLIENT_ID`` / ``HECATE_KEY_GOOGLE_CLIENT_SECRET`` in Hecate's own .env, written by Hestia
+    (``hestia_common.connections``). Every owner uses their own Google app: none comes with Hestia (Marko 2026-12-14)."""
+    return (os.getenv("HECATE_KEY_GOOGLE_CLIENT_ID", "").strip(), os.getenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "").strip())
 
 
 def parse_client(client_id: str = "", client_secret: str = "", raw_json: str = "") -> tuple[str, str]:
@@ -275,9 +246,7 @@ def start() -> dict:
     client_id, client_secret = client_credentials()
     if not client_id or not client_secret:
         raise GoogleOAuthError(
-            tr("Google is not set up yet: open Connections on the site and follow the steps."),
-            hint="Create an OAuth client of type 'Desktop app' in Google Cloud Console "
-                 "and put its id/secret in Hestia-Hecate/app/.env.")
+            tr("Google's access is not set up yet: type the client ID and secret in Connections, Google."))
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = _pkce_pair()
@@ -340,21 +309,18 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         with _LOCK:
             _clear_pending()
         raise GoogleOAuthError(
-            tr("Google did not give the permission ({0}).", error),
-            hint="access_denied = consent refused, or your account is not in the "
-                 "test-users list of the OAuth consent screen.")
+            tr("Google did not give access ({0}).", error),
+            hint=tr("Access was refused, or your account is not among the test users of the Google Cloud project."))
     if not code:
-        raise GoogleOAuthError(tr("The code is missing: paste the whole address Google shows at the end."),
-                               hint="Send the code, or the full URL shown after granting access.")
+        raise GoogleOAuthError(tr("The code is missing: paste the address of the last page, or just the code."))
 
     with _LOCK:
         session = _load_pending()
     if not session:
-        raise GoogleOAuthError(tr("This link to Google has expired: start again from «Link Google»."), status_code=404)
+        raise GoogleOAuthError(tr("This sign-in has expired: start again with «Link Google»."), status_code=404)
     if state and state != session.get("state"):
         raise GoogleOAuthError(
-            tr("This address belongs to an earlier attempt: use the latest link."),
-            hint="Use the link from the most recent initiate call.")
+            tr("This address belongs to an earlier attempt: use the last page that opened."))
 
     client_id, client_secret = client_credentials()
     try:
@@ -371,7 +337,8 @@ def complete(raw_code: str, state: str | None = None) -> dict:
             timeout=15,
         )
     except requests.RequestException as exc:
-        raise GoogleOAuthError(f"Token endpoint unreachable: {exc}", status_code=502)
+        logger.warning("event=google_oauth_exchange_unreachable error=%s", type(exc).__name__)
+        raise GoogleOAuthError(tr("Google does not answer: try again in a minute."), status_code=502)
 
     payload: dict[str, Any] = {}
     try:
@@ -382,13 +349,13 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         err = str(payload.get("error") or resp.status_code)
         desc = str(payload.get("error_description") or resp.text[:200])
         logger.warning("event=google_oauth_exchange_failed error=%s desc=%s", err, desc)
-        raise GoogleOAuthError(tr("Google refused the code ({0}): start again from «Link Google».", desc or err), hint=_hint_for(err))
+        raise GoogleOAuthError(tr("Google did not accept the sign-in ({0}).", err), hint=_hint_for(err))
 
     refresh_token = payload.get("refresh_token")
     if not refresh_token:
         raise GoogleOAuthError(
-            tr("Google gave only a temporary access: remove the app from your Google account and link it again."),
-            hint="Remove Hestia from https://myaccount.google.com/permissions and run initiate again.")
+            tr("Google did not give a lasting access."),
+            hint=tr("Remove {assistant} from https://myaccount.google.com/permissions and link Google again."))
 
     expires_in = int(payload.get("expires_in") or 3600)
     expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=expires_in - 60)
@@ -409,13 +376,10 @@ def complete(raw_code: str, state: str | None = None) -> dict:
 
 def _hint_for(error: str) -> str:
     hints = {
-        "invalid_grant": "Code already used or expired (codes live ~10 min). Run initiate again.",
-        "redirect_uri_mismatch": (
-            f"Add '{redirect_uri()}' to the authorized redirect URIs of your OAuth client "
-            "('Web application'), or use a 'Desktop app' client for the localhost redirect. "
-            "The Cloudflare quick-tunnel URL changes at every restart: re-add it, or set a "
-            "fixed GOOGLE_OAUTH_REDIRECT_URI."),
-        "invalid_client": "HECATE_KEY_GOOGLE_CLIENT_ID / HECATE_KEY_GOOGLE_CLIENT_SECRET are wrong or the client was deleted.",
-        "unauthorized_client": "This OAuth client type cannot use this flow — create a 'Desktop app' client.",
+        "invalid_grant": tr("The code was already used or has expired: start again with «Link Google»."),
+        "redirect_uri_mismatch": tr("In Google Cloud add {0} to the authorized redirect addresses of your client, or "
+                                    "use a client of type Desktop app.", redirect_uri()),
+        "invalid_client": tr("The client ID or secret is wrong, or the client was deleted: type them again in Connections, Google."),
+        "unauthorized_client": tr("This type of client does not work here: create one of type Desktop app."),
     }
     return hints.get(error, "")

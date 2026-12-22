@@ -150,6 +150,11 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
   (3; 0 = none).
   A fourth line, when she wrote first today (Hermes item `kind: athena.talk`): the whole sentence, so his answer
   in any chat has its context; those items are left out of the notifications line.
+- **Orders to the characters on screen** (`core/services/stage_marker.py`, dossier `docs/work/2026-12-22-mascot-game`): a
+  client says who is on the owner's screen with `ChatRequest.stage` (`{who, places}`); only then, and only on owner turns, the
+  prompt explains `[[m:WHO ACT WHERE]]` (grammar in `hestia_common.stage`). The stream filter takes the markers out of tokens,
+  `final.reply` and the saved history, also when cut across tokens, and sends `{"type":"signal","event":"mascot.stage",
+  "data":{who, act, where?}}` (at most 3). Unknown orders disappear. An answer made only of orders is written as 👌.
 - **Reactions** (`core/services/reaction_marker.py`): for `webui`/`telegram` owner turns the prompt allows a leading
   `[[r:EMOJI]]`; the stream filter turns it into `{"type":"reaction","emoji"}` before the text, strips it from
   tokens, `final.reply` and the saved history; a marker-only answer → `final.reaction_only: true`, `reply: ""`.
@@ -437,6 +442,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/ui/code` | Claude Code status (`/api/llm/code/status`) + recent runs (`running`, `runs[]`: task folder, state, ok, ms, turns, cost) |
 | `GET` | `/api/ui/models` · `/api/ui/models/list?provider=` | Tab Modelli: providers (no keys), standards, chains with step state, use cases, overrides, modes · model names of a provider |
 | `PUT` | `/api/ui/models/{providers\|chains\|usecases}` | `{value}` → stored through Themis (actor user); 400 invalid, 502 Themis refused |
+| `POST` | `/api/ui/models/providers/{name}/key` `{key}` | The key typed on a provider's card (empty = removed): `ORACLE_KEY_<NAME>` through Hephaestus (`hestia_common.connections.send_keys`), used at once, never returned |
 | `POST` | `/api/ui/models/quota/reset?provider=&model=` | «Try again now»: forget a quota state |
 | `GET` | `/api/ui/usage` · `/api/ui/usage/calls` | Tab Uso: same as `/api/llm/usage` · `/api/llm/usage/calls` |
 | `GET` | `/api/ui/documents?limit=&domain=&permanent=` | Documenti page: documents from Archive (via Hub) `{documents, count, domains}`; Archive down → 502 |

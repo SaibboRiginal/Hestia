@@ -130,6 +130,30 @@ export class OracleModels extends HestiaElement {
     this.load();
   }
 
+  /** The key typed on a provider's card: saved at once, never shown again. */
+  private async saveKey(name: string, key: string) {
+    if (!key && !(await this.host.confirm(tr('Remove the key?'), tr('Without its key this provider is skipped.'),
+                                          { label: tr('Remove the key'), danger: true }))) return;
+    this.saving = `key:${name}`;
+    const r = await this.host.api('POST', `${API}/models/providers/${name}/key`, { body: { key } });
+    this.saving = '';
+    if (!r.ok) { this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); return; }
+    this.keys = { ...this.keys, [name]: '' };
+    this.host.toast(key ? tr('Key saved') : tr('Key removed'), 'success');
+    if (!Object.values(this.dirty).some(Boolean)) void this.load();
+  }
+
+  private keyRow(name: string, live: any, isSet: boolean) {
+    return html`<div class="state">
+      <hxk-field type="password" label=${isSet ? tr('Key (saved: type a new one to change it)') : tr('Key')} .value=${this.keys[name] || ''}
+        @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.requestUpdate(); }}></hxk-field>
+      <hxk-button size="sm" icon="check" ?disabled=${!this.keys[name]} ?loading=${this.saving === `key:${name}`}
+        @click=${() => this.saveKey(name, this.keys[name])}>${tr('Save the key')}</hxk-button>
+      ${isSet ? html`<hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.saveKey(name, '')}>${tr('Remove the key')}</hxk-button>` : nothing}
+    </div>`;
+  }
+  private keys: Record<string, string> = {};
+
   // ── providers ──────────────────────────────────────────────────────────
   private providerCard(name: string) {
     const p = this.providers[name];
@@ -146,14 +170,14 @@ export class OracleModels extends HestiaElement {
       </div>
       <div class="state" style="margin-top:8px">
         <hxk-badge tone=${live.available ? 'success' : 'warning'}>${live.available ? tr('m::ready') : tr('not ready')}</hxk-badge>
-        ${live.needs_key || live.key_set ? html`<span>${tr("Key in .env:")} <span class="key">${live.key_env}</span> ${live.key_set ? html`<hxk-icon name="check" size=${13} tone="success" title=${tr("set")}></hxk-icon>` : tr('— missing')}</span>` : nothing}
         ${!live.available && live.detail ? html`<span class="muted">${live.detail}</span>` : nothing}
       </div>
+      ${live.name && !['ollama', 'claude_cli'].includes(p.type) ? this.keyRow(name, live, !!live.key_set) : nothing}
     </hxk-card>`;
   }
 
   private async addProvider() {
-    const raw = window.prompt(tr('Name of the new provider (e.g. openrouter). The key goes in .env as ORACLE_KEY_<NAME>.'));
+    const raw = window.prompt(tr('Name of the new provider (e.g. openrouter). Save it, then type its key on its card.'));
     const name = slug(raw || '');
     if (!name || this.providers[name]) return;
     this.providers = { ...this.providers, [name]: { type: 'openai', label: raw!.trim(), url: '' } };
@@ -252,7 +276,7 @@ export class OracleModels extends HestiaElement {
         <div class="actions"><hxk-button variant="ghost" icon="plus" @click=${() => this.addChain()}>${tr("New chain")}</hxk-button></div>
         ${this.saveBar('chains')}</div>
       <div class="section"><h2>${tr("Providers")}</h2>
-        <div class="hint">${tr("Where the models are. The key is not written here: it goes in the .env file as ORACLE_KEY_<NAME>.")}</div>
+        <div class="hint">${tr("Where the models are. The key is typed on each card and never shown again.")}</div>
         ${Object.keys(this.providers).map(n => this.providerCard(n))}
         <div class="actions"><hxk-button variant="ghost" icon="plus" @click=${() => this.addProvider()}>${tr("New provider")}</hxk-button></div>
         ${this.saveBar('providers')}</div>`;

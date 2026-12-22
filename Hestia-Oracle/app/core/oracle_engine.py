@@ -3523,7 +3523,11 @@ class OracleEngine:
                       user_saved: bool = False) -> None:
         # A leading reaction marker is not part of the answer text (docs/work/2026-11-06-living-hestia F4).
         from core.services.reaction_marker import strip as _strip_reaction
+        # Neither are the orders to the characters on screen (docs/work/2026-12-22-mascot-game).
+        from core.services import stage_marker
         emoji, answer = _strip_reaction(answer)
+        if "[[" in answer:
+            answer = stage_marker.strip(answer)[1].strip() or ("" if emoji else stage_marker.DONE)
         if emoji and not answer.strip():
             answer = emoji
         try:

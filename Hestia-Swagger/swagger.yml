@@ -114,7 +114,7 @@ tags:
   - name: Apollo
     description: Images — remote ComfyUI flows (API format) per purpose, job queue, images in Archive blobs, callback push
   - name: Aphrodite
-    description: Appearance — profiles (holidays, seasons, today's moment), pets, per-client choice; clients read /now
+    description: Appearance — profiles (holidays, seasons, today's moment), characters (the assistant's figure and the pet), per-client choice; clients read /now
   - name: Lares
     description: House — Home Assistant mirror by websocket push, commands, scenes, quick actions, presence home.present
   - name: Hera
@@ -532,6 +532,10 @@ components:
           type: boolean
           default: false
           description: "The turn was heard and is answered aloud (WebUI Talk, Telegram voice note with spoken replies): Oracle adds the voice contract (1-2 spoken sentences, no lists/markdown). docs/work/2026-11-06-living-hestia"
+        stage:
+          type: object
+          nullable: true
+          description: "Characters on the owner's screen: {who: [assistant, pet], places: [names of blocks, max 14]}. The answer may then carry signal frames {type: signal, event: mascot.stage, data: {who, act, where?}}, never the markers. docs/work/2026-12-22-mascot-game"
 
     DisplayBlock:
       type: object
@@ -3255,7 +3259,7 @@ paths:
       servers:
         - url: http://localhost:19003
       responses:
-        "200": {description: "{status, client_set, builtin (the Google app that comes with Hestia is used), linked, pending, auth_url, redirect_uri, public_redirect, error} (never the secret)"}
+        "200": {description: "{status, client_set, linked, pending, auth_url, redirect_uri, public_redirect, error} (never the secret)"}
 
   /api/gateway/auth/google/client:
     post:
@@ -4795,6 +4799,23 @@ paths:
         "200": {description: "{status, key}"}
         "400": {description: "Invalid value (unknown standard, chain without steps)"}
         "502": {description: Themis refused the change}
+
+  /oracle/api/ui/models/providers/{name}/key:
+    post:
+      tags: [Oracle]
+      summary: The key typed on a model provider's card (empty = removed), saved through Hephaestus and used at once
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {key: {type: string}}}
+      responses:
+        "200": {description: "{status, key_set} (never the key)"}
+        "404": {description: Provider not saved yet}
+        "422": {description: Key refused or not saved, reason in words}
 
   /oracle/api/ui/models/quota/reset:
     post:
@@ -13861,6 +13882,23 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/voice/providers/{name}/key:
+    post:
+      tags: [Echo]
+      summary: "The key typed on a speech provider's card (empty = removed), saved through Hephaestus and used at once"
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {key: {type: string}}}
+      responses:
+        "200": {description: "{status, key_set} (never the key)"}
+        "404": {description: Provider not saved yet}
+        "422": {description: "Key refused or not saved, reason in words"}
+
   /api/voice/providers/{name}/retry:
     post:
       tags: [Echo]
@@ -14527,17 +14565,19 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/appearance/pets:
+  /api/appearance/characters:
     get:
       tags: [Aphrodite]
-      summary: "Pets: the three built-in mascots drawn by the clients first (builtin:ember, builtin:cat, builtin:owl; drawn = key), then the own pets"
+      summary: "Characters that can live on a client, built-in first: {items: [{id, name, role: assistant|pet, builtin, sheet, frame: {w, h}, scale, feet, animations: {name: {row, frames, fps, loop}}}], animations: names by role}"
       servers:
         - url: http://localhost:19023
+      parameters:
+        - {name: role, in: query, required: false, schema: {type: string, enum: [assistant, pet]}}
       responses:
         "200": {description: OK}
     post:
       tags: [Aphrodite]
-      summary: "Add pet"
+      summary: "New character: {name, role, look?, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations}; at least idle"
       servers:
         - url: http://localhost:19023
       requestBody:
@@ -14547,14 +14587,14 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/appearance/pets/{pid}:
+  /api/appearance/characters/{cid}:
     put:
       tags: [Aphrodite]
-      summary: "Update pet"
+      summary: "Change an own character (same body, sheet only when it changes); built-in ones cannot be changed"
       servers:
         - url: http://localhost:19023
       parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: cid, in: path, required: true, schema: {type: string}}
       requestBody:
         content:
           application/json:
@@ -14563,38 +14603,35 @@ paths:
         "200": {description: OK}
     delete:
       tags: [Aphrodite]
-      summary: "Delete pet"
+      summary: "Delete an own character and its sheet"
       servers:
         - url: http://localhost:19023
       parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: cid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/appearance/direct:
+    post:
+      tags: [Aphrodite]
+      summary: "A scene from a client: {client, why: back|wrote_first, stage: {who, places}, page?, away_minutes?, text?} → {orders: [{who, act, where?}], skipped?: nobody_on_screen|daily_limit|too_soon|no_answer}"
+      servers:
+        - url: http://localhost:19023
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
       responses:
         "200": {description: OK}
 
   /api/appearance/image/{bid}:
     get:
       tags: [Aphrodite]
-      summary: "A background or pet picture as {mime, data_b64}; only blobs this module uses"
+      summary: "A background or the sheet of a character (builtin:<key> too) as {mime, data_b64}; only pictures this module uses"
       servers:
         - url: http://localhost:19023
       parameters:
         - {name: bid, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: OK}
-
-  /api/appearance/pets/{pid}/image/{pose}:
-    post:
-      tags: [Aphrodite]
-      summary: "The owner's picture of the pet for a pose (idle, happy, sleep), body {mime, data_b64}; wins over a generated one"
-      servers:
-        - url: http://localhost:19023
-      parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
-        - {name: pose, in: path, required: true, schema: {type: string}}
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object}
       responses:
         "200": {description: OK}
 
@@ -14610,7 +14647,7 @@ paths:
         "200": {description: OK}
     put:
       tags: [Aphrodite]
-      summary: "Put choice: {auto?, pet?} — pet = a pet id or name, builtin:<key>, or none (no mascot); never chosen = builtin:ember"
+      summary: "Put choice: {auto?, assistant?, pet?} — a character's id or name, or none (nobody); never chosen = the built-in ones"
       servers:
         - url: http://localhost:19023
       parameters:

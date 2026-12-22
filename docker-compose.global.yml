@@ -678,7 +678,7 @@ services:
     container_name: hestia_aphrodite
     restart: unless-stopped
     ports:
-      - "19023:19023"  # Aphrodite API port (Appearance (themes, pets))
+      - "19023:19023"  # Aphrodite API port (Appearance (themes, characters))
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=aphrodite

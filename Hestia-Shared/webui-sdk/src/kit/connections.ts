@@ -125,12 +125,17 @@ export class HxkConnections extends LitElement {
     if (r.data?.message) row.src.host.toast(r.data.message, 'success');
     if (r.data?.result) this.results = { ...this.results, [row.key]: r.data.result };
     else if (path !== '/test') { const { [row.key]: _, ...rest } = this.results; this.results = rest; }
-    if (r.data?.item) this.replace(row, r.data.item);
+    if (r.data?.item) {
+      if (path !== '/test') delete this.values[row.key];   // accepted: the next step starts from its own values
+      this.replace(row, r.data.item);
+    }
   }
 
   private submit(row: Row) {
     const values = this.values[row.key] || {};
-    this.values[row.key] = {};                   // passwords and codes never stay in the page
+    const secret = new Set((row.step?.fields || []).filter(f => f.type !== 'text' && f.type !== 'url' && f.type !== 'email'
+      || f.name === 'code').map(f => f.name));   // passwords and codes never stay in the page
+    this.values[row.key] = Object.fromEntries(Object.entries(values).filter(([k]) => !secret.has(k)));
     void this.send(row, 'POST', '', { values });
   }
 
@@ -141,6 +146,8 @@ export class HxkConnections extends LitElement {
       void this.send(row, 'DELETE', '');
       return;
     }
+    if (a.danger && !(await row.src.host.confirm(`${a.label}?`, tr('To link it again access will be needed again.'),
+                                                  { label: a.label, danger: true }))) return;
     void this.send(row, 'POST', `/${a.id}`);
   }
 
@@ -160,7 +167,7 @@ export class HxkConnections extends LitElement {
       ${s.link ? html`<a href=${s.link.url} target="_blank" rel="noopener">${s.link.label}</a>` : nothing}
       ${s.kind === 'wait' && s.url ? html`<a href=${s.url} target="_blank" rel="noopener">${tr('Reopen the page')}</a>` : nothing}
       ${s.fields.map(f => html`<hxk-field label=${f.label} type=${f.type} placeholder=${f.placeholder || ''} .value=${v[f.name] || ''}
-          @change=${(e: CustomEvent) => { v[f.name] = String(e.detail); }}></hxk-field>`)}
+          @change=${(e: CustomEvent) => { v[f.name] = String(e.detail); this.requestUpdate(); }}></hxk-field>`)}
       ${s.submit ? html`<div class="row wrap"><hxk-button variant="primary" icon="link" ?loading=${this.busy === i.key}
           @click=${() => this.submit(i)}>${s.submit}</hxk-button></div>` : nothing}`;
   }
