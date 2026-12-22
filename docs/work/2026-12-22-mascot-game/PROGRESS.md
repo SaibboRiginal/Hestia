@@ -6,7 +6,7 @@
 - [x] Settings: two choices (assistant, pet)
 - [x] Look page: choice with moving previews
 - [x] Engine tests (`npm test`, CI job), docs, texts
-- [ ] PR green and merged
+- [x] PR green and merged (#161)
 
 ## Phase 2 — orders from the model
 - [x] Oracle marker → `mascot.stage` signal; WebUI executes
