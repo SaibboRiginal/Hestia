@@ -50,13 +50,15 @@
   fast chain) answers with 1–3 orders (`hestia_common.stage`). Themis settings `aphrodite.director.daily` (12) and
   `aphrodite.director.gap_minutes` (20); the count of the day is a row of kind `director`, written before asking. Limit
   reached or no answer = no orders, nothing else changes.
+- **Stickers** (`GET /sticker?who=&act=&client=`): who lives on the site in one pose, as WebP 512 px with a white line around, for
+  a client without a page (Telegram). A drawn character uses its own pose picture, a pixel one a frame of the sheet.
 - Archive `appearance-store` (`profile`, `character`, `choice`, `moment`, `director`); export/import section `look`.
 
 ## API (`/api/appearance`)
 
 `GET /now?client=` · `GET/POST /profiles` · `PUT /profiles/{key}` · `GET/POST /characters` · `PUT/DELETE /characters/{id}` ·
 `PUT/DELETE /characters/{id}/poses/{pose}` (own drawings) · `POST /characters/{id}/draw` (draw again) ·
-`GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
+`GET /sticker` · `GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
 `GET /image/{id}` (a background, a sheet or a pose, `builtin:<key>` too; only pictures this module uses).
 
 ## Tools (Telegram area «Images and look»)

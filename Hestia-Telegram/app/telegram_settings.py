@@ -28,6 +28,7 @@ FEEDBACK_SNOOZE_DAYS = "telegram.feedback.snooze_days"
 CHAT_CLIENT_INSTRUCTIONS = "telegram.chat.client_instructions"
 ORACLE_STREAM_TIMEOUT = "telegram.oracle.stream_timeout"
 MENU_LAYOUT = "telegram.menu.layout"
+STICKERS_GAP = "telegram.stickers.gap_minutes"
 
 DEFAULT_CLIENT_INSTRUCTIONS = (
     "FORMAT (the answer is shown in Telegram). Write Telegram HTML, tags ONLY: <b> <i> <u> <s> <code> <pre> "
@@ -50,6 +51,8 @@ settings.declare([
     setting(ORACLE_STREAM_TIMEOUT, "Longest wait for an answer", "int", 600, group="Chat",
             min=30, max=3600, unit="s", advanced=True,
             help="If the assistant stays silent this long during an answer, I stop it."),
+    setting(STICKERS_GAP, "Minutes between two stickers", "int", 30, group="Chat", min=1, max=1440, unit="min",
+            help="In the chat the assistant can send a sticker of itself or of the pet that lives on the site. At least this much time passes between one and the next."),
     setting(MENU_LAYOUT, "Menu layout", "object", {}, group="Menu",
             help="How the Telegram menus are laid out: bottom keyboard, «/» commands, areas, main actions, names and emoji. Empty = default layout. It can also be changed from Telegram: Settings › Menu. An action that does not appear here still stays in its area."),
 ]).declare_log_level()

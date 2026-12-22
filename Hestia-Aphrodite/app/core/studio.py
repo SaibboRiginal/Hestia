@@ -21,7 +21,7 @@ from hestia_common.i18n import t as tr
 from hestia_common.module_kit import Invalid, NotFound, now_iso
 
 from . import drawing
-from .characters import ANIMATIONS, ASSETS, PREFIX, ROLES, Characters, _meta, check_sheet
+from .characters import ANIMATIONS, ASSETS, ROLES, Characters, _meta, builtin_sheet, check_sheet
 
 logger = logging.getLogger("hestia_aphrodite.studio")
 
@@ -314,6 +314,18 @@ class Studio:
                                      "_message": tr("The drawings are done: choose it in Look to have it on the site."),
                                      "level": "info", "target": "owner", "icon": "palette", "_link": {"module": "aphrodite", "page": "look"}}})
 
-    def reason(self, why: str) -> str:
-        return {"not_configured": tr("The image generator is not linked yet."), "unreachable": tr("The image generator is not ready"),
-                "no_model": tr("ComfyUI has no model: put one in its «checkpoints» folder.")}.get(why, why)
+    # ── a sticker ───────────────────────────────────────────────────────────
+    def sticker(self, c: dict, act: str) -> dict:
+        """``{mime, data_b64}``: the character in that pose, for a client without a page."""
+        anim = {"cheer": "happy"}.get(act, act)
+        soft, row = c.get("scale", 2) < 1, c["animations"].get(anim) or c["animations"]["idle"]
+        sources = drawing.MOTION[c["role"]].get(anim, (("idle",),))[0]
+        pose = next((p for p in sources if (c.get("poses") or {}).get(p)), "") if soft else ""
+        if pose:                                          # the drawing itself is larger than its frame in the sheet
+            im = drawing.frames_of(self._bytes(c["poses"][pose][0]))[0]
+        else:
+            w, h, i = c["frame"]["w"], c["frame"]["h"], row["frames"] // 2
+            raw = builtin_sheet(c["sheet"])
+            data = base64.b64decode(raw["data_b64"]) if raw else self._bytes(c["sheet"])
+            im = drawing.frames_of(data)[0].crop((i * w, row["row"] * h, (i + 1) * w, (row["row"] + 1) * h))
+        return {"mime": "image/webp", "data_b64": base64.b64encode(drawing.sticker(im, soft)).decode()}

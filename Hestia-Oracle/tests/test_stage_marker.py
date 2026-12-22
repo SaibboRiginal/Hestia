@@ -88,3 +88,14 @@ def test_only_an_owner_turn_with_characters_gets_the_line(monkeypatch):
     assert [f["data"] for f in out if f.get("event") == "mascot.stage"] == [{"who": "pet", "act": "play", "where": "assistant"}]
     c.post("/api/chat", json=body)
     assert "ON THEIR SCREEN" not in seen["instructions"]
+
+
+@pytest.mark.unit
+def test_stickers_have_no_place_and_one_is_enough():
+    """Telegram: the same orders are pictures of the characters."""
+    stage = clean_stage({"who": ["pet"], "places": [], "stickers": True})
+    assert "groom" in stage_marker.instruction(stage) and "nav:" not in stage_marker.instruction(stage)
+    out = [json.loads(x) for x in stage_marker.filter_stream(
+        iter(_tok("Good night [[m:pet go nav:expenses]][[m:pet sleep cursor]][[m:pet play]]")), stage["stickers"])]
+    assert [f["data"] for f in out if f["type"] == "signal"] == [{"who": "pet", "act": "sleep"}]
+    assert clean_stage(STAGE)["stickers"] is False and parse("assistant facepalm") is None

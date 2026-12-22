@@ -1156,7 +1156,7 @@ def chat_endpoint(req: ChatRequest, request: Request):
         if reacts:
             stream = reaction_marker.filter_stream(stream)
         if stage:
-            stream = stage_marker.filter_stream(stream)
+            stream = stage_marker.filter_stream(stream, stage["stickers"])
         # The owner's turn goes ahead of background work in the local-model queue (llm_bus).
         stream = llm_bus.bind(stream, llm_bus.for_origin(turn_origin))
         stream = llm_stats.bind_session(current_session, stream, client=req.client or "")

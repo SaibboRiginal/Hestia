@@ -205,3 +205,25 @@ def test_endpoints_and_tools(ap, monkeypatch):
     assert c.post("/api/appearance/tools/delete", json={"character": "Pip"}).json()["asked"] and c.get(url.rsplit("/", 1)[0]).json()["drawable"]
     assert c.post("/api/appearance/tools/delete", json={"character": "Pip", "confirmed": True}).json()["deleted"]
     assert not hub.blobs
+
+
+@pytest.mark.api
+def test_stickers_for_the_chat(ap, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    look, hub = ap
+    monkeypatch.setattr(main, "look", look)
+    own = look.studio.create("Pip", "pet", files=[drawn()], style="drawn")
+    c = TestClient(main.app)
+
+    def ask(who, act):
+        out = c.get(f"/api/appearance/sticker?who={who}&act={act}").json()
+        raw = base64.b64decode(out["data_b64"])
+        return Image.open(io.BytesIO(raw)), len(raw), out["mime"]
+    for act in ("cheer", "facepalm", "sleep", "unknown"):
+        im, size, mime = ask("assistant", act)
+        assert im.format == "WEBP" and max(im.size) == 512 and size < 512_000 and mime == "image/webp"
+    look.set_choice("webui", pet=own["id"])
+    assert max(ask("pet", "sleep")[0].size) == 512
+    look.set_choice("webui", pet="none")
+    assert c.get("/api/appearance/sticker?who=pet&act=sleep").status_code == 404

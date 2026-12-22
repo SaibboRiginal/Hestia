@@ -212,6 +212,26 @@ def png(im: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def sticker(im: Image.Image, soft: bool) -> bytes:
+    """A character as a chat sticker: WebP, long side 512 px, a white line around so that it reads on any background."""
+    im = im.crop(im.getchannel("A").point([0 if v < 40 else 255 for v in range(256)]).getbbox())
+    edge = max(1, round(max(im.size) / 60))
+    if soft:
+        k = (512 - 16) / max(im.size)
+        im, edge = _resize(im, round(im.width * k), round(im.height * k)), 7
+    out = Image.new("RGBA", (im.width + 2 * edge, im.height + 2 * edge))
+    out.paste(im, (edge, edge))
+    line = Image.new("RGBA", out.size, (255, 255, 255, 255))
+    line.putalpha(out.getchannel("A").filter(ImageFilter.MaxFilter(2 * edge + 1)))
+    line.alpha_composite(out)
+    k = 512 / max(line.size)
+    line = line.resize((max(1, round(line.width * k)), max(1, round(line.height * k))),
+                       Image.Resampling.LANCZOS if soft else Image.Resampling.NEAREST)
+    buf = io.BytesIO()
+    line.save(buf, "WEBP", quality=88, method=4)
+    return buf.getvalue()
+
+
 # ── the motion of one drawing ─────────────────────────────────────────────────
 # A step: a = degrees (+ = nose down for who looks right), x/y = shift and sx/sy = stretch as shares of the height,
 # b = how much the upper body sinks (breath). Around the feet, or the middle with ``mid``.

@@ -168,6 +168,15 @@ def image(bid: str):
     return {"mime": blob.get("mime") or "image/png", "data_b64": blob.get("data_b64") or ""}
 
 
+@app.get(f"{API}/sticker")
+def sticker(who: str = "pet", act: str = "cheer", client: str = "webui"):
+    """Who lives on the site, in one pose, as a chat sticker ``{mime: image/webp, data_b64}`` (Telegram)."""
+    c = look.now(client).get(who) if who in ROLES else None
+    if not c:
+        raise NotFound(tr("nobody here"))
+    return look.studio.sticker(c, act)
+
+
 @app.get(f"{API}/choice/{{client}}")
 def get_choice(client: str):
     return look.choice(client)

@@ -18,7 +18,11 @@
 - [x] Aphrodite: cut-out, sheet from few drawings, poses drawn one after the other, own drawings, tools
 - [x] Page «Look»: new character, editor of the poses with previews; the site updates at once
 - [x] Docs, swagger, texts, tests
-- [ ] PR green and merged
+- [x] PR green and merged (#164)
 
 ## Phase 4 — Telegram stickers
-- [ ] Poses as stickers
+- [x] Oracle: the same marker as a sticker (`stage.stickers`), one per answer
+- [x] Aphrodite: `/sticker` (WebP 512, white line around)
+- [x] Telegram: sends it after the text, never more often than the minimum gap (setting)
+- [x] Docs, swagger, texts, tests
+- [ ] PR green and merged

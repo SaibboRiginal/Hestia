@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
 | **Status** | In development |
 
@@ -68,7 +68,8 @@ the phone is the same as the PC; real drawn characters (pixel art or made with C
 - Not in this version: the assistant composing ComfyUI workflows by itself.
 
 ### 3.5 Telegram
-- Poses of the chosen assistant and pet as stickers, sent like a reaction.
+- Poses of the assistant and the pet chosen for the site as stickers. The model orders them with the same hidden marker of the
+  site (one per answer, only when the moment deserves it or the owner asks); at least 30 minutes between two, as a setting.
 
 One PR per phase: 1 = 3.1 + 3.2 · 2 = 3.3 · 3 = 3.4 · 4 = 3.5.
 

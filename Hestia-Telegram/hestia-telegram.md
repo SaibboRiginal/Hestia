@@ -134,6 +134,10 @@ subscription compile), `rating_paused`.
   skipped); `final.reaction_only` → no text, the «Sto pensando…» message is deleted. The owner's reactions on her
   messages (`message_reaction` updates, asked for in `ALLOWED_UPDATES`) → Oracle `POST /api/chat/reaction` with the
   reacted text when the bot still has it.
+- **Stickers** (`services/stickers.py`, dossier `docs/work/2026-12-22-mascot-game`): here the characters of the site are pictures.
+  With a message the bot tells Oracle who lives on the site (`stage` with `stickers: true`, read from Aphrodite every 10 min);
+  the `mascot.stage` signal of the answer → `GET /api/appearance/sticker` → `sendSticker`, silent, after the text. For
+  `telegram.stickers.gap_minutes` after one Oracle is not told, so none comes. No look module or no character = no sticker.
 - Another model answering (dossier `docs/work/2026-11-13-sidebar-and-chat`): Oracle's `final.model` is remembered per
   chat (in memory); when it differs from the last answer's, one line `〜 <model> 〜` opens the answer. No line for
   the first answer after a restart or when Oracle does not name the model.
@@ -200,6 +204,7 @@ Env keeps only secrets/infrastructure: `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_ID`, 
 | `telegram.feedback.snooze_days` | 7 |
 | `telegram.chat.client_instructions` | Telegram format contract (no emoji, HTML), in English like every text the model reads. Telegram owns it: Oracle carries no format rule |
 | `telegram.oracle.stream_timeout` | 600 s |
+| `telegram.stickers.gap_minutes` | 30 (least time between two stickers in a chat) |
 | `telegram.menu.layout` | `{}` (system scope; see Navigation) |
 | `telegram.log.level` | `LOG_LEVEL` at boot |
 
