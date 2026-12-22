@@ -184,11 +184,11 @@ The WebUI route `/forge` only redirects to `/p/hephaestus/development`.
 Any page can show a Hestia setting (Themis) with `<hx-setting [item]>` (full row: label, help, state badges,
 history/undo) or just `<hx-setting-control [item] [compact] (commit)>` (the input), wired to
 `CentralSettingsStore.set(item, value)`. Never build a custom form for a module setting: declare it in the module
-(`hestia_common.settings_client.setting`, optional `row`/`column` for a table) and it appears in Impostazioni → Sistema.
+(`hestia_common.settings_client.setting`, optional `row`/`column` for a table) and it appears in its chapter (`chapters.ts`).
 The control follows the meaning, not only the type (2026-12-14): a time (declared unit ms/s/min/h/days) is a number
 plus a unit menu in the most readable unit; a float between close limits is a slider with the words of `ends` at its
 two sides; `editor: date` is a date picker. Never show «3600 s» or a bare «0.55» to the owner.
-A setting that lives only in this client uses `<hx-setting-shell label help [wide]>` around its control, so every
+A setting that lives only in this client uses `<hx-setting-shell label help [wide]>` (`brief` = one line of help) around its control, so every
 row of Impostazioni looks the same and the page search finds it (add it to `personal-rows.ts`, which also feeds
 the Ctrl+K palette).
 

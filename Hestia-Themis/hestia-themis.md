@@ -90,6 +90,7 @@ refuse it as «not allowed»; 2026-12-14).
 | GET | `/api/settings/modules` | modules with settings + health/version (Hub) + pending proposals |
 | GET | `/api/settings` | `module, q, client, session, status` → items with value, source, status + preset state |
 | GET | `/api/settings/search` | compact search (assistant) |
+| POST | `/api/settings/understand` | the owner's words (`{text, client?, local?}`) → at most three changes, old and new, checked like a hand-made one (`core/wishes.py`, use case `themis.wishes`); `agenda` when it is a matter of hours. Nothing is saved: his yes is a normal PUT |
 | GET/PUT/DELETE | `/api/settings/key/{key}` | read / change / reset |
 | GET | `/api/settings/key/{key}/options` | choices: static `options`, or the owner's `options_source` with `{other.key}` filled from current values (e.g. installed Ollama models) |
 | GET | `/api/settings/key/{key}/history` | last changes |

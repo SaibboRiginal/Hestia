@@ -126,6 +126,9 @@ export class PluginsService {
     window.addEventListener('offline', () => { this.online.set(false); this.emitAll('offline'); });
   }
 
+  /** The catalog is here (asked for if it is not): who needs to know a module's kind before drawing. */
+  async ready(): Promise<void> { if (!this.catalog()) await this.refreshCatalog(); }
+
   async refreshCatalog(fresh = false): Promise<void> {
     try {
       const cat = namedCatalog(await firstValueFrom(this.http.get<PluginCatalog>(`${BASE}/catalog`, { params: fresh ? { fresh: 'true' } : {} })));

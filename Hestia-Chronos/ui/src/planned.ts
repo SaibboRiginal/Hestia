@@ -60,7 +60,7 @@ export class ChronosPlanned extends HestiaElement {
   `];
 
   constructor() { super(); this.items = null; this.ideas = []; this.error = ''; this.asked = null; this.thinking = ''; this.busy = ''; this.edit = null; this.value = null; }
-  connectedCallback() { super.connectedCallback(); void this.load(); for (const e of ['refresh', 'visible'] as const) this.onHost(e, () => void this.load()); }
+  connectedCallback() { super.connectedCallback(); void this.load(); if (this.ctx?.query?.say) void this.understand(this.ctx.query.say); for (const e of ['refresh', 'visible'] as const) this.onHost(e, () => void this.load()); }
 
   private async load() {
     const r = await this.host.api('GET', `${API}/planned`);
@@ -95,8 +95,11 @@ export class ChronosPlanned extends HestiaElement {
   // ── the words ───────────────────────────────────────────────────────
   private async said(e: CustomEvent) {
     e.stopPropagation();
-    this.asked = null; this.thinking = e.detail.text;
-    const r = await this.host.api<Proposal>('POST', `${API}/planned/understand`, { body: { text: e.detail.text } });
+    await this.understand(e.detail.text);
+  }
+  private async understand(text: string) {
+    this.asked = null; this.thinking = text;
+    const r = await this.host.api<Proposal>('POST', `${API}/planned/understand`, { body: { text } });
     const words = this.thinking; this.thinking = '';
     if (!r.ok) { this.host.toast(r.error || tr('Failed, try again'), 'warning'); return; }
     this.asked = { ...r.data!, text: words };

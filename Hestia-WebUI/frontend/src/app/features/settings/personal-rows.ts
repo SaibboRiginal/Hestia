@@ -35,7 +35,7 @@ export const PERSONAL_ROWS: PersonalRow[] = [
     help: tr('On this browser.') },
   { id: 'tone', section: 'assistant', label: tr('Tone'), keywords: tr('style answers warm formal direct'),
     help: tr('Your default on every client. A single chat can change it from the settings icon at the top of the chat.') },
-  { id: 'thinking', section: 'assistant', label: tr('Reasoning in the answers'), keywords: tr('thinking reasoning'),
+  { id: 'thinking', section: 'assistant', label: tr('Reasoning in the answers'), wide: true, keywords: tr('thinking reasoning'),
     help: tr('Display only: hidden, compact (closed), detailed (open, complete) or live (open while it works). Also changed from the chat settings icon.') },
   { id: 'instructions', section: 'assistant', label: tr('Personal instructions'), wide: true, keywords: tr('prompt instructions'),
     help: tr('Added to every conversation, on every client (empty = none).') },

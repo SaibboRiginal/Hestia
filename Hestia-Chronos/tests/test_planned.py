@@ -102,6 +102,16 @@ def test_a_window_keeps_its_two_hours(desk):
 
 
 @pytest.mark.unit
+def test_words_can_close_the_window_earlier(desk):
+    P, rows, _ = desk
+    _add(rows, {**_row("t", tells={"text": "{days} between {time} and {until} I may write."}, start="2026-01-01T09:00:00+01:00"),
+                "end_at": "2026-01-01T21:00:00+01:00"})
+    with patch.object(P.agenda_parse, "_generate", return_value='{"key":"t","until":"19:00"}'):
+        got = P.understand("write to me less in the evening")
+    assert got["changes"] == {"until": "19:00"} and "".join(p["text"] for p in got["pieces"]) == "Every day between 9:00 and 19:00 I may write."
+
+
+@pytest.mark.unit
 def test_a_number_in_the_sentence_is_a_setting(desk):
     P, rows, values = desk
     _add(rows, _row("plutus.daily", tells=BUDGET))

@@ -10,7 +10,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Calendar (seen at 1366/390 on the bench: three views, drag and undo, add, change, remove; not tried with a real Google account)
 - [x] Assistant (seen at 1366/390 on the bench; answering, correcting, adding, forgetting tried)
 - [x] Notices and planned things (seen at 1366/390 on the bench: words changed, idea added, words understood, switch)
-- [ ] Settings
+- [x] Settings (seen at 1366/390 on the bench; words tried with a real model: tone, theme, hours, a new thing, nonsense)
 - [ ] House hunt
 - [ ] Expenses
 - [ ] Email

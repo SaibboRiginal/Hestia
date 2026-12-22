@@ -339,6 +339,8 @@ def change(key: str, changes: dict[str, Any]) -> dict:
         if not CS.settings.put(name, value, reason="planned things page"):
             raise A.AgendaError(tr("I couldn't save it: try again shortly."), 502)
     fields = {f: new[f] for f in ("title", "start_at", "end_at", "recurrence", "status", "params") if new.get(f) != item.get(f)}
+    if "start_at" in fields and new.get("end_at"):
+        fields["end_at"] = new["end_at"]          # said out loud, or the agenda moves the end together with the start
     if fields:
         item = A.update(key, fields)
         if routines.routine_of(item).get("on", {}) and {"senders", "on"} & set(changes):
@@ -422,10 +424,13 @@ Now: {now} ({weekday}). Already there (key | sentence | on or off):
 Owner: "{text}"
 Reply ONLY JSON, one of:
 A) it changes, stops or restarts one already there, or asks for what one already does:
-{{"key":"<key>","on":true|false|null,"time":"HH:MM"|null,"every":"day|week|month"|null,"days":["MO"],"month_days":[1]}}
+{{"key":"<key>","on":true|false|null,"time":"HH:MM"|null,"until":"HH:MM"|null,"every":"day|week|month"|null,"days":["MO"],"month_days":[1]}}
 B) something new:
 {{"title":"short","instruction":"what the assistant must do, complete, no time","says":"the same said by the assistant to the owner, first person, lower case, no time, no full stop","when":"clock|mail|once","every":"day|week|month","days":["MO"],"month_days":[1],"time":"HH:MM"|null,"senders":"address or domain or name","deliver":"hermes|recap"}}
 Rules: title, instruction and says in the owner's language. No time said -> null. "recap" only if he asks for the evening recap.
+"until" only for a line with two hours (between time and until). In A at least one field besides key differs from now.
+Being written to less, earlier or later in general -> the line where the assistant writes first: with no hour said, move one of its two
+hours by about two hours («less in the evening» -> an earlier until; «not so early» -> a later time).
 when=mail if it starts from an email of someone; once if it happens one time only."""
 
 
@@ -470,7 +475,7 @@ def _changed(old: dict, data: dict, when: dict, settings: dict) -> dict:
     has = {p["part"] for p in old["pieces"] if p.get("part")}
     item = {**A.get(old["key"])}
     changes: dict[str, Any] = {}
-    for part, value in (("days", when if when.get("every") else None), ("time", data.get("time"))):
+    for part, value in (("days", when if when.get("every") else None), ("time", data.get("time")), ("until", data.get("until"))):
         if value and part in has:
             try:
                 _apply(item, part, value)

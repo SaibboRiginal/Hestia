@@ -329,13 +329,17 @@ export class CharactersComponent {
   private seat(): { x: number; y: number } | null {
     const own = this.mascot.seat();
     const el = document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
+    this.seatZoom = 1;
     if (!el) { this.leftSeat = false; return null; }
-    this.seatZoom = Number((el as HTMLElement).dataset['zoom']) || 1;
     const r = el.getBoundingClientRect();
-    return this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    if (this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight) return null;
+    // She fits the seat whatever figure she has: a tall one must not stand on the words or on the box under it.
+    const tall = (this.herSprite.char?.frame.h ?? 60) * this.scale('assistant');
+    this.seatZoom = Math.min(Number((el as HTMLElement).dataset['zoom']) || 1, r.height * 1.1 / tall);
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
   private leftSeat = false;
-  /** On the page about herself she is bigger (`data-zoom` on the seat). */
+  /** Her size on the seat: what fits it, bigger only on the page about herself (`data-zoom`). */
   private seatZoom = 1;
 
   private moveAll(dt: number, now: number): void {
@@ -407,7 +411,7 @@ export class CharactersComponent {
 
   private scale(who: 'assistant' | 'pet'): number {
     const c = (who === 'pet' ? this.petSprite : this.herSprite).char;
-    return (c?.scale ?? 2) * this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1) * (who === 'assistant' && this.her.aside && this.mascot.seat() ? this.seatZoom : 1);
+    return (c?.scale ?? 2) * this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1) * (who === 'assistant' ? this.seatZoom : 1);
   }
 
   // ── the assistant's place ─────────────────────────────────────────────────

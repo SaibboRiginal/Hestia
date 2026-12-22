@@ -9668,6 +9668,27 @@ paths:
       responses:
         "200": {description: "{count, settings[{key, label, module, group, value, default, help, assistant}]}"}
 
+  /api/settings/understand:
+    post:
+      tags: [Themis]
+      summary: The owner's words → which settings would change, old and new value (nothing is saved)
+      servers:
+        - url: http://localhost:19016
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+                client: {type: string}
+                local: {type: array, items: {type: object}, description: "choices that live in the client: {key, label, value, options|type}"}
+      responses:
+        "200": {description: "{kind: change, changes[{key, label, before, value}]} | {kind: agenda} | {kind: none}"}
+        "422": {description: no words}
+        "503": {description: the model does not answer}
+
   /api/settings/key/{key}:
     get:
       tags: [Themis]

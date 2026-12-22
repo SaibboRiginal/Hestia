@@ -92,7 +92,7 @@ export class HxkHero extends LitElement {
   declare sub: string;
   static styles = [tokens, kitStyles, css`
     :host { display: flex; align-items: center; gap: 16px; min-height: 96px; }
-    .seat { display: var(--assistant-seat, none); width: 74px; height: 96px; flex: none; }
+    .seat { display: var(--assistant-seat, none); width: 74px; height: 104px; flex: none; }
     .t { flex: 1; min-width: 0; }
     .k { color: var(--text-3); font-size: 13.5px; margin-bottom: 3px; } .k:empty { display: none; }
     h1 { font: 700 clamp(20px, 2.1vw, 28px)/1.22 var(--font-display, var(--font-sans)); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }

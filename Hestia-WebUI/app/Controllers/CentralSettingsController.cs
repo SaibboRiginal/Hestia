@@ -83,6 +83,15 @@ public class CentralSettingsController : ControllerBase
             $"{Base}/presets/{Uri.EscapeDataString(module)}/{Uri.EscapeDataString(presetId)}/apply",
             new Dictionary<string, object?> { ["actor"] = Client }, 30));
 
+    /// <summary>The owner's words → which settings would change, old and new value; nothing is saved. Body {text, local?}.</summary>
+    [HttpPost("understand")]
+    public Task<IActionResult> Understand([FromBody] JsonElement body)
+    {
+        var dict = ToDict(body);
+        dict["client"] = Client;
+        return Wrap(() => _hub.RoutePostAsync(Svc, $"{Base}/understand", dict, 60));
+    }
+
     [HttpGet("proposals")]
     public Task<IActionResult> Proposals() => Wrap(() => _hub.RouteGetAsync(Svc, $"{Base}/proposals"));
 

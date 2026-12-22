@@ -165,12 +165,18 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
           @case ('settings') {
             <div class="p-scroll">
-              <a class="item" routerLink="/settings" [class.active]="nav.url().startsWith('/settings') && !nav.url().includes('level=technical')" (click)="mobileOpen.set(false)"><hx-icon name="settings" [size]="17" /><span>{{ "Settings" | tr }}</span></a>
-              <div class="p-sect">{{ "System" | tr }}</div>
-              @for (l of nav.systemLinks(); track l.id) { <ng-container *ngTemplateOutlet="plain; context: { $implicit: l }" /> }
-              <a class="item" routerLink="/settings" [queryParams]="{ level: 'technical' }" routerLinkActive="active"
-                 [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', fragment: 'ignored', matrixParams: 'ignored' }"
-                 (click)="mobileOpen.set(false)"><hx-icon name="wrench" [size]="17" /><span>{{ "Technical settings" | tr }}</span></a>
+              @for (part of nav.settingsMenu(); track part.id) {
+                <div class="p-sect">{{ part.label }}</div>
+                @for (c of part.items; track c.id) {
+                  <a class="item two" [routerLink]="c.link" [queryParams]="c.query" [class.active]="c.open && !c.children.length" [class.open]="c.children.length" [attr.aria-current]="c.open && !c.children.length ? 'page' : null"
+                     (click)="mobileOpen.set(false)"><hx-icon [name]="c.icon" [size]="17" /><span>{{ c.label }}</span>
+                    @if (c.badge && !c.open) { <b class="count">{{ c.badge > 99 ? '99+' : c.badge }}</b> }</a>
+                  @for (l of c.children; track l.id) {
+                    <a class="item two kid" [routerLink]="l.link" [queryParams]="l.query" [class.active]="l.active" [attr.aria-current]="l.active ? 'page' : null" (click)="mobileOpen.set(false)">
+                      <span>{{ l.label }}</span>@if (l.badge) { <b class="count">{{ l.badge > 99 ? '99+' : l.badge }}</b> }</a>
+                  }
+                }
+              }
               @if (!auth.local()) {
                 <button class="item dim" (click)="logout()" [title]="'Log out' | tr"><hx-icon name="logout" [size]="17" /><span>{{ "Log out" | tr }}</span></button>
               }
@@ -319,6 +325,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .item:hover { background: var(--surface-2); color: var(--text); }
     .item.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
     .item hx-icon { color: var(--text-3); flex-shrink: 0; } .item.active hx-icon { color: var(--accent); }
+    .item.kid { min-height: 32px; padding-left: 37px; font-size: 13.5px; } .item.open { color: var(--text); font-weight: 600; }
     .item.off { opacity: .55; } .item.dim { color: var(--text-3); }
     .item .tile { width: 26px; height: 26px; border-radius: var(--radius-sm); display: grid; place-items: center; flex-shrink: 0;
                   background: color-mix(in srgb, var(--h) 16%, transparent); }

@@ -24,12 +24,14 @@ except ModuleNotFoundError:
         sys.path.insert(0, str(_shared))
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.plugin_client import PluginClient, page
 from hestia_common.settings_client import PERSONAL
 
 from .core.hub import Hub, HubError
 from .core.registry import Registry
 from .core.service import SELF_OWNER, Themis, ThemisError
+from .core import wishes
 from .core.transfer import settings_sections
 from hestia_common.transfer import FORMAT as TRANSFER_FORMAT, Transfer
 
@@ -44,6 +46,9 @@ SERVICE_TOPOLOGY_TAGS = [t.strip().lower() for t in os.getenv(
     "SERVICE_TOPOLOGY_TAGS", "layer:foundation,domain:settings,status:alpha").split(",") if t.strip()]
 HUB_API_URL = os.getenv("HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 DATA_DIR = Path(os.getenv("THEMIS_DATA_DIR", "/code/data"))
+
+LLM_USECASES = [llm_usecase(wishes.USE_CASE, "Settings · asked in words", chain="fast",
+                            help="Understands which setting the owner wants to change and to what. He confirms.")]
 
 hub = Hub(HUB_API_URL)
 registry = Registry(DATA_DIR / "schema_cache.json")
@@ -184,6 +189,21 @@ def settings_search(query: str = "", module: str | None = None, limit: int = 15)
         {"key": i["key"], "label": i.get("label"), "module": i.get("module"), "group": i.get("group"),
          "value": i.get("value"), "default": i.get("default"), "help": (i.get("help") or "")[:200],
          "assistant": i.get("oracle", "propose")} for i in items]}
+
+
+@app.post("/api/settings/understand")
+def settings_understand(body: dict):
+    """The owner's words → which settings would change, old and new value. Nothing is saved: his yes is a normal change.
+    ``local`` = choices that live in the client he writes from (theme…): ``[{key, label, value, options|type}]``."""
+    text = str(body.get("text") or "").strip()
+    if len(text) < 3:
+        raise ThemisError(tr("Write what you would like different."), 422)
+    items = themis.list(client=str(body.get("client") or ""), include_status=False)["items"]
+    try:
+        return wishes.understand(hub, items, text, body.get("local") if isinstance(body.get("local"), list) else [])
+    except (HubError, requests.RequestException, ValueError) as exc:
+        logger.warning("[🔄] event=wish_understand_failed error=%s", str(exc)[:200])
+        raise ThemisError(tr("I can't think about it right now: try again shortly, or look for it here below."), 503)
 
 
 @app.get("/api/settings/key/{key}")
@@ -385,6 +405,7 @@ _REGISTRATION = {
 
 def _register() -> None:
     payload = {**_REGISTRATION, "capabilities": {**_REGISTRATION["capabilities"], **ui.capabilities(SERVICE_BASE_URL),
+                                                 **llm_capabilities(LLM_USECASES),
                                                  "transfer": {"endpoint": "/api/transfer", "format": TRANSFER_FORMAT,
                                                               "settings": True}}}
     resp = requests.post(f"{HUB_API_URL}/registry/register", json=payload, timeout=4)

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input
 import { BadgeComponent, ButtonComponent, IconComponent, PopoverComponent, SpinnerComponent } from '../../ui';
 import { fmt } from '../../ui/date-utils';
 import { CentralSettingsApi, HistoryRow, SettingItem } from './central-settings.api';
+import { firstWords } from './setting-shell.component';
 import { CentralSettingsStore, isModified } from './central-settings.store';
 import { SettingControlComponent } from './setting-control.component';
 import { tr, TrPipe } from '../../core/i18n';
@@ -43,18 +44,16 @@ const ACTORS: Record<string, string> = {
         } @else if (it.apply === 'restart') {
           <hx-badge  [title]="'Changing it requires restarting the module' | tr">{{ "on restart" | tr }}</hx-badge>
         }
-        @if (it.scope === 'user') { <hx-badge tone="info"  [title]="'Personal: profile → client → session' | tr">{{ "personal" | tr }}</hx-badge> }
+        <span class="act">
+          @if (store.saving() === it.key) { <hx-spinner [size]="14" /> }
+          <button type="button" data-dense [attr.aria-label]="'History and restore' | tr" [title]="'History and restore' | tr" (click)="openHistory($event)"><hx-icon name="clock" [size]="14" /></button>
+        </span>
       </div>
       @if (!enabled()) { <div class="dep"><hx-icon name="info" [size]="13" /> {{ store.dependencyLabel(it) }}</div> }
-      @else if (it.help) { <div class="help">{{ it.help }}</div> }
+      @else if (help()) { <div class="help" [attr.title]="brief() ? it.help : null">{{ help() }}</div> }
     </div>
     <div class="ctl">
       <hx-setting-control [item]="it" [disabled]="!enabled() || store.saving() === it.key" (commit)="store.set(it, $event)" />
-    </div>
-    <div class="act">
-      @if (store.saving() === it.key) { <hx-spinner [size]="14" /> }
-      <button hx-btn variant="ghost" size="sm" icon="clock" iconOnly  [attr.aria-label]="'History and restore' | tr"
-               [title]="'History and restore' | tr" (click)="openHistory($event)"></button>
     </div>
     <hx-popover [open]="historyOpen()" [anchor]="anchor()" [width]="330" (closed)="historyOpen.set(false)">
       <div class="pop">
@@ -79,18 +78,27 @@ const ACTORS: Record<string, string> = {
       </div>
     </hx-popover>`,
   styles: [`
-    :host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px) 34px; gap: 6px 16px; align-items: center;
-            padding: 12px 4px; border-bottom: 1px solid var(--border); }
+    :host { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 344px); gap: 6px 14px; align-items: center;
+            padding: 12px 0; border-bottom: 1px solid var(--border); }
     :host(:last-child) { border-bottom: 0; }
     .lbl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--text); font-weight: 500; }
     .help, .dep { font-size: 12.5px; color: var(--text-3); margin-top: 3px; line-height: 1.4; }
     .dep { display: flex; align-items: center; gap: 5px; }
     :host(.dim) .meta { opacity: .6; }
-    .act { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
-    @media (max-width: 700px) {
-      :host { grid-template-columns: minmax(0, 1fr) 34px; }
-      .ctl { grid-column: 1 / 2; grid-row: 2; }
-      .act { grid-column: 2; grid-row: 1; }
+    .act { display: inline-flex; align-items: center; gap: 4px; width: 0; margin-left: -6px; overflow: visible; } .act button { flex: none; margin-left: 6px; display: grid; place-items: center; width: 22px; height: 20px; color: var(--text-3); border-radius: var(--radius-sm); }
+    .act button:hover { color: var(--accent); }
+    .ctl { min-width: 0; --ctl-align: flex-end; } :host(.long) .ctl { --ctl-align: stretch; }
+    /* The history is there when you look for it: on the row under the pointer, or once the setting was changed. */
+    .act button { opacity: 0; } :host(:hover) .act button, .act button:focus-visible, :host(.mod) .act button { opacity: 1; }
+    @media (hover: none) { .act button { opacity: .6; } }
+    /* The room is the card's, not the window's (the page's sheet in the page). */
+    @container (max-width: 640px) { :host { grid-template-columns: minmax(0, 1fr) minmax(0, 52%); } }
+    :host(.long) { grid-template-columns: minmax(0, 1fr); }
+    :host(.long) .ctl { grid-column: 1 / -1; grid-row: 2; }
+    @container (max-width: 340px) {
+      :host(:not(.tiny)) { grid-template-columns: minmax(0, 1fr); }
+      :host(:not(.tiny)) .ctl { grid-column: 1 / -1; grid-row: 2; --ctl-align: flex-start; }
+      :host(.tiny) { grid-template-columns: minmax(0, 1fr) auto; }
     }
     .pop { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
     .ph { font-weight: 600; font-size: 14px; }
@@ -104,7 +112,7 @@ const ACTORS: Record<string, string> = {
     .hm { font-size: 11.5px; color: var(--text-3); }
     .pa { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid var(--border); }
   `],
-  host: { '[class.dim]': '!enabled()', '[attr.data-setting]': 'item().key' },
+  host: { '[class.dim]': '!enabled()', '[class.mod]': 'modified()', '[class.long]': 'long()', '[class.tiny]': 'tiny()', '[attr.data-setting]': 'item().key' },
 })
 export class SettingRowComponent {
   readonly store = inject(CentralSettingsStore);
@@ -112,8 +120,17 @@ export class SettingRowComponent {
   private el = inject(ElementRef<HTMLElement>);
 
   item = input.required<SettingItem>();
+  /** Only the first words of the help (the cards of the first page). */
+  brief = input(false);
+  readonly help = computed(() => this.brief() ? firstWords(this.item().help ?? '') : this.item().help);
   readonly enabled = computed(() => this.store.enabled(this.item()));
   readonly modified = computed(() => isModified(this.item()));
+
+  /** Lists, texts and places need the whole width: the control goes under the label. */
+  readonly long = computed(() => ['text', 'list'].includes(this.item().type) || this.item().editor === 'places');
+
+  /** A switch or a bare number stays beside its label on a phone too. */
+  readonly tiny = computed(() => ['bool', 'int'].includes(this.item().type) && !this.item().unit_id);
 
   readonly historyOpen = signal(false);
   readonly anchor = signal<{ x: number; y: number; width: number; height: number } | null>(null);

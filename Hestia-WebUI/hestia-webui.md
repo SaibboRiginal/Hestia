@@ -77,6 +77,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 | GET | `/api/webui/central-settings/{modules,items,revision,proposals}` | Impostazioni → Sistema: proxy to Themis (`items?module=&q=`). Below a module's settings the WebUI mounts that module's plugin `settings_panel` elements (catalog type `settings_panel`; e.g. Archivio → «Backup»), hidden while searching |
 | GET | `/api/webui/central-settings/key/{key}/{options,history}` | choices for a setting · last changes |
 | PUT/DELETE | `/api/webui/central-settings/key/{key}` | change (`{value}`) / reset to default — actor `webui` |
+| POST | `/api/webui/central-settings/understand` | the owner's words `{text, local?}` → `{kind: change\|agenda\|none, changes[]}`; nothing saved |
 | POST | `/api/webui/central-settings/key/{key}/undo` · `presets/{module}/{id}/apply` | undo · apply a preset |
 | POST | `/api/webui/central-settings/proposals/{id}/{approve,reject}` | answer an assistant proposal (`by: webui`, first answer wins) |
 | POST | `/api/webui/feedback` | Submit feedback (`interactionId` = the turn's `trace_id` from Oracle's `final` frame, training dataset) |
@@ -334,16 +335,18 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 
 ### Impostazioni (2026-10-10, VS Code-like since 2026-10-11, `features/settings/`)
 
-- One page, VS Code style (2026-12-14): the shell menu stays, the page has a **chapters** column (resizable,
-  width kept per browser) and one list of every setting that scrolls from top to bottom. Parts: *Personali*
-  (Tu e l'assistente, Aspetto, Assistente, Notifiche e promemoria, Luoghi e unità, Sessione, Moduli e Home), *Dati* (Esporta e importa), *I tuoi spazi*
-  (non-core modules) and *Sistema* (core modules), sorted by name. The chapter in view is lit while scrolling
-  (scroll spy on `[data-ch]` anchors); a click scrolls to it. The header holds the search (Ctrl/⌘+F, Esc clears;
-  all words must appear in label, help, key, group or module) and the filters *Solo modificate* / *Avanzate* (the count only while searching) for
-  the whole page; while searching the chapters column shows only chapters with matches and their count, and the
-  words found are highlighted in the list (`search-highlight.ts`, CSS Custom Highlight API `settings-hit`). Phone
-  (≤760px): the column becomes a sticky «Vai a» menu. Module health is not shown here (Sistema › Salute).
-  Deep links `/settings?section=assistant`, `/settings?module=oracle`, `/settings?key=<key>`, `/settings?tab=transfer`.
+- **Chapters** (2026-12-22, dossier `2026-12-22-pages-redesign` §3.6, `chapters.ts`): the menu is the side bar, the page has none.
+  «Per te» = Tu, Avvisi, Voce e risposte, Aspetto, I tuoi spazi; «Sistema» = Come sta, Modelli e consumi, Collegamenti, Aggiornamenti e
+  copie, Sviluppo, each with its system pages listed under it while it is open (`NavService.settingsMenu`). A setting goes to the chapter
+  whose `keys` start its key, else to its module's; an unlisted space goes to *I tuoi spazi*, an unlisted core module or page to *Sviluppo*.
+  `/settings` = a card per chapter with its `main` rows (short help) and the way to the rest; `?chapter=<id>` = one chapter whole, cards in
+  two columns (`.hx-cards` in `styles.scss`; a row looks at the width of its card). The search (Ctrl/⌘+F) and *Solo modificate* list the
+  matches of every chapter, the words found highlighted (`search-highlight.ts`). *Avanzate* shows where it matters.
+- **Asked in words** (`wish.ts`): the box sends the words to Themis (`POST …/central-settings/understand`, with the choices of this browser:
+  theme, style, notices, reasoning, characters); old and new are shown and saved only on «Va bene». A matter of hours goes to
+  `/api/agenda/planned/understand`; something new opens *Avvisi e cose programmate* already on it (`?say=`).
+- Shortcuts: `?key=<key>` · `?module=oracle` · `?section=messages(&row=…)` · `?tab=transfer` · `?level=technical`: they open the chapter, bring
+  the row in view and mark it. Module health is not shown here (Come sta › Salute).
 - Personali use the same rows as Sistema (`<hx-setting-shell>`); tone and instructions are the profile values in
   Themis (WebUI settings API), any other `scope: user` setting a module declares appears under *Assistente*
   as a normal `<hx-setting>`. User-scope settings are not repeated in the module pages.
@@ -357,15 +360,10 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   the declared unit; a float between close limits is a slider with the words of its `ends` (default «Basso / Alto»);
   `editor: date` is a date picker. The HTTP interceptor does not translate `/central-settings/items` again: Themis
   already serves them in the owner's language (a second pass turned «Account» into «Conto»).
-- **System chapters by activity** (2026-12-14, step 3, `activities.ts`): the System part is split by what you change
-  (Cervello e modelli, Voce, Notifiche e messaggi, Calendario e account, Pensieri e proposte, Manutenzione e riparazioni,
-  Sviluppo, Dati e sicurezza), each with its core modules (module name as a small heading only when an activity has more
-  than one); `data-ch="a:<id>"` anchors the chapter, `data-mod` the module (`?module=hecate` lands there, its activity lit).
-  *Moduli e Home* is one row per module with a count of its pages/widgets/quick actions, opened on click.
+- *Moduli e Home* (chapter I tuoi spazi) is one row per module with a count of its pages/widgets/quick actions, opened on click.
 - **Technical settings** (2026-12-14, step 2): a setting declared `technical=True` (timeouts, caches, internal limits,
-  log level, the WebUI's own sidebar/plugin state) is not on the page; `/settings?level=technical` (link «Impostazioni
-  tecniche» in the settings panel and at the page bottom with the count) shows only those, same chapters and search,
-  without Personali/Dati and the *Avanzate* filter. `/settings?key=<key>` of a technical key opens that mode.
+  log level, the WebUI's own sidebar/plugin state) is not on the page; `/settings?level=technical` (under *Sviluppo* in the side bar)
+  shows only those, by module, with the same search. `/settings?key=<key>` of a technical key opens that mode.
 - **Reminders** of every space (`<module>.reminder.enabled|max_per_week`, `<module>.notifications.voice`, declared by
   `hestia_common.reminders`) are one table in *Notifiche e promemoria* (a row per space: on/off, most a week, by voice),
   not repeated in the module chapters (`isReminderKey`, `reminderRows`).

@@ -33,8 +33,9 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
 }
 
 /**
- * Settings → Personal: this client and your way of using the assistant, in the same rows as the
- * system settings. `section` shows one section; `query` shows every match (search).
+ * The personal settings: this client and your way of using the assistant, in the same rows as the central ones.
+ * `sections` = which sections (a chapter's); `query` keeps the matches; `only` = just these rows, `bare` = without the
+ * card around them (the cards of the first page of Settings). The cards flow in the columns of the page.
  */
 @Component({
   selector: 'app-personal-settings',
@@ -42,11 +43,11 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @for (s of shown(); track s.section.id) {
-      <div class="group" [attr.data-ch]="'p:' + s.section.id">
-        <div class="gh"><h4><hx-icon [name]="s.section.icon" [size]="15" /> {{ s.section.label }}</h4></div>
+      <div class="group" [class.bare]="bare()" [class.wide]="s.section.id === 'look'">
+        @if (!bare()) { <div class="gh"><h4><hx-icon [name]="s.section.icon" [size]="16" /> {{ s.section.label }}</h4></div> }
         @for (it of s.central; track it.key) { <hx-setting [item]="it" /> }
         @for (r of s.rows; track r.id) {
-          <hx-setting-shell [label]="r.label" [help]="r.help" [wide]="!!r.wide" [attr.data-row]="r.id">
+          <hx-setting-shell [label]="r.label" [help]="r.help" [brief]="bare()" [wide]="!!r.wide" [attr.data-row]="r.id">
             @switch (r.id) {
               @case ('theme') {
                 <div class="themes">
@@ -163,7 +164,7 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
             }
           </hx-setting-shell>
         }
-        @if (s.section.id === 'assistant') { @for (it of store.personalExtra(); track it.key) { <hx-setting [item]="it" /> } }
+        @for (it of s.extra; track it.key) { <hx-setting [item]="it" /> }
       </div>
     }
     <ng-template #character let-role>
@@ -178,10 +179,8 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
       </div>
     </ng-template>`,
   styles: [`
-    :host { display: flex; flex-direction: column; gap: 14px; }
-    .group { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 6px 14px 4px; background: var(--surface); }
-    .gh { padding: 8px 0 6px; }
-    .gh h4 { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
+    :host { display: contents; }
+    .bare { display: contents; }
     .hx-select { width: 100%; }
     textarea { width: 100%; }
     .saved { font-size: 12px; color: var(--text-3); min-height: 16px; }
@@ -224,10 +223,10 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
 })
 export class PersonalSettingsComponent implements OnInit {
   readonly store = inject(CentralSettingsStore);
-  section = input<string | null>(null);
-  /** Every section one after the other (the chapters of the settings page). */
-  all = input(false);
+  sections = input<string[]>([]);
   query = input('');
+  only = input<string[] | null>(null);
+  bare = input(false);
 
   theme = inject(ThemeService);
   settings = inject(SettingsService);
@@ -259,14 +258,14 @@ export class PersonalSettingsComponent implements OnInit {
   readonly customised = computed(() => Object.keys(this.theme.look().knobs).length > 0);
 
   readonly shown = computed(() => {
-    const q = this.query().trim();
-    return PERSONAL_SECTIONS
-      .filter(s => q || (this.all() ? s.id !== 'plugin' : s.id === this.section()))
+    const q = this.query().trim(), only = this.only();
+    return PERSONAL_SECTIONS.filter(s => this.sections().includes(s.id))
       .map(s => ({ section: s,
-        central: this.store.personalCentral().filter(i => personalSectionOf(i.key) === s.id),
-        rows: PERSONAL_ROWS.filter(r => r.section === s.id && (r.id !== 'reminders' || this.reminderRows().length)
+        central: only ? [] : this.store.personalCentral().filter(i => personalSectionOf(i.key) === s.id),
+        extra: only || s.id !== 'assistant' ? [] : this.store.personalExtra(),
+        rows: PERSONAL_ROWS.filter(r => r.section === s.id && (!only || only.includes(r.id)) && (r.id !== 'reminders' || this.reminderRows().length)
           && (!q || matches(q, r.label, r.help, r.keywords, s.label, 'personal'))) }))
-      .filter(s => s.rows.length || s.central.length || (s.section.id === 'assistant' && this.store.personalExtra().length));
+      .filter(s => s.rows.length || s.central.length || s.extra.length);
   });
 
   readonly tones: SegmentOption[] = [

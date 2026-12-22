@@ -85,6 +85,19 @@ the home display.
 - New setting `scout.notifications.enabled`, so that «When a house… comes out» can be switched like the others.
 - Telegram: `planned_list`, `planned_change`.
 
+### 3.6 Settings
+- The side bar of Settings holds the chapters, there is no second menu: «For you» (You, Notices, Voice and answers, Look, Your spaces) and
+  «System» (How it is going, Models and usage, Connections, Updates and copies, Development). The nineteen system pages sit under the
+  five system chapters, listed only under the open one. `features/settings/chapters.ts` says what goes where; a new module falls by
+  itself in «Your spaces» or in «Development».
+- First page: one card per chapter with the three or four rows people change, one line of help, and the way to the rest. A chapter shows
+  everything as cards in two columns. Search and «Only changed» list the matches of every chapter. Old addresses keep working.
+- The box: the owner says what he would like different. Themis `POST /api/settings/understand` picks at most three settings and the new
+  values (checked like a hand-made change); the page shows old and new and saves on «All right». Choices that live in the browser
+  (theme, style…) travel with the words. A matter of hours goes to the notices of the agenda (§3.5), same card.
+- The model proposes, the owner says yes: rule unchanged. Without the model the page says so and everything stays reachable by hand.
+- Telegram: already there, `settings_propose` and `planned_change` do the same from the chat.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.
