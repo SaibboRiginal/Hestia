@@ -1025,6 +1025,9 @@
  "selfcare_today": {
   "summary": "Cosa fare oggi: routine con stato, passi da fare stasera, passi esclusi oggi."
  },
+ "selfcare_works": {
+  "summary": "Cosa funziona sull'utente: note del diario prima di aprire un prodotto e dopo due settimane d'uso, prodotti che ricomprerebbe o mai più."
+ },
  "selfcare_undo_routine": {
   "summary": "Annulla l'ultima modifica dei passi di una routine."
  },

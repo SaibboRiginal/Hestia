@@ -1,258 +1,178 @@
 /**
- * <hygieia-today> — "Self care": today's plan. One tap marks a routine done; opening it shows the steps of today
- * (with why a step is not for today), lets you tick only some, and runs the wait timers between steps.
+ * <hygieia-today> — «Self care» (docs/work/2026-12-22-pages-redesign §3.12): this morning and tonight, one tick per step and why a step
+ * is not for today; what is running out; how the skin is. Also a day of the past (`?data=`).
  */
-import { HestiaElement, html, css, nothing, plural, tr } from '@hestia/webui-sdk';
-import { API, STATE, STEP_STATE, addDays, call, dayLabel, hygieiaStyles, icon, alertIcon, meta, productName, search, secs, slotIcon, today } from './util';
+import { HestiaElement, css, html, nothing, talkStyles, locale, tr } from '@hestia/webui-sdk';
+import { careSide, careStyles, howLong } from './care';
+import { API, addDays, call, dayLabel, hygieiaStyles, icon, productName, search, secs, STEP_STATE, today } from './util';
 
 /** Wait timers survive page changes (one per step). */
 const timers: Record<string, number> = {};
+const LOOK: Record<string, [string, number]> = { morning: ['sun', 5], evening: ['moon', 2], anytime: ['sparkle', 8] };
+const FEEL: Array<[string, string]> = [['good', tr('skin::Good')], ['dry', tr('skin::Dry')], ['irritated', tr('skin::Irritated')]];
 
 export class HygieiaToday extends HestiaElement {
-  static properties = { ...HestiaElement.properties, plan: { state: true }, alerts: { state: true }, open: { state: true },
-    picked: { state: true }, busy: { state: true }, date: { state: true }, showAll: { state: true }, adhoc: { state: true },
-    products: { state: true }, q: { state: true }, m: { state: true }, tick: { state: true } };
-  declare plan: any;
-  declare alerts: any[];
-  declare open: string;
-  declare picked: Record<string, Set<string>>;
-  declare busy: string;
-  declare date: string;
-  declare showAll: boolean;
-  declare adhoc: boolean;
-  declare products: any[] | null;
-  declare q: string;
-  declare m: any;
-  declare tick: number;
-  private timer: any = null;
-
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`
-    .slot { display: flex; flex-direction: column; gap: 10px; }
-    .r { display: flex; flex-direction: column; gap: 10px; }
-    .r.done { opacity: .85; }
-    .rh { display: flex; align-items: center; gap: 12px; }
-    .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: var(--surface-2); flex: none; }
-    .r.done .ico { background: var(--success-soft); }
-    .name { font-weight: 600; font-size: 15px; }
-    .steps { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; }
-    .st { display: flex; align-items: center; gap: 10px; padding: 7px 2px; border-radius: var(--radius-sm); }
-    .st.off { opacity: .55; }
-    .st input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
-    .num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; background: var(--surface-3); color: var(--text-2); flex: none; }
-    .why { font-size: 12px; color: var(--text-3); }
-    .why.blocked { color: var(--danger); }
-    .timer { font-variant-numeric: tabular-nums; }
-    .alerts { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
-    .alert { flex: none; max-width: 280px; display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 8px 12px;
-      border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--border); cursor: pointer; }
-    .alert.warning { border-color: var(--warning); }
-    .counts { display: flex; gap: 6px; flex-wrap: wrap; }
-    .datebar { display: flex; align-items: center; gap: 4px; }
-    .warnline { font-size: 12px; color: var(--warning); }
-  `];
-
-  constructor() {
-    super();
-    this.plan = undefined; this.alerts = []; this.open = ''; this.picked = {}; this.busy = ''; this.date = today();
-    this.showAll = false; this.adhoc = false; this.products = null; this.q = ''; this.m = null; this.tick = 0;
-  }
-
+  static properties = { ...HestiaElement.properties, plan: { state: true }, alerts: { state: true }, open: { state: true }, busy: { state: true }, date: { state: true },
+    adhoc: { state: true }, products: { state: true }, q: { state: true }, beat: { state: true } };
+  declare plan: any; declare alerts: any[]; declare open: string; declare busy: string; declare date: string;
+  declare adhoc: boolean; declare products: any[] | null; declare q: string; declare beat: number;
+  private clock: any = null;
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
+    .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; align-items: start; } .colm { display: grid; gap: 16px; min-width: 0; }
+    .rh { display: flex; gap: 13px; align-items: center; margin-bottom: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rh b { display: block; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; } .rh small { color: var(--text-2); } .rh.shut { margin: 0; } .rh span:last-child { min-width: 0; }
+    .st { display: flex; align-items: center; gap: 4px; } .tick { display: flex; align-items: center; gap: 12px; padding: 8px 0; flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+    .tick small { display: block; color: var(--text-2); font-size: 13.5px; } .tick > span:last-child { min-width: 0; overflow-wrap: anywhere; } .no { opacity: .6; }
+    .o { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-strong); flex: none; color: transparent; } [aria-checked=true] .o { background: var(--success); border-color: var(--success); color: #fff; }
+    .end + .end { margin-top: 16px; } .end b { display: block; }
+    @media (max-width: 860px) { .now { order: -1; } }`];
+  constructor() { super(); this.plan = undefined; this.alerts = []; this.open = ''; this.busy = ''; this.date = today(); this.adhoc = false; this.products = null; this.q = ''; this.beat = 0; }
   connectedCallback() {
     super.connectedCallback();
+    careSide(this.host, 'today');
     if (this.ctx?.query?.data) this.date = this.ctx.query.data;
-    this.load();
-    this.onHost('refresh', () => this.load());
-    this.onHost('visible', () => this.load());
-    this.timer = setInterval(() => { if (Object.keys(timers).length) this.tick = Date.now(); }, 1000);
+    void this.load(); this.onHost('refresh', () => this.load()); this.onHost('visible', () => this.load());
+    this.clock = setInterval(() => { if (Object.keys(timers).length) this.beat = Date.now(); }, 1000);
   }
-  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.timer); }
-
+  disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.clock); }
+  private get now() { return this.date === today(); }
   private async load() {
-    const [p, a, m] = await Promise.all([
-      this.host.api('GET', `${API}/today`, { query: { date: this.date, paused: this.showAll } }),
-      this.host.api('GET', `${API}/alerts`), meta(this.host)]);
-    this.plan = p.ok ? p.data : null;
-    this.alerts = a.ok ? a.data.items || [] : [];
-    this.m = m;
+    const day = this.date;
+    const [p, a] = await Promise.all([this.host.api('GET', `${API}/today`, { query: { date: day } }), this.host.api('GET', `${API}/alerts`)]);
+    if (day !== this.date) return;
+    if (!p.ok) { this.plan ??= null; return; }
+    this.plan = p.data; this.alerts = a.ok ? a.data.items || [] : [];
+    careSide(this.host, 'today', p.data.menu);
   }
+  private go(n: number) { const d = addDays(this.date, n); if (d > today()) return; this.date = d; this.plan = undefined; this.open = ''; void this.load(); }
 
-  private go(delta: number) {
-    const d = addDays(this.date, delta);
-    if (d > today()) return;
-    this.date = d; this.open = ''; this.plan = undefined; this.load();
-  }
-
-  private chosen(r: any): Set<string> {
-    if (!this.picked[r.routine_id]) {
-      const s = new Set<string>();
-      for (const st of r.steps) if (st.done || (st.done === null && st.include && !st.optional)) s.add(st.step_id);
-      this.picked = { ...this.picked, [r.routine_id]: s };
-    }
-    return this.picked[r.routine_id];
-  }
-  private toggleStep(r: any, id: string) {
-    const s = new Set(this.chosen(r));
-    s.has(id) ? s.delete(id) : s.add(id);
-    this.picked = { ...this.picked, [r.routine_id]: s };
-  }
-
-  private async done(r: any, withSteps: boolean) {
+  // ── what one can do ─────────────────────────────────────────────────
+  private put(plan: any) { this.plan = { ...this.plan, routines: this.plan.routines.map((r: any) => r.routine_id === plan.routine_id ? plan : r) }; }
+  private async tick(r: any, step: string, done: boolean) {
     this.busy = r.routine_id;
-    const body: any = { date: this.date };
-    if (withSteps) body.steps = r.steps.map((s: any) => ({ step_id: s.step_id, done: this.chosen(r).has(s.step_id) }));
-    const res = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/done`, { body, quiet: true });
+    const a = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/tick`, { body: { step_id: step, done, date: this.date } });
     this.busy = '';
-    if (res.ok) {
-      this.host.toast(`${r.name}: ${res.data.status === 'partial' ? tr('partly done') : tr('f::done')}${res.data.hint ? ' · ' + res.data.hint : ''}`, 'success',
-        { label: tr('Cancel'), run: () => this.undo(r) });
-      this.open = '';
-      const { [r.routine_id]: _, ...rest } = this.picked; this.picked = rest;
-    } else if (res.status === 409) {
-      this.host.toast(tr('Already marked for this day'), 'info');
-    } else {
-      this.host.toast(res.error || tr('f::Not saved'), 'warning');
-    }
-    this.load();
+    if (!a.ok) return;
+    this.put(a.data);
+    if (step === '*' && done) this.host.toast(tr('Done: {0}', r.name), 'success', { label: tr('Undo'), run: () => this.restore(r) });
+    void this.load();                                                      // a step done here can close one of another routine
   }
-  private async undo(r: any) {
+  /** «Undo» after «All done»: the ticks of before. */
+  private async restore(r: any) {
     await call(this.host, 'DELETE', `${API}/routines/${r.routine_id}/done`, { query: { date: this.date } });
-    this.load();
+    for (const s of r.steps.filter((x: any) => x.done)) await call(this.host, 'POST', `${API}/routines/${r.routine_id}/tick`, { body: { step_id: s.step_id, done: true, date: this.date } });
+    await this.load();
+  }
+  /** A routine without steps is one press, done or not. */
+  private async whole(r: any) {
+    const a = r.log_id ? await call(this.host, 'DELETE', `${API}/routines/${r.routine_id}/done`, { query: { date: this.date } }) : await call(this.host, 'POST', `${API}/routines/${r.routine_id}/done`, { body: { date: this.date } });
+    if (a.ok) await this.load();
   }
   private async skip(r: any) {
-    const res = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/skip`, { body: { date: this.date } });
-    if (res.ok) this.host.toast(tr('{0} skipped', r.name), 'neutral', { label: tr('Cancel'), run: () => this.undoSkip(res.data.id) });
-    this.open = '';
-    this.load();
+    const a = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/skip`, { body: { date: this.date } });
+    if (a.ok) { this.host.toast(tr('{0} skipped', r.name), 'neutral', { label: tr('Undo'), run: () => this.unskip(a.data.id) }); this.open = ''; await this.load(); }
   }
-  private async undoSkip(id: string) { await call(this.host, 'DELETE', `${API}/logs/${id}`); this.load(); }
-
-  private startTimer(stepKey: string, seconds: number) {
-    timers[stepKey] = Date.now() + seconds * 1000;
-    this.tick = Date.now();
+  private async unskip(id: string) { await call(this.host, 'DELETE', `${API}/logs/${id}`); await this.load(); }
+  private async feel(f: string) {
+    const a = await call(this.host, 'PUT', `${API}/skin`, { body: { date: this.date, feel: this.plan.skin === f ? null : f } });
+    if (a.ok) this.plan = { ...this.plan, skin: a.data.feel };
+  }
+  private async again(a: any) {
+    const r = await call(this.host, 'POST', `${API}/products/${a.product_id}/repurchase`, { body: {} });
+    if (!r.ok) return;
+    this.host.toast(tr('{0}: the new one is in stock', a.name), 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `${API}/products/${r.data.id}`); await this.load(); } });
+    await this.load();
+  }
+  private wait(key: string, seconds: number) {
+    timers[key] = Date.now() + seconds * 1000; this.beat = Date.now();
     setTimeout(() => {
-      if (!timers[stepKey]) return;
-      delete timers[stepKey];
+      if (!timers[key]) return;
+      delete timers[key]; this.beat = Date.now();
       this.host.notify(tr('Self care'), tr('You can move to the next step'), { tag: 'hygieia-timer' });
       this.host.toast(tr('Wait over: next step'), 'info');
-      this.tick = Date.now();
     }, seconds * 1000);
   }
-
   private async openAdhoc() {
     this.adhoc = true;
-    if (!this.products) {
-      const r = await this.host.api('GET', `${API}/products`, { query: { status: 'current' } });
-      this.products = r.ok ? r.data.items : [];
-    }
+    if (!this.products) { const r = await this.host.api('GET', `${API}/products`, { query: { status: 'current' } }); this.products = r.ok ? r.data.items : []; }
   }
-  private async useProduct(p: any) {
+  private async use(p: any) {
     const r = await call(this.host, 'POST', `${API}/products/${p.id}/use`, { body: { date: this.date } });
-    if (r.ok) this.host.toast(tr('{0} used', p.name), 'success', {
-      label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `${API}/products/${p.id}/use`, { query: { date: this.date } }); this.load(); } });
-    this.adhoc = false; this.q = '';
-    this.load();
+    if (r.ok) this.host.toast(tr('{0} used', p.name), 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `${API}/products/${p.id}/use`, { query: { date: this.date } }); await this.load(); } });
+    this.adhoc = false; this.q = ''; await this.load();
   }
 
-  private stepRow(r: any, s: any, i: number, editable: boolean) {
-    const key = `${r.routine_id}:${s.step_id}`;
-    const left = timers[key] ? (timers[key] - Date.now()) / 1000 : 0;
-    const why = s.reason || STEP_STATE[s.state] || '';
-    const checked = this.chosen(r).has(s.step_id);
-    return html`<div class="st ${s.include || checked ? '' : 'off'}">
-      ${editable ? html`<input type="checkbox" .checked=${checked} @change=${() => this.toggleStep(r, s.step_id)} aria-label=${s.label}>`
-        : html`<span class="num">${s.done ? icon('check', 12, 'success') : i + 1}</span>`}
-      <div class="grow">
-        <div class="truncate">${s.product ? html`<span class="click" @click=${() => this.host.navigate('products/' + s.product.id)}>${s.label}</span>` : s.label}
-          ${s.amount ? html`<span class="small muted"> · ${s.amount}</span>` : nothing}${s.optional ? html`<span class="small muted">${tr(' · optional')}</span>` : nothing}</div>
-        ${why || s.hint ? html`<div class="why ${s.state === 'blocked' ? 'blocked' : ''}">${why}${why && s.hint ? ' · ' : ''}${s.hint}</div>` : nothing}
-        ${s.note ? html`<div class="why">${s.note}</div>` : nothing}
-      </div>
-      ${s.wait_seconds && (s.include || checked) && editable ? (left > 0
-        ? html`<span class="pill timer" @click=${() => { delete timers[key]; this.tick = Date.now(); }}>${icon('timer', 13)} ${secs(left)}</span>`
-        : html`<hxk-button size="sm" variant="ghost" icon="clock" @click=${() => this.startTimer(key, s.wait_seconds)}>${secs(s.wait_seconds)}</hxk-button>`) : nothing}
-    </div>`;
+  // ── words ───────────────────────────────────────────────────────────
+  /** For today or already begun; the others wait below, closed. */
+  private active(r: any) { return !!r.log_id || ['due', 'suggested'].includes(r.state); }
+  private left(r: any) { return r.steps.filter((s: any) => s.include && !s.done); }
+  private get half() { return this.now && new Date().getHours() < 14 ? 'morning' : 'evening'; }
+  private words(): [string, string] {
+    const rs = this.plan.routines, todo = rs.filter((r: any) => this.active(r) && !r.complete && !r.skipped_id);
+    if (!rs.length) return [tr('What do you use, and when?'), tr('Tell me your routine in one sentence, or build it here. No fixed times, just how often.')];
+    if (!this.now) { const n = rs.filter((r: any) => r.log_id).length; return [n ? tr('What you did that day.') : tr('Nothing written on this day.'), '']; }
+    const morning = rs.filter((r: any) => r.slot === 'morning' && this.active(r)), said = morning.length && morning.every((r: any) => r.complete) ? tr('The morning is already done.') : '';
+    const r = todo.find((x: any) => x.slot === this.half) ?? (this.half === 'morning' ? todo.find((x: any) => x.slot === 'anytime') : todo.find((x: any) => x.slot !== 'morning'));
+    if (!r) return todo.length ? [tr('Tonight there is nothing left.'), tr('This morning {0} was left.', todo[0].name)] : [rs.some((x: any) => x.complete) ? tr('All done for today.') : tr('Nothing planned for today.'), ''];
+    const star = this.left(r).find((s: any) => s.cadence), n = this.left(r).length;
+    const head = star ? (r.slot === 'evening' ? tr('Tonight there is {0}.', star.label) : r.slot === 'morning' ? tr('This morning there is {0}.', star.label) : tr('Today there is {0}.', star.label))
+      : !n ? tr('Today there is {0}.', r.name) : n === 1 ? tr('One step left.') : r.slot === 'evening' ? tr('{0} steps for tonight.', n) : tr('{0} steps for this morning.', n);
+    return [head, r.slot === 'evening' ? said : ''];
   }
 
+  // ── drawing ─────────────────────────────────────────────────────────
+  private step(r: any, s: any) {
+    const key = `${r.routine_id}:${s.step_id}`, left = timers[key] ? (timers[key] - Date.now()) / 1000 : 0, off = !s.include && !s.done;
+    const why = [s.reason || (s.include ? '' : STEP_STATE[s.state] || ''), s.include && s.cadence ? s.hint : '', s.amount, s.optional ? tr('optional') : '', s.note, ...(s.include ? s.warnings || [] : [])].filter(Boolean).join(' · ');
+    return html`<div class="st"><button class="tick ${off ? 'no' : ''}" role="checkbox" aria-checked=${!!s.done} ?disabled=${this.busy === r.routine_id} @click=${() => this.tick(r, s.step_id, !s.done)}>
+        <span class="o"><hxk-icon name="check" size="14"></hxk-icon></span><span>${s.label}${why ? html`<small>${why}</small>` : nothing}</span></button>
+      ${s.wait_seconds && this.now && !off ? (left > 0 ? html`<hxk-button size="sm" variant="ghost" icon="timer" @click=${() => { delete timers[key]; this.beat = Date.now(); }}>${secs(left)}</hxk-button>`
+        : html`<hxk-button size="sm" variant="ghost" icon="timer" title=${tr('Start the wait before the next step')} @click=${() => this.wait(key, s.wait_seconds)}>${secs(s.wait_seconds)}</hxk-button>`) : nothing}</div>`;
+  }
   private card(r: any) {
-    const st = STATE[r.state] || STATE.rest;
-    const isOpen = this.open === r.routine_id;
-    const done = r.state === 'done';
-    const included = r.steps.filter((s: any) => s.include).length;
-    return html`<div class="card r ${done ? 'done' : ''}">
-      <div class="rh">
-        <div class="ico">${done ? icon('check', 20, 'success') : (r.areas || []).length ? icon('droplet', 20, 'info') : slotIcon(r.slot, 20)}</div>
-        <div class="grow click" @click=${() => { this.open = isOpen ? '' : r.routine_id; }}>
-          <div class="row"><span class="name truncate">${r.name}</span>${r.favorite ? icon('star', 14, 'warning') : nothing}</div>
-          <div class="small muted">${r.state === 'blocked' || r.state === 'paused' ? r.reason : r.hint}${included ? ` · ${plural(included, 'step', 'steps')}` : ''}${r.minutes && !done ? ` · ~${r.minutes} min` : ''}</div>
-        </div>
-        ${done ? html`<hxk-button size="sm" variant="ghost" icon="undo" @click=${() => this.undo(r)}>${tr("Cancel")}</hxk-button>`
-          : html`<hxk-badge tone=${st.tone}>${st.text}</hxk-badge>
-            <hxk-button variant=${r.state === 'due' || r.state === 'suggested' ? 'primary' : 'default'} icon="check" ?loading=${this.busy === r.routine_id}
-              @click=${() => this.done(r, false)}>${tr("f::Done")}</hxk-button>`}
-      </div>
-      ${r.warnings?.length && !done ? html`<div class="warnline">${icon('alert', 13, 'warning')} ${r.warnings[0]}</div>` : nothing}
-      ${isOpen ? html`<div class="steps">
-        ${r.steps.length ? r.steps.map((s: any, i: number) => this.stepRow(r, s, i, !done)) : html`<div class="empty">${tr("No steps: add them in the routine.")}</div>`}
-        <div class="row wrap" style="margin-top:6px">
-          ${!done ? html`<hxk-button variant="primary" icon="check" @click=${() => this.done(r, true)}>${tr("Mark the chosen steps")}</hxk-button>
-            <hxk-button variant="ghost" @click=${() => this.skip(r)}>${tr("Skip")}</hxk-button>` : nothing}
-          <span class="grow"></span>
-          <hxk-button variant="ghost" icon="edit" @click=${() => this.host.navigate('routine/' + r.routine_id)}>${tr("Edit")}</hxk-button>
-        </div>
-      </div>` : nothing}
-    </div>`;
+    const [name, colour] = LOOK[r.slot] ?? LOOK.anytime, shown = (this.active(r) && !r.skipped_id) || this.open === r.routine_id;
+    const at = r.complete && r.done_at ? new Date(r.done_at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : '';
+    const sub = r.complete ? (this.now && at ? tr('done at {0}', at) : tr('all done')) : r.skipped_id ? tr('skipped today') : this.active(r) ? (r.minutes ? r.minutes === 1 ? tr('one minute') : tr('about {0} minutes', r.minutes) : r.hint) : r.reason || r.hint || tr('when you want');
+    return html`<div class="card"><button class="rh ${shown ? '' : 'shut'}" aria-expanded=${shown} @click=${() => shown && this.open !== r.routine_id ? this.host.navigate('routine/' + r.routine_id) : (this.open = shown ? '' : r.routine_id)}>
+        <span class="k" style="--c:var(--cal-${colour})"><hxk-icon name=${name} size="20"></hxk-icon></span><span><b>${r.name}</b><small>${sub}</small></span></button>
+      ${shown ? html`${r.steps.map((s: any) => this.step(r, s))}
+        ${r.complete && r.steps.length ? nothing : html`<div class="acts">${r.steps.length ? html`<hxk-button variant="primary" ?loading=${this.busy === r.routine_id} @click=${() => this.tick(r, '*', true)}>${tr('All done')}</hxk-button>`
+          : html`<hxk-button variant=${r.log_id ? 'default' : 'primary'} @click=${() => this.whole(r)}>${r.log_id ? tr('Undo') : tr('f::Done')}</hxk-button><hxk-button @click=${() => this.host.navigate('routine/' + r.routine_id)}>${tr('Add the steps')}</hxk-button>`}
+          ${r.log_id ? nothing : r.skipped_id ? html`<hxk-button @click=${() => this.unskip(r.skipped_id)}>${tr("I'm not skipping it")}</hxk-button>` : html`<hxk-button @click=${() => this.skip(r)}>${r.slot === 'evening' && this.now ? tr("Not tonight") : tr('Not today')}</hxk-button>`}</div>`}` : nothing}</div>`;
   }
-
-  private adhocSheet() {
+  private ending() {
+    const out = this.alerts.filter(a => a.type === 'restock').slice(0, 2), old = this.alerts.filter(a => a.type === 'expiry').slice(0, 2);
+    if (!this.now) return nothing;
+    return html`${out.length ? html`<div class="card"><h2 style="margin-bottom:10px">${tr('Running out')}</h2>${out.map(a => html`<div class="end"><b class="click" @click=${() => this.host.navigate('products/' + a.product_id)}>${a.name}</b><span class="muted">${a.days == null ? tr('almost finished') : a.days <= 0 ? tr('it should be finished by now') : tr('it lasts you another {0}', howLong(a.days))}</span>
+          <div class="acts"><hxk-button variant="primary" @click=${() => this.again(a)}>${tr('I bought it again')}</hxk-button><hxk-button @click=${() => this.host.say?.(tr('{0} is running out: find me another one to try, suited to me.', a.name), { product_id: a.product_id })}>${tr('Try another one')}</hxk-button></div></div>`)}</div>` : nothing}
+      ${old.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('Expiring')}</h2>${old.map(a => html`<button class="li" style="width:100%;border-width:0 0 1px;background:none;color:inherit;font:inherit;text-align:left" @click=${() => this.host.navigate('products/' + a.product_id)}><span class="grow">${a.text}</span><hxk-icon name="chevron-right" size="16"></hxk-icon></button>`)}</div>` : nothing}`;
+  }
+  private sheet() {
     const items = search(this.products || [], this.q, p => `${p.brand} ${p.name} ${p.category}`);
-    return html`<div class="sheet" @click=${(e: Event) => { if (e.target === e.currentTarget) this.adhoc = false; }}>
-      <div class="card col">
-        <div class="between"><h2>${tr("I used a product")}</h2><hxk-button variant="ghost" icon="x" @click=${() => (this.adhoc = false)}></hxk-button></div>
-        <input class="in" placeholder=${tr("Search…")} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)} autofocus>
-        ${this.products === null ? html`<hxk-state kind="loading"></hxk-state>` : html`<div class="list">
-          ${items.slice(0, 40).map(p => html`<div class="li" @click=${() => this.useProduct(p)}>
-            <div class="grow"><div class="truncate">${p.favorite ? html`${icon('star', 13, 'warning')} ` : nothing}${productName(p)}</div><div class="small muted">${p.status_label} · ${p.uses} ${tr("uses")}</div></div>
-            <hxk-icon name="plus"></hxk-icon></div>`)}
-          ${!items.length ? html`<div class="empty">${tr("No product in use.")} <button class="link" @click=${() => this.host.navigate('products', { new: '1' })}>${tr("Add one")}</button></div>` : nothing}
-        </div>`}
-      </div></div>`;
+    return html`<hxk-dialog open heading=${tr('I used a product')} @close=${() => (this.adhoc = false)}><input class="in" style="width:100%" placeholder=${tr('Search…')} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)}>
+      ${this.products === null ? html`<hxk-state kind="loading"></hxk-state>` : html`<div class="list">${items.slice(0, 40).map(p => html`<div class="li" @click=${() => this.use(p)}><div class="grow"><b>${productName(p)}</b><div class="small muted">${tr('{0} uses', p.uses)}</div></div>${icon('plus', 16)}</div>`)}
+        ${items.length ? nothing : html`<div class="empty">${tr('No product in use.')} <button class="link" @click=${() => this.host.navigate('products', { new: '1' })}>${tr('Add one')}</button></div>`}</div>`}</hxk-dialog>`;
   }
-
   render() {
     const p = this.plan;
-    const head = html`<hxk-page-head heading=${tr("Self care")} sub=${dayLabel(this.date)} ask=${tr("Self care")}>
-        <hxk-button variant="ghost" icon="chevron-left" @click=${() => this.go(-1)}></hxk-button>
-        ${this.date < today() ? html`<hxk-button variant="ghost" icon="chevron-right" @click=${() => this.go(1)}></hxk-button>` : nothing}</hxk-page-head>`;
-    if (p === undefined) return html`<div class="page">${head}<hxk-state kind="loading"></hxk-state></div>`;
-    if (p === null) return html`<div class="page">${head}<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
-    const groups: Record<string, any[]> = { morning: [], anytime: [], evening: [] };
-    for (const r of p.routines) (groups[r.slot] || groups.anytime).push(r);
-    const c = p.counts || {};
+    if (p === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
+    if (p === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
+    const [heading, sub] = this.words(), of = (...slots: string[]) => p.routines.filter((r: any) => slots.includes(r.slot)).sort((a: any, b: any) => +this.active(b) - +this.active(a));
+    const day = of('morning', 'anytime'), night = of('evening');
     return html`<div class="page">
-      ${head}
-      ${this.alerts.length && this.date === today() ? html`<div class="alerts">${this.alerts.slice(0, 6).map(a => html`
-        <div class="alert ${a.level}" @click=${() => this.host.navigate('products/' + a.product_id)}>
-          ${alertIcon(a)}<span class="truncate">${a.text}</span></div>`)}</div>` : nothing}
-      ${p.routines.length ? html`<div class="counts">
-        ${c.done ? html`<span class="pill good">${icon('check', 13)} ${c.done} ${tr("f.pl::done")}</span>` : nothing}
-        ${c.due ? html`<span class="pill warn">${c.due} ${tr("to do")}</span>` : nothing}
-        ${c.suggested ? html`<span class="pill">${c.suggested} ${tr("recommended")}</span>` : nothing}
-        ${c.blocked ? html`<span class="pill">${c.blocked} ${tr("not today")}</span>` : nothing}
-        <span class="grow"></span>
-        <button class="link small" @click=${() => { this.showAll = !this.showAll; this.load(); }}>${this.showAll ? tr('Hide paused') : tr('Show paused too')}</button>
-      </div>` : nothing}
-      ${!p.routines.length ? html`<div class="card col" style="align-items:flex-start">
-          <h2>${tr("No routine")}</h2>
-          <div class="muted">${tr("Create the first one, for example «Evening face: cleanser → retinol → cream». You can say how many times a week to do it, no fixed times.")}</div>
-          <div class="row wrap"><hxk-button variant="primary" icon="plus" @click=${() => this.host.navigate('routine', { new: '1' })}>${tr("Create a routine")}</hxk-button>
-            <hxk-button icon="plus" @click=${() => this.host.navigate('products', { new: '1' })}>${tr("Add products")}</hxk-button></div></div>` : nothing}
-      ${(['morning', 'anytime', 'evening'] as const).map(slot => groups[slot].length ? html`<div class="slot">
-        <h3>${slotIcon(slot)} ${this.m?.slots?.[slot] || slot}</h3>${groups[slot].map(r => this.card(r))}</div>` : nothing)}
-      <div class="row wrap">
-        <hxk-button icon="plus" @click=${() => this.openAdhoc()}>${tr("I used a product")}</hxk-button>
-        ${(p.adhoc || []).map((a: any) => html`<span class="pill">${icon('check', 13, 'success')} ${a.product}</span>`)}
-      </div>
-      ${this.adhoc ? this.adhocSheet() : nothing}
+      <hxk-hero kicker=${this.now ? tr('Self care') : dayLabel(this.date)} heading=${heading} sub=${sub}>
+        <div class="row"><hxk-button variant="ghost" icon="chevron-left" title=${tr('Day before')} @click=${() => this.go(-1)}></hxk-button>
+          <hxk-button variant="ghost" icon="chevron-right" title=${tr('Day after')} ?disabled=${this.now} @click=${() => this.go(1)}></hxk-button></div>
+        ${p.routines.length ? html`<hxk-button @click=${() => this.openAdhoc()}>${tr('I used a product')}</hxk-button>` : nothing}</hxk-hero>
+      <div class="cols">
+        ${p.routines.length ? nothing : html`<div class="card"><h2>${tr('Your first routine')}</h2><p class="muted">${tr('For example «evening face: cleanser, retinol three times a week, cream». I work out which steps go on which day.')}</p>
+          <div class="acts"><hxk-button variant="primary" @click=${() => this.host.navigate('routine', { new: '1' })}>${tr('Create a routine')}</hxk-button><hxk-button @click=${() => this.host.navigate('products', { new: '1' })}>${tr('Add a product')}</hxk-button></div></div>`}
+        ${day.length ? html`<div class="colm ${this.half === 'morning' ? 'now' : ''}">${day.map((r: any) => this.card(r))}</div>` : nothing}
+        ${night.length ? html`<div class="colm ${this.half === 'evening' ? 'now' : ''}">${night.map((r: any) => this.card(r))}</div>` : nothing}
+        <div class="colm">${this.ending()}
+          <div class="card"><h2 style="margin-bottom:12px">${this.now ? tr('How is your skin?') : tr('How your skin was')}</h2><div class="chips">${FEEL.map(([k, l]) => html`<button class="chip" aria-pressed=${p.skin === k} @click=${() => this.feel(k)}>${l}</button>`)}</div></div>
+          ${(p.adhoc || []).length ? html`<div class="card"><h2 style="margin-bottom:8px">${tr('Used besides')}</h2>${p.adhoc.map((a: any) => html`<div>${icon('check', 14, 'success')} ${a.product}</div>`)}</div>` : nothing}</div></div>
+      <hxk-say placeholder=${tr('The retinol reddened my skin…')} .hints=${{ page: 'selfcare', day: this.date }}></hxk-say>
+      ${this.adhoc ? this.sheet() : nothing}
     </div>`;
   }
 }

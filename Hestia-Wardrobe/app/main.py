@@ -38,7 +38,7 @@ from hestia_common.signals_client import Signals, signals_rule
 
 from .core import domain
 from .core.hub import Hub, HubError
-from .core.photos import PhotoError
+from hestia_common.photos import PhotoError
 from .core.service import NotFound, Wardrobe
 from .core.store import Store, StoreUnavailable
 

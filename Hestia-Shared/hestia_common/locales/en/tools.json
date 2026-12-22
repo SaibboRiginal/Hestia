@@ -1028,6 +1028,9 @@
  "selfcare_today": {
   "summary": "What to do today: routines with state, steps to do tonight, steps excluded today."
  },
+ "selfcare_works": {
+  "summary": "What works on the user: diary scores before opening a product and after two weeks of use, products to buy again or never again."
+ },
  "selfcare_undo_routine": {
   "summary": "Undoes the last change of a routine's steps."
  },

@@ -1843,6 +1843,13 @@
   "none",
   "absent"
  ],
+ "selfcare.attachment_hint": [
+  "cream",
+  "new product",
+  "self care product",
+  "serum",
+  "shampoo"
+ ],
  "wardrobe.attachment_hint": [
   "wardrobe",
   "closet",

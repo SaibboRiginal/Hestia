@@ -7,6 +7,7 @@ import { HygieiaToday } from './today';
 import { HygieiaCadence, HygieiaRoutine, HygieiaRoutines } from './routines';
 import { HygieiaProduct, HygieiaProductForm, HygieiaProducts } from './products';
 import { HygieiaJournal } from './journal';
+import { HygieiaWorks } from './works';
 import { HygieiaShopping, HygieiaStats } from './stats';
 import { HygieiaAlertsWidget, HygieiaNextWidget, HygieiaTodayWidget, HygieiaWeekWidget } from './widgets';
 
@@ -20,6 +21,7 @@ definePlugin({
   'hygieia-product': HygieiaProduct,
   'hygieia-journal': HygieiaJournal,
   'hygieia-stats': HygieiaStats,
+  'hygieia-works': HygieiaWorks,
   'hygieia-shopping': HygieiaShopping,
   'hygieia-today-widget': HygieiaTodayWidget,
   'hygieia-next-widget': HygieiaNextWidget,

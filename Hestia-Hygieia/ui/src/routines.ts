@@ -4,7 +4,8 @@
  *                      pause), compatibility notes, adherence, versions with what changed and why.
  * <hygieia-cadence>  — goal picker shared by routines and steps.
  */
-import { HestiaElement, LitElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, LitElement, html, css, nothing, tr, talkStyles, plural } from '@hestia/webui-sdk';
+import { careSide, careStyles, refreshSide } from './care';
 import { API, STATE, WEEKDAYS, addDays, cadenceText, call, dayLabel, hygieiaStyles, icon, label, meta, productName, relDays, search, slotIcon, today } from './util';
 
 /** Goal of a routine or step: every day · fixed weekdays · at least N per week/month · when it happens. */
@@ -12,7 +13,7 @@ export class HygieiaCadence extends LitElement {
   static properties = { value: { attribute: false }, allowNone: { type: Boolean } };
   declare value: any;
   declare allowNone: boolean;
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`:host { display: flex; flex-direction: column; gap: 8px; }`];
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`:host { display: flex; flex-direction: column; gap: 8px; }`];
   constructor() { super(); this.value = { mode: 'target', times: 3, per: 'week' }; this.allowNone = false; }
   private set(v: any) {
     this.value = v;
@@ -43,13 +44,14 @@ export class HygieiaRoutines extends HestiaElement {
   declare archived: boolean;
   declare creating: any;
   declare m: any;
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--surface-2); font-size: 18px; flex: none; }
     .star { background: none; border: none; cursor: pointer; padding: 4px; display: inline-flex; }
   `];
   constructor() { super(); this.items = undefined; this.archived = false; this.creating = null; this.m = null; }
   connectedCallback() {
     super.connectedCallback();
+    careSide(this.host, 'routine');
     if (this.ctx?.query?.new) this.startCreate();
     this.load();
     this.onHost('refresh', () => this.load());
@@ -73,8 +75,7 @@ export class HygieiaRoutines extends HestiaElement {
   }
   private sheet() {
     const c = this.creating;
-    return html`<div class="sheet" @click=${(e: Event) => { if (e.target === e.currentTarget) this.creating = null; }}><div class="card col">
-      <div class="between"><h2>${tr("New routine")}</h2><hxk-button variant="ghost" icon="x" @click=${() => (this.creating = null)}></hxk-button></div>
+    return html`<hxk-dialog open heading=${tr("New routine")} @close=${() => (this.creating = null)}><div class="col">
       <input class="in" placeholder=${tr("Name, e.g. Evening face")} .value=${c.name} @input=${(e: any) => (this.creating = { ...c, name: e.target.value })}
         @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && this.create()} autofocus>
       <h3>${tr("When")}</h3>
@@ -85,12 +86,12 @@ export class HygieiaRoutines extends HestiaElement {
         @click=${() => this.creating = { ...c, areas: c.areas.includes(a.value) ? c.areas.filter((x: string) => x !== a.value) : [...c.areas, a.value] }}>${a.label}</button>`)}</div>
       <h3>${tr("Goal")}</h3>
       <hygieia-cadence .value=${c.cadence} @change=${(e: CustomEvent) => (this.creating = { ...c, cadence: e.detail })}></hygieia-cadence>
-      <div class="row"><span class="grow"></span><hxk-button variant="primary" icon="check" @click=${() => this.create()}>${tr("Create and add the steps")}</hxk-button></div>
-    </div></div>`;
+    </div><hxk-button slot="footer" variant="primary" @click=${() => this.create()}>${tr("Create and add the steps")}</hxk-button></hxk-dialog>`;
   }
   render() {
-    const head = html`<hxk-page-head heading=${tr("Routine")} ask=${tr("Routine")}>
-      <hxk-button variant="primary" icon="plus" @click=${() => this.startCreate()}>${tr("f::New")}</hxk-button></hxk-page-head>`;
+    const n = (this.items || []).filter(r => r.status === 'active').length, late = (this.items || []).filter(r => r.status === 'active' && r.state === 'due').length;
+    const head = html`<hxk-hero kicker=${tr("Self care")} heading=${!this.items ? tr('Routine') : !n ? tr('No routine yet.') : late ? plural(late, 'routine still to do today', 'routines still to do today') + '.' : n === 1 ? tr('One routine, on track.') : tr('{0} routines, all on track.', n)} sub=${tr('How often, not at what time: I work out the right days.')}>
+      <hxk-button variant="primary" @click=${() => this.startCreate()}>${tr("alt::New routine")}</hxk-button></hxk-hero>`;
     if (this.items === undefined) return html`<div class="page">${head}<hxk-state kind="loading"></hxk-state></div>`;
     if (this.items === null) return html`<div class="page">${head}<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const active = this.items.filter(r => r.status === 'active'), other = this.items.filter(r => r.status !== 'active');
@@ -106,6 +107,7 @@ export class HygieiaRoutines extends HestiaElement {
       ${active.length ? html`<div class="card list">${active.map(row)}</div>` : nothing}
       ${other.length ? html`<h3>${tr("Paused and archived")}</h3><div class="card list">${other.map(row)}</div>` : nothing}
       <div><button class="link small" @click=${() => { this.archived = !this.archived; this.load(); }}>${this.archived ? tr('Hide archived') : tr('Show archived')}</button></div>
+      <hxk-say placeholder=${tr('Add a mask on Sundays to the evening routine…')} .hints=${{ page: 'selfcare routines' }}></hxk-say>
       ${this.creating ? this.sheet() : nothing}
     </div>`;
   }
@@ -126,7 +128,7 @@ export class HygieiaRoutine extends HestiaElement {
   declare q: string;
   declare edit: string;
   declare saving: boolean;
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .sec { display: flex; flex-direction: column; gap: 10px; }
     .step { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .step:last-child { border-bottom: none; }
@@ -139,8 +141,6 @@ export class HygieiaRoutine extends HestiaElement {
       background: var(--surface); border: 1px solid var(--accent); border-radius: var(--radius-lg); padding: 10px 12px; box-shadow: var(--shadow-2); }
     .ver { display: flex; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--border); }
     .ver:last-child { border-bottom: none; }
-    .title { font-size: 22px; font-weight: 650; border: none; background: transparent; color: var(--text); font-family: inherit; padding: 2px 0; min-width: 0; flex: 1; }
-    .title:focus { outline: none; border-bottom: 2px solid var(--accent); }
     .hist { display: flex; gap: 3px; align-items: flex-end; height: 44px; }
     .bar { flex: 1; border-radius: 3px 3px 0 0; background: var(--surface-3); min-height: 3px; }
     .bar.met { background: var(--success); }
@@ -152,6 +152,7 @@ export class HygieiaRoutine extends HestiaElement {
   private get rid() { return this.ctx?.params?.id || ''; }
   connectedCallback() {
     super.connectedCallback();
+    careSide(this.host, 'routine');
     this.load();
     this.onHost('refresh', () => { if (!this.dirty) this.load(); });
     if (this.ctx?.query?.new) this.picking = true;
@@ -207,7 +208,7 @@ export class HygieiaRoutine extends HestiaElement {
   private async archive() {
     if (!await this.host.confirm(tr('Archive routine'), tr('It won\'t appear in Today any more; history and statistics stay.'), { label: tr('f::Archive'), danger: true })) return;
     const r = await call(this.host, 'DELETE', `${API}/routines/${this.rid}`);
-    if (r.ok) this.host.navigate('routine');
+    if (r.ok) { void refreshSide(this.host, 'routine'); this.host.navigate('routine'); }
   }
 
   private stepEditor(s: any, i: number) {
@@ -216,7 +217,7 @@ export class HygieiaRoutine extends HestiaElement {
     const paused = s.paused_until && s.paused_until > today();
     return html`<div class="step">
       <div class="sh">
-        <div class="ord"><button @click=${() => this.move(i, -1)} aria-label="Su">▲</button><button @click=${() => this.move(i, 1)} aria-label=${tr("Down")}>▼</button></div>
+        <div class="ord"><button @click=${() => this.move(i, -1)} aria-label=${tr("Up")}>▲</button><button @click=${() => this.move(i, 1)} aria-label=${tr("Down")}>▼</button></div>
         <span class="num">${i + 1}</span>
         <div class="grow click" @click=${() => (this.edit = open ? '' : (s.id || `new${i}`))}>
           <div class="truncate">${name}${s.optional ? html`<span class="small muted">${tr(' · optional')}</span>` : nothing}</div>
@@ -250,8 +251,7 @@ export class HygieiaRoutine extends HestiaElement {
 
   private picker() {
     const items = search(this.products.filter(p => ['in_use', 'stock', 'paused'].includes(p.status)), this.q, p => `${p.brand} ${p.name} ${p.category}`);
-    return html`<div class="sheet" @click=${(e: Event) => { if (e.target === e.currentTarget) this.picking = false; }}><div class="card col">
-      <div class="between"><h2>${tr("Add a step")}</h2><hxk-button variant="ghost" icon="x" @click=${() => (this.picking = false)}></hxk-button></div>
+    return html`<hxk-dialog open heading=${tr("Add a step")} @close=${() => (this.picking = false)}><div class="col">
       <input class="in" placeholder=${tr("Search a product or write the step (e.g. massage)")} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)}
         @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && (items.length === 1 ? this.addProduct(items[0]) : this.addLabel())} autofocus>
       <div class="list">${items.slice(0, 30).map(p => html`<div class="li" @click=${() => this.addProduct(p)}>
@@ -259,30 +259,20 @@ export class HygieiaRoutine extends HestiaElement {
         <hxk-icon name="plus"></hxk-icon></div>`)}</div>
       ${this.q.trim() ? html`<hxk-button icon="plus" @click=${() => this.addLabel()}>${tr("Step without product: «")}${this.q.trim()}»</hxk-button>` : nothing}
       <button class="link small" @click=${() => this.host.navigate('products', { new: '1' })}>${tr("The product isn't there? Add it ›")}</button>
-    </div></div>`;
+    </div></hxk-dialog>`;
   }
 
   render() {
-    const back = html`<button class="link" @click=${() => this.host.navigate('routine')}>‹ Routine</button>`;
+    const back = html`<hxk-button icon="chevron-left" @click=${() => this.host.navigate('routine')}>${tr('All routines')}</hxk-button>`;
     if (this.r === undefined) return html`<div class="page">${back}<hxk-state kind="loading"></hxk-state></div>`;
     if (this.r === 'missing') return html`<div class="page">${back}<hxk-state kind="empty" text=${tr("Routine not found")}></hxk-state></div>`;
     if (this.r === null) return html`<div class="page">${back}<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const r = this.r, st = r.stats || {}, plan = r.plan || {};
     const s = STATE[plan.state] || STATE.rest;
     return html`<div class="page">
-      ${back}
-      <div class="head">
-        <input class="title" .value=${r.name} @change=${(e: any) => e.target.value.trim() && this.patch({ name: e.target.value.trim() })} aria-label=${tr("Name")}>
-        <button class="link" title=${tr("f::Favourite")}
-          @click=${() => this.patch({ favorite: !r.favorite })}>${icon('star', 22, r.favorite ? 'warning' : 'muted')}</button>
-      </div>
-      <div class="row wrap">
-        <hxk-badge tone=${s.tone}>${s.text}</hxk-badge><span class="small muted">${plan.state === 'blocked' || plan.state === 'paused' ? plan.reason : plan.hint}</span>
-        <span class="grow"></span>
-        ${r.status === 'active' ? html`<hxk-button size="sm" icon="pause" @click=${() => this.patch({ status: 'paused' })}>${tr("alt::Pause")}</hxk-button>`
-          : html`<hxk-button size="sm" icon="play" @click=${() => this.patch({ status: 'active' })}>${tr("Turn back on")}</hxk-button>`}
-        <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.archive()}>${tr("f::Archive")}</hxk-button>
-      </div>
+      <hxk-hero kicker=${[this.m?.slots?.[r.slot], cadenceText(r.cadence)].filter(Boolean).join(' · ')} heading=${r.name} sub=${r.status !== 'active' ? (r.status === 'paused' ? tr('Paused') : tr('f::Archived')) : `${s.text}${(plan.state === 'blocked' ? plan.reason : plan.hint) ? ' · ' + (plan.state === 'blocked' ? plan.reason : plan.hint) : ''}`}>
+        ${back}${r.status === 'active' ? html`<hxk-button @click=${() => this.patch({ status: 'paused' })}>${tr("alt::Pause")}</hxk-button>` : html`<hxk-button @click=${() => this.patch({ status: 'active' })}>${tr("Turn back on")}</hxk-button>`}
+        <hxk-button variant="ghost" title=${tr("Favourite (in Home)")} @click=${() => this.patch({ favorite: !r.favorite })}>${icon('star', 18, r.favorite ? 'warning' : 'muted')}</hxk-button></hxk-hero>
 
       <div class="card sec">
         <h2>${tr("Steps")}</h2>
@@ -297,7 +287,8 @@ export class HygieiaRoutine extends HestiaElement {
       </div>` : nothing}
 
       <div class="card sec">
-        <h2>${tr("When")}</h2>
+        <h2>${tr("Name and days")}</h2>
+        <input class="in" .value=${r.name} @change=${(e: any) => e.target.value.trim() && this.patch({ name: e.target.value.trim() })} aria-label=${tr("Name")}>
         <div class="chips">${Object.entries(this.m?.slots || {}).map(([k, l]) => html`<button class="chip" aria-pressed=${r.slot === k}
           @click=${() => this.patch({ slot: k })}>${slotIcon(k)} ${l}</button>`)}</div>
         <h3>${tr("Goal")}</h3>
@@ -337,6 +328,8 @@ export class HygieiaRoutine extends HestiaElement {
             ${v.diff ? html`<div class="small muted">${v.diff}</div>` : nothing}
             ${v.reason ? html`<div class="small">«${v.reason}»</div>` : nothing}</div></div>`)}
       </div>
+      <div><hxk-button variant="ghost" icon="trash" @click=${() => this.archive()}>${tr("f::Archive")}</hxk-button></div>
+      <hxk-say placeholder=${tr('No retinol for a week, my skin is irritated…')} .hints=${{ page: 'selfcare routine', routine: r.name, routine_id: r.id }}></hxk-say>
       ${this.picking ? this.picker() : nothing}
     </div>`;
   }

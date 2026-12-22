@@ -13,7 +13,8 @@ _ROOT = Path(__file__).parents[1]
 for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from app.core import domain, photos, stats, suggest  # noqa: E402
+from app.core import domain, stats, suggest  # noqa: E402
+from hestia_common import photos  # noqa: E402
 from app.core.domain import Invalid  # noqa: E402
 from app.core.service import NotFound, Wardrobe  # noqa: E402
 from app.core.store import Store, parse_dt  # noqa: E402

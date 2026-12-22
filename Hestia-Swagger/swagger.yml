@@ -12335,6 +12335,49 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/products/{id}/photo:
+    post:
+      tags: [Hygieia]
+      summary: "{photo: {mime, data_b64}} the real picture of the product"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+    get:
+      tags: [Hygieia]
+      summary: "size=thumb|medium|original → {mime, data_b64}"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+    delete:
+      tags: [Hygieia]
+      summary: "Remove the picture"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/read-photo:
+    post:
+      tags: [Hygieia]
+      summary: "{photo: {mime, data_b64}} what can be read on the pack: proposed fields, nothing saved"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/attachments:
+    post:
+      tags: [Hygieia]
+      summary: "{blob_id, message} photo of a product sent in chat (hand-off from Oracle)"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/products/{id}/status:
     post:
       tags: [Hygieia]
@@ -12451,6 +12494,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/routines/{id}/tick:
+    post:
+      tags: [Hygieia]
+      summary: "{step_id|*, done, date?} one step of the day → the routine of the day"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/routines/{id}/skip:
     post:
       tags: [Hygieia]
@@ -12512,6 +12564,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/skin:
+    put:
+      tags: [Hygieia]
+      summary: "{feel: good|dry|irritated|null, date?} how the skin is, one a day"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/journal/voice:
     post:
       tags: [Hygieia]
@@ -12543,6 +12604,15 @@ paths:
     get:
       tags: [Hygieia]
       summary: "Heatmap, per-routine adherence/streak/history, top products, spend per month, products by status, week (?days)"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/works:
+    get:
+      tags: [Hygieia]
+      summary: "Diary scores before and after each product, products to buy again or never again"
       servers:
         - url: http://localhost:19018
       responses:

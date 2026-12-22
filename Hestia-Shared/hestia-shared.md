@@ -688,3 +688,7 @@ The names of the ready-made characters are in `locales/it/messages.json` (woman 
 the page in the side bar; an entry may be a tick with `checked`, `color`, `run`, a section a small `month`), `host.say`, `host.seat`, `host.box`. `i18n.localize` never translates `brand` and `store`. Token `--surface-float`: opaque surface for what floats. `recap.item(why=, page=)`: the reason and the page of what the assistant did, for its diary. A seat's `data-zoom` makes the figure bigger.
 
 `SettingsClient.first_load` is True while `on_change` tells the values read at start, not a change of the owner. SDK: `<hxk-dialog ?open heading @close>` with the slot «footer» is the one window over a page (Chronos' `chronos-dialog` is the same element).
+
+`hestia_common.photos` (2026-12-23): photos given by the owner to a module: `decode(upload, max_mb)`, `process(raw, trim=)` → original, medium and
+thumb with orientation fixed and metadata stripped, `keep(hub, module, parts, owner)` → the three Archive blob ids. Needs Pillow in the
+module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as it came.

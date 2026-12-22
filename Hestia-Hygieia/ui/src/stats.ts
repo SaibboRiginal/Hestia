@@ -3,20 +3,20 @@
  *                      the history of changes, and "what was I using on…" for any past day.
  * <hygieia-shopping> — what to buy: wishlist, running out, finished and worth buying again.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, plural, talkStyles, tr } from '@hestia/webui-sdk';
+import { careSide, careStyles, picture, refreshSide } from './care';
 import { API, STATUS_TONE, WEEKDAYS, addDays, call, dayLabel, eventIcon, hygieiaStyles, icon, meta, money, productName, relDays, today } from './util';
 
 export class HygieiaStats extends HestiaElement {
-  static properties = { ...HestiaElement.properties, tab: { state: true }, days: { state: true }, st: { state: true }, tl: { state: true },
+  static properties = { ...HestiaElement.properties, days: { state: true }, st: { state: true }, tl: { state: true },
     day: { state: true }, period: { state: true }, m: { state: true } };
-  declare tab: string;
   declare days: number;
   declare st: any;
   declare tl: any[] | null | undefined;
   declare day: string;
   declare period: any;
   declare m: any;
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 3px; overflow-x: auto; padding-bottom: 4px; }
     .cell { width: 13px; height: 13px; border-radius: 3px; background: var(--surface-3); }
     .cell.l1 { background: color-mix(in srgb, var(--success) 35%, transparent); }
@@ -29,18 +29,16 @@ export class HygieiaStats extends HestiaElement {
     .adh { width: 70px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; flex: none; }
     .adh > span { display: block; height: 100%; background: var(--success); }
   `];
-  constructor() { super(); this.tab = 'overview'; this.days = 90; this.st = undefined; this.tl = undefined; this.day = addDays(today(), -30); this.period = null; this.m = null; }
+  constructor() { super(); this.days = 90; this.st = undefined; this.tl = undefined; this.day = addDays(today(), -30); this.period = null; this.m = null; }
   connectedCallback() {
     super.connectedCallback();
-    if (this.ctx?.query?.tab) this.tab = this.ctx.query.tab;
+    careSide(this.host, 'stats');
     this.load();
     this.onHost('refresh', () => this.load());
   }
   private async load() {
-    this.m = await meta(this.host);
-    if (this.tab === 'overview') { const r = await this.host.api('GET', `${API}/stats`, { query: { days: this.days } }); this.st = r.ok ? r.data : null; }
-    if (this.tab === 'history') { const r = await this.host.api('GET', `${API}/timeline`, { query: { days: 730 } }); this.tl = r.ok ? r.data.items : null; }
-    if (this.tab === 'day') { const r = await this.host.api('GET', `${API}/period`, { query: { date: this.day } }); this.period = r.ok ? r.data : null; }
+    const [m, st, tl, p] = await Promise.all([meta(this.host), this.host.api('GET', `${API}/stats`, { query: { days: this.days } }), this.host.api('GET', `${API}/timeline`, { query: { days: 730 } }), this.host.api('GET', `${API}/period`, { query: { date: this.day } })]);
+    this.m = m; this.st = st.ok ? st.data : null; this.tl = tl.ok ? tl.data.items : null; this.period = p.ok ? p.data : null;
   }
   private heat(items: any[]) {
     if (!items.length) return nothing;
@@ -58,7 +56,7 @@ export class HygieiaStats extends HestiaElement {
     const cur = this.m?.currency || 'EUR';
     const byStatus = s.products_by_status || {};
     return html`
-      <div class="tabs">${[30, 90, 365].map(d => html`<button class="tab" aria-pressed=${this.days === d} @click=${() => { this.days = d; this.st = undefined; this.load(); }}>${d === 365 ? tr('1 year') : tr('{0} days', d)}</button>`)}</div>
+      <div class="seg" style="justify-self:start;align-self:flex-start" role="group" aria-label=${tr('How far back')}>${[30, 90, 365].map(d => html`<button aria-pressed=${this.days === d} @click=${() => { this.days = d; this.st = undefined; this.load(); }}>${d === 365 ? tr('1 year') : tr('{0} days', d)}</button>`)}</div>
       <hxk-stat .items=${[{ label: tr('This week'), value: s.week.logs, unit: tr('times') },
         { label: tr('Week goals'), value: s.week.goals ? `${s.week.goals_met}/${s.week.goals}` : '–' },
         { label: tr('Products in use'), value: byStatus.in_use || 0, hint: byStatus.stock ? tr("{0} in stock", byStatus.stock) : '' },
@@ -66,7 +64,7 @@ export class HygieiaStats extends HestiaElement {
       <div class="card col"><h2>${tr("Calendar")}</h2>${this.heat(s.heatmap || [])}</div>
       <div class="card col"><h2>${tr("Routine")}</h2>
         ${(s.routines || []).length ? html`<div class="list">${s.routines.map((r: any) => html`<div class="li" @click=${() => this.host.navigate('routine/' + r.routine_id)}>
-          <div class="grow"><div class="truncate"><b>${r.name}</b></div><div class="small muted">${r.cadence} · ${r.total} ${tr("times")}${r.streak ? html` · ${r.streak} ${r.per === 'month' ? tr('months') : tr('weeks')} ${tr("in a row")} ${icon('flame', 12, 'warning')}` : ''} ${tr("· last")} ${relDays(r.last_done)}</div></div>
+          <div class="grow"><div class="truncate"><b>${r.name}</b></div><div class="small muted">${r.cadence} · ${r.total} ${tr("times")}${r.streak ? html` · ${r.per === 'month' ? plural(r.streak, 'month', 'months') : plural(r.streak, 'week', 'weeks')} ${tr("in a row")} ${icon('flame', 12, 'warning')}` : ''} ${tr("· last")} ${relDays(r.last_done)}</div></div>
           ${r.adherence !== null && r.adherence !== undefined ? html`<span class="adh"><span style="width:${r.adherence}%"></span></span><span class="small tnum">${r.adherence}%</span>` : nothing}
         </div>`)}</div>` : html`<div class="empty">${tr("No routines.")}</div>`}
       </div>
@@ -115,11 +113,13 @@ export class HygieiaStats extends HestiaElement {
     </div>`;
   }
   render() {
-    const tabs: Array<[string, string]> = [['overview', tr('Overview')], ['history', tr('Change history')], ['day', tr('A day has passed')]];
+    const w = this.st?.week, all = w?.goals && w.goals_met >= w.goals;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Statistics")} ask=${tr("Statistics")}></hxk-page-head>
-      <div class="tabs">${tabs.map(([k, l]) => html`<button class="tab" aria-pressed=${this.tab === k} @click=${() => { this.tab = k; this.load(); }}>${l}</button>`)}</div>
-      ${this.tab === 'overview' ? this.overview() : this.tab === 'history' ? this.history() : this.pastDay()}
+      <hxk-hero kicker=${tr("Self care")} heading=${!w ? tr('Statistics and history') : all ? tr('This week you kept every goal.') : w.goals ? tr('This week {0} goals out of {1}.', w.goals_met, w.goals) : tr('{0} times this week.', w.logs)} sub=${tr('How it goes, what changed and what you were using on a past day.')}></hxk-hero>
+      ${this.overview()}
+      <h2>${tr('A past day')}</h2>${this.pastDay()}
+      <h2>${tr('Change history')}</h2>${this.history()}
+      <hxk-say placeholder=${tr('What was I using in March?')} .hints=${{ page: 'selfcare stats' }}></hxk-say>
     </div>`;
   }
 }
@@ -128,33 +128,36 @@ export class HygieiaShopping extends HestiaElement {
   static properties = { ...HestiaElement.properties, data: { state: true }, form: { state: true } };
   declare data: any;
   declare form: boolean;
-  static styles = [...HestiaElement.styles, hygieiaStyles];
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`.li .pic { width: 54px; flex: none; border-radius: var(--radius-md); }`];
   constructor() { super(); this.data = undefined; this.form = false; }
-  connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  connectedCallback() { super.connectedCallback(); careSide(this.host, 'groceries'); this.load(); this.onHost('refresh', () => this.load()); }
   private async load() { const r = await this.host.api('GET', `${API}/shopping`); this.data = r.ok ? r.data : null; }
   private async bought(p: any, how: 'stock' | 'repurchase') {
     const r = how === 'repurchase' ? await call(this.host, 'POST', `${API}/products/${p.id}/repurchase`, { body: {} })
       : await call(this.host, 'POST', `${API}/products/${p.id}/status`, { body: { status: 'stock' } });
-    if (r.ok) this.host.toast(tr('{0}: bought', p.name), 'success');
+    if (r.ok) this.host.toast(tr('{0}: bought', p.name), 'success', { label: tr('Undo'), run: async () => {
+      await (how === 'repurchase' ? call(this.host, 'DELETE', `${API}/products/${r.data.id}`) : call(this.host, 'POST', `${API}/products/${p.id}/status`, { body: { status: 'wishlist' } }));
+      void refreshSide(this.host, 'groceries'); this.load(); } });
+    void refreshSide(this.host, 'groceries');
     this.load();
   }
   private section(title: string, items: any[], how: 'stock' | 'repurchase', empty: string) {
     return html`<div class="card col"><h2>${title} ${items.length ? html`<span class="muted">${items.length}</span>` : nothing}</h2>
-      ${items.length ? html`<div class="list">${items.map(p => html`<div class="li">
+      ${items.length ? html`<div class="list">${items.map(p => html`<div class="li">${picture(this.host, p)}
         <div class="grow click" @click=${() => this.host.navigate('products/' + p.id)}><div class="truncate"><b>${p.name}</b>${p.brand ? html`<span class="muted"> · ${p.brand}</span>` : nothing}</div>
           <div class="small muted truncate">${[p.why, p.price ? money(p.price, p.currency) : '', p.shop].filter(Boolean).join(' · ')}</div></div>
-        <hxk-badge tone=${STATUS_TONE[p.status] || 'neutral'}>${p.status_label}</hxk-badge>
-        <hxk-button size="sm" icon="check" @click=${() => this.bought(p, how)}>${tr("Bought")}</hxk-button></div>`)}</div>` : html`<div class="empty">${empty}</div>`}</div>`;
+        <hxk-button size="sm" @click=${() => this.bought(p, how)}>${tr("Bought")}</hxk-button></div>`)}</div>` : html`<div class="empty">${empty}</div>`}</div>`;
   }
   render() {
-    const d = this.data;
+    const d = this.data, any = (l: any[]) => l.length > 0;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Shopping list")} ask=${tr("Shopping list")}>
-        <hxk-button variant="primary" icon="plus" @click=${() => (this.form = true)}>${tr("Wish")}</hxk-button></hxk-page-head>
+      <hxk-hero kicker=${tr("Self care")} heading=${!d ? tr('To buy') : !d.count ? tr('Nothing to buy.') : d.count === 1 ? tr('One thing to buy.') : tr('{0} things to buy.', d.count)} sub=${tr('What is running out gets here by itself.')}>
+        <hxk-button variant="primary" @click=${() => (this.form = true)}>${tr("Add a wish")}</hxk-button></hxk-hero>
       ${d === undefined ? html`<hxk-state kind="loading"></hxk-state>` : d === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
-        ${this.section(tr('Running out'), d.restock, 'repurchase', tr('Nothing running out.'))}
-        ${this.section(tr('Finished, to buy again'), d.repurchase, 'repurchase', tr('Mark «I\'d buy it again» on a finished product to see it here.'))}
-        ${this.section(tr('Wishes'), d.wishlist, 'stock', tr('No wishes.'))}`}
+        ${any(d.restock) || !d.count ? this.section(tr('Running out'), d.restock, 'repurchase', tr('Nothing running out.')) : nothing}
+        ${any(d.repurchase) ? this.section(tr('Finished, to buy again'), d.repurchase, 'repurchase', tr('Mark «I\'d buy it again» on a finished product to see it here.')) : nothing}
+        ${any(d.wishlist) || !d.count ? this.section(tr('Wishes'), d.wishlist, 'stock', tr('No wishes.')) : nothing}`}
+      <hxk-say placeholder=${tr('I want to try a vitamin C under 20 euros…')} .hints=${{ page: 'selfcare shopping' }}></hxk-say>
       ${this.form ? html`<hygieia-product-form .host=${this.host} .product=${{ status: 'wishlist' }} @close=${() => { this.form = false; this.load(); }}></hygieia-product-form>` : nothing}
     </div>`;
   }

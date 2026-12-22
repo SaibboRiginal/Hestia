@@ -17,7 +17,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set  # owner language; owner words per language
+from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set, words  # owner language; owner words per language
 
 try:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
@@ -31,6 +31,8 @@ from hestia_common import recap
 from hestia_common.display import action, display, item
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
+from hestia_common.photos import PhotoError
 from hestia_common.plugin_client import PluginClient, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
@@ -44,7 +46,7 @@ from .core import catalog
 from .core.coach import HygieiaCoach
 from .core.hub import Hub
 from .core.planner import cadence_label
-from .core.service import DIARY_VOICE_USE, Conflict, Hygieia, Invalid, NotFound
+from .core.service import DIARY_VOICE_USE, PHOTO_USE, Conflict, Hygieia, Invalid, NotFound
 from .core.store import Store, StoreUnavailable, now_iso
 
 logger, log_buffer = setup_service_logging("hestia_hygieia")
@@ -83,6 +85,8 @@ store = Store(hub)
 voice = VoiceClient(HUB_API_URL)
 VOICE_USECASES = [voice_usecase(DIARY_VOICE_USE, "Spoken diary", direction="listen",
                                 help="The story of the day after the evening recap.")]
+LLM_USECASES = [llm_usecase(PHOTO_USE, "Reading a product from its photo", chain="vision",
+                            help="Name, brand, size and duration read on the pack.")]
 hygieia = Hygieia(store, settings.get, tz_name=TZ)
 coach = HygieiaCoach(hygieia)
 coach_client = CoachClient("hygieia", HUB_API_URL)
@@ -112,6 +116,11 @@ app.include_router(CoachRouter("hygieia", "selfcare", "Self care", needs=coach.n
 
 @app.exception_handler(Invalid)
 async def _invalid(_: Request, exc: Invalid):
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(PhotoError)
+async def _photo(_: Request, exc: PhotoError):
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
@@ -187,6 +196,38 @@ def product_update(id: str, body: dict = Body(...)):
 @app.delete(f"{API}/products/{{id}}")
 def product_delete(id: str):
     return hygieia.delete_product(id)
+
+
+@app.post(f"{API}/products/{{id}}/photo")
+def product_photo_add(id: str, body: dict = Body(...)):
+    return hygieia.add_photo(id, body.get("photo") or body)
+
+
+@app.delete(f"{API}/products/{{id}}/photo")
+def product_photo_remove(id: str):
+    return hygieia.remove_photo(id)
+
+
+@app.get(f"{API}/products/{{id}}/photo")
+def product_photo(id: str, size: str = "thumb"):
+    """JSON file payload (the WebUI proxy turns it into the real image; other clients read the base64)."""
+    return hygieia.photo_file(id, size)
+
+
+@app.post(f"{API}/read-photo")
+def read_photo(body: dict = Body(...)):
+    """What can be read on the pack: proposed fields, nothing is saved."""
+    return {"fields": hygieia.read_photo(body.get("photo") or body)[0]}
+
+
+# A photo sent in chat with these words in its caption comes here (Oracle attachment hand-off, Telegram and WebUI).
+ATTACHMENT_HANDLERS = [{"mime": ["image/jpeg", "image/png", "image/webp"], "label": "Self care product",
+                        "path": f"{API}/attachments", "match": list(words("selfcare.attachment_hint"))}]
+
+
+@app.post(f"{API}/attachments")
+def attachment(body: dict = Body(...)):
+    return hygieia.from_chat_photo(str(body.get("blob_id") or ""))
 
 
 @app.post(f"{API}/products/{{id}}/status")
@@ -268,6 +309,14 @@ def routine_undone(id: str, date: str = ""):
     return out
 
 
+@app.post(f"{API}/routines/{{id}}/tick")
+def routine_tick(id: str, body: dict = Body(...)):
+    """One step touched: {step_id, done, date?} → the routine of the day as it is now."""
+    out = hygieia.tick(id, str(body.get("step_id") or ""), body.get("done", True) is not False, body.get("date"))
+    signals.changed()
+    return out
+
+
 @app.post(f"{API}/routines/{{id}}/skip")
 def routine_skip(id: str, body: dict = Body(default={})):
     out = hygieia.log_routine(id, body.get("date"), "skipped", None, body.get("note") or "", source=body.get("source") or "webui")
@@ -305,6 +354,17 @@ def today_display(plan: dict) -> dict:
     acts = [action(tr("Done: {0}", due['name'])[:24], "selfcare_log", {"routine": due["name"], "status": "done"}, style="primary")] if due else []
     return display(tr("Self care today"), items=rows, lines=[] if rows else [tr("Nothing scheduled today.")],
                    actions=acts + [action(tr("f::Log"), "selfcare_log"), action(tr("Shopping list"), "selfcare_shopping")])
+
+
+def works_display(w: dict) -> dict:
+    said = {"better": ("f::better", "success"), "worse": ("f::worse", "warning"), "same": ("no difference", "")}
+    rows = [item(c["name"], [f"{tr(c['metrics'][0]['label'])}: {c['metrics'][0]['before']:g} → {c['metrics'][0]['after']:g}", tr(said[c["result"]][0])], tone=said[c["result"]][1])
+            for c in w["changes"][:8]]
+    lines = [] if rows else [tr("Not enough notes yet: tell me now and then how your skin is.")]
+    for key, text in (("liked", "I'd buy again: {0}"), ("never", "Never again: {0}")):
+        if w[key]:
+            lines.append(tr(text, ", ".join(p["name"] for p in w[key][:6])))
+    return display(tr("What works on you"), items=rows, lines=lines)
 
 
 def overview_display(o: dict) -> dict:
@@ -365,6 +425,14 @@ def _diary_voice(audio: Any, date: str = "") -> dict:
     return row
 
 
+@app.put(f"{API}/skin")
+def skin(body: dict = Body(...)):
+    """«How is your skin?»: {feel: good|dry|irritated|null, date?}."""
+    out = hygieia.skin(body.get("feel"), body.get("date"))
+    signals.changed()
+    return out
+
+
 @app.post(f"{API}/journal/voice")
 def journal_voice(body: dict = Body(...)):
     audio = body.get("audio") or ({"data_b64": body["audio_b64"], "mime": body.get("mime_type")}
@@ -392,6 +460,11 @@ def journal_delete(id: str):
 @app.get(f"{API}/stats")
 def stats(days: int = 90):
     return hygieia.stats(max(7, min(days, 730)))
+
+
+@app.get(f"{API}/works")
+def works():
+    return hygieia.works()
 
 
 @app.get(f"{API}/timeline")
@@ -586,15 +659,18 @@ ui = PluginClient("hygieia", title="Self care", icon="sparkle", color="pink",
                   version=SERVICE_VERSION)
 ui.webui(
     entry="hygieia.js", api_prefix=f"{API}/",
+    # one entry in the menu: the space draws its own side bar (careSide in ui/src/util.ts)
     pages=[page("today", "Self care", element="hygieia-today", icon="sparkle", order=40,
-                help="Today's routines: one tap to mark them done."),
-           page("routine", "Routine", element="hygieia-routines", icon="list", order=41, parent="today"),
-           page("routine/:id", "Routine", element="hygieia-routine", detail=True, parent="today"),
-           page("products", "Products", element="hygieia-products", icon="drop", order=42, parent="today"),
-           page("products/:id", "Product", element="hygieia-product", detail=True, parent="today"),
-           page("diary", "Diary", element="hygieia-journal", icon="edit", order=43, parent="today"),
-           page("stats", "Statistics and history", element="hygieia-stats", icon="chart", order=44, parent="today"),
-           page("groceries", "Shopping list", element="hygieia-shopping", icon="cart", order=45, parent="today")],
+                inside="What to use this morning and tonight, your products and how long they will last, routines, what to buy again",
+                help="Today's steps, one tick each; what is running out; how your skin is."),
+           page("products", "My products", element="hygieia-products", detail=True, parent="today"),
+           page("products/:id", "Product", element="hygieia-product", detail=True, parent="products"),
+           page("routine", "Routine", element="hygieia-routines", detail=True, parent="today"),
+           page("routine/:id", "Routine", element="hygieia-routine", detail=True, parent="routine"),
+           page("groceries", "To buy", element="hygieia-shopping", detail=True, parent="today"),
+           page("works", "What works on me", element="hygieia-works", detail=True, parent="today"),
+           page("diary", "Diary", element="hygieia-journal", detail=True, parent="today"),
+           page("stats", "Statistics and history", element="hygieia-stats", detail=True, parent="today")],
     widgets=[widget("today", "Today's self care", element="hygieia-today-widget", sizes=["m", "l"], auto=True,
                     open_page="today", icon="sparkle"),
              widget("next", "Next routine", element="hygieia-next-widget", sizes=["s", "m"], open_page="today",
@@ -618,6 +694,7 @@ app.include_router(settings.router())
 # ── export / import (hestia_common.transfer; reminder/alert rows are runtime state) ─────────────────────
 transfer = Transfer("hygieia", hub, sections=[
     StoreSection("products", "Products", store, ["product", "event"], item_kinds=["product"], icon="drop",
+                 file_fields=["photo", "photo_medium", "photo_thumb"],
                  subtitle=lambda r: r["data"].get("brand") or ""),
     StoreSection("routine", "Routine", store, ["routine", "version"], item_kinds=["routine"], icon="repeat",
                  subtitle=lambda r: r["data"].get("slot") or "", depends_on=["products", "lists"]),
@@ -850,6 +927,10 @@ try:
                              for r in s["routines"]], "top_products": s["top_products"][:8], "week": s["week"],
                 "spend_last_months": [x for x in s["spend"] if x["amount"]][-6:]}
 
+    def _works() -> dict:
+        w = hygieia.works()
+        return {**w, "display": works_display(w)}
+
     def _timeline(days: int = 90, since: str = "", until: str = "") -> dict:
         return {"items": [f"{t['date']} · {t['title']}: {t['text']}" for t in hygieia.timeline(days, since or None, until or None)[:60]]}
 
@@ -974,6 +1055,10 @@ try:
                 handler=_t(_stats), title="Self care statistics", path=f"{API}/stats", clients=["ui"],
                 telegram_visible=False, telegram_group="selfcare",
                 telegram={"section": "Statistics", "label": "Statistics"}),
+        MCPTool(name="selfcare_works", description=("What works on the user: diary scores before opening a product and after two weeks of "
+                                                     "use, products they would buy again or never again. Only measured facts, no guess"),
+                parameters={"type": "object", "properties": {}}, handler=_t(_works), title="What works on you", path=f"{API}/works",
+                clients=["ui"], telegram_visible=False, telegram_group="selfcare", telegram={"section": "Statistics", "label": "What works on me"}),
         MCPTool(name="selfcare_timeline", description=("What changed over time: routine versions, products opened/finished/replaced, diary. since/until "
                                                        "YYYY-MM-DD."),
                 parameters={"type": "object", "properties": {"days": I, "since": S, "until": S}}, handler=_t(_timeline),
@@ -1040,7 +1125,8 @@ except NameError:
 def _registration() -> dict:
     caps = {"when_to_use": "self care: skincare, routines, wellbeing diary, sleep, mood", "manual": "Self-care routines, products, wellbeing diary (always on), notes on sleep and mood.",
             "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp", "module_tool_domains": ["selfcare"],
-            "context_endpoint": "/api/module/context", **recap.capabilities(), **voice_capabilities(VOICE_USECASES),
+            "context_endpoint": "/api/module/context", **recap.capabilities(), **voice_capabilities(VOICE_USECASES), **llm_capabilities(LLM_USECASES),
+            "attachment_handlers": ATTACHMENT_HANDLERS,
             **feed_capabilities({"wearable.daily": f"{API}/wearable"})}
     try:
         caps.update(ui.capabilities(SERVICE_BASE_URL))

@@ -1,6 +1,7 @@
-"""Photos (SPEC §4.6): orientation fixed, metadata (GPS) stripped, two thumbnails; bytes live in Archive blobs.
+"""Photos the owner gives to a module (a garment, a product): orientation fixed, metadata (GPS) stripped, two small sizes;
+the bytes live in Archive blobs, the module keeps the three ids ``{original, medium, thumb}``.
 
-A ``photo`` row in the wardrobe store groups the three blobs ``{original, medium, thumb}`` of one picture.
+Pillow is needed in the image of the module that uses it; without it the photo is kept as it came.
 """
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import io
 import logging
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
-logger = logging.getLogger("hestia_wardrobe.photos")
+logger = logging.getLogger("hestia_common.photos")
 
 SIZES = {"medium": 768, "thumb": 256}
 ACCEPTED = {"image/jpeg", "image/jpg", "image/png", "image/webp", "image/heic", "image/heif", "image/gif", "image/bmp"}
@@ -67,7 +68,7 @@ def process(raw: bytes, trim: bool = False) -> dict:
     try:
         from PIL import Image, ImageOps
     except ModuleNotFoundError:                      # tests / no Pillow: keep the bytes as they are
-        logger.warning("[🔄] event=wardrobe_photo_pillow_missing fallback=original_only")
+        logger.warning("[🔄] event=photo_pillow_missing fallback=original_only")
         return {"original": (raw, "image/jpeg"), "medium": (raw, "image/jpeg"), "thumb": (raw, "image/jpeg"),
                 "width": None, "height": None}
     try:
@@ -93,3 +94,14 @@ def process(raw: bytes, trim: bool = False) -> dict:
         copy.save(b, "WEBP", quality=80 if name == "medium" else 72)
         out[name] = (b.getvalue(), "image/webp")
     return out
+
+
+def keep(hub, module: str, parts: dict, owner: str) -> dict:
+    """The three sizes of ``process`` → Archive blobs: ``{original, medium, thumb}`` ids."""
+    ids = {}
+    for size in ("original", *SIZES):
+        data, mime = parts[size]
+        ids[size] = hub.ok("archive", "POST", "api/blobs", body={
+            "owner_module": module, "content_type": mime, "data_base64": base64.b64encode(data).decode(),
+            "meta": {"size": size, "owner": owner}}, timeout=30)["blob_id"]
+    return ids

@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
-from . import domain, photos, stats as stats_mod
+from hestia_common import photos
+from . import domain, stats as stats_mod
 from .domain import Invalid
 from .hub import Hub
 from .store import Store, now_iso
@@ -777,13 +778,7 @@ class Wardrobe:
             parts = photos.process(raw, trim=owner_kind == "piece")
         except photos.PhotoError as exc:
             raise Invalid(str(exc))
-        ids = {}
-        for size in ("original", "medium", "thumb"):
-            data, mime = parts[size]
-            r = self.hub.ok("archive", "POST", "api/blobs", body={
-                "owner_module": "wardrobe", "content_type": mime, "data_base64": base64.b64encode(data).decode(),
-                "meta": {"size": size, "owner": f"{owner_kind}:{owner_id}"}}, timeout=30)
-            ids[size] = r["blob_id"]
+        ids = photos.keep(self.hub, "wardrobe", parts, f"{owner_kind}:{owner_id}")
         pid = domain.new_id()
         self.store.upsert("photo", pid, {**ids, "owner": f"{owner_kind}:{owner_id}", "width": parts.get("width"),
                                          "height": parts.get("height"), "name": str(upload.get("name") or "")[:80],

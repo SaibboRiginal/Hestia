@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -168,6 +168,19 @@ the home display.
 - **How I'm eating**: thirty days, averages only over the days written in full; a day opens what was eaten.
 - Everything from chat and Telegram: `food_week`, `food_plan`, `food_ideas`, `food_week_ideas`, `food_week_accept`, `food_shopping`,
   `food_shopping_add`, `food_bought`. New model use «ideas for meals» (`demeter.menu`).
+
+### 3.12 Self care
+- **Today**: morning and evening side by side, one tick per step and, under a step that is not for today, why. «All done» ticks the rest,
+  «Not tonight» skips. A routine is done when every step needed is done. What is running out («I bought it again», «Try another one»),
+  what expires, «How is your skin?» in one press (becomes the diary scores of the face).
+- **My products**: tiles with the real photo and, on it, a bar with how much is left; under it how long it still lasts or, when that comes
+  first, when it expires. In use, in stock, finished. Without a photo an empty frame that takes one: a product is never drawn.
+- **How much is left**: full when opened, or the level the owner said and the day it was said. Speed from past packs, else from that level,
+  else about how much one use takes for that kind of product (`PER_USE`) times the uses written, said as «about». Unknown is said as unknown.
+- **A photo of the pack** fills name, brand and size of a new product; sent in chat with words like «new cream» it does the same.
+- **What works on me**: diary scores before a product was opened and after two weeks of use, at least three notes on each side. Products
+  opened in the same days are named: the diary cannot tell them apart.
+- Vitamin C in the morning no longer keeps retinol off the evening: that pair clashes only at the same time of day.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

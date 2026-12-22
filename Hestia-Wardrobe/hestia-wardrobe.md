@@ -179,3 +179,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 - Small sizes of a product photo on a plain light background are trimmed and squared (`photos.frame`); real photos and originals are untouched.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «what are you wearing» and the monthly review: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-23**: the treatment of photos (`photos.py`) moved to `hestia_common.photos`, shared with self care.
