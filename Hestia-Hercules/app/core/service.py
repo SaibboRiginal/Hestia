@@ -488,6 +488,9 @@ class Hercules:
 
     def _find_exercise(self, name: str, exs: list[dict]) -> dict | None:
         n = name.lower().strip()
+        by_id = next((e for e in exs if e["id"] == name.strip()), None)      # chosen from a list, not written
+        if by_id:
+            return by_id
         exact = importer.match_exercise(name, exs)
         if exact:
             return exact

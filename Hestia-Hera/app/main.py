@@ -103,8 +103,12 @@ app.include_router(recap.recap_router("hera", lambda d, n: recap.piece("hera", t
 
 
 # ── tools ────────────────────────────────────────────────────────────────────
+def _when(days: int) -> str:
+    return tr("today") if days == 0 else tr("tomorrow") if days == 1 else tr("in {0} days", days)
+
+
 def _card(p: dict) -> dict:
-    lines = [tr("{0}: {1}/{2} (in {3} days)", d['label'], d['day'][-5:][3:], d['day'][-5:][:2], d['in_days']) for d in p["dates"]]
+    lines = [f"{d['label']}: {d['day'][-2:]}/{d['day'][-5:-3]} ({_when(d['in_days'])})" for d in p["dates"]]
     if p.get("likes"):
         lines.append(tr("Likes: ") + ", ".join(p["likes"][:8]))
     if p.get("dislikes"):
@@ -199,7 +203,7 @@ kit.tools([
             handler=lambda days=30: {"items": people.upcoming(days),
                                      "display": display(tr("Upcoming dates"), items=[
                                          item(tr("{0} of {1}", u['label'], u['person']), [u["next"][8:10] + "/" + u["next"][5:7],
-                                                                                tr("in {0} d", u['in_days'])])
+                                                                                _when(u['in_days'])])
                                          for u in people.upcoming(days)[:20]])},
             title="Upcoming dates", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Gifts", "primary": 4}),

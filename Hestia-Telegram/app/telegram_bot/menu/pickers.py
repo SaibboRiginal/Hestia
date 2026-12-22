@@ -7,7 +7,7 @@ picked from them (``CHOICES``), one that only matters to machines is never asked
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from hestia_common.areas import module_label
 from hestia_common.i18n import t as tr
@@ -28,6 +28,7 @@ class Source:
     words: str = ""                             # rows that are plain values: the catalog tag of their names
     typed: bool = False                         # the owner may also write it (free words, not a code)
     part: bool = False                          # the label is a module's id: shown with its people name
+    other_than: str = ""                        # an argument already chosen that can't be chosen again here
     search: str = ""                            # the tool's argument that filters: the owner writes words, picks a result
 
 
@@ -67,7 +68,7 @@ _BODY = ("hercules", "api/hercules/meta")
 
 LISTS: dict[str, Source] = {
     # agenda
-    "chronos:ref": _AGENDA, "chronos:parent": _AGENDA, "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
+    "chronos:ref": _AGENDA, "chronos:parent": replace(_AGENDA, other_than="ref"), "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
     "calendar_delete_event.event_id": _EVENT, "calendar_update_event.event_id": _EVENT,
     "special_remove.key": Source(tool="special_list", value=("key",), label=("title", "next")),
     "routine_run.key": Source(tool="routine_list", value=("key", "id")),
@@ -205,7 +206,7 @@ ASK: dict[str, tuple[str, ...]] = {
     "food_supplement": ("name", "dose", "time_of_day"), "food_diet": ("kcal", "protein"),
     "mood_log": ("note",), "mood_delete": ("last",), "finance_add": ("merchant", "category"),
     "finance_update": ("category", "amount"), "finance_set_budget": ("category",),
-    "chat_tag": ("tags",), "home_command": ("command",), "home_favorite": ("command",),
+    "routine_create": ("recurrence", "start_at"), "chat_tag": ("tags",), "home_command": ("command",), "home_favorite": ("command",),
     "models_download": (), "presence_dnd_on": ("minutes",), "presence_set": ("minutes",),
 }
 
@@ -230,6 +231,11 @@ def _find(table: dict, tool, name: str):
 
 def source(tool, name: str) -> Source | None:
     return _find(LISTS, tool, name)
+
+
+def filled_by_choice(tool, names) -> set[str]:
+    """Arguments another choice brings with itself (the module of an agenda template): never asked."""
+    return {arg for n in names if (s := source(tool, n)) for arg in s.fill if arg != n}
 
 
 def choices(tool, name: str) -> list[tuple[str, str]]:

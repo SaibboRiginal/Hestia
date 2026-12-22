@@ -122,7 +122,7 @@ def value_text(value: Any, key: str = "") -> str:
             return human_datetime(s)
         if key in ENUM_KEYS and _ENUM.fullmatch(s):
             return _word(s)
-        return s
+        return _ISO_INSIDE.sub(lambda m: human_datetime(m.group(0)), s)
     if isinstance(value, list):
         parts = [value_text(v) for v in value if not isinstance(v, (dict, list))]
         return ", ".join(p for p in parts if p)[:200]

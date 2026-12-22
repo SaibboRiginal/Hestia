@@ -119,9 +119,10 @@ def start(chat_id, name: str, message_id: int | None = None, preset: dict | None
     fields = _fields(tool)
     values = {k: v for k, v in (preset or {}).items() if v not in (None, "")}
     asked = pickers.ASK.get(tool.name, ())
-    queue = [f.name for f in fields.values() if (f.required or f.name in asked) and f.name not in values]
+    skip = {*values, *pickers.filled_by_choice(tool, fields)}
+    queue = [f.name for f in fields.values() if (f.required or f.name in asked) and f.name not in skip]
     if extra:
-        queue += [f.name for f in fields.values() if not f.required and f.name not in values]
+        queue += [f.name for f in fields.values() if not f.required and f.name not in skip and f.name not in queue]
     flow = {"kind": "action", "tool": tool.name, "values": values, "queue": queue, "pos": 0,
             "mode": "ask", "message_id": message_id, "extra": extra, "asked": []}
     store.count_use(tool.name)
@@ -170,7 +171,8 @@ def _human_part(value: Any) -> str:
     return tr(text) if text else ""
 
 
-def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field, words: str = "") -> tuple[pickers.Source | None, bool, list[tuple[str, str, dict]]]:
+def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field, words: str = "",
+                  chosen: dict | None = None) -> tuple[pickers.Source | None, bool, list[tuple[str, str, dict]]]:
     """The owner's real things for this value: ``(source, reachable, [(label, value, other arguments it fills)])``."""
     src = pickers.source(tool, f.name)
     picker = tool.arg_picker or {}
@@ -183,7 +185,7 @@ def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field, words: str = "")
         return None, True, []
     ok, rows = pickers.load(src, chat_id, words)
     out: list[tuple[str, str, dict]] = []
-    seen: set[str] = set()
+    seen: set[str] = {str((chosen or {}).get(src.other_than) or "")} - {""}
     for row in rows:
         value = pickers.first(row, src.value)
         if not value or value in seen:
@@ -201,7 +203,8 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     total = len(flow["queue"])
     time_step = f.kind == "datetime" and bool(flow.get("date_part"))
     lines: list[str] = []
-    src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f, str(flow.get("find") or ""))
+    src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f, str(flow.get("find") or ""),
+                                                                                   flow["values"])
     if src and not live and not src.typed and f.required and not flow.get("find"):
         return _nothing_to_choose(chat_id, flow, tool, reachable)
     question = f.label + ("?" if f.kind in ("bool",) else "")
@@ -274,6 +277,14 @@ def _nothing_to_choose(chat_id, flow: dict, tool: catalog.Tool, reachable: bool)
                                crumbs=[area.label] if area else []), ui.keyboard(rows), flow.get("message_id"), live=False)
 
 
+def _start_of(values: dict, f: inputs.Field) -> str:
+    """The start already chosen, when ``f`` is the end of the same period («end_at» of «start_at»)."""
+    if f.kind != "datetime" or "end" not in f.name:
+        return ""
+    other = values.get(f.name.replace("end", "start"))
+    return str(other) if other and f.name.replace("end", "start") != f.name else ""
+
+
 def _set_value(chat_id, flow: dict, f: inputs.Field, value: Any, problem: str = "") -> None:
     tool = catalog.get(flow["tool"])
     if f.kind == "datetime":
@@ -283,6 +294,10 @@ def _set_value(chat_id, flow: dict, f: inputs.Field, value: Any, problem: str = 
             flow["date_part"] = str(value)[:10]
             _ask(chat_id, flow, tool, f)
             return
+    start = _start_of(flow["values"], f)
+    if start and str(value) <= start:
+        _ask(chat_id, flow, tool, f, tr("The end must be after the start ({0}).", inputs.human_datetime(start)))
+        return
     flow["values"][f.name] = value
     flow.pop("find", None)
     names, fills = flow.pop("names", None) or {}, flow.pop("fills", None) or {}

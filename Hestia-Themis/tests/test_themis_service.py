@@ -192,3 +192,16 @@ def test_preset_choices_are_translated_like_their_group():
     group = {"group": "Checks", "presets": [preset("calm", "Calm", group="Checks", values={})]}
     out = dict(translated(group, "it"), presets=[translated(x, "it") for x in group["presets"]])
     assert out["presets"][0]["label"] == "Tranquillo"
+
+
+def test_search_finds_a_setting_by_the_words_the_owner_reads(monkeypatch):
+    """«conferma» found nothing: only the declared English words were searched. The language is read outside the
+    registry's lock (it is a setting itself: with the lock held the whole service stopped)."""
+    from core.registry import Registry
+    from hestia_common import i18n
+    reg = Registry()
+    reg.register("x", [{"key": "x.a", "label": "Week start", "help": "", "group": "Personal", "module": "x"}], [])
+    monkeypatch.setattr(i18n, "current", lambda: reg.definitions() and "it")
+    assert [d["key"] for d in reg.definitions(None, "settimana", "it")] == ["x.a"]
+    assert [d["key"] for d in reg.definitions(None, "week", "it")] == ["x.a"]
+    assert reg.definitions(None, "settimana") == []

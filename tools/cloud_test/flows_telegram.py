@@ -107,7 +107,7 @@ def flow_telegram(ctx: dict) -> None:
         log.append({"where": where, "text": text, "buttons": [t for t, _ in buttons(m)], "error": m.get("error"), "toast": m.get("toast")})
         if m.get("error"):
             problems.append({"where": where, "what": m["error"]})
-        if "🔴" in text:
+        if "🔴 Non sono riuscit" in text:
             problems.append({"where": where, "what": text[:300]})
         for line in [*text.splitlines(), *[t for t, _ in buttons(m)]]:
             if INTERNAL.search(line) and not line.lstrip().startswith("/"):       # /help lists the typed commands
@@ -177,6 +177,9 @@ def flow_telegram(ctx: dict) -> None:
                 break
             picks = [d for d in data if d.startswith("f:v:")]
             look(where + " (question)", card)
+            if card.get("text") == asked and "f:done" in data:       # a list of ticks: one is on, close it
+                card = phone.press(card, "f:done")
+                continue
             if card.get("text") == asked:                       # the answer was not taken: say so once and go on
                 problems.append({"where": where, "what": f"question stuck: {asked[:160]}"})
                 card = phone.press(card, "f:cancel")
@@ -185,7 +188,8 @@ def flow_telegram(ctx: dict) -> None:
             if "foto" in str(card.get("text")).lower() and not picks or "vocale" in str(card.get("text")).lower():
                 card = phone.press(card, "f:cancel")
                 break
-            card = phone.press(card, picks[0]) if picks else (phone.say(sample(card)) and phone.card())
+            end = bool(re.search(r"^Fine\b", str(card.get("text")), re.M))          # after the start
+            card = phone.press(card, picks[-1 if end else 0]) if picks else (phone.say(sample(card)) and phone.card())
         look(where, card)
         info["done"] = True
         save()

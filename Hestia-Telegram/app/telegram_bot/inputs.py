@@ -101,9 +101,13 @@ class Field:
     media: str = ""                 # file fields: contentMediaType (audio/* = ask for a voice note)
 
 
+# Descriptions of a format or a code: the question already offers days, hours and lists.
+_FOR_MODELS = re.compile(r"\bISO\b|AAAA|YYYY|HH:MM|\bRRULE\b|\bJSON\b|\bids?\b|\bchiave\b|\bkeys?\b", re.I)
+
+
 def _short_help(desc: str) -> str:
     text = re.split(r"(?<=[.;])\s|\s\(|\s—\s", str(desc or "").strip(), maxsplit=1)[0].strip(" .;:")
-    return text if 3 <= len(text) <= 90 else ""
+    return text if 3 <= len(text) <= 90 and not _FOR_MODELS.search(text) else ""
 
 
 def _humanize(name: str) -> str:

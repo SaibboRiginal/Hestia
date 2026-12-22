@@ -157,7 +157,7 @@ def from_template(template_id: str, values: dict | None = None, *, recurrence: s
     for name, spec in tpl["fields"].items():
         if spec.get("required") and not str(values.get(name) or "").strip():
             raise agenda.AgendaError(f"field '{name}' required ({spec['label']})")
-    label = tpl["label"] + (f": {next(iter(values.values()))}" if values else "")
+    label = tr(tpl["label"]) + (f": {next(iter(values.values()))}" if values else "")
     return create(title=title or label, instruction=_fill(tpl["instruction"], values),
                   recurrence=recurrence or tpl.get("recurrence"), precheck=_fill(tpl.get("precheck"), values),
                   deliver=tpl.get("deliver", "hermes"), on=_fill(tpl.get("on"), values), template=template_id)

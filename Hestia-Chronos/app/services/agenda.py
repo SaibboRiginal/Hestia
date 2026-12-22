@@ -526,7 +526,7 @@ def link(ref: str | int, parent: str | None, by: str = "user") -> dict:
             seen, cur = {item["key"]}, parent
             while cur:
                 if cur in seen:
-                    raise AgendaError("link would create a cycle")
+                    raise AgendaError(tr("An item can't depend on itself or on one that already depends on it."))
                 seen.add(cur)
                 cur = get(cur).get("parent")       # 404 if the parent does not exist
         item["parent"] = parent
@@ -829,7 +829,7 @@ def create_from_template(owner: str, template_id: str, *, values: dict, start_at
     with _lock:
         tpl = (_TEMPLATES.get(owner) or {}).get(template_id)
     if not tpl:
-        raise AgendaError(f"template {owner}/{template_id} not found (module offline?)", 404)
+        raise AgendaError(tr("This template is not available right now."), 404)
     values = {k: v for k, v in (values or {}).items() if k in (tpl.get("fields") or {})}
     for name in tpl.get("required") or []:
         if values.get(name) in (None, ""):

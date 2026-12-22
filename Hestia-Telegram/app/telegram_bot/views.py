@@ -385,7 +385,7 @@ def _setting(p: dict) -> dict | None:
     value = p.get("value")
     shown = names.get(str(value)) or (tr("Yes") if value is True else tr("No") if value is False else str(value if value not in (None, "") else "—"))
     unit = tr(str(p.get("unit") or ""))
-    return display(p.get("label") or "", lines=[tr("Now: {0}", f"{shown} {unit}".strip()), p.get("help") or ""],
+    return display(p.get("label") or p["key"], lines=[tr("Now: {0}", f"{shown} {unit}".strip()), p.get("help") or ""],
                    actions=[action(tr("Change"), "settings_propose", {"key": p["key"]}, style="primary")])
 
 
@@ -450,7 +450,7 @@ def _shopping(p: dict) -> dict:
 def _care_stats(p: dict) -> dict:
     w = p.get("week") or {}
     return display(tr("Self care, how it goes"), lines=[tr("Goals reached this week: {0} of {1}", w.get("goals_met") or 0, w.get("goals") or 0)],
-                   items=[item(r.get("name") or "", [r.get("cadence") or "", tr("{0} times", r.get("total") or 0)]) for r in p.get("routines") or []])
+                   items=[item(r.get("name") or "", [r.get("cadence") or "", tr("Once") if r.get("total") == 1 else tr("{0} times", r.get("total") or 0)]) for r in p.get("routines") or []])
 
 
 @view("selfcare_summary")
@@ -476,6 +476,18 @@ def _outdoor(p: dict) -> dict:
                    actions=[action(tr("I did one"), "fitness_log_activity", style="primary"), action(tr("Plan one"), "fitness_plan_activity")])
 
 
+@view("fitness_plan_activity")
+def _outdoor_plan(p: dict) -> dict:
+    slots = p.get("slots") or []
+    times = p.get("times") or 1
+    actions = [action(tr("Put in the calendar"), "fitness_confirm_activity", {"plan_id": p.get("plan_id")}, style="primary")] if slots else []
+    return display(str(p.get("kind") or tr("Activities of the week")),
+                   subtitle=" · ".join(x for x in (tr("{0} times", times) if times > 1 else tr("Once"), str(p.get("place") or "")) if x),
+                   items=[item(s.get("when") or "", [s.get("why") or ""]) for s in slots],
+                   lines=[p["hint"]] if p.get("hint") else [] if slots else [tr("No good moment found this week.")],
+                   actions=[*actions, action(tr("Activities of the week"), "fitness_activities")])
+
+
 @view("fitness_history")
 def _workouts(p: dict) -> dict:
     rows = p.get("sessions") or []
@@ -493,7 +505,7 @@ def _exercise(p: dict) -> dict:
         v = v.get("value") if isinstance(v, dict) else v
         return f"{v:g}".replace(".", ",") if isinstance(v, (int, float)) else str(v or "")
     items = [item(name, [value(r[k])]) for k, name in best.items() if r.get(k)]
-    return display(str(p.get("exercise") or ""), items=items, lines=[] if items else [tr("No sets logged for this exercise yet.")])
+    return display(str(p.get("exercise") or tr("Exercise")), items=items, lines=[] if items else [tr("No sets logged for this exercise yet.")])
 
 
 @view("fitness_finish_session")

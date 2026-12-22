@@ -104,3 +104,12 @@ class TestAtlasHealth:
             body = client.get("/health").json()
         assert body.get("status") == "ok"
         assert "atlas" in body.get("service", "").lower()
+
+
+# ── daily use (docs/work/2026-12-22-daily-use-acceptance) ────────────────────
+@pytest.mark.unit
+def test_a_listing_with_the_antibot_script_is_not_a_blocked_page():
+    from fetcher import _is_blocked
+    script = "<script src='https://geo.captcha-delivery.com/captcha/x.js'></script>"
+    assert _is_blocked(f"<html>{script}<p>Please enable JS</p></html>")
+    assert not _is_blocked(f"<html>{script}<p>{'casa luminosa ' * 200}</p></html>")

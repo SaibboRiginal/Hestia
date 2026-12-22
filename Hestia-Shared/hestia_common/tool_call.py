@@ -100,9 +100,13 @@ def build_request(tool: dict, args: dict | None, ctx: dict | None = None) -> dic
     path = resolve(str(tool.get("path") or "").strip(), args, ctx)
     consumed: set[str] = set()
 
+    declared = (tool.get("parameters") or tool.get("inputSchema") or {}).get("properties") or {}
+
     def _fill(m: re.Match) -> str:
         name = m.group(1) or m.group(2)
-        if name in CONTEXT_VARS or name not in args:
+        # «{owner}» of an agenda template is an argument of that tool, not the person who is asking.
+        own = bool(m.group(2)) and name in declared
+        if name in CONTEXT_VARS and not own or name not in args:
             return m.group(0)
         consumed.add(name)
         return quote(str(args[name]), safe="")

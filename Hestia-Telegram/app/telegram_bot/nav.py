@@ -247,9 +247,8 @@ def section(chat_id, key: str, index: int, page: int = 0, message_id: int | None
         rows.append(nav_row)
     back = f"n:all:{a.key}:0" if len(a.sections) > 1 else f"n:a:{a.key}"
     rows.append([ui.button(tr(ui.BACK), back)])
-    crumbs = [a.label] + ([tr("All actions")] if len(a.sections) == 1 else [])
     place(chat_id, ui.card(title if len(a.sections) > 1 else tr("All actions"), [], marker=a.emoji,
-                           crumbs=crumbs if len(a.sections) == 1 else [a.label]), ui.keyboard(rows), message_id)
+                           crumbs=[a.label]), ui.keyboard(rows), message_id)
 
 
 # ── Notifications ───────────────────────────────────────────────────────────────
