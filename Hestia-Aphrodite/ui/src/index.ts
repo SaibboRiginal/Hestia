@@ -5,7 +5,8 @@
  */
 import { HestiaElement, css, definePlugin, html, nothing, tr } from '@hestia/webui-sdk';
 import type { ApiResult, HestiaHost, HttpMethod } from '@hestia/webui-sdk';
-import { API, AphroditeCast, AphroditeSprite, Character } from './characters';
+import { API } from './characters';
+import type { Character } from './characters';
 
 const EFFECT: Record<string, string> = { none: tr('None'), snow: tr('Snow'), leaves: tr('Leaves'), petals: tr('Petals'), sun: tr('alt::Sun'),
   hearts: tr('Hearts'), confetti: tr('Confetti'), pumpkins: tr('Pumpkins'), stars: tr('Stars') };
@@ -108,4 +109,4 @@ export class AphroditeLook extends HestiaElement {
   }
 }
 
-definePlugin({ 'aphrodite-look': AphroditeLook, 'aphrodite-cast': AphroditeCast, 'aphrodite-sprite': AphroditeSprite });
+definePlugin({ 'aphrodite-look': AphroditeLook });

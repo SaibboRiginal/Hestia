@@ -2,7 +2,7 @@
  * The characters of the page «Look» (docs/work/2026-12-22-mascot-game): a sheet played on a canvas, and the choice of
  * who lives on the site with moving previews. The site itself moves them (WebUI `layout/characters`).
  */
-import { HestiaElement, LitElement, assistantName, css, html, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, LitElement, assistantName, css, definePlugin, html, nothing, tr } from '@hestia/webui-sdk';
 
 export type Role = 'assistant' | 'pet';
 export interface Anim { row: number; frames: number; fps: number; loop: boolean }
@@ -119,3 +119,5 @@ export class AphroditeCast extends HestiaElement {
       ${this.part('pet', tr('Pet'), tr('Lives on the blocks of the page: it explores, plays, follows the pointer, sleeps when it is tired.'))}</div>`;
   }
 }
+
+definePlugin({ 'aphrodite-sprite': AphroditeSprite, 'aphrodite-cast': AphroditeCast });

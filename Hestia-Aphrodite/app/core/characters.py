@@ -86,8 +86,10 @@ class Characters:
 
     def get(self, ref: str, role: str | None = None) -> dict:
         ref = str(ref or "").strip()
-        rows = self.all(role)
-        c = next((c for c in rows if ref == c["id"]), None) or next((c for c in rows if c["name"].casefold() == ref.casefold()), None)
+        rows, word = self.all(role), ref.casefold()
+        # By id, by name as shown, or by the English name of a built-in one.
+        c = next((c for c in rows if ref == c["id"]), None) or next((c for c in rows if word and word in (
+            c["name"].casefold(), NAMES.get(c["id"][len(PREFIX):], "").casefold())), None)
         if not c:
             raise NotFound(tr("no character «{0}»", ref))
         return c

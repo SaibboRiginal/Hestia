@@ -42,7 +42,7 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
         </div>
       }
     }
-    <hx-characters />`,
+    @defer (on idle) { <hx-characters /> }`,
   styles: [`
     .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .fx { animation: hx-fx-life 11s var(--ease) forwards; }

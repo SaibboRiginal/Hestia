@@ -659,3 +659,7 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 **2026-12-22 (Hestia inside Claude ready to test, dossier `docs/work/2026-10-30-hestia-in-claude` v2.2)**: Italian texts of the install lines on the *Accessi AI* card added to `locales/it/messages.json` (the old single «Install (Claude Code terminal)» line removed). No library change.
 
 **2026-12-22 (own Google app only, dossier `docs/work/2026-10-30-one-click-setup` v2.31)**: the two Italian texts of the built-in Google app removed from `locales/it/messages.json`. No library change.
+
+### Characters on the site (2026-12-22)
+
+`locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. Dossier `docs/work/2026-12-22-mascot-game`.
