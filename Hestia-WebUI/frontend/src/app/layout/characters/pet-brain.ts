@@ -85,7 +85,7 @@ export class PetBrain {
     const t = this.task?.act, moving = this.body.moving;
     const e = t === 'sleep' && !moving ? .022 : moving ? (this.body.running ? -.016 : -.006) : .003;
     this.energy = Math.max(0, Math.min(1, this.energy + e * dt));
-    this.boredom = Math.max(0, Math.min(1, this.boredom + (moving || t === 'play' || t === 'chase' ? -.11 : t === 'sleep' ? 0 : .08) * dt));
+    this.boredom = Math.max(0, Math.min(1, this.boredom + (moving || t === 'play' || t === 'chase' ? -.11 : t === 'sleep' ? 0 : .15) * dt));
     this.affection = Math.max(.1, this.affection - .004 * dt);
     for (const [el, i] of this.interests) if (i.until < s.now || !el.isConnected) this.interests.delete(el);
   }
