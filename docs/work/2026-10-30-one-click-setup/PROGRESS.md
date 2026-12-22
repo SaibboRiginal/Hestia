@@ -47,4 +47,6 @@
 - [x] v2.32 (Marko 2026-12-22): real install on Linux of main (Actions, real_run) and of v1.0.0 with its images (cloud session); v1.0.0 filled with data then moved to main: modules on, data kept; fixed: compose changes unsaid by the update, stored choices with an old name
 - [x] Release v1.0.1 (Marko, 2026-12-22): 30 images for amd64 and arm64; «published» install from an empty folder ok (Actions); v1.0.0 → v1.0.1 with the installer ok, data kept (cloud session)
 - [x] Release v1.0.2 (Marko, 2026-12-22) with the Gemini fix (PR #168): 30 images for amd64 and arm64, Oracle image asks for v1beta with google-genai 3.12, «published» install ok, v1.0.1 → v1.0.2 with the installer ok. A session cannot push tags (403): Marko publishes. Few releases (Marko): collect finished fixes in one, and try freshly built images before asking for the tag
-- Left to Marko: real Windows install, real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
+- [x] Real Windows install of 1.0.2 from scratch on Marko's PC (2026-12-22; Docker, git and WSL were already there)
+- [x] Installer workflow «upgrade»: the published release filled with data moves to the branch with fresh images, to run before asking for a tag
+- Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
