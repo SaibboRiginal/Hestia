@@ -9,7 +9,8 @@
 import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
 
 // The «hestia» mod in this repo's Claude Code marketplace (claude-plugins/hestia, dossier 2026-10-30-hestia-in-claude).
-const PLUGIN_INSTALL = '/plugin install hestia --marketplace SaibboRiginal/Hestia';
+const MARKETPLACE_ADD = '/plugin marketplace add SaibboRiginal/Hestia';
+const PLUGIN_INSTALL = '/plugin install hestia@hestia';
 const API = '/api/mcp';
 const SCOPES = [{ value: 'read', label: tr('Read only') }, { value: 'write', label: tr('Read and write (tasks, notes, branches, proposals)') }];
 const EXPIRY = [{ value: '30', label: tr('30 days') }, { value: '90', label: tr('90 days') }, { value: '365', label: tr('1 year') }, { value: '0', label: tr('Never') }];
@@ -213,7 +214,9 @@ export class McpAccesses extends HestiaElement {
       <p class="note">${tr("claude.ai (web and phone) and ChatGPT: add a custom connector with the public address")}
         ${this.base()}/mcp${tr('; the assistant asks for your consent here.')}</p>
       <hxk-card heading=${tr("{assistant} inside Claude Code")} subtitle=${tr("A bar above the prompt: turn it on only when you want")}>
-        ${this.copyRow(tr('Install (Claude Code terminal)'), PLUGIN_INSTALL)}
+        ${this.copyRow(tr('1. Add the marketplace (once)'), MARKETPLACE_ADD)}
+        ${this.copyRow(tr('2. Install'), PLUGIN_INSTALL)}
+        <p class="note">${tr("Claude app: Settings → Plugins → Add → Add marketplace, address SaibboRiginal/Hestia, then install «hestia».")}</p>
         ${this.copyRow(tr('Address to give to the installation'), this.base())}
         <p class="note">${tr("On first start Claude opens this page for consent. Personality, instructions and memories come from {assistant}; what Claude learns about you comes back to the Memory page.")}</p>
       </hxk-card>

@@ -4910,7 +4910,7 @@ paths:
       parameters:
         - {name: client, in: query, schema: {type: string, default: claude}}
       responses:
-        "200": {description: "{client, revision, text, tokens_estimate, memories, max_tokens}"}
+        "200": {description: "{client, revision, text, tokens_estimate, memories, max_tokens, language}"}
 
   /oracle/api/ui/chats:
     get:
