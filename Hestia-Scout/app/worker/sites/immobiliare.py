@@ -9,10 +9,10 @@ Extracts structured data from Immobiliare.it pages using:
 
 import re
 from typing import Optional
-from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 
+from domain.listing_url import normalize_listing_url
 from worker.sites.base import BaseSiteHandler
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
@@ -30,17 +30,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         return "immobiliare.it" in lowered and "/annunci/" in lowered  # external-name: the site's own address
 
     def normalize_url(self, url: str) -> str:
-        try:
-            parsed = urlparse(str(url).strip())
-            clean_path = parsed.path.rstrip("/")
-            return urlunparse((
-                parsed.scheme,
-                parsed.netloc.lower(),
-                clean_path,
-                "", "", "",
-            ))
-        except Exception:
-            return str(url).strip()
+        return normalize_listing_url(url)
 
     def enrich(self, soup: BeautifulSoup, payload: dict) -> dict:
         enriched = dict(payload)

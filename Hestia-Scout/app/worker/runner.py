@@ -7,6 +7,7 @@ from core import scout_settings
 from core.archive_client import ArchiveClient
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
+from domain.places import city_of
 from tools.geocoding import GeocodingService
 from worker.extractor import (
     enrich_payload_from_listing,
@@ -14,6 +15,10 @@ from worker.extractor import (
     get_extractor_brain,
     normalize_listing_url,
     parse_ai_entities,
+    payload_from_text,
+    pick_price,
+    to_price,
+    with_price,
 )
 from worker.pre_parser import pre_parse_records, select_representative_records
 from worker.status_updater import StatusUpdater
@@ -24,11 +29,32 @@ logger = logging.getLogger("hestia_scout.runner")
 MAX_UNREADABLE_ATTEMPTS = 3   # an email whose extraction is never valid JSON is marked read after this many tries
 
 
+GONE = {"sold", "investment_occupied"}
+
+
+def is_discarded(payload: dict) -> bool:
+    return str((payload or {}).get("user_flag") or "").strip().lower() == "discarded"
+
+
+def is_favorite(payload: dict) -> bool:
+    return str((payload or {}).get("user_flag") or "").strip().lower() == "favorite"
+
+
+def only_known(payload: dict) -> dict:
+    """What a new reading of a known house really says: an empty list, ``unknown`` or a «no» that only means «not
+    written in the email» must not erase what the listing page or the owner gave before."""
+    kept = {k: v for k, v in payload.items() if v not in (None, "", [], {})}
+    if str(kept.get("listing_status") or "").endswith("unknown"):
+        kept.pop("listing_status")
+    if isinstance(kept.get("specs"), dict):
+        kept["specs"] = {k: v for k, v in kept["specs"].items() if v not in (None, "", False)}
+    return kept
+
+
 def match_fields(payload: dict) -> dict:
     """Flat fields for the alert filters of Hermes (``city``, ``max_price``, ``min_rooms``, ``min_surface_m2``…
     compare top-level keys). The listing keeps rooms and surface under ``specs`` and has no city field, so an
     alert «houses in <city>» or «at least 3 rooms» never matched a single house."""
-    from ui_api import city_of   # lazy: ui_api builds the plugin manifest at import
     specs = payload.get("specs") if isinstance(payload.get("specs"), dict) else {}
     fields = {"city": city_of(payload) or None, "rooms": specs.get("rooms"), "surface_m2": specs.get("surface_m2"),
               "bedrooms": specs.get("bedrooms"), "bathrooms": specs.get("bathrooms")}
@@ -97,6 +123,25 @@ class ScoutWorker:
         if legacy_key and legacy_key in updated:
             updated.pop(legacy_key, None)
         return updated
+
+    def _save(self, record: dict, payload: dict, status: str | None = None) -> bool:
+        """Write only what this pass changed on ``record`` (Archive merges the payload key by key). The maintenance
+        reads every house, then works for minutes on the pages: writing the whole payload back put the owner's mark
+        and corrected state of before over the ones given meanwhile."""
+        before = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+        changed = {k: v for k, v in payload.items() if k not in before or before[k] != v}
+        return self.vault.upsert_entity({
+            "entity_id": str(record.get("entity_id")), "domain": record.get("domain") or self.target_domain,
+            "status": status or record.get("status") or "active", "payload": changed})
+
+    def _price_changed(self, entity_id: str, before: dict, after: dict) -> None:
+        """Tell Hermes about a cheaper house (it writes to the owner only when the price is below the last one told).
+        A discarded or sold house says nothing."""
+        old, new = before.get("price"), after.get("price")
+        if not old or not new or new >= old or is_discarded(after) or after.get("listing_status") in GONE:
+            return
+        logger.info("event=listing_price_drop entity_id=%s old=%s new=%s", entity_id, old, new)
+        self._publish_entity_event(entity_id, after)
 
     def _publish_entity_event(self, entity_id: str, payload: dict) -> bool:
         """Publish entity.upserted to Hermes via Hub. Returns True on success."""
@@ -190,13 +235,8 @@ class ScoutWorker:
             if new_location.get("lat") is None or new_location.get("lon") is None:
                 continue
 
-            upsert_payload = {
-                "entity_id": str(entity_id),
-                "domain": record.get("domain", self.target_domain),
-                "status": record.get("status", "active"),
-                "payload": enriched_payload,
-            }
-            if self.vault.upsert_entity(upsert_payload):
+            if self._save(record, enriched_payload):
+                record["payload"] = enriched_payload        # the steps below work on what is stored now
                 enriched += 1
 
         logger.info(
@@ -250,14 +290,11 @@ class ScoutWorker:
                     legacy_key="atlas_enriched",
                 )
 
-                upsert_payload = {
-                    "entity_id": str(entity_id),
-                    "domain": record.get("domain", self.target_domain),
-                    "status": record.get("status", "active"),
-                    "payload": enriched_payload,
-                }
-                if self.vault.upsert_entity(upsert_payload):
+                if self._save(record, enriched_payload):
+                    record["payload"] = enriched_payload
+                    self._price_changed(entity_id, payload, enriched_payload)
                     enrichment_retried += 1
+                    enrichment_failed_again = 0
                     logger.info(
                         "event=listing_enrichment_succeeded Listing enrichment succeeded | entity_id=%s",
                         entity_id,
@@ -293,7 +330,7 @@ class ScoutWorker:
                 payload,
                 "event_dispatch",
                 legacy_key="hermes_notified",
-            ):
+            ) or is_discarded(payload):
                 continue  # Not pending; skip
 
             logger.info(
@@ -309,12 +346,7 @@ class ScoutWorker:
                     False,
                     legacy_key="hermes_notified",
                 )
-                self.vault.upsert_entity({
-                    "entity_id": str(entity_id),
-                    "domain": record.get("domain", self.target_domain),
-                    "status": record.get("status", "active"),
-                    "payload": notified_payload,
-                })
+                self._save(record, notified_payload)
                 hermes_retried += 1
                 logger.info(
                     "event=hermes_notification_sent Hermes notification sent | entity_id=%s",
@@ -346,7 +378,8 @@ class ScoutWorker:
             )
 
         # ── Pruning: archive sold / investment_occupied listings ─────────────
-        prune_statuses = {"sold", "investment_occupied"}
+        # A favourite stays on its page with its state: the owner must see that it is gone.
+        prune_statuses = GONE
         pruned = 0
         for record in (records or []):
             entity_id = record.get("entity_id")
@@ -357,14 +390,9 @@ class ScoutWorker:
             listing_status = str(
                 payload.get("listing_status", "") or ""
             ).strip().lower()
-            if listing_status not in prune_statuses:
+            if listing_status not in prune_statuses or is_favorite(payload):
                 continue
-            self.vault.upsert_entity({
-                "entity_id": str(entity_id),
-                "domain": record.get("domain", self.target_domain),
-                "status": "inactive",
-                "payload": payload,
-            })
+            self._save(record, payload, status="inactive")
             pruned += 1
             logger.info(
                 "event=entity_pruned_inactive entity_id=%s listing_status=%s",
@@ -415,12 +443,7 @@ class ScoutWorker:
                 recheck_failed = 0
             new_status = str(enriched.get("listing_status", "") or "").strip().lower()
             if new_status in prune_statuses and _status not in prune_statuses:
-                self.vault.upsert_entity({
-                    "entity_id": str(entity_id),
-                    "domain": record.get("domain", self.target_domain),
-                    "status": "inactive",
-                    "payload": enriched,
-                })
+                self._save(record, enriched, status="active" if is_favorite(payload) else "inactive")
                 url_sold_count += 1
                 logger.info(
                     "event=url_recheck_found_sold entity_id=%s old_status=%s url=%s",
@@ -430,12 +453,8 @@ class ScoutWorker:
                 # Remember the check even when nothing changed: without it every listing page was opened
                 # again at every cycle (one per arriving mail).
                 enriched["_last_url_check_ts"] = time.time()
-                self.vault.upsert_entity({
-                    "entity_id": str(entity_id),
-                    "domain": record.get("domain", self.target_domain),
-                    "status": record.get("status", "active"),
-                    "payload": enriched,
-                })
+                self._save(record, enriched)
+                self._price_changed(entity_id, payload, enriched)
 
         if url_recheck_count:
             logger.info(
@@ -579,6 +598,8 @@ class ScoutWorker:
                 for rid in covering_record_ids
             )
             existing_entity = known_entities.get(url) or {}
+            self._update_price(url, [a for rid in covering_record_ids for a in parsed.url_amounts.get((rid, url), [])],
+                               existing_entity)
             updated = self.status_updater.check_and_update(
                 entity_id=url,
                 combined_email_text=combined_text,
@@ -619,7 +640,7 @@ class ScoutWorker:
                     len(batch),
                 )
                 outcome = self._process_llm_batch(
-                    batch_index, batch, parsed.record_id_to_clean_text
+                    batch_index, batch, parsed.record_id_to_clean_text, parsed, known_entities
                 )
                 if outcome != "ok":
                     for record in batch:
@@ -668,12 +689,56 @@ class ScoutWorker:
     #  Private helpers
     # ─────────────────────────────────────────────────────────────────
 
+    def _update_price(self, url: str, amounts: list[int], record: dict) -> None:
+        """A known house comes back in an alert with another price («price drop» emails): store it and tell."""
+        payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+        old = payload.get("price")
+        new = pick_price(amounts, old) if old and amounts else None
+        if not new or new == old:
+            return
+        updated = with_price(payload, new, old)
+        if self._save(record, updated):
+            record["payload"] = updated             # the status scan writes on top of this
+            logger.info("event=listing_price_updated entity_id=%s old=%s new=%s", url, old, new)
+            self._price_changed(url, payload, updated)
+
+    def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active") -> bool:
+        """Complete one house (position, page), store it and tell Hermes."""
+        payload["url"] = normalize_listing_url(str(payload.get("url") or entity_id)) or entity_id
+        t_geo = time.perf_counter()
+        payload = enrich_payload_geolocation(payload, self.geocoder)
+        logger.info("event=geo_enrich_done ms=%d entity_id=%s", int((time.perf_counter() - t_geo) * 1000), entity_id)
+        if self.enable_listing_enrichment:
+            payload = enrich_payload_from_listing(payload)
+        house = HouseEntity.from_extracted(entity_id=entity_id, payload=payload, domain=self.target_domain, status=status)
+        payload = house.payload.model_dump(mode="json")
+        body = house.to_archive_upsert_payload()
+        before = (known or {}).get("payload") if isinstance((known or {}).get("payload"), dict) else {}
+        if known:
+            payload = {**before, **only_known(payload)}
+            body["payload"] = only_known(body["payload"])
+        location = payload.get("location") if isinstance(payload.get("location"), dict) else {}
+        logger.info("event=entity_processed entity_id=%s geo=%s summary_len=%d known=%s", house.entity_id,
+                    "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))
+        if not self.vault.upsert_entity(body):
+            return False
+        if is_discarded(payload):
+            return True                             # the owner said no to this house: no notification
+        if not self._publish_entity_event(entity_id=house.entity_id, payload=payload):
+            # Mark as pending notification so reconcile can retry when Hermes / Hub recovers.
+            pending = self._set_step_pending(payload, "event_dispatch", True, legacy_key="hermes_notified")
+            self.vault.upsert_entity({"entity_id": house.entity_id, "domain": self.target_domain, "status": house.status,
+                                      "payload": {"pending_steps": pending["pending_steps"]}})
+        return True
+
     def _process_llm_batch(
         self,
         batch_index: int,
         batch: list[dict],
         record_id_to_clean_text: dict[int, str],
-    ) -> bool:
+        parsed=None,
+        known_entities: dict[str, dict] | None = None,
+    ) -> str:
         """Run LLM extraction on one batch of email records.
 
         Returns ``"ok"``, ``"model_unavailable"`` (no answer: the caller stops and the emails wait) or
@@ -724,114 +789,40 @@ class ScoutWorker:
                 len(extracted_data),
             )
 
+            known_entities = known_entities or {}
+            batch_ids = [r["id"] for r in batch]
+            # Links of these emails: what the model answers is checked against them.
+            links = {u: rid for rid in batch_ids for u in (parsed.record_id_to_urls.get(rid) or [])} if parsed else {}
+            stored: set[str] = set()
             for item in extracted_data:
-                entity_id = item.get("entity_id")
-                payload = item.get("payload")
-
-                if not isinstance(payload, dict):
-                    payload = item
-                    entity_id = entity_id or item.get("url")
-                elif not entity_id:
-                    entity_id = payload.get("url")
-
-                if not entity_id or entity_id in ["", "null", None]:
+                if not isinstance(item, dict):
                     continue
-
-                raw_summary = str(payload.get("summary", "")).strip(
-                ) if isinstance(payload, dict) else ""
-                raw_address = str(payload.get("address", "")).strip(
-                ) if isinstance(payload, dict) else ""
-                logger.info(
-                    "event=ai_raw_entity AI raw entity | entity_id=%s",
-                    entity_id,
-                )
-                logger.info(
-                    "event=raw_summary_len_raw_address AI raw fields | raw_summary_len=%s raw_address=%s",
-                    len(raw_summary),
-                    raw_address,
-                )
-                if raw_summary and (raw_summary.endswith("...") or raw_summary.endswith("…")):
-                    logger.warning(
-                        "event=ai_returned_truncated_summary AI returned truncated summary | preview=%s",
-                        raw_summary[:150],
-                    )
-
-                normalized_entity_id = normalize_listing_url(str(entity_id))
-                payload_url = payload.get("url") if isinstance(
-                    payload, dict) else None
-                if payload_url:
-                    payload["url"] = normalize_listing_url(str(payload_url))
-                else:
-                    payload["url"] = normalized_entity_id
-
-                t_geo = time.perf_counter()
-                payload = enrich_payload_geolocation(payload, self.geocoder)
-                logger.info(
-                    "event=geo_enrich_done ms=%d entity_id=%s",
-                    int((time.perf_counter() - t_geo) * 1000),
-                    normalized_entity_id,
-                )
-                if self.enable_listing_enrichment:
-                    payload = enrich_payload_from_listing(payload)
-
-                house = HouseEntity.from_extracted(
-                    entity_id=normalized_entity_id,
-                    payload=payload,
-                    domain=self.target_domain,
-                    status=item.get("status", "active"),
-                )
-                normalized_entity_id = house.entity_id
-                payload = house.payload.model_dump()
-
-                final_summary = str(payload.get("summary", "")).strip()
-                final_address = str(payload.get("address", "")).strip()
-                final_location = payload.get("location") if isinstance(
-                    payload.get("location"), dict) else {}
-                has_geo = final_location.get("lat") is not None
-                summary_truncated = final_summary.endswith(
-                    "...") or final_summary.endswith("…")
-                logger.info(
-                    "event=entity_processed Entity processed | entity_id=%s",
-                    normalized_entity_id,
-                )
-                logger.info(
-                    "event=address_geo Entity address and geo | address=%s geo=%s",
-                    final_address,
-                    "yes" if has_geo else "no",
-                )
-                logger.info(
-                    "event=summary_len_truncated Entity summary stats | summary_len=%s truncated=%s",
-                    len(final_summary),
-                    summary_truncated,
-                )
-                if summary_truncated:
-                    logger.warning(
-                        "event=truncated_summary Truncated summary | preview=%s",
-                        final_summary[:150],
-                    )
-
-                entity_upsert_payload = house.to_archive_upsert_payload()
-                if self.vault.upsert_entity(entity_upsert_payload):
+                payload = item.get("payload") if isinstance(item.get("payload"), dict) else dict(item)
+                entity_id = normalize_listing_url(str(item.get("entity_id") or payload.get("url") or ""))
+                if links and entity_id not in links:
+                    entity_id = normalize_listing_url(str(payload.get("url") or ""))
+                if not entity_id.startswith("http") or (links and entity_id not in links):
+                    logger.warning("[🔄] event=extracted_link_not_in_email link=%s", entity_id[:120])
+                    continue                        # a link the model made up: the check below adds the real one
+                if entity_id in stored:
+                    continue
+                stored.add(entity_id)
+                payload["url"] = entity_id
+                if links:                           # the price written next to the link wins over a misread one
+                    amounts = parsed.url_amounts.get((links[entity_id], entity_id)) or []
+                    if amounts and to_price(payload.get("price")) not in amounts:
+                        payload["price"] = pick_price(amounts)
+                if self._store_house(entity_id, payload, known_entities.get(entity_id)):
                     found_entities += 1
-                    ok = self._publish_entity_event(
-                        entity_id=normalized_entity_id,
-                        payload=payload,
-                    )
-                    if not ok:
-                        # Mark as pending notification so reconcile can retry
-                        # when Hermes / Hub recovers.
-                        pending_payload = self._set_step_pending(
-                            payload,
-                            "event_dispatch",
-                            True,
-                            legacy_key="hermes_notified",
-                        )
-                        self.vault.upsert_entity({
-                            "entity_id": str(normalized_entity_id),
-                            "domain": self.target_domain,
-                            "status": house.status,
-                            "payload": pending_payload,
-                        })
+
+            # Houses of these emails the model left out: stored from the email's own words, never lost.
+            for url, record_id in links.items():
+                if url in stored or url in known_entities:
+                    continue
+                logger.warning("[🔄] event=listing_missing_from_answer url=%s stored_from=email", url)
+                if self._store_house(url, payload_from_text(url, parsed.url_text.get((record_id, url), ""),
+                                                            parsed.url_amounts.get((record_id, url)) or []), None):
+                    found_entities += 1
 
             logger.info(
                 "event=extracted_entities_using Extracted entities | count=%s model=%s",

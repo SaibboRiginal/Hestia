@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import struct
 import sys
@@ -1243,14 +1244,17 @@ def flow_shell(ctx: dict) -> None:
     step(A, "New pages in the browser (Discover, System, new modules)")(pages)
 
 
+from flows_house import flow_house  # noqa: E402  (the house hunt has its own stand-in portals: one file)
+from flows_telegram import flow_telegram  # noqa: E402
+
 AREAS = {"hercules": flow_hercules, "hygieia": flow_hygieia, "wardrobe": flow_wardrobe, "agenda": flow_agenda,
          "presence": flow_presence, "settings": flow_settings, "plugins": flow_plugins, "mcp": flow_mcp, "webui": flow_webui,
-         "transfer": flow_transfer, "life": flow_life, "shell": flow_shell}
+         "transfer": flow_transfer, "life": flow_life, "shell": flow_shell, "house": flow_house, "telegram": flow_telegram}
 
 
 def main(argv: list[str]) -> int:
     wanted = [a for a in argv if a in AREAS] or list(AREAS)
-    ctx: dict = {}
+    ctx: dict = {"real_model": bool(os.getenv("GEMINI_API_KEY") or os.getenv("ORACLE_KEY_GEMINI"))}
     notes: list[str] = []
     for name in wanted:
         try:
@@ -1264,4 +1268,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    sys.modules.setdefault("flows", sys.modules["__main__"])     # flows_house shares this run's report
     raise SystemExit(main(sys.argv[1:]))

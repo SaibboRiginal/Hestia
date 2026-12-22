@@ -38,6 +38,7 @@ services:
     environment:
       - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}   # a TEST bot from @BotFather
       - ALLOWED_USER_ID=${ALLOWED_USER_ID:-}         # your numeric Telegram id (who the test bot answers)
+      - TELEGRAM_API_URL=${TELEGRAM_API_URL:-}       # tools/cloud_test/fake_telegram.py; empty = Telegram's own
 
   hecate:
     environment:

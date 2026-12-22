@@ -64,13 +64,16 @@ BASE_IMAGES = {
     "ankane/pgvector": f"{MIRROR}/ankane/pgvector",
     "swaggerapi/swagger-ui": f"{MIRROR}/swaggerapi/swagger-ui",
 }
-NEEDS_CA = ("node:22-alpine", "mcr.microsoft.com/dotnet/sdk:9.0")  # build stages that download packages
+# With a proxy CA: build stages that download packages, and the images whose services call the internet. python and
+# aspnet used to get it only through the Ubuntu stand-ins, so with Debian's servers allowed every pip install failed.
+NEEDS_CA = ("node:22-alpine", "mcr.microsoft.com/dotnet/sdk:9.0", "python:3.12-slim",
+            "mcr.microsoft.com/dotnet/aspnet:9.0")
 # Gemini steps of every bench chain (Oracle blocks; key ORACLE_KEY_GEMINI from GEMINI_API_KEY). The free tier
 # gives each model about 20 requests a day: four models = four quotas, when one is out (or busy, 503) the chain
 # moves on. Flash-Lite first: seconds per answer, the bigger Flash thinks for a minute on Hestia's 240 tools.
 GEMINI_CHAIN = {"label": "Gemini (bench)", "steps": [
     {"provider": "gemini", "model": m} for m in (
-        "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-3.5-flash-lite",
+        "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite",
         "gemini-flash-lite-latest", "gemini-3.1-flash-lite")]}
 # A Claude cloud environment may hold the key already under Oracle's own name: the bench accepts both.
 if os.getenv("ORACLE_KEY_GEMINI") and not os.getenv("GEMINI_API_KEY"):

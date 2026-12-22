@@ -1,5 +1,7 @@
 import asyncio
 import os
+import re
+import threading
 from typing import Any, Awaitable, Callable, Optional
 
 import requests
@@ -9,6 +11,16 @@ try:
     PLAYWRIGHT_AVAILABLE = True
 except ImportError:
     PLAYWRIGHT_AVAILABLE = False
+
+
+# A challenge page has almost no words to read. The portals load their anti-bot script on every page, so the marker
+# alone said «blocked» for listings that were read perfectly, and their data was thrown away.
+BLOCKED_MAX_WORDS = 150
+
+
+def _visible_words(html: str) -> int:
+    text = re.sub(r"(?is)<(script|style|noscript|head)\b.*?</\1\s*>", " ", html or "")
+    return len(re.sub(r"(?s)<[^>]+>", " ", text).split())
 
 
 def _is_blocked(html: str) -> bool:
@@ -22,7 +34,7 @@ def _is_blocked(html: str) -> bool:
         "why_captcha",
         "/captcha/",
     ]
-    return any(marker in text for marker in blocked_markers)
+    return any(marker in text for marker in blocked_markers) and _visible_words(html) < BLOCKED_MAX_WORDS
 
 
 def _cdp_endpoints(default_port: int) -> list[str]:
@@ -61,6 +73,9 @@ def _edge_bin() -> str:
     return edge_bin
 
 
+_edge_lock = threading.Lock()
+
+
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int) -> Any:
     """Open the persistent Edge profile, give ``work`` a fresh page, close everything. Shared by plain fetches
     and site recipes (``recipes.py``). Returns None when Playwright is not installed."""
@@ -91,17 +106,25 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int) -> 
             finally:
                 await context.close()
 
-    loop = asyncio.new_event_loop()
-    asyncio.set_event_loop(loop)
-    try:
-        return loop.run_until_complete(run())
-    finally:
-        loop.close()
+    # One browser at a time: the profile folder is locked by the running one, a second launch failed.
+    with _edge_lock:
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            return loop.run_until_complete(run())
+        finally:
+            loop.close()
 
 
 def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_override: Optional[str] = None) -> Optional[dict]:
     async def work(page) -> dict:
-        await page.goto(url, wait_until="networkidle", timeout=timeout_seconds * 1000)
+        # The page counts as open when its document is there. «networkidle» never comes on portals with adverts
+        # and live chats: every fetch ended in a timeout and nothing was read.
+        response = await page.goto(url, wait_until="domcontentloaded", timeout=timeout_seconds * 1000)
+        try:
+            await page.wait_for_load_state("networkidle", timeout=min(5000, timeout_seconds * 500))
+        except Exception:  # noqa: BLE001 — a page still loading adverts is fine
+            pass
         if wait_ms > 0:
             await page.wait_for_timeout(wait_ms)
         html = await page.content()
@@ -109,7 +132,7 @@ def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_overrid
             "fetch_method": "edge_local",
             "url": url,
             "final_url": page.url,
-            "http_status": 200,
+            "http_status": response.status if response else 200,     # 404/410 = the listing is gone
             "blocked": _is_blocked(html),
             "content_length": len(html),
             "html": html,

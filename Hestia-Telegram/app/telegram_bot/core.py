@@ -7,6 +7,7 @@ import logging
 
 import requests
 import telebot
+from telebot import apihelper
 
 import message_format
 import session_store
@@ -53,6 +54,13 @@ def resolve_notify_target(target) -> str:
         return value
     allowed = [x.strip() for x in str(ALLOWED_USER_ID or "").split(",") if x.strip()]
     return allowed[0] if allowed else ""
+
+
+# Infrastructure: a self-hosted Bot API server (or the stand-in of the test bench). Empty = Telegram's own.
+if _api_url := os.getenv("TELEGRAM_API_URL", "").strip().rstrip("/"):
+    apihelper.API_URL = _api_url + "/bot{0}/{1}"
+    apihelper.FILE_URL = _api_url + "/file/bot{0}/{1}"
+
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
 
 HUB_API_URL = os.getenv(
