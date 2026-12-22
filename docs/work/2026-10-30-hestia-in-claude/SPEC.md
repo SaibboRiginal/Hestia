@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.2 |
+| **Version** | 2.3 |
 | **Source** | User via external chat (project thread «Progettare un marketplace Claude per Hestia», 2026-10-30) |
 | **Status** | Approved 2026-10-30 (Marko, cards) — implemented, see PROGRESS.md; Marko real run pending |
 
@@ -10,6 +10,7 @@ Versioning: minor = refinement, major = scope/design change.
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
+| 2.3 | 2026-12-22 | New look of the band, approved on a preview: one framed row aligned with the prompt, modes as one segmented control (chosen one amber), status dot + words, light icon buttons at the right (WebUI icons), the WebUI's current mark (ring) in band and plugin icon. Explanations inside: one line under the pointer, `?` pane and `/hestia help`. Native buttons where a surface or an older Claude Code refuses drawn ones. Minimum Claude Code 2.1.299 (tried) | Marko: band ugly and rough; look approved; modes and buttons not clear |
 | 2.2 | 2026-12-22 | Ready for Marko's test: mod code English (modes `off · tools · hestia`, panes `memory · status · development`, commands in English plus the words of each language), band texts translated by the owner's language carried by `assistant_profile` (`language`, read in both on-modes), hidden prompts English; install lines fixed everywhere (`/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, Claude app Plugins page) | the English rename left the mod half Italian with type errors; the documented install line was wrong (Marko 2026-12-22: «make the bar ready so I can test it») |
 | 1.0 | 2026-10-30 | Plugin `hestia` (MCP + 5 skills + commands) + `hestia-dev` + marketplace | first request |
 | 2.1 | 2026-10-30 | Answers: three modes, default *off*, Claude memory import only on command with preview. Implementation details: cap is `oracle.chat.profile_max_tokens` (group Contesto, advanced); the Memoria page already filters by origin (no change); the mod's MCP server uses OAuth only (no token header in the plugin); prompt section refreshed per request (no invalidate needed); `check.py` replaced by `claude plugin validate` + `claude plugin test` (the plugins' own tests), CI has no Claude CLI | Marko's answers on the cards; what the code showed |

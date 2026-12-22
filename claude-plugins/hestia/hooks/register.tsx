@@ -17,12 +17,12 @@ const busy = atom({ plugin: 'hestia', key: 'busy' } as const, '')
 
 const PANE = 'hestia-pane'
 const MODES: { id: HestiaMode; label: string }[] = [
-  { id: 'off', label: 'off' },
-  { id: 'tools', label: 'tools' },
+  { id: 'off', label: 'Off' },
+  { id: 'tools', label: 'Tools' },
   { id: 'hestia', label: 'Hestia' },
 ]
-const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development' }
-const COMMANDS = 'on · tools · off · remember · memory · status · development · import-memory · refresh'
+const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development', help: 'How it works' }
+const COMMANDS = 'on · tools · off · remember · memory · status · development · import-memory · refresh · help'
 
 // Texts people read: English here, translated by the owner's language (Hestia's «Language» setting, carried by
 // `assistant_profile`); Italian until Hestia has answered once, like hestia_common.i18n.
@@ -48,13 +48,46 @@ async function langOf($: EngineInterface): Promise<string> {
 }
 const PROFILE_TTL_MS = 10 * 60 * 1000
 const STATUS_TTL_MS = 60 * 1000
-const ACCENT = '#C07A3A'
-// Hestia's mark (WebUI logo): outer diamond stroke, inner diamond filled, amber like the README banner.
-const LOGO =
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18">` +
-  `<path d="M12 2.5 21.5 12 12 21.5 2.5 12Z" fill="none" stroke="${ACCENT}" stroke-width="1.8" stroke-linejoin="round"/>` +
-  `<path d="M12 7.2 16.8 12 12 16.8 7.2 12Z" fill="${ACCENT}"/></svg>`
-const LOGO_OFF = LOGO.replaceAll(ACCENT, '#8A8F98')
+const ACCENT = '#A8602A' // white text on it stays readable, light theme and dark
+const IDLE = '#6B7079'
+const GREY = '#8A8F98' // icons: one grey that reads on both themes
+// Hestia's mark, the same as the WebUI's <hx-logo>: the hearth seen from above.
+const logo = (ring: string, fire: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20">` +
+  `<circle cx="16" cy="16" r="12.5" fill="none" stroke="${ring}" stroke-width="3"/><circle cx="16" cy="16" r="5.5" fill="${fire}"/></svg>`
+const LOGO = logo('#C9793A', '#E9A15B')
+const LOGO_OFF = logo(GREY, GREY)
+// The WebUI's stroke icons (icon.component.ts): bookmark, brain, pulse, code.
+const icon = (path: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="${GREY}" ` +
+  `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
+type Action = 'remember' | 'memory' | 'status' | 'development'
+const ACTIONS: { id: Action; label: string; icon: string }[] = [
+  { id: 'remember', label: 'Remember', icon: icon('M6 3h12v18l-6-4-6 4z') },
+  { id: 'memory', label: 'Memory', icon: icon('M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-2zM15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1') },
+  { id: 'status', label: 'Status', icon: icon('M2 12h4l3-8 4 16 3-8h6') },
+  { id: 'development', label: 'Development', icon: icon('M16 18l6-6-6-6M8 6l-6 6 6 6') },
+]
+// One line each: shown in the band under the pointer.
+const HINTS: Record<HestiaMode | Action, string> = {
+  off: 'Plain Claude, without Hestia',
+  tools: "Claude talks, with Hestia's tools",
+  hestia: 'Hestia answers, and knows you',
+  remember: 'Saves what came up about you here',
+  memory: 'What Hestia remembers about you',
+  status: 'Which parts of Hestia are on',
+  development: 'The latest work on Hestia',
+}
+// The «?» pane: the same things in full.
+const HELP: { title: string; detail: string }[] = [
+  { title: 'Off', detail: 'Plain Claude: nothing of Hestia comes in and her tools are blocked.' },
+  { title: 'Tools', detail: 'Claude stays Claude, and can use Hestia: her memory, her state, the work on her code, her settings.' },
+  { title: 'Hestia', detail: 'Claude answers as Hestia: her personality, your instructions, what she remembers about you, and all her tools.' },
+  { title: 'Remember', detail: 'Claude rereads this conversation and saves in Hestia the lasting facts about you.' },
+  { title: 'Memory', detail: 'What Hestia remembers about you. You can also write a fact to save.' },
+  { title: 'Status', detail: 'The parts of Hestia, and whether each one is on.' },
+  { title: 'Development', detail: 'The latest changes to Hestia that were asked for, and how far they are.' },
+]
 
 // A Hestia tool, from this plugin's server or one the user added by hand: same Hestia, same switch.
 export const isHestiaTool = (name: string): boolean => /^mcp__[^_]*_*.*hestia.*__/i.test(name)
@@ -134,7 +167,7 @@ async function loadStatus($: EngineInterface, force = false): Promise<void> {
     const up = Number(health.healthy_count ?? 0)
     const down = Number(health.unhealthy_count ?? 0)
     next.online = true
-    next.services = down ? tr(lang, '{up}/{all} services running', { up, all: up + down }) : tr(lang, 'all running')
+    next.services = down ? tr(lang, '{up}/{all} services running', { up, all: up + down }) : tr(lang, 'All running')
     const forge = (await call($, 'forge_status')) as Record<string, unknown>
     next.queue = Array.isArray(forge.queue) ? forge.queue.length : null
   } catch {
@@ -160,6 +193,7 @@ async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<
 async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promise<void> {
   await update($, pane, () => ({ kind, rows: [], error: '' }))
   void $.ui.open({ id: PANE, title: tr(await langOf($), `Hestia · ${PANES[kind]}`) })
+  if (kind === 'help') return
   try {
     let rows: HestiaRow[] = []
     if (kind === 'memory') {
@@ -212,7 +246,7 @@ export const register: Register = (on, options) => {
     await $.command.register({
       name: 'hestia',
       description: `Hestia: ${COMMANDS}`,
-      argumentHint: '[on|tools|off|remember|memory|status|development|import-memory|refresh]',
+      argumentHint: '[on|tools|off|remember|memory|status|development|import-memory|refresh|help]',
     })
     // Nothing reaches Hestia while off: no network, no consent prompt in sessions that never use her.
     if ((await currentMode($, cfg)) !== 'off' && cfg.configured) void loadProfile($)
@@ -248,6 +282,9 @@ export const register: Register = (on, options) => {
         if (await off()) return offText()
         void $.prompt.submit({ text: IMPORT_PROMPT })
         return { text: tr(await langOf($), 'Preparing the preview of Claude’s memory: nothing is saved without your ok.') }
+      case 'help':
+        await openPane($, 'help')
+        return { text: tr(await langOf($), '{pane} pane open.', { pane: `«${tr(await langOf($), PANES.help)}»` }) }
       case 'refresh': {
         const got = await loadProfile($, true)
         await loadStatus($, true)
@@ -311,50 +348,107 @@ export const register: Register = (on, options) => {
     const lang = await langOf($)
     const lit = m !== 'off'
 
-    const Svg = 'Svg' in t ? t.Svg : null
-    const mark = Svg ? (
-      <Svg source={lit ? LOGO : LOGO_OFF} alt="Hestia" width={18} height={18} />
-    ) : (
-      <Text color={lit ? ACCENT : undefined} dimColor={!lit}>◈ </Text>
-    )
-
     const pick = (id: HestiaMode) => async () => {
       await update($, busy, () => id)
       const text = await setMode($, cfg, id)
       await update($, busy, () => '')
       $.ui.toast(text)
     }
+    const act = (id: Action) => async () => {
+      if (id === 'remember') $.ui.toast(await remember($, ''))
+      else await openPane($, id)
+    }
 
-    const line = !lit
-      ? ''
+    // Dot + words: what Hestia is doing now; off says what off means.
+    const [tone, line] = !lit
+      ? ['', tr(lang, HINTS.off)]
       : !cfg.configured
-        ? tr(lang, "Set Hestia's address in /config")
+        ? ['warning', tr(lang, "Set Hestia's address in /config")]
         : wait || st === null
-          ? tr(lang, 'Connecting Hestia…')
+          ? ['warning', tr(lang, 'Connecting Hestia…')]
           : !st.online
-            ? tr(lang, 'Unavailable: Claude carries on alone')
-            : [st.services, st.queue !== null ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
+            ? ['error', tr(lang, 'Unavailable')]
+            : ['success', [st.services, st.queue ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
                 count ? tr(lang, '{n} memories saved here', { n: count }) : '']
                 .filter(Boolean)
-                .join(' · ')
+                .join(' · ')]
 
-    const band = (
-      <Box flexDirection="column">
-        <Box flexDirection="row" gap={1} alignItems="center" flexWrap="wrap">
-          {mark}
-          {MODES.map(o => (
-            <Button key={`mode-${o.id}`} label={o.id === 'hestia' ? o.label : tr(lang, o.label)}
-                    variant={m === o.id ? 'primary' : undefined} dimColor={m !== o.id} onPress={pick(o.id)} />
-          ))}
-          {lit && <Text dimColor> </Text>}
-          {lit && <Button key="remember" label={tr(lang, 'Remember')} onPress={async () => $.ui.toast(await remember($, ''))} />}
-          {lit && <Button key="memory" label={tr(lang, 'Memory')} onPress={() => openPane($, 'memory')} />}
-          {lit && <Button key="status" label={tr(lang, 'Status')} onPress={() => openPane($, 'status')} />}
-          {lit && <Button key="development" label={tr(lang, 'Development')} onPress={() => openPane($, 'development')} />}
-        </Box>
-        {line !== '' && <Text dimColor size="footnote">{line}</Text>}
-      </Box>
+    // VS Code and the phone draw only a button's label: there, native buttons keep the chosen mode visible.
+    const canRich = e.surface === 'desktop' || e.surface === 'terminal'
+    const framed = e.surface === 'desktop'
+    const Svg = 'Svg' in t ? t.Svg : null
+    const mark = Svg ? (
+      <Svg source={lit ? LOGO : LOGO_OFF} alt="Hestia" width={20} height={20} />
+    ) : (
+      <Text color={lit ? ACCENT : undefined} dimColor={!lit}>◉</Text>
     )
+
+    const draw = (rich: boolean) => {
+      const modes = MODES.map(o => {
+        const chosen = m === o.id
+        const label = tr(lang, o.label)
+        return (
+          <Box key={`tip-${o.id}`} hover={{ scope: `hestia-${o.id}` }}>
+            {rich ? (
+              <Button key={`mode-${o.id}`} label={label} plain onPress={pick(o.id)}>
+                <Box paddingX={1} backgroundColor={chosen ? (lit ? ACCENT : IDLE) : undefined}>
+                  <Text color={chosen ? '#FFFFFF' : undefined} weight={chosen ? 'semibold' : 'regular'}>{label}</Text>
+                </Box>
+              </Button>
+            ) : (
+              <Button key={`mode-${o.id}`} label={label} variant={chosen ? 'primary' : undefined} dimColor={!chosen} onPress={pick(o.id)} />
+            )}
+          </Box>
+        )
+      })
+      const actions = ACTIONS.map(a => (
+        <Box key={`tip-${a.id}`} hover={{ scope: `hestia-${a.id}` }}>
+          {rich && framed && Svg ? (
+            <Button key={a.id} label={tr(lang, a.label)} plain onPress={act(a.id)}>
+              <Box flexDirection="row" gap={1} alignItems="center">
+                <Svg source={a.icon} alt="" width={15} height={15} />
+                <Text dimColor size="footnote">{tr(lang, a.label)}</Text>
+              </Box>
+            </Button>
+          ) : (
+            <Button key={a.id} label={tr(lang, a.label)} plain dimColor onPress={act(a.id)} />
+          )}
+        </Box>
+      ))
+      const hints = [...MODES, ...(lit ? ACTIONS : [])].map(o => (
+        <Box key={`hint-${o.id}`} display="none" hover={{ scope: `hestia-${o.id}`, display: 'flex' }}>
+          <Text dimColor italic size="footnote" wrap="truncate-end">{tr(lang, HINTS[o.id])}</Text>
+        </Box>
+      ))
+
+      const row = (
+        <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap" flexGrow={1}>
+          {mark}
+          <Box flexDirection="row" backgroundColor={framed ? 'promptBorder' : undefined}>{modes}</Box>
+          <Box flexDirection="row" gap={1} alignItems="center">
+            {tone !== '' && <Text color={tone}>●</Text>}
+            <Text dimColor size="footnote">{line}</Text>
+          </Box>
+          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">{hints}</Box>
+          <Box flexDirection="row" gap={2} alignItems="center">
+            {lit && actions}
+            <Button key="help" label="?" plain dimColor onPress={() => openPane($, 'help')} />
+          </Box>
+        </Box>
+      )
+      return framed ? (
+        <Box borderStyle="round" borderColor="promptBorder" paddingX={1} paddingY={0.25}>{row}</Box>
+      ) : (
+        row
+      )
+    }
+    // A Claude Code that refuses drawn buttons still gets the band, with native ones.
+    let band
+    try {
+      band = draw(canRich)
+    } catch {
+      band = draw(false)
+    }
     return below ? (
       <Box flexDirection="column">
         {band}
@@ -371,6 +465,18 @@ export const register: Register = (on, options) => {
     const view = await read($, pane)
     const lang = await langOf($)
     if (!view) return <Text dimColor>{tr(lang, 'Nothing to show.')}</Text>
+    if (view.kind === 'help') {
+      return (
+        <Box flexDirection="column" gap={1}>
+          {HELP.map(item => (
+            <Box key={`help-${item.title}`} flexDirection="column">
+              <Text weight="semibold">{tr(lang, item.title)}</Text>
+              <Text dimColor>{tr(lang, item.detail)}</Text>
+            </Box>
+          ))}
+        </Box>
+      )
+    }
     const room = Math.max(3, (e.viewport?.rows ?? 24) - 6)
     const Input = 'Input' in t ? t.Input : null
     const input =

@@ -2,7 +2,7 @@
 
 export type HestiaMode = 'off' | 'tools' | 'hestia'
 
-export type HestiaPane = 'memory' | 'status' | 'development'
+export type HestiaPane = 'memory' | 'status' | 'development' | 'help'
 
 export type HestiaProfile = {
   revision: string
