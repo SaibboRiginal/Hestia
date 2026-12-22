@@ -2,6 +2,7 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { ThemeService } from '../core/theme/theme.service';
 import { PluginsService } from '../features/plugins/plugins.service';
 import type { Character } from '../layout/characters/sprite';
+import type { Moment, Stage, StageOrder } from './mascot.service';
 
 export interface AppearanceNow {
   auto: boolean;
@@ -74,6 +75,13 @@ export class AppearanceService {
     const r = await this.plugins.call('aphrodite', 'PUT', '/api/appearance/choice/webui', { body: { [role]: id } });
     if (r.ok) await this.load();
     return r.ok;
+  }
+
+  /** A few orders for the characters after something happened; none when the day's limit is reached. */
+  async direct(stage: Stage, moment: Moment, page: string): Promise<StageOrder[]> {
+    const r = await this.plugins.call<{ orders?: StageOrder[] }>('aphrodite', 'POST', '/api/appearance/direct',
+      { body: { client: 'webui', stage, page, ...moment } });
+    return r.ok ? r.data?.orders ?? [] : [];
   }
 
   /** URL of a character's sprite sheet (served by the look module through the plugin image door). */

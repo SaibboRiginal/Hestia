@@ -80,7 +80,8 @@ public class OracleStreamService
         string? clientInstructions = null,
         CancellationToken ct = default,
         IReadOnlyList<object>? queued = null,
-        bool spoken = false)
+        bool spoken = false,
+        JsonElement? stage = null)
     {
         var body = new Dictionary<string, object>
         {
@@ -97,6 +98,9 @@ public class OracleStreamService
         // Live mode «Talk»: answered aloud (living-hestia F1).
         if (spoken)
             body["spoken"] = true;
+        // The characters on screen: the answer may carry orders for them (mascot-game).
+        if (stage is { ValueKind: JsonValueKind.Object } onStage && onStage.GetRawText().Length <= 2000)
+            body["stage"] = onStage;
 
         _logger.LogInformation("event=oracle_stream_start session={S} mode={M} model={D} msg_len={L}",
             sessionId, mode, model, message.Length);

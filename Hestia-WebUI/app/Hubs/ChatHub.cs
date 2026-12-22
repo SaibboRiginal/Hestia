@@ -189,7 +189,7 @@ public class ChatHub : Hub
         {
             await foreach (var evt in _oracleStream.StreamChatAsync(
                 userMessage, sessionId, mode, model, clientInstructions, cts.Token,
-                spoken: message.Spoken == true))
+                spoken: message.Spoken == true, stage: message.Stage))
             {
                 if (evt.Type == OracleStreamService.UnavailableType && pageContext.Length == 0)
                 {

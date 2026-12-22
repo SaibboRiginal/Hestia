@@ -220,6 +220,8 @@ from core.services import activity_log  # noqa: E402
 from core.services import prompt_config as _prompt_config  # noqa: E402
 from core.services import awareness  # noqa: E402
 from core.services import reaction_marker  # noqa: E402
+from core.services import stage_marker  # noqa: E402
+from hestia_common.stage import clean_stage  # noqa: E402
 from core.services import queued_chat  # noqa: E402
 from core.services import quoted_context  # noqa: E402
 
@@ -847,6 +849,9 @@ class ChatRequest(BaseModel):
     # The turn was heard and is answered aloud (WebUI «Talk», Telegram voice note with spoken replies): the answer
     # follows the voice contract (docs/work/2026-11-06-living-hestia F1).
     spoken: bool = False
+    # Who is on the owner's screen ({who: [assistant, pet], places: [names of blocks]}): the model may give them
+    # orders, sent back as `mascot.stage` signals (docs/work/2026-12-22-mascot-game).
+    stage: Optional[dict] = None
 
 
 class ChatResponse(BaseModel):
@@ -1127,6 +1132,9 @@ def chat_endpoint(req: ChatRequest, request: Request):
         reacts = (req.client or "") in reaction_marker.CLIENTS and turn_origin["level"] == "user"
         if reacts:
             instructions = "\n".join(p for p in (instructions, reaction_marker.INSTRUCTION) if p)
+        stage = clean_stage(req.stage) if turn_origin["level"] == "user" else None
+        if stage:
+            instructions = "\n".join(p for p in (instructions, stage_marker.instruction(stage)) if p)
         queued = [q for q in (req.queued or []) if isinstance(q, dict) and str(q.get("text") or "").strip()]
         if queued:
             message = queued_chat.compose(queued)
@@ -1147,6 +1155,8 @@ def chat_endpoint(req: ChatRequest, request: Request):
                 origin=turn_origin)
         if reacts:
             stream = reaction_marker.filter_stream(stream)
+        if stage:
+            stream = stage_marker.filter_stream(stream)
         # The owner's turn goes ahead of background work in the local-model queue (llm_bus).
         stream = llm_bus.bind(stream, llm_bus.for_origin(turn_origin))
         stream = llm_stats.bind_session(current_session, stream, client=req.client or "")

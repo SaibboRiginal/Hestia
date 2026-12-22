@@ -150,6 +150,11 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
   (3; 0 = none).
   A fourth line, when she wrote first today (Hermes item `kind: athena.talk`): the whole sentence, so his answer
   in any chat has its context; those items are left out of the notifications line.
+- **Orders to the characters on screen** (`core/services/stage_marker.py`, dossier `docs/work/2026-12-22-mascot-game`): a
+  client says who is on the owner's screen with `ChatRequest.stage` (`{who, places}`); only then, and only on owner turns, the
+  prompt explains `[[m:WHO ACT WHERE]]` (grammar in `hestia_common.stage`). The stream filter takes the markers out of tokens,
+  `final.reply` and the saved history, also when cut across tokens, and sends `{"type":"signal","event":"mascot.stage",
+  "data":{who, act, where?}}` (at most 3). Unknown orders disappear. An answer made only of orders is written as 👌.
 - **Reactions** (`core/services/reaction_marker.py`): for `webui`/`telegram` owner turns the prompt allows a leading
   `[[r:EMOJI]]`; the stream filter turns it into `{"type":"reaction","emoji"}` before the text, strips it from
   tokens, `final.reply` and the saved history; a marker-only answer → `final.reaction_only: true`, `reply: ""`.

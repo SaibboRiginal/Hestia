@@ -532,6 +532,10 @@ components:
           type: boolean
           default: false
           description: "The turn was heard and is answered aloud (WebUI Talk, Telegram voice note with spoken replies): Oracle adds the voice contract (1-2 spoken sentences, no lists/markdown). docs/work/2026-11-06-living-hestia"
+        stage:
+          type: object
+          nullable: true
+          description: "Characters on the owner's screen: {who: [assistant, pet], places: [names of blocks, max 14]}. The answer may then carry signal frames {type: signal, event: mascot.stage, data: {who, act, where?}}, never the markers. docs/work/2026-12-22-mascot-game"
 
     DisplayBlock:
       type: object
@@ -14595,6 +14599,19 @@ paths:
         - url: http://localhost:19023
       parameters:
         - {name: cid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/appearance/direct:
+    post:
+      tags: [Aphrodite]
+      summary: "A scene from a client: {client, why: back|wrote_first, stage: {who, places}, page?, away_minutes?, text?} → {orders: [{who, act, where?}], skipped?: nobody_on_screen|daily_limit|too_soon|no_answer}"
+      servers:
+        - url: http://localhost:19023
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
       responses:
         "200": {description: OK}
 

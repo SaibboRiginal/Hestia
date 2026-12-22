@@ -664,4 +664,4 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 
 ### Characters on the site (2026-12-22)
 
-`locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. Dossier `docs/work/2026-12-22-mascot-game`.
+`locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). Dossier `docs/work/2026-12-22-mascot-game`.

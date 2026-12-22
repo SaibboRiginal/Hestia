@@ -188,6 +188,10 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     nothing moves), hands (tap, hold, drag, throw; only the body takes the pointer, and a click on
     the pet over a button is the button's) and `MascotService.order({who, act,
     where})`, false when nobody can do it. «Riduci movimento» = still poses, still draggable.
+  - **Orders of the assistant**: every chat turn carries `stage` (who is on screen, names of the blocks; `ChatHubMessage.Stage`
+    → Oracle) and the answer may bring `mascot.stage` signals, done by `MascotService.perform` (each character its own
+    orders, one after the other). When the owner is back after 10 minutes, or the assistant writes first, the site asks
+    a little scene to `POST /api/appearance/direct` (few a day, limits in the settings). An order that cannot be done is ignored.
   - Tests of the engine without a browser: `npm test` in `Hestia-WebUI/frontend` (`tests/characters.test.mjs`, also in CI).
 - **Web Push** (`services/push.service.ts`, `public/sw.js`): Impostazioni → Personali → Messaggi → *Notifiche su
   questo dispositivo*: VAPID key from `GET /api/ui/push/key` (Hermes door; no key = «Non ancora attive sul

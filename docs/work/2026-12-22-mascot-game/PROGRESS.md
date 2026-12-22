@@ -6,11 +6,12 @@
 - [x] Settings: two choices (assistant, pet)
 - [x] Look page: choice with moving previews
 - [x] Engine tests (`npm test`, CI job), docs, texts
-- [ ] PR green and merged
+- [x] PR green and merged (#161)
 
 ## Phase 2 — orders from the model
-- [ ] Oracle marker → `mascot.stage` signal; WebUI executes
-- [ ] Director (Aphrodite + Themis limits)
+- [x] Oracle marker → `mascot.stage` signal; WebUI executes
+- [x] Director (Aphrodite + Themis limits)
+- [ ] PR green and merged
 
 ## Phase 3 — packs, editor, ComfyUI
 - [ ] Aphrodite packs + editor with previews
