@@ -64,6 +64,19 @@ def test_the_shadow_under_someone_lying_down_goes_too():
     assert abs(out.width - 230) < 14 and abs(out.height - 98) < 14
 
 
+def test_between_the_legs_and_under_who_floats_it_is_empty():
+    im = Image.new("RGB", (400, 500), (78, 84, 90))
+    d = ImageDraw.Draw(im)
+    d.ellipse((120, 60, 280, 220), FUR)
+    for x in (150, 220):
+        d.rectangle((x, 200, x + 34, 380), (60, 90, 160))
+    d.rectangle((150, 370, 254, 384), (240, 240, 240))                    # the shoes touch: the background is closed in
+    d.ellipse((90, 430, 310, 446), (230, 230, 230))                       # a light disc on the ground
+    [out] = drawing.cut_out([im])
+    assert abs(out.width - 160) < 10 and abs(out.height - 325) < 10
+    assert out.getpixel((out.width // 2, 230))[3] == 0 and out.getpixel((out.width // 2, 60))[3] > 200
+
+
 def test_own_transparency_is_kept_and_photos_are_refused():
     im = Image.new("RGBA", (200, 200))
     ImageDraw.Draw(im).ellipse((50, 50, 150, 170), (*FUR, 255))
@@ -137,7 +150,7 @@ def test_a_character_from_a_sentence(ap):
     start = Image.open(io.BytesIO(base64.b64decode(job["image_b64"])))
     assert start.size == (job["width"], job["height"]) and max(start.getpixel((5, 5))) - min(start.getpixel((5, 5))) < 30
     dark = Image.open(io.BytesIO(look.studio.guide("pet", "idle", "small black cat")))
-    assert min(dark.getpixel((5, 5))) > 180                               # a strong colour ends up in the fur; a dark one needs light
+    assert min(dark.getpixel((5, 5))) > 180                               # a dark one needs a light background
     with pytest.raises(Invalid):
         look.set_choice("webui", pet=c["id"])                             # still being drawn
     hub.ready(look, job)

@@ -85,8 +85,9 @@ def _far(a: Image.Image, b: Image.Image) -> Image.Image:
     return ImageChops.lighter(ImageChops.lighter(r, g), b_)
 
 
-def _pieces(mask: Image.Image, keep: float = .04) -> Image.Image:
-    """Only the large pieces of a mask: specks and leftovers of the background go."""
+def _pieces(mask: Image.Image, keep: float = .04, least: int = 0) -> Image.Image:
+    """Only the large pieces of a mask: specks and leftovers of the background go. With ``keep`` also what lies flat under
+    the largest one without touching it: the ground of who floats."""
     w, h = mask.size
     px, seen, out, found = mask.load(), bytearray(w * h), Image.new("L", mask.size, 0), []
     for y0 in range(h):
@@ -103,11 +104,16 @@ def _pieces(mask: Image.Image, keep: float = .04) -> Image.Image:
                         seen[b * w + a] = 1
                         todo.append((a, b))
             found.append(piece)
-    most = max((len(p) for p in found), default=0)
+    main = max(found, key=len, default=[])
+    foot = max((y for _, y in main), default=0)
     d = ImageDraw.Draw(out)
     for p in found:
-        if len(p) >= most * keep:
-            d.point(p, 255)
+        if len(p) < max(least, len(main) * keep):
+            continue
+        xs, ys = [x for x, _ in p], [y for _, y in p]
+        if keep and min(ys) > foot - 3 and max(xs) - min(xs) > 2.5 * (max(ys) - min(ys)):
+            continue
+        d.point(p, 255)
     return out
 
 
@@ -164,9 +170,11 @@ def _mask(im: Image.Image) -> Image.Image:
     colour = ImageStat.Stat(_border(small)).median
     strong = max(colour) - min(colour) > 90               # a strong colour is background also between arms and legs
     body = around.point([0 if v == 128 or (strong and v == 255) else 255 for v in range(256)])
-    if not strong and max(colour) - min(colour) > 12:     # a pale colour: only what is really that one (a white belly stays)
-        same = _far(small, Image.new("RGB", small.size, tuple(int(v) for v in colour))).point([255 if d < 15 else 0 for d in range(256)])
-        body = ImageChops.subtract(body, _pieces(same.filter(ImageFilter.MinFilter(3)), 0).filter(ImageFilter.MaxFilter(5)))
+    tinted = max(colour) - min(colour) > 12
+    if not strong and (tinted or 40 < sum(colour) / 3 < 170):
+        # A quiet colour: only what is really that one (on white a white belly stays).
+        same = _far(small, Image.new("RGB", small.size, tuple(int(v) for v in colour))).point([255 if d < (15 if tinted else 9) else 0 for d in range(256)])
+        body = ImageChops.subtract(body, _pieces(same.filter(ImageFilter.MinFilter(3)), 0, 25).filter(ImageFilter.MaxFilter(5)))
     body = _pieces(_no_shadow(small, _pieces(body), colour)).filter(ImageFilter.MinFilter(3))                   # the edge carries the background's tint
     return body.resize(im.size, Image.Resampling.BILINEAR).point([0 if v < 90 else min(255, int((v - 90) * 2.2)) for v in range(256)])
 

@@ -38,11 +38,11 @@ POSES: dict[str, dict[str, str]] = {
                   "judge": "arms crossed, unimpressed look, one eyebrow up, front view", "sleep": "sleeping, eyes closed, head down, front view"},
 }
 STYLE = {"pixel": "pixel art game sprite, thick clean outline, few flat colours",
-         "drawn": "clean anime line art, soft cel shading, cute game character"}
+         "drawn": "flat anime illustration, clean thick line art, simple cel shading, chibi mascot"}
 NEGATIVE = ("text, watermark, frame, scenery, room, furniture, ground, shadow, cropped, two characters, collage, sprite sheet, "
             "extra legs, extra arms, blurry, photo")
 STRENGTH = .75              # enough to forget the grey character it starts from, not its pose
-# The background it starts from: a quiet grey (a strong colour ends up in the fur), light for who is dark.
+# The background it starts from: a quiet grey (its tint on the edges harms nobody), light for who is dark.
 BACK, LIGHT_BACK = (78, 92, 96), (208, 216, 220)
 DARK = re.compile(r"\b(black|dark|night|shadow|raven|crow|panther|charcoal|navy|bat|gr[ea]y)\b", re.I)
 
@@ -208,21 +208,35 @@ class Studio:
             self._write(cid, {**self._row(cid), "words": words})
         return words
 
+    @staticmethod
+    def _no_flame(im: Image.Image) -> None:
+        """Without the flame on the head of the ready-made assistant: a model takes it for a lock of hair."""
+        px, w, h = im.load(), im.width, im.height
+        for x in range(w):
+            column = [px[x, y] for y in range(h // 3)]
+            flame = next((y for y, (r, g, b, a) in enumerate(column) if a and r > 200 and b < 120), None)
+            hair = next((y for y, (r, g, b, a) in enumerate(column) if a and b > r + 25 and b > 110), None)
+            if flame is not None and hair is not None and flame < hair:
+                im.paste((0, 0, 0, 0), (x, 0, x + 1, hair))
+
     def guide(self, role: str, pose: str, words: str, tint: tuple[int, ...] | None = None) -> bytes:
         """The picture a pose starts from: a ready-made character in that pose, grey (or in the colour of this one)."""
         key = "cat_grey" if role == "pet" else "spirit_he" if re.search(r"\b(man|boy|male|he)\b", words, re.I) else "spirit_she"
         about, (w, h) = _meta()[key], _meta()[key]["frame"].values()
         row = about["animations"].get(pose, about["animations"]["idle"])["row"]
         im = Image.open(ASSETS / f"{key}.png").convert("RGBA").crop((0, row * h, w, (row + 1) * h))
+        if role == "assistant":
+            self._no_flame(im)
         im = im.crop(im.getbbox())
-        light = im.convert("L").point([90 + v // 3 for v in range(256)])
+        light = im.convert("L").point([90 + v // 3 if role == "pet" else 50 + v * 2 // 3 for v in range(256)])
         c = tint or (255, 255, 255)
         im = Image.merge("RGBA", (*(light.point([min(255, int(v * (.45 + .55 * k / max(c)))) for v in range(256)]) for k in c), im.getchannel("A")))
         size = SIZE[role]
-        k = min(size[0] * .7 / im.width, size[1] * .8 / im.height)
+        high, foot = (.8, .9) if role == "pet" else (.66, .8)            # room for the legs the ready-made assistant has not
+        k = min(size[0] * .7 / im.width, size[1] * high / im.height)
         im = im.resize((round(im.width * k), round(im.height * k)), Image.Resampling.BICUBIC)
         out = Image.new("RGB", size, LIGHT_BACK if DARK.search(words) else BACK)
-        out.paste(im, ((size[0] - im.width) // 2, round(size[1] * .9) - im.height), im)
+        out.paste(im, ((size[0] - im.width) // 2, round(size[1] * foot) - im.height), im)
         buf = io.BytesIO()
         out.filter(ImageFilter.GaussianBlur(size[0] / 90)).save(buf, "PNG")
         return buf.getvalue()
