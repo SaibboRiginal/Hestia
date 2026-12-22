@@ -3426,13 +3426,14 @@ paths:
   /api/gateway/mail/messages:
     get:
       tags: [Hecate]
-      summary: Search the mailbox (IMAP)
+      summary: Search the mailbox (Gmail API)
       servers:
         - url: http://localhost:19003
       parameters:
         - {name: q, in: query, schema: {type: string}, description: "free text or raw IMAP criteria, e.g. FROM \"x\""}
         - {name: since, in: query, schema: {type: string}, description: ISO date}
         - {name: limit, in: query, schema: {type: integer, default: 50}}
+        - {name: light, in: query, schema: {type: boolean, default: false}, description: headers and first words only}
       responses:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
@@ -3454,6 +3455,8 @@ paths:
                 to: {type: string}
                 subject: {type: string}
                 body: {type: string}
+                thread_id: {type: string, description: the conversation of a reply}
+                in_reply_to: {type: string, description: Message-ID answered}
       responses:
         "200": {description: "{status, sent}"}
         "503": {description: Provider not configured or SMTP error}
