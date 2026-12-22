@@ -35,7 +35,7 @@
     dark character), strength 0.75: the ready-made character in that pose, in the colours of the description (an animal its first
     colour, then the one of its `idle`; a person hair, skin, top and trousers, `PARTS`; it gets legs, because the ready-made one
     floats and a model would draw somebody in a sack). The other poses of a **person** start from its own `idle` (`FROM_FIRST`,
-    strength 0.56-0.64): only face and arms change, body and clothes stay. Same seed for all, asked again = another seed.
+    strength about 0.7): only face and arms change, body and clothes stay. Same seed for all, asked again = another seed.
   - It asks for a **cartoon** (`FACE`, `STYLE`) and refuses the realistic: a half real face on a small body is unsettling. The words
     «mascot» and «sticker» stay out: some models draw a second character. A model made for cartoons or anime gives the best ones.
   - From the owner's drawings: PNG, WebP, JPEG or GIF with a plain or transparent background; one is enough; several, or an

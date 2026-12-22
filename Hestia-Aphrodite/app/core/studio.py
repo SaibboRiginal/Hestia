@@ -33,19 +33,19 @@ POSES: dict[str, dict[str, str]] = {
     "pet": {"idle": "calm, side profile, looking right", "run": "running fast, side view, facing right",
             "sit": "sitting, side view, facing right", "sleep": "sleeping curled up, eyes closed, side view",
             "jump": "jumping in the air, side view, facing right", "play": "playing, paws up, happy, side view, facing right"},
-    "assistant": {"idle": "standing, calm smile, front view", "talk": "talking, mouth open, front view",
-                  "think": "thinking, hand on chin, looking up, front view", "happy": "very happy, laughing, both arms raised high, face visible, front view",
-                  "judge": "arms crossed, unimpressed look, one eyebrow up, front view", "sleep": "standing asleep, eyes closed, head down, front view"},
+    "assistant": {"idle": "standing, calm smile, front view", "talk": "talking, wide open mouth, front view",
+                  "think": "thinking, hand on chin, looking up, front view", "happy": "laughing, happy, both eyes closed, wide open mouth, arms up, front view",
+                  "judge": "arms crossed, unimpressed look, one eyebrow up, front view", "sleep": "sleeping, asleep, both eyes closed, head down, front view"},
 }
 # A cartoon, never a doll: a face half real is unsettling. No «mascot» or «sticker»: some models draw a second character.
-FACE = {"pet": "cute cartoon animal, big head, big eyes", "assistant": "cute anime chibi character, both big eyes visible, tiny nose, arms and legs"}
+FACE = {"pet": "cute cartoon animal, big head, big eyes", "assistant": "cute anime chibi character, big eyes, tiny nose, arms and legs"}
 STYLE = {"pixel": "2d pixel art game sprite, thick dark outline, few flat colours",
          "drawn": "2d anime style, flat colours, clean line art, cel shading"}
 NEGATIVE = ("realistic, 3d render, doll, figurine, skin texture, lips, small eyes, creepy, logo, print on clothes, text, watermark, frame, "
             "scenery, room, furniture, ground, shadow, cropped, two characters, collage, sprite sheet, extra legs, extra arms, blurry, photo")
 STRENGTH = .75              # enough to forget the ready-made character it starts from, not its pose
 # The other poses of a person start from its own first drawing: only face and arms change, body and clothes stay.
-FROM_FIRST = {"talk": .56, "sleep": .58, "think": .62, "happy": .64, "judge": .62}
+FROM_FIRST = {"talk": .7, "sleep": .7, "think": .7, "happy": .7, "judge": .66}
 # The background it starts from: a quiet grey (its tint on the edges harms nobody), light for who is dark.
 BACK, LIGHT_BACK = (78, 92, 96), (208, 216, 220)
 # The colours of the description, for the first drawing: from a grey figure it would come out grey.
@@ -352,7 +352,10 @@ class Studio:
     def _ask(self, cid: str, row: dict, pose: str, words: str, first: Image.Image | None, seed: int) -> None:
         style = row.get("style") or "pixel"
         start, strength = self.start(row["role"], pose, words, first)
-        body = {"prompt": f"{STYLE[style]}, {FACE[row['role']]}, {words}, {POSES[row['role']][pose]}, full body, one character, centered, plain empty background",
+        doing, face = POSES[row["role"]][pose], FACE[row["role"]]
+        if "eyes closed" in doing:                        # «big eyes» would keep them open
+            face = ", ".join(part for part in face.split(", ") if "eyes" not in part)
+        body = {"prompt": f"{STYLE[style]}, {doing}, {face}, {words}, full body, one character, centered, plain empty background",
                 "negative": NEGATIVE, "purpose": "mascot", "width": SIZE[row["role"]][0], "height": SIZE[row["role"]][1], "seed": seed,
                 "strength": strength, "image_b64": base64.b64encode(start).decode(),
                 "ref": f"character:{cid}:{pose}", "by": "aphrodite", "callback": CALLBACK}
