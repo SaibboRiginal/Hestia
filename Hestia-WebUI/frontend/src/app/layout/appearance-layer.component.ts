@@ -23,6 +23,8 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
  * page (`<hx-characters>`, dossier 2026-12-22-mascot-game).
  * With «reduce motion» or the «Animations: reduced» knob the effect is off.
  */
+const first = (url: string) => url === '/' || url.startsWith('/today') || url.startsWith('/home');
+
 @Component({
   selector: 'hx-appearance-layer',
   imports: [IconComponent, CharactersComponent],
@@ -68,9 +70,9 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
 export class AppearanceLayerComponent {
   private look = inject(AppearanceService);
   private router = inject(Router);
-  /** The light effect lives on Home only (proposal 4). */
+  /** The light effect lives on Today and Home only (proposal 4). */
   readonly onHome = toSignal(this.router.events.pipe(filter(e => e instanceof NavigationEnd),
-    map(() => this.router.url.startsWith('/home'))), { initialValue: this.router.url.startsWith('/home') || this.router.url === '/' });
+    map(() => first(this.router.url))), { initialValue: first(this.router.url) });
   readonly bits = BITS;
   readonly effect = this.look.lightEffect;
   readonly icon = computed(() => ICON_EFFECT[this.effect()] || '');

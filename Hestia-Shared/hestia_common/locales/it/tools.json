@@ -1174,5 +1174,8 @@
  },
  "look_delete": {
   "summary": "Elimina un personaggio creato da te, dopo la tua conferma."
+ },
+ "day_view": {
+  "summary": "Mostra la tua giornata: impegni, piano, cosa aspetta una risposta."
  }
 }

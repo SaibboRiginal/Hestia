@@ -39,6 +39,7 @@ from .athena_settings import get_bool, get_float, get_int
 from .shared_imports import import_shared_symbol
 from .strategist import Strategist
 from .recap import EVENING_AT, EVENING_FLEX, JOB_EVENING, RecapComposer
+from .today import TodayView
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 TaskLifecycleStore = import_shared_symbol(
@@ -127,6 +128,7 @@ class AthenaRuntime:
         self.consolidator = MemoryConsolidator(hub_api_url=self.hub_api_url)
         # Daily recap (docs/work/2026-10-20-daily-recap): independent from the thinking loop.
         self.recap = RecapComposer(self.hub_api_url)
+        self.today = TodayView(self.recap)
         self._consolidation_ran_today: str = ""  # date iso
 
         # Skill curator (Plan P3b-10 — Hermes Agent pattern)

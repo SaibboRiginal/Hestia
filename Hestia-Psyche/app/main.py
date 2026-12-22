@@ -145,7 +145,7 @@ def delete_mood(mid: str):
 
 
 app.include_router(recap.recap_router("psyche", lambda d, n: recap.piece("psyche", tr("Mood"), icon="smile", order=28,
-                                                                         **psyche.recap(d, n)),
+                                                                         private=True, **psyche.recap(d, n)),
                                       today=psyche.today))
 
 

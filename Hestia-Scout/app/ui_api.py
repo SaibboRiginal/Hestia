@@ -338,7 +338,7 @@ def recap_facts(views: list[dict], day) -> dict:
         if ts and (ts.astimezone() if ts.tzinfo else ts).date() == day:
             new.append(v)
     if not new:
-        return {"done": []}
+        return {"handled": []}
     new.sort(key=lambda v: (v.get("price") is None, v.get("price") or 0))
     names = []
     for v in new[:2]:
@@ -348,7 +348,7 @@ def recap_facts(views: list[dict], day) -> dict:
     text = (tr("1 new listing: ") if len(new) == 1 else tr("{0} new listings: ", len(new))) + "; ".join(names)
     if len(new) > 2:
         text += tr("alt:: and {0} more", len(new) - 2)
-    return {"done": [{"text": text}]}
+    return {"handled": [{"text": text}]}   # found by the assistant, not something the owner did
 
 
 def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_status: Callable[[], dict]) -> APIRouter:
