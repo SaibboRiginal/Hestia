@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -58,7 +58,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
                      [class.offline]="w && !w.online" [class.empty]="!editing() && empty().has(it.widget + i)"
                      (hestia-widget-empty)="setEmpty(it.widget + i, $any($event).detail)">
               <header>
-                @if (editing()) { <hx-icon name="selector" [size]="15" class="grip"  [title]="'Drag to move' | tr" /> }
+                @if (editing()) { <hx-icon name="arrows-v" [size]="15" class="grip"  [title]="'Drag to move' | tr" /> }
                 <span class="wt">{{ it.title || w?.label || it.widget }}</span>
                 @if (w && !w.online) { <hx-badge tone="warning">{{ "offline" | tr }}</hx-badge> }
                 @if (!editing() && w?.open_page) {
@@ -68,6 +68,9 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
                   <select class="hx-select sz" [ngModel]="it.size" (ngModelChange)="setSize(i, $event)"  [attr.aria-label]="'Measure' | tr">
                     @for (s of (w?.sizes ?? ['m']); track s) { <option [value]="s">{{ sizeLabel[s] }}</option> }
                   </select>
+                  <!-- A finger can't drag and a keyboard neither: the same move, one place at a time. -->
+                  <button hx-btn variant="ghost" size="sm" icon="chevron-left" iconOnly [disabled]="i === 0" [attr.aria-label]="'Move earlier' | tr" [title]="'Move earlier' | tr" (click)="move(i, i - 1)"></button>
+                  <button hx-btn variant="ghost" size="sm" icon="chevron-right" iconOnly [disabled]="i === items().length - 1" [attr.aria-label]="'Move later' | tr" [title]="'Move later' | tr" (click)="move(i, i + 1)"></button>
                   <button hx-btn variant="ghost" size="sm" icon="settings" iconOnly  [attr.aria-label]="'Widget settings' | tr" (click)="configure(i)"></button>
                   <button hx-btn variant="ghost" size="sm" icon="trash" iconOnly  [attr.aria-label]="'alt::Remove' | tr" (click)="remove(i)"></button>
                 }
@@ -94,7 +97,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
             <button class="ci" (click)="add(w)">
               <span class="cl">{{ w.label }}</span>
               @if (w.help) { <span class="ch">{{ w.help }}</span> }
-              <span class="cs">{{ sizeLabel[w.size] }}@if (!w.online) { · offline }</span>
+              <span class="cs">{{ sizeLabel[w.size] }}@if (!w.online) { · {{ "offline" | tr }} }</span>
             </button>
           }
         </div>
@@ -166,6 +169,8 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 860px) {
       hx-page-header { padding-left: 56px; }
+      /* a finger moves with the arrows: no grip, and the title keeps its own line; every widget is one column wide */
+      .editing header { flex-wrap: wrap; } .editing .wt { flex-basis: 100%; } .editing .grip, .editing .sz { display: none; }
       .body { padding: 14px 12px 28px; }
       .grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
       .cell { grid-column: span 1 !important; grid-row: span 1 !important; min-height: 150px; }
@@ -247,6 +252,13 @@ export class DashboardPageComponent {
     return ctx;
   }
 
+  private gone = false;
+  constructor() {
+    inject(DestroyRef).onDestroy(() => (this.gone = true));
+    if (this.router.getCurrentNavigation()?.extras.state?.['compose']) this.compose();
+  }
+  private compose() { this.startEdit(); this.adding.set(true); }
+
   // ── edit mode ────────────────────────────────────────────────────────
   startEdit() { this.draft.set([...(this.current()?.items ?? [])]); this.editing.set(true); }
   cancelEdit() { this.editing.set(false); this.adding.set(false); }
@@ -260,7 +272,9 @@ export class DashboardPageComponent {
   dropOn(i: number) {
     const from = this.dragFrom;
     this.dragFrom = -1;
-    if (from < 0 || from === i) return;
+    if (from >= 0 && from !== i) this.move(from, i);
+  }
+  move(from: number, i: number) {
     this.draft.update(list => { const next = [...list]; const [moved] = next.splice(from, 1); next.splice(i, 0, moved); return next; });
   }
 
@@ -319,9 +333,8 @@ export class DashboardPageComponent {
     }
     const d: Dashboard = { id: uid().slice(0, 8), title, icon: 'grid', created_by: 'user', items: [] };
     if (await this.plugins.saveDashboards([...this.plugins.dashboards(), d])) {
-      await this.router.navigate(['/d', d.id]);
-      this.startEdit();
-      this.adding.set(true);
+      await this.router.navigate(['/d', d.id], { state: { compose: true } });   // from Home this is another page: it opens the catalog itself
+      if (!this.gone) this.compose();
     }
   }
 

@@ -12,6 +12,7 @@ from tools.geocoding import GeocodingService
 from worker.extractor import (
     enrich_payload_from_listing,
     enrich_payload_geolocation,
+    has_position,
     get_extractor_brain,
     normalize_listing_url,
     parse_ai_entities,
@@ -221,19 +222,15 @@ class ScoutWorker:
             if not entity_id or not payload:
                 continue
 
-            location = payload.get("location") if isinstance(
-                payload.get("location"), dict) else {}
-            has_geo = location.get("lat") is not None and location.get(
-                "lon") is not None
-            if has_geo:
+            if has_position(payload):
                 continue
 
             enriched_payload = enrich_payload_geolocation(
                 payload, self.geocoder)
             new_location = enriched_payload.get("location") if isinstance(
                 enriched_payload.get("location"), dict) else {}
-            if new_location.get("lat") is None or new_location.get("lon") is None:
-                continue
+            if new_location.get("lat") is None and not payload.get("location"):
+                continue                                # nothing found, nothing wrong to take away
 
             if self._save(record, enriched_payload):
                 record["payload"] = enriched_payload        # the steps below work on what is stored now
@@ -421,7 +418,7 @@ class ScoutWorker:
             _status = str(payload.get("listing_status", "") or "").strip().lower()
             if _status in prune_statuses:
                 continue  # already handled above
-            _url = str(payload.get("url", "")).strip()
+            _url = str(payload.get("url") or "").strip()
             if not _url:
                 continue
             # Skip if we already have pending enrichment (will be retried above)

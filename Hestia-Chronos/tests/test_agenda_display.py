@@ -33,3 +33,25 @@ def test_week_groups_by_day_and_empty_says_so():
 def test_agenda_today_tool_points_to_the_one_day_route():
     paths = {getattr(r, "path", "") for r in chronos_main.app.routes}
     assert "/api/calendar/agenda/today" in paths
+
+
+@pytest.mark.unit
+def test_today_has_the_day_plan_too(monkeypatch):
+    """«What do I do today» answered «nothing in the agenda» with a workout in the day's plan (2026-12-22)."""
+    monkeypatch.setattr(chronos_main.archive_client, "list_items", lambda **kw: [])
+    monkeypatch.setattr(chronos_main.weekly_coach, "today_items", lambda day=None: [
+        {"title": "Push day", "label": "Training", "start_at": "2026-12-22T16:00:00Z", "status": "planned"},
+        {"title": "Creatine", "label": "Nutrition", "start_at": "2026-12-22T07:00:00Z", "status": "done"}])
+    out = chronos_main.get_agenda_today()
+    assert [p["title"] for p in out["plan"]] == ["Push day"]
+    assert out["display"]["items"][0]["title"] == "Push day" and not out["display"]["lines"]
+
+
+@pytest.mark.unit
+def test_today_answers_without_the_plan(monkeypatch):
+    monkeypatch.setattr(chronos_main.archive_client, "list_items", lambda **kw: [])
+
+    def broken(day=None):
+        raise RuntimeError("no plan")
+    monkeypatch.setattr(chronos_main.weekly_coach, "today_items", broken)
+    assert chronos_main.get_agenda_today()["plan"] == []

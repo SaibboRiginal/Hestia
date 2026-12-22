@@ -165,13 +165,13 @@ try:
                 telegram={"section": "Agenda", "primary": 1, "label": "Agenda"}),
         MCPTool(
             name="agenda_today",
-            description="Show today's events",
+            description="What the user has today: calendar events (items) and what the day's plan has still to do (plan: workout, routines, supplements…).",
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok", "tool": "agenda_today", "params": kw},
             title="Today's agenda", method="GET", path="/api/calendar/agenda/today",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(
-                "Show today's events briefly. If there are none, say so clearly."
+                "Show today's events and the day's plan briefly, by time. Only if both are empty say there is nothing."
             ),
             telegram_visible=True, telegram_group="day",
                 telegram={"section": "Agenda", "summary": True, "label": "Today"}),
@@ -892,8 +892,26 @@ def get_agenda(
 
 @app.get("/api/calendar/agenda/today")
 def get_agenda_today() -> dict:
-    """Today's items only (MCP ``agenda_today``)."""
-    return get_agenda(days=1, source=None, kind=None)
+    """Today's items (MCP ``agenda_today``) and what the week plan has today, still to do: «what do I do today» is both.
+    Without the plan the answer was «nothing in the agenda» on a day with a workout in it (2026-12-22)."""
+    out = get_agenda(days=1, source=None, kind=None)
+    try:
+        plan = [{k: i.get(k) for k in ("title", "label", "start_at", "minutes", "status", "time_of_day")}
+                for i in weekly_coach.today_items(None) if i.get("status") not in ("skipped", "done", "cancelled")]
+    except Exception as exc:  # noqa: BLE001 — the calendar answers also when the plan can't be read
+        logger.warning("[🔄] event=agenda_today_plan_unavailable error=%s", exc)
+        plan = []
+    out["plan"] = plan
+    if plan:
+        tz = datetime.fromisoformat(out["from"]).tzinfo
+        rows = []
+        for i in plan[:12]:
+            at = datetime.fromisoformat(str(i["start_at"]).replace("Z", "+00:00")).astimezone(tz) if i.get("start_at") else None
+            rows.append(item(i["title"], [at.strftime("%H:%M") if at else "", tr(str(i.get("label") or ""))]))
+        card = out["display"]
+        card["items"] = [*(card.get("items") or []), *rows]
+        card["lines"] = [] if not out["items"] else card.get("lines") or []
+    return out
 
 
 

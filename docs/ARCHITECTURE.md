@@ -107,6 +107,8 @@ Service registry + routing gateway.
 Single database gateway.
 - Stores records, entities, memory, sessions.
 - Exposes generic search/filter/query APIs.
+- **Bursts** (2026-12-22): at most 40 requests are served together and there are more database connections than that
+  (`database.OneSeatEach`); the others wait at the door. Any service that lends connections to threads needs the same rule.
 - Vector search (memories, documents, entities) ranks inside Postgres with pgvector and returns only the top rows;
   no vector is scored in Python and no second vector store exists (LEANN evaluated 2026-11-06 and not adopted,
   `docs/work/2026-11-06-memory-search-in-db`).

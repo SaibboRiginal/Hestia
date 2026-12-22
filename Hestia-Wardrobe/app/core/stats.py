@@ -4,7 +4,7 @@ from __future__ import annotations
 from collections import Counter
 from datetime import date, timedelta
 
-from .domain import KINDS, OWNED, SEASONS, STATUSES
+from .domain import COLOR_ALIASES, KINDS, OWNED, SEASONS, STATUSES
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 
@@ -59,7 +59,7 @@ def gaps(pieces: list[dict], categories: dict[str, dict]) -> list[str]:
         tops = [p for p in owned if p.get("category") == "top" and season in (p.get("seasons") or [])]
         bottoms = [p for p in owned if p.get("category") == "bottom" and season in (p.get("seasons") or [])]
         if owned and (len(tops) < 2 or len(bottoms) < 1):
-            msgs.append(tr("Few items for {0} ({1} tops, {2} bottoms)", label.lower(), len(tops), len(bottoms)))
+            msgs.append(tr("Few items for {0} ({1} tops, {2} bottoms)", tr(label).lower(), len(tops), len(bottoms)))
     return msgs
 
 
@@ -69,7 +69,7 @@ def compute(pieces: list[dict], outfits: list[dict], wears: list[dict], categori
     owned = [p for p in pieces if p.get("status") in OWNED]
     by_kind = Counter(p["kind"] for p in owned)
     by_cat = Counter(p["category"] for p in owned)
-    by_color = Counter((p.get("colors") or [{}])[0].get("key") for p in owned if p.get("colors"))
+    by_color = Counter(COLOR_ALIASES.get(k, k) for k in ((p.get("colors") or [{}])[0].get("key") for p in owned if p.get("colors")))
     by_season = Counter(s for p in owned for s in p.get("seasons") or [])
     by_style = Counter(s for p in owned for s in p.get("styles") or [])
     by_status = Counter(p.get("status") for p in pieces)

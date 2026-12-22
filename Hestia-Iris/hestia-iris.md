@@ -101,3 +101,7 @@ Page review (2026-11-28): owners of the email rules and destinations named with 
 ### Search everything (2026-11-28)
 
 Provider «Email» for the WebUI «Search everything» box: `GET /api/email/search?q=` (the provider's mailbox search, 4 s timeout: the box never waits for a slow source). Dossier `docs/work/2026-11-27-webui-rethink` piece 3.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+Going over the last days again without a mailbox that answers says what to check (`error` of the backfill), not only that it failed.

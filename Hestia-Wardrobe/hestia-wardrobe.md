@@ -163,3 +163,7 @@ Provider «Clothes» for the WebUI «Search everything» box: `GET /api/wardrobe
 ### Search in the owner's words (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 The search text of a garment and of an outfit holds the codes, the English labels and the labels in the owner's language
 (category, colour, style, occasion, season, state).
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+Seasons are shown in the owner's language in statistics and suggestions, and the same colour said in two ways (`COLOR_ALIASES`) is counted once.

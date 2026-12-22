@@ -52,6 +52,7 @@ _bootstrap_database()
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(title="Hestia-Archive Vault",
               version="3.0.0 (Entity & Vector Ready)")
+app.add_middleware(database.OneSeatEach)
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 

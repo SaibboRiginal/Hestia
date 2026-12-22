@@ -570,7 +570,7 @@ class Hygieia:
         done_today = [l for l in self.items("log") if l.get("routine_id") == rid and l.get("date") == d
                       and l.get("status") in DONE_STATUSES]
         if status != "skipped" and len(done_today) >= int(r.get("max_per_day") or 1):
-            raise Conflict(tr("{0} is already marked {1} time(s) on {2}", r['name'], len(done_today), d), log_id=done_today[-1]["id"])
+            raise Conflict(tr("You already marked {0} for that day", r['name']), log_id=done_today[-1]["id"])
         if steps is None:
             chosen = {s["step_id"] for s in plan["steps"] if s["include"] and not s.get("optional")}
         else:

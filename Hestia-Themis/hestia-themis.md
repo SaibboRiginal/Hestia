@@ -183,3 +183,9 @@ Page review (2026-11-28): the settings log names the module with `moduleLabel`.
 ### Changes that can be taken back (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Each row of the history carries `proposable`: whether that change can still be undone from the chat (Telegram lists only
 those).
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+The language and the assistant's identity (`Themis.personal`) are needed by every translated text, five values each: they are read together and
+kept until a setting changes (the revision) or `PERSONAL_SECONDS` pass. Before, a page of settings asked Archive for all the values again for
+every text.

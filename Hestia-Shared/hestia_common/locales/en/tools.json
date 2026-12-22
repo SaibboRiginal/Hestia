@@ -100,7 +100,7 @@
   }
  },
  "agenda_today": {
-  "summary": "Shows today's events."
+  "summary": "Shows today's events and what the day's plan still has to do."
  },
  "updates_rollback": {
   "summary": "Goes back to the Hestia version before the last update."

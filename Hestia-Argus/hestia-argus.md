@@ -303,3 +303,8 @@ Recurring errors and backup paths become at most one Development proposal per se
 ### Texts for people (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 The state of a service is named by `health_history.status_text` in the owner's language in cards and notices.
 A service whose log cannot be read (its computer is off) is named once in Argus' own log, not at every cycle.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+One proposal per event even when more services report it: the areas already covered are claimed together and released together if the proposal
+fails. The title is written without the assistant's voice, in the owner's language.

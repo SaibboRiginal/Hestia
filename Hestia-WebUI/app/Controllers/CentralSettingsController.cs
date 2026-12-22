@@ -126,19 +126,19 @@ public class CentralSettingsController : ControllerBase
             ? JsonSerializer.Deserialize<Dictionary<string, object?>>(body.GetRawText()) ?? new()
             : new();
 
-    /// <summary>Themis answers errors as {detail: "…"} (Italian, user-facing): pass that text through.</summary>
+    /// <summary>Themis answers errors as {detail: "…"} (Italian, user-facing): pass that text through; a failure of the road there is said in words.</summary>
     private static string Detail(string message)
     {
         var start = message.IndexOf('{');
-        if (start < 0) return message;
+        if (start < 0) return Texts.Tr("Not available right now");
         try
         {
             using var doc = JsonDocument.Parse(message[start..]);
             if (doc.RootElement.TryGetProperty("detail", out var d) && d.ValueKind == JsonValueKind.String)
-                return d.GetString() ?? message;
+                return d.GetString() ?? Texts.Tr("Not available right now");
         }
-        catch (JsonException) { /* truncated payload: keep the raw message */ }
-        return message;
+        catch (JsonException) { /* truncated payload: nothing readable in it */ }
+        return Texts.Tr("Not available right now");
     }
 
     private async Task<IActionResult> Wrap(Func<Task<JsonElement>> call)

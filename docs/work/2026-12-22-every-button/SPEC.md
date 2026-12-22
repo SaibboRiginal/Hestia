@@ -2,7 +2,7 @@
 
 | Version | Source | Status |
 |---|---|---|
-| 1.0 | User via external chat, 2026-12-22 («have you checked every widget, page, setting and single button?») | In progress |
+| 1.1 | User via external chat, 2026-12-22 («have you checked every widget, page, setting and single button?») | Implemented, waiting for CI |
 
 ## Goal
 The acceptance run of the same day opened every page and pressed every Telegram action, but did not press every button of

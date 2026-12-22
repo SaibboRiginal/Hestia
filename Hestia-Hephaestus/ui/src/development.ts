@@ -63,7 +63,7 @@ export class HephaestusDevelopment extends HestiaElement {
       padding: 4px 10px; border-radius: calc(var(--radius-md) - 2px); color: var(--text-2); }
     .seg button.on { background: var(--surface); color: var(--text); box-shadow: var(--shadow-1); font-weight: 500; }
     .layout { flex: 1; min-height: 0; display: grid; }
-    .layout[data-size=phone] { grid-template-columns: 1fr; }
+    .layout[data-size=phone] { grid-template-columns: minmax(0, 1fr); }
     .layout[data-size=phone].has-sel .list { display: none; }
     .layout[data-size=phone]:not(.has-sel) .center-col { display: none; }
     .list { position: relative; border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; background: var(--bg-subtle); }
@@ -82,7 +82,8 @@ export class HephaestusDevelopment extends HestiaElement {
     .pickbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 0 10px 6px; padding: 6px 8px; border-radius: var(--radius-md); background: var(--accent-soft); font-size: 12.5px; }
     .rows { flex: 1; overflow: auto; padding: 4px 6px 16px; display: flex; flex-direction: column; gap: 1px; }
     .lerr { display: flex; gap: 6px; font-size: 12.5px; color: var(--danger); padding: 8px; }
-    .trow { display: flex; gap: 10px; padding: 9px 10px; border-radius: var(--radius-md); width: 100%; align-items: flex-start; }
+    .rows > * { flex-shrink: 0; }
+    .rows .trow { display: flex; gap: 10px; padding: 9px 10px; border-radius: var(--radius-md); width: 100%; align-items: flex-start; }
     .trow:hover { background: var(--surface-2); }
     .trow.on { background: var(--surface); box-shadow: var(--shadow-1); }
     .trow input[type=checkbox] { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex-shrink: 0; }
@@ -500,7 +501,7 @@ export class HephaestusDevelopment extends HestiaElement {
     if (!s) return nothing;
     const cols = this.size === 'wide' && s.task ? `${this.listW}px minmax(0, 1fr) ${this.sideW}px`
       : this.size === 'wide' ? `${this.listW}px minmax(0, 1fr)`
-      : this.size === 'mid' ? `${this.listW}px minmax(0, 1fr)` : '1fr';
+      : this.size === 'mid' ? `${this.listW}px minmax(0, 1fr)` : 'minmax(0, 1fr)';
     return html`${this.header()}
       ${this.mode === 'repo'
         ? html`<hephaestus-repo .host=${this.host} .nav=${this.repoNav} @open-task=${(e: CustomEvent) => this.openTask(e.detail)}></hephaestus-repo>`

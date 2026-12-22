@@ -37,7 +37,7 @@ export class McpAccesses extends HestiaElement {
     .pill.w { background: var(--warning-soft, #fff4e5); color: var(--warning, #b54708); }
     pre { white-space: pre-wrap; word-break: break-all; background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 10px;
       font-size: 12px; margin: 4px 0 0; }
-    .copyrow { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; } .copyrow pre { flex: 1; }
+    .copyrow { display: flex; gap: 6px; align-items: flex-start; margin-top: 8px; } .copyrow pre { flex: 1; min-width: 0; }
     .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin-top: 4px; }
     .tools label { display: flex; gap: 6px; align-items: center; font-size: 13px; }
     .form { display: flex; flex-direction: column; gap: 10px; }
@@ -117,7 +117,7 @@ export class McpAccesses extends HestiaElement {
 
   private renderCreated() {
     const c = this.created; if (!c) return nothing;
-    return html`<hxk-card heading="Token per ${c.access.name}" subtitle=${tr("You see it only now: copy it now.")}>
+    return html`<hxk-card heading=${tr("Token for {0}", c.access.name)} subtitle=${tr("You see it only now: copy it now.")}>
       ${this.copyRow(tr('Claude Code (terminal)'), c.setup.claude_code)}
       ${this.copyRow(tr('Claude Desktop, Cursor, VS Code, Gemini CLI… (JSON configuration)'), c.setup.json)}
       ${this.copyRow(tr('Only the token'), c.token)}

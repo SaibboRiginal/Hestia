@@ -172,7 +172,7 @@ export class McpCommands extends HestiaElement {
     if (p.enum?.length) return html`<hxk-field label=${label} type="enum" .options=${['', ...p.enum].map(o => ({ value: String(o), label: tr(String(o)) }))} .value=${this.args[a] ?? ''}
       help=${help} @change=${set}></hxk-field>`;
     if (p.type === 'boolean') return html`<hxk-field label=${label} type="enum"
-      .options=${[{ value: '', label: '' }, { value: 'true', label: tr('yes') }, { value: 'false', label: 'no' }]}
+      .options=${[{ value: '', label: '' }, { value: 'true', label: tr('yes') }, { value: 'false', label: tr('no') }]}
       .value=${this.args[a] ?? ''} help=${help} @change=${set}></hxk-field>`;
     const type = p.type === 'integer' ? 'int' : p.type === 'number' ? 'float' : 'text';
     return html`<hxk-field label=${label} type=${type} placeholder=${p.type === 'array' || p.type === 'object' ? tr('JSON or a, b, c') : p.type || ''}

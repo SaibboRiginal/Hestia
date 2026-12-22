@@ -7,6 +7,7 @@ abstract class Widget extends HestiaElement {
   static styles = [...HestiaElement.styles, hygieiaStyles, css`
     :host { display: block; height: 100%; }
     .w { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 2px; }
+    .w > * { flex-shrink: 0; }
   `];
   connectedCallback() {
     super.connectedCallback();

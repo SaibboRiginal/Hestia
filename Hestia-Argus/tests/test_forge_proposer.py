@@ -67,3 +67,22 @@ def test_one_proposal_per_service_and_kind_per_cooldown(monkeypatch):
     assert fp.observe("oracle", "WARNING", "[🔄] event=embedding_fallback provider=local") is None
     assert fp.observe("oracle", "ERROR", "KeyError: x")
     assert fp.observe("iris", "WARNING", "[🔄] event=gmail_fallback")
+
+
+def test_the_same_event_in_many_services_is_one_proposal(monkeypatch):
+    """2026-12-22: the settings service was late at a start and 17 services wrote the same line: 17 tasks for one cause."""
+    monkeypatch.setattr(cfg, "get_int", lambda key, default=0: {cfg.FORGE_THRESHOLD: 1, cfg.FORGE_WINDOW: 3600,
+                                                                cfg.FORGE_COOLDOWN: 3600}[key])
+    line = "[🔄] event=settings_register_failed owner={} error=503 fallback=defaults"
+    assert fp.observe("scout", "WARNING", line.format("scout"))
+    assert fp.observe("hera", "WARNING", line.format("hera")) is None
+    assert fp.observe("kairos", "WARNING", "[🔄] event=another_thing")
+
+
+def test_the_title_is_not_written_as_the_assistant(monkeypatch):
+    """«What's your name again?» came out as a task title: the persona does not write them."""
+    from core import oracle_client
+    asked = {}
+    monkeypatch.setattr(oracle_client, "analyze", lambda prompt, context="", voice=False: asked.update(voice=voice, prompt=prompt) or "")
+    fp.title_for("oracle", "error", "KeyError: 'x'")
+    assert asked["voice"] is False and "Write in" in asked["prompt"]

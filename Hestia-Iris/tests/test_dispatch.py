@@ -158,6 +158,11 @@ class TestSubscriptions:
         assert "mail:finance:7" in hub.raw
         assert d.log[0]["source"] == "backfill"
 
+    def test_backfill_without_a_mailbox_says_why(self, d, hub):
+        hub.down = {"hecate"}
+        out = d.backfill("plutus:paypal", days=7)
+        assert out["status"] == "error" and "Google" in out["error"]
+
     def test_new_rule_triggers_backfill(self, hub, monkeypatch):
         disp = Dispatcher(hub)
         started = []

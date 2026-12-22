@@ -252,7 +252,7 @@ public class HubClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             _logger.LogWarning(ex, "event=hub_route_raw_failed service={Svc} path={Path}", service, path);
-            return (502, JsonSerializer.SerializeToElement(new { detail = ex.Message }));
+            return (502, JsonSerializer.SerializeToElement(new { detail = Texts.Tr("Not available right now") }));
         }
     }
 

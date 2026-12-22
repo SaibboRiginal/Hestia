@@ -245,3 +245,8 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 ### Dataset export (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 The export honours «masked» and «include what is not reviewed» as the caller asked; the two were lost on the way.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+«Download redacted» and «Download in clear» of the page build the file again (`POST /api/metis/export` passed the choices by position and always
+failed; the tool used by the assistant worked).

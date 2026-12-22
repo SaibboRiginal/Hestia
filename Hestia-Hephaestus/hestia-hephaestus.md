@@ -550,3 +550,7 @@ One header like every page (title, «New development», «Ask»); Task/Repositor
 
 ### Texts for people (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Errors of the Forge and of the repairs that reach a client are sentences in the owner's language; codes stay in the log.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+On the phone the lists of the Development page stay inside the screen and their rows keep their height.

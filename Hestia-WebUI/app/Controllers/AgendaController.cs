@@ -39,13 +39,13 @@ public class AgendaController : ControllerBase
             var text = res.ValueKind == JsonValueKind.Object && res.TryGetProperty("raw", out var raw)
                 ? raw.GetString() ?? "" : res.ValueKind == JsonValueKind.String ? res.GetString() ?? "" : "";
             if (!text.StartsWith("BEGIN:VCALENDAR"))
-                return StatusCode(502, new { detail = "Chronos did not return a calendar" });
+                return StatusCode(502, new { detail = Texts.Tr("Not available right now") });
             return File(System.Text.Encoding.UTF8.GetBytes(text), "text/calendar; charset=utf-8", "hestia-agenda.ics");
         }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning(ex, "event=webui_agenda_ics_failed");
-            return StatusCode(502, new { detail = ex.Message });
+            return StatusCode(502, new { detail = Texts.Tr("Not available right now") });
         }
     }
 

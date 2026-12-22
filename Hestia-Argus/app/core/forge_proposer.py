@@ -33,6 +33,8 @@ _LEVELS = {"ERROR", "CRITICAL"}
 FALLBACK_MARK = "[🔄]"
 _VOLATILE = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}\b|\d+(\.\d+)?|'[^']*'|\"[^\"]*\"", re.IGNORECASE)
 
+_EVENT = re.compile(r"\bevent=([a-z0-9_]+)")
+
 _hits: dict[str, list[float]] = {}
 _proposed_at: dict[str, float] = {}
 _samples: dict[str, str] = {}
@@ -76,10 +78,12 @@ def observe(service: str, level: str, message: str) -> str | None:
             _first_seen[sig] = now
         # One proposal per service and kind per cooldown: different log lines of the same trouble (2026-11-28: three
         # «keeps using the backup path» proposals for the assistant at the same minute) become one task.
-        area = f"{service}|{kind}"
-        if len(hits) < threshold or now - max(_proposed_at.get(sig, 0), _proposed_at.get(area, 0)) < cooldown:
+        # The same event in several services has one cause (a shared part, a service that was not ready): one task too.
+        areas = [sig, f"{service}|{kind}", *([f"*|{e[1]}"] if (e := _EVENT.search(str(message))) else [])]
+        if len(hits) < threshold or now - max(_proposed_at.get(a, 0) for a in areas) < cooldown:
             return None
-        _proposed_at[sig] = _proposed_at[area] = now
+        for a in areas:
+            _proposed_at[a] = now
     return sig
 
 
@@ -95,12 +99,13 @@ def title_for(service: str, kind: str, sample: str) -> str:
     from hestia_common.i18n import t as tr
     area = tr(module_label(service))
     from core import oracle_client
+    from hestia_common import i18n, identity
     prompt = ("Title for the owner of the assistant, max 12 words: what keeps going wrong. Plain words, no code, "
-              "no module or file names, no quotes. "
+              f"no module or file names, no quotes. A neutral sentence, not a message to him. Write in {identity.LANGUAGES.get(i18n.current(), 'English')}. "
               + ("It is a backup path used again and again: the normal way stopped working. " if kind == "fallback" else "")
               + f"Area: {area}. Log line: {_key_line(sample)}")
     try:
-        text = oracle_client.analyze(prompt, voice=True)
+        text = oracle_client.analyze(prompt)
     except Exception as exc:
         logger.warning("[🔄] event=argus_forge_title_failed service=%s error=%s", service, exc)
         text = ""
@@ -159,6 +164,8 @@ def propose(hub_api_url: str, service: str, sig: str) -> bool:
         ok = False
     if not ok:
         with _lock:
-            _proposed_at.pop(sig, None)  # retry on next occurrence
+            at = _proposed_at.get(sig)
+            for a in [k for k, v in _proposed_at.items() if v == at]:      # the service and the event too: retry on next occurrence
+                _proposed_at.pop(a, None)
     logger.info("event=argus_forge_proposal service=%s sig=%s ok=%s", service, sig, ok)
     return ok

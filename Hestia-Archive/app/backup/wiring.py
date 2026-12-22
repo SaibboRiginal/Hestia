@@ -84,7 +84,10 @@ def _drive_connect() -> dict:
         routed = resp.json() or {}
         payload = routed.get("payload") or {}
         if int(routed.get("status_code", 500)) >= 400:
-            return {"ok": False, "message": str(payload.get("detail") or payload)[:300]}
+            why = payload.get("detail") if isinstance(payload, dict) else payload
+            if isinstance(why, dict):
+                why = why.get("message") or why.get("error")
+            return {"ok": False, "message": str(why or tr("link to Google not available now, try again"))[:300]}
         return {"ok": True, "auth_url": payload.get("auth_url") or payload.get("verification_url"),
                 "user_code": payload.get("user_code"), "instructions": payload.get("instructions")}
     except Exception as exc:

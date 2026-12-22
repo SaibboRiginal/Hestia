@@ -29,6 +29,7 @@ HISTORY_KEEP = 10
 HISTORY_KEEP_SCAN = 500                                   # Log page: newest changes read from Archive (max)
 PROPOSAL_TTL_HOURS = 24
 PROFILE_ID = "owner"
+PERSONAL_SECONDS = 10.0                                   # how long the personal values are kept in memory
 SELF_OWNER = "themis"                                     # Themis' own settings (personal ones): nothing to reload
 
 
@@ -73,6 +74,7 @@ class Themis:
         self._boot = int(time.time())
         self._counter = 0
         self._lock = threading.Lock()
+        self._personal: tuple[str, float, dict[str, Any]] | None = None   # (revision, valid until, values)
 
     # ── revision ────────────────────────────────────────────────────────────
     @property
@@ -187,11 +189,16 @@ class Themis:
 
     def personal(self, key: str) -> Any:
         """The current value of one personal setting, read without translating (``None`` when not declared): the
-        reader of Themis's own fixed texts (language, assistant's name and gender)."""
-        for item in self.list(module=SELF_OWNER, include_status=False, translate=False)["items"]:
-            if item["key"] == key:
-                return item.get("value")
-        return None
+        reader of Themis's own fixed texts (language, assistant's name and gender).
+
+        Each text asks for five of them, so they are read together and kept until a setting changes (the revision) or
+        ``PERSONAL_SECONDS`` pass (a backup put back writes in Archive without passing here)."""
+        revision, now = self.revision, time.monotonic()
+        kept = self._personal
+        if kept is None or kept[0] != revision or now >= kept[1]:
+            items = self.list(module=SELF_OWNER, include_status=False, translate=False)["items"]
+            kept = self._personal = (revision, now + PERSONAL_SECONDS, {i["key"]: i.get("value") for i in items})
+        return kept[2].get(key)
 
     def list(self, *, module: str | None = None, q: str = "", client: str = "", session: str = "",
              include_status: bool = True, translate: bool = True) -> dict:
