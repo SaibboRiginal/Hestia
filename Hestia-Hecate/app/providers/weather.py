@@ -389,8 +389,8 @@ def is_rainy(day_or_hour: dict | None) -> bool:
 
 
 
-def recap_facts(service: "WeatherService", nxt: str) -> dict:
-    """Daily recap (dossier 2026-10-20-weather-hecate §3.6): tomorrow at Home, one line; rain → warning tone.
+def recap_facts(service: "WeatherService", nxt: str, today: str = "") -> dict:
+    """Daily recap (dossier 2026-10-20-weather-hecate §3.6): ``nxt`` at Home, one line; rain → warning tone.
     No Home or no forecast → nothing to say."""
     try:
         f = service.forecast("", nxt, nxt)
@@ -404,5 +404,5 @@ def recap_facts(service: "WeatherService", nxt: str) -> dict:
     if hours:
         line += tr(", rain {0}–{1}", hours[0], hours[-1]) if len(hours) > 1 else tr(", rain at {0}", hours[0])
     label = (f.get("place") or {}).get("name") or tr("Home")
-    return {"next": [{"text": tr("Tomorrow in {0}: {1}", label, line), **({"tone": "warning"} if is_rainy(day) else {})}],
+    return {"next": [{"text": tr("Today in {0}: {1}", label, line) if nxt == today else tr("Tomorrow in {0}: {1}", label, line), **({"tone": "warning"} if is_rainy(day) else {})}],
             "icon": day.get("icon") or "cloud-sun"}

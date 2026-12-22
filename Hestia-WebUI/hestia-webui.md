@@ -104,7 +104,12 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - `PluginsService` (Angular): polls the catalog (60 s, on focus, on `online`), fetches each bundle with the token and
   imports it as a blob module; the bundle imports the shared SDK (`/plugins/_sdk/sdk.js`, built from
   `Hestia-Shared/webui-sdk` in the Dockerfile) through the import map in `index.html`. Elements get `host` + `ctx`.
-- **Home** (`/home`, first module) = quick-action strip + dashboard grid; until edited it is composed from widgets
+- **Today** (`/today`, where the site opens; dossier `docs/work/2026-12-22-today-page`) = the page the assistant writes:
+  her sentence about the day, the day on one line of time with the «now» mark, «Needs you» (notices answered in place),
+  «I took care of it», a box that opens the mini chat. Data: Athena `/api/athena/today` (`TodayService`: facts first, then
+  the sentence), notices from `NotificationsService`. The assistant's figure sits on `[data-assistant-seat]` while the
+  page is open, unless dragged away. On one column what needs an answer comes before the day.
+- **Home** (`/home`, listed under Today) = quick-action strip + dashboard grid; until edited it is composed from widgets
   marked `auto` of the domain modules. A ready-made *Sistema* dashboard (`/d/system`) takes the core modules' `auto`
   widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, drag, size, configure,
   remove; Oracle-created dashboards carry `created_by: oracle`. The Home header has no Talk / «Write here» button:

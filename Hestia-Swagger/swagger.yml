@@ -5928,6 +5928,18 @@ paths:
           content:
             text/calendar: {schema: {type: string}}
 
+  /api/agenda/day:
+    get:
+      tags: [Chronos]
+      summary: "One day on one line of time: the owner's calendar, his reminders, the weekly plan, special days"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: date, in: query, schema: {type: string, format: date}, description: "Default today (local)"}
+      responses:
+        "200": {description: "{date, items[{ref, at, end, all_day, title, detail, kind: event|reminder|plan|special, module, page, state: done|skipped|past|next|later}]}"}
+        "422": {description: "date must be YYYY-MM-DD"}
+
   /api/agenda/windows/{key}:
     get:
       tags: [Chronos]
@@ -11012,7 +11024,7 @@ paths:
       summary: "Daily recap piece (shared contract, capability recap_endpoint; Chronos, Hecate (tomorrow's weather at Home), Scout, Hercules (gym + outdoor activities), Hygieia, Wardrobe, Plutus, Hermes, Athena, Dummy)"
       description: >
         Plain facts of the day, never an LLM call (hestia_common.recap.recap_router). Piece:
-        {module, title, icon, emoji, order, done[{text, tone?, at?}], missed[...], next[...], note} or
+        {module, title, icon, emoji, order, done[{text, tone?, at?}], missed[...], next[...], handled[...] (done by the assistant itself), note, private?} or
         {module, empty: true}. A failing builder answers an empty piece. Recap dossier §3.2.
       servers:
         - url: http://localhost:19017
@@ -12884,6 +12896,36 @@ paths:
           description: "{status, commitment}"
         "404":
           description: commitment not found
+
+  /api/athena/today:
+    get:
+      tags: [Athena]
+      summary: "«Today» page: the day put together (Chronos day + the modules' recap pieces) and the sentence on top"
+      description: >
+        Facts only, never waits for the model. headline.written false = a fixed sentence; ask
+        POST /api/athena/today/headline for the assistant's own. offers only in the evening. Dossier 2026-12-22-today-page.
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{date, part, timeline[{ref, at, end, all_day, title, detail, kind, module, page, state}], loose[{module, area, icon, text, tone}], done[], handled[], offers[], headline{text, written}}"}
+
+  /api/athena/today/headline:
+    post:
+      tags: [Athena]
+      summary: "The assistant's sentence of the day (use case athena.today), written again only when the day changed"
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{text, written}; written false = fixed sentence, model not available"}
+
+  /api/athena/today/card:
+    post:
+      tags: [Athena]
+      summary: "MCP tool day_view: the same day, the notices waiting and the Telegram card (display)"
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "The day, waiting, display"}
 
   /api/athena/recap:
     post:

@@ -129,11 +129,11 @@ export class NavService {
   /** Where a rail button goes. */
   linkOf(g: NavGroup): string {
     switch (g) {
-      case 'today': return '/home';
+      case 'today': return '/today';
       case 'chat': return '/chat';
       case 'spaces': return '/spaces';
       case 'settings': return '/settings';
-      default: return this.byPlace()[g][0]?.link ?? '/home';
+      default: return this.byPlace()[g][0]?.link ?? '/today';
     }
   }
 }

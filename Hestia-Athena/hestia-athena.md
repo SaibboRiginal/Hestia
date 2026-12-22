@@ -252,6 +252,17 @@ Approfondisce · 4 Pensa e filtra · 5 Per il recap; «Think now» runs the sele
 ### MCP tool `athena_signals(domain?, limit?)`
 Read only (GET `/api/athena/signals`), clients `ui` + `external`, not in the Telegram menu.
 
+### «Today» (dossier `docs/work/2026-12-22-today-page`)
+The first page of the site and the «Today» of Telegram. `app/core/today.py` `TodayView`:
+1. **Facts** (`GET /api/athena/today`): Chronos `GET /api/agenda/day` for what has a time, the recap pieces asked with
+   `day = next = today` for the rest. `assemble()` says nothing twice (a routine in the plan and in its piece is one
+   line, done if either says so), leaves out «not done» of a day that is not over, and lists apart what the assistant
+   did (`handled`). Module offers (`actions`) only from 17:00. Not from pieces: Chronos (times) and Hermes (own list).
+2. **Sentence** (`POST /api/athena/today/headline`): Oracle use case `athena.today` (chain fast, `voice: true`), kept in
+   memory until the next thing, what is done or the part of the day changes. Model away → fixed sentence, retried after
+   10 minutes (`[🔄] event=today_sentence_fallback`). Pieces marked `private` (mood) never enter the prompt.
+3. **Telegram and chat**: tool `day_view` (`POST /api/athena/today/card`), with the notices waiting and the card.
+
 ### Daily recap (dossier `docs/work/2026-10-20-daily-recap`)
 One message a day, «how it went and what is on tomorrow». `app/core/recap.py` `RecapComposer`:
 1. **Collect**: every module with capability `recap_endpoint` (Hub registry) is asked `GET /api/module/recap?day=&next=`
@@ -297,6 +308,9 @@ it), not in the Telegram menu. Returns the compact cycles (default 10, max 50).
 | GET | `/api/athena/memory/proposals` | Clean-up proposals still waiting for the owner (page «What I learned») |
 | GET | `/api/ui/manifest` · `/ui/webui/athena.js` | WebUI plugin manifest and bundle |
 | GET | `/api/athena/observation` | Most recent observation snapshot (new in Phase 3) |
+| GET | `/api/athena/today` | The day for the «Today» page: timeline, loose, done, handled, offers, headline |
+| POST | `/api/athena/today/headline` | The assistant's sentence of the day (model only when the day changed) |
+| POST | `/api/athena/today/card` | MCP tool `day_view` (Telegram «Today», chat) |
 | POST | `/api/athena/recap` | Compose the daily recap `{moment: evening\|morning, day?, deliver?, trigger?}` (agenda job `athena.recap.evening`, template `recap`) |
 | POST | `/api/athena/recap/now` | Quick action «Recap now» (evening, delivered) |
 | GET | `/api/athena/recaps?limit=` | Recap history (page Recap) |

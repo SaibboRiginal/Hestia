@@ -1174,5 +1174,8 @@
  },
  "look_delete": {
   "summary": "Deletes a character you made, after your confirmation."
+ },
+ "day_view": {
+  "summary": "Shows your day: appointments, plan, what waits for an answer."
  }
 }
