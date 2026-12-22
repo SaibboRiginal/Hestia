@@ -6,6 +6,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 - Documents is a file explorer: folders in the side bar, list or icons, preview, right button, your own files dragged in, a trash; the assistant can read, change, move and rename them, and send you one on Telegram → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Wardrobe redesigned: you start from an item and see every outfit that uses it as a whole picture, by season and occasion if you want; an outfit opens on its big photo with its items, elegance, comfort, impact and temperature; every page of a space is in the side bar, no more tabs → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
+- New ready-made characters: the assistant is a grown woman with white hair and a black suit who breathes, talks and changes expression, and there are eight invented creatures to choose from as pet; the pet no longer disappears when the window is resized → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Allowing Claude, ChatGPT or another AI works again: the page with «Allow» opened on «Page not found» since 1.0.1 (its address had been renamed) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude: the first time, «Connect» opens Hestia's consent page by itself → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude redrawn with the desktop app's own buttons: one word per choice (Off, Claude, your assistant), no explaining sentences, a two-word confirmation, the state pressed for its details → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]

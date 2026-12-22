@@ -801,6 +801,8 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    client does what it can and ignores the rest; the characters never press or move anything on the page. They are never in
    the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. A client without a page (Telegram) gets
    the same orders as stickers (`GET /api/appearance/sticker`).
+   The ready-made ones are drawings shipped with Aphrodite (a woman in a black suit, eight invented creatures) bent and redrawn by
+   `tools/mascot_art/`: no image model is needed to show them.
 
 ## Logging Contract (Global Observability)
 

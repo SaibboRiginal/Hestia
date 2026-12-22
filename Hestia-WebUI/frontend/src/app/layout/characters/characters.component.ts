@@ -161,6 +161,10 @@ export class CharactersComponent {
   private last = 0;
   private scanAt = 0;
   private scrolledAt = -9;
+  private resizedAt = -9;
+  private resizing = false;
+  /** A reading of the page not finished yet. */
+  private reading: Generator<void> | null = null;
   private wantScan = true;
   private pageAt = 0;
   private inputAt = performance.now() / 1000;
@@ -208,7 +212,7 @@ export class CharactersComponent {
     on(window, 'keydown', () => { this.typedAt = this.now(); this.here(); }, true);
     on(window, 'pointerdown', () => this.here(), true);
     on(window, 'scroll', () => { this.scrolledAt = this.now(); }, true);
-    on(window, 'resize', () => { this.wantScan = true; this.goHome(true); });
+    on(window, 'resize', () => { this.resizedAt = this.now(); this.reading = null; if (!this.resizing) { this.resizing = true; this.wake(); } });
     on(window, 'click', (e: MouseEvent) => this.used(e), true);
     on(document, 'visibilitychange', () => { if (!document.hidden) this.wake(); });
     new MutationObserverUntil(document.body, () => { this.wantScan = true; }, this.abort.signal);
@@ -266,34 +270,48 @@ export class CharactersComponent {
       this.drawAll(now);
     }
     // Nobody goes anywhere: only the picture changes, some steps a second are enough; fewer while they sleep.
-    const wait = !pet && !her ? 1000 : this.grab || now - this.scrolledAt < .3 ? 0 : this.still ? 200
+    const wait = !pet && !her ? 1000 : this.grab || this.resizing || now - this.scrolledAt < .3 ? 0 : this.still ? 200
       : this.her.flying || (pet && this.body.moving) ? 0 : pet && this.brain.task?.act === 'sleep' && now - this.inputAt > 2 && this.doing() !== 'talk' ? 200 : 80;
-    if (wait) this.timerId = setTimeout(() => { this.frameId = requestAnimationFrame(() => this.frame()); }, wait);
+    if (wait && !this.reading) this.timerId = setTimeout(() => { this.frameId = requestAnimationFrame(() => this.frame()); }, wait);
     else this.frameId = requestAnimationFrame(() => this.frame());
   }
 
   /** Reads the blocks again when something changed (never more than twice a second), follows them while scrolling. */
   private readPage(now: number): void {
-    if (now - this.scrolledAt < .15) this.world.follow();
+    if (this.resizing) {
+      // While the window changes only what is known moves; it is read again, and everybody told, when it stops.
+      if (now - this.resizedAt < .2) { this.world.resize(); this.her.home = this.homeNow(); }
+      else { this.resizing = false; this.goHome(true); this.scanAt = -9; }
+    } else if (now - this.scrolledAt < .15) { this.reading = null; this.world.follow(); }
+    else if (this.reading) this.readSome(now);
     else if ((this.wantScan && now - this.scanAt > (this.body.moving ? .5 : 1.5)) || now - this.scanAt > 5 || this.scrolledAt > this.scanAt) {
       this.wantScan = false;
       this.scanAt = now;
-      this.world.scan((this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8);
-      this.stepAside();
-      if (now - this.pageAt > 2.5 && this.world.fresh.length && this.world.fresh.length <= 3) this.brain.notice(this.world.fresh[0], .6, now);
+      this.reading = this.world.read((this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8);
+      this.readSome(now);
     }
     if (this.body.on) {
       const old = this.body.on, p = this.world.byId(old.id);
       if (!p) this.body.on = null;                                     // its block went away: it falls
       else {
-        if (now - this.scrolledAt < .5) this.body.x += p.x1 - (this.rideX ?? p.x1);
+        if (now - this.scrolledAt < .5 || this.resizing) this.body.x += p.x1 - (this.rideX ?? p.x1);
         this.body.on = p; this.body.y = p.y;
+        if (this.resizing) this.body.x = clamp(this.body.x, p.x1, p.x2);
         if (this.body.x < p.x1 - 6 || this.body.x > p.x2 + 6) this.body.on = null;
       }
     }
     this.rideX = this.body.on?.x1 ?? null;
   }
   private rideX: number | null = null;
+
+  /** A few milliseconds of reading a frame: the page never waits for it. The very first one goes to the end. */
+  private readSome(now: number): void {
+    const until = performance.now() + (this.world.platforms.length ? 3 : 1000);
+    while (!this.reading!.next().done) if (performance.now() > until) return;
+    this.reading = null;
+    this.stepAside();
+    if (now - this.pageAt > 2.5 && this.world.fresh.length && this.world.fresh.length <= 3) this.brain.notice(this.world.fresh[0], .6, now);
+  }
 
   /** Never on top of something to press: it waits right next to it and goes back home when the place is free. */
   private stepAside(): void {
@@ -319,7 +337,7 @@ export class CharactersComponent {
 
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
-    const half = (this.petSprite.char?.frame.w ?? 42) * this.scale('pet') * .3;
+    const c = this.petSprite.char, half = (c?.frame.w ?? 42) * this.scale('pet') * (c && c.scale < 1 ? .44 : .3);     // a drawn one fills more of its frame
     REACH.margin = Math.max(10, half * .85);                           // the whole body on the block, not half of it in the air
     this.world.narrowest = half * 1.4;
     this.brain.pace = this.mascot.pace();
@@ -360,7 +378,8 @@ export class CharactersComponent {
     if (hc && hb && this.herSprite.ready) {
       const k = this.scale('assistant'), c = this.herSprite.char!;
       this.herSprite.draw(hc, this.her.anim(this.doing()), this.her.facing < 0, now, this.still);
-      const bob = this.still || this.her.held ? 0 : Math.sin(now * 1.9) * 3;
+      const bob = this.still || this.her.held || c.scale < 1 ? 0 :               // a drawn one has its own breath
+         Math.sin(now * 1.9) * 3;
       this.shape(hb, hc, c.frame.w * k, c.frame.h * k, -c.frame.h * k / 2, .6, .86);
       hb.style.transform = `translate3d(${Math.round(this.her.x)}px, ${Math.round(this.her.y + bob)}px, 0)`;
       const side = this.her.x < window.innerWidth / 2 ? 'left' : 'right';
@@ -389,11 +408,16 @@ export class CharactersComponent {
   }
 
   // ── the assistant's place ─────────────────────────────────────────────────
-  private goHome(keep: boolean): void {
+  private homeNow(): { x: number; y: number } {
     const h = readHome(), w = window.innerWidth, v = window.innerHeight, phone = w <= 860;
     const c = this.herSprite.char, tall = (c?.frame.h ?? 60) * this.scale('assistant');
     const x = clamp((h?.fx ?? 1 - (phone ? 44 : 62) / w) * w, 26, w - 26);
     const y = clamp((h?.fy ?? 1 - (tall / 2 + (phone ? 70 : 10)) / v) * v, 40, v - 30);
+    return { x, y };
+  }
+
+  private goHome(keep: boolean): void {
+    const { x, y } = this.homeNow();
     if (keep && !this.still) this.her.home = { x, y }; else this.her.settle(x, y);
     this.wantScan = true;
     this.tellPlace();
