@@ -1262,11 +1262,12 @@ def flow_shell(ctx: dict) -> None:
 from flows_house import flow_house  # noqa: E402  (the house hunt has its own stand-in portals: one file)
 from flows_telegram import flow_telegram  # noqa: E402
 from flows_buttons import flow_buttons, flow_knobs, flow_widgets  # noqa: E402
+from flows_release import flow_release  # noqa: E402
 
 AREAS = {"hercules": flow_hercules, "hygieia": flow_hygieia, "wardrobe": flow_wardrobe, "agenda": flow_agenda,
          "presence": flow_presence, "settings": flow_settings, "plugins": flow_plugins, "mcp": flow_mcp, "webui": flow_webui,
          "transfer": flow_transfer, "life": flow_life, "shell": flow_shell, "house": flow_house, "telegram": flow_telegram,
-         "knobs": flow_knobs, "widgets": flow_widgets, "buttons": flow_buttons}
+         "knobs": flow_knobs, "widgets": flow_widgets, "buttons": flow_buttons, "release": flow_release}
 
 
 def main(argv: list[str]) -> int:
