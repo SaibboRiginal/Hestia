@@ -21,6 +21,8 @@
       2.1.299, 2.1.300, 2.1.319, 2.1.355; tried live in a terminal (2.1.355) against a stand-in MCP: name kept across sessions, mouse press →
       question → cancel, `/hestia fix` starts Claude's check. Found and fixed on the way: a command could not hand a prompt to Claude
       (`remember` with no fact and `import-memory`, refused by the engine). Not tried: a real repair on Marko's PC, the desktop app's look
+- [x] v2.5 (2026-12-22) band with native buttons and short words (mod 0.5.0); `claude plugin test` 10/10 on 2.1.299, 2.1.319, 2.1.355
+- [ ] v2.5: Marko's yes on the image before merging, then a screenshot of the real app (it cannot be captured from here)
 - [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 

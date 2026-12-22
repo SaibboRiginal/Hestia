@@ -1,6 +1,6 @@
 {
   "name": "hestia",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Hestia inside Claude: a band above the prompt to switch Hestia on when you want (off, tools, Hestia) with her personality, your instructions and shared memory.",
   "author": {
     "name": "SaibboRiginal"
@@ -26,7 +26,7 @@
     "default_mode": {
       "type": "string",
       "title": "Starting mode",
-      "description": "How every new session starts: off (Claude only), tools (Claude uses Hestia), hestia (your assistant answers).",
+      "description": "How every new session starts: off, tools (Claude answers and can use Hestia), hestia (your assistant answers).",
       "options": [
         "off",
         "tools",
