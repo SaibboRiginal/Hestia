@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import sys
 import threading
+from datetime import date
 from pathlib import Path
 
 from fastapi import Body
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
 try:
     import hestia_common  # noqa: F401
@@ -28,12 +29,13 @@ from hestia_common.oracle_usecases import capabilities as llm_capabilities, usec
 from hestia_common.transfer import StoreSection, Transfer
 
 from .core.service import ESTIMATE_USE, SLOTS, TIMES, Nutrition
+from .core.table import MENU_USE, Table
 
 API = "/api/food"
 kit = ModuleKit("demeter", port=19026, api=API, domain="food", title="Nutrition", store="food-store",
                 tags=("coach",),
                 when_to_use="nutrition: diet, meals eaten, calories, supplements to take",
-                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was eaten; if no kcal given the assistant estimates them), day summary (food_today), supplements with time of day (food_supplements, food_taken).")
+                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was EATEN; if no kcal given the assistant estimates them), day summary (food_today), what he is GOING to eat (food_plan, food_week; ideas for one meal food_ideas, for the empty meals of a week food_week_ideas, then food_week_accept only after his yes), shopping list (food_shopping, made by the planned dishes; food_shopping_add, food_bought), supplements with time of day (food_supplements, food_taken).")
 app = kit.app
 coach = CoachClient("demeter", kit.hub_url)
 
@@ -48,6 +50,7 @@ def _coach_event(event: str, data: dict) -> None:
 
 
 food = Nutrition(kit.store, kit.settings.get, tz_name=kit.tz, hub=kit.hub, on_event=_coach_event)
+table = Table(food)
 
 
 def _estimate_async(meal: dict) -> None:
@@ -62,11 +65,86 @@ def _safe_estimate(mid: str) -> None:
         kit.logger.warning("[🔄] event=demeter_estimate_failed error=%s fallback=no_numbers", exc)
 
 
+def _describe_async(plan: dict) -> dict:
+    """Calories and shopping of a dish the owner wrote arrive a moment later."""
+    if plan.get("text") and not plan.get("buy"):
+        def _run():
+            try:
+                table.describe(plan["id"])
+            except Exception as exc:
+                kit.logger.warning("[🔄] event=dish_not_described error=%s fallback=name_only", exc)
+        threading.Thread(target=_run, daemon=True, name="demeter-dish").start()
+    return plan
+
+
 # ── REST (WebUI plugin, Hermes actions) ──────────────────────────────────────
 @app.get(f"{API}/today")
 def today(day: str = ""):
-    from datetime import date
-    return food.day_summary(date.fromisoformat(day) if day else None)
+    return table.today(day)
+
+
+@app.get(f"{API}/history")
+def history(days: int = 30):
+    return table.history(days)
+
+
+@app.get(f"{API}/week")
+def week(start: str = ""):
+    return table.week(start)
+
+
+@app.post(f"{API}/week/ideas")
+def week_ideas(body: dict = Body(default={})):
+    return table.propose(body.get("start", ""), str(body.get("wish") or ""))
+
+
+@app.post(f"{API}/week/answer")
+def week_answer(body: dict = Body(default={})):
+    return table.answer(body.get("start", ""), body.get("yes", True) is not False)
+
+
+@app.put(f"{API}/plan")
+def put_plan(body: dict = Body(...)):
+    dish = {k: body.get(k) for k in ("kcal", "protein", "buy")} if body.get("buy") else None
+    return _describe_async(table.put(body.get("date", ""), body.get("slot", ""), text=body.get("text", ""), out=body.get("out") is True,
+                                     people=body.get("people"), dish=dish))
+
+
+@app.delete(f"{API}/plan")
+def delete_plan(date: str, slot: str):
+    return table.remove(date, slot)
+
+
+@app.post(f"{API}/plan/eaten")
+def eat_plan(body: dict = Body(...)):
+    meal = table.eat(body.get("date", ""), body.get("slot", ""))
+    _estimate_async(meal)
+    return meal
+
+
+@app.post(f"{API}/ideas")
+def ideas(body: dict = Body(default={})):
+    return table.ideas(body.get("date", ""), body.get("slot", ""), wish=str(body.get("wish") or ""), again=body.get("again") is True)
+
+
+@app.get(f"{API}/shopping")
+def shopping():
+    return table.shopping()
+
+
+@app.post(f"{API}/shopping")
+def shopping_add(body: dict = Body(...)):
+    return {"added": table.add(body.get("text", "")), **table.shopping()}
+
+
+@app.put(f"{API}/shopping/{{iid}}")
+def shopping_buy(iid: str, body: dict = Body(default={})):
+    return table.buy(iid, body.get("done", True) is not False)
+
+
+@app.delete(f"{API}/shopping/{{iid}}")
+def shopping_drop(iid: str):
+    return table.drop(iid)
 
 
 @app.get(f"{API}/meals")
@@ -127,6 +205,11 @@ def take(sid: str, body: dict = Body(default={})):
     return food.take(sid, str(body.get("date") or ""))
 
 
+@app.delete(f"{API}/supplements/{{sid}}/take")
+def untake(sid: str, date: str = ""):
+    return food.untake(sid, date)
+
+
 app.include_router(CoachRouter("demeter", "food", "Nutrition", needs=lambda s, e: food.needs(s, e),
                                review=lambda s, e: food.review(s, e)).router)
 app.include_router(recap.recap_router(
@@ -176,14 +259,76 @@ def _supplements() -> dict:
         actions=[action(tr("Add"), "food_supplement", style="primary")])}
 
 
+IDEAS_FOR = {"breakfast": lambda: tr("Ideas for breakfast"), "lunch": lambda: tr("Ideas for lunch"), "dinner": lambda: tr("Ideas for dinner"),
+             "snack": lambda: tr("Ideas for a snack")}
+
+
+def _dish_line(m: dict) -> str:
+    return tr("eating out") if m.get("out") else m.get("text", "")
+
+
+def _day_name(iso: str) -> str:
+    d = date.fromisoformat(iso)
+    return f"{weekday_name(d.weekday())} {d.day}"
+
+
+def _week(date: str = "") -> dict:
+    w = table.week(date)
+    items = []
+    for d in w["days"]:
+        cells = [(s, ", ".join(c["eaten"]) or (_dish_line(c["plan"]) if c["plan"] else (tr("idea: {0}", c["idea"]["text"]) if c["idea"] else "")))
+                 for s, c in d["cells"].items()]
+        if any(text for _, text in cells):
+            items.append(item(_day_name(d["date"]), [f"{tr(SLOTS[s])}: {text}" for s, text in cells if text]))
+    actions = [action(tr("Keep them"), "food_week_accept", {"date": w["from"]}, style="primary")] if w["ideas"] else []
+    if w["holes"]:
+        actions.append(action(tr("Other ideas") if w["ideas"] else tr("Ideas for the empty meals"), "food_week_ideas", {"date": w["from"]}))
+    actions.append(action(tr("Shopping list"), "food_shopping"))
+    return {**w, "display": display(tr("The week at the table"), items=items, lines=[] if items else [tr("Nothing planned yet.")], actions=actions)}
+
+
+def _plan(date: str = "", slot: str = "", text: str = "", out: bool = False, people: int | None = None, remove: bool = False) -> dict:
+    if remove:
+        old = table.remove(date, slot)
+        return {"removed": True, "undo": undo("food_plan", date=old["date"], slot=old["slot"], text=old["text"], out=old["out"])}
+    p = _describe_async(table.put(date, slot, text=text, out=out, people=people))
+    return {"saved": True, **p, "undo": undo("food_plan", date=p["date"], slot=p["slot"], remove=True)}
+
+
+def _ideas(date: str = "", slot: str = "", wish: str = "", again: bool = False) -> dict:
+    got = table.ideas(date, slot, wish=wish, again=again)
+    lines = [] if got["options"] else [tr("No idea right now, try again in a moment.")]
+    return {**got, "display": display(IDEAS_FOR[got["slot"]](), lines=lines, items=[
+        item(o["text"], [f"{o['kcal']} kcal" if o["kcal"] else "", tr("{0} g protein", o["protein"]) if o["protein"] else ""]) for o in got["options"]],
+        actions=[action(o["text"], "food_plan", {"date": got["date"], "slot": got["slot"], "text": o["text"]}) for o in got["options"]])}
+
+
+def _week_ideas(date: str = "", wish: str = "") -> dict:
+    table.propose(date, wish)
+    return _week(date)
+
+
+def _shopping() -> dict:
+    s = table.shopping()
+    todo = [x for x in s["items"] if not x["done"]]
+    return {**s, "display": display(tr("Shopping list"), items=[item(x["text"], [", ".join(x["for"][:2])]) for x in todo],
+                                    lines=[] if todo else [tr("Nothing to buy.")],
+                                    actions=[action(tr("Add"), "food_shopping_add", style="primary")] +
+                                            [action(tr("Bought: {0}", x["text"]), "food_bought", {"item": x["id"]}) for x in todo[:5]])}
+
+
+def _bought(item: str, remove: bool = False) -> dict:
+    x = table.drop(item) if remove else table.buy(item)
+    return {"saved": True, "item": x["text"], "left": table.shopping()["left"]}
+
+
 S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
 SUP = {"type": "string", "description": "supplement id or name"}
 G = "nutrition"
 kit.tools([
     MCPTool(name="food_today", description="Today's summary: meals, kcal and protein against the diet, supplements.",
             parameters={"type": "object", "properties": {"date": S}},
-            handler=lambda date="": (lambda t: {**t, "display": _today_display(t)})(
-                food.day_summary(__import__("datetime").date.fromisoformat(date) if date else None)),
+            handler=lambda date="": (lambda t: {**t, "display": _today_display(t)})(table.today(date)),
             title="Today", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Meals", "primary": 1}),
     MCPTool(name="food_meal", description=("Log a meal: text (what), slot breakfast|lunch|dinner|snack, kcal and protein if known "
                                             "(otherwise the assistant estimates them)."),
@@ -199,6 +344,37 @@ kit.tools([
             parameters={"type": "object", "properties": {"meal": S}, "required": ["meal"]},
             handler=lambda meal: food.delete_meal(meal), title="Delete meal", method="POST",
             clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Meals"}),
+    MCPTool(name="food_week", description="The week at the table: dishes planned, eaten and proposed, day by day (date = any day of that week).",
+            parameters={"type": "object", "properties": {"date": S}}, handler=_week, title="The week at the table",
+            clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week", "primary": 6}),
+    MCPTool(name="food_plan", description=("Plan what the user is GOING to eat (not eaten yet): date, slot breakfast|lunch|dinner|snack, text = the dish, "
+                                            "or out=true when eating out; people = how many at the table; remove=true empties that meal."),
+            parameters={"type": "object", "properties": {"date": S, "slot": {"type": "string", "enum": list(SLOTS)}, "text": S, "out": B,
+                                                         "people": I, "remove": B}},
+            handler=_plan, title="Plan a meal", method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week"}),
+    MCPTool(name="food_ideas", description=("Up to three ideas for one meal (default: the next one), fitting the diet and what was eaten; wish = what "
+                                            "the user feels like or has at home; again=true for the next idea. Nothing is planned until food_plan."),
+            parameters={"type": "object", "properties": {"date": S, "slot": {"type": "string", "enum": list(SLOTS)}, "wish": S, "again": B}},
+            handler=_ideas, title="Ideas for a meal", method="POST", clients=["telegram", "ui"], telegram_group=G,
+            telegram={"section": "The week", "primary": 7}),
+    MCPTool(name="food_week_ideas", description=("Propose dishes for the empty lunches and dinners of the week of date; wish = what the user asks. "
+                                                 "Only a proposal: show it, then food_week_accept after the user's yes."),
+            parameters={"type": "object", "properties": {"date": S, "wish": S}}, handler=_week_ideas, title="Ideas for the week",
+            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week"}),
+    MCPTool(name="food_week_accept", description="The user said yes (or no, yes=false) to the dishes proposed for the week.",
+            parameters={"type": "object", "properties": {"date": S, "yes": B}}, handler=lambda date="", yes=True: {
+                "saved": True, "kept": table.answer(date, yes)["kept"]},
+            title="Keep the ideas", method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week"}),
+    MCPTool(name="food_shopping", description="The FOOD shopping list: what the planned dishes need plus what the user added; what was already bought.",
+            parameters={"type": "object", "properties": {}}, handler=_shopping, title="Shopping list",
+            clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Shopping", "primary": 8}),
+    MCPTool(name="food_shopping_add", description="Add things to the shopping list (text, several separated by commas).",
+            parameters={"type": "object", "properties": {"text": S}, "required": ["text"]},
+            handler=lambda text: {"saved": True, "added": [x["text"] for x in table.add(text)]}, title="Add to the shopping list",
+            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Shopping"}),
+    MCPTool(name="food_bought", description="Something of the shopping list was bought or is already at home (remove=true: take it off).",
+            parameters={"type": "object", "properties": {"item": S, "remove": B}, "required": ["item"]},
+            handler=_bought, title="Bought", method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Shopping"}),
     MCPTool(name="food_diet", description=("The diet: with no arguments it shows it; kcal, protein (g), rules (one per line) and notes "
                                             "change it."),
             parameters={"type": "object", "properties": {"kcal": I, "protein": I, "rules": S, "notes": S}},
@@ -229,21 +405,25 @@ kit.tools([
 
 transfer = Transfer("demeter", kit.hub, sections=[
     StoreSection("diet", "Diet", kit.store, ["diet"], icon="leaf"),
-    StoreSection("meals", "Meals", kit.store, ["meal"], icon="list", title=lambda r: r["data"].get("text", "")),
+    StoreSection("meals", "Meals", kit.store, ["meal", "plan", "shop"], icon="list", title=lambda r: r["data"].get("text", "")),
     StoreSection("supplements", "Supplements", kit.store, ["supplement", "intake"], icon="droplet",
                  title=lambda r: r["data"].get("name", "")),
 ])
 app.include_router(transfer.router())
 kit.caps.update({**recap.capabilities(), **llm_capabilities([
     usecase(ESTIMATE_USE, "Nutrition · kcal estimate", chain="fast",
-            help="Estimates kcal and protein of a meal described in words.")])})
+            help="Estimates kcal and protein of a meal described in words."),
+    usecase(MENU_USE, "Nutrition · ideas for meals", chain="fast",
+            help="Finds dishes for the next meal and for the empty meals of the week, and what to buy for them.")])})
 kit.capabilities(transfer.capabilities)
 kit.webui(icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
-          pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80,
-                      help="The meals of the day with calories and protein (estimated by the assistant if you don't write them), the supplements to take."),
-                 page("diet", "Diet", element="demeter-diet", icon="target", order=81, parent="today"),
-                 page("supplements", "Supplements", element="demeter-supplements", icon="droplet", order=82,
-                      parent="today")],
+          pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today",
+                      help="What you ate today and what is left, an idea for the next meal, the supplements to take."),
+                 page("week", "The week at the table", element="demeter-week", icon="calendar", order=81, parent="today", detail=True,
+                      help="What you are going to eat day by day, and the shopping list that comes out of it."),
+                 page("supplements", "Supplements", element="demeter-supplements", icon="droplet", order=82, parent="today", detail=True),
+                 page("diet", "My diet", element="demeter-diet", icon="target", order=83, parent="today", detail=True),
+                 page("history", "How I'm eating", element="demeter-history", icon="chart", order=84, parent="today", detail=True)],
           widgets=[widget("today", "Today's nutrition", element="demeter-widget", sizes=["s", "m"], size="m",
                           auto=True, open_page="today", icon="leaf")])
 kit.finish()

@@ -15607,9 +15607,150 @@ paths:
   /api/food/today:
     get:
       tags: [Demeter]
-      summary: "Today"
+      summary: "The day: meals, what is left, the meal that comes with its dish or idea, supplements"
       servers:
         - url: http://localhost:19026
+      responses:
+        "200": {description: OK}
+
+  /api/food/history:
+    get:
+      tags: [Demeter]
+      summary: "How it is going: day by day, averages over the days written in full, most frequent dishes"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: days, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week:
+    get:
+      tags: [Demeter]
+      summary: "The week at the table: cells {eaten, plan, idea} by day, holes to fill"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: start, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week/ideas:
+    post:
+      tags: [Demeter]
+      summary: "Dishes for the empty lunches and dinners {start, wish}: a proposal"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week/answer:
+    post:
+      tags: [Demeter]
+      summary: "Keep or drop the proposed dishes {start, yes}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/plan:
+    put:
+      tags: [Demeter]
+      summary: "Plan a dish {date, slot, text | out, people, kcal, protein, buy}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "Empty a meal"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: date, in: query, schema: {type: string}}
+        - {name: slot, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/plan/eaten:
+    post:
+      tags: [Demeter]
+      summary: "The planned dish was eaten {date, slot}: it becomes a meal"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/ideas:
+    post:
+      tags: [Demeter]
+      summary: "Up to three ideas for a meal {date, slot, wish, again}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/shopping:
+    get:
+      tags: [Demeter]
+      summary: "The food shopping list {items, left, until}"
+      servers:
+        - url: http://localhost:19026
+      responses:
+        "200": {description: OK}
+    post:
+      tags: [Demeter]
+      summary: "Add things {text}, several separated by commas"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/shopping/{iid}:
+    put:
+      tags: [Demeter]
+      summary: "Bought or not {done}"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: iid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "Off the list"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: iid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
@@ -15722,6 +15863,16 @@ paths:
         "200": {description: OK}
 
   /api/food/supplements/{sid}/take:
+    delete:
+      tags: [Demeter]
+      summary: "It was not taken after all"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: sid, in: path, required: true, schema: {type: string}}
+        - {name: date, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
     post:
       tags: [Demeter]
       summary: "Take"

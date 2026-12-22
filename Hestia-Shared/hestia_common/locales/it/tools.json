@@ -255,6 +255,58 @@
  "food_taken": {
   "summary": "Segna preso un integratore."
  },
+ "food_week": {
+  "summary": "La settimana a tavola: piatti previsti, mangiati e proposti, giorno per giorno.",
+  "params": {
+   "date": "un giorno qualsiasi di quella settimana"
+  }
+ },
+ "food_plan": {
+  "summary": "Mette in programma cosa mangerai: un piatto, oppure «fuori».",
+  "params": {
+   "date": "giorno AAAA-MM-GG",
+   "text": "il piatto",
+   "out": "mangi fuori",
+   "people": "quanti siete a tavola",
+   "remove": "svuota quel pasto"
+  }
+ },
+ "food_ideas": {
+  "summary": "Fino a tre idee per un pasto, adatte alla tua dieta.",
+  "params": {
+   "wish": "cosa ti va o cosa hai in casa",
+   "again": "un'altra idea"
+  }
+ },
+ "food_week_ideas": {
+  "summary": "Propone i piatti per i pranzi e le cene ancora vuoti della settimana.",
+  "params": {
+   "date": "un giorno qualsiasi di quella settimana",
+   "wish": "cosa vorresti"
+  }
+ },
+ "food_week_accept": {
+  "summary": "Tiene o toglie i piatti proposti per la settimana.",
+  "params": {
+   "yes": "sì = tienili"
+  }
+ },
+ "food_shopping": {
+  "summary": "La lista della spesa: quello che serve per i piatti previsti e quello che hai aggiunto."
+ },
+ "food_shopping_add": {
+  "summary": "Aggiunge cose alla lista della spesa.",
+  "params": {
+   "text": "cosa comprare, separato da virgole"
+  }
+ },
+ "food_bought": {
+  "summary": "Segna comprata una cosa della lista della spesa.",
+  "params": {
+   "item": "cosa",
+   "remove": "toglila dalla lista"
+  }
+ },
  "coach_add_busy": {
   "params": {
    "start_at": "inizio ISO 8601",

@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-23
+
+- Food redesigned: «Today» with what is left for the next meal and an idea for it, the week at the table with the empty meals filled on request, the shopping list that comes out of the dishes, how the owner is eating; all of it from Telegram too → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
+
 ## 2026-12-22
 
 - Training redesigned: the week day by day, a workout is moved by touching another day (the two change places), «Start» leads to one exercise at a time with the set to do now, and little time, little energy or a pain show at once how it becomes → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

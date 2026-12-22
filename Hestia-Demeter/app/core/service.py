@@ -119,6 +119,12 @@ class Nutrition:
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
         return {**meal, "id": mid}
 
+    def mark_estimated(self, mid: str) -> dict:
+        """The numbers come from the assistant (a planned dish), not from the owner."""
+        meal = {k: v for k, v in (self.store.data("meal", mid) or {}).items() if k != "id"} | {"estimated": True}
+        self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
+        return {**meal, "id": mid}
+
     def update_meal(self, mid: str, body: dict) -> dict:
         meal = self.store.data("meal", mid)
         if not meal:
@@ -221,6 +227,12 @@ class Nutrition:
         self.on_event("done", {"need_id": f"supplement.{s['id']}", "at": now_iso()})
         return {"taken": True, "name": s["name"], "date": d}
 
+    def untake(self, ref: str, day: str = "") -> dict:
+        s = self.find_supplement(ref)
+        d = day[:10] if day else self.today().isoformat()
+        self.store.delete("intake", f"{s['id']}-{d}")
+        return {"taken": False, "name": s["name"], "date": d}
+
     # ── coach of the weekly plan ────────────────────────────────────────────
     def needs(self, start: date, end: date) -> dict:
         out = []
@@ -254,7 +266,7 @@ class Nutrition:
         y = self.day_summary(day)
         done = []
         if y["meals"]:
-            text = tr("{0} meals, {1} kcal", len(y['meals']), y['kcal']) + (f" su {y['kcal_target']}" if y["kcal_target"] else "")
+            text = tr("{0} meals, {1} kcal", len(y['meals']), y['kcal']) + (tr("goal:: of {0}", y['kcal_target']) if y["kcal_target"] else "")
             if y["unknown"]:
                 text += tr(" ({0} without numbers)", y['unknown'])
             done.append({"text": text})

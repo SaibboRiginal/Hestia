@@ -15,6 +15,11 @@
 - A meal logged without numbers is estimated in the background by the assistant (Oracle use case `demeter.estimate`,
   answer JSON `{kcal, protein}`, marked `estimated`); the owner's numbers always win (`PUT` clears `estimated`).
   Oracle offline → the meal stays without numbers and the day says how many are missing.
+- **The table** (`app/core/table.py`): `plan` rows (one dish per day and part of the day: text, `out`, people, kcal, protein, `buy`), `idea`
+  (up to three for one meal, kept until that meal), `proposal` (dishes for the empty meals of a week, waiting for a yes), `shop` (what the
+  owner added, what was bought and until which day it covers). The shopping list is computed, never stored. Use case `demeter.menu`;
+  without the model the pages still plan and count, they only have no ideas. `GET /today` asks Chronos whether there is a workout
+  (unknown → every supplement shows).
 - **Coach** (Hub tag `coach`, `/api/coach/*`): every active supplement is a `slot` need per day in its part of the day;
   «only on training days» → `with: {tag: workout, relation: same_day}` so the plan puts it next to the workout.
   Taking one reports `done` to the planner; any change of diet or supplements reports `changed`.
@@ -25,17 +30,21 @@
 ## API (`/api/food`)
 
 `GET /today?day=` · `GET/POST /meals` · `PUT/DELETE /meals/{id}` · `GET/PUT /diet` · `GET/POST /supplements` ·
-`PUT/DELETE /supplements/{id}` · `POST /supplements/{id}/take` · coach contract `/api/coach/needs|fit|placed|review`.
+`PUT/DELETE /supplements/{id}` · `POST/DELETE /supplements/{id}/take` ·
+`GET /week?start=` · `POST /week/ideas` `{start, wish}` · `POST /week/answer` `{start, yes}` · `PUT/DELETE /plan` · `POST /plan/eaten` ·
+`POST /ideas` `{date, slot, wish, again}` · `GET/POST /shopping` · `PUT/DELETE /shopping/{id}` · `GET /history?days=` · coach contract `/api/coach/needs|fit|placed|review`.
 
 ## Tools (Telegram area «Nutrition»)
 
 `food_today`, `food_meal`, `food_meals`, `food_meal_delete`, `food_diet`, `food_supplements`, `food_supplement`,
-`food_taken`, `food_supplement_delete`. `food_diet` without arguments only shows the diet and answers
+`food_taken`, `food_supplement_delete`, `food_week`, `food_plan`, `food_ideas`, `food_week_ideas`, `food_week_accept`, `food_shopping`,
+`food_shopping_add`, `food_bought`. `food_diet` without arguments only shows the diet and answers
 `unchanged: true` (the chat shows no «Done»).
 
 ## WebUI plugin
 
-Pages **Alimentazione** (`demeter-today`: day by day, kcal and protein against the diet, meals added, edited, deleted with «Cancel», supplements «Taken»), **Dieta** (`demeter-diet`) and **Integratori** (`demeter-supplements`: weekdays, pause); widget «Today's nutrition» (the frame draws the title, the body shows only kcal and meals). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
+Pages `today`, `week`, `supplements`, `diet`, `history` (`ui/src/today.ts`, `week.ts`, `more.ts`), windows `demeter-meal` and `demeter-dish`
+(`windows.ts`), one side bar drawn by `foodSide` (`util.ts`); widget «Today's nutrition». Built from `ui/` in the image.
 
 ## Tests
 

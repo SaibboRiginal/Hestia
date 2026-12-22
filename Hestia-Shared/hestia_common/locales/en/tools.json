@@ -258,6 +258,58 @@
  "food_taken": {
   "summary": "Marks a supplement as taken."
  },
+ "food_week": {
+  "summary": "The week at the table: dishes planned, eaten and proposed, day by day.",
+  "params": {
+   "date": "any day of that week"
+  }
+ },
+ "food_plan": {
+  "summary": "Plans what you are going to eat: a dish, or eating out.",
+  "params": {
+   "date": "day YYYY-MM-DD",
+   "text": "the dish",
+   "out": "eating out",
+   "people": "how many at the table",
+   "remove": "empties that meal"
+  }
+ },
+ "food_ideas": {
+  "summary": "Up to three ideas for a meal, fitting your diet.",
+  "params": {
+   "wish": "what you feel like or have at home",
+   "again": "another idea"
+  }
+ },
+ "food_week_ideas": {
+  "summary": "Proposes dishes for the empty lunches and dinners of the week.",
+  "params": {
+   "date": "any day of that week",
+   "wish": "what you would like"
+  }
+ },
+ "food_week_accept": {
+  "summary": "Keeps or removes the dishes proposed for the week.",
+  "params": {
+   "yes": "yes = keep them"
+  }
+ },
+ "food_shopping": {
+  "summary": "The shopping list: what the planned dishes need and what you added."
+ },
+ "food_shopping_add": {
+  "summary": "Adds things to the shopping list.",
+  "params": {
+   "text": "what to buy, separated by commas"
+  }
+ },
+ "food_bought": {
+  "summary": "Marks something of the shopping list as bought.",
+  "params": {
+   "item": "what",
+   "remove": "take it off the list"
+  }
+ },
  "coach_add_busy": {
   "summary": "Marks a period when the user is away or busy, so the plan leaves it free.",
   "params": {

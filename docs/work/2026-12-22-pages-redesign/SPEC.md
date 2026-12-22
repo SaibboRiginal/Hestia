@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -155,6 +155,19 @@ the home display.
 - **How is the day** (`hercules-adapt`): time, energy, what hurts; the workout as it would become changes at each touch.
 - Side bar: this week, plans, exercises; how I'm doing: progress, workouts done, weight and measurements.
 - Found on the way: the repetitions asked by the progression were dropped at save, so after more kilos the page asked for the top of the range.
+
+### 3.11 Food
+- **Today**: how much is left for the meal that comes, what was eaten (touch to correct), the dish that comes, calories and protein as levels
+  that go down, the supplements to tick. Those «only on workout days» show only when the week plan has a workout.
+- **An idea for the next meal**: one, prepared when the page is opened and nothing is planned for lunch or dinner; «That's fine» plans it,
+  «Another one», «I'm eating out», «I decide». It respects the diet, its rules, what was eaten and planned lately. Never planned by itself.
+- **The week at the table**: lunch and dinner of seven days; «Fill the empty ones» draws proposals dashed, they are planned after a yes, all
+  or one by one; how many are at the table; eating out. A planned dish is eaten with one press and becomes a meal.
+- **Shopping list**: made by the dishes still to be eaten plus what the owner adds. What was bought covers until the last day it was
+  needed for: needed again later, it comes back. A dish the owner writes gets its calories and foods from the model a moment later.
+- **How I'm eating**: thirty days, averages only over the days written in full; a day opens what was eaten.
+- Everything from chat and Telegram: `food_week`, `food_plan`, `food_ideas`, `food_week_ideas`, `food_week_accept`, `food_shopping`,
+  `food_shopping_add`, `food_bought`. New model use «ideas for meals» (`demeter.menu`).
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

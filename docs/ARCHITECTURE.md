@@ -459,7 +459,7 @@ insights are deterministic; reflection signals and weekly metrics feed Athena, w
 
 ### Hestia-Demeter 🥗
 Nutrition module «Nutrition» (port 19026, `food_*` tools): diet, meals (kcal estimate through Oracle
-`demeter.estimate`, owner's numbers win), supplements and intakes; a coach of the weekly plan (supplements as slots,
+`demeter.estimate`, owner's numbers win), supplements and intakes; planned dishes, ideas and the shopping list they make (`demeter.menu`); a coach of the weekly plan (supplements as slots,
 next to the workout when asked). Rows in Archive `food-store`. Details: `Hestia-Demeter/hestia-demeter.md`.
 
 ### Hestia-Lares 💡

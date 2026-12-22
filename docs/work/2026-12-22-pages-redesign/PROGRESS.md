@@ -15,7 +15,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Expenses (seen at 1366/390 on the bench with invented expenses; no real PayPal email or bank PDF)
 - [x] Email (seen at 1366/390 on the bench with an invented mailbox and invented model answers; not tried with real Gmail nor Telegram)
 - [x] Training (seen at 1366/390 on the bench with an invented history: move, undo, adapt, sets, fewer, too heavy; not tried offline nor with a real watch)
-- [ ] Food
+- [x] Food (seen at 1366/390 with invented meals and a stand-in model: idea, plan, eaten and undone, week filled, shopping; not tried with a real model)
 - [ ] Self care
 - [ ] People
 - [ ] Mood
