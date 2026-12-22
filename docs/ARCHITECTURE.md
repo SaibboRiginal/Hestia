@@ -473,7 +473,7 @@ images in Archive blobs, `callback` push to the requester or a Hermes notice. De
 ### Hestia-Aphrodite 🌸
 Appearance module «Look» (port 19023, `look_*` tools): decides the look of each client (today's special
 moment, dated profiles, holidays, season), the characters that live on the clients (the assistant's figure and a pet: sprite sheets,
-built-in or the owner's, made from a sentence or from drawings), per-client choice (`auto` off = standard); pictures asked to Apollo;
+built-in or the owner's, made from a sentence, always as cartoons, or from drawings), per-client choice (`auto` off = standard); pictures asked to Apollo;
 clients read `GET /api/appearance/now`. Rows in Archive `appearance-store`. Details: `Hestia-Aphrodite/hestia-aphrodite.md`.
 
 ### Weekly plan — coaches (contract, 2026-10-20)

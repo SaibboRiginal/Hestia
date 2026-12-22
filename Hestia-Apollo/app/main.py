@@ -41,7 +41,8 @@ kit.settings.declare([
     setting(COMFY_ADDRESS, "Image server address", "string", "", group="Images", editor="connection:apollo.comfyui",
             help="Where your ComfyUI answers (e.g. http://192.168.1.50:8188): set it in Connections → ComfyUI, which also tests it."),
     setting(MODEL, "Image model", "enum", "", group="Images", order=1, options_source=f"{API}/models",
-            help="Which of the models installed in ComfyUI makes the images. Automatic takes the first good one. An uploaded workflow uses its own."),
+            help="Which of the models installed in ComfyUI makes the images. Automatic takes the first good one. An uploaded workflow uses its own. "
+                 "For the characters of the site a model made for cartoons or anime gives the best ones."),
 ])
 connections = Connections("apollo", f"{API}/", env_file=Path(__file__).resolve().parent / ".env")
 comfy = ComfyUI("", "")

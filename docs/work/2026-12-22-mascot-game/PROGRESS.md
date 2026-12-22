@@ -33,4 +33,10 @@
 - [x] Menu of the pet: pace, change the character, hide with undo; row in the settings
 - [x] Loop slower at rest, measured in the browser before and after
 - [x] Docs, texts, engine tests
+- [x] PR green and merged (#167)
+
+## Phase 6 — nicer own characters (SPEC v1.5)
+- [x] Words and refusals for a cartoon, tried with two real models (a general one and one for anime)
+- [x] Colours and clothes of the first drawing in every pose
+- [x] Help of «Image model», docs, texts, tests
 - [ ] PR green and merged

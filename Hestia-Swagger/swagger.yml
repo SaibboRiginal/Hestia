@@ -14642,7 +14642,7 @@ paths:
         "200": {description: OK}
     post:
       tags: [Aphrodite]
-      summary: "New character: {name, role, look, style: pixel|drawn} = drawn from the description (poses arrive one by one); with pictures: [base64] = from the owner's drawing, ready at once; {name, role, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations} = a ready sprite sheet"
+      summary: "New character: {name, role, look, style: pixel|drawn} = drawn as a cartoon from the description (poses arrive one by one, all with the colours of the first); with pictures: [base64] = from the owner's drawing, ready at once; {name, role, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations} = a ready sprite sheet"
       servers:
         - url: http://localhost:19023
       requestBody:
