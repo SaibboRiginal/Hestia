@@ -37,6 +37,8 @@ export class AppearanceService {
   constructor() {
     // The catalog arrives after the first paint, and the module can come and go.
     effect(() => { this.hasModule(); if (this.started) untracked(() => void this.load()); });
+    // Changed in the page «Look» or by a drawing that arrived there: the site shows it at once.
+    effect(() => { if (this.plugins.changed().module === 'aphrodite' && this.started) untracked(() => void this.load()); });
   }
 
   start(): void {
@@ -70,10 +72,9 @@ export class AppearanceService {
     if (r.ok) this.characters.set(r.data?.items ?? []);
   }
 
-  /** Who is on this site for a role ('none' = nobody); the look is read again so it shows at once. */
+  /** Who is on this site for a role ('none' = nobody); it shows at once (`changed`). */
   async choose(role: Character['role'], id: string): Promise<boolean> {
     const r = await this.plugins.call('aphrodite', 'PUT', '/api/appearance/choice/webui', { body: { [role]: id } });
-    if (r.ok) await this.load();
     return r.ok;
   }
 

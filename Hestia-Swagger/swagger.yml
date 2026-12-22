@@ -14422,6 +14422,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/images/models:
+    get:
+      tags: [Apollo]
+      summary: "The models installed in ComfyUI, choices of the setting apollo.comfyui.model: {options: [{value, label}]}, first = automatic"
+      servers:
+        - url: http://localhost:19022
+      responses:
+        "200": {description: OK}
+
   /api/images/flows:
     get:
       tags: [Apollo]
@@ -14469,7 +14478,7 @@ paths:
   /api/images/jobs:
     post:
       tags: [Apollo]
-      summary: "Other modules (e.g. the appearance one) ask an image here, with ``callback: {service, path}``."
+      summary: "Asks an image: {prompt, purpose?, negative?, width?, height?, seed?, image? (Archive blob) or image_b64? = the picture to start from, strength? 0-1 = how much it changes, callback?: {service, path}, ref?, notify?}"
       servers:
         - url: http://localhost:19022
       requestBody:
@@ -14559,7 +14568,7 @@ paths:
   /api/appearance/characters:
     get:
       tags: [Aphrodite]
-      summary: "Characters that can live on a client, built-in first: {items: [{id, name, role: assistant|pet, builtin, sheet, frame: {w, h}, scale, feet, animations: {name: {row, frames, fps, loop}}}], animations: names by role}"
+      summary: "Characters that can live on a client, built-in first: {items: [{id, name, role: assistant|pet, builtin, sheet, frame: {w, h}, scale, feet, animations: {name: {row, frames, fps, loop}}, and for own ones look, style, poses, mirror, making, failed}], animations: names by role, drawable: poses the image module can draw}"
       servers:
         - url: http://localhost:19023
       parameters:
@@ -14568,7 +14577,7 @@ paths:
         "200": {description: OK}
     post:
       tags: [Aphrodite]
-      summary: "New character: {name, role, look?, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations}; at least idle"
+      summary: "New character: {name, role, look, style: pixel|drawn} = drawn from the description (poses arrive one by one); with pictures: [base64] = from the owner's drawing, ready at once; {name, role, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations} = a ready sprite sheet"
       servers:
         - url: http://localhost:19023
       requestBody:
@@ -14581,7 +14590,7 @@ paths:
   /api/appearance/characters/{cid}:
     put:
       tags: [Aphrodite]
-      summary: "Change an own character (same body, sheet only when it changes); built-in ones cannot be changed"
+      summary: "Change an own character: {name?, look?, style?, mirror?: poses turned the other way}, or a new sheet_b64; built-in ones cannot be changed"
       servers:
         - url: http://localhost:19023
       parameters:
@@ -14594,11 +14603,52 @@ paths:
         "200": {description: OK}
     delete:
       tags: [Aphrodite]
-      summary: "Delete an own character and its sheet"
+      summary: "Delete an own character and its files"
       servers:
         - url: http://localhost:19023
       parameters:
         - {name: cid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/appearance/characters/{cid}/poses/{pose}:
+    put:
+      tags: [Aphrodite]
+      summary: "The owner's drawings of a pose: {pictures: [base64]}, plain or transparent background; several pictures or an animated GIF = its frames"
+      servers:
+        - url: http://localhost:19023
+      parameters:
+        - {name: cid, in: path, required: true, schema: {type: string}}
+        - {name: pose, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Aphrodite]
+      summary: "Drop the drawing of a pose (not idle): it moves with the nearest one again"
+      servers:
+        - url: http://localhost:19023
+      parameters:
+        - {name: cid, in: path, required: true, schema: {type: string}}
+        - {name: pose, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/appearance/characters/{cid}/draw:
+    post:
+      tags: [Aphrodite]
+      summary: "Ask the image module for drawings again: {poses?}, without = all of them from the still one"
+      servers:
+        - url: http://localhost:19023
+      parameters:
+        - {name: cid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
       responses:
         "200": {description: OK}
 

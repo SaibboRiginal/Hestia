@@ -4,18 +4,12 @@
  * draws the look (palette, effect, characters) from GET /api/appearance/now.
  */
 import { HestiaElement, css, definePlugin, html, nothing, tr } from '@hestia/webui-sdk';
-import type { ApiResult, HestiaHost, HttpMethod } from '@hestia/webui-sdk';
-import { API } from './characters';
-import type { Character } from './characters';
+import { API, call } from './characters';
+import type { Character, Role } from './characters';
 
 const EFFECT: Record<string, string> = { none: tr('None'), snow: tr('Snow'), leaves: tr('Leaves'), petals: tr('Petals'), sun: tr('alt::Sun'),
   hearts: tr('Hearts'), confetti: tr('Confetti'), pumpkins: tr('Pumpkins'), stars: tr('Stars') };
 
-async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, any>): Promise<ApiResult<T>> {
-  const r = await host.api<T>(method, `${API}${path}`, { body, query });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), 'warning');
-  return r;
-}
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 const styles = css`
@@ -28,27 +22,51 @@ const styles = css`
 `;
 
 export class AphroditeLook extends HestiaElement {
-  static properties = { ...HestiaElement.properties, now: { state: true }, characters: { state: true }, profiles: { state: true },
+  static properties = { ...HestiaElement.properties, now: { state: true }, characters: { state: true }, drawable: { state: true }, profiles: { state: true },
                         soon: { state: true }, edit: { state: true } };
   declare now: any;
   declare characters: Character[];
+  declare drawable: Record<Role, string[]>;
+  private timer = 0;
   declare profiles: any[];
   declare soon: any[];
   declare edit: any;
   static styles = [...HestiaElement.styles, styles];
-  constructor() { super(); this.now = undefined; this.characters = []; this.profiles = []; this.soon = []; this.edit = null; }
+  constructor() { super(); this.now = undefined; this.characters = []; this.drawable = { assistant: [], pet: [] }; this.profiles = []; this.soon = []; this.edit = null; }
   connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.timer); }
   async load() {
     const [n, p, pr, u] = await Promise.all([call(this.host, 'GET', '/now', undefined, { client: 'webui' }), call(this.host, 'GET', '/characters'),
       call(this.host, 'GET', '/profiles'), call(this.host, 'GET', '/upcoming', undefined, { days: 90 })]);
     this.now = n.ok ? n.data : null;
     this.characters = p.ok ? p.data.items : [];
     this.profiles = pr.ok ? pr.data.items : [];
+    if (p.ok && p.data.drawable) this.drawable = p.data.drawable;
     this.soon = u.ok ? u.data.items.slice(1, 8) : [];
+    this.wait();
+  }
+  /** While something is being drawn the page looks at it again; what is on the site changes with every drawing. */
+  private wait() {
+    clearTimeout(this.timer);
+    if (this.isConnected && this.characters.some(c => Object.keys(c.making ?? {}).length)) this.timer = window.setTimeout(() => this.cast(), 5000);
+  }
+  private async cast() {
+    const p = await call(this.host, 'GET', '/characters');
+    if (p.ok) {
+      const on = (cs: Character[]) => [this.now?.assistant?.id, this.now?.pet?.id].map(id => cs.find(c => c.id === id)?.sheet).join();
+      const before = on(this.characters);
+      this.characters = p.data.items;
+      if (before !== on(this.characters)) {
+        const n = await call(this.host, 'GET', '/now', undefined, { client: 'webui' });
+        if (n.ok) this.now = n.data;
+        this.host.event?.('changed');
+      }
+    }
+    this.wait();
   }
   private async choose(body: any) {
     const r = await call(this.host, 'PUT', '/choice/webui', body);
-    if (r.ok) { this.host.toast(tr('Done: the site updates shortly'), 'success'); this.load(); }
+    if (r.ok) { this.host.toast(tr('Done'), 'success'); this.load(); }
   }
   private async regenerate(profile: string) {
     const r = await call(this.host, 'POST', '/tools/generate', { profile });
@@ -92,7 +110,8 @@ export class AphroditeLook extends HestiaElement {
       </div>
       <div class="card col">
         <div><h3>${tr("Characters")}</h3><div class="small muted">${tr("They live on the site: drag them where you like, tap {assistant} to chat, hold to talk.")}</div></div>
-        <aphrodite-cast .host=${this.host} .items=${this.characters} .now=${{ assistant: n.assistant, pet: n.pet }} @choose=${(e: any) => this.choose(e.detail)}></aphrodite-cast>
+        <aphrodite-cast .host=${this.host} .items=${this.characters} .drawable=${this.drawable} .now=${{ assistant: n.assistant, pet: n.pet }} @choose=${(e: any) => this.choose(e.detail)}
+          @changed=${() => this.load()}></aphrodite-cast>
       </div>
       <div class="card col">
         <div class="between"><h3>${tr("Profiles")}</h3><hxk-button size="sm" icon="plus" @click=${() => { this.edit = { effect: 'none' }; }}>${tr("New")}</hxk-button></div>

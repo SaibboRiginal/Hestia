@@ -47,6 +47,7 @@ export class Sprite {
     this.drawn = key;
     const { w, h } = c.frame;
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    canvas.style.imageRendering = c.scale < 1 ? 'auto' : 'pixelated';       // a drawing is made smaller, pixel art larger
     const g = canvas.getContext('2d')!;
     g.setTransform(flip ? -1 : 1, 0, 0, 1, flip ? w : 0, 0);
     g.clearRect(0, 0, w, h);

@@ -314,6 +314,11 @@ export class PluginsService {
   private emitAll(ev: HostEvent): void { for (const m of this.listeners.keys()) this.emit(m, ev); }
 
   /** Calls a plugin's own module through the WebUI proxy (path must be under its api_prefix, else 403). */
+  /** The last module whose data was changed from this site (`n` grows at every change): who shows its data outside its
+   *  pages reads it again (the look, the characters). */
+  readonly changed = signal<{ module: string; n: number }>({ module: '', n: 0 });
+  private touch(module: string): void { this.changed.update(c => ({ module, n: c.n + 1 })); }
+
   async call<T = unknown>(module: string, method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}):
       Promise<{ status: number; ok: boolean; data: T; error?: string }> {
     if (!navigator.onLine) return { status: 0, ok: false, data: null as T, error: 'offline' };
@@ -339,6 +344,7 @@ export class PluginsService {
         : resp.status === 502 || resp.status === 503 || resp.status === 504 ? tr('Not available right now')
         : resp.status >= 500 ? tr('Something went wrong, try again')
         : (typeof data?.detail === 'string' ? data.detail : tr('Not accepted, check and try again'));
+      if (resp.ok && method.toUpperCase() !== 'GET') this.touch(module);
       return { status: resp.status, ok: resp.ok, data, error };
     } catch {
       return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
@@ -370,7 +376,7 @@ export class PluginsService {
         svc.assistant.open({ page: `plugin:${module}`, intent: 'ask', label: o.label, hints: { module, ...(o.hints ?? {}) }, prompt: o.prompt, suggestions: o.suggestions }),
       notify: (title: string, body?: string, o?: { tag?: string }) => notify(title, body, o?.tag),
       // What the owner just did → a short reaction of the mascot by fixed rules (piece 4 of the WebUI rethink).
-      event: (kind: string, data?: Record<string, unknown>) => svc.mascot.pageEvent(kind, data ?? {}, module),
+      event: (kind: string, data?: Record<string, unknown>) => (kind === 'changed' ? svc.touch(module) : svc.mascot.pageEvent(kind, data ?? {}, module)),
       config: {
         get: (key: string, fallback?: unknown) => (svc.prefs()[module] ?? {})[key] ?? fallback,
         set: async (key: string, value: unknown) => {

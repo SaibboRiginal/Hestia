@@ -17,6 +17,7 @@ from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 from .characters import NONE, Characters
+from .studio import Studio
 
 logger = logging.getLogger("hestia_aphrodite.service")
 
@@ -95,6 +96,7 @@ class Appearance:
         self.tz = ZoneInfo(tz_name)
         self.get = get
         self.characters = Characters(store)
+        self.studio = Studio(self.characters, hub)
 
     def today(self) -> date:
         return datetime.now(self.tz).date()
@@ -171,7 +173,13 @@ class Appearance:
         old = self.choice(client)
         data = {"auto": old["auto"] if auto is None else bool(auto), "updated_at": now_iso()}
         for role, ref in (("assistant", assistant), ("pet", pet)):
-            data[role] = old[role] if ref is None else ref if ref in ("", NONE) else self.characters.get(ref, role)["id"]
+            if ref in (None, "", NONE):
+                data[role] = old[role] if ref is None else ref
+                continue
+            c = self.characters.get(ref, role)
+            if not c.get("sheet"):
+                raise Invalid(tr("«{0}» is still being drawn", c["name"]))
+            data[role] = c["id"]
         self.store.upsert("choice", client, data)
         return {"client": client, **data}
 
@@ -198,6 +206,9 @@ class Appearance:
 
     def image_done(self, body: dict) -> dict:
         ref = str(body.get("ref") or "")
+        if ref.startswith("character:"):
+            _, cid, pose = (ref + "::").split(":")[:3]
+            return self.studio.done(cid, pose, body)
         blobs = body.get("blob_ids") or []
         if body.get("status") != "done" or not blobs:
             logger.info("event=aphrodite_image_not_done ref=%s error=%s", ref, body.get("error"))
