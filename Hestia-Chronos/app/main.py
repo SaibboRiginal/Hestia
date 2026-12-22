@@ -743,7 +743,7 @@ def _recap_with_life(day, nxt) -> dict:
     from services import routines, special
     facts = day_view.recap(day, nxt)
     for r in routines.recap_lines(datetime(day.year, day.month, day.day, tzinfo=timezone.utc)):
-        facts["done"].append({"text": f"{r['title']}: {r['text'][:400]}"})
+        facts.setdefault("handled", []).append({"text": f"{r['title']}: {r['text'][:400]}"})
     try:
         for s in special.list_special(nxt):
             if s["in_days"] == 0:
@@ -1307,6 +1307,13 @@ def agenda_ics(days: int = Query(60, ge=1, le=400), past_days: int = Query(7, ge
             if o.get("type") in wanted][:3000]
     return Response(agenda_parse.to_ics(rows, name=tr("{assistant}'s agenda")), media_type="text/calendar; charset=utf-8",
                     headers={"Content-Disposition": 'inline; filename="hestia-agenda.ics"'})
+
+
+@app.get("/api/agenda/day")
+def agenda_day(date: str | None = None) -> dict:
+    """One day on one line of time: the owner's calendar, his reminders, the weekly plan («Today» page)."""
+    day = _coach_day(date) or weekly_coach.now().date()
+    return {"date": day.isoformat(), "items": day_view.day(day)}
 
 
 @app.get("/api/agenda/windows/{key}")

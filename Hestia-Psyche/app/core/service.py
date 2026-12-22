@@ -384,9 +384,11 @@ class Psyche:
         recent = self.days(14, day)
         nxt_lines = []
         if self.streak(lambda d: bool(d.get("energy")) and d["energy"] <= 2, recent) >= 3:
-            nxt_lines.append({"text": tr("For a few days you've had little energy: go easy tomorrow."), "tone": "info"})
+            nxt_lines.append({"text": tr("For a few days you've had little energy: go easy tomorrow.") if nxt > self.today()
+                              else tr("For a few days you've had little energy: go easy today."), "tone": "info"})
         elif self.streak(lambda d: d["mood"] <= 2, recent) >= 3:
-            nxt_lines.append({"text": tr("A few heavy days in a row: tomorrow treat yourself to something nice."),
+            nxt_lines.append({"text": tr("A few heavy days in a row: tomorrow treat yourself to something nice.") if nxt > self.today()
+                              else tr("A few heavy days in a row: today treat yourself to something nice."),
                               "tone": "info"})
         actions = [] if s else [{"label": tr("How are you?"), "command": "mood_log"}]
         return {"done": done, "next": nxt_lines, "actions": actions}

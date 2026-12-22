@@ -68,7 +68,7 @@ def piece_actions(pieces: list[dict], limit: int = 3) -> list[dict]:
 
 
 def has_content(pieces: list[dict]) -> bool:
-    return any(p.get("done") or p.get("missed") or p.get("next") or p.get("note") for p in pieces)
+    return any(p.get("done") or p.get("missed") or p.get("next") or p.get("handled") or p.get("note") for p in pieces)
 
 
 def _lines(rows: list[dict] | None) -> list[str]:
@@ -82,7 +82,7 @@ def template_text(pieces: list[dict], moment: str, day: date, nxt: date) -> str:
     upcoming: list[str] = []
     for p in pieces:
         title = html.escape(str(p.get("title") or ""))
-        rows = [f"✓ {html.escape(t)}" for t in _lines(p.get("done"))]
+        rows = [f"✓ {html.escape(t)}" for t in _lines(p.get("done")) + _lines(p.get("handled"))]
         rows += [f"✗ {html.escape(t)}" for t in _lines(p.get("missed"))]
         if p.get("note"):
             rows.append(html.escape(str(p["note"])))
@@ -102,7 +102,7 @@ def build_prompt(pieces: list[dict], moment: str, day: date, nxt: date, style: s
     facts: list[str] = []
     for p in pieces:
         title = str(p.get("title") or p.get("module") or "")
-        for key, tag in (("done", "done"), ("missed", "skipped"), ("next", "next")):
+        for key, tag in (("done", "done"), ("handled", "done by you, the assistant"), ("missed", "skipped"), ("next", "next")):
             for t in _lines(p.get(key)):
                 facts.append(f"[{title}|{tag}] {t}")
         if p.get("note"):

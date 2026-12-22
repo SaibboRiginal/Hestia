@@ -30,6 +30,8 @@ LLM_USECASES = [
                 help="Rates the quality of the assistant's answers."),
     llm_usecase("athena.recap", "Athena · daily recap", chain="fast",
                 help="Writes the evening or morning recap from the facts of the areas (training, expenses, agenda…)."),
+    llm_usecase("athena.today", "Athena · sentence of the day", chain="fast",
+                help="Writes the sentence at the top of «Today» from the facts of the day; only when the day changes."),
     llm_usecase("athena.reflection", "Athena · reflection on your life", chain="strong",
                 help="Reads the signals of the areas and the links across weeks and writes the observations of the evening recap."),
 ]
@@ -442,6 +444,37 @@ def athena_recaps(limit: int = 20) -> dict[str, Any]:
     return {"count": len(rows), "recaps": rows}
 
 
+# ── «Today» (docs/work/2026-12-22-today-page) ─────────────────────────
+@app.get("/api/athena/today")
+def athena_today() -> dict[str, Any]:
+    """The day on one page: times, what has none, what is done, what the assistant did, the sentence on top."""
+    return runtime.today.view()
+
+
+@app.post("/api/athena/today/headline")
+def athena_today_headline() -> dict[str, Any]:
+    """The assistant's own sentence; written by the model only when the day changed (else the kept one)."""
+    return runtime.today.write()
+
+
+def _day_view_handler(**_kw) -> dict:
+    """«Today» on Telegram: the sentence already written, or the fixed one while the model writes the next."""
+    from .core.today import telegram_card
+    view = runtime.today.view()
+    if not view["headline"]["written"]:
+        threading.Thread(target=runtime.today.write, name="athena-today", daemon=True).start()
+    waiting = 0
+    try:
+        status, inbox = runtime.recap._route("hermes", "GET", "api/notifications",
+                                             query={"filter": "pending", "client": "telegram"}, timeout=4)
+        if status < 400:                                  # the same notice sent again is one thing to do
+            waiting = len({(n.get("source"), n.get("title"), n.get("message")) for n in (inbox or {}).get("items") or []})
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[🔄] event=today_waiting_failed error=%s fallback=without", exc)
+    view.pop("key", None)
+    return {**view, "waiting": waiting, "display": telegram_card(view, waiting)}
+
+
 def _recap_today_handler(moment: str = "", **_kw) -> dict:
     """Chat «give me the recap»: before 14:00 the morning view (yesterday + today), then the evening one."""
     from datetime import datetime as _dt
@@ -473,6 +506,22 @@ try:
         return result
 
     _athena_mcp_tools = [
+        MCPTool(
+            name="day_view",
+            description=("The owner's day as facts: calendar, reminders and planned training or care in time order with "
+                         "their state (done, next, later), what has no time, what the assistant did by itself, how many "
+                         "notices wait for an answer. For «what do I have today», «how is my day»."),
+            parameters={"type": "object", "properties": {}},
+            handler=_day_view_handler,
+            title="Your day",
+            method="POST",
+            path="/api/athena/today/card",
+            clients=["telegram", "ui", "external"],
+            response_mode="oracle_natural",
+            response_prompt="What is next and what is left of the day, in time order, short.",
+            telegram_visible=True,
+            telegram_group="day",
+            telegram={"section": "Recap", "primary": 1, "label": "Your day"}),
         MCPTool(
             name="recap_today",
             description=(("Recap of the day: how it went (training, routines, expenses, agenda, open notifications…) and "

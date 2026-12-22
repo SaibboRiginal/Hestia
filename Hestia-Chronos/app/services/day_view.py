@@ -90,7 +90,7 @@ def recap(day: date, nxt: date) -> dict:
     if events:
         done.append({"text": tr("Appointments: ") + ", ".join(_cap([_event_line(r) for r in events]))})
 
-    tasks_done, tasks_skipped, failed = [], [], []
+    tasks_done, handled, tasks_skipped, failed = [], [], [], []
     for o in A.agenda(d0, d1, include_done=True):
         if o["type"] == "task":
             run = o.get("run") or {}
@@ -99,7 +99,7 @@ def recap(day: date, nxt: date) -> dict:
             elif run and not run.get("ok"):
                 failed.append(o["title"])
             elif run or o.get("status") == "completed":
-                tasks_done.append(o["title"])
+                (tasks_done if is_owners(o) else handled).append(o["title"])
         elif o["type"] == "job" and (o.get("run") or {}).get("ok") is False:
             failed.append(o["title"])
     if tasks_done:
@@ -116,4 +116,65 @@ def recap(day: date, nxt: date) -> dict:
             s = _dt(o["start"])
             upcoming.append({"text": f"{s.strftime('%H:%M')} {o['title']}" if s else o["title"], "at": o["start"]})
     upcoming.sort(key=lambda x: x.get("at") or "")
-    return {"done": done, "missed": missed, "next": upcoming[:_MAX_LINES]}
+    out = {"done": done, "missed": missed, "next": upcoming[:_MAX_LINES]}
+    if handled:
+        out["handled"] = [{"text": t} for t in _cap(list(dict.fromkeys(handled)))]
+    return out
+
+
+# ── the whole day on one line of time («Today» page, docs/work/2026-12-22-today-page) ──
+def is_owners(o: dict) -> bool:
+    """A reminder or appointment of the owner in the assistant's agenda, not one of the assistant's own jobs."""
+    return o.get("owner") == "user" or o.get("created_by") == "user"
+
+
+def _entry(at: Any, title: str, kind: str, *, end: Any = None, all_day: bool = False, detail: str = "",
+           module: str = "chronos", page: str = "agenda", state: str = "", ref: str = "") -> dict:
+    s, e = _dt(at), _dt(end) if end else None
+    return {"ref": ref, "at": s.isoformat() if s else None, "end": e.isoformat() if e else None, "all_day": all_day,
+            "title": str(title or tr("Appointment")).strip(), "detail": str(detail or "").strip(), "kind": kind,
+            "module": module, "page": page, "state": state}
+
+
+def day(d: date) -> list[dict]:
+    """Everything with a time on ``d``: the owner's calendar, his reminders, the weekly plan, special days. In order,
+    all-day first. ``state``: done · skipped · past · next · later. A failing source is left out (logged)."""
+    from services import coach, special
+    start, end = _bounds(d)
+    now = datetime.now(_tz())
+    rows: list[dict] = []
+
+    def add(name: str, build) -> None:
+        try:
+            rows.extend(build())
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[🔄] event=day_source_failed source=%s error=%s fallback=without", name, exc)
+
+    add("calendar", lambda: [_entry(r["_start"].isoformat(), r.get("title"), "event", end=r["_end"].isoformat(),
+                                    all_day=bool(r.get("all_day")), detail=r.get("location") or "",
+                                    ref=str(r.get("id") or "")) for r in user_events(start, end)])
+    add("agenda", lambda: [_entry(o["start"], o["title"], "reminder" if o["type"] == "task" else "event", end=o.get("end"),
+                                  ref=o["key"], state="skipped" if o["skipped"] else
+                                  "done" if o["type"] == "task" and ((o.get("run") or {}).get("ok")
+                                                                     or o.get("status") == "completed") else "")
+                           for o in A.agenda(start, end, include_done=True)
+                           if o["type"] in ("task", "event") and is_owners(o) and o.get("status") != "cancelled"
+                           and not str(o["key"]).startswith(special.PREFIX) and not str(o["key"]).startswith("coach.")])
+    add("plan", lambda: [_entry(i["start_at"], i["title"], "plan", end=i.get("end_at"), detail=i.get("reason") or "",
+                                module=i["module"], page=i.get("link") or "", ref=i["key"],
+                                state=i["status"] if i["status"] in ("done", "skipped") else "")
+                         for i in coach.today_items(d)])
+    add("special", lambda: [_entry(start.isoformat(), s["title"], "special", all_day=True, detail=s.get("note") or "",
+                                   ref=s["key"]) for s in special.list_special(d) if s["in_days"] == 0])
+    rows.sort(key=lambda r: (not r["all_day"], r["at"] or ""))
+    found_next = False
+    for r in rows:
+        if r["state"] or r["all_day"]:
+            continue
+        last = _dt(r["end"] or r["at"])
+        if last and last < now:
+            r["state"] = "past"
+        else:
+            r["state"] = "later" if found_next else "next"
+            found_next = True
+    return rows

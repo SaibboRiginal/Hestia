@@ -303,6 +303,13 @@ Chronos keeps in memory the last rule set each module declared (`register`). Pag
 errors or that you changed comes back with **Ripristina** (`POST /api/agenda/standard/{key}/restore`). The page also
 lists the templates of each module («To add», created from the calendar wizard).
 
+### The day on one line of time (dossier `docs/work/2026-12-22-today-page`)
+
+`GET /api/agenda/day?date=` (`services/day_view.day`): the owner's calendar (Google, Outlook, local), his reminders and
+appointments in the assistant's agenda, the weekly plan and the special days, all-day first, then by time, each with
+`state` done · skipped · past · next · later. The assistant's own jobs are never in it. A source that fails is left out
+(`[🔄] event=day_source_failed`). Used by «Today».
+
 ### Recap piece
 
 `GET /api/module/recap` piece «Agenda» (`services/day_view.py`): your events of the day, assistant tasks done /

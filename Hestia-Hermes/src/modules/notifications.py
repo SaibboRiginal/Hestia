@@ -870,13 +870,14 @@ class NotificationCenter:
             query["lifecycle_states"] = ",".join(UNREAD_STATES)
         elif filter_ == "pending":
             query["lifecycle_states"] = ",".join(ANSWERABLE_STATES)
+            query["limit"] = 200    # which ones wait is known only after reading them: the limit cuts the answer
         if source:
             query["payload_source"] = source
         if before:
             query["created_before"] = before
         rows = [view(r, client) for r in self.archive.get_outbound_events(query)]
         if filter_ == "pending":
-            rows = [r for r in rows if r["pending"]]
+            rows = [r for r in rows if r["pending"]][:max(1, min(limit, 200))]
         return {"items": rows, "counts": self.counts(client)}
 
     def counts(self, client: str = "") -> dict[str, int]:

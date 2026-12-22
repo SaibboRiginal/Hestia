@@ -707,7 +707,7 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    No module polls Gmail or schedules its own mail job.
 9. **Module recap**: a module with something to say about the user's day exposes
    `GET /api/module/recap?day=YYYY-MM-DD&next=YYYY-MM-DD` → `{module, title, icon, emoji, order, done[], missed[],
-   next[], note}` or `{module, empty: true}` (plain facts, never an LLM call) with capability `recap_endpoint`
+   next[], handled[] (done by the assistant itself), note, private?}` or `{module, empty: true}` (plain facts, never an LLM call) with capability `recap_endpoint`
    (`hestia_common.recap.recap_router`). Athena collects every piece through Hub, Oracle writes one text
    (`athena.recap`, deterministic list as fallback), Hermes delivers it; a quiet day sends nothing. The time is the
    agenda job `athena.recap.evening` (flexible 20:00–23:30). `docs/work/2026-10-20-daily-recap/SPEC.md` §3.2.

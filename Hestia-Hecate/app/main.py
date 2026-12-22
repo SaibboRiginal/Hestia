@@ -1014,15 +1014,19 @@ def _weather_call(fn, *args, **kwargs) -> dict:
         return exc.as_dict()
 
 
+def _local_today():
+    return datetime.now(ZoneInfo(os.getenv("TZ") or "Europe/Rome")).date()
+
+
 def _recap_piece(day, nxt) -> dict:
-    """Daily recap piece: tomorrow's weather at Home (``hestia_common.recap`` contract)."""
-    facts = recap_facts(weather, nxt.isoformat())
+    """Daily recap piece: the weather of ``nxt`` at Home (``hestia_common.recap`` contract)."""
+    facts = recap_facts(weather, nxt.isoformat(), _local_today().isoformat())
     icon = facts.pop("icon", "cloud-sun")
     return recap_contract.piece("hecate", tr("Weather"), icon=icon, emoji="🌦️", order=5, **facts)
 
 
 app.include_router(recap_contract.recap_router(
-    "hecate", _recap_piece, today=lambda: datetime.now(ZoneInfo(os.getenv("TZ") or "Europe/Rome")).date()))
+    "hecate", _recap_piece, today=_local_today))
 
 
 @app.get("/api/gateway/weather/now")
