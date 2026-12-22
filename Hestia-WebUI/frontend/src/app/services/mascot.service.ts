@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { tr } from '../core/i18n';
+import type { Pace } from '../layout/characters/pet-brain';
 import { ToastService } from '../ui/overlays';
 
 /** How the assistant/mascot answers an event: the character side plays its own pose for each kind. */
@@ -20,6 +21,12 @@ export interface StageOrder { who: 'assistant' | 'pet'; act: string; where?: str
 
 const SIZE_KEY = 'hx.characters.size';
 function readSize(): number { try { const n = Number(localStorage.getItem(SIZE_KEY)); return n >= .5 && n <= 2 ? n : 1; } catch { return 1; } }
+
+const PACE_KEY = 'hx.characters.pace';
+/** How often the pet gets up: on this browser, like the size. */
+export const PACE_CHOICES: { value: Pace; label: string; icon: string }[] = [
+  { value: 'calm', label: tr('pet::Calm'), icon: 'moon' }, { value: 'lively', label: tr('pet::Lively'), icon: 'smile' }, { value: 'wild', label: tr('pet::Wild'), icon: 'wind' }];
+function readPace(): Pace { try { const p = localStorage.getItem(PACE_KEY); return PACE_CHOICES.find(c => c.value === p)?.value ?? 'calm'; } catch { return 'calm'; } }
 
 interface Rule { (data: Record<string, unknown>, module: string): Omit<Reaction, 'id' | 'at'> | null }
 
@@ -66,6 +73,7 @@ export class MascotService {
   readonly place = signal<{ x: number; y: number } | null>(null);
   /** Size of the characters on this browser (1 = normal). */
   readonly size = signal(readSize());
+  readonly pace = signal<Pace>(readPace());
   /** Set by `<hx-characters>` while they are on screen. */
   stage: ((o: StageOrder) => boolean) | null = null;
   scene: (() => Stage) | null = null;
@@ -107,6 +115,11 @@ export class MascotService {
   setSize(n: number): void {
     this.size.set(n);
     try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* kept for this visit only */ }
+  }
+
+  setPace(p: Pace): void {
+    this.pace.set(p);
+    try { localStorage.setItem(PACE_KEY, p); } catch { /* kept for this visit only */ }
   }
 
   /** False when nobody can do it here and now. */

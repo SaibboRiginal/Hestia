@@ -9,7 +9,7 @@ import { NoticeGroup, NoticeMode, NoticePrefsService, NoticeStyle } from '../../
 import { SessionService } from '../../services/session.service';
 import { PushService } from '../../services/push.service';
 import { AppearanceService } from '../../services/appearance.service';
-import { MascotService } from '../../services/mascot.service';
+import { MascotService, PACE_CHOICES } from '../../services/mascot.service';
 import type { Character } from '../../layout/characters/sprite';
 import { SettingsService, THINKING_DISPLAY_OPTIONS } from '../../services/settings.service';
 import { ButtonComponent, DialogService, IconComponent, SegmentedComponent, SegmentOption, ToastService, ToggleComponent } from '../../ui';
@@ -93,6 +93,9 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
               }
               @case ('assistant_figure') { <ng-container *ngTemplateOutlet="character; context: { $implicit: 'assistant' }" /> }
               @case ('pet') { <ng-container *ngTemplateOutlet="character; context: { $implicit: 'pet' }" /> }
+              @case ('pet_pace') {
+                <hx-segmented [options]="paces" [value]="mascot.pace()" (changed)="mascot.setPace($any($event))" />
+              }
               @case ('characters_size') {
                 <hx-segmented [options]="sizes" [value]="'' + mascot.size()" (changed)="mascot.setSize(+$any($event))" />
               }
@@ -232,6 +235,7 @@ export class PersonalSettingsComponent implements OnInit {
   push = inject(PushService);
   look = inject(AppearanceService);
   readonly mascot = inject(MascotService);
+  readonly paces: SegmentOption[] = PACE_CHOICES.map(({ value, label }) => ({ value, label }));
   readonly sizes: SegmentOption[] = [{ value: '0.75', label: tr('Small') }, { value: '1', label: tr('Normal') }, { value: '1.5', label: tr('Large') }];
   /** Who can live on the site for a role; the current one is there even before the list is loaded. */
   who(role: Character['role']): { id: string; name: string }[] {

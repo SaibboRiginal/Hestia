@@ -162,7 +162,7 @@ body.hx-resizing * { transition: none !important; }
 
 /* Context menu drawn in the viewport (a sidebar or a scrolling list would clip it): scrim + menu at fixed coordinates. */
 .hx-ctx-scrim { position: fixed; inset: 0; z-index: 940; }
-.hx-ctx { position: fixed; z-index: 950; min-width: 190px; padding: 5px; background: var(--surface); border: 1px solid var(--border);
+.hx-ctx { position: fixed; z-index: 950; min-width: 190px; padding: 5px; background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid var(--border);
           border-radius: var(--radius-md); box-shadow: var(--shadow-2); display: flex; flex-direction: column; }
 .hx-ctx button { display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: var(--radius-sm); font-size: 13.5px; color: var(--text); text-align: left; }
 .hx-ctx button:hover { background: var(--surface-2); }

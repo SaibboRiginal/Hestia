@@ -1,9 +1,16 @@
 import { Body } from './body';
 import { Platform, Spot, firstStep, inner } from './path';
+import { Hand } from './hand';
 
 /** What the pet can be told to do (by the brain, or by an order of the assistant). */
 export type PetAct = 'go' | 'sit' | 'sleep' | 'play' | 'chase' | 'groom' | 'look' | 'cheer';
 export type PetNews = 'fell' | 'thrown' | 'chase' | 'poked' | 'asleep' | 'playing' | 'arrived';
+
+/** How often it gets up (the owner's choice): seconds of rest, how fast it gets bored, seconds before the same game again. */
+export type Pace = 'calm' | 'lively' | 'wild';
+const PACES: Record<Pace, { rest: number; bored: number; again: number }> = {
+  calm: { rest: 14, bored: .012, again: 45 }, lively: { rest: 7, bored: .035, again: 25 }, wild: { rest: 2.5, bored: .15, again: 10 },
+};
 
 /** What the pet knows of the page at this moment. */
 export interface Senses {
@@ -11,8 +18,10 @@ export interface Senses {
   platforms: Platform[];
   cursor: { x: number; y: number; at: number } | null;   // `at` = last time it moved
   assistant: { x: number; y: number } | null;
-  /** The owner is writing: no running around. */
+  /** The owner is writing: it stays where it is. */
   calm: boolean;
+  /** Buttons, links and fields: on its walks it does not stop in front of them. */
+  controls?: { left: number; right: number; top: number; bottom: number }[];
   /** The assistant sleeps (its presence): the pet too. */
   night: boolean;
 }
@@ -21,13 +30,17 @@ interface Task { act: PetAct; until: number; goal?: Spot; anim: string; run?: bo
 
 /**
  * The pet's head: four needs (energy, boredom, curiosity, affection) give a score to each thing it could do, the best
- * one wins — the «utility AI» of videogames, no model and no dice: every choice has its `why`.
+ * one wins — the «utility AI» of videogames, no model and no dice: every choice has its `why`. It mostly rests; between
+ * one trip and the next the time is the owner's choice (`pace`). The pointer is its toy (`hand`): it follows it with its
+ * eyes, gives it a paw when it stops close, runs after it only when teased, purrs when stroked.
  */
 export class PetBrain {
   energy = .9;
-  boredom = .5;
+  boredom = .2;
   affection = .3;
   task: Task | null = null;
+  pace: Pace = 'calm';
+  readonly hand = new Hand();
   readonly news: PetNews[] = [];
   private interests = new Map<Element, { until: number; strength: number }>();
   private visited = new WeakMap<Element, number>();
@@ -38,6 +51,9 @@ export class PetBrain {
   private happyUntil = 0;
   private tossed = false;
   private aimAt = 0;
+  private pawUntil = 0;
+  private pawAt = -99;
+  private strokedAt = -99;
 
   constructor(readonly body: Body) {}
 
@@ -74,18 +90,27 @@ export class PetBrain {
       this.tossed = false;
     }
     this.needs(dt, s);
+    this.hand.see(s.cursor, b, s.now);
     if (!b.on || s.now < this.landedAt + .22 || s.now < this.happyUntil) return;
+    if (this.stroked(s)) return;
+    // Landed half out of the block: a step in.
+    if (!b.goal && !this.task?.goal) {
+      const [x1, x2] = inner(b.on);
+      if (b.x < x1 - 2 || b.x > x2 + 2) { b.go({ platform: b.on.id, x: Math.max(x1, Math.min(x2, b.x)) }); return; }
+    }
     if (!this.task || this.over(this.task, s)) this.task = this.choose(s);
     this.act(this.task, s);
+    this.watch(this.task, s);
   }
 
   bounds = { x1: 20, x2: 1000, floor: 700 };
 
   private needs(dt: number, s: Senses): void {
     const t = this.task?.act, moving = this.body.moving;
-    const e = t === 'sleep' && !moving ? .022 : moving ? (this.body.running ? -.016 : -.006) : .003;
+    // Awake it gets tired slowly, a nap lasts a minute or two.
+    const e = t === 'sleep' && !moving ? .006 : moving ? (this.body.running ? -.016 : -.006) : -.0015;
     this.energy = Math.max(0, Math.min(1, this.energy + e * dt));
-    this.boredom = Math.max(0, Math.min(1, this.boredom + (moving || t === 'play' || t === 'chase' ? -.11 : t === 'sleep' ? 0 : .15) * dt));
+    this.boredom = Math.max(0, Math.min(1, this.boredom + (moving || t === 'play' || t === 'chase' ? -.16 : t === 'sleep' ? 0 : PACES[this.pace].bored) * dt));
     this.affection = Math.max(.1, this.affection - .004 * dt);
     for (const [el, i] of this.interests) if (i.until < s.now || !el.isConnected) this.interests.delete(el);
   }
@@ -94,29 +119,50 @@ export class PetBrain {
     if (s.now >= t.until) return true;
     if (t.order) return false;
     if (t.act === 'sleep') return !s.night && this.energy > .95;
-    if (s.calm && t.act === 'chase') return true;
-    return this.bestInterest() > .85 && t.why !== 'something new';
+    if (t.act === 'chase') return s.calm || !this.hand.teased(s.now, 2.5);
+    if (this.wantsToy(s)) return true;
+    return !s.calm && this.bestInterest() > .85 && t.why !== 'something new';
   }
 
   private bestInterest(): number { return Math.max(0, ...[...this.interests.values()].map(i => i.strength)); }
+
+  /** The pointer is shaken in front of it. */
+  private wantsToy(s: Senses): boolean { return !s.calm && !s.night && this.energy > .25 && this.hand.teased(s.now) && this.since('chase', s.now) > 14; }
+
+  /** Stroked with the pointer: it stops and purrs. */
+  private stroked(s: Senses): boolean {
+    if (!this.hand.strokes(s.now) || this.body.goal || s.now - this.strokedAt < 3) return false;
+    this.strokedAt = s.now;
+    this.affection = Math.min(1, this.affection + .15);
+    this.happyUntil = s.now + 2;
+    return true;
+  }
+
+  /** While it rests: it turns to a pointer that passes by, and gives it a paw when it stops right there. */
+  private watch(t: Task, s: Senses): void {
+    if (this.body.goal || t.act === 'sleep' || t.act === 'chase' || s.calm) return;
+    const h = this.hand;
+    if (h.near(s.now) && Math.abs(h.dx) > 12) this.body.facing = h.dx > 0 ? 1 : -1;
+    if (h.stopped(s.now) && s.now - this.pawAt > 9) { this.pawAt = s.now; this.pawUntil = s.now + 1.5; }
+  }
 
   private since(act: PetAct, now: number): number { return now - (this.last[act] ?? -999); }
 
   /** Scores of everything it could do now; the highest wins. */
   private choose(s: Senses): Task {
     const { energy: e, boredom: w } = this;
-    const near = s.cursor && s.now - s.cursor.at < 1.5 ? Math.hypot(s.cursor.x - this.body.x, s.cursor.y - this.body.y) : Infinity;
-    const lively = s.calm ? .35 : 1;
+    const { rest, again } = PACES[this.pace];
+    const near = this.hand.near(s.now, 900), free = s.calm ? 0 : 1;
+    const curious = this.bestInterest() > .85 || (w > .4 && this.since('look', s.now) > again * 2);
     const options: [number, () => Task | null][] = [
-      [s.night ? 2 : (1 - e) ** 2 * 1.3, () => ({ act: 'sleep', until: s.now + (s.night ? 120 : 45), anim: 'sleep', why: s.night ? 'the assistant sleeps' : 'tired' })],
-      [this.bestInterest() * (.5 + e) * lively, () => this.inspect(s)],
-      [near < 480 && this.since('chase', s.now) > 25 && !s.calm ? e * (.45 + w * .6) : 0,
-        () => ({ act: 'chase', until: s.now + 6, anim: 'run', run: true, why: 'the pointer moves nearby' })],
-      [s.assistant && this.since('play', s.now) > 30 ? w * e * .95 * lively : 0, () => this.playWith(s)],
-      [w * (.3 + e * .45) * lively, () => this.explore(s)],
-      [this.affection > .6 && near < 900 && this.since('look', s.now) > 20 ? this.affection * .8 : 0, () => this.comeClose(s)],
+      [s.night ? 2 : (1 - e) ** 2 * 1.3, () => ({ act: 'sleep', until: s.now + 120, anim: 'sleep', why: s.night ? 'the assistant sleeps' : 'tired' })],
+      [this.wantsToy(s) ? 3 : 0, () => ({ act: 'chase', until: s.now + 7, anim: 'run', run: true, why: 'the pointer teases it' })],
+      [curious ? this.bestInterest() * (.5 + e) * free : 0, () => this.inspect(s)],
+      [s.assistant && this.since('play', s.now) > again * 3 ? w * e * .95 * free : 0, () => this.playWith(s)],
+      [w * (.3 + e * .45) * free, () => this.explore(s)],
+      [this.affection > .6 && near && this.since('look', s.now) > again * 2 ? this.affection * .8 * free : 0, () => this.comeClose(s)],
       [this.since('groom', s.now) > 40 ? .34 : 0, () => ({ act: 'groom', until: s.now + 4, anim: 'groom', why: 'time to wash' })],
-      [.3 + (1 - w) * .25, () => ({ act: 'sit', until: s.now + 2.5 + (1 - w) * 3, anim: 'sit', why: 'resting' })],
+      [.3 + (1 - w) * .25, () => ({ act: 'sit', until: s.now + rest * (2 - w) / (this.bestInterest() > 0 ? 2 : 1), anim: 'sit', why: 'resting' })],
     ];
     options.sort((a, b) => b[0] - a[0]);
     for (const [score, make] of options) {
@@ -161,21 +207,29 @@ export class PetBrain {
     return { act: 'play', goal: spot, until: s.now + 11, anim: 'play', run: true, why: 'bored, the assistant is there' };
   }
 
-  /** The block it has not seen for longest, the closer the better. */
+  /** Would it stand in front of something to press? */
+  private inTheWay(x: number, y: number, s: Senses): boolean {
+    const { w, h } = this.hand.size;
+    return !!s.controls?.some(c => x + w * .35 > c.left && x - w * .35 < c.right && y - 3 > c.top && y - h * .9 < c.bottom);
+  }
+
+  /** The block it has not seen for longest, the closer the better, where it is not in the way. */
   private explore(s: Senses): Task | null {
-    let best: Platform | null = null, top = 0;
+    let best: Spot | null = null, top = 0;
     for (const p of s.platforms) {
       if (p.id === this.body.on?.id || p.x2 - p.x1 < 30 || (this.noWay.get(p.id) ?? 0) > s.now) continue;
       const age = Math.min(1, (s.now - (p.el ? this.visited.get(p.el) ?? -200 : -20)) / 200);
       const far = Math.hypot((p.x1 + p.x2) / 2 - this.body.x, p.y - this.body.y);
       const score = age / (1 + Math.abs(far - 260) / 400);
-      if (score > top) { top = score; best = p; }
+      if (score <= top) continue;
+      // Not always the middle: first the side it comes from, a third into the block.
+      const w = p.x2 - p.x1, thirds = [p.x1 + w / 3, p.x2 - w / 3, p.x1, p.x2];
+      if (this.body.x > (p.x1 + p.x2) / 2) thirds.reverse().push(...thirds.splice(0, 2));
+      const spot = thirds.map(x => this.spotOn(p, x)).find(q => !this.inTheWay(q.x, p.y, s));
+      if (spot) { top = score; best = spot; }
     }
     if (!best) return null;
-    const w = best.x2 - best.x1;
-    // Not always the middle: the side it comes from, a third into the block.
-    const x = this.body.x < (best.x1 + best.x2) / 2 ? best.x1 + w / 3 : best.x2 - w / 3;
-    return { act: 'go', goal: this.spotOn(best, x), until: s.now + 14, anim: 'sit', run: this.energy > .55 && !s.calm, why: 'never been there' };
+    return { act: 'go', goal: best, until: s.now + 14, anim: 'sit', run: this.energy > .55 && !s.calm, why: 'never been there' };
   }
 
   private comeClose(s: Senses): Task | null {
@@ -218,6 +272,8 @@ export class PetBrain {
     if (now < this.landedAt + .22) return 'land';
     if (now < this.happyUntil) return 'happy';
     if (b.goal) return b.running ? 'run' : 'walk';
+    if (now < this.pawUntil) return 'play';
+    if (this.hand.near(now) && (this.task?.act === 'sit' || this.task?.act === 'go')) return 'look';
     return this.task?.act === 'chase' ? 'play' : this.task?.anim ?? 'idle';
   }
 }

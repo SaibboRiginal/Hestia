@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
-| **Status** | Implemented (4 PRs); run with the real ComfyUI and the whole stack by the owner pending |
+| **Status** | Implemented (5 PRs); run with the real ComfyUI and the whole stack by the owner pending |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -21,7 +21,9 @@ Two characters, as the owner described them: **the assistant made visible**, who
 gives an order now and then («go there», «do this»).
 
 Owner's decisions (2026-12-22): the pet never shakes or moves the blocks; the assistant can stay anywhere on the page;
-the phone is the same as the PC; real drawn characters (pixel art or made with ComfyUI), never flat shapes.
+the phone is the same as the PC; real drawn characters (pixel art or made with ComfyUI), never flat shapes; the pet
+plays with the mouse but never moves all the time, respects the edges of the blocks, does not choose at random, uses little CPU
+and is easy to hide; characters can be customised, changed and added.
 
 ## 3. Scope and design
 
@@ -41,6 +43,11 @@ the phone is the same as the PC; real drawn characters (pixel art or made with C
 - **Path**: graph of platforms (walk, jump, drop) + A*.
 - **Pet brain**: needs (energy, boredom, curiosity, affection) score the behaviours: wander, sit, chase the cursor,
   look at what is new, play near the assistant, groom, sleep. Every choice has a reason.
+- **Pace**: calm (default), lively, wild, per browser: how long it rests between trips. No trips while the owner writes.
+- **Pointer**: looks at it, gives a paw, purrs when stroked, chases it only when teased.
+- **Menu of the pet** (right click, hold on the phone): pace, change the character, hide with undo.
+- **Edges and controls**: the whole body stays on the block; it does not stop in front of something to press.
+- **CPU**: few steps a second when nobody moves, none with the tab hidden.
 - **Assistant**: floats, so she can stay anywhere; keeps the place where the owner puts her. Shows thinking, talking,
   listening, sleeping (from presence, no fixed hours), looks at the pet or the cursor, judges what the pet does,
   plays the reactions of `MascotService`.
@@ -91,4 +98,6 @@ One PR per phase: 1 = 3.1 + 3.2 · 2 = 3.3 · 3 = 3.4 · 4 = 3.5.
 - Scrolling moves it with its block; when the block leaves the window it falls and lands on another one.
 - Both can be dragged anywhere, on PC and phone; the assistant's place is remembered on that browser.
 - Clicks on the page keep working; the loop stops with the tab hidden; «reduce motion» = still.
+- Calm pace: at rest for most of the time; a pointer that only passes is never chased; the loop costs little CPU at rest.
+- Hidden with two clicks from the pet itself, and back with one.
 - An order from the chat moves the right character to the right block; a wrong order is ignored.

@@ -177,15 +177,20 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     bar). Read again after a DOM change, a resize or a page change (at most twice a second) and followed while scrolling.
     The message box and the field in use are never walked on. `data-perch="off"` on an element excludes it and what is in it.
   - `path.ts`: A* on walks, jumps and drops, only the first step is used. `body.ts`: gravity, jumps, being carried and
-    thrown. `pet-brain.ts`: energy, boredom, curiosity and affection score what it can do (explore, chase the pointer,
-    look at something new, play near the assistant, wash, rest, sleep); the best wins and every choice has a reason. Calm
-    while the owner writes, asleep when the assistant's presence is asleep.
+    thrown. The feet need the whole body on the block, so it never hangs over an edge. `pet-brain.ts`: energy, boredom,
+    curiosity and affection score what it can do (explore, look at something new, play near the assistant, wash, rest,
+    sleep); the best wins and every choice has a reason, no dice. It rests most of the time: `Pace` (calm by default, lively, wild;
+    `localStorage` `hx.characters.pace`) sets how long. No trips while the owner writes, never stops in front of
+    something to press, asleep when the assistant's presence is asleep.
+  - `hand.ts`: the pointer as the pet sees it. Passing = it turns to look; stopped close = a paw (at most every 9 s);
+    stroked = it purrs; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
   - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
     (`localStorage` `hx.assistant.place`, shares of the window). It shows what the assistant is doing (thinking, talking,
     listening, sleeping from presence), never stays on top of
     something to press (it steps aside and comes back), looks at the pet or the pointer and judges what the pet does (9 s between comments).
-  - `characters.component.ts` (`<hx-characters>`): the loop (outside Angular, only with the tab visible, slower when
-    nothing moves), hands (tap, hold, drag, throw; only the body takes the pointer, and a click on
+  - `characters.component.ts` (`<hx-characters>`): the loop (outside Angular, only with the tab visible; at most about 70 steps
+    a second, 12 when nobody moves, 5 when asleep, 1 when nobody is on screen), right click or hold on the pet = menu
+    (pace, change the character, hide with undo), hands (tap, hold, drag, throw; only the body takes the pointer, and a click on
     the pet over a button is the button's) and `MascotService.order({who, act,
     where})`, false when nobody can do it. «Riduci movimento» = still poses, still draggable.
   - **Orders of the assistant**: every chat turn carries `stage` (who is on screen, names of the blocks; `ChatHubMessage.Stage`
