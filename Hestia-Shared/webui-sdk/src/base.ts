@@ -36,6 +36,7 @@ export class HestiaElement extends LitElement {
       e.stopPropagation();
       this.host?.say?.(d.text, { page: this.ctx?.id ?? '', ...(this.ctx?.params ?? {}), ...(d.hints ?? {}) });
     });
+    this.addEventListener('hxk-box', (e: Event) => { e.stopPropagation(); this.host?.box?.(); });
     this.addEventListener('hxk-seat', (e: Event) => { e.stopPropagation(); this.host?.seat?.((e as CustomEvent).detail); });
   }
 

@@ -134,6 +134,7 @@ export class HxkSay extends LitElement {
       background: var(--accent); color: var(--accent-contrast); } button:disabled { opacity: .4; cursor: default; }
   `];
   constructor() { super(); this.placeholder = ''; this.hints = {}; this.text = ''; }
+  firstUpdated() { this.dispatchEvent(new CustomEvent('hxk-box', { bubbles: true, composed: true })); }
   private send(e: Event) {
     e.preventDefault();
     const text = this.text.trim();

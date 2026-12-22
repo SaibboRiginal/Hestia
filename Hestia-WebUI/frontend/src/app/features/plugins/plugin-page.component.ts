@@ -53,9 +53,11 @@ export class PluginPageComponent {
     if (!this.settings.modules().length) void this.settings.loadModules();   // which modules have settings
     // The same page component serves every plugin page: a new page starts at the top (2026-11-28: pages opened
     // scrolled down, title hidden, with the scroll of the page before).
-    effect(() => { const r = this.route(); void r.module; void r.path; untracked(() => { this.host.nativeElement.scrollTop = 0; this.mascot.seat.set(null); }); });
-    inject(DestroyRef).onDestroy(() => this.mascot.seat.set(null));
+    effect(() => { const r = this.route(); void r.module; void r.path; untracked(() => { this.host.nativeElement.scrollTop = 0; this.leave(); }); });
+    inject(DestroyRef).onDestroy(() => this.leave());
   }
+  /** What the page before gave to the frame. */
+  private leave(): void { this.mascot.seat.set(null); this.mascot.box.set(false); this.plugins.side.set([]); }
   readonly hasSettings = computed(() => this.settings.modulesById().has(this.route().module));
 
   private url = toSignal(this.router.events.pipe(

@@ -15270,20 +15270,129 @@ paths:
   /api/office:
     get:
       tags: [Calliope]
-      summary: "List documents"
+      summary: "Documents and files (newest first), folders with their path; query limit, trash=true adds the trash"
       servers:
         - url: http://localhost:19027
       responses:
         "200": {description: OK}
     post:
       tags: [Calliope]
-      summary: "Create document"
+      summary: "Create a document {title, html, format, theme, must_contain[], folder (path)}, or a new content for document (id or title)"
       servers:
         - url: http://localhost:19027
       requestBody:
         content:
           application/json:
             schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/office/upload:
+    post:
+      tags: [Calliope]
+      summary: "Keep one of the owner's files {name, data_b64 (15 MB), folder}"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/folders:
+    post:
+      tags: [Calliope]
+      summary: "New folder {name, parent}; the same name in the same place gives the one that exists"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/move:
+    post:
+      tags: [Calliope]
+      summary: "{ids (documents and folders), folder}: move them"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/trash:
+    post:
+      tags: [Calliope]
+      summary: "{ids}: put them in the trash"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/restore:
+    post:
+      tags: [Calliope]
+      summary: "{ids}: back where they were, or at the top when that folder is gone"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/{eid}:
+    patch:
+      tags: [Calliope]
+      summary: "{name}: rename a document or a folder"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: eid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/trash:
+    delete:
+      tags: [Calliope]
+      summary: "Empty the trash, for good"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/pages:
+    get:
+      tags: [Calliope]
+      summary: "{pages}: how many can be looked at in the site, 0 = only download"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/picture:
+    get:
+      tags: [Calliope]
+      summary: "One page as a JPEG {mime, data_b64}; query page, width (120-1600)"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/copy:
+    post:
+      tags: [Calliope]
+      summary: "A copy next to it"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/send:
+    post:
+      tags: [Calliope]
+      summary: "Send the file to the owner on Telegram, through Hermes"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
@@ -15299,7 +15408,7 @@ paths:
         "200": {description: OK}
     delete:
       tags: [Calliope]
-      summary: "Delete document"
+      summary: "Delete for good a document, or a folder with its content"
       servers:
         - url: http://localhost:19027
       parameters:

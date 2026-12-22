@@ -81,6 +81,11 @@ export interface HestiaHost {
   say?(text: string, hints?: Record<string, string | number>): void;
   /** Where the assistant's figure sits while this element is on the page (kit `hxk-hero`). */
   seat?(el: HTMLElement | null): void;
+  /** The page has a box at the bottom (kit `hxk-say` tells it by itself). */
+  box?(): void;
+  /** What the page lists in the side bar under its own name (folders, mailboxes): there is no second menu on a page.
+   *  Kept until the page changes; call it again when something in it changes. */
+  side?(sections: SideSection[]): void;
   /** Browser notification (asks permission once). Returns false when not allowed. */
   notify(title: string, body?: string, opts?: { tag?: string }): Promise<boolean>;
   /** Per-client preferences of this plugin (stored by the WebUI in its own settings). */
@@ -96,6 +101,17 @@ export interface HestiaHost {
    *  Unknown kinds are ignored; optional (an older WebUI may lack it: call `host.event?.(…)`). */
   event?(kind: PageEventKind, data?: Record<string, unknown>): void;
 }
+
+export interface SideItem {
+  label: string;
+  icon?: string;
+  count?: number;
+  page: string;                      // a page of this module ('documents')
+  query?: Record<string, string>;
+  active?: boolean;
+  depth?: number;                    // inset, for things inside others
+}
+export interface SideSection { label?: string; items: SideItem[]; }
 
 export type PageEventKind = 'mood_logged' | 'workout_done' | 'deadline_done' | 'budget_over' | 'item_added' | (string & {});
 

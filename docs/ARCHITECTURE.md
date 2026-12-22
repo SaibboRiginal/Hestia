@@ -232,8 +232,8 @@ Web client (.NET 9 backend + Angular frontend, port 19015).
   logo; touch targets 44px on touch screens.
 - **Page places (rule)**: every module page declares where it lives with `plugin_client.page(place=…)` — `space`
   (default for domain modules), `agenda`, `assistant`, `notifications`, `system` (default for core modules). The
-  WebUI rail and context panel are built only from it; a sub-page (`parent`) is a tab of its parent, never a list
-  entry. Never hard-code a module in the shell.
+  WebUI rail and context panel are built only from it; a sub-page (`parent`) is listed in the side bar inside its
+  space (no tab strips), and a page may add its own entries there with `host.side` (folders, mailboxes). Never hard-code a module in the shell.
 - See `Hestia-WebUI/hestia-webui.md` and `Hestia-WebUI/frontend/DESIGN-SYSTEM.md`.
 
 ### Hestia-Chronos 📅

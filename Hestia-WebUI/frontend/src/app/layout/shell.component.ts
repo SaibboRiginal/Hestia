@@ -181,6 +181,15 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
                 <a class="item dim" routerLink="/spaces"><hx-icon name="chevron-left" [size]="16" /><span>{{ "All spaces" | tr }}</span></a>
                 <div class="p-sect">{{ f.top.label }}</div>
                 @for (t of f.tabs; track t.id) { <ng-container *ngTemplateOutlet="own; context: { $implicit: t, active: f.active }" /> }
+                @for (s of plugins.side(); track $index) {
+                  @if (s.label) { <div class="p-sect">{{ s.label }}</div> }
+                  @for (i of s.items; track $index) {
+                    <a class="item" [class.active]="i.active" [style.padding-left.px]="10 + 20 * (i.depth ?? 0)" [routerLink]="i.link" [queryParams]="i.query" [attr.title]="i.label" [attr.aria-current]="i.active ? 'page' : null" (click)="mobileOpen.set(false)">
+                      <hx-icon [name]="i.icon || 'folder'" [size]="17" /><span>{{ i.label }}</span>
+                      @if (i.count) { <small class="n">{{ i.count }}</small> }
+                    </a>
+                  }
+                }
               } @else {
               @for (l of nav.spaces(); track l.id) { <ng-container *ngTemplateOutlet="space; context: { $implicit: l }" /> }
               @empty { <p class="p-empty">{{ "No space yet: the modules you install add theirs here." | tr }}</p> }
@@ -197,7 +206,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       </aside>
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
-      <main [class.with-mascot]="mascot.present() && !mascot.seat()">
+      <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()">
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>
@@ -320,6 +329,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
                   background: color-mix(in srgb, var(--h) 16%, transparent); }
     .item .tile hx-icon { color: var(--h); }
     .row { position: relative; }
+    .item .n { margin-left: auto; color: var(--text-3); font-size: 12.5px; }
     .row .item { padding-right: 34px; }
     .more { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border-radius: var(--radius-md);
             display: inline-grid; place-items: center; background: none; border: 0; color: var(--text-3); cursor: pointer; opacity: 0; }
@@ -455,7 +465,7 @@ export class ShellComponent {
     { id: 'app.discover', label: tr('Discover'), icon: 'sparkle', link: '/discover', online: true, badge: 0, color: '' },
   ]);
   /** Inside a space with more than one page: its pages take the place of the list of the spaces. */
-  readonly spacePages = computed(() => { const f = this.nav.family(); return f?.tabs.length ? f : null; });
+  readonly spacePages = computed(() => { const f = this.nav.family(); return f && (f.tabs.length || this.plugins.side().length) ? f : null; });
   isPinned(l: NavLink): boolean { return this.plugins.navPinned().includes(l.id); }
 
   readonly bellLabel = computed(() => {

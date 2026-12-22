@@ -49,6 +49,12 @@ the home display.
 - The outfit's page lists the saved outfits closest to it («change one thing»).
 - A product photo on a plain background is trimmed and squared for the small sizes; the original is untouched.
 
+### 3.2 Documents
+- Folders inside folders, documents of the assistant and files of the owner together, a trash that nothing leaves by itself.
+- The tree is in the side bar (`host.side`, new in the SDK: a page never draws a second menu).
+- The site shows the pages of PDF, Word, Excel, pictures and texts; other files are downloaded. New library: PDFium (`pypdfium2`), in the module's image.
+- The assistant reads, changes (same place, same id), moves and renames; «Send it to me on Telegram» goes through Hermes.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.

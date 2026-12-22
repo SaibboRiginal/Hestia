@@ -6,6 +6,8 @@
 
 ---
 
+`payload.files` [{blob_id, name, mime}] of an event reaches the clients as it is: Telegram sends the files under the message (2026-12-22, «Send it to me on Telegram» of Documents).
+
 ## Responsibility
 
 Hermes receives generic domain events, matches them against active subscriptions, and delivers each

@@ -673,3 +673,8 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 ### Characters on the site (2026-12-22)
 
 `locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). `STICKERS` + `stickers` = the same orders as a picture, for a client without a page (Telegram). Dossier `docs/work/2026-12-22-mascot-game`. The Italian of the pet's menu and pace and of the help of «Image model» is in `locales/it/messages.json`.
+
+### One menu, pages that speak (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign`)
+
+`plugin_client.page(..., inside="")`: the page's label in the side bar of its own space. SDK: `hxk-hero`, `hxk-say`, `talkStyles`, `host.side(sections)` (entries of
+the page in the side bar), `host.say`, `host.seat`, `host.box`. `i18n.localize` never translates `brand` and `store`.

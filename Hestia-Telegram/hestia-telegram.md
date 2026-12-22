@@ -330,3 +330,5 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 - **Whole-bot test**: `tools/cloud_test/fake_telegram.py` is a Bot API with Telegram's own limits (HTML, 4096 characters,
   64 bytes per button, «not modified»); `python tools/cloud_test.py flows telegram` opens every door, area and action
   (TESTING.md).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: a notification whose payload has `files` (Archive blobs) sends them as photos or documents under the message (`actions.send_files`, the same used for tool results).

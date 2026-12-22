@@ -319,13 +319,13 @@
   "summary": "Crea un documento PDF, Word o Excel."
  },
  "document_created_list": {
-  "summary": "I documenti creati di recente."
+  "summary": "I tuoi documenti e le cartelle, i più recenti prima."
  },
  "document_created_delete": {
-  "summary": "Elimina un documento creato."
+  "summary": "Mette un documento nel cestino."
  },
  "document_created_send": {
-  "summary": "Manda di nuovo il file di un documento creato."
+  "summary": "Manda il file di un documento."
  },
  "documents.search": {
   "summary": "Cerca nei documenti che hai caricato."
@@ -1177,5 +1177,14 @@
  },
  "day_view": {
   "summary": "Mostra la tua giornata: impegni, piano, cosa aspetta una risposta."
+ },
+ "document_read": {
+  "summary": "Legge il contenuto di un documento."
+ },
+ "document_move": {
+  "summary": "Sposta documenti in una cartella."
+ },
+ "document_rename": {
+  "summary": "Cambia il titolo di un documento."
  }
 }

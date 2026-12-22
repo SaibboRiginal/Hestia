@@ -70,6 +70,8 @@ export class MascotService {
   /** Where a module page wants the assistant's figure (SDK `hxk-hero`); gone with the page. While there
    *  is one the page needs no free strip at the bottom: the figure is up there, and off it it stands beside the controls. */
   readonly seat = signal<HTMLElement | null>(null);
+  /** The page has its box at the bottom: no free strip under it, the figure stands next to it. */
+  readonly box = signal(false);
   /** A sentence written in a page's box, waiting for the mini chat to send it. */
   readonly outbox = signal<{ text: string; context: string } | null>(null);
   /** Text put in the mini chat's box by a reaction's action («Talk about it»). */

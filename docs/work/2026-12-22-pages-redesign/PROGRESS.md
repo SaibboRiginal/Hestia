@@ -6,7 +6,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Common pieces: side bar of the space, head with figure, box
 - [x] Wardrobe (seen at 1366/820/390 on the bench with real photos)
 - [ ] Wardrobe: bring in the owner's outfits (private file, outside the repo)
-- [ ] Documents
+- [x] Documents
 - [ ] Calendar
 - [ ] Assistant
 - [ ] Notices and planned things

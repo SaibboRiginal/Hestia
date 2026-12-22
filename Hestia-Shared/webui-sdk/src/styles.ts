@@ -49,7 +49,7 @@ export const kitStyles = css`
 
 /** A page with a head that speaks and a box at the bottom: it fills the height, so the box stays down. */
 export const talkStyles = css`
-  :host { display: flex; flex-direction: column; }
+  :host { display: flex; flex-direction: column; flex: 1 0 auto; }
   .page { flex: 1 0 auto; }
 `;
 

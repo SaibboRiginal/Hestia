@@ -322,13 +322,13 @@
   }
  },
  "document_created_list": {
-  "summary": "The documents created recently."
+  "summary": "Documents and folders kept, newest first."
  },
  "document_created_delete": {
-  "summary": "Deletes a created document."
+  "summary": "Puts a document in the trash; the owner can take it back."
  },
  "document_created_send": {
-  "summary": "Sends the file of a created document again."
+  "summary": "Sends the file of a document."
  },
  "documents.search": {
   "summary": "Search through uploaded documents and files for relevant content."
@@ -1177,5 +1177,14 @@
  },
  "day_view": {
   "summary": "Shows your day: appointments, plan, what waits for an answer."
+ },
+ "document_read": {
+  "summary": "The content of a document as simple HTML."
+ },
+ "document_move": {
+  "summary": "Moves documents into a folder, made when missing."
+ },
+ "document_rename": {
+  "summary": "Gives a document another title."
  }
 }

@@ -83,6 +83,9 @@ export interface PluginSearch extends Contribution {
   order: number;
 }
 /** One result of a provider: `link` = a page of the module («person/12») or `chat:<session_id>`. */
+/** An entry a page puts in the side bar (SDK `SideItem`, link resolved). */
+export interface SideLink { label: string; icon?: string; count?: number; link: string; query: Record<string, string>; active?: boolean; depth?: number; }
+
 export interface SearchHit { title: string; hint: string; icon: string; link: string; }
 
 export interface PluginBundle { id: string; module: string; entry: string; api_prefix: string; sdk: string; version: string; online: boolean; }
