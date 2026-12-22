@@ -210,10 +210,9 @@ def test_a_choice_removed_by_an_update_goes_back_to_the_default():
     """Upgrade from 1.0.0: «dry» was stored under its old name, so the module got a value it does not know and the
     page showed no choice. A value still offered, and a list given live by a module, are kept."""
     themis = Themis(FakeArchive(), Registry(None))
-    athena = SettingsClient("athena", hub_api_url="http://x")
-    style = athena.setting("athena.recap.style", "Style", "enum", "friendly", options=["friendly", "dry"])
-    tone = athena.setting("athena.tone", "Tone", "enum", "warm", options=["warm", "direct"])
-    live = athena.setting("athena.voice", "Voice", "enum", "", options_source="/api/voices")
+    style = setting("athena.recap.style", "Style", "enum", "friendly", options=["friendly", "dry"])
+    tone = setting("athena.tone", "Tone", "enum", "warm", options=["warm", "direct"])
+    live = setting("athena.voice", "Voice", "enum", "", options_source="/api/voices")
     stored = {"athena.recap.style": "asciutto", "athena.tone": "direct", "athena.voice": "anna"}
     themis.hub.ok = lambda *a, **k: [{"key": key, "scope": "system", "value": v} for key, v in stored.items()]
     themis.registry.register("athena", [style, tone, live], [], {}, [])
