@@ -6,7 +6,7 @@
 - ``reminders``: things to remember at a time;
 - ``plan``: the weekly plan (workouts, care);
 - ``deadlines`` and any other layer a module declares on its agenda event, ``params.calendar`` =
-  ``{layer, label?, detail?, page?}`` (nothing declared = the module's own work, not the owner's calendar);
+  ``{layer, label?, detail?, page?, timed?}`` (``timed`` = it has its hour, a visit; without it, a day; nothing declared = the module's own work, not the owner's calendar);
 - ``people``: birthdays, anniversaries, special days, public holidays;
 - ``own``: what the assistant does by herself, only when asked for.
 
@@ -140,8 +140,9 @@ def _from_agenda(items: list[dict], start: datetime, end: datetime, own: bool) -
                 out.append(_entry(ref, "people", o["title"], first=s.date(), last=s.date(), detail=sp.get("note") or "", page="events",
                                   module="chronos"))
             elif shown:
+                timed = bool(shown.get("timed"))
                 out.append(_entry(ref, str(shown.get("layer") or "commitments"), shown.get("label") or o["title"],
-                                  first=s.date(), last=s.date(), detail=shown.get("detail") or "", module=item["owner"],
+                                  start=s if timed else None, end=e if timed else None, first=s.date(), last=s.date(), detail=shown.get("detail") or "", module=item["owner"],
                                   page=shown.get("page") or "", state=state))
             elif mine:
                 out.append(_entry(ref, "reminders" if o["type"] == "task" else "commitments", o["title"], start=s, end=e, state=state,

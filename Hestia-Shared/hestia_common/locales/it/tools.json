@@ -882,7 +882,16 @@
    "price_max": "Prezzo massimo",
    "rooms_min": "Almeno questi locali",
    "surface_min": "Almeno questi m²",
+   "must": "Solo quelle che hanno queste cose",
    "limit": "Quante"
+  }
+ },
+ "scout_mark": {
+  "summary": "Segna una casa: ti piace, la scarti, o quando la vai a vedere (la visita va anche nel calendario).",
+  "params": {
+   "house": "Quale casa (il link)",
+   "mark": "Mi piace, scartata, nessun segno",
+   "visit_at": "Quando la vai a vedere"
   }
  },
  "scout_fetch": {

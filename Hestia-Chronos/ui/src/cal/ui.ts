@@ -3,7 +3,7 @@
  * <chronos-dialog> (modal / phone full-screen), <chronos-pop> (floating panel next to a rect, sheet on phones),
  * <chronos-menu> (⋯ menu), and the segmented / toggle templates.
  */
-import { LitElement, css, html, nothing, svg, tokens, kitStyles, tr } from '@hestia/webui-sdk';
+import { HxkDialog, LitElement, css, html, nothing, svg, tokens, kitStyles, tr } from '@hestia/webui-sdk';
 import type { TemplateResult } from '@hestia/webui-sdk';
 
 const PATHS: Record<string, string> = {
@@ -71,43 +71,8 @@ export const calStyles = css`
   .lnk { color: var(--accent); font-weight: 500; font-size: 12.5px; } .lnk:hover { text-decoration: underline; }
 `;
 
-/** Modal dialog: `open`, `heading`, `size` (md|lg); slot `footer`; event `close` (Esc, backdrop, ×). */
-export class ChronosDialog extends LitElement {
-  static properties = { open: { type: Boolean, reflect: true }, heading: {}, size: { reflect: true } };
-  declare open: boolean; declare heading: string; declare size: string;
-  static styles = [tokens, kitStyles, css`
-    :host { display: contents; }
-    /* A native dialog: it stands over everything of the site, the phone's bar and the assistant's figure too. */
-    .bd { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; box-sizing: border-box; background: var(--overlay);
-      color: var(--text); place-items: center; padding: 16px; } .bd[open] { display: grid; } .bd::backdrop { background: none; }
-    .dlg { background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
-      width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
-    :host([size=lg]) .dlg { width: min(720px, 100%); }
-    header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px 20px; }
-    header h2 { flex: 1; font-size: 18px; }
-    .x { background: none; border: 0; color: var(--text-3); cursor: pointer; border-radius: var(--radius-sm); padding: 4px; line-height: 0; }
-    .x:hover { background: var(--surface-2); color: var(--text); }
-    .body { padding: 4px 20px 16px; overflow: auto; flex: 1; min-height: 0; }
-    footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); }
-    @media (max-width: 600px) { .bd { padding: 0; } .dlg { width: 100% !important; height: 100dvh; max-height: none; border-radius: 0; } }
-  `];
-  constructor() { super(); this.open = false; this.heading = ''; this.size = 'md'; }
-  private esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.open) { e.stopPropagation(); this.close(); } };
-  connectedCallback() { super.connectedCallback(); document.addEventListener('keydown', this.esc, true); }
-  disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener('keydown', this.esc, true); }
-  private close() { this.dispatchEvent(new CustomEvent('close')); }
-  render() {
-    if (!this.open) return nothing;
-    return html`<dialog class="bd" aria-label=${this.heading} @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}
-        @mousedown=${(e: Event) => { if (e.target === e.currentTarget) this.close(); }}>
-      <div class="dlg" aria-label=${this.heading}>
-        <header><h2>${this.heading}</h2><button class="x" aria-label=${tr("Close")} @click=${this.close}><hxk-icon name="x" size="18"></hxk-icon></button></header>
-        <div class="body"><slot></slot></div>
-        <footer><slot name="footer"></slot></footer>
-      </div></dialog>`;
-  }
-  updated() { const d = this.renderRoot.querySelector('dialog'); if (d && !d.open) d.showModal(); }
-}
+/** The kit's window, under the name this module's pages already use. */
+export class ChronosDialog extends HxkDialog {}
 
 /** Floating panel next to `anchor` (a DOMRect), flips to stay on screen; bottom sheet on phones. Event `close`. */
 export class ChronosPop extends LitElement {

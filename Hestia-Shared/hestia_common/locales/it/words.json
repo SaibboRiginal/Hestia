@@ -1804,6 +1804,12 @@
  "scout.label.energy_class": [
   "classe energetica"
  ],
+ "scout.floor.ground": [
+  "terra",
+  "rialzato",
+  "seminterrato",
+  "interrato"
+ ],
  "scout.label.floor": [
   "piano"
  ],

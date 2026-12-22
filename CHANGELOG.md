@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- House hunting redesigned: you say what you look for and the right houses come first, as pictures or on a map, the others are left out with the reason; one house shows how it compares, the old price, what to ask, the message for the agency, and the visit goes in your calendar → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Settings: ten chapters in the side bar instead of three menus, the few things people change on the first page, and a box to ask for a change in words («write to me less in the evening») that shows old and new before saving → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - «Notices and planned things»: all the assistant tells you or does by herself in plain sentences; touch a coloured word to change hour, days or number, switch a line off, or write in words what you would like → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - The assistant has a diary: what she did by herself and why, what she learned and noticed, her questions with the buttons; «What I know about you» is by area, to correct or delete in place → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

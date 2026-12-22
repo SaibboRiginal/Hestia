@@ -2,12 +2,14 @@ import os
 import time
 import logging
 import requests
+from datetime import datetime, timezone
 
 from core import scout_settings
 from core.archive_client import ArchiveClient
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
 from domain.places import city_of
+from domain.wish import facts_of, judge
 from tools.geocoding import GeocodingService
 from worker.extractor import (
     enrich_payload_from_listing,
@@ -60,6 +62,15 @@ def match_fields(payload: dict) -> dict:
     fields = {"city": city_of(payload) or None, "rooms": specs.get("rooms"), "surface_m2": specs.get("surface_m2"),
               "bedrooms": specs.get("bedrooms"), "bathrooms": specs.get("bathrooms")}
     return {k: v for k, v in fields.items() if v is not None and k not in payload}
+
+
+def with_history(before: dict, after: dict) -> dict:
+    """``after`` that also remembers the price ``before`` had, when it changed."""
+    old, new = (before or {}).get("price"), after.get("price")
+    if not old or not new or old == new:
+        return after
+    past = [p for p in (before.get("price_history") or []) if isinstance(p, dict)]
+    return {**after, "price_history": [*past, {"at": datetime.now(timezone.utc).isoformat(), "price": old}][-20:]}
 
 
 class ScoutWorker:
@@ -149,12 +160,14 @@ class ScoutWorker:
         if not scout_settings.settings.get(scout_settings.NOTIFY_ENABLED, True):
             return True
         # _link: the WebUI opens the listing in Scout's plugin page (several → the list page).
+        wish = scout_settings.wish()          # the notice «New houses» asks for ``wanted`` (core/alert.py)
         link = {"module": "scout", "page": f"houses/{listing_key(str(entity_id))}", "list": "houses"}
         event_payload = {
             "event_type": "entity.upserted",
             "domain": self.target_domain,
             "entity_id": str(entity_id),
             "payload": {**(payload or {}), **match_fields(payload or {}), "_link": link,
+                        "wanted": bool(wish) and judge(facts_of(payload or {}), payload or {}, wish)["fits"],
                         **({"_voice": True} if scout_settings.settings.get(scout_settings.NOTIFY_VOICE, False) else {})},
         }
         route_body = {
@@ -289,6 +302,7 @@ class ScoutWorker:
                     legacy_key="atlas_enriched",
                 )
 
+                enriched_payload = with_history(payload, enriched_payload)
                 if self._save(record, enriched_payload):
                     record["payload"] = enriched_payload
                     self._price_changed(entity_id, payload, enriched_payload)
@@ -451,6 +465,7 @@ class ScoutWorker:
             else:
                 # Remember the check even when nothing changed: without it every listing page was opened
                 # again at every cycle (one per arriving mail).
+                enriched = with_history(payload, enriched)
                 enriched["_last_url_check_ts"] = time.time()
                 self._save(record, enriched)
                 self._price_changed(entity_id, payload, enriched)
@@ -695,7 +710,7 @@ class ScoutWorker:
         new = pick_price(amounts, old) if old and amounts else None
         if not new or new == old:
             return
-        updated = with_price(payload, new, old)
+        updated = with_history(payload, with_price(payload, new, old))
         if self._save(record, updated):
             record["payload"] = updated             # the status scan writes on top of this
             logger.info("event=listing_price_updated entity_id=%s old=%s new=%s", url, old, new)
@@ -715,7 +730,7 @@ class ScoutWorker:
         before = (known or {}).get("payload") if isinstance((known or {}).get("payload"), dict) else {}
         if known:
             payload = {**before, **only_known(payload)}
-            body["payload"] = only_known(body["payload"])
+            body["payload"] = with_history(before, only_known(body["payload"]))
         location = payload.get("location") if isinstance(payload.get("location"), dict) else {}
         logger.info("event=entity_processed entity_id=%s geo=%s summary_len=%d known=%s", house.entity_id,
                     "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))

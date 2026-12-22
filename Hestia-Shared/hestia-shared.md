@@ -683,3 +683,5 @@ The names of the ready-made characters are in `locales/it/messages.json` (woman 
 
 `plugin_client.page(..., inside="")`: the page's label in the side bar of its own space. SDK: `hxk-hero`, `hxk-say`, `talkStyles`, `host.side(sections)` (entries of
 the page in the side bar; an entry may be a tick with `checked`, `color`, `run`, a section a small `month`), `host.say`, `host.seat`, `host.box`. `i18n.localize` never translates `brand` and `store`. Token `--surface-float`: opaque surface for what floats. `recap.item(why=, page=)`: the reason and the page of what the assistant did, for its diary. A seat's `data-zoom` makes the figure bigger.
+
+`SettingsClient.first_load` is True while `on_change` tells the values read at start, not a change of the owner. SDK: `<hxk-dialog ?open heading @close>` with the slot «footer» is the one window over a page (Chronos' `chronos-dialog` is the same element).

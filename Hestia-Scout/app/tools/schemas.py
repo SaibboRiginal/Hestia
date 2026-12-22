@@ -20,6 +20,7 @@ class RealEstateSearchRequest(BaseModel):
     price_min: Optional[float] = None
     rooms_min: Optional[float] = None
     surface_min: Optional[float] = None
+    must: list[str] = Field(default_factory=list)      # balcony | lift | parking | upstairs
 
     @model_validator(mode="before")
     @classmethod

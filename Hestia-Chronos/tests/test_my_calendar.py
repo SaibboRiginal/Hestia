@@ -74,6 +74,15 @@ def test_every_layer_in_one_list(store):
 
 
 @pytest.mark.unit
+def test_an_appointment_of_a_module_keeps_its_hour(store):
+    C, _, add, _, _ = store
+    add(_item("scout.visit.1", owner="scout", title="Visit: Flat", start=_at(18), params={
+        "calendar": {"layer": "commitments", "timed": True, "detail": "Via Lecco 9", "page": "houses/1"}}))
+    row = C.span(DAY, DAY)[0]
+    assert not row["all_day"] and row["start"] and row["layer"] == "commitments" and row["page"] == "houses/1"
+
+
+@pytest.mark.unit
 def test_own_layer_leaves_out_jobs_that_run_all_day_long(store):
     C, _, add, _, _ = store
     add(_item("a", type_="job", owner="argus", title="Every minute", recurrence="RRULE:FREQ=MINUTELY;INTERVAL=5"))

@@ -7,11 +7,21 @@ export interface Listing {
   elevator: boolean; balcony: boolean; parking: boolean;
   image: string; status: string; status_label: string; flag: '' | 'favorite' | 'discarded';
   source: string; created_at: string | null; updated_at: string | null;
+  lat: number | null; lon: number | null; visit_at: string; was: { price: number; at: string } | null;
+  fits: boolean; just_right: boolean; checks: Check[]; note: { tone: string; text: string } | null;
+  area: { city: string; count: number; ppm2: number } | null;
+}
+export interface Check { state: 'yes' | 'no' | 'ask'; text: string }
+export interface Wish { towns: string[]; price_max: number; rooms_min: number; surface_min: number; must: string[] }
+export interface Overview {
+  todo: number; just_right: number; favorite: number; visit: number; outside: number; discarded: number;
+  today: number; today_kept: number; wish: Wish; places?: { name: string; kind: string; lat: number; lon: number }[];
 }
 export interface ListingDetail extends Listing {
-  summary: string; images: string[]; lat: number | null; lon: number | null; features: string[];
+  summary: string; images: string[]; features: string[];
   characteristics: Record<string, string>; heating: string | null; year_built: number | null;
   property_state: string | null; condo_fees: number | string | null; agency: string;
+  points: Check[]; ask: string[]; places: string[]; message: string;
 }
 export interface Stats {
   total: number; new: number; favorites: number; discarded: number; available: number;
@@ -24,6 +34,8 @@ export interface Stats {
 
 const nf = new Intl.NumberFormat(locale());
 export const euro = (n: number | null | undefined) => n ? `€ ${nf.format(n)}` : '—';
+/** «259.000 €», as it is said; the sign goes where the language puts it. */
+export const money = (n: number) => new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(n);
 export const compactEuro = (n: number | null | undefined) =>
   n ? `€ ${new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n)}` : '—';
 export const num = (n: number | null | undefined) => (n || n === 0) ? nf.format(n) : '—';
@@ -42,6 +54,15 @@ export function facts(l: Listing): string {
   return [l.surface_m2 ? `${num(l.surface_m2)} m²` : '', l.rooms ? (Number(l.rooms) === 1 ? tr('1 room') : tr('{0} rooms', l.rooms)) : '', l.city].filter(Boolean).join(' · ');
 }
 
+/** «Via Lecco 9, Monza · 88 m² · floor 3». */
+export function where(l: Listing): string {
+  const street = l.address.split(',').map(x => x.trim()).filter(Boolean).find(x => x !== l.city && /\d|\s/.test(x));
+  const floor = l.floor ? (/^-?\d+$/.test(l.floor) ? tr('floor {0}', l.floor) : l.floor) : '';
+  return [[street, l.city].filter(Boolean).join(', '), l.surface_m2 ? `${num(l.surface_m2)} m²` : '', floor].filter(Boolean).join(' · ');
+}
+/** «Friday 26 at 18:00». */
+export const visitDay = (iso: string) => { const d = new Date(iso); return tr('{0} at {1}', d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }), d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })); };
+
 const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -24 96 72' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'/%3E%3C/svg%3E";
 
 /** Photo with a calm fallback (listing CDNs block hotlinks now and then). The same <img> stays in the page: replacing
@@ -49,22 +70,4 @@ const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' v
 export const photo = (src: string, cls = 'ph') => html`<img class=${cls} src=${src || NO_PHOTO} alt="" loading="lazy" referrerpolicy="no-referrer"
   @error=${(e: Event) => { const img = e.target as HTMLImageElement; if (img.src !== NO_PHOTO) img.src = NO_PHOTO; }}>`;
 
-export const cardStyles = css`
-  .lc { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
-        display: flex; flex-direction: column; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-  .lc:hover { border-color: var(--border-strong); box-shadow: var(--shadow-1); }
-  .lc.discarded { opacity: .55; }
-  .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--surface-2); }
-  .lb { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
-  .price { font-family: var(--font-serif); font-size: 19px; font-weight: 600; }
-  .ppm { color: var(--text-3); font-size: 12px; font-weight: 400; margin-left: 6px; font-family: var(--font-sans); }
-  .tt { font-weight: 500; }
-  .ft { color: var(--text-2); font-size: 12.5px; }
-  .foot { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-  .flagbtn { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: 999px;
-             width: 32px; height: 32px; display: inline-grid; place-items: center; cursor: pointer; padding: 0; }
-  .flagbtn:hover { border-color: var(--accent); color: var(--accent); }
-  .flagbtn.on.fav { background: var(--warning-soft); color: var(--warning); border-color: transparent; }
-  .flagbtn.on.dis { background: var(--surface-2); color: var(--text); border-color: var(--border-strong); }
-  .when { margin-left: auto; color: var(--text-3); font-size: 12px; }
-`;
+export const TONE: Record<string, string> = { success: 'var(--success)', warning: 'var(--warning)', danger: 'var(--danger)' };

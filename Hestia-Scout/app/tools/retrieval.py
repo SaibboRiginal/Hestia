@@ -3,6 +3,7 @@ from typing import Any, Optional
 import requests
 
 from domain.places import in_place
+from domain.wish import has_all
 from tools.geocoding import GeocodingService, extract_city_from_text, haversine_km
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from hestia_common.i18n import t as tr, words  # fixed texts in the owner's language
@@ -264,6 +265,9 @@ class ScoutRetrievalService:
         # The houses the owner discarded stay out of every search (they still are on the page under «Discarded»).
         entities = [e for e in self._fetch_archive_entities(req)
                     if str(e.get("user_flag") or "").strip().lower() != "discarded"]
+
+        if req.must:
+            entities = [e for e in entities if has_all(e.get("specs") if isinstance(e.get("specs"), dict) else {}, req.must)]
 
         center_geo = None
         if req.city:

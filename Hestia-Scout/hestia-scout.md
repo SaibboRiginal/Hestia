@@ -124,9 +124,13 @@ Provider keys live only in Oracle (`ORACLE_KEY_<NAME>`). (Previously Scout embed
 | `POST` | `/api/scout/check` | «Check emails»: Iris backfill of the last day + cycle (MCP tool `scout_fetch`) |
 | `GET` | `/api/ui/manifest` | WebUI plugin manifest (`hestia_common.plugin_client`) |
 | `GET` | `/ui/webui/scout.js` | Plugin bundle (built in the image from `ui/`) |
-| `GET` | `/api/ui/listings` | Listings for the plugin: `q, city, status, flag (''=da valutare, favorite, discarded, all), price_min/max, rooms_min, surface_min, days, sort (new, price_asc, price_desc, ppm2, surface), offset, limit` → `{total, items, cities, statuses}` |
+| `GET` | `/api/ui/listings` | Listings for the plugin: `q, city, status, flag (''=to evaluate, favorite, visit, outside, discarded, all), price_min/max, rooms_min, surface_min, days, sort (best, new, price_asc, price_desc, ppm2, surface), offset, limit` → `{total, items, cities, statuses}` |
 | `GET` | `/api/ui/listings/{key}` | One listing with photos, features, summary (`key` = 12 hex of sha1(entity_id)) |
 | `PATCH` | `/api/ui/listings/{key}` | `{flag?: favorite\|discarded\|'', status?: ListingStatus}` |
+| `GET` | `/api/ui/overview` | Numbers of the side bar, what the owner looks for, their places |
+| `PUT` | `/api/ui/wish` | What the owner looks for: `{towns, price_max, rooms_min, surface_min, must}` → settings `scout.wish.*` |
+| `POST/DELETE` | `/api/ui/listings/{key}/visit` | `{at}`: the visit on the house and in the calendar (agenda event `scout.visit.<key>`); DELETE removes both |
+| `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?}` |
 | `POST/DELETE` | `/api/ui/listings/{key}/favorite` | Quick action "Preferita" and its undo |
 | `GET` | `/api/ui/stats?city=` | KPI, new per week (8), by status, price by city, cities |
 | `GET` | `/api/ui/quick/new` | Home chips: newest listings not yet marked |
@@ -226,6 +230,7 @@ Declared in `app/core/scout_settings.py` (owner `scout`), all `apply=live` (read
 |---|---|---|---|
 | `scout.mail.senders` | list | `nonrispondere@idealista.it`, `noreply@notifiche.immobiliare.it` | Portal senders (addresses or domains) → `senders` of the Iris subscription |
 | `scout.mail.filter_queries` | list | `[]` | Explicit Gmail queries (advanced, `queries` of the subscription); non-empty → senders ignored |
+| `scout.wish.towns` · `.price_max` · `.rooms_min` · `.surface_min` · `.must` | list · int · int · int · list | nothing | What the owner looks for (`domain/wish.py`); `must`: balcony, lift, parking, upstairs |
 | `scout.batch.min_size` | int | `1` | Min new emails before extraction |
 | `scout.batch.max_size` | int | `5` | Emails per model call |
 | `scout.batch.debounce` | int (s) | `45` | Wait to gather near-simultaneous mails (0 = none) |
@@ -370,3 +375,12 @@ check of the houses (`has_position`).
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the new listings in the recap piece carry `at`, `why`, `page` for the assistant's diary.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the new houses (new setting `scout.notifications.enabled`: off = no notice, the houses are still collected): a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+## What the owner looks for (2026-12-22)
+
+`domain/wish.py` compares every listing with `scout.wish.*`, without a model: a check is `yes`, `no` or `ask` (the listing does not say).
+Town, price, rooms and surface decide `fits` (else the house is «left out», flag `outside`); the things in `must` only order. `ui_api.compare`
+adds the average €/m² of the town (three houses or more), the distance from the owner's places (`core/places_client.py`, Hecate through Hub)
+and the one line of the card. Price changes are kept in `payload.price_history` (`worker.runner.with_history`). Events to Hermes carry
+`wanted`; `core/alert.py` keeps the alert `scout-wish` (filter `wanted = true`) in step when the settings change, never at start.
+Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles), `listing.ts` (one house), `wish.ts` (sentence, window, side bar).

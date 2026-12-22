@@ -885,7 +885,16 @@
    "price_max": "Highest price",
    "rooms_min": "At least these rooms",
    "surface_min": "At least these m²",
+   "must": "Only the ones with these things",
    "limit": "How many"
+  }
+ },
+ "scout_mark": {
+  "summary": "Mark a house: you like it, you discard it, or when you go and see it (the visit goes in the calendar too).",
+  "params": {
+   "house": "Which house (its link)",
+   "mark": "I like it, discarded, no mark",
+   "visit_at": "When you go and see it"
   }
  },
  "scout_fetch": {

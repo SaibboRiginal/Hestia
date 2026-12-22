@@ -189,6 +189,7 @@ class SettingsClient:
         self._user_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
         self._follows: dict[str, Any] = {}       # other owners' keys this module reads (key → default)
         self._shared: dict[str, Any] = {}
+        self.first_load = False                  # True while ``on_change`` tells the values read at start, not a change
 
     # ── declaration ─────────────────────────────────────────────────────────
     def follow(self, defaults: dict[str, Any]) -> "SettingsClient":
@@ -315,6 +316,7 @@ class SettingsClient:
                     self._effective[key] = value
                     changed[key] = value
             self._loaded = True
+        self.first_load = initial
         if changed and not initial:
             logger.info("event=settings_applied owner=%s keys=%s", self.owner, ",".join(sorted(changed)))
         for cb in list(self._callbacks):   # also on the initial load: modules apply what they read
@@ -323,6 +325,7 @@ class SettingsClient:
                     cb(dict(changed))
                 except Exception as exc:
                     logger.warning("event=settings_callback_failed owner=%s error=%s", self.owner, exc)
+        self.first_load = False
         return changed
 
     def register(self) -> bool:

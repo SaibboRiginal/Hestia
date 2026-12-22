@@ -1,5 +1,6 @@
 import { HestiaElement, css, html, nothing, tr } from '@hestia/webui-sdk';
-import { Listing, Stats, compactEuro, euro, facts, num } from './shared';
+import { Listing, Stats, compactEuro, euro, facts, money, num } from './shared';
+import { houseSide, overview } from './wish';
 
 async function loadStats(el: HestiaElement, city = ''): Promise<{ data?: Stats; error?: string }> {
   const r = await el.host.api<Stats>('GET', '/api/ui/stats', { query: city ? { city } : {} });
@@ -9,7 +10,7 @@ async function loadStats(el: HestiaElement, city = ''): Promise<{ data?: Stats; 
 const stateOf = (error: string, retry: () => void) =>
   html`<hxk-state kind=${error === 'offline' ? 'offline' : 'error'} @retry=${retry}></hxk-state>`;
 
-/** Page «House statistics». */
+/** Page «Prices of the area». */
 export class ScoutStats extends HestiaElement {
   static properties = { ...HestiaElement.properties, s: { state: true }, city: { state: true }, error: { state: true } };
   declare s: Stats | null; declare city: string; declare error: string;
@@ -25,7 +26,10 @@ export class ScoutStats extends HestiaElement {
     @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
   `];
   constructor() { super(); this.s = null; this.city = ''; this.error = ''; }
-  connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  connectedCallback() {
+    super.connectedCallback(); void this.load(); this.onHost('refresh', () => this.load());
+    void overview(this).then(o => o && houseSide(this.host, o, 'stats', () => this.host.navigate('houses', { wish: '1' })));
+  }
   async load() { const r = await loadStats(this, this.city); this.error = r.error ?? ''; if (r.data) this.s = r.data; }
 
   render() {
@@ -33,12 +37,11 @@ export class ScoutStats extends HestiaElement {
     if (!this.s) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     const s = this.s;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("House statistics")} ask=${tr("House statistics")}>
+      <hxk-hero kicker=${tr('House hunting')} heading=${s.avg_ppm2 ? tr('{0} per m² on average{1}.', money(s.avg_ppm2), this.city ? tr(' in {0}', this.city) : '') : tr('Still few prices to compare.')} sub=${tr('From the houses I have seen, not from the whole market.')}>
         <select aria-label=${tr("City")} @change=${(e: Event) => { this.city = (e.target as HTMLSelectElement).value; this.load(); }}>
           <option value="">${tr("All cities")}</option>
           ${s.cities.map(c => html`<option value=${c} ?selected=${c === this.city}>${c}</option>`)}
-        </select>
-      </hxk-page-head>
+        </select></hxk-hero>
       <hxk-stat .items=${[
         { label: tr('Followed'), value: num(s.total) }, { label: tr('alt::New (7 days)'), value: num(s.new) },
         { label: tr('pl::Available'), value: num(s.available) }, { label: tr('Favourites'), value: num(s.favorites) },
@@ -142,6 +145,6 @@ export class ScoutNewWidget extends ListWidget {
 
 export class ScoutFavoritesWidget extends ListWidget {
   query() { return { flag: 'favorite', sort: 'new' }; }
-  emptyText() { return tr('No favourites: tap the star on a house to save it here'); }
+  emptyText() { return tr('No favourites: tap the heart on a house to save it here'); }
   openQuery(): Record<string, string> { return { flag: 'favorite' }; }
 }

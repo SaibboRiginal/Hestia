@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -98,10 +98,27 @@ the home display.
 - The model proposes, the owner says yes: rule unchanged. Without the model the page says so and everything stays reachable by hand.
 - Telegram: already there, `settings_propose` and `planned_change` do the same from the chat.
 
+### 3.7 House hunt
+- One page, two modes: **Grid** (big photo, price, heart, ✕, one line that says the most useful thing) and **Map** (a price on every house,
+  the owner's places as dark labels, the list beside). The mode is remembered. Side bar: to evaluate, favourites, visits, left out,
+  discarded, prices of the area, what you look for.
+- **What you look for** = settings `scout.wish.*` (towns, highest price, rooms, surface, things it should have), so Settings, chat and page
+  change the same thing. On the page it is a sentence with coloured words; a touch opens the one window that changes them.
+- `domain/wish.py` compares, no model: each check is yes / no / «not written, ask». Town, price, rooms and surface decide whether a house is
+  to evaluate or left out; the things only order. Nothing set = every house is to evaluate.
+- The notice follows the wish: Scout marks the event `wanted` and keeps one alert (`scout-wish`) in the list of the alerts, written only when
+  the owner changes what they look for (a notice turned off stays off). Hermes tells a house once even when two alerts match it.
+- One house: how it compares, old price (kept from now on: `price_history`), the average of its town among the houses seen (three or more),
+  straight-line distance from the owner's places, what to ask. «Ask for a visit» prepares the message for the contact form (nothing is
+  sent from here); the day of the visit goes on the house and in the calendar with its hour.
+- Not done, on purpose: minutes of travel and shops nearby (they need an outside service that would get the owner's addresses). The map's
+  pictures come from OpenStreetMap to the browser; no house data goes there.
+- Chat and Telegram: `scout_mark` (like, discard, visit) and `must` in `scout_search`.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.
-3. Configuration: none new, except where a page says so.
+3. Configuration: none new, except where a page says so (house hunt: `scout.wish.*`).
 4. Push or poll: pages read when opened and when the host says something changed.
 5. Who confirms: unchanged.
 6. WebUI and Telegram: every new question is a tool parameter too.

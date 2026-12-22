@@ -17,6 +17,7 @@ export { tokens, kitStyles, talkStyles, toneColor } from './styles';
 export { HestiaElement, definePlugin, fillPath, plural } from './base';
 export { HxkIcon, HxkButton, HxkBadge, HxkCard, HxkStat, HxkState, HxkList } from './kit/basics';
 export { HxkPageHead, HxkEmpty, HxkHero, HxkSay, askEvent } from './kit/page';
+export { HxkDialog } from './kit/dialog';
 export { HxkChart } from './kit/chart';
 export type { ChartSeries } from './kit/chart';
 export { HxkField, HxkImagePicker } from './kit/forms';
@@ -30,6 +31,7 @@ export type { QuickAction } from './kit/quicklog';
 import { definePlugin } from './base';
 import { HxkBadge, HxkButton, HxkCard, HxkIcon, HxkList, HxkStat, HxkState } from './kit/basics';
 import { HxkChart } from './kit/chart';
+import { HxkDialog } from './kit/dialog';
 import { HxkField, HxkImagePicker } from './kit/forms';
 import { HxkQuicklog } from './kit/quicklog';
 import { HxkChain } from './kit/chain';
@@ -41,7 +43,7 @@ definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
   'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField,
   'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections,
-  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay,
+  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog,
 });
 
 export const SDK_VERSION = '1';

@@ -2,9 +2,13 @@
 import { definePlugin } from '@hestia/webui-sdk';
 import { ScoutListing } from './listing';
 import { ScoutListings } from './listings';
+import { ScoutMap } from './map';
 import { ScoutFavoritesWidget, ScoutKpiWidget, ScoutNewWidget, ScoutPricesWidget, ScoutStats } from './stats';
+import { ScoutWish } from './wish';
 
 definePlugin({
+  'scout-map': ScoutMap,
+  'scout-wish': ScoutWish,
   'scout-listings': ScoutListings,
   'scout-listing': ScoutListing,
   'scout-stats': ScoutStats,

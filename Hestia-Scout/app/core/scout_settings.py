@@ -18,6 +18,8 @@ except ModuleNotFoundError:
         sys.path.insert(0, str(_shared_pkg))
     from hestia_common.settings_client import SettingsClient, setting
 
+from domain.wish import MUSTS, Wish
+
 MAIL_SENDERS = "scout.mail.senders"
 MAIL_FILTER_QUERIES = "scout.mail.filter_queries"
 BATCH_MIN_SIZE = "scout.batch.min_size"
@@ -31,11 +33,31 @@ NOTIFY_ENABLED = "scout.notifications.enabled"
 NOTIFY_VOICE = "scout.notifications.voice"
 RETRY_FIRST = "scout.retry.first"
 RETRY_MAX = "scout.retry.max"
+WISH_TOWNS = "scout.wish.towns"
+WISH_PRICE = "scout.wish.price_max"
+WISH_ROOMS = "scout.wish.rooms_min"
+WISH_SURFACE = "scout.wish.surface_min"
+WISH_MUST = "scout.wish.must"
+WISH_KEYS = {"towns": WISH_TOWNS, "price_max": WISH_PRICE, "rooms_min": WISH_ROOMS, "surface_min": WISH_SURFACE,
+             "must": WISH_MUST}
+PLACES = "themis.personal.places"
 
 DEFAULT_SENDERS = ["nonrispondere@idealista.it", "noreply@notifiche.immobiliare.it"]  # external-name: the site's own address
 
 settings = SettingsClient("scout").follow_personal()      # owner language for fixed texts (i18n)
 settings.declare([
+    setting(WISH_TOWNS, "Where you look for a house", "list", [], group="What you look for", order=-10,
+            help="Towns, quarters or regions, one per line. Empty = anywhere."),
+    setting(WISH_PRICE, "Highest price", "int", 0, group="What you look for", min=0, max=100_000_000, unit="€",
+            order=-9, help="Houses that cost more are kept apart. 0 = no limit."),
+    setting(WISH_ROOMS, "Fewest rooms", "int", 0, group="What you look for", min=0, max=20, order=-8,
+            help="Houses with fewer rooms are kept apart. 0 = any."),
+    setting(WISH_SURFACE, "Smallest surface", "int", 0, group="What you look for", min=0, max=5000, unit="m²",
+            order=-7, help="Smaller houses are kept apart. 0 = any."),
+    setting(WISH_MUST, "What it should have", "list", [], group="What you look for", order=-6,
+            options=[("balcony", "Balcony or terrace"), ("lift", "Lift"), ("parking", "Garage or parking space"),
+                     ("upstairs", "Not on the ground floor")],
+            help="Houses that have these things come first; what the listing does not say is a question for the agency."),
     setting(MAIL_SENDERS, "Listing senders", "list", list(DEFAULT_SENDERS), group="Email check",
             order=1,
             help="Addresses (or domains) of the real estate portals: their emails reach House hunt as soon as they arrive. Ignored if you set custom email searches."),
@@ -80,6 +102,13 @@ settings.declare([
 def _as_list(value, sep: str) -> list[str]:
     items = value.split(sep) if isinstance(value, str) else (value or [])
     return [str(i).strip() for i in items if str(i).strip()]
+
+
+def wish() -> Wish:
+    """What the owner looks for, from the settings (nothing set = every house is one to look at)."""
+    must = [m for m in _as_list(settings.get(WISH_MUST), ",") if m in MUSTS]
+    return Wish(towns=tuple(_as_list(settings.get(WISH_TOWNS), ",")), price_max=get_int(WISH_PRICE, 0),
+                rooms_min=get_int(WISH_ROOMS, 0), surface_min=get_int(WISH_SURFACE, 0), must=tuple(must))
 
 
 def mail_rule_parts() -> tuple[list[str], list[str]]:

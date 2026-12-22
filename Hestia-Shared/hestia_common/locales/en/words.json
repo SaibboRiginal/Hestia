@@ -1729,6 +1729,11 @@
   "energy class",
   "energy rating"
  ],
+ "scout.floor.ground": [
+  "ground",
+  "raised",
+  "basement"
+ ],
  "scout.label.floor": [
   "floor"
  ],

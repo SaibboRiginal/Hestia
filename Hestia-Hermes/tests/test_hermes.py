@@ -126,6 +126,16 @@ class TestHermesService:
         assert kwargs["audience"] == "global"  # legacy "telegram" channel = global
         assert result["deliveries"] == 2
 
+    def test_two_alerts_on_the_same_house_say_it_once(self, hermes_service):
+        hermes_service.archive.get_active_subscriptions.return_value = [
+            {"id": 1, "filters": {"wanted": True}, "channels": [{"type": "all", "target": "owner"}]},
+            {"id": 2, "filters": {"max_price": 400000}, "channels": [{"type": "all"}]},
+        ]
+        hermes_service.archive.find_active_outbound_event.return_value = None
+        with patch("modules.service.enqueue_entity") as queue:
+            result = hermes_service.process_event("entity.upserted", "real_estate", "h1", {"wanted": True, "price": 250000})
+        assert queue.call_count == 1 and result["deliveries"] == 1
+
     def test_unmatched_subscription_not_dispatched(self, hermes_service):
         hermes_service.archive.get_active_subscriptions.return_value = [
             {

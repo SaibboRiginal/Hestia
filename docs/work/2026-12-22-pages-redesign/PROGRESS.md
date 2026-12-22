@@ -11,7 +11,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Assistant (seen at 1366/390 on the bench; answering, correcting, adding, forgetting tried)
 - [x] Notices and planned things (seen at 1366/390 on the bench: words changed, idea added, words understood, switch)
 - [x] Settings (seen at 1366/390 on the bench; words tried with a real model: tone, theme, hours, a new thing, nonsense)
-- [ ] House hunt
+- [x] House hunt (seen at 1366/820/390 on the bench: grid, map, wish, one house, visit in the calendar; not tried with real alert emails)
 - [ ] Expenses
 - [ ] Email
 - [ ] Training
