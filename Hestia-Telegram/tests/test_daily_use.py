@@ -117,3 +117,16 @@ def test_do_not_ask_for_ratings_is_kept_by_the_client(tmp_path):
     assert not core._is_feedback_snoozed("1")
     core.snooze_feedback("1", days=2)
     assert core._is_feedback_snoozed("1") and not core._is_feedback_snoozed("2")
+
+
+def test_a_choice_brings_its_module_and_never_itself():
+    """Bench 2026-12-22: «Create from template» asked for the module's name; «Link entries» offered the entry to itself."""
+    from types import SimpleNamespace as NS
+
+    from telegram_bot.menu import pickers
+    tool = NS(name="agenda_assistant_from_template", service="chronos")
+    assert pickers.filled_by_choice(tool, ["owner", "template_id", "start_at"]) == {"owner"}
+    assert pickers.source(NS(name="agenda_assistant_link", service="chronos"), "parent").other_than == "ref"
+    rows = [{"key": "a", "action": None}, {"key": "b", "action": {"path": "x"}}]
+    src = pickers.source(NS(name="agenda_assistant_run", service="chronos"), "ref")
+    assert [r["key"] for r in pickers.rows({"items": rows}, src)] == ["b"]

@@ -24,6 +24,7 @@ class Source:
     path: str = ""
     at: str = "items"                           # dotted place of the rows ("" = the payload); a dict = {value: label}
     where: dict = field(default_factory=dict)   # row field → allowed values
+    having: str = ""                            # only the rows with this field filled
     fill: dict = field(default_factory=dict)    # other argument → row field, set with the choice
     words: str = ""                             # rows that are plain values: the catalog tag of their names
     typed: bool = False                         # the owner may also write it (free words, not a code)
@@ -68,7 +69,7 @@ _BODY = ("hercules", "api/hercules/meta")
 
 LISTS: dict[str, Source] = {
     # agenda
-    "chronos:ref": _AGENDA, "chronos:parent": replace(_AGENDA, other_than="ref"), "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
+    "agenda_assistant_run.ref": replace(_AGENDA, having="action"), "chronos:ref": _AGENDA, "chronos:parent": replace(_AGENDA, other_than="ref"), "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
     "calendar_delete_event.event_id": _EVENT, "calendar_update_event.event_id": _EVENT,
     "special_remove.key": Source(tool="special_list", value=("key",), label=("title", "next")),
     "routine_run.key": Source(tool="routine_list", value=("key", "id")),
@@ -123,6 +124,14 @@ LISTS: dict[str, Source] = {
                                        label=("filename", "title", "name")),
     "email_thread.id": Source(tool="email_search", at="messages", value=("thread_id", "id"), label=("subject", "from")),
     # development and system
+    "forge_approve.task_id": replace(_FORGE, where={"state": ("proposed", "awaiting_review")}),
+    "forge_reject.task_id": replace(_FORGE, where={"state": ("proposed", "scheduled", "waiting_limit", "awaiting_review", "failed",
+                                                             "no_changes")}),
+    "forge_rollback.task_id": replace(_FORGE, where={"state": ("merged", "deployed")}),
+    "forge_submit_branch.task_id": replace(_FORGE, where={"state": ("proposed", "scheduled", "failed", "no_changes",
+                                                                    "awaiting_review")}),
+    "forge_dossier.name": Source(service="hephaestus", path="api/hephaestus/repo/dossiers", at="dossiers", value=("name",),
+                                 label=("name",)),
     "hephaestus:task_id": _FORGE, "hephaestus_approve.task_id": _REPAIRS, "hephaestus_rollback.task_id": _REPAIRS,
     "machines_unlink.id": Source(tool="machines_list", at="nodes", value=("id", "node_id", "name"), label=("name", "address")),
     "hephaestus:service": _SERVICES, "hephaestus:services": _SERVICES, "argus:service": _SERVICES,
@@ -132,7 +141,7 @@ LISTS: dict[str, Source] = {
     "gateway_auth_poll.provider": Source(tool="gateway_auth_status", at="providers", value=("provider", "id"),
                                          label=("label", "provider")),
     "settings_undo.key": Source(service="themis", path="api/settings/history", value=("key",), label=("label",),
-                                where={"undoable": (True,)}),
+                                where={"proposable": (True,)}),
     "settings_get.key": _SETTING, "settings_propose.key": _SETTING,
     "image_status.job": Source(service="apollo", path="api/images/jobs", at="jobs", value=("id", "job"), label=("prompt",)),
 }
@@ -182,7 +191,7 @@ HIDDEN: dict[str, tuple[str, ...]] = {
     "hephaestus": ("approved_by", "requested_by", "requested_action", "environment", "source", "dry_run", "auto_approve",
                    "workdoc", "agenda_parent"),
     "iris": ("thread_id",), "hecate": ("calendar_id", "sources"), "plutus": ("import_id",), "metis": ("requested_by",),
-    "hercules": ("changes",), "archive": ("domain",), "oracle": ("training_off",), "hygieia": ("position",),
+    "hercules": ("changes", "adaptation_id"), "archive": ("domain",), "oracle": ("training_off",), "hygieia": ("position",),
     "aphrodite": ("client",),
 }
 
@@ -272,7 +281,8 @@ def rows(payload, src: Source) -> list[dict]:
     if src.part:
         nodes = [{**n, "part": tr(module_label(str(n.get("module") or "")))} for n in nodes if isinstance(n, dict)]
     return [r for r in nodes if isinstance(r, dict)
-            and all(str(r.get(k)) in map(str, allowed) for k, allowed in src.where.items() if r.get(k) is not None)]
+            and all(str(r.get(k)) in map(str, allowed) for k, allowed in src.where.items() if r.get(k) is not None)
+            and (not src.having or r.get(src.having))]
 
 
 def first(row: dict, names: tuple[str, ...]) -> str:

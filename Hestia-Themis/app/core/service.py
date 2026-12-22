@@ -366,7 +366,10 @@ class Themis:
                     "preset" if reason.startswith("preset ") else "change")
             out.append({**r, "label": d.get("label") or r.get("key"), "module": row_module, "type": d.get("type"),
                         "kind": kind, "latest": latest,
-                        "undoable": latest and bool(d) and r.get("scope") != "session"})
+                        "undoable": latest and bool(d) and r.get("scope") != "session",
+                        # what the assistant may touch: the choices of «undo» outside the site, where it asks for it
+                        "proposable": latest and bool(d) and r.get("scope") != "session"
+                        and d.get("oracle", "propose") == "propose"})
         page = out[offset: offset + limit]
         return {"items": page, "total": len(out), "offset": offset,
                 "next_offset": offset + limit if offset + limit < len(out) else None,

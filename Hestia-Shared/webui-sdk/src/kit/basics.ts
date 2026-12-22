@@ -179,9 +179,25 @@ export class HxkButton extends LitElement {
   `];
   constructor() { super(); this.variant = 'default'; this.icon = ''; this.disabled = false; this.loading = false; this.size = 'md'; }
   render() {
-    return html`<button ?disabled=${this.disabled || this.loading} part="button">
+    const name = this.getAttribute('aria-label') || this.title || (this.textContent?.trim() ? '' : iconName(this.icon));
+    return html`<button ?disabled=${this.disabled || this.loading} part="button" aria-label=${name || nothing} title=${this.title ? nothing : name && !this.textContent?.trim() ? name : nothing}>
       ${this.loading ? html`<hxk-icon class="spin" name="refresh"></hxk-icon>` : this.icon ? html`<hxk-icon name=${this.icon}></hxk-icon>` : nothing}
       <slot></slot></button>`;
+  }
+}
+
+/** What an icon alone does, for the tooltip and for who listens to the page: used only when the button says nothing. */
+function iconName(icon: string): string {
+  switch (icon) {
+    case 'trash': return tr('Delete');
+    case 'edit': return tr('Edit');
+    case 'x': return tr('Close');
+    case 'chevron-left': return tr('Previous');
+    case 'chevron-right': return tr('Next');
+    case 'refresh': return tr('Refresh');
+    case 'more': return tr('More');
+    case 'star': return tr('Favourite');
+    default: return '';
   }
 }
 

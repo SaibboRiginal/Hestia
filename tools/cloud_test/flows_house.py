@@ -299,6 +299,70 @@ def flow_house(ctx: dict) -> None:
         return f"{s['total']} houses, {len(s['price_by_city'])} towns; recap, module query and check answer"
     step(A, "Statistics, recap, every other door")(tools)
 
+    def by_hand():
+        """The page as the owner uses it: filters, star, discard, house page, state, question, on the desk and on the phone."""
+        from flows import SHOTS, WEBUI, browser
+        pw, br = browser()
+        errors: list[str] = []
+        try:
+            for name, size, phone in (("desk", (1440, 900), False), ("phone", (390, 844), True)):
+                ctx_ = br.new_context(viewport={"width": size[0], "height": size[1]}, locale="it-IT", has_touch=phone, is_mobile=phone)
+                pg = ctx_.new_page()
+                pg.on("pageerror", lambda e: errors.append(f"{name}: {e}"))
+                pg.on("response", lambda r: errors.append(f"{name}: {r.status} {r.url}") if r.status >= 400 and WEBUI in r.url else None)
+                pg.goto(f"{WEBUI}/p/scout/houses", wait_until="load")
+                cards = pg.locator("article.lc")
+                cards.first.wait_for(timeout=20000)
+                total = cards.count()
+                filters = pg.locator("hxk-button.ftoggle")
+                if filters.is_visible():
+                    filters.click()
+                pg.get_by_placeholder("Cerca per via").fill("zzzz")
+                pg.get_by_text("Nessuna casa con questi filtri").wait_for(timeout=8000)
+                pg.get_by_text("Togli i filtri").click()
+                cards.first.wait_for(timeout=8000)
+                need(cards.count() == total, f"{name}: {cards.count()} of {total} after the filters are gone")
+                pg.get_by_role("tab", name="Tutte").click()
+                pg.wait_for_timeout(800)
+                first = cards.first
+                star = first.locator("button.fav")
+                was = star.get_attribute("aria-pressed")
+                star.click()
+                pg.wait_for_timeout(900)
+                need(first.locator("button.fav").get_attribute("aria-pressed") != was, f"{name}: the star does not answer")
+                first.locator("button.fav").click()
+                pg.wait_for_timeout(900)
+                pg.screenshot(path=str(SHOTS / f"house-list-{name}.png"))
+                title = first.locator(".tt").inner_text()
+                first.locator(".tt").click()
+                pg.get_by_role("heading", name=title).first.wait_for(timeout=10000)
+                pg.wait_for_timeout(500)
+                pg.screenshot(path=str(SHOTS / f"house-page-{name}.png"), full_page=True)
+                pick = pg.locator("select").last
+                before = pick.input_value()
+                pick.select_option("in_negotiation" if before != "in_negotiation" else "available")
+                pg.get_by_text("Stato aggiornato").wait_for(timeout=8000)
+                pick.select_option(before)
+                pg.wait_for_timeout(800)
+                need(pick.input_value() == before, f"{name}: the state did not come back")
+                pg.get_by_text("Chiedi a").first.click()
+                pg.get_by_text("Scrivi un messaggio all'agenzia").first.wait_for(timeout=8000)
+                pg.screenshot(path=str(SHOTS / f"house-ask-{name}.png"))
+                pg.goto(f"{WEBUI}/p/scout/stats", wait_until="load")
+                pg.locator("tr.click").first.click()
+                cards.first.wait_for(timeout=10000)
+                need("/houses" in pg.url, f"{name}: the town opens {pg.url}")
+                pg.goto(f"{WEBUI}/p/scout/houses/none-like-this", wait_until="load")
+                pg.get_by_text("Annuncio non trovato").wait_for(timeout=8000)
+                ctx_.close()
+        finally:
+            br.close()
+            pw.stop()
+        errors_ = [e for e in errors if "none-like-this" not in e]
+        need(not errors_, f"page errors: {errors_[:5]}")
+        return "filters, star, house page, state, question, towns: desk and phone"
+    step(A, "The page by hand")(by_hand)
+
     def talk():
         r = chat("Che case hai trovato a Monza sotto i 300 mila euro?", session=f"bench-house-{RUN}")
         need(any(t["tool"] == "scout_search" for t in r["tools"]), f"no search: {[t['tool'] for t in r['tools']]} {r['reply'][:200]}")

@@ -124,7 +124,7 @@ def create(*, title: str, instruction: str, recurrence: str | None = None, start
     """New routine. ``recurrence`` (RRULE) = by time; ``on`` = by event (mail/signal). One of the two."""
     instruction = str(instruction or "").strip()
     if not instruction:
-        raise agenda.AgendaError("a routine needs an instruction (what to do, in words)")
+        raise agenda.AgendaError(tr("Tell me what the routine must do."))
     if not recurrence and not on:
         raise agenda.AgendaError("a routine needs a time (recurrence) or an event (on)")
     if deliver not in ("hermes", "recap"):
@@ -152,11 +152,11 @@ def from_template(template_id: str, values: dict | None = None, *, recurrence: s
                   title: str = "") -> dict:
     tpl = next((t for t in TEMPLATES if t["id"] == template_id), None)
     if not tpl:
-        raise agenda.AgendaError(f"routine template {template_id} not found", 404)
+        raise agenda.AgendaError(tr("This template is not available right now."), 404)
     values = {k: v for k, v in (values or {}).items() if k in tpl["fields"]}
     for name, spec in tpl["fields"].items():
         if spec.get("required") and not str(values.get(name) or "").strip():
-            raise agenda.AgendaError(f"field '{name}' required ({spec['label']})")
+            raise agenda.AgendaError(tr("«{0}» is missing.", tr(spec['label'])))
     label = tr(tpl["label"]) + (f": {next(iter(values.values()))}" if values else "")
     return create(title=title or label, instruction=_fill(tpl["instruction"], values),
                   recurrence=recurrence or tpl.get("recurrence"), precheck=_fill(tpl.get("precheck"), values),
@@ -232,7 +232,7 @@ def run(key: str, *, by: str = "agenda", context: str = "") -> dict:
     item = agenda.get(key)
     r = routine_of(item)
     if not r:
-        raise agenda.AgendaError(f"{key} is not a routine", 404)
+        raise agenda.AgendaError(tr("This is not a routine."), 404)
     if item["status"] in ("paused", "cancelled"):
         logger.info("event=routine_skipped key=%s reason=%s", key, item["status"])
         return {"ok": True, "ran": False, "reason": item["status"]}
@@ -397,7 +397,7 @@ def answer(key: str, question_id: str, answer_text: str, client: str = "") -> di
     item = agenda.get(key)
     r = routine_of(item)
     if not r:
-        raise agenda.AgendaError(f"{key} is not a routine", 404)
+        raise agenda.AgendaError(tr("This is not a routine."), 404)
     resp = requests.post(f"{_HUB}/route/oracle/api/chat/question-answer",
                          json={"method": "POST", "headers": {}, "query": {}, "timeout_seconds": 20,
                                "body": {"session_id": f"routine:{key}", "question_id": question_id,

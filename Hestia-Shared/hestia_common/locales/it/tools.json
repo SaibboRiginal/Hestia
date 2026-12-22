@@ -85,7 +85,7 @@
    "end_at": "nuova fine ISO",
    "reset": "ripristina orario originale"
   },
-  "summary": "Sposta solo un'occorrenza di una voce ricorrente; reset=true la riporta all'orario originale."
+  "summary": "Sposta una sola volta un'attività che si ripete, o la riporta all'orario di prima."
  },
  "agenda_standard": {
   "params": {
@@ -121,19 +121,19 @@
   "summary": "Gli animaletti creati."
  },
  "look_generate": {
-  "summary": "Chiedi di nuovo le immagini: target profile o pet; ref = chiave del profilo o id/nome dell'animaletto."
+  "summary": "Disegna di nuovo le immagini di un tema o dell'animaletto."
  },
  "look_next": {
   "summary": "I temi dei prossimi giorni."
  },
  "look_choice": {
-  "summary": "Per un client: auto=false spegne i temi, true li riaccende; pet = id o nome dell'animaletto, vuoto per nessuno."
+  "summary": "Accende o spegne i temi del periodo e sceglie l'animaletto."
  },
  "assistant_profile": {
-  "summary": "Hestia's persona, the user's tone and instructions, and what Hestia remembers about the user, as one block to follow when the user switches Hestia on inside…"
+  "summary": "Chi è l'assistente, il tono che hai scelto e cosa ricorda di te."
  },
  "athena_audit_conversation": {
-  "summary": "Run a quality audit on recent conversation turns using the 26B reasoning model."
+  "summary": "Rilegge le ultime conversazioni e dice cosa si poteva fare meglio."
  },
  "athena_commitment_resolve": {
   "summary": "Chiude un impegno dell'assistente: fatto o non serve più."
@@ -155,7 +155,7 @@
   "params": {
    "limit": "Quanti cicli (default 10, più recenti prima)"
   },
-  "summary": "Ultimi cicli di pensiero di Athena."
+  "summary": "Le ultime riflessioni dell'assistente."
  },
  "atlas_recipe": {
   "params": {
@@ -204,7 +204,7 @@
   "summary": "Aggiorna campi di un evento calendario esistente."
  },
  "home_command": {
-  "summary": "Comanda un dispositivo: command on|off|toggle|open|close|lock|unlock; value = luminosità % per le luci o gradi per il clima."
+  "summary": "Comanda un dispositivo di casa: accendi, spegni, apri, chiudi, luminosità o temperatura."
  },
  "home_favorite": {
   "summary": "Salva un'azione rapida: device, label, room, command."
@@ -226,13 +226,13 @@
    "dry_run": "Se true esegue solo simulazione senza avviare i worker tick",
    "requested_action": "Azione opzionale: reconcile_calendar|sync|notify|full"
   },
-  "summary": "Esegue manutenzione di riconciliazione nel modulo Chronos."
+  "summary": "Rimette in ordine l'agenda."
  },
  "food_diet": {
   "summary": "La dieta: senza argomenti la mostra; kcal, protein, rules e notes la modificano."
  },
  "food_supplement": {
-  "summary": "Aggiungi o modifica un integratore: name, dose, time_of_day morning|midday|afternoon|evening|any, days, training_days_only, with_food, status active|paused."
+  "summary": "Aggiungi o modifica un integratore: dose, momento della giornata, giorni."
  },
  "food_supplement_delete": {
   "summary": "Elimina un integratore."
@@ -247,7 +247,7 @@
   "summary": "Pasti degli ultimi giorni."
  },
  "food_meal": {
-  "summary": "Registra un pasto: text, slot colazione|pranzo|cena|spuntino, kcal e protein se note."
+  "summary": "Registra un pasto, con calorie e proteine se le sai."
  },
  "food_meal_delete": {
   "summary": "Elimina un pasto registrato."
@@ -322,7 +322,7 @@
   "params": {
    "html": "contenuto in HTML semplice"
   },
-  "summary": "Crea un PDF, Word o Excel: title, html, format pdf|docx|xlsx, theme classico|moderno|sobrio, must_contain."
+  "summary": "Crea un documento PDF, Word o Excel."
  },
  "document_created_list": {
   "summary": "I documenti creati di recente."
@@ -334,7 +334,7 @@
   "summary": "Manda di nuovo il file di un documento creato."
  },
  "documents.search": {
-  "summary": "Search through uploaded documents and files for relevant content."
+  "summary": "Cerca nei documenti che hai caricato."
  },
  "email_search": {
   "params": {
@@ -362,10 +362,10 @@
   "summary": "Mostra un thread email."
  },
  "feedback_submit": {
-  "summary": "Store a quality grade for a chat interaction."
+  "summary": "Dai un voto a una risposta."
  },
  "fetch_url": {
-  "summary": "Fetch web page content from a URL via host browser."
+  "summary": "Legge una pagina web."
  },
  "finance_add": {
   "summary": "Registra una spesa o un'entrata."
@@ -380,13 +380,13 @@
   "summary": "Elimina un movimento."
  },
  "finance_import_statement": {
-  "summary": "Estratto conto PDF mandato in chat: prima anteprima, poi, dopo il sì dell'utente, import_id + commit=true."
+  "summary": "Legge un estratto conto PDF: prima ti mostra cosa ha trovato, poi lo salva quando confermi."
  },
  "finance_recurring": {
   "summary": "Pagamenti ricorrenti e abbonamenti riconosciuti."
  },
  "finance_search": {
-  "summary": "Cerca movimenti: query, category, month o since/until yyyy-mm-dd, account, to_review."
+  "summary": "Cerca tra i movimenti per parola, categoria, mese o conto."
  },
  "finance_set_budget": {
   "summary": "Imposta il budget mensile di una categoria."
@@ -404,7 +404,7 @@
   "summary": "Attività all'aperto di questa settimana: intenzioni con progresso, momenti pianificati e attività fatte."
  },
  "fitness_activity_outcome": {
-  "summary": "Esito di un momento pianificato: outcome done|missed|moved."
+  "summary": "Com'è andata un'attività programmata: fatta, saltata o spostata."
  },
  "fitness_adapt_today": {
   "summary": "Proponi l'allenamento di oggi adattato a come sto."
@@ -437,7 +437,7 @@
   "summary": "Allenamenti passati."
  },
  "fitness_log_activity": {
-  "summary": "Registra un'attività fatta: kind, date, minutes, km, note."
+  "summary": "Registra un'attività fatta: tipo, durata, chilometri."
  },
  "fitness_log_measurement": {
   "summary": "Registra peso corporeo o una misura."
@@ -449,10 +449,10 @@
   "summary": "Il prossimo allenamento con esercizi e pesi suggeriti e il motivo."
  },
  "fitness_plan_activity": {
-  "summary": "Intenzione di attività all'aperto: kind corsa|bici|camminata|nuoto|altro, times, place, minutes, week."
+  "summary": "Programma un'attività all'aperto: trovo i momenti migliori della settimana."
  },
  "fitness_postpone": {
-  "summary": "Sposta l'allenamento di oggi al giorno 'to'."
+  "summary": "Sposta l'allenamento di oggi a un altro giorno."
  },
  "fitness_restore_today": {
   "summary": "Ripristina la scheda originale di oggi."
@@ -461,7 +461,7 @@
   "summary": "Cerca esercizi nel catalogo."
  },
  "fitness_set_goal": {
-  "summary": "Imposta un obiettivo di allenamento: times per day|week|month; scope any, template o muscle."
+  "summary": "Imposta un obiettivo di allenamento: quante volte al giorno, a settimana o al mese."
  },
  "fitness_skip_day": {
   "summary": "Segna saltato l'allenamento di un giorno."
@@ -484,7 +484,7 @@
    "now": "true solo se l'utente dice 'subito'/'ora' (salta la finestra notturna Claude)",
    "engine": "Solo se l'utente sceglie chi lo sviluppa: local | cloud | claude"
   },
-  "summary": "Approva un task Forge: se 'proposed' lo avvia, se 'awaiting_review' applica la modifica."
+  "summary": "Approva una modifica proposta: la avvia, o la applica se è già pronta."
  },
  "forge_develop": {
   "params": {
@@ -513,14 +513,14 @@
    "task_id": "Id task",
    "reason": "Motivo"
   },
-  "summary": "Scarta un task Forge proposto o in revisione."
+  "summary": "Scarta una modifica proposta o già pronta."
  },
  "forge_rollback": {
   "params": {
    "task_id": "Id task",
    "reason": "Motivo"
   },
-  "summary": "Annulla una modifica Forge già applicata."
+  "summary": "Annulla una modifica già applicata."
  },
  "forge_set_claude_schedule": {
   "params": {
@@ -537,7 +537,7 @@
   "summary": "Mostra impostazioni sviluppo: motore default, fallback, modalità permessi local/cloud."
  },
  "forge_status": {
-  "summary": "Stato del motore Forge: repo, motori disponibili, coda."
+  "summary": "Come sta il motore che scrive le modifiche e cosa c'è in coda."
  },
  "forge_submit_branch": {
   "params": {
@@ -662,7 +662,7 @@
   "params": {
    "dry_run": "Se true esegue solo simulazione senza modifiche"
   },
-  "summary": "Esegue manutenzione di riconciliazione nel modulo Iris."
+  "summary": "Rimette in ordine gli avvisi delle email."
  },
  "machines_brain": {
   "summary": "Fai girare i modelli locali sulla scheda video di un satellite; indirizzo vuoto = di nuovo su questa."
@@ -683,7 +683,7 @@
   "summary": "Annulla una cosa imparata."
  },
  "memory_note": {
-  "summary": "Save in Hestia's long-term memory the durable facts about the user that came out of this conversation."
+  "summary": "Si ricorda quello che gli dici, per le prossime volte."
  },
  "memory_proposal_apply": {
   "summary": "Applica una pulizia proposta: solo se l'utente dice sì."
@@ -695,7 +695,7 @@
   "summary": "Le pulizie della memoria proposte da «Rivedi cosa sai di me» che aspettano ancora una risposta."
  },
  "memory_recall": {
-  "summary": "What Hestia already knows about the user on a topic, so your answer and Hestia's memory agree."
+  "summary": "Cosa ricorda di te su un argomento."
  },
  "memory_review": {
   "summary": "«Rivedi cosa sai di me»: cerca doppioni, contraddizioni e cose vecchie nella memoria e le propone."
@@ -707,10 +707,10 @@
   "summary": "Cosa ti serve adesso: azioni che usi di solito a quest'ora, quelle in agenda nelle prossime ore e qualche idea dell'assistente, ognuna con il perché."
  },
  "metis_benchmark_run": {
-  "summary": "Run a benchmark evaluation comparing a candidate model against the current baseline on a held-out test set."
+  "summary": "Confronta un modello nuovo con quello in uso."
  },
  "metis_dataset_build": {
-  "summary": "Build a cleaned, deduplicated, balanced dataset from graded feedback records."
+  "summary": "Prepara i dati di addestramento dalle risposte che hai valutato."
  },
  "metis_training_export": {
   "params": {
@@ -720,16 +720,16 @@
   "summary": "Esporta il dataset di allenamento da scaricare."
  },
  "metis_dataset_export": {
-  "summary": "Export a built dataset as jsonl for LoRA fine-tuning."
+  "summary": "Scarica i dati di addestramento."
  },
  "metis_dataset_status": {
-  "summary": "Show statistics for built datasets: example count, quality distribution, domain coverage, last build date."
+  "summary": "Quanti esempi ci sono nei dati di addestramento e quando sono stati aggiornati."
  },
  "metis_loRA_train": {
   "params": {
    "schedule": "now = subito; window = nella finestra notturna dell'agenda; auto = subito se lo chiede l'utente"
   },
-  "summary": "Orchestrate a LoRA fine-tuning run on the built dataset."
+  "summary": "Addestra il modello locale sui tuoi dati."
  },
  "metis_review": {
   "summary": "Le correzioni notturne delle risposte che aspettano te prima di entrare nel dataset di allenamento."
@@ -748,10 +748,10 @@
   "summary": "Funzioni di Hestia che non hai mai usato o quasi, con cosa fanno e un pulsante per provarle."
  },
  "models_downloads": {
-  "summary": "The brain's model downloads: what is downloading, done or failed, with progress and time left."
+  "summary": "I modelli in scaricamento: a che punto sono e quanto manca."
  },
  "models_download": {
-  "summary": "Download a local model for the brain, by its Ollama name, e.g."
+  "summary": "Scarica un modello locale."
  },
  "presence_dnd_on": {
   "params": {
@@ -761,16 +761,16 @@
   "summary": "Attiva «Non disturbare»: passano solo le notifiche urgenti."
  },
  "oracle.compact": {
-  "summary": "Force-compact conversation history for a session via LLM summarisation."
+  "summary": "Riassume la conversazione per fare spazio."
  },
  "oracle.context_stats": {
-  "summary": "Return token breakdown and context-window usage for a session."
+  "summary": "Quanto spazio occupa la conversazione in corso."
  },
  "oracle.logs_query": {
-  "summary": "Query Oracle's in-memory log buffer by level and text filter."
+  "summary": "Cerca nel diario tecnico dell'assistente."
  },
  "oracle.session_info": {
-  "summary": "Return global Oracle state: active sessions, uptime, model in use, Hub connection."
+  "summary": "Stato dell'assistente: conversazioni aperte, modello in uso, da quanto è acceso."
  },
  "people_add": {
   "summary": "Aggiungi una persona."
@@ -797,7 +797,7 @@
   "summary": "Compleanni e date importanti dei prossimi giorni con le idee regalo."
  },
  "people_update": {
-  "summary": "Modifica una persona; date_label + date_day aggiungono una data."
+  "summary": "Modifica una persona o aggiungi una sua data importante."
  },
  "presence_clear": {
   "summary": "Toglie lo stato messo a mano: l'assistente torna a decidere da solo."
@@ -834,7 +834,7 @@
   "summary": "I modelli di routine pronti."
  },
  "deadlines_add": {
-  "summary": "Nuova scadenza: title, due aaaa-mm-gg, category, amount €, recurrence, lead_days di preavviso."
+  "summary": "Aggiungi una scadenza: data, importo, ripetizione e preavviso."
  },
  "deadlines_advice": {
   "summary": "Un consiglio pratico su questa scadenza."
@@ -1094,7 +1094,7 @@
   "summary": "Meteo adesso e oggi in un luogo: temperatura, percepita, condizioni, vento, ore di pioggia."
  },
  "web_search": {
-  "summary": "Search the web via DuckDuckGo Instant Answer api."
+  "summary": "Cerca sul web."
  },
  "preferences_active": {
   "summary": "Mostra le preferenze utente attive"
@@ -1106,10 +1106,10 @@
   "summary": "Mostra gli ultimi avvisi inviati"
  },
  "notification_disable": {
-  "summary": "Disattiva una notifica tramite subscription_id"
+  "summary": "Spegni un avviso."
  },
  "notification_enable": {
-  "summary": "Riattiva una notifica tramite subscription_id"
+  "summary": "Riaccendi un avviso."
  },
  "calendar_subscribe": {
   "summary": "Ricevi promemoria automatici per eventi del calendario"
@@ -1124,7 +1124,7 @@
   "summary": "Smetti di ricevere notifiche sullo stato dei servizi Hestia"
  },
  "archive_reconcile": {
-  "summary": "Esegue una manutenzione di riconciliazione sui record entita in Archive",
+  "summary": "Rimette in ordine i dati salvati.",
   "params": {
    "dry_run": "Se true esegue solo simulazione senza cancellazioni",
    "domain": "Dominio opzionale su cui limitare la riconciliazione"
@@ -1132,5 +1132,41 @@
  },
  "presence_status": {
   "summary": "Stato di attività dell'assistente: sveglio, in attesa, pisolino, sonno profondo, non disturbare, ultima interazione, lavori in corso ed effetti."
+ },
+ "ask_user": {
+  "summary": "L'assistente ti fa una domanda con le risposte da toccare."
+ },
+ "chat_list": {
+  "summary": "Le tue conversazioni."
+ },
+ "chat_tag": {
+  "summary": "Mette un'etichetta a una conversazione."
+ },
+ "connections_status": {
+  "summary": "Quali account e dispositivi sono collegati."
+ },
+ "home_devices": {
+  "summary": "I dispositivi di casa e come sono adesso."
+ },
+ "image_create": {
+  "summary": "Crea un'immagine da una descrizione."
+ },
+ "module_manual": {
+  "summary": "Le istruzioni d'uso di una parte dell'assistente."
+ },
+ "mood_delete": {
+  "summary": "Toglie una voce dal diario dell'umore."
+ },
+ "mood_history": {
+  "summary": "L'umore degli ultimi giorni."
+ },
+ "mood_insights": {
+  "summary": "Cosa ti fa stare meglio o peggio, visto dal diario."
+ },
+ "mood_log": {
+  "summary": "Segna come stai."
+ },
+ "mood_today": {
+  "summary": "L'umore di oggi."
  }
 }

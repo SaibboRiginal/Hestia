@@ -275,7 +275,7 @@ def start() -> dict:
     client_id, client_secret = client_credentials()
     if not client_id or not client_secret:
         raise GoogleOAuthError(
-            "HECATE_KEY_GOOGLE_CLIENT_ID and HECATE_KEY_GOOGLE_CLIENT_SECRET must be set to start OAuth flow",
+            tr("Google is not set up yet: open Connections on the site and follow the steps."),
             hint="Create an OAuth client of type 'Desktop app' in Google Cloud Console "
                  "and put its id/secret in Hestia-Hecate/app/.env.")
 
@@ -340,21 +340,20 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         with _LOCK:
             _clear_pending()
         raise GoogleOAuthError(
-            f"Google returned error: {error}",
+            tr("Google did not give the permission ({0}).", error),
             hint="access_denied = consent refused, or your account is not in the "
                  "test-users list of the OAuth consent screen.")
     if not code:
-        raise GoogleOAuthError("Missing authorization code",
+        raise GoogleOAuthError(tr("The code is missing: paste the whole address Google shows at the end."),
                                hint="Send the code, or the full URL shown after granting access.")
 
     with _LOCK:
         session = _load_pending()
     if not session:
-        raise GoogleOAuthError("No pending Google OAuth flow (expired or never started). "
-                               "Call initiate first.", status_code=404)
+        raise GoogleOAuthError(tr("This link to Google has expired: start again from «Link Google»."), status_code=404)
     if state and state != session.get("state"):
         raise GoogleOAuthError(
-            "OAuth state mismatch: this URL belongs to an older authorization attempt.",
+            tr("This address belongs to an earlier attempt: use the latest link."),
             hint="Use the link from the most recent initiate call.")
 
     client_id, client_secret = client_credentials()
@@ -383,12 +382,12 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         err = str(payload.get("error") or resp.status_code)
         desc = str(payload.get("error_description") or resp.text[:200])
         logger.warning("event=google_oauth_exchange_failed error=%s desc=%s", err, desc)
-        raise GoogleOAuthError(f"Token exchange failed: {err} — {desc}", hint=_hint_for(err))
+        raise GoogleOAuthError(tr("Google refused the code ({0}): start again from «Link Google».", desc or err), hint=_hint_for(err))
 
     refresh_token = payload.get("refresh_token")
     if not refresh_token:
         raise GoogleOAuthError(
-            "Google did not return a refresh_token.",
+            tr("Google gave only a temporary access: remove the app from your Google account and link it again."),
             hint="Remove Hestia from https://myaccount.google.com/permissions and run initiate again.")
 
     expires_in = int(payload.get("expires_in") or 3600)

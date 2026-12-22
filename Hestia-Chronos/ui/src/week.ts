@@ -257,7 +257,7 @@ export class ChronosWeek extends HestiaElement {
       <div class="row wrap">
         <hxk-button icon="refresh" ?loading=${this.busy === 'replan'} @click=${() => this.replan()}>${tr("Redo the plan")}</hxk-button>
         <hxk-button variant="ghost" icon="plus" @click=${() => (this.adding = !this.adding)}>${tr("Add appointment")}</hxk-button>
-        <span class="sub grow">${c.planned || 0} ${tr("to do ·")} ${c.done || 0} ${tr("pl::done")}${c.skipped ? tr(' · {0} skipped', c.skipped) : ''}</span>
+        <span class="sub grow" style="flex-basis:200px">${c.planned || 0} ${tr("to do ·")} ${c.done || 0} ${tr("pl::done")}${c.skipped ? tr(' · {0} skipped', c.skipped) : ''}</span>
       </div>
       ${this.renderAdd()}
       ${d.text ? html`<div class="text">${d.text}</div>` : nothing}

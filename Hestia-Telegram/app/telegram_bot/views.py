@@ -488,6 +488,18 @@ def _outdoor_plan(p: dict) -> dict:
                    actions=[*actions, action(tr("Activities of the week"), "fitness_activities")])
 
 
+@view("fitness_adapt_today")
+def _adapted(p: dict) -> dict:
+    before, after = p.get("minutes_before"), p.get("minutes_after")
+    trace = p.get("trace")
+    lines = [str(t) for t in trace] if isinstance(trace, list) else [str(trace)] if trace else []
+    if before and after and before != after:
+        lines.append(tr("From {0} to {1} minutes", before, after))
+    return display(tr(p.get("name") or "Training"), lines=[*lines, *[str(w) for w in p.get("warnings") or []]][:8],
+                   actions=[action(tr("Use it today"), "fitness_apply_adaptation", {"adaptation_id": p.get("adaptation_id")}, style="primary")]
+                   if p.get("adaptation_id") else [])
+
+
 @view("fitness_history")
 def _workouts(p: dict) -> dict:
     rows = p.get("sessions") or []

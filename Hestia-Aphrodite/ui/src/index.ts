@@ -22,7 +22,8 @@ const styles = css`
   .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .sw { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border-strong); display: inline-block; }
   .bg { width: 100%; max-height: 180px; object-fit: cover; border-radius: var(--radius-lg); }
-  .pet { display: flex; gap: 12px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+  .pet { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 2px; border-bottom: 1px solid var(--border); }
+  .pet .who { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
   .pet:last-child { border-bottom: 0; }
   .pose { width: 56px; height: 56px; border-radius: var(--radius-sm); background: var(--surface-2); display: grid; place-items: center;
     overflow: hidden; cursor: pointer; font-size: 10px; color: var(--text-3); text-align: center; }
@@ -31,6 +32,9 @@ const styles = css`
   .prof:last-child { border-bottom: 0; }
   .form { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
 `;
+
+/** «cat» is the word the images are asked with: people read it in their language, their own words stay as written. */
+const speciesName = (s: string) => s === 'cat' ? tr('Cat') : s === 'dog' ? tr('Dog') : s || '';
 
 export class AphroditeLook extends HestiaElement {
   static properties = { ...HestiaElement.properties, now: { state: true }, pets: { state: true }, profiles: { state: true },
@@ -115,10 +119,10 @@ export class AphroditeLook extends HestiaElement {
           .value=${n.pet?.id || 'none'} @change=${(e: any) => this.choose({ pet: e.detail })}></hxk-field>
         ${this.petDraft ? html`<div class="form">
             <hxk-field label=${tr("Name")} .value=${this.petDraft.name || ''} @change=${(e: any) => { this.petDraft = { ...this.petDraft, name: e.detail }; }}></hxk-field>
-            <hxk-field label=${tr("Which animal")} .value=${this.petDraft.species} @change=${(e: any) => { this.petDraft = { ...this.petDraft, species: e.detail }; }}></hxk-field>
+            <hxk-field label=${tr("Which animal")} .value=${speciesName(this.petDraft.species)} @change=${(e: any) => { this.petDraft = { ...this.petDraft, species: e.detail }; }}></hxk-field>
             <hxk-field label=${tr("What it's like")} placeholder=${tr("E.g. orange, green eyes")} .value=${this.petDraft.look || ''} @change=${(e: any) => { this.petDraft = { ...this.petDraft, look: e.detail }; }}></hxk-field></div>
           <div class="row"><hxk-button variant="primary" @click=${() => this.savePet()}>${tr("Create")}</hxk-button><hxk-button variant="ghost" @click=${() => { this.petDraft = null; }}>${tr("Cancel")}</hxk-button></div>` : nothing}
-        ${this.pets.filter(x => !x.builtin).map(x => html`<div class="pet"><div class="grow"><div>${x.name}</div><div class="small muted">${x.species}${x.look ? ` · ${x.look}` : ''}</div></div>
+        ${this.pets.filter(x => !x.builtin).map(x => html`<div class="pet"><div class="grow who"><div>${x.name}</div><div class="small muted">${speciesName(x.species)}${x.look ? ` · ${x.look}` : ''}</div></div>
           ${Object.keys(POSE).map(pose => html`<div class="pose" title="${tr("{0}: tap to upload a picture of you", POSE[pose])}" @click=${() => this.uploadPose(x, pose)}>
             ${x.images?.[pose] ? html`<img src=${this.host.image(`${API}/image/${x.images[pose]}`)} alt=${POSE[pose]}>` : POSE[pose]}</div>`)}
           <hxk-button size="sm" variant="ghost" icon="refresh" @click=${() => this.regenerate('pet', x.id)}></hxk-button>

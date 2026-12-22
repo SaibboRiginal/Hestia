@@ -1762,13 +1762,16 @@ def get_context_stats(session_id: str):
 
 
 @app.post("/api/chat/compact")
-def compact_chat_context(session_id: str):
-    """Force-compact conversation history for *session_id*.
+def compact_chat_context(session_id: str = "", body: dict | None = Body(None)):
+    """Force-compact conversation history for *session_id* (in the query, or in the body when it comes from a tool).
 
     Summarises older messages via the generic model, preserves recent messages
     and protected content ([PREFERENCE], [SUBSCRIPTION], etc.), writes compacted
     history back to Archive.
     """
+    session_id = session_id or str((body or {}).get("session_id") or "")
+    if not session_id:
+        raise HTTPException(status_code=400, detail="session_id is missing")
     try:
         result = engine.compact_context(session_id)
         return {"session_id": session_id, **result}

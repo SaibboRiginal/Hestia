@@ -130,7 +130,7 @@ export class ArchiveBackupPanel extends HestiaElement {
       ${job ? html`<div class="note"><hxk-icon name="hourglass" size="16"></hxk-icon>
         <span>${JOB[job.kind] || job.kind} ${tr("running:")} ${STEP[job.step] || job.step}…</span></div>` : nothing}
       <div class="row">
-        <div class="grow">
+        <div class="grow" style="flex-basis:180px">
           <div class="t">${last ? html`${tr("Last backup")} ${when(last.created_at)}` : tr('No backup yet')}</div>
           <div class="small muted">
             ${last ? html`${size(last.size)} · ${last.uploaded ? tr('on Google Drive') : tr('waiting for Drive')}` : nothing}

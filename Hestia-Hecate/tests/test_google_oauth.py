@@ -118,7 +118,7 @@ def test_complete_rejects_state_mismatch(client, google_env, monkeypatch):
     resp = client.post("/api/gateway/auth/complete/google",
                        json={"code": "http://localhost/?state=WRONG&code=x"})
     assert resp.status_code == 400
-    assert "state mismatch" in resp.json()["detail"]["error"]
+    assert "tentativo precedente" in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit

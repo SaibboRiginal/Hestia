@@ -94,6 +94,8 @@ def _human_problem(payload: Any) -> str:
     """A module's error detail only when it is already a sentence for a person."""
     detail = payload.get("detail") or payload.get("message") or payload.get("error") \
         if isinstance(payload, dict) else payload
+    if isinstance(detail, dict):
+        detail = detail.get("error") or detail.get("message") or detail.get("detail")
     raw = str(detail or "").strip()
     text = tr(raw)
     if text == raw and i18n.current() != i18n.SOURCE and _ENGLISH.search(raw):   # written for the model
@@ -205,8 +207,13 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     lines: list[str] = []
     src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f, str(flow.get("find") or ""),
                                                                                    flow["values"])
-    if src and not live and not src.typed and f.required and not flow.get("find"):
-        return _nothing_to_choose(chat_id, flow, tool, reachable)
+    if src and not live and not flow.get("find") and not problem and (reachable or not src.typed):
+        # Nothing of theirs to name yet (no workout plan, no deadline): writing a name could only end in «not found».
+        if f.required:
+            return _nothing_to_choose(chat_id, flow, tool, reachable)
+        if reachable and not src.search:
+            flow["pos"] += 1
+            return _advance(chat_id, flow)
     question = f.label + ("?" if f.kind in ("bool",) else "")
     if time_step:
         question = tr("{0}: at what time?", f.label)

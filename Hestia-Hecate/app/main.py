@@ -885,7 +885,7 @@ def gateway_calendar_create(body: dict):
         providers = _calendar_registry.active_providers
     if not providers:
         raise HTTPException(
-            status_code=503, detail="No calendar providers available")
+            status_code=503, detail=tr("No calendar is linked yet: link one from Connections on the site."))
 
     calendar_id = str(body.get("calendar_id", "primary")
                       ) if isinstance(body, dict) else "primary"
@@ -1640,7 +1640,7 @@ def _initiate_google_device_flow() -> dict:
     if not client_id or not client_secret:
         raise HTTPException(
             status_code=400,
-            detail="HECATE_KEY_GOOGLE_CLIENT_ID and HECATE_KEY_GOOGLE_CLIENT_SECRET must be set to start OAuth flow",
+            detail=tr("Google is not set up yet: open Connections on the site and follow the steps."),
         )
     try:
         resp = requests.post(

@@ -655,6 +655,12 @@ class Hercules:
         return n + (1 if readiness.get("pain_areas") else 0)
 
     def apply_adaptation(self, adaptation_id: str) -> dict:
+        if not adaptation_id:
+            since = (datetime.now(timezone.utc) - timedelta(hours=18)).isoformat()
+            recent = [x for x in self.store.items("adaptation") if str(x.get("created_at") or "") >= since]
+            if not recent:
+                raise NotFound(tr("There is no adapted workout to apply: adapt today's workout first."))
+            adaptation_id = max(recent, key=lambda x: str(x.get("created_at")))["id"]
         a = self.get("adaptation", adaptation_id)
         exercises = [e for e in a["result"]["exercises"] if not e.get("skipped")]
         if a.get("session_id"):

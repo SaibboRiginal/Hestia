@@ -143,7 +143,7 @@ def _save(item: dict) -> dict:
     }
     saved = archive_client._route_archive("POST", "api/calendar/items", body=payload, timeout=10)
     if not isinstance(saved, dict):
-        raise AgendaError("Archive unavailable: agenda item not saved", 503)
+        raise AgendaError(tr("I couldn't save it in the agenda: try again shortly."), 503)
     return _to_item(saved)
 
 
@@ -169,7 +169,7 @@ def get(ref: str | int) -> dict:
         row = archive_client._route_archive("GET", f"api/calendar/items/{ref}", timeout=10)
         if isinstance(row, dict) and row.get("source") == SOURCE:
             return _to_item(row)
-    raise AgendaError(f"agenda item '{ref}' not found", 404)
+    raise AgendaError(tr("This item is no longer in the agenda."), 404)
 
 
 # ── time helpers ────────────────────────────────────────────────────────────
@@ -307,7 +307,7 @@ def create(*, title: str, type_: str = "event", owner: str = "user", start_at: s
     if type_ not in TYPES:
         raise AgendaError(f"type must be one of {TYPES}")
     if type_ == "window" and not end_at:
-        raise AgendaError("a window needs end_at (duration of each occurrence)")
+        raise AgendaError(tr("A time window needs an end too."))
     if type_ in {"task", "job"} and action and not (action.get("service") and action.get("path")):
         raise AgendaError("action needs service and path")
     tz = tz or _TZ_DEFAULT
@@ -580,7 +580,7 @@ def skip(ref: str | int, occurrence: str | None = None, by: str = "user") -> dic
                           if not o["skipped"] and (
                               (o["end"] and _parse(o["end"], "UTC") > now) or _parse(o["start"], "UTC") >= now)]
             if not candidates:
-                raise AgendaError("no upcoming occurrence to skip")
+                raise AgendaError(tr("There is no next time to skip."))
             occ = candidates[0]["occurrence"]
         if occ not in item["skips"]:
             item["skips"] = sorted(item["skips"] + [occ])[-200:]
@@ -616,11 +616,11 @@ def move_occurrence(ref: str | int, occurrence: str, start_at: str | None = None
             overrides.pop(occ, None)
         else:
             if not start_at:
-                raise AgendaError("start_at required")
+                raise AgendaError(tr("The start is missing."))
             new_start = _parse(start_at, item["tz"])
             new_end = _parse(end_at, item["tz"]) if end_at else None
             if new_end and new_end <= new_start:
-                raise AgendaError("end_at must be after start_at")
+                raise AgendaError(tr("The end must be after the start."))
             overrides[occ] = {"start": new_start.isoformat(), "end": new_end.isoformat() if new_end else None}
         item["overrides"] = dict(sorted(overrides.items())[-200:])
         if not item.get("recurrence") and not reset:
@@ -661,7 +661,7 @@ def _fire(action: dict) -> tuple[bool, str]:
 def run_now(ref: str | int, by: str = "user") -> dict:
     item = get(ref)
     if not item.get("action"):
-        raise AgendaError("item has no action to run")
+        raise AgendaError(tr("This item is only a note in the agenda: there is nothing to run."))
     t0 = time.perf_counter()
     ok, detail = _fire(item["action"])
     ms = int((time.perf_counter() - t0) * 1000)
@@ -833,7 +833,7 @@ def create_from_template(owner: str, template_id: str, *, values: dict, start_at
     values = {k: v for k, v in (values or {}).items() if k in (tpl.get("fields") or {})}
     for name in tpl.get("required") or []:
         if values.get(name) in (None, ""):
-            raise AgendaError(f"field '{name}' required")
+            raise AgendaError(tr("«{0}» is missing.", tr(str((tpl.get('fields') or {}).get(name, {}).get('label') or name))))
     fields = tpl.get("fields") or {}
     for name, spec in fields.items():
         if name not in values and isinstance(spec, dict) and "default" in spec:

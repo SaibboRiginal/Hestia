@@ -13,6 +13,8 @@ import time
 
 TG = "http://localhost:18081/_test"
 # Confirming these would restart, update or rewrite the bench itself, or start work outside it.
+# On the bench no account is linked and the sample words name nothing real: these refusals are what the owner must read.
+RIGHT_ANSWER = re.compile(r"Collegamenti|non (?:è )?collegat|non è ancora configurato|Collega Google|non è un branch")
 NOT_CONFIRMED = re.compile(r"restart|update_hestia|rollback|restore|forge|dev_|backup_(run|now)|webui_revoke|shutdown|adapter|train|reindex|"
                            # the bench never opens itself to the internet, never installs or imports anything
                            r"away_|fuori casa|installa|aggiorna hestia|importa|ripristin|scarica (un )?modell|collega un|scollega",
@@ -107,7 +109,7 @@ def flow_telegram(ctx: dict) -> None:
         log.append({"where": where, "text": text, "buttons": [t for t, _ in buttons(m)], "error": m.get("error"), "toast": m.get("toast")})
         if m.get("error"):
             problems.append({"where": where, "what": m["error"]})
-        if "🔴 Non sono riuscit" in text:
+        if "🔴 Non sono riuscit" in text and not RIGHT_ANSWER.search(text):
             problems.append({"where": where, "what": text[:300]})
         for line in [*text.splitlines(), *[t for t, _ in buttons(m)]]:
             if INTERNAL.search(line) and not line.lstrip().startswith("/"):       # /help lists the typed commands

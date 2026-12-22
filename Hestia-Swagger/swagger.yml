@@ -4674,7 +4674,7 @@ paths:
       parameters:
         - name: session_id
           in: query
-          required: true
+          required: false          # or in the JSON body: {session_id}
           schema:
             type: string
       responses:
@@ -10212,6 +10212,15 @@ paths:
     post:
       tags: [Hercules]
       summary: "Preview today's adjusted plan (pain, low energy, time, missing equipment, intent); not applied"
+      servers:
+        - url: http://localhost:19019
+      responses:
+        "200": {description: OK}
+
+  /api/hercules/adapt/apply:
+    post:
+      tags: [Hercules]
+      summary: "Apply an adaptation (body adaptation_id; empty = the latest of today) to today's session (tool fitness_apply_adaptation)"
       servers:
         - url: http://localhost:19019
       responses:
