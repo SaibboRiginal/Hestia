@@ -4,7 +4,7 @@
 # ${VAR} in braces before a non-ASCII character (3.2 glues the first UTF-8 byte to the name).
 #
 #   curl -fsSL https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.sh | bash
-#   bash install.sh [--dir PATH] [--channel stable|latest] [--update] [--uninstall [--purge]] [--dry-run] [--yes]
+#   bash install.sh [--dir PATH] [--channel stable|latest] [--update] [--uninstall [--purge]] [--dry-run]
 #   bash install.sh --join CODE --central IP        this machine becomes a satellite of the central one
 #   bash install.sh --role all|central|satellite
 #

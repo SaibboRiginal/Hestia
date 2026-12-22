@@ -609,6 +609,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    Updates: Hephaestus moves `/repo` to the next tag (or `main`) and applies it to the running containers with a
    health check and an automatic way back («Aggiorna Hestia»); host software and satellites update by rerunning
    the installer.
+   Container settings changed in the compose file are applied by the installer too: the final notice of the update says it.
+   A stored choice that an update renamed or removed counts as not set (Themis gives the default).
    Outside home: only through a Cloudflare tunnel to the WebUI (never a router port). The quick tunnel container
    `hestia_tunnel` exists only when the user turns «From outside home» on (Hephaestus, Docker API); the WebUI requires the
    token on its host.
