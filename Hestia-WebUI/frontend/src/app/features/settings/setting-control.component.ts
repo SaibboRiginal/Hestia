@@ -128,7 +128,7 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
         <input class="hx-input" type="number" [value]="item().value" [disabled]="disabled()" [attr.aria-label]="item().label"
                [attr.min]="item().min ?? null" [attr.max]="item().max ?? null" [attr.step]="item().type === 'int' ? 1 : 'any'"
                (change)="commitNumber($any($event.target).value)" (keydown.enter)="blur($event)" />
-        @if (item().unit) { <span class="unit">{{ item().unit }}</span> }
+        @if (item().unit) { <span class="unit">{{ item().unit! | tr }}</span> }
       </span>
     </ng-template>`,
   styles: [`

@@ -40,7 +40,21 @@ FIELD_LABELS = {
     "week": "Week", "month": "Month", "score": "Score", "message": "Message", "detail": "Detail",
     "summary": "Summary", "reason": "Reason", "description": "Description", "price": "Price", "size": "Size",
     "enabled": "Active", "active": "Active", "paused": "Paused", "mode": "alt::Mode", "level": "Level",
+    "name": "Name", "title": "Title", "value": "Value", "unit": "Unit", "kind": "Type", "type": "Type", "text": "Text",
+    "minutes": "Minutes", "days": "Days", "times": "How many times", "per": "Every", "steps": "Steps", "slot": "When",
+    "cadence": "How often", "reminder": "Reminder", "history": "History", "stats": "Statistics", "total_uses": "Uses",
+    "uses": "Uses", "opened_at": "Opened on", "expiry": "Expires on", "due": "Due date", "category_label": "Category",
+    "label": "Name", "code": "Code", "url": "Web address", "address": "Address", "provider": "Provider",
+    "color": "Colour", "brand": "Brand", "theme": "Theme", "percent": "Percentage", "window": "Time window",
+    "months": "Months", "categories": "Categories", "currency": "Currency", "by": "Who", "author": "Who",
+    "minutes_before": "Minutes before", "minutes_after": "Minutes after", "trace": "What changes", "warnings": "Notices",
 }
+# Answers of a write: what they say is «done», in the title, not a line «Saved: Yes».
+DONE_KEYS = ("saved", "logged", "deleted", "updated", "created", "removed", "sent", "done", "restored", "cancelled")
+# Fields whose one-word value is a state or a kind: shown only when the catalog has its people word.
+ENUM_KEYS = {"status", "state", "kind", "type", "slot", "level", "mode", "phase", "scope", "per", "category", "source",
+             "priority", "severity", "today"}
+_ENUM = re.compile(r"[a-z][a-z0-9_.]*")
 
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$")
 _ID_KEY = re.compile(r"(^|_)(id|uuid|ref|key|hash|token)$")
@@ -66,7 +80,18 @@ class Rendered:
 
 
 def _label_of(key: str) -> str:
-    return tr(FIELD_LABELS.get(key, re.sub(r"[_.]+", " ", key).strip().capitalize()))
+    """The people name of a field, or nothing: a field without one («repo_path») is for the machines, not shown."""
+    label = FIELD_LABELS.get(key)
+    return tr(label) if label else ""
+
+
+def _word(value: str) -> str:
+    """«in_use» → «In uso»; a word no catalog knows is a code: nothing."""
+    from hestia_common import i18n
+    plain = value.replace("_", " ").strip()
+    if i18n.current() == i18n.SOURCE:
+        return plain
+    return next((shown for w in (value, plain, plain.capitalize()) if (shown := tr(w)) != w), "")
 
 
 def value_text(value: Any, key: str = "") -> str:
@@ -84,6 +109,8 @@ def value_text(value: Any, key: str = "") -> str:
         s = value.strip()
         if _ISO.match(s):
             return human_datetime(s)
+        if key in ENUM_KEYS and _ENUM.fullmatch(s):
+            return _word(s)
         return s
     if isinstance(value, list):
         parts = [value_text(v) for v in value if not isinstance(v, (dict, list))]
@@ -150,13 +177,17 @@ def _fields(obj: dict, skip: set[str] = frozenset()) -> list[str]:
             continue
         if isinstance(v, dict):
             inner = _title_of(v)
+            if not _label_of(k):
+                continue
             if inner:
                 lines.append(f"{ui.esc(_label_of(k))}: {ui.esc(inner)}")
             else:
                 sub = [f"{_label_of(sk)} {value_text(sv, sk)}" for sk, sv in v.items()
-                       if not isinstance(sv, (dict, list)) and value_text(sv, sk) and not _ID_KEY.search(sk)][:3]
+                       if _label_of(sk) and not isinstance(sv, (dict, list)) and value_text(sv, sk) and not _ID_KEY.search(sk)][:3]
                 if sub:
                     lines.append(f"{ui.esc(_label_of(k))}: {ui.esc(' · '.join(sub))}")
+            continue
+        if not _label_of(k):
             continue
         if isinstance(v, list) and v and isinstance(v[0], dict):
             lines.append(f"{ui.esc(_label_of(k))}:")
@@ -196,6 +227,29 @@ def _cap(html: str) -> str:
     return ui.fit(html, MAX_CHARS)
 
 
+def _sentence(text: str) -> str:
+    text = ui.strip_emoji(text.strip()) or text.strip()
+    return text[:1].upper() + text[1:] + ("" if text[-1:] in ".!?…:" else ".")
+
+
+def _problem(payload: dict, title: str) -> Rendered:
+    """A module that says «no» with a sentence (``error``) and maybe the way out (``hint``)."""
+    lines = [ui.esc(_sentence(str(payload["error"])))]
+    hint = payload.get("hint")
+    if isinstance(hint, str) and hint.strip():
+        lines.append(ui.note(_sentence(hint)))
+    return Rendered(_cap(ui.card(title, lines, tone="warning")))
+
+
+def _undo(payload: dict) -> list[Action]:
+    """«Undo» offered by the answer of a write."""
+    undo = payload.get("undo")
+    if not isinstance(undo, dict) or not undo.get("tool"):
+        return []
+    return [Action(str(undo.get("label") or tr("Undo")), str(undo["tool"]),
+                   undo["args"] if isinstance(undo.get("args"), dict) else {})]
+
+
 def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
     """Any tool answer → a card. ``title``: the action's name; ``marker``: its area emoji."""
     if isinstance(payload, str):
@@ -214,7 +268,11 @@ def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
     if not isinstance(payload, dict):
         return Rendered(ui.card(title, [ui.esc(value_text(payload) or tr("Done."))], marker=marker))
     if isinstance(payload.get("display"), dict):
-        return _display(payload["display"], title, marker)
+        shown = _display(payload["display"], title, marker)
+        shown.actions += [a for a in _undo(payload) if a.tool not in {x.tool for x in shown.actions}]
+        return shown
+    if isinstance(payload.get("error"), str) and payload["error"].strip():
+        return _problem(payload, title)
     if isinstance(payload.get("result"), (dict, list)) and len(payload) <= 3:
         return render(payload["result"], title, marker)
     found = _list_in(payload)
@@ -223,7 +281,8 @@ def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
     message = payload.get("message") or payload.get("detail") or payload.get("text")
     if isinstance(message, str) and message.strip() and len(message) < 600:
         lines.append(ui.esc(ui.strip_emoji(message.strip()) or message.strip()))
-    skip = {"message", "detail", "text"}
+    skip = {"message", "detail", "text", "undo"}
+    done = any(payload.get(k) is True for k in DONE_KEYS)
     if found:
         key, rows = found
         skip.add(key)
@@ -236,4 +295,5 @@ def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
         lines = [ui.note(tr("Done."))]
     if payload.get("ok") is False or str(payload.get("status") or "").lower() in ("error", "failed"):
         return Rendered(_cap(ui.card(title, lines, tone="danger")))
-    return Rendered(_cap(ui.card(title, lines, subtitle=subtitle, marker=marker)))
+    return Rendered(_cap(ui.card(title, lines, subtitle=subtitle, marker="" if done else marker, tone="success" if done else None)),
+                    _undo(payload))

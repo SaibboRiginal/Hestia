@@ -97,6 +97,7 @@ services:
       # - HECATE_MAIL_WATCH_STATE=/code/data/mail_watch.json                     # watcher historyId cursor file
       - LOG_LEVEL=INFO                                        # Logging verbosity: DEBUG | INFO | WARNING | ERROR
       - LOG_HEALTH_ACCESS_MODE=off                            # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local day for calendar and mail windows
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Hecate/data:/code/data
@@ -183,6 +184,7 @@ services:
       # Web Push keys (HERMES_KEY_VAPID_*): made by Hermes at its first start, saved by Hestia in Hestia-Hermes/src/.env.
       - LOG_LEVEL=INFO                                       # Logging verbosity: DEBUG | INFO | WARNING | ERROR
       - LOG_HEALTH_ACCESS_MODE=off                           # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local time in notices
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Hermes/src:/code/src
@@ -216,6 +218,7 @@ services:
       - WEBUI_API_URL=http://hestia_webui:19015               # WebUI backend (direct — security exception, NOT via Hub)
       - WEBUI_PUBLIC_URL=                                      # Set by cloudflare-tunnel.bat; leave empty for auto-detection
       - WEBUI_ADMIN_SECRET=${WEBUI_ADMIN_SECRET:-}            # Must match the webui value when set
+      - TZ=${TZ:-Europe/Rome}                               # Local day and time in cards and in «tomorrow 18:30»
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Telegram/data:/code/data
@@ -296,6 +299,7 @@ services:
       - ARCHIVE_API_URL=http://hestia_archive:19002/api/archive  # Archive API for record retrieval
       - LOG_LEVEL=INFO                                       # Logging verbosity: DEBUG | INFO | WARNING | ERROR
       - LOG_HEALTH_ACCESS_MODE=off                           # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local day for «new today»
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Scout/app:/code
@@ -424,6 +428,7 @@ services:
       - ATHENA_ORACLE_HINT_ROUTE=api/athena/hints            # Oracle hint endpoint path routed via Hub
       - LOG_LEVEL=INFO                                       # Logging verbosity: DEBUG | INFO | WARNING | ERROR
       - LOG_HEALTH_ACCESS_MODE=off                           # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local day and hours of recaps, thinking and talk windows
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Athena/app:/code/app
@@ -458,6 +463,7 @@ services:
       - METIS_TRAINING_SCRIPT=/code/data/train_lora.py       # Your Unsloth/QLoRA script (put it in Hestia-Metis/data)
       - LOG_LEVEL=INFO
       - LOG_HEALTH_ACCESS_MODE=off
+      - TZ=${TZ:-Europe/Rome}                               # Local day and hour for «Now»
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Metis/app:/code/app
@@ -938,6 +944,7 @@ services:
       - HEPHAESTUS_FORGE_DEPLOY_CMD=builtin                  # builtin = restart touched containers via Docker socket; empty = manual
       - LOG_LEVEL=INFO                                       # Logging verbosity: DEBUG | INFO | WARNING | ERROR
       - LOG_HEALTH_ACCESS_MODE=off                           # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local time for updates and the Claude schedule
       - PYTHONUNBUFFERED=1
     volumes:
       - ./Hestia-Hephaestus/app:/code/app

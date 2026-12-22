@@ -169,7 +169,7 @@ export class McpCommands extends HestiaElement {
     const label = `${a}${req ? ' *' : ''}`;
     const set = (e: any) => (this.args = { ...this.args, [a]: e.detail });
     const help = p.description && p.description !== a ? p.description : '';
-    if (p.enum?.length) return html`<hxk-field label=${label} type="enum" .options=${['', ...p.enum]} .value=${this.args[a] ?? ''}
+    if (p.enum?.length) return html`<hxk-field label=${label} type="enum" .options=${['', ...p.enum].map(o => ({ value: String(o), label: tr(String(o)) }))} .value=${this.args[a] ?? ''}
       help=${help} @change=${set}></hxk-field>`;
     if (p.type === 'boolean') return html`<hxk-field label=${label} type="enum"
       .options=${[{ value: '', label: '' }, { value: 'true', label: tr('yes') }, { value: 'false', label: 'no' }]}

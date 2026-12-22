@@ -6,6 +6,7 @@ services:
     env_file:
       - ./app/.env
     environment:
+      - TZ=${TZ:-Europe/Rome}                               # Local day for «new today»
       - PYTHONUNBUFFERED=1               # flush stdout/stderr immediately (required for Docker log streaming)
       - ARCHIVE_API_URL=http://hestia_archive:19002/api/archive  # Archive API base URL for record retrieval
       - INGEST_API_URL=http://hestia_hecate:19003/api             # Hecate API alias for triggering fetches

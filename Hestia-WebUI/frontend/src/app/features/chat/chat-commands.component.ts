@@ -37,7 +37,7 @@ const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
               @if (f.options.length) {
                 <select [name]="f.key" [(ngModel)]="args[f.key]">
                   <option value=""></option>
-                  @for (o of f.options; track o) { <option [value]="o">{{ o }}</option> }
+                  @for (o of f.options; track o) { <option [value]="o">{{ o | tr }}</option> }
                 </select>
               } @else {
                 <input [name]="f.key" [(ngModel)]="args[f.key]" [attr.autofocus]="first ? '' : null" autocomplete="off">

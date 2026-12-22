@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, svg } from 'lit';
 import { tokens } from '../styles';
-import { locale } from '../i18n';
+import { locale, tr } from '../i18n';
 
 export interface ChartSeries { name: string; values: number[]; color?: string }
 
@@ -69,7 +69,7 @@ export class HxkChart extends LitElement {
     const ticks = [min, (min + max) / 2, max];
     const room = Math.max(24, ...this.labels.map(l => String(l).length * 6.2 + 8));    // px of the longest label
     const every = Math.max(1, Math.ceil(n / Math.max(1, Math.min(8, Math.floor((W - L) / room)))));
-    const unit = this.unit ? ` ${this.unit}` : '';
+    const unit = this.unit ? ` ${tr(this.unit)}` : '';
     const out = (e: MouseEvent, si: number, i: number) => this.tip(e, `${this.labels[i] ?? ''} · ${this.series[si].name}: ${fmt(this.series[si].values[i])}${unit}`);
     return html`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:${H}px" @mouseleave=${() => (this._hover = null)}>
       ${ticks.map(t => svg`<line class="axis" x1=${L} x2=${W} y1=${y(t)} y2=${y(t)} stroke-dasharray="2 4"></line>
@@ -98,7 +98,7 @@ export class HxkChart extends LitElement {
         const len = (v / total) * C;
         const seg = svg`<circle cx="80" cy="80" r=${R} fill="none" stroke=${this.color(i)} stroke-width="22"
           stroke-dasharray="${len} ${C - len}" stroke-dashoffset=${-acc} transform="rotate(-90 80 80)"
-          @mousemove=${(e: MouseEvent) => this.tip(e, `${this.labels[i] ?? ''}: ${fmt(v)}${this.unit ? ' ' + this.unit : ''} (${Math.round((v / total) * 100)}%)`)}
+          @mousemove=${(e: MouseEvent) => this.tip(e, `${this.labels[i] ?? ''}: ${fmt(v)}${this.unit ? ' ' + tr(this.unit) : ''} (${Math.round((v / total) * 100)}%)`)}
           @mouseleave=${() => (this._hover = null)}></circle>`;
         acc += len;
         return seg;

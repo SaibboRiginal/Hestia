@@ -259,7 +259,7 @@ export class HxkStat extends LitElement {
   render() {
     const tiles = this.items.map((i, n) => {
       const inner = html`<div class="l">${i.label}</div>
-        <div><span class="v">${i.value}</span>${i.unit ? html`<span class="u">${i.unit}</span>` : nothing}</div>
+        <div><span class="v">${i.value}</span>${i.unit ? html`<span class="u">${tr(i.unit)}</span>` : nothing}</div>
         ${i.delta ? html`<div class="d" style="color:${toneColor(i.tone)[0]}">${i.delta}</div>` : nothing}`;
       return i.list || i.open
         ? html`<button class="tile" title=${i.hint ?? ''} aria-expanded=${i.list ? String(this.opened === n) : nothing}

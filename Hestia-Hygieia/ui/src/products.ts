@@ -89,7 +89,7 @@ export class HygieiaProductForm extends LitElement {
       ${this.more ? html`<div class="form">
         <hxk-field label=${tr("Line")} .value=${v.line || ''} @change=${(e: CustomEvent) => this.set('line', e.detail)}></hxk-field>
         <hxk-field label=${tr("Format")} type="float" .value=${v.size} unit=${v.unit || 'ml'} @change=${(e: CustomEvent) => this.set('size', e.detail)}></hxk-field>
-        <hxk-field label=${tr("Unit")} type="enum" .options=${m?.units || ['ml', 'g']} .value=${v.unit || 'ml'} @change=${(e: CustomEvent) => this.set('unit', e.detail)}></hxk-field>
+        <hxk-field label=${tr("Unit")} type="enum" .options=${(m?.units || ['ml', 'g']).map((u: string) => ({ value: u, label: tr(u) }))} .value=${v.unit || 'ml'} @change=${(e: CustomEvent) => this.set('unit', e.detail)}></hxk-field>
         <hxk-field label=${tr("Price")} type="float" unit=${m?.currency || 'EUR'} .value=${v.price} @change=${(e: CustomEvent) => this.set('price', e.detail)}></hxk-field>
         <hxk-field label=${tr("Shop")} .value=${v.shop || ''} @change=${(e: CustomEvent) => this.set('shop', e.detail)}></hxk-field>
         <hxk-field label=${tr("Link")} .value=${v.url || ''} @change=${(e: CustomEvent) => this.set('url', e.detail)}></hxk-field>

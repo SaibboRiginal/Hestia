@@ -17,6 +17,7 @@ services:
       - STARTUP_WAIT_TIMEOUT_SECONDS=0                       # Seconds to wait for Hub readiness before registration (0 = wait indefinitely)
       - LOG_LEVEL=INFO                                       # Boot log level only; live setting hermes.log.level (Themis)
       # Tunables (retries, dedupe, batching, retract) are Themis settings hermes.* — see hestia-hermes.md
+      - TZ=${TZ:-Europe/Rome}                               # Local time in notices
       - PYTHONUNBUFFERED=1                                   # flush stdout/stderr immediately (required for Docker log streaming)
     networks:
       - hestia_net
