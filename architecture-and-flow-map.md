@@ -505,4 +505,4 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    a change → Hecate `/api/gateway/calendar/events` when the thing lives in Google/Outlook, then the Archive copy at once; a module's
    date gets there with `params.calendar` on its agenda event (Kairos deadlines).
 2. Reminder: site, Telegram or tool `reminder_add` → Chronos `/api/agenda/calendar/reminder` → Archive (`local`) → at its time Chronos → Hermes.
-3. Documents: page → Lethe folders and files → Archive; Wardrobe: page → outfits of a piece → Archive.
+3. Documents: page → Calliope folders and files → Archive; Wardrobe: page → outfits of a piece → Archive.
