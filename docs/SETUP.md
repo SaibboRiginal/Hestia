@@ -112,7 +112,7 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 | Cloud models (Gemini, DeepSeek, Claude API…) | one key per provider in `Hestia-Oracle/app/.env`: `ORACLE_KEY_GEMINI`, `ORACLE_KEY_DEEPSEEK`, `ORACLE_KEY_CLAUDE_API`… | A provider without its key is skipped by every chain; with it, its models can be steps of a chain (e.g. after the local model). |
 | Different models | WebUI → Oracle → Cervello → **Modelli** | Providers (name, standard, address), chains of models (order = fallback, quota skip) and the chain/mode of every use case each module declares. Usage per module and conversation: tab **Uso**. |
 | Claude Code / Codex as Hestia's brain | Modelli → «Brain mode» = Esterna; `CLAUDE_CODE_OAUTH_TOKEN` (Claude) or `ORACLE_INSTALL_CODEX=1` + `codex login` (Codex) | The agent runs the loop with Hestia's tools over MCP; Hestia keeps history and memory. |
-| Google Calendar + Gmail | WebUI → **Connections** → Google → «Link Google» and Google's login (a release brings Hestia's own Google app; a local build asks for your OAuth client there, never in `.env`) | Step by step: [`Hestia-Hecate/hestia-hecate.md`](../Hestia-Hecate/hestia-hecate.md) → *Google setup*. From the phone, ask the bot "collega Google Calendar". |
+| Google Calendar + Gmail | WebUI → **Connections** → Google: type the OAuth client of your own Google app there (never in `.env`), then «Link Google» | Step by step: [`Hestia-Hecate/hestia-hecate.md`](../Hestia-Hecate/hestia-hecate.md) → *Google setup*. From the phone, ask the bot "collega Google Calendar". |
 | Backup on Google Drive | `HESTIA_BACKUP_PASSPHRASE` in the root `.env` (also in a password manager: without it the backups cannot be opened) + *Google Drive API* enabled and scope `drive.file` on the Google OAuth app | Then WebUI → Impostazioni → Sistema → Archivio → Backup → «Link Google Drive». Terminal: `python tools/hestia_backup.py list / restore / undo`. Details: [`Hestia-Archive/hestia-archive.md`](../Hestia-Archive/hestia-archive.md). |
 | Home Assistant («Home») | WebUI → **Connections** → Home Assistant: address + long-lived access token, «Test» | Not linked = the house is simply not connected. [`Hestia-Lares/hestia-lares.md`](../Hestia-Lares/hestia-lares.md). |
 | Images («Images») | WebUI → **Connections** → ComfyUI: its address (+ optional key), «Test» shows video card and models | You upload the flows from the WebUI. [`Hestia-Apollo/hestia-apollo.md`](../Hestia-Apollo/hestia-apollo.md). |
@@ -167,12 +167,12 @@ writes show up silently in Notifiche; revoke or renew a token in one tap.
 consent card ("Collegare Claude?") where you pick read or read-write, the tools and the expiry; *Consenti* sends you
 back to the app. The connection shows up in the same list (badge *OAuth*): revoke it there whenever you want.
 
-**Hestia inside Claude Code (plugin).** The repo is a Claude Code marketplace. In a terminal session of Claude Code:
-`/plugin install hestia --marketplace SaibboRiginal/Hestia` (desktop app: **+** → Plugins → Add marketplace
-`SaibboRiginal/Hestia` → Add plugin). Give it your public address (named tunnel below). A band appears above the
-prompt with *off · strumenti · Hestia*: off by default (nothing reaches Hestia, no context used); *Hestia* makes
-Claude speak as Hestia with your tone, instructions and memory, read live from Hestia; *Ricorda* saves what Claude
-learned into Hestia's memory. The first switch-on asks consent on *Accessi AI*. Details: `claude-plugins/hestia/README.md`.
+**Hestia inside Claude Code (plugin).** The repo is a Claude Code marketplace. In a Claude Code session:
+`/plugin marketplace add SaibboRiginal/Hestia`, then `/plugin install hestia@hestia` (Claude app: Settings → Plugins →
+Add → Add marketplace `SaibboRiginal/Hestia` → install «hestia»). Give it your public address (named tunnel below). A
+band appears above the prompt with *off · tools · Hestia*: off by default (nothing reaches Hestia, no context used);
+*Hestia* makes Claude speak as Hestia with your tone, instructions and memory, read live from Hestia; *Remember* saves
+what Claude learned into Hestia's memory. The band's texts follow your Language setting. The first switch-on asks consent on *Accessi AI*. Details: `claude-plugins/hestia/README.md`.
 Working on Hestia's code with Claude Code? `hestia-dev` from the same marketplace adds the work protocol as skills and
 guards on `.env` and `data/`.
 

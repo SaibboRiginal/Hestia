@@ -245,12 +245,12 @@ port_holder() {   # prints «container:<name>» or «program:<name>» or nothing
 
 ports_check() {
   # Only on a first install: a running Hestia of course holds its own ports.
-  dk ps --format '{{.Names}}' 2>/dev/null | grep -q '^hestia_hub$' && return 0
+  grep -q '^hestia_hub$' < <(dk ps --format '{{.Names}}' 2>/dev/null) && return 0
   local busy="" others="" hestia="" port holder
   local ports="19001 19002 19015 5432"
   [ "$ROLE" = satellite ] && ports="19001 19021 19014"
   for port in $ports; do
-    if { has ss && ss -ltn 2>/dev/null | grep -q "[:.]$port "; } || \
+    if { has ss && grep -q "[:.]$port " < <(ss -ltn 2>/dev/null); } || \
        { has lsof && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; }; then
       busy="$busy $port"
       holder="$(port_holder "$port")"
@@ -351,7 +351,7 @@ ensure_docker() {
     has docker || install_docker_linux
     run $SUDO systemctl enable --now docker || run $SUDO service docker start || true
     wait_docker 120 "$(t "Starting Docker…")" || fail "$(t "Docker is installed but does not start. Try: sudo systemctl start docker")"
-    if [ -n "$SUDO" ] && ! id -nG "$USER" | grep -qw docker; then
+    if [ -n "$SUDO" ] && ! grep -qw docker < <(id -nG "$USER"); then
       run $SUDO usermod -aG docker "$USER" || true
       note "$(t "I added you to the 'docker' group: from your next login docker commands no longer ask for sudo.")"
     fi
@@ -431,7 +431,7 @@ ollama_bind_all() {
     note "$(t "To let the other machines see it, start Ollama with: OLLAMA_HOST=0.0.0.0 ollama serve")"
     return 0
   fi
-  if has ufw && $SUDO ufw status 2>/dev/null | grep -q "Status: active"; then
+  if has ufw && grep -q "Status: active" < <($SUDO ufw status 2>/dev/null); then
     run $SUDO ufw allow from 172.16.0.0/12 to any port 11434 proto tcp || true
     if [ "$ROLE" = satellite ]; then   # the central one reaches this machine's modules and Ollama over the LAN
       local p
@@ -446,7 +446,7 @@ ollama_bind_all() {
 # ── 6. Hestia code ─────────────────────────────────────────────────────────────────────────────────────────────
 ensure_code() {
   if [ -d "$HESTIA_DIR/.git" ]; then
-    git -C "$HESTIA_DIR" remote get-url origin 2>/dev/null | grep -qi 'hestia' \
+    grep -qi 'hestia' < <(git -C "$HESTIA_DIR" remote get-url origin 2>/dev/null) \
       || fail "$(t "{0} exists but is not Hestia. Choose another folder with --dir." "$HESTIA_DIR")"
     retry "$(t "Updating the code")" run git -C "$HESTIA_DIR" fetch --tags --prune origin \
       || note "$(t "I could not download the code changes: I use the version already here.")"

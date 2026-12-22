@@ -5,7 +5,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { HestiaMode, HestiaProfile, HestiaRow, HestiaStatus } from '../types'
+import type { HestiaMode, HestiaPane, HestiaProfile, HestiaRow, HestiaStatus } from '../types'
+import * as it from '../locales/it'
 
 const mode = atom({ plugin: 'hestia', key: 'mode' } as const, null)
 const profile = atom({ plugin: 'hestia', key: 'profile' } as const, null)
@@ -17,9 +18,34 @@ const busy = atom({ plugin: 'hestia', key: 'busy' } as const, '')
 const PANE = 'hestia-pane'
 const MODES: { id: HestiaMode; label: string }[] = [
   { id: 'off', label: 'off' },
-  { id: 'strumenti', label: 'strumenti' },
+  { id: 'tools', label: 'tools' },
   { id: 'hestia', label: 'Hestia' },
 ]
+const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development' }
+const COMMANDS = 'on · tools · off · remember · memory · status · development · import-memory · refresh'
+
+// Texts people read: English here, translated by the owner's language (Hestia's «Language» setting, carried by
+// `assistant_profile`); Italian until Hestia has answered once, like hestia_common.i18n.
+const CATALOGS: Record<string, { messages: Record<string, string>; words: Record<string, string[]> }> = { it }
+const FALLBACK = 'it'
+
+export const tr = (lang: string, text: string, holes: Record<string, string | number> = {}): string => {
+  const out = CATALOGS[lang.slice(0, 2)]?.messages[text] ?? text
+  return out.replace(/\{(\w+)\}/g, (all, k: string) => (k in holes ? String(holes[k]) : all))
+}
+
+// What the owner typed after /hestia, in English or in any language with a catalog.
+export const verbOf = (typed: string): string => {
+  const w = typed.toLowerCase()
+  for (const cat of Object.values(CATALOGS)) {
+    for (const [verb, said] of Object.entries(cat.words)) if (said.includes(w)) return verb
+  }
+  return w
+}
+
+async function langOf($: EngineInterface): Promise<string> {
+  return (await read($, profile))?.language || FALLBACK
+}
 const PROFILE_TTL_MS = 10 * 60 * 1000
 const STATUS_TTL_MS = 60 * 1000
 const ACCENT = '#C07A3A'
@@ -43,29 +69,34 @@ export const parseResult = (result: { content: { type: string; text?: string }[]
   }
 }
 
+
+// Hidden prompts Claude reads: English; Claude answers in the owner's language (the profile's language rule).
 export const IMPORT_PROMPT =
-  "Leggi la tua memoria di Claude su di me (il mio CLAUDE.md personale in ~/.claude e i tuoi file di memoria). " +
-  "Estrai SOLO fatti personali durevoli su di me: preferenze, abitudini, vincoli, persone, piani. " +
-  "Niente lavoro, codice, percorsi, nomi di progetti di clienti, segreti o password. " +
-  "Mostrameli come elenco numerato, frasi brevi in terza persona, e NON salvarli: aspetta il mio ok. " +
-  "Al mio ok chiama lo strumento Hestia memory_note (al massimo 10 fatti per chiamata, uno per riga, topic «memoria di Claude»)."
+  "Read your Claude memory about me (my personal CLAUDE.md in ~/.claude and your memory files). " +
+  "Extract ONLY lasting personal facts about me: preferences, habits, constraints, people, plans. " +
+  "No work, code, paths, client project names, secrets or passwords. " +
+  "Show them as a numbered list, short sentences in the third person, and do NOT save them: wait for my ok. " +
+  "On my ok call the Hestia tool memory_note (at most 10 facts per call, one per line, topic «claude memory»). " +
+  "Talk to me in my language."
 
 export const REMEMBER_PROMPT =
-  "Salva in Hestia (strumento memory_note) i fatti durevoli su di me emersi in questa conversazione: " +
-  "frasi brevi in terza persona, niente lavoro temporaneo, codice o segreti. Se non ce ne sono, dillo in una riga."
+  "Save into Hestia (tool memory_note) the lasting facts about me that came up in this conversation: " +
+  "short sentences in the third person, no temporary work, code or secrets. If there are none, say so in one line, " +
+  "in my language."
 
 type Cfg = { start: HestiaMode; configured: boolean }
 
 async function currentMode($: EngineInterface, cfg: Cfg): Promise<HestiaMode> {
-return (await read($, mode)) ?? cfg.start
+  return (await read($, mode)) ?? cfg.start
 }
 
 async function call($: EngineInterface, tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
+  const lang = await langOf($)
   const server = await $.mcp.connect('hestia')
-  if (!server.isConnected) throw new Error('Hestia non è collegata')
+  if (!server.isConnected) throw new Error(tr(lang, 'Hestia is not connected'))
   const result = await $.mcp.call(server.server, tool, args)
   const value = parseResult(result)
-  if (result.isError) throw new Error(typeof value === 'string' ? value : 'Hestia ha risposto con un errore')
+  if (result.isError) throw new Error(typeof value === 'string' ? value : tr(lang, 'Hestia answered with an error'))
   return value
 }
 
@@ -80,13 +111,14 @@ async function loadProfile($: EngineInterface, force = false): Promise<HestiaPro
       text: String(out.text ?? ''),
       tokens: Number(out.tokens_estimate ?? 0),
       memories: Number(out.memories ?? 0),
+      language: String(out.language ?? '') || FALLBACK,
       at: now,
     }
     if (!fresh.text) return cached
     await update($, profile, () => fresh)
     return fresh
   } catch (err) {
-    $.ui.toast(`Hestia non disponibile: ${(err as Error).message}`)
+    $.ui.toast(tr(await langOf($), 'Unavailable: {error}', { error: (err as Error).message }))
     return cached
   }
 }
@@ -95,41 +127,46 @@ async function loadStatus($: EngineInterface, force = false): Promise<void> {
   const cached = await read($, status)
   const now = await $.clock.now()
   if (!force && cached && now - cached.at < STATUS_TTL_MS) return
+  const lang = await langOf($)
   const next: HestiaStatus = { online: false, services: '', queue: null, at: now }
   try {
     const health = (await call($, 'system_status')) as Record<string, unknown>
     const up = Number(health.healthy_count ?? 0)
     const down = Number(health.unhealthy_count ?? 0)
     next.online = true
-    next.services = down ? `${up}/${up + down} servizi attivi` : 'tutto attivo'
+    next.services = down ? tr(lang, '{up}/{all} services running', { up, all: up + down }) : tr(lang, 'all running')
     const forge = (await call($, 'forge_status')) as Record<string, unknown>
     next.queue = Array.isArray(forge.queue) ? forge.queue.length : null
   } catch {
-    next.online = next.online && true
+    // Offline, or Forge alone not answering: the band says what is known.
   }
   await update($, status, () => next)
 }
 
 async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<string> {
   await update($, mode, () => next)
-  if (next === 'off') return 'Hestia spenta: Claude è di nuovo solo Claude.'
-  if (!cfg.configured) return "Manca l'indirizzo di Hestia: impostalo in /config, sezione hestia."
-  void loadStatus($, true)
-  if (next === 'strumenti') return 'Strumenti di Hestia attivi, voce di Claude.'
+  if (next === 'off') return tr(await langOf($), 'Hestia is off: Claude is just Claude again.')
+  if (!cfg.configured) return tr(await langOf($), "Hestia's address is missing: set it in /config, section hestia.")
+  // The profile is read in both modes: its language drives the band; only «hestia» puts its text in the prompt.
   const got = await loadProfile($, true)
-  return got ? `Sono Hestia. (${got.tokens} token di profilo, ${got.memories} ricordi)` : 'Hestia non risponde: resto Claude finché non torna.'
+  await loadStatus($, true)
+  const lang = await langOf($)
+  if (next === 'tools') return tr(lang, "Hestia's tools are on, Claude's voice.")
+  return got
+    ? tr(lang, "I'm Hestia. ({tokens} profile tokens, {memories} memories)", { tokens: got.tokens, memories: got.memories })
+    : tr(lang, 'Hestia does not answer: I stay Claude until she is back.')
 }
 
-async function openPane($: EngineInterface, kind: 'memoria' | 'stato' | 'sviluppo', query = ''): Promise<void> {
+async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promise<void> {
   await update($, pane, () => ({ kind, rows: [], error: '' }))
-  void $.ui.open({ id: PANE, title: kind === 'memoria' ? 'Hestia · Memoria' : kind === 'stato' ? 'Hestia · Stato' : 'Hestia · Sviluppo' })
+  void $.ui.open({ id: PANE, title: tr(await langOf($), `Hestia · ${PANES[kind]}`) })
   try {
     let rows: HestiaRow[] = []
-    if (kind === 'memoria') {
+    if (kind === 'memory') {
       const out = (await call($, 'memory_recall', { query })) as Record<string, unknown>
       const list = Array.isArray(out.memories) ? out.memories : Array.isArray(out.result) ? out.result : []
       rows = list.map((m: Record<string, unknown>) => ({ title: String(m.fact ?? ''), detail: String(m.since ?? '') }))
-    } else if (kind === 'stato') {
+    } else if (kind === 'status') {
       const out = (await call($, 'system_status')) as Record<string, unknown>
       const services = (out.services ?? {}) as Record<string, Record<string, unknown>>
       rows = Object.entries(services).map(([name, r]) => ({ title: name, detail: String(r.status ?? '') }))
@@ -149,71 +186,78 @@ async function openPane($: EngineInterface, kind: 'memoria' | 'stato' | 'svilupp
 }
 
 async function remember($: EngineInterface, text: string): Promise<string> {
+  const lang = await langOf($)
   const facts = text.trim()
   if (!facts) {
     void $.prompt.submit({ text: REMEMBER_PROMPT })
-    return 'Chiedo a Claude di salvare in Hestia i fatti di questa conversazione.'
+    return tr(lang, 'Asking Claude to save the facts of this conversation into Hestia.')
   }
   try {
-    const out = (await call($, 'memory_note', { facts, topic: 'da Claude' })) as Record<string, unknown>
+    const out = (await call($, 'memory_note', { facts, topic: 'from Claude' })) as Record<string, unknown>
     const saved = Array.isArray(out.saved) ? out.saved.length : 0
     await update($, notes, n => n + saved)
-    return saved ? `Ricordato in Hestia (${saved}).` : 'Hestia lo sapeva già.'
+    return saved ? tr(lang, 'Remembered in Hestia ({n}).', { n: saved }) : tr(lang, 'Hestia already knew it.')
   } catch (err) {
-    return `Non salvato: ${(err as Error).message}`
+    return tr(lang, 'Not saved: {error}', { error: (err as Error).message })
   }
 }
 
 export const register: Register = (on, options) => {
   const cfg: Cfg = {
-    start: (['off', 'strumenti', 'hestia'] as const).find(m => m === options.default_mode) ?? 'off',
+    start: (['off', 'tools', 'hestia'] as const).find(m => m === options.default_mode) ?? 'off',
     configured: typeof options.url === 'string' && options.url.trim() !== '',
   }
 
   on('session.start', async ($, e, next) => {
     await $.command.register({
       name: 'hestia',
-      description: 'Hestia: on · strumenti · off · ricorda [fatto] · memoria [parole] · stato · sviluppo · importa-memoria · aggiorna',
-      argumentHint: '[on|strumenti|off|ricorda|memoria|stato|sviluppo|importa-memoria|aggiorna]',
+      description: `Hestia: ${COMMANDS}`,
+      argumentHint: '[on|tools|off|remember|memory|status|development|import-memory|refresh]',
     })
     // Nothing reaches Hestia while off: no network, no consent prompt in sessions that never use her.
-    if ((await currentMode($, cfg)) === 'hestia' && cfg.configured) void loadProfile($)
+    if ((await currentMode($, cfg)) !== 'off' && cfg.configured) void loadProfile($)
     return next(e)
   })
 
   on('command.run', { command: 'hestia' }, async ($, e) => {
-    const [verb = '', ...rest] = e.args.trim().split(/\s+/)
+    const [typed = '', ...rest] = e.args.trim().split(/\s+/)
     const arg = rest.join(' ')
-    switch (verb.toLowerCase()) {
+    const verb = verbOf(typed)
+    const off = async () => (await currentMode($, cfg)) === 'off'
+    const offText = async () => ({ text: tr(await langOf($), 'Hestia is off: switch her on with /hestia on or /hestia tools.') })
+    switch (verb) {
       case 'on':
       case 'hestia':
         return { text: await setMode($, cfg, 'hestia') }
-      case 'strumenti':
       case 'tools':
-        return { text: await setMode($, cfg, 'strumenti') }
+        return { text: await setMode($, cfg, 'tools') }
       case 'off':
         return { text: await setMode($, cfg, 'off') }
-      case 'ricorda':
-        if ((await currentMode($, cfg)) === 'off') return { text: 'Hestia è spenta: accendila con /hestia on o /hestia strumenti.' }
+      case 'remember':
+        if (await off()) return offText()
         return { text: await remember($, arg) }
-      case 'memoria':
-      case 'stato':
-      case 'sviluppo':
-        if ((await currentMode($, cfg)) === 'off') return { text: 'Hestia è spenta: accendila con /hestia on o /hestia strumenti.' }
-        await openPane($, verb.toLowerCase() as 'memoria' | 'stato' | 'sviluppo', arg)
-        return { text: `Pannello ${verb.toLowerCase()} aperto.` }
-      case 'importa-memoria':
-        if ((await currentMode($, cfg)) === 'off') return { text: 'Hestia è spenta: accendila con /hestia on o /hestia strumenti.' }
+      case 'memory':
+      case 'status':
+      case 'development': {
+        if (await off()) return offText()
+        await openPane($, verb, arg)
+        const lang = await langOf($)
+        return { text: tr(lang, '{pane} pane open.', { pane: tr(lang, PANES[verb]).toLowerCase() }) }
+      }
+      case 'import-memory':
+        if (await off()) return offText()
         void $.prompt.submit({ text: IMPORT_PROMPT })
-        return { text: 'Preparo l’anteprima della memoria di Claude: niente viene salvato senza il tuo ok.' }
-      case 'aggiorna': {
+        return { text: tr(await langOf($), 'Preparing the preview of Claude’s memory: nothing is saved without your ok.') }
+      case 'refresh': {
         const got = await loadProfile($, true)
         await loadStatus($, true)
-        return { text: got ? `Profilo aggiornato (${got.revision}).` : 'Hestia non risponde.' }
+        const lang = await langOf($)
+        return { text: got ? tr(lang, 'Profile refreshed ({revision}).', { revision: got.revision }) : tr(lang, 'Hestia does not answer.') }
       }
       default: {
         const m = await currentMode($, cfg)
-        return { text: `Hestia: ${m}. Comandi: on · strumenti · off · ricorda · memoria · stato · sviluppo · importa-memoria · aggiorna` }
+        const lang = await langOf($)
+        return { text: tr(lang, 'Hestia: {mode}. Commands: {commands}', { mode: tr(lang, m), commands: COMMANDS }) }
       }
     }
   })
@@ -221,7 +265,7 @@ export const register: Register = (on, options) => {
   // Off: Hestia's tools stay behind ToolSearch (the engine's own rule for MCP) and their calls are refused.
   on('tool.check', async ($, e, next) => {
     if (isHestiaTool(e.tool) && (await currentMode($, cfg)) === 'off') {
-      return { decision: 'deny', reason: 'Hestia è spenta in questa sessione: chiedi di accenderla con /hestia on.' }
+      return { decision: 'deny', reason: 'Hestia is off in this session: ask to switch her on with /hestia on.' }
     }
     return next(e)
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'deny' as const }))
@@ -240,8 +284,10 @@ export const register: Register = (on, options) => {
   // A note Claude saved counts on the band; a profile older than its TTL is refreshed between turns.
   on('turn.complete', async ($, e, next) => {
     const m = await currentMode($, cfg)
-    if (m === 'hestia') void loadProfile($)
-    if (m !== 'off') void loadStatus($)
+    if (m !== 'off') {
+      void loadProfile($)
+      void loadStatus($)
+    }
     return next(e)
   })
 
@@ -262,6 +308,7 @@ export const register: Register = (on, options) => {
     const st = await read($, status)
     const count = await read($, notes)
     const wait = await read($, busy)
+    const lang = await langOf($)
     const lit = m !== 'off'
 
     const Svg = 'Svg' in t ? t.Svg : null
@@ -281,29 +328,29 @@ export const register: Register = (on, options) => {
     const line = !lit
       ? ''
       : !cfg.configured
-        ? "Imposta l'indirizzo di Hestia in /config"
-        : wait
-          ? 'Collego Hestia…'
-          : st === null
-            ? 'Collego Hestia…'
-            : !st.online
-              ? 'Non disponibile: Claude continua da solo'
-              : [st.services, st.queue !== null ? `${st.queue} lavori in coda` : '', count ? `${count} ricordi salvati qui` : '']
-                  .filter(Boolean)
-                  .join(' · ')
+        ? tr(lang, "Set Hestia's address in /config")
+        : wait || st === null
+          ? tr(lang, 'Connecting Hestia…')
+          : !st.online
+            ? tr(lang, 'Unavailable: Claude carries on alone')
+            : [st.services, st.queue !== null ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
+                count ? tr(lang, '{n} memories saved here', { n: count }) : '']
+                .filter(Boolean)
+                .join(' · ')
 
     const band = (
       <Box flexDirection="column">
         <Box flexDirection="row" gap={1} alignItems="center" flexWrap="wrap">
           {mark}
           {MODES.map(o => (
-            <Button key={`mode-${o.id}`} label={o.label} variant={m === o.id ? 'primary' : undefined} dimColor={m !== o.id} onPress={pick(o.id)} />
+            <Button key={`mode-${o.id}`} label={o.id === 'hestia' ? o.label : tr(lang, o.label)}
+                    variant={m === o.id ? 'primary' : undefined} dimColor={m !== o.id} onPress={pick(o.id)} />
           ))}
           {lit && <Text dimColor> </Text>}
-          {lit && <Button key="ricorda" label="Ricorda" onPress={async () => $.ui.toast(await remember($, ''))} />}
-          {lit && <Button key="memoria" label="Memoria" onPress={() => openPane($, 'memoria')} />}
-          {lit && <Button key="stato" label="Stato" onPress={() => openPane($, 'stato')} />}
-          {lit && <Button key="sviluppo" label="Sviluppo" onPress={() => openPane($, 'sviluppo')} />}
+          {lit && <Button key="remember" label={tr(lang, 'Remember')} onPress={async () => $.ui.toast(await remember($, ''))} />}
+          {lit && <Button key="memory" label={tr(lang, 'Memory')} onPress={() => openPane($, 'memory')} />}
+          {lit && <Button key="status" label={tr(lang, 'Status')} onPress={() => openPane($, 'status')} />}
+          {lit && <Button key="development" label={tr(lang, 'Development')} onPress={() => openPane($, 'development')} />}
         </Box>
         {line !== '' && <Text dimColor size="footnote">{line}</Text>}
       </Box>
@@ -322,25 +369,26 @@ export const register: Register = (on, options) => {
     const t = $.ui.resolve(e)
     const { Box, Text, Button } = t
     const view = await read($, pane)
-    if (!view) return <Text dimColor>Niente da mostrare.</Text>
+    const lang = await langOf($)
+    if (!view) return <Text dimColor>{tr(lang, 'Nothing to show.')}</Text>
     const room = Math.max(3, (e.viewport?.rows ?? 24) - 6)
     const Input = 'Input' in t ? t.Input : null
     const input =
-      view.kind === 'memoria' && Input ? (
+      view.kind === 'memory' && Input ? (
         <Input
-          key="nota"
-          placeholder="Scrivi un fatto da ricordare e premi Invio"
+          key="note"
+          placeholder={tr(lang, 'Write a fact to remember and press Enter')}
           onSubmit={async (text: string) => {
             $.ui.toast(await remember($, text))
-            await openPane($, 'memoria')
+            await openPane($, 'memory')
           }}
         />
       ) : null
     return (
       <Box flexDirection="column" gap={0}>
         {input}
-        {view.error !== '' && <Text color="red">Non disponibile: {view.error}</Text>}
-        {view.error === '' && view.rows.length === 0 && <Text dimColor>Carico…</Text>}
+        {view.error !== '' && <Text color="red">{tr(lang, 'Unavailable: {error}', { error: view.error })}</Text>}
+        {view.error === '' && view.rows.length === 0 && <Text dimColor>{tr(lang, 'Loading…')}</Text>}
         {view.rows.slice(0, room).map((r, i) => (
           <Box key={`row-${i}`} flexDirection="row" gap={1}>
             <Text>{r.title}</Text>
@@ -348,7 +396,7 @@ export const register: Register = (on, options) => {
           </Box>
         ))}
         <Box flexDirection="row" gap={1}>
-          <Button key="refresh" label="Aggiorna" onPress={() => openPane($, view.kind)} />
+          <Button key="refresh" label={tr(lang, 'Refresh')} onPress={() => openPane($, view.kind)} />
         </Box>
       </Box>
     )

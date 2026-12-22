@@ -59,7 +59,8 @@ the WebUI uses `HubClient.McpListToolsAsync` / `McpCallToolAsync`.
   conversations with an external AI end up in Hestia's memory, page Memoria). Approve, reject, merge and rollback never leave.
 
 **Hestia dentro Claude Code** (2026-10-30, `claude-plugins/hestia`, dossier `docs/work/2026-10-30-hestia-in-claude`):
-the *Accessi AI* page shows a card with the install line (`/plugin install hestia --marketplace SaibboRiginal/Hestia`)
+the *Accessi AI* page shows a card with the two install lines (`/plugin marketplace add SaibboRiginal/Hestia`, then
+`/plugin install hestia@hestia`; Claude app: Settings → Plugins → Add marketplace)
 and the address to give it. The mod connects to this same door with OAuth (no token), so its grant is an `oauth`
 access in the list like claude.ai's.
 

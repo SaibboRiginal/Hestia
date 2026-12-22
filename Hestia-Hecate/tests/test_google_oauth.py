@@ -177,31 +177,22 @@ def test_token_file_counts_as_configured(monkeypatch):
 
 
 @pytest.mark.unit
-def test_provider_falls_back_from_dead_file_token_to_env(monkeypatch):
-    """A revoked token in the file must not hide a valid env refresh token."""
+def test_dead_file_token_is_dropped(monkeypatch):
+    """A revoked token in the file is deleted, so the next Google sign-in starts clean (no .env fallback)."""
     from providers import google as gp
 
     with open(os.environ["GOOGLE_TOKEN_FILE"], "w") as fh:
         json.dump({"refresh_token": "dead"}, fh)
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "alive")
-
-    tried = []
 
     def fake_refresh(self, request):
-        tried.append(self.refresh_token)
-        if self.refresh_token == "dead":
-            raise Exception("invalid_grant: Token has been expired or revoked.")
-        self.token = "ya29.new"
+        raise Exception("invalid_grant: Token has been expired or revoked.")
 
     monkeypatch.setattr(gp.Credentials, "refresh", fake_refresh)
-    monkeypatch.setattr(gp, "build", lambda *a, **k: object())
     provider = gp.GoogleCalendarProvider()
-    assert provider.is_available()
-    assert tried == ["dead", "alive"]
-    stored = json.loads(open(os.environ["GOOGLE_TOKEN_FILE"]).read())
-    assert stored["refresh_token"] == "alive"
+    assert not provider.is_available()
+    assert not os.path.exists(os.environ["GOOGLE_TOKEN_FILE"])
 
 
 @pytest.mark.unit
@@ -210,7 +201,8 @@ def test_provider_error_explains_testing_mode(monkeypatch):
 
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "dead")
+    with open(os.environ["GOOGLE_TOKEN_FILE"], "w") as fh:
+        json.dump({"refresh_token": "dead"}, fh)
 
     def fake_refresh(self, request):
         raise Exception("invalid_grant")
@@ -247,23 +239,3 @@ def test_client_typed_in_webui_is_kept_and_used(client, monkeypatch, tmp_path):
     state = client.get("/api/gateway/auth/google").json()
     assert state["client_set"] is True and "GOCSPX" not in json.dumps(state)
 
-
-def test_builtin_client_one_login_own_client_wins(tmp_path, monkeypatch):
-    """Marko 2026-11-27 (one button, then the login): the release image brings a desktop client; the owner's own
-    client typed in the card wins; with the built-in one the redirect is the loopback (desktop clients accept no other)."""
-    builtin = tmp_path / "google_client.json"
-    monkeypatch.setenv("HECATE_GOOGLE_BUILTIN_FILE", str(builtin))
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "")
-    monkeypatch.setenv("GOOGLE_OAUTH_REDIRECT_URI", "https://tunnel.example.org/api/gateway/auth/callback/google")
-    assert google_oauth.client_credentials() == ("", "") and not google_oauth.builtin_in_use()
-    builtin.write_text(json.dumps({"client_id": "hestia.apps.googleusercontent.com", "client_secret": "s3cret"}))
-    assert google_oauth.client_credentials() == ("hestia.apps.googleusercontent.com", "s3cret")
-    assert google_oauth.builtin_in_use() and google_oauth.redirect_uri() == google_oauth.DEFAULT_REDIRECT_URI
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "mine.apps.googleusercontent.com")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "minesecret")
-    assert google_oauth.client_credentials() == ("mine.apps.googleusercontent.com", "minesecret")
-    assert not google_oauth.builtin_in_use() and urlparse(google_oauth.redirect_uri()).hostname == "tunnel.example.org"
-    builtin.write_text("not json")
-    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "")
-    assert google_oauth.client_credentials() == ("", "")

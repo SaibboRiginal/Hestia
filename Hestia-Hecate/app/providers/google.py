@@ -47,6 +47,61 @@ _TOKEN_FILE = Path(os.getenv("GOOGLE_TOKEN_FILE", "/code/data/google_token.json"
 _TOKEN_FILE_LOCK = threading.Lock()
 
 
+# Old lines written by hand in .env before the Google card (docs/work/2026-12-22-google-env-leftovers): a refresh
+# token moves into the token file at import, a service account JSON into HECATE_KEY_GOOGLE_SERVICE_ACCOUNT; then
+# main empties the old lines through Hephaestus. Nothing is read from them after that.
+LEGACY_TOKEN_ENVS = ("GOOGLE_REFRESH_TOKEN", "GOOGLE_TOKEN_JSON")
+LEGACY_ACCOUNT_ENVS = ("GOOGLE_CREDENTIALS_JSON", "GOOGLE_SERVICE_ACCOUNT_JSON")
+SERVICE_ACCOUNT_KEY = "HECATE_KEY_GOOGLE_SERVICE_ACCOUNT"     # base64 of the service account JSON
+
+
+def adopt_env_token() -> bool:
+    """An old refresh token in .env becomes the token file when there is none yet → True if one was moved."""
+    rt = os.getenv("GOOGLE_REFRESH_TOKEN", "").strip()
+    data: dict = {}
+    raw = os.getenv("GOOGLE_TOKEN_JSON", "").strip()
+    if raw:
+        try:
+            parsed = json.loads(raw)
+            data = parsed if isinstance(parsed, dict) else {}
+        except ValueError:
+            logger.warning("[🔄] event=google_token_json_parse_failed — ignored")
+    if rt and not data.get("refresh_token"):
+        data = {"refresh_token": rt}
+    for env in LEGACY_TOKEN_ENVS:
+        os.environ.pop(env, None)
+    if not data.get("refresh_token") or has_stored_token():
+        return False
+    data.setdefault("token_uri", "https://oauth2.googleapis.com/token")
+    GoogleCalendarProvider.persist_token(data)
+    logger.info("[🔄] event=google_token_adopted_from_env")
+    return True
+
+
+def legacy_service_account() -> str:
+    """The service account JSON still written by hand in .env (moved into the key by main), or ''."""
+    return (os.getenv("GOOGLE_CREDENTIALS_JSON", "").strip() or os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip())
+
+
+def service_account_info() -> dict | None:
+    import base64
+    raw = os.getenv(SERVICE_ACCOUNT_KEY, "").strip()
+    text = ""
+    if raw:
+        try:
+            text = base64.b64decode(raw).decode()
+        except Exception:  # noqa: BLE001
+            logger.warning("event=google_service_account_key_unreadable")
+    text = text or legacy_service_account()
+    if not text:
+        return None
+    try:
+        info = json.loads(text)
+    except ValueError:
+        return {}
+    return info if isinstance(info, dict) else {}
+
+
 def has_stored_token() -> bool:
     """True when the persistent token file holds a refresh token."""
     try:
@@ -178,11 +233,7 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
 
     @staticmethod
     def persist_token(token_data: dict) -> None:
-        """Write *token_data* to the persistent file and update env vars.
-
-        Updates both ``GOOGLE_TOKEN_JSON`` (process lifetime) and
-        ``GOOGLE_REFRESH_TOKEN`` (so the individual env var stays in sync
-        with any rotated refresh token).
+        """Write *token_data* to the persistent file (``data/google_token.json``).
 
         Thread-safe — uses a module-level lock so concurrent calendar
         operations don't interleave writes.
@@ -198,9 +249,6 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
                 logger.warning(
                     "event=google_token_persist_failed path=%s error=%s",
                     _TOKEN_FILE, exc)
-        os.environ["GOOGLE_TOKEN_JSON"] = json.dumps(token_data)
-        if token_data.get("refresh_token"):
-            os.environ["GOOGLE_REFRESH_TOKEN"] = token_data["refresh_token"]
 
     # ------------------------------------------------------------------
     # Internal credential loading
@@ -222,16 +270,9 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
 
     @staticmethod
     def _candidate_tokens() -> list[tuple[str, dict]]:
-        """Authorized-user token candidates, most trusted first.
-
-        1. Persistent file (written by OAuth complete, host helper, or a
-           previous refresh) — always the most recent.
-        2. ``GOOGLE_REFRESH_TOKEN`` env var.
-        3. ``GOOGLE_TOKEN_JSON`` env var (bundled JSON).
-
-        Duplicates (same refresh token) are dropped.  Missing client id/secret
-        are filled from the canonical env vars.
-        """
+        """The authorized-user token: the persistent file (written by the Google card, the host helper or a previous
+        refresh; an old refresh token from .env is moved there by ``adopt_env_token``). Client id/secret come from
+        the card's keys."""
         from core import google_oauth   # own client typed in the card, else the one that comes with Hestia
         env_id, env_secret = google_oauth.client_credentials()
         raw: list[tuple[str, dict]] = []
@@ -239,17 +280,6 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
         file_data = GoogleCalendarProvider._read_token_file()
         if file_data:
             raw.append(("file", file_data))
-        env_rt = os.getenv("GOOGLE_REFRESH_TOKEN", "").strip()
-        if env_rt:
-            raw.append(("env_refresh_token", {"refresh_token": env_rt}))
-        token_json = os.getenv("GOOGLE_TOKEN_JSON", "").strip()
-        if token_json:
-            try:
-                bundled = json.loads(token_json)
-                if isinstance(bundled, dict):
-                    raw.append(("env_token_json", bundled))
-            except Exception as exc:
-                logger.warning("event=google_token_json_parse_failed error=%s", exc)
 
         seen: set[str] = set()
         out: list[tuple[str, dict]] = []
@@ -275,7 +305,7 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
 def load_google_credentials():
     """Return ``(credentials, error)``. Shared by Calendar and Gmail.
 
-    Order: service account → authorized-user token candidates (file, env).
+    Order: service account (``HECATE_KEY_GOOGLE_SERVICE_ACCOUNT``) → the authorized-user token file.
     The token's own scopes are used (requesting scopes it was never granted
     makes Google answer ``invalid_scope``).  A refresh token Google rejects
     with ``invalid_grant`` is dropped from the token file, so the next OAuth
@@ -283,11 +313,11 @@ def load_google_credentials():
     """
     if not _GOOGLE_LIBS_AVAILABLE:
         return None, "google-api-python-client not installed"
-    sa_json = os.getenv("GOOGLE_CREDENTIALS_JSON", "").strip(
-    ) or os.getenv("GOOGLE_SERVICE_ACCOUNT_JSON", "").strip()
-    if sa_json:
+    info = service_account_info()
+    if info is not None:
         try:
-            info = json.loads(sa_json)
+            if not info:
+                raise ValueError("not a JSON object")
             logger.info("event=google_auth_mode mode=service_account")
             return service_account.Credentials.from_service_account_info(info, scopes=_SCOPES), None
         except Exception as exc:
@@ -327,11 +357,7 @@ def load_google_credentials():
                 msg += (" — refresh token revoked or expired. If the OAuth consent screen is in "
                         "'Testing' mode Google expires tokens after 7 days: set it to "
                         "'In production', then re-run the OAuth flow.")
-                if source == "file":
-                    _drop_token_file("invalid_grant")
-                else:
-                    os.environ.pop("GOOGLE_TOKEN_JSON" if source == "env_token_json"
-                                   else "GOOGLE_REFRESH_TOKEN", None)
+                _drop_token_file("invalid_grant")
             elif "invalid_scope" in msg:
                 msg += " — token lacks the requested scopes: re-run the OAuth flow."
             errors.append(f"{source}: {msg}")

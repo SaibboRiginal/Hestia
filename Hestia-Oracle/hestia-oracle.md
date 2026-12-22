@@ -379,7 +379,8 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   `claude-plugins/hestia`). Same pieces Oracle uses itself: persona (`analyst_persona_default`), style contract and language rule, the user's tone and instructions (`oracle.chat.*`), the client contract
   `client_contract_claude` (prompt key), and a memory digest (`memory_recall("")`) in what is left of the cap
   `oracle.chat.profile_max_tokens` (Contesto, default 5000 since the full system prompt; persona and contract never cut). Returns
-  `{client, revision, text, tokens_estimate, memories, max_tokens}`; `revision` = hash of the text. No LLM call.
+  `{client, revision, text, tokens_estimate, memories, max_tokens, language}`; `revision` = hash of the text; `language` =
+  the owner's language code (the mod's band texts follow it, 2026-12-22). No LLM call.
 - `chat_tag` / `chat_list` (2026-10-29, Cindy 26, `core/services/chat_sessions.py`): coloured tags, title and pin on
   a conversation (no `session_id` = the one written last, i.e. the one the turn runs in; result carries `undo` back
   to the previous tags) and the conversations newest first filtered by tag/words (display card for Telegram). Also
@@ -451,7 +452,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `DELETE` | `/api/ui/memory/{id}` | Forget a memory (Archive `is_active=false`); 502 Archive refused |
 | `POST` | `/api/memory/note` | `memory_note` `{facts, topic?}` (+ `X-Hestia-Access`) → `{status, saved[], skipped[]}`; 422 empty/too many/too long, 502 Archive |
 | `GET` | `/api/memory/recall?query=` | `memory_recall` → `{count, memories: [{fact, domains, since}]}` |
-| `GET` | `/api/assistant/profile?client=claude` | `assistant_profile` → `{client, revision, text, tokens_estimate, memories, max_tokens}` |
+| `GET` | `/api/assistant/profile?client=claude` | `assistant_profile` → `{client, revision, text, tokens_estimate, memories, max_tokens, language}` |
 | `GET` | `/health` | Service health; `models` = `ok` · `limited` (only fallback models answer) · `none` (Argus: «Limited» / «Unavailable») |
 
 ### Module tools (agent loop)
