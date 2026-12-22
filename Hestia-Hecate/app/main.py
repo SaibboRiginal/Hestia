@@ -1902,6 +1902,7 @@ def _poll_microsoft_oauth() -> dict:
             return {"status": "pending", "provider": "microsoft", "error": error}
         # Token declined, expired, or other terminal error
         _pending_auth.pop("microsoft", None)
+        logger.warning("event=microsoft_oauth_not_completed code=%s", error)     # e.g. expired_token, access_denied
         return {"status": "error", "provider": "microsoft", "error": result.get("error_description", error)}
     except Exception as exc:
         logger.error("event=microsoft_oauth_poll_error error=%s", exc)

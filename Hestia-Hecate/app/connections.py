@@ -283,7 +283,6 @@ class OutlookConnector(Connector):
                                  "fields": [], "submit": ""}}
             self.flow = {}
             if out.get("error"):
-                logger.warning("event=outlook_sign_in_failed error=%s", str(out["error"])[:200])
                 return {"state": "not_connected", "detail": "", "actions": self._actions(),
                         "step": {"kind": "form", "text": tr("Microsoft's sign-in did not end: try again."), "fields": [],
                                  "submit": tr("Link Outlook")}}
