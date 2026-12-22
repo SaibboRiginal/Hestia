@@ -20,7 +20,7 @@ def world(monkeypatch):
     def route(service, path, method="GET", **kw):
         asked.append((service, path, kw.get("query")))
         if path.endswith("/now"):
-            return True, {"assistant": None, "pet": {"id": "builtin:cat_tabby"}}
+            return True, {"assistant": None, "pet": {"id": "builtin:moss"}}
         return True, {"mime": "image/webp", "data_b64": base64.b64encode(b"RIFFwebp").decode()}
     monkeypatch.setattr(core_module, "bot", MagicMock())
     monkeypatch.setattr(catalog, "route", route)

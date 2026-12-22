@@ -74,14 +74,14 @@ def test_two_characters_by_default_each_can_be_nobody(ap):
     """The assistant's figure and a pet, together (dossier 2026-12-22-mascot-game)."""
     look, _ = ap
     n = look.now()
-    assert n["assistant"]["id"] == "builtin:spirit_she" and n["pet"]["id"] == "builtin:cat_tabby"
-    assert "idle" in n["pet"]["animations"] and n["pet"]["frame"] == {"w": 42, "h": 34}
+    assert n["assistant"]["id"] == "builtin:woman" and n["pet"]["id"] == "builtin:moss"
+    assert "idle" in n["pet"]["animations"] and n["pet"]["scale"] < 1
     look.set_choice("webui", pet="none")
     assert look.now()["pet"] is None and look.now()["assistant"]
     with pytest.raises(NotFound):
-        look.set_choice("webui", assistant="builtin:cat_grey")            # a pet is not the assistant
-    look.set_choice("webui", pet="Grey cat")
-    assert look.now()["pet"]["id"] == "builtin:cat_grey"
+        look.set_choice("webui", assistant="builtin:mochi")            # a pet is not the assistant
+    look.set_choice("webui", pet="Mochi")
+    assert look.now()["pet"]["id"] == "builtin:mochi"
 
 
 def test_assistant_figure_follows_the_chosen_gender(ap, monkeypatch):
@@ -101,20 +101,20 @@ def test_own_character_checked_and_deleted_brings_the_ready_one_back(ap):
     look.set_choice("webui", pet=c["id"])
     assert look.now()["pet"]["name"] == "Miele"
     look.characters.delete(c["id"])
-    assert look.now()["pet"]["id"] == "builtin:cat_tabby"
-    for act in (lambda: look.characters.delete("builtin:cat_tabby"), lambda: look.characters.save({"name": "x"}, "builtin:cat_tabby")):
+    assert look.now()["pet"]["id"] == "builtin:moss"
+    for act in (lambda: look.characters.delete("builtin:moss"), lambda: look.characters.save({"name": "x"}, "builtin:moss")):
         with pytest.raises(Invalid):
             act()
 
 
 def test_ready_made_sheets_match_their_description(ap):
-    """The PNG in the repo is as large as characters.json says (rebuild with tools/mascot_art/build.py)."""
+    """The picture in the repo is as large as characters.json says (rebuild with tools/mascot_art/build.py)."""
     import base64
-    import struct
+    import io
+    from PIL import Image
     from app.core.characters import builtin, builtin_sheet
     for c in builtin():
-        raw = base64.b64decode(builtin_sheet(c["id"])["data_b64"])
-        w, h = struct.unpack(">II", raw[16:24])
+        w, h = Image.open(io.BytesIO(base64.b64decode(builtin_sheet(c["id"])["data_b64"]))).size
         assert w == c["frame"]["w"] * max(a["frames"] for a in c["animations"].values())
         assert h == c["frame"]["h"] * len(c["animations"])
         assert set(c["animations"]) == set(ANIMATIONS[c["role"]])
@@ -130,8 +130,8 @@ def test_endpoints_and_tools(monkeypatch):
     assert c.get("/api/appearance/now").json()["profile"]["key"]
     assert c.post("/api/appearance/tools/choice", json={"auto": "false"}).json()["auto"] is False
     assert c.get("/api/appearance/now?client=webui").json()["profile"]["key"] == "standard"
-    assert len(c.get("/api/appearance/characters?role=pet").json()["items"]) == 4
-    assert c.get("/api/appearance/image/builtin:cat_tabby").json()["mime"] == "image/png"
+    assert len(c.get("/api/appearance/characters?role=pet").json()["items"]) == 8
+    assert c.get("/api/appearance/image/builtin:moss").json()["mime"] == "image/webp"
     monkeypatch.setattr(main.kit, "hub", hub)
     own = c.post("/api/appearance/characters", json={"name": "Pip", "role": "pet", "sheet_b64": "iVBORw0KGgo=", "frame": {"w": 16, "h": 16},
                                                      "animations": {"idle": {"row": 0, "frames": 1}}}).json()

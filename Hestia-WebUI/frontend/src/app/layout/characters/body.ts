@@ -56,8 +56,20 @@ export class Body {
       if (!hit || p.y < hit.y) hit = p;
     }
     if (hit) { this.land(hit, hit.y); return true; }
-    if (this.y >= bounds.floor + 400) this.place(Math.min(bounds.x2, Math.max(bounds.x1, this.x)), -20);   // no floor at all (it is cut by the message box): in again from the top
+    if (this.y > bounds.floor + 30) this.comeBack(platforms, bounds);
     return false;
+  }
+
+  /** Below the ground (it is cut by the message box, or the window got lower): back at once on the closest block, never out of sight. */
+  private comeBack(platforms: Platform[], bounds: { x1: number; x2: number; floor: number }): void {
+    let best: Platform | null = null, x = this.x, far = Infinity;
+    for (const p of platforms) {
+      if (p.y < 0 || p.y > bounds.floor + 1) continue;
+      const [a, b] = inner(p), at = Math.max(a, Math.min(b, this.x)), d = Math.abs(at - this.x) + (bounds.floor - p.y) * .5;
+      if (d < far) { best = p; x = at; far = d; }
+    }
+    this.vx = this.vy = 0;
+    if (best) { this.x = x; this.top = best.y; this.land(best, best.y); } else this.y = bounds.floor;
   }
 
   private land(p: Platform, y: number): void {

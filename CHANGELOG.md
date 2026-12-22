@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- New ready-made characters: the assistant is a grown woman with white hair and a black suit who breathes, talks and changes expression, and there are eight invented creatures to choose from as pet; the pet no longer disappears when the window is resized → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Hestia's band in Claude redrawn with the desktop app's own buttons: one word per choice (Off, Claude, your assistant), no explaining sentences, a two-word confirmation, the state pressed for its details → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude: the three choices say who answers (Claude only, Claude uses Hestia, your assistant by the name you gave it), every button asks before acting, the state is one sentence with only what is wrong, and «Fix» or «Start» lets Claude repair or start Hestia on your computer → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - The other seasonal effects are drawn properly too: birch, oak and maple leaves, cherry petals and blossoms, carved pumpkins, confetti with streamers, hearts and stars, each with its own colours and its own way of falling → `docs/work/2026-12-22-real-snowflakes/` [ai]

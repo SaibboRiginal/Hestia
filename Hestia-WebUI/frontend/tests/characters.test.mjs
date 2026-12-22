@@ -30,6 +30,16 @@ const walk = (b, platforms, secs) => { for (let t = 0; t < secs && (b.goal || !b
 const senses = (over = {}) => ({ now: 0, platforms: page, cursor: null, assistant: { x: 1100, y: 700 }, calm: false, night: false, ...over });
 const live = (brain, s, secs, each) => { const end = s.now + secs; while (s.now < end) { s.now += 1 / 90; each?.(s); brain.tick(1 / 90, s); } };
 
+test('the window gets lower, or the ground is cut by the message box: never out of sight', () => {
+  const low = [P(1, 0, 300, 480), P(10, 700, 900, 400)], small = { x1: 20, x2: 880, floor: 480 };
+  const b = new Body(); b.place(500, 790); b.vy = 10;                     // it stood on a ground that is now higher
+  b.tick(1 / 90, low, small);
+  assert.ok(b.on && b.y <= 480 && b.x <= 300, 'on the closest block at once');
+  const hole = new Body(); hole.place(500, 300);
+  for (let t = 0; t < 3; t += 1 / 90) { hole.tick(1 / 90, low, small); assert.ok(hole.y <= 480 + 60); }
+  assert.ok(hole.on);
+});
+
 test('it reaches every block of the page, jumping from one to the next', () => {
   for (const goal of page) {
     const b = standing(page, 1, 900);

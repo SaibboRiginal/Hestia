@@ -182,7 +182,9 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   sprite sheets from `GET /api/appearance/now`. A small game engine moves them, no model; it only reads the page.
   - `world.ts`: the visible top edges of the blocks (buttons, links, titles, pictures, boxes with a border, a colour or a
     shadow; plugin pages too, through their shadow roots) are one-way platforms, plus the floor (on the phone the bottom
-    bar). Read again after a DOM change, a resize or a page change (at most twice a second) and followed while scrolling.
+    bar). Read again after a DOM change or a page change (at most twice a second, 3 ms a frame) and followed while scrolling.
+    While the window is resized ground and blocks are updated at every step (`resize`), the full reading comes when it stops.
+    Whoever ends up below the ground is put back at once on the closest block (`Body`): never out of sight.
     The message box and the field in use are never walked on. `data-perch="off"` on an element excludes it and what is in it.
   - `path.ts`: A* on walks, jumps and drops, only the first step is used. `body.ts`: gravity, jumps, being carried and
     thrown. The feet need the whole body on the block, so it never hangs over an edge. `pet-brain.ts`: energy, boredom,
