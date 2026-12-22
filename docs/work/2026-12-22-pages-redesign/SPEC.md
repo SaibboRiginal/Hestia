@@ -64,6 +64,15 @@ the home display.
 - A reminder is told once, at its time; without a time, at nine in the morning. Telegram's «New reminder» writes the same thing.
 - Floating panels (dialogs, menus) are never see-through: new token `--surface-float`.
 
+### 3.4 Assistant
+- Three pages: Diary, What I know about you, What I noticed. Under them, reached from there: Recap, What I learned. «Thoughts» and
+  «Signals» are for who wants to look inside: they move to Settings → System. Shared files stays.
+- Diary: on the left she (bigger, `data-zoom` on her seat), how she is, three numbers; on the right the day on one line of time. Her
+  questions are on top with their buttons; each thing says «Why?» when the reason is known. Nothing new is stored: it is read from
+  notices, recap pieces (`handled` with `at`, `why`, `page`), learning log, observations and first messages.
+- What I know about you: by area, correct and forget in place; she asks to confirm what she learned in the last two weeks, one at a time.
+- «How much I do by myself» is not here: it changes a rule and waits for the owner.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.

@@ -154,8 +154,9 @@ class TestAthenaUiApi:
         assert m["module"] == "athena" and m["kind"] == "core"
         web = m["clients"]["webui"]
         assert web["api_prefix"] == "/api/athena/" and web["entry"] == "/ui/webui/athena.js"
-        page = web["page"][0]
-        assert (page["id"], page["element"], page["order"]) == ("thoughts", "athena-thoughts", 130)
+        pages = {p["id"]: p for p in web["page"]}
+        assert [p["id"] for p in web["page"] if p["place"] == "assistant"] == ["diary", "known", "noticed"]
+        assert (pages["recap"]["parent"], pages["learned"]["parent"], pages["thoughts"]["place"]) == ("diary", "known", "system")
         w = web["widget"][0]
         assert w["element"] == "athena-last-widget" and w["auto"] is True and w["open_page"] == "thoughts"
         qa = web["quick_action"][0]

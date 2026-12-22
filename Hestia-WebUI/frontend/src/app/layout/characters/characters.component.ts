@@ -330,10 +330,13 @@ export class CharactersComponent {
     const own = this.mascot.seat();
     const el = document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
     if (!el) { this.leftSeat = false; return null; }
+    this.seatZoom = Number((el as HTMLElement).dataset['zoom']) || 1;
     const r = el.getBoundingClientRect();
     return this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
   private leftSeat = false;
+  /** On the page about herself she is bigger (`data-zoom` on the seat). */
+  private seatZoom = 1;
 
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
@@ -404,7 +407,7 @@ export class CharactersComponent {
 
   private scale(who: 'assistant' | 'pet'): number {
     const c = (who === 'pet' ? this.petSprite : this.herSprite).char;
-    return (c?.scale ?? 2) * this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1);
+    return (c?.scale ?? 2) * this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1) * (who === 'assistant' && this.her.aside && this.mascot.seat() ? this.seatZoom : 1);
   }
 
   // ── the assistant's place ─────────────────────────────────────────────────

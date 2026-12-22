@@ -170,14 +170,20 @@ ui = plugin_client("athena", title="Thoughts", icon="zap", color="amber", kind="
                    version=SERVICE_VERSION)
 ui.webui(
     entry="athena.js", api_prefix=f"{API}/",
-    pages=[plugin_page("thoughts", "Thoughts", element="athena-thoughts", icon="zap", order=130, place="assistant",
+    pages=[plugin_page("diary", "Diary", element="athena-diary", icon="note", order=100, place="assistant",
+                       help="What the assistant did, told you, learned and noticed, day by day, with the reason. Her questions wait on top: you answer there."),
+           plugin_page("known", "What I know about you", element="athena-known", icon="bookmark", order=101, place="assistant",
+                       help="Everything the assistant remembers about you, by area: correct it, remove it, add something. On top what she is not sure of."),
+           plugin_page("noticed", "What I noticed", element="athena-noticed", icon="eye", order=102, place="assistant",
+                       help="What the assistant noticed in your weeks: habits, things that move together, what is worth a look."),
+           plugin_page("recap", "Recap", element="athena-recaps", icon="note", order=132, parent="diary",
+                       help="Daily recaps: the text you received and, below, the facts of each area it was written from. The time moves in the calendar."),
+           plugin_page("learned", "What I learned", element="athena-learning", icon="memory", order=133, parent="known",
+                       help="Everything the assistant learned, changed or let go about your memory, with your own sentence it comes from. «Undo» removes it; «Review what you know about me» proposes to fix duplicates and contradictions."),
+           plugin_page("thoughts", "Thoughts", element="athena-thoughts", icon="zap", order=130, place="system",
                        help="Every Athena cycle, in two tracks: Life (signals of the areas, links across weeks, observations for the recap) and System ({assistant}'s health). What it observed, the score (5 factors) and what it did or discarded, with the reason. «Think now» for a cycle right away. In System also the evidence it is collecting before proposing; in «Writes to you» when and why she writes to you first."),
            plugin_page("signals", "Signals", element="athena-signals", icon="pulse", order=131, parent="thoughts",
-                       help="The short signals each area publishes about its data and the weekly numbers the reflection compares. The observations they produce arrive in the evening recap."),
-           plugin_page("recap", "Recap", element="athena-recaps", icon="note", order=132, place="assistant",
-                       help="Daily recaps: the text you received and, below, the facts of each area it was written from. The time moves in the calendar."),
-           plugin_page("learned", "What I learned", element="athena-learning", icon="memory", order=133, place="assistant",
-                       help="Everything the assistant learned, changed or let go about your memory, with your own sentence it comes from. «Undo» removes it; «Review what you know about me» proposes to fix duplicates and contradictions.")],
+                       help="The short signals each area publishes about its data and the weekly numbers the reflection compares. The observations they produce arrive in the evening recap.")],
     widgets=[plugin_widget("latest", "Latest thought", element="athena-last-widget", sizes=["m", "l"], auto=True,
                            open_page="thoughts", icon="zap", help="Athena's latest cycle and what came out of it.")],
     quick_actions=[plugin_quick_action("pensa", "Think now", "POST", f"{API}/think", icon="zap",
@@ -189,6 +195,9 @@ ui.webui(
 app = FastAPI(title="Hestia Athena", version=SERVICE_VERSION)
 from .core import memory_api  # noqa: E402 — learning log, memory review, docs check (Cindy 8, 18, 29)
 app.include_router(memory_api.router)
+from .core.diary import Diary, build_router as diary_router, telegram_card as diary_card  # noqa: E402
+diary = Diary(runtime, memory_api.learning)
+app.include_router(diary_router(diary))
 app.include_router(ui.router())
 
 
@@ -475,6 +484,16 @@ def _day_view_handler(**_kw) -> dict:
     return {**view, "waiting": waiting, "display": telegram_card(view, waiting)}
 
 
+def _diary_handler(day: str = "", **_kw) -> dict:
+    """«What did you do today» in chat and on Telegram."""
+    from datetime import date as _date
+    try:
+        out = diary.day(_date.fromisoformat(day) if day else None)
+    except ValueError:
+        return {"status": "error", "detail": "day must be YYYY-MM-DD"}
+    return {**out, "display": diary_card(out)}
+
+
 def _recap_today_handler(moment: str = "", **_kw) -> dict:
     """Chat «give me the recap»: before 14:00 the morning view (yesterday + today), then the evening one."""
     from datetime import datetime as _dt
@@ -522,6 +541,21 @@ try:
             telegram_visible=True,
             telegram_group="day",
             telegram={"section": "Recap", "primary": 1, "label": "Your day"}),
+        MCPTool(
+            name="athena_diary",
+            description=("The assistant's own diary of a day: what it did by itself and why, what it told the owner, learned "
+                         "and noticed, the questions still waiting. For «what did you do today», «why did you do that»."),
+            parameters={"type": "object", "properties": {"day": {"type": "string", "description": "YYYY-MM-DD (empty = today)"}}},
+            handler=_diary_handler,
+            title="Your diary",
+            method="POST",
+            path="/api/athena/diary/card",
+            clients=["telegram", "ui", "external"],
+            response_mode="oracle_natural",
+            response_prompt="In first person: what waits for an answer first, then what was done and why. Short.",
+            telegram_visible=True,
+            telegram_group="day",
+            telegram={"section": "Recap", "primary": 2, "label": "What you did"}),
         MCPTool(
             name="recap_today",
             description=(("Recap of the day: how it went (training, routines, expenses, agenda, open notifications…) and "

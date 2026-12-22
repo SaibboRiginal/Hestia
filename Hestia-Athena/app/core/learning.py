@@ -116,6 +116,15 @@ class Learning:
         logger.info("event=athena_learning_undone entry=%s action=%s by=%s", entry_id, entry["action"], by)
         return 200, {"status": "ok", "entry": entry, "message": tr("Cancelled")}
 
+    def confirm(self, entry_id: str) -> tuple[int, dict]:
+        """The owner says a learned fact is right: it is not asked again."""
+        entry = next((e for e in self.log(500) if e.get("id") == entry_id), None)
+        if not entry:
+            return 404, {"status": "not_found"}
+        entry["confirmed"] = _now()
+        self._put("learning", entry_id, entry, ref_id=str(entry["memory_id"]))
+        return 200, {"status": "ok"}
+
     # ── memory review (proposals only) ──────────────────────────────────────
     def _active(self) -> list[dict]:
         status, payload = self._route("archive", "GET", "api/memory/active")

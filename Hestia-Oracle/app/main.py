@@ -238,9 +238,7 @@ ui.webui(entry="oracle.js", api_prefix="/api/ui/",
          pages=[page("brain", "Requests and models", element="oracle-brain", icon="brain", order=120,
                      help="What Oracle does: latest requests (domain, tools, model, times), Claude Code status; Usage tab (calls, tokens, cache and costs per module and conversation) and Models tab (providers, model chains, use chosen by each module)."),
                 page("documents", "Shared files", element="oracle-documents", icon="file", order=121, place="assistant",
-                     help="The files you shared with {assistant} (in chat or from here): search them like the chat does, add new ones, keep them forever or delete them."),
-                page("memory", "Memory", element="oracle-memory", icon="bookmark", order=122, place="assistant",
-                     help="What {assistant} remembers about you: learned in chat or noted by an external AI (Claude, ChatGPT) linked to {assistant}. Search, filter by origin, forget.")],
+                     help="The files you shared with {assistant} (in chat or from here): search them like the chat does, add new ones, keep them forever or delete them.")],
          widgets=[widget("usage-today", "Model usage today", element="oracle-usage-widget", sizes=["s", "m", "l"],
                          size="m", open_page="brain", icon="chart",
                          help="Today's calls, tokens and cost, per model.")],
@@ -517,7 +515,7 @@ def ui_search_memory(q: str = "", limit: int = 5):
         return {"items": []}
     return _search.results(q, engine._memory_service.list_memories(), limit=limit, title=lambda m: m.get("fact"),
                            more=lambda m: [m.get("topic"), m.get("domains")], hint=lambda m: m.get("topic") or "",
-                           icon="bookmark", link="memory")
+                           icon="bookmark", link="athena:known")
 
 
 @app.get("/api/ui/search/files")
@@ -533,6 +531,28 @@ def ui_search_files(q: str = "", limit: int = 5):
     return _search.results(q, docs, limit=limit, title=lambda d: d.get("title") or d.get("filename"),
                            more=lambda d: [d.get("filename"), d.get("summary"), d.get("tags")],
                            hint=lambda d: d.get("filename") or "", icon="file", link="documents")
+
+
+class MemoryFact(BaseModel):
+    fact: str
+
+
+@app.post("/api/ui/memory")
+def ui_memory_add(body: MemoryFact):
+    """«What I know about you» → add: one sentence of the owner."""
+    ok, out = engine._memory_service.save_note([body.fact])
+    if not ok:
+        raise HTTPException(status_code=422, detail=tr("Not saved: write one short sentence."))
+    return {"status": "ok", **out}
+
+
+@app.patch("/api/ui/memory/{memory_id}")
+def ui_memory_correct(memory_id: int, body: MemoryFact):
+    if not body.fact.strip():
+        raise HTTPException(status_code=422, detail=tr("Not saved: write one short sentence."))
+    if not engine._memory_service.correct(memory_id, body.fact):
+        raise HTTPException(status_code=502, detail=tr("Memory not reachable"))
+    return {"status": "ok", "id": memory_id}
 
 
 @app.delete("/api/ui/memory/{memory_id}")

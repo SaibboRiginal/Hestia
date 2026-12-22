@@ -266,7 +266,8 @@ export class CommandPaletteComponent {
 
   private openHit(p: PluginSearch, h: SearchHit) {
     if (h.link.startsWith('chat:')) { void this.chats.open(h.link.slice(5)); return; }
-    void this.router.navigateByUrl(this.plugins.link(p.module, h.link || ''));
+    const other = /^([a-z]+):(.+)$/.exec(h.link);                      // «athena:known» = a page of another module
+    void this.router.navigateByUrl(other ? this.plugins.link(other[1], other[2]) : this.plugins.link(p.module, h.link || ''));
   }
 
   // ── ask on the fly ──────────────────────────────────────────────────

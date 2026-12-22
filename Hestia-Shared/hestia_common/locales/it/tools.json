@@ -102,6 +102,12 @@
  "agenda_today": {
   "summary": "Mostra gli eventi di oggi e cosa resta da fare nel piano del giorno."
  },
+ "athena_diary": {
+  "summary": "Cosa ha fatto l'assistente in un giorno e perché, cosa ti ha detto, imparato e notato, le sue domande.",
+  "params": {
+   "day": "AAAA-MM-GG (vuoto = oggi)"
+  }
+ },
  "updates_rollback": {
   "summary": "Torna alla versione di Hestia di prima dell'ultimo aggiornamento."
  },

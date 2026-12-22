@@ -348,7 +348,8 @@ def recap_facts(views: list[dict], day) -> dict:
     text = (tr("1 new listing: ") if len(new) == 1 else tr("{0} new listings: ", len(new))) + "; ".join(names)
     if len(new) > 2:
         text += tr("alt:: and {0} more", len(new) - 2)
-    return {"handled": [{"text": text}]}   # found by the assistant, not something the owner did
+    return {"handled": [{"text": text, "at": str(max(new, key=lambda v: str(v.get("created_at") or "")).get("created_at") or ""),
+                         "page": "houses", "why": tr("They match what you are looking for.")}]}   # found by the assistant, not something the owner did
 
 
 def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_status: Callable[[], dict]) -> APIRouter:

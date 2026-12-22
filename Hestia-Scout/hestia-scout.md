@@ -366,3 +366,5 @@ The counters of the houses page agree in number («1 house followed»).
 A listing without an address stays without a position until the address is known: the missing value used to be looked up as the word «None», a town
 near Turin, so the house fell out of the searches by distance and never came back. Positions already stored that way are put right by the next
 check of the houses (`has_position`).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the new listings in the recap piece carry `at`, `why`, `page` for the assistant's diary.

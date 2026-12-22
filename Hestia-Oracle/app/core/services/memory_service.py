@@ -598,6 +598,23 @@ class MemoryService:
                         "topic": extra.get("topic") or "", "created_at": r.get("created_at")})
         return out
 
+    def correct(self, memory_id: int, fact: str) -> bool:
+        """The owner's own words replace a memory: a new row (its embedding follows the words), the old one retired."""
+        fact = " ".join(str(fact or "").split())[:NOTE_MAX_CHARS]
+        old = next((r for r in self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or []
+                    if isinstance(r, dict) and r.get("id") == int(memory_id)), None)
+        if not fact or old is None:
+            return False
+        if fact == old.get("fact"):
+            return True
+        extra = old.get("extra_data") if isinstance(old.get("extra_data"), dict) else {}
+        domains = self._classify(fact)
+        if not self._save_memory_fact(fact=fact, domain=domains[0], memory_class=MEMORY_CLASS_PREFERENCE,
+                                      extra_fields={"domains": domains, "extra_data": {**extra, "corrected": True}}):
+            return False
+        logger.info("event=memory_corrected id=%s", memory_id)
+        return self.forget(memory_id)
+
     def forget(self, memory_id: int) -> bool:
         """Deactivate one memory (Archive keeps the row, Oracle stops using it)."""
         done = self._route_archive("PATCH", f"/memory/{int(memory_id)}", body={"is_active": False})

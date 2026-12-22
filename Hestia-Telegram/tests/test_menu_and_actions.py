@@ -99,7 +99,7 @@ class TestReachability:
         assert len(tools) >= 165
         # Hidden = steps reached only from a result card (confirm after a preview / a backup list), never a function.
         assert set(menu.hidden) <= {"feedback_submit", "voice_on", "voice_off", "import_confirm", "import_cancel",
-                                    "restore_confirm"}
+                                    "restore_confirm", "reminder_add"}   # «New reminder» asks when with its own buttons
         # Aree › area › Tutte le azioni › section › action (+ «Altre ›» pages)
         assert max(reached.values()) <= 8
 

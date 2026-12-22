@@ -160,7 +160,7 @@ def test_explorer_endpoints(monkeypatch):
     assert c.get(f"{api}/{did}/picture?width=200").json()["mime"] == "image/jpeg"
     assert c.patch(f"{api}/entries/{did}", json={"name": "b"}).status_code == 200
     assert c.post(f"{api}/tools/move", json={"documents": ["b"], "folder": "Work / Notes"}).json()["moved"] == 1
-    assert c.post(f"{api}/tools/read", json={"document": "b"}).json()["html"] == "<p>hello</p>"
+    assert c.get(f"{api}/tools/read", params={"document": "b"}).json()["html"] == "<p>hello</p>"
     assert c.post(f"{api}/entries/trash", json={"ids": [did, fid]}).json() == {"trashed": 2}
     listed = c.get(f"{api}?trash=true").json()
     assert listed["items"] == [] and len(listed["trash"]["items"]) == 1 and [f["path"] for f in listed["folders"]] == ["Work", "Work / Notes"]

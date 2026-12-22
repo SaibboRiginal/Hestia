@@ -102,6 +102,12 @@
  "agenda_today": {
   "summary": "Shows today's events and what the day's plan still has to do."
  },
+ "athena_diary": {
+  "summary": "What the assistant did in a day and why, what it told, learned and noticed, its open questions.",
+  "params": {
+   "day": "YYYY-MM-DD (empty = today)"
+  }
+ },
  "updates_rollback": {
   "summary": "Goes back to the Hestia version before the last update."
  },

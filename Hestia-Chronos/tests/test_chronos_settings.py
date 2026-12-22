@@ -7,7 +7,7 @@ EXPECTED = {
     "chronos.agenda.tick_seconds": 60,
     "chronos.agenda.max_attempts": 5,
     "chronos.sync.calendar_id": "primary",
-    "chronos.sync.look_back_days": 1,
+    "chronos.sync.look_back_days": 7,
     "chronos.sync.look_ahead_days": 120,
     "chronos.sync.notify_new": True,
     "chronos.reminders.poll_seconds": 300,

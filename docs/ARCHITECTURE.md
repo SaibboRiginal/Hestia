@@ -314,7 +314,7 @@ Proactive cognition and advisory strategy engine.
 - Archives every thinking cycle for audit and client display (`GET /api/athena/thinking`).
 - Resource-conscious: single Oracle call per cycle, compact prompts, source-level failure isolation.
 - Tracks commitments (action items) with TTL, resolution, and pruning.
-- **Daily recap**: composes «how it went and what is on tomorrow» from every module's recap piece (Capability Discovery §9); page «Recap», tool `recap_today`, history in Archive domain `recap`.
+- **Daily recap**: composes «how it went and what is on tomorrow» from every module's recap piece (Capability Discovery §9); page «Recap» (under «Diary»), tool `recap_today`, history in Archive domain `recap`.
 
 ### Hestia-Metis 🦉
 Continuous improvement organ — dataset curation, benchmark evaluation, LoRA training orchestration.

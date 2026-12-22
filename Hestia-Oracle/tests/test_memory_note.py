@@ -91,6 +91,15 @@ class TestRecallListForget:
         assert svc.forget(5)
         svc._route_archive.assert_called_with("PATCH", "/memory/5", body={"is_active": False})
 
+    def test_a_correction_is_a_new_row_and_keeps_the_origin(self):
+        """The embedding follows the words: the row is not edited in place."""
+        svc, _ = _svc(existing=[{"id": 5, "fact": "Vuole il balcone", "extra_data": {"source": "external", "access": "Claude"}}])
+        assert svc.correct(5, "Vuole un terrazzo")
+        body = _bodies(svc)[0]
+        assert body["fact"] == "Vuole un terrazzo" and body["extra_data"] == {"source": "external", "access": "Claude", "corrected": True}
+        svc._route_archive.assert_called_with("PATCH", "/memory/5", body={"is_active": False})
+        assert not svc.correct(9, "x") and not svc.correct(5, " ")
+
     def test_save_memory_marks_chat_origin(self):
         svc, _ = _svc()
         svc.save_memory("Ama il mare")
@@ -147,7 +156,17 @@ class TestMemoryNoteApi:
         # own memory.save / memory.search / memory.forget stay inside the agent loop.
         assert "memory.save" not in tools and "memory.search" not in tools
 
-    def test_manifest_has_memoria_page(self, main_mod):
-        m = TestClient(main_mod.app).get("/api/ui/manifest").json()
-        ids = {p["id"]: p for p in m["clients"]["webui"]["page"]}
-        assert ids["memory"]["element"] == "oracle-memory" and ids["memory"]["order"] == 122
+    def test_the_owner_adds_and_corrects_from_the_page(self, rig):
+        c, engine = rig
+        engine._memory_service.save_note.return_value = (True, {"saved": [{"fact": "a"}], "skipped": []})
+        assert c.post("/api/ui/memory", json={"fact": "a"}).json()["saved"] == [{"fact": "a"}]
+        engine._memory_service.correct.return_value = True
+        assert c.patch("/api/ui/memory/1", json={"fact": "b"}).status_code == 200
+        assert c.patch("/api/ui/memory/1", json={"fact": " "}).status_code == 422
+        engine._memory_service.correct.return_value = False
+        assert c.patch("/api/ui/memory/1", json={"fact": "b"}).status_code == 502
+
+    def test_the_page_is_what_i_know_about_you(self, main_mod):
+        """One page for the memory (docs/work/2026-12-22-pages-redesign §3.4): the search opens it too."""
+        c = TestClient(main_mod.app)
+        assert "memory" not in {p["id"] for p in c.get("/api/ui/manifest").json()["clients"]["webui"]["page"]}

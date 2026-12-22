@@ -506,3 +506,6 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    date gets there with `params.calendar` on its agenda event (Kairos deadlines).
 2. Reminder: site, Telegram or tool `reminder_add` → Chronos `/api/agenda/calendar/reminder` → Archive (`local`) → at its time Chronos → Hermes.
 3. Documents: page → Calliope folders and files → Archive; Wardrobe: page → outfits of a piece → Archive.
+
+4. Assistant's diary: page or tool `athena_diary` → Athena → Hermes (notices), every `recap_endpoint` (`handled`), Archive (learning, observations) → one
+   line of time; an answer → Athena → Hermes → the module that asked. «What I know about you» → Athena → Oracle `/api/ui/memory` → Archive.

@@ -176,3 +176,5 @@ The overview of the month in course tells the WebUI `host.event("budget_over", {
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «Alert threshold»; payment senders help without module names.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: the page's sheets have an opaque background (`--surface-float`).
+
+The recap piece says when, why and where for the payments written down by itself (`handled`: `at`, `why`, `page`): the assistant's diary shows them.

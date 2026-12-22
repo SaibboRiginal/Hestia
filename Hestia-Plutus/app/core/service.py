@@ -665,7 +665,10 @@ class Plutus:
         if found:
             total = money(sum(-t["amount"] for t in found))
             handled.append({"text": tr("1 payment written down for you: {0}", total) if len(found) == 1
-                            else tr("{0} payments written down for you: {1} in all", len(found), total)})
+                            else tr("{0} payments written down for you: {1} in all", len(found), total),
+                            "at": max(str(t.get("created_at") or "") for t in found), "page": "transactions",
+                            "why": tr("I found them in the emails and notices of your payments: {0}.", ", ".join(
+                                f"{t.get('merchant') or tr('other')} {money(-t['amount'])}" for t in found[:4]))})
         for r in self.recurring():
             if r.get("status") == "confirmed" and r.get("next") == nxt.isoformat():
                 upcoming.append({"text": f"{r['merchant']} {money(float(r.get('amount') or 0))}"})
@@ -677,7 +680,7 @@ class Plutus:
             else:
                 s = self.summary()
                 if s.get("budget"):
-                    note = f"{s['label']}: {money(s['spent'])} su {money(s['budget'])}"
+                    note = tr("{0}: {1} of {2}", s["label"], money(s["spent"]), money(s["budget"]))
         return {"done": done, "next": upcoming, "handled": handled, "note": note}
 
     def context_text(self, budget: int = 400) -> str:

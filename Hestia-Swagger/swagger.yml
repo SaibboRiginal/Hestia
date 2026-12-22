@@ -5076,7 +5076,28 @@ paths:
       responses:
         "200": {description: "{memories: [{id, fact, domains, source: chat|external, access, topic, created_at}]}"}
 
+    post:
+      tags: [Oracle]
+      summary: Add one thing the owner wrote (page «What I know about you»)
+      servers:
+        - url: http://localhost:19004
+      requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
+      responses:
+        "200": {description: "{status: ok, saved, skipped}"}
+        "422": {description: empty or too long}
+
   /oracle/api/ui/memory/{memory_id}:
+    patch:
+      tags: [Oracle]
+      summary: Correct a memory (a new row with the owner's words, the old one retired)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
+      responses:
+        "200": {description: "{status: ok, id}"}
+        "502": {description: not found or Archive refused}
     delete:
       tags: [Oracle]
       summary: Forget a memory (Archive is_active=false)
@@ -13037,6 +13058,80 @@ paths:
         - url: http://localhost:19009
       responses:
         "200": {description: "{status: ok|empty, moment, day, text}"}
+
+  /api/athena/diary:
+    get:
+      tags: [Athena]
+      summary: "One day of the assistant: what it did by itself and why, told, learned, noticed, wrote; today also the questions waiting"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
+      responses:
+        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, me: {line, limits, done, days, known}}"}
+        "422": {description: day must be YYYY-MM-DD}
+
+  /api/athena/diary/answer/{notice_id}:
+    post:
+      tags: [Athena]
+      summary: Answer a question of the diary (Hermes passes it to the module that asked)
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: notice_id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {action_id: {type: string}, answer: {type: string}}}}}}
+      responses:
+        "200": {description: "Hermes' answer"}
+        "409": {description: already handled}
+
+  /api/athena/known:
+    get:
+      tags: [Athena]
+      summary: "What the assistant knows about the owner, with the words it comes from, and what waits for a yes"
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{items: [{id, fact, domains, source, access, quote, created_at}], confirm: [{id, fact, quote, memory_id}], confirm_total, cleanups}"}
+        "502": {description: memory not reachable}
+    post:
+      tags: [Athena]
+      summary: Add one thing ({fact})
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{status: ok}"}
+
+  /api/athena/known/{memory_id}:
+    patch:
+      tags: [Athena]
+      summary: "Correct one thing ({fact, entry?}; entry = the learning entry it answers to)"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: "{status: ok}"}
+    delete:
+      tags: [Athena]
+      summary: Forget one thing
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: "{status: forgotten}"}
+
+  /api/athena/learning/{entry_id}/confirm:
+    post:
+      tags: [Athena]
+      summary: The owner says a learned fact is right (it is not asked again)
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: entry_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status: ok}"}
+        "404": {description: Not found}
 
   /api/athena/learning:
     get:
