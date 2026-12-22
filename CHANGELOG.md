@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-22
+
+- Hestia inside Claude ready to test: the band and its commands are English in the code and shown in your language (taken from your Language setting), and the install lines are right everywhere (`/plugin marketplace add SaibboRiginal/Hestia`, then `/plugin install hestia@hestia`, or the Claude app's Plugins page) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
+
 ## 2026-12-14
 
 - Settings cleanup, step 3: System settings in chapters by what you want to change (brain and models, voice, notifications, calendar and accounts, thoughts, maintenance, development, data); repairs are one choice «Only tell me / Repair asking me / Repair alone» (simulation no longer on by default); one-click presets for thoughts, system checks and the brain; Modules and Home is one row per module → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]

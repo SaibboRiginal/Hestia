@@ -2,11 +2,15 @@
 
 export type HestiaMode = 'off' | 'tools' | 'hestia'
 
+export type HestiaPane = 'memory' | 'status' | 'development'
+
 export type HestiaProfile = {
   revision: string
   text: string
   tokens: number
   memories: number
+  /** The owner's language code (Hestia's «Language» setting): the band's texts follow it. */
+  language: string
   at: number
 }
 
@@ -26,7 +30,7 @@ declare module 'claude-code' {
       profile: HestiaProfile | null
       status: HestiaStatus | null
       notes: number
-      pane: { kind: 'memory' | 'status' | 'development'; rows: HestiaRow[]; error: string } | null
+      pane: { kind: HestiaPane; rows: HestiaRow[]; error: string } | null
       busy: string
     }
   }

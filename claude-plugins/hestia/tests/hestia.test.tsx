@@ -2,10 +2,10 @@ import { expect, test } from 'claude-code/testing'
 
 // The engine beneath the mod: Hestia's MCP answers like Hestia-MCP does (text block + structuredContent).
 const answers: Record<string, unknown> = {
-  assistant_profile: { revision: 'r1', text: 'Sei Hestia, assistente personale.', tokens_estimate: 9, memories: 2 },
+  assistant_profile: { revision: 'r1', text: 'You are Hestia, a personal assistant.', tokens_estimate: 9, memories: 2, language: 'en' },
   system_status: { healthy_count: 9, unhealthy_count: 0, services: {} },
   forge_status: { queue: ['a', 'b'] },
-  memory_note: { saved: [{ fact: 'Ama il caffè' }], skipped: [] },
+  memory_note: { saved: [{ fact: 'Likes coffee' }], skipped: [] },
 }
 
 const engine = (on: any) => {
@@ -42,22 +42,22 @@ test('off: no persona and Hestia tools refused', OPTIONS, async ($, on) => {
 test('Hestia: persona section from assistant_profile, tools allowed', OPTIONS, async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  const { text } = await $.command.run({ command: 'hestia', args: 'on' })
-  expect(text).toContain('Sono Hestia')
+  const { text } = await $.command.run({ command: 'hestia', args: 'on' } as any)
+  expect(text).toContain("I'm Hestia")
   const sections = (await $.prompt.compose(compose as any)).sections
   expect(sections.at(-1)?.id).toBe('hestia:persona')
-  expect(sections.at(-1)?.text).toContain('Sei Hestia')
+  expect(sections.at(-1)?.text).toContain('You are Hestia')
   expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('allow')
 })
 
-test('strumenti: tools without persona; ricorda saves through memory_note', OPTIONS, async ($, on) => {
+test('tools: tools without persona; remember saves through memory_note', OPTIONS, async ($, on) => {
   engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
-  await $.command.run({ command: 'hestia', args: 'strumenti' })
+  await $.command.run({ command: 'hestia', args: 'tools' } as any)
   expect((await $.prompt.compose(compose as any)).sections.map(s => s.id)).toEqual(['intro'])
   expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('allow')
-  const { text } = await $.command.run({ command: 'hestia', args: 'ricorda Ama il caffè' })
-  expect(text).toBe('Ricordato in Hestia (1).')
+  const { text } = await $.command.run({ command: 'hestia', args: 'remember Likes coffee' } as any)
+  expect(text).toBe('Remembered in Hestia (1).')
 })
 
 test('the band draws the three modes on every surface, and switches', OPTIONS, async ($, on) => {
@@ -70,7 +70,18 @@ test('the band draws the three modes on every surface, and switches', OPTIONS, a
     } as any)
     expect(await ui.find({ key: 'mode-off' })).toBeDefined()
     expect(await ui.find({ key: 'mode-hestia' })).toBeDefined()
-    expect(await ui.find({ key: 'ricorda' })).toBeUndefined()
+    expect(await ui.find({ key: 'remember' })).toBeUndefined()
     await ui.unmount()
   }
+})
+
+test('texts follow the owner language from the profile; Italian words work after /hestia', OPTIONS, async ($, on) => {
+  answers.assistant_profile = { ...(answers.assistant_profile as object), language: 'it' }
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const { text } = await $.command.run({ command: 'hestia', args: 'strumenti' } as any)
+  expect(text).toBe('Strumenti di Hestia attivi, voce di Claude.')
+  const saved = await $.command.run({ command: 'hestia', args: 'ricorda Ama il caffè' } as any)
+  expect(saved.text).toBe('Ricordato in Hestia (1).')
+  answers.assistant_profile = { ...(answers.assistant_profile as object), language: 'en' }
 })

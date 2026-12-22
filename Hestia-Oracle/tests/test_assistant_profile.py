@@ -66,3 +66,11 @@ class TestProfile:
         instructions and memories into the other AI."""
         out = _build(_memory(["Va in palestra il martedì"]), max_tokens=5000, instructions=["Tono: diretto"])
         assert "Tono: diretto" in out["text"] and out["memories"] == 1
+
+
+@pytest.mark.unit
+def test_profile_carries_the_owner_language():
+    """The mod's band texts follow Hestia's «Language» setting, read from the profile."""
+    from core.services import prompt_config
+    with patch.object(prompt_config, "owner_language", return_value="en"):
+        assert _build()["language"] == "en"

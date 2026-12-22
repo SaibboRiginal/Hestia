@@ -366,7 +366,7 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   names and status, never a value.
 - **Hestia inside another AI** (2026-10-30): the repo is also a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` → `claude-plugins/hestia`, `claude-plugins/hestia-dev`). The `hestia` mod is a
-  client like Telegram: a band above Claude's prompt with modes *off · strumenti · Hestia* (default off: no network,
+  client like Telegram: a band above Claude's prompt with modes *off · tools · Hestia* (default off: no network,
   Hestia's tools refused, nothing in the prompt). In *Hestia* mode it adds one session section with Oracle's
   `assistant_profile` (persona, the user's instructions, memory digest, capped by `oracle.chat.profile_max_tokens`),
   so persona and memory have one source: Oracle. It reaches Hestia only through this MCP door with OAuth; what Claude

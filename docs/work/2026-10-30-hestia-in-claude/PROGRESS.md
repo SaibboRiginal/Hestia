@@ -12,7 +12,10 @@
       importa-memoria` (preview, saves only after ok), notes counted on the band; Memoria page origin filter existed
 - [x] P4 `claude-plugins/hestia-dev` (5 skills, guards on `.env*`/`data/`/token-like text, precheck reminder; test 1/1);
       claude.ai skill `claude-plugins/claude-ai/hestia`; *Accessi AI* card «Hestia dentro Claude Code»; docs
-- [ ] Marko real run: install from GitHub after merge, set the address, `/hestia on`, consent on Accessi AI,
+- [x] v2.2 (2026-12-22) ready to test: mod English + translated band (`claude-plugins/hestia/locales/it.ts`, language
+      from `assistant_profile`), `claude plugin validate` clean (0 type warnings), `claude plugin test` 5/5, Oracle
+      `test_assistant_profile.py` 8/8; install lines fixed in README, SETUP, readme, hestia-mcp, Accessi AI card
+- [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 
 Not verifiable in the cloud: a real Claude Code session against a running Hestia (OAuth consent in a browser).
