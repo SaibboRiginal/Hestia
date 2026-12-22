@@ -52,7 +52,8 @@ def flow_release(_ctx: dict) -> None:
     step(A, "The two characters are drawn on the page")(drawn)
 
     def consent():
-        code, reg = http("POST", f"{WEBUI}/oauth/register", {"client_name": "Banco AI", "redirect_uris": [BACK]})
+        code, reg = http("POST", f"{WEBUI}/oauth/register", {"client_name": "Banco AI", "redirect_uris": [BACK],
+                                                            "token_endpoint_auth_method": "none"})
         need(code in (200, 201), f"client registration → {code} {str(reg)[:200]}")
         verifier = secrets.token_urlsafe(48)
         ask = {"response_type": "code", "client_id": reg["client_id"], "redirect_uri": BACK, "state": "banco", "scope": "read",
@@ -77,6 +78,6 @@ def flow_release(_ctx: dict) -> None:
                          "client_id": reg["client_id"], "redirect_uri": BACK, "code_verifier": verifier})
         need(code == 200 and tok.get("access_token"), f"token → {code}")
         mine = next(a for a in api("mcp", "GET", "api/mcp/accesses")["accesses"] if a["name"] == "Banco AI" and not a.get("revoked_at"))
-        api("mcp", "POST", f"api/mcp/accesses/{mine['id']}/revoke")
+        api("mcp", "POST", f"api/mcp/accesses/{mine['access_id']}/revoke")
         return "page opened, «Allow» pressed, back to the AI with a working code; access revoked again"
     step(A, "An external AI asks for access: the page opens and «Allow» works")(consent)
