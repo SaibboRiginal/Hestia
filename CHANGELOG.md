@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Every button, widget and setting of the site pressed one by one, on computer and phone (80 pages, 37 widgets, 332 settings): the archive no longer stops when many calls arrive together, a house without an address no longer ends up near Turin, settings and pages open quickly, «what do I have to do today» counts the plan too, widgets can be moved on the phone, about forty smaller faults and texts → `docs/work/2026-12-22-every-button/` [ext-chat]
 - Gemini answers again on a freshly built image: Google's library had moved its default to a version without the «…-latest» models Hestia uses → `docs/work/2026-12-22-every-button/` [ext-chat]
 - The pet is calm: it rests most of the time, takes a walk now and then and stays still while you write; it looks at the pointer, gives it a paw, purrs when stroked and runs after it only when you shake it. It keeps its whole body on the blocks, does not stop in front of buttons and uses less CPU. Right click (hold on the phone): calm, lively or wild, change character, hide with undo → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - «Today», the new first page: the assistant's sentence about your day, calendar, reminders and plan on one line of time, what waits for your answer with its buttons, what it did by itself, a box to write to it; Home stays as it was, one tap away; Telegram «Today» shows the same day → `docs/work/2026-12-22-today-page/` [ext-chat]

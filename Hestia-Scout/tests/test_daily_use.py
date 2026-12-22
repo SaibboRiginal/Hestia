@@ -149,3 +149,31 @@ def test_a_sold_favourite_stays_among_the_favourites_only():
     v = to_view({"entity_id": A, "created_at": "2026-12-20T10:00:00Z",
                  "payload": {"url": A, "title": "x", "listing_status": "sold", "user_flag": "favorite", "price": 1}})
     assert filter_views([v]) == [] and filter_views([v], flag="favorite") == [v]
+
+
+# ── where a house is ─────────────────────────────────────────────────────────
+class _Map:
+    """The map knows a town called None (near Turin) and Monza."""
+    def __init__(self):
+        self.asked = []
+
+    def geocode(self, query):
+        self.asked.append(query)
+        q = query.lower()
+        return (44.93, 7.54) if "none" in q else (45.59, 9.29) if "monza" in q else None
+
+
+def test_a_house_without_an_address_is_not_put_in_the_town_of_none():
+    from worker.extractor import enrich_payload_geolocation
+    town = _Map()
+    out = enrich_payload_geolocation({"url": A, "address": None, "title": None}, town)
+    assert "location" not in out and town.asked == []
+
+
+def test_a_wrong_position_is_put_right_when_the_address_is_known():
+    from worker.extractor import enrich_payload_geolocation, has_position
+    wrong = {"lat": 44.93, "lon": 7.54, "query": "None", "source": "nominatim"}
+    assert not has_position({"location": wrong}) and has_position({"location": {"lat": 1, "lon": 2}})
+    out = enrich_payload_geolocation({"url": A, "address": "via Lecco 9, Monza", "location": wrong}, _Map())
+    assert out["location"]["lat"] == 45.59
+    assert "location" not in enrich_payload_geolocation({"url": A, "address": None, "location": wrong}, _Map())

@@ -358,6 +358,8 @@ SDK helpers (2026-10-29): `plural(n, 'esercizio', 'esercizi')` → «1 esercizio
 read `--tap` (44px on touch screens) and the page's first line leaves `--head-inset` for the phone menu button.
 `hxk-quicklog` chips (2026-10-29; label above hint, its own `.col` style since the kit utilities are not in its shadow root): a 409/422 from the module shows its own reason (e.g. «already marked today»)
 instead of a generic «I couldn't mark it».
+Since 2026-12-22 a 409 is an info notice with «Cancel» (takes the mark back); keys typed in the menu of a chip (a note with spaces) no longer
+press the chip, and the day proposed is the local one, not the one in UTC.
 
 `settings_panels=[settings_panel("backup", "Backup", element="archive-backup-panel", icon="history")]` (2026-10-21)
 adds a panel that clients show **inside the module's own settings** (WebUI *Impostazioni → Sistema → <module>*),

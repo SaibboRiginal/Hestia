@@ -69,6 +69,11 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 - Output: `.cloud-test/report.md` + `.cloud-test/screens/*.png` (git-ignored).
 - `flows` (`tools/cloud_test/flows.py`, dossier `docs/work/2026-10-19-bench-real-runs/`): areas hercules, hygieia, wardrobe,
   agenda, presence, settings, plugins, mcp, webui, transfer, life (new modules), house (the house hunt from the alert email to the notification, stand-in portals), telegram (every door, area and action of the bot against `tools/cloud_test/fake_telegram.py`), shell (Adesso, Scopri, chats, push) (none = all); report `.cloud-test/flows.md`, screenshots `.cloud-test/flows/`.
+  Three areas run only when named, because they are long and change the data of the bench (run them last, with the fake
+  model): `widgets` (every widget of Home added, saved and drawn in every size), `buttons` (everything that can be
+  pressed on every page, in dialogs and menus too, for real; then on the phone, that each thing can be touched;
+  `BUTTONS_PAGES="/home /p/scout/houses"` for some pages, `BUTTONS_MODE=press|reach`), `knobs` (every setting changed
+  by hand, read back, put back). What they find: `.cloud-test/flows/buttons.json`, `knobs.json`.
   `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
   service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`.
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
@@ -147,6 +152,12 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-22 | «Do not disturb» answered ok and changed nothing | Chronos `test_the_owners_last_choice_wins` | A state picked by hand earlier stayed on top |
 | 2026-12-22 | The wardrobe found nothing for Italian words | Wardrobe `test_search_in_the_owners_words` | Only the English labels were searched |
 | 2026-12-22 | Pages failed now and then with 502/503 | `flows webui` | The Hub closed idle connections after 5 s, just as they were used again |
+| 2026-12-22 | Everything «not available» for 30–60 s after many calls together | Archive `test_one_seat_each.py` | Threads waited for connections held by answers waiting for a thread |
+| 2026-12-22 | The dataset export button always failed | Metis `test_export.py`, `flows buttons` | Choices passed by position to a function that takes them by name |
+| 2026-12-22 | «What do I have to do today» said nothing with a workout in the week plan | Chronos `test_agenda_display.py` | The today route listed only the calendar events |
+| 2026-12-22 | The site slowed down for seconds when many settings were read | Themis `test_themis_personal.py` | Every translated text read all the stored values five times |
+| 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
+| 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |
 | 2026-10 | Google OAuth always failed (`Error 400 invalid_request`) | Hecate 7.13–7.25 | OOB redirect blocked by Google since 2023 |
 | _first entry TBD_ | LLM returns `**bold**` instead of `<b>bold</b>` | Telegram 2.1.1, Oracle 1.8.13 | Format contract not enforced on all paths |

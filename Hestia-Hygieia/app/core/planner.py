@@ -124,7 +124,7 @@ def conflict_notes(fam_a: set[str], fam_b: set[str], custom: list[dict] | None =
     for rule in list(CONFLICTS) + list(custom or []):
         a, b = rule.get("a"), rule.get("b")
         if (a in fam_a and b in fam_b) or (b in fam_a and a in fam_b):
-            notes.append(rule.get("note") or tr("{0} and {1} not on the same day", a, b))
+            notes.append(tr(rule["note"]) if rule.get("note") else tr("{0} and {1} not on the same day", a, b))
     return notes
 
 

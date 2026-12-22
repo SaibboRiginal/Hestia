@@ -190,3 +190,8 @@ The plugin decides «offline» / «not available» on `r.status` (the host now g
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 The timeline names areas and scores of the diary in the owner's language, scores as «n/5»; the form shows the units translated.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+- «Already marked» is said with the name and the day; the notes of the week rules and the category shown by the widget are in the owner's language.
+- The buttons of the widgets keep their size when the widget is short of room.

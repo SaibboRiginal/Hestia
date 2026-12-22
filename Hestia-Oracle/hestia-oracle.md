@@ -941,3 +941,7 @@ With brain mode «External» and the agent logged in, `/api/chat` no longer answ
 
 ## Compacting a chat (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 `POST /api/chat/compact` takes `session_id` in the query or in the body (tools send the body).
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+The step «rereading the conversation» shown while the assistant works is in the owner's language like the others.

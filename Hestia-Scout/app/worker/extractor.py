@@ -162,18 +162,30 @@ def parse_ai_entities(raw_text: str) -> list[dict]:
 #  Geocoding enrichment
 # ─────────────────────────────────────────────────────────────────────
 
+_NO_VALUE = {"", "none", "null", "n/a", "unknown", "undefined"}
+
+
+def _said(value) -> str:
+    """A field of the listing as text; what means «nothing» is empty. A missing address used to become the word
+    «None», which the map knows: a town near Turin, 120 km from the real house."""
+    text = str(value or "").strip()
+    return "" if text.lower() in _NO_VALUE else text
+
+
+def has_position(payload: dict) -> bool:
+    """The house has coordinates that come from its own address (not from the word «None»)."""
+    location = payload.get("location") if isinstance(payload.get("location"), dict) else {}
+    if location.get("lat") is None or location.get("lon") is None:
+        return False
+    return "query" not in location or bool(_said(str(location["query"] or "").removesuffix(", Italy")))
+
+
 def enrich_payload_geolocation(payload: dict, geocoder: GeocodingService) -> dict:
     """Add lat/lon to payload via Nominatim geocoding."""
-    if not isinstance(payload, dict):
+    if not isinstance(payload, dict) or has_position(payload):
         return payload
-
-    existing = (
-        payload.get("location")
-        if isinstance(payload.get("location"), dict)
-        else {}
-    )
-    if existing.get("lat") is not None and existing.get("lon") is not None:
-        return payload
+    if payload.get("location"):
+        payload = {k: v for k, v in payload.items() if k != "location"}
 
     candidates = _build_geocoding_candidates(payload)
     for query in candidates:
@@ -193,16 +205,16 @@ def enrich_payload_geolocation(payload: dict, geocoder: GeocodingService) -> dic
         except Exception:
             continue
 
-    address = str(payload.get("address", "")).strip()
-    title = str(payload.get("title", "")).strip()
+    address = _said(payload.get("address"))
+    title = _said(payload.get("title"))
     logger.warning("event=geolocation_result_query No geolocation result | query=%s", address or title)
     return payload
 
 
 def _build_geocoding_candidates(payload: dict) -> list[str]:
     candidates: list[str] = []
-    address = str(payload.get("address", "")).strip()
-    title = str(payload.get("title", "")).strip()
+    address = _said(payload.get("address"))
+    title = _said(payload.get("title"))
 
     if address:
         candidates.append(address)
@@ -348,7 +360,7 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
     if not isinstance(payload, dict):
         return payload
 
-    url = str(payload.get("url", "")).strip()
+    url = _said(payload.get("url"))
     if not url:
         logger.warning("event=listing_enrichment_skipped_missing_url Listing enrichment skipped: missing URL")
         return payload

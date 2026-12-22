@@ -127,7 +127,7 @@ export class ScoutListings extends HestiaElement {
   render() {
     const s = this.stats;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("House hunting")} sub=${s ? tr("{0} houses followed · {1} new this week", num(s.total), num(s.new)) : tr('Listings arrived by email')} ask=${tr("House hunting")}>
+      <hxk-page-head heading=${tr("House hunting")} sub=${s ? `${s.total === 1 ? tr("1 house followed") : tr("{0} houses followed", num(s.total))} · ${s.new === 1 ? tr("1 new this week") : tr("{0} new this week", num(s.new))}` : tr('Listings arrived by email')} ask=${tr("House hunting")}>
         <hxk-button variant="primary" icon="refresh" ?loading=${this.cycling} @click=${() => this.cycle()}>${tr("Check emails")}</hxk-button>
       </hxk-page-head>
       ${s && !this.ctx.phone ? html`<hxk-stat .items=${[

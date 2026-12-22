@@ -13,6 +13,8 @@ import { tr } from '../core/i18n';
 import { PluginsService } from '../features/plugins/plugins.service';
 import { SessionService } from './session.service';
 
+/** A leading emoji (⚠️ 🔄 🤖: Telegram's) is not drawn on the site, which uses its own icons; the tags before it stay. */
+const noLeadEmoji = (s: string) => s.replace(/^((?:<[^>]+>|\s)*)[\p{Extended_Pictographic}\u{FE0F}\s]+/u, '$1');
 type HistoryItem = { role: string; content: string; at?: string; model?: string; steps?: ServerEvent[] };
 
 /**
@@ -485,7 +487,7 @@ export class ChatService {
       prompt: event.prompt || '',
       kind: (event.kind || (opts.length ? 'single_choice' : 'free_text')) as PendingQuestion['kind'],
       options: event.kind === 'confirm' && !opts.length
-        ? [{ label: tr('Yes'), value: 'yes' }, { label: 'No', value: 'no' }] : opts,
+        ? [{ label: tr('Yes'), value: 'yes' }, { label: tr('No'), value: 'no' }] : opts,
       required: event.required !== false,
       allowOther: !!event.allow_other,
       expiresAt: event.timeout_sec ? Date.now() + event.timeout_sec * 1000 : undefined,
@@ -584,7 +586,7 @@ export class ChatService {
     this.clearMessages();
     this.messages.set(items.filter(i => i.role === 'user' || i.role === 'assistant').map(i => ({
       id: uid(), role: i.role as 'user' | 'assistant', sessionId,
-      content: i.role === 'assistant' ? ChatService.answerHtml(i.content) : i.content || '',
+      content: i.role === 'assistant' ? noLeadEmoji(ChatService.answerHtml(i.content)) : i.content || '',
       timestamp: i.at ? new Date(i.at) : new Date(),
       ...(i.model ? { model: i.model } : {}),
       // the reasoning shown while it answered comes back with the answer
@@ -690,8 +692,7 @@ export class ChatService {
 
   private finalizeStreaming(streamId: string, content: string | null, domain?: string, sessionId?: string, error = false,
                             stopped = false): void {
-    // A leading emoji (⚠️ 🔄 🤖: Telegram's) is not drawn on the site, which uses its own icons.
-    if (content) content = content.replace(/^[\p{Extended_Pictographic}\u{FE0F}\s]+/u, '');
+    if (content) content = noLeadEmoji(content);
     this.messages.update(msgs => msgs.map(m =>
       m.id === streamId
         ? {

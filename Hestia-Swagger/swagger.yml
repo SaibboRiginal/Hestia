@@ -7526,12 +7526,12 @@ paths:
   /api/calendar/agenda/today:
     get:
       tags: [Chronos]
-      summary: Today's agenda only (MCP tool agenda_today) — same answer as /api/calendar/agenda?days=1
+      summary: Today's agenda and what the week plan still has to do today (MCP tool agenda_today)
       servers:
         - url: http://localhost:19007
       responses:
         "200":
-          description: "{from, to, days: 1, count, items[...], display}"
+          description: "{from, to, days: 1, count, items[...], plan[{title, label, start_at, status}], display}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  MCP — 19013  (docs/work/2026-10-18-core-modules-and-external-mcp §B2)

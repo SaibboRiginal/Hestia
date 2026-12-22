@@ -359,3 +359,10 @@ The page is «House hunting» with the shared header; Statistics is a tab of the
 - `scout_stats` counts like the page: a sold favourite is among the states, not in the total.
 - **An alert that arrives during a check** makes the cycle run once more at the end (`main._again`); it used to wait for the
   next alert.
+
+## Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+The counters of the houses page agree in number («1 house followed»).
+A listing without an address stays without a position until the address is known: the missing value used to be looked up as the word «None», a town
+near Turin, so the house fell out of the searches by distance and never came back. Positions already stored that way are put right by the next
+check of the houses (`has_position`).

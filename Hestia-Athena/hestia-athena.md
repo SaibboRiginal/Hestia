@@ -471,3 +471,7 @@ The Thoughts, Signals, Learning and Recaps pages use the shared page header and 
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Recaps, thinking and talk windows follow the local day and hours: `TZ` in the compose (default `Europe/Rome`).
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+Times («3 min ago») and the mood label of the plugin are in the owner's language.

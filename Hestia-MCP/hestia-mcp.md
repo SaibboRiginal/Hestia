@@ -191,3 +191,7 @@ Hub tells when a module comes or goes (`POST /api/events/registry-changed`, `hub
 again at once. While the Hub says some module has not given its tools yet (`silent` in `/api/discovery/commands`) it is read
 every 3 seconds, for three minutes at most: after a start of the whole system the chat has every tool in seconds.
 The commands page shows the choices of a field translated; the value sent stays the code.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+The token just created is wrapped inside its card on the phone; its title is in the owner's language.

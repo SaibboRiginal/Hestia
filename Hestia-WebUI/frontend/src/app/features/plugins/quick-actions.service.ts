@@ -76,6 +76,10 @@ export class QuickActionsService {
     this.busy.set(chip.key);
     const r = await this.plugins.call(a.module, a.method, fill(a.path, chip.chipId), { body: body ?? (a.method === 'GET' ? undefined : {}) });
     this.busy.set('');
+    if (!r.ok && r.status === 409 && r.error && a.undo && !body) {      // already done: say it, and offer to take it back
+      this.toasts.show(r.error, 'info', { label: tr('Cancel'), run: () => void this.undo(chip, chip.state === 'done' ? 'todo' : chip.state) }, 7000);
+      return false;
+    }
     if (!r.ok) {
       this.toasts.error(r.status === 0 ? tr('You are offline: try again when you are back online')
         : [502, 503, 504].includes(r.status) ? tr('Not available right now')

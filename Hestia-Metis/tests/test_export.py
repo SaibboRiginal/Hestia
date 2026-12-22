@@ -118,3 +118,13 @@ def test_eval_split_is_by_session():
     assert _eval_session("abc") == _eval_session("abc")
     share = sum(_eval_session(f"s{i}") for i in range(2000)) / 2000
     assert 0.05 < share < 0.15
+
+
+def test_export_button_builds_the_file(monkeypatch):
+    """The page's button passed the choices by position to a function that takes them by name: it always failed."""
+    from app import main as metis
+    seen: list = []
+    monkeypatch.setattr(metis, "exporter", type("E", (), {"build": lambda self, *, masked=True, include_unreviewed=False:
+                                                          seen.append((masked, include_unreviewed)) or {"id": "e1"}})())
+    assert metis.metis_export({"plain": False}) == {"id": "e1"} and metis.metis_export({"plain": True, "include_unreviewed": True})
+    assert seen == [(True, False), (False, True)]

@@ -14,9 +14,9 @@ export function statusOf(s?: string | null): [string, string] {
 export function ago(epoch?: number | null): string {
   if (!epoch) return '–';
   const s = Math.max(0, Math.round(Date.now() / 1000 - epoch));
-  if (s < 60) return `${s} s fa`;
-  if (s < 3600) return `${Math.round(s / 60)} min fa`;
-  if (s < 86400) return `${Math.round(s / 3600)} h fa`;
+  if (s < 60) return tr('{0} s ago', s);
+  if (s < 3600) return tr('{0} min ago', Math.round(s / 60));
+  if (s < 86400) return tr('{0} h ago', Math.round(s / 3600));
   return when(epoch);
 }
 

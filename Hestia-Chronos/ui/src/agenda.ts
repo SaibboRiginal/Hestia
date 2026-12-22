@@ -106,8 +106,8 @@ export class ChronosAgenda extends HestiaElement {
     /* The side list folds by the room the page really has (shell panel open or not), not by the screen
        (2026-11-28 page review: three columns of lists on a laptop). */
     @container agenda (max-width: 1200px) {
-      .side { position: fixed; z-index: 700; inset: 0 auto 0 0; transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow-3); }
-      .side.open { transform: none; }
+      .side { position: fixed; z-index: 700; inset: 0 auto 0 0; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; box-shadow: var(--shadow-3); }
+      .side.open { transform: none; visibility: visible; }
       .side.open + .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 690; }
       .side-btn { display: inline-flex; } .search { width: 140px; }
     }

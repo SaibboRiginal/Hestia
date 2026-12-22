@@ -9,7 +9,7 @@ import { tr, TrPipe } from '../../core/i18n';
 /** Human text for a stored value (option label, yes/no…). */
 export function showValue(item: SettingItem, v: unknown): string {
   if (v === null || v === undefined) return tr('default');
-  if (item.type === 'bool') return v ? tr('yes') : 'no';
+  if (item.type === 'bool') return v ? tr('yes') : tr('no');
   const opt = item.options?.find(o => JSON.stringify(o.value) === JSON.stringify(v));
   if (opt) return opt.label;
   if (Array.isArray(v)) return v.join(', ') || '—';
@@ -19,7 +19,7 @@ export function showValue(item: SettingItem, v: unknown): string {
 }
 
 const ACTORS: Record<string, string> = {
-  webui: tr('you (WebUI)'), telegram: tr('you (Telegram)'), user: 'tu', oracle: tr('{assistant}\'s proposal'), athena: tr('{assistant}\'s proposal'),
+  webui: tr('you (WebUI)'), telegram: tr('you (Telegram)'), user: tr('you'), oracle: tr('{assistant}\'s proposal'), athena: tr('{assistant}\'s proposal'),
 };
 
 /**
@@ -59,7 +59,7 @@ const ACTORS: Record<string, string> = {
     <hx-popover [open]="historyOpen()" [anchor]="anchor()" [width]="330" (closed)="historyOpen.set(false)">
       <div class="pop">
         <div class="ph">{{ it.label }}</div>
-        <div class="pk">{{ it.key }} · {{ 'default:' | tr }} {{ show(it.default) }}</div>
+        <div class="pk">@if (it.technical) { {{ it.key }} · }{{ 'default:' | tr }} {{ show(it.default) }}</div>
         @if (loadingHistory()) { <div class="row-c"><hx-spinner [size]="16" /></div> }
         @else if (!history().length) { <div class="empty">{{ "alt::No change recorded." | tr }}</div> }
         @else {

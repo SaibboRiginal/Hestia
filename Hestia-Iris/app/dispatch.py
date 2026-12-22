@@ -20,6 +20,8 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parseaddr
 from typing import Any, Callable
 
+from hestia_common.i18n import t as tr
+
 logger = logging.getLogger("hestia_iris.dispatch")
 
 MATCH_FIELDS = ("senders", "subject_contains", "labels", "queries")
@@ -327,8 +329,10 @@ class Dispatcher:
         result = self.deliver(sub, list(rows), rows=rows, source="backfill") if rows else {"stored": 0}
         logger.info("event=mail_backfill owner=%s key=%s days=%d found=%d stored=%d", sub["owner"], sub["key"],
                     days, len(rows), result["stored"])
-        return {"status": "error" if failed and not rows else "ok", "found": len(rows), "stored": result["stored"],
-                "days": days}
+        out = {"status": "error" if failed and not rows else "ok", "found": len(rows), "stored": result["stored"], "days": days}
+        if out["status"] == "error":
+            out["error"] = tr("I can't read the mailbox: check in Connections that Google is linked")
+        return out
 
 
 def _parse(value: Any) -> datetime:

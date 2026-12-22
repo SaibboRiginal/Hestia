@@ -220,3 +220,8 @@ The plugin decides «offline» / «not available» on `r.status` (the host now g
 ### Applying a proposed adaptation (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 `POST /api/hercules/adapt/apply` without an id applies the latest proposal of the last 18 hours, so «apply it» works from
 every client. An exercise is found by name or by id.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+- The live workout does not stop on a warm-up set without a load; a plan still being written no longer asks for a workout that does not exist.
+- Names of the records are in the owner's language.

@@ -237,3 +237,18 @@ def test_numbers_and_money_as_the_owner_writes_them():
     from hestia_common.display import money, number
     assert (number(4.0, lang="it"), number(4.25, lang="it"), number(4.5, lang="en")) == ("4", "4,2", "4.5")
     assert money(1234.5, "it") == "1.234,50 €"
+
+
+@pytest.mark.unit
+def test_personal_values_are_read_once_until_one_changes():
+    """Every translated text asks for five personal values: a page of settings read Archive hundreds of times."""
+    hub = FakeHub()
+    themis = Themis(hub, Registry())
+    themis.register("themis", list(PERSONAL.values()), None, None)
+    reads = []
+    listing = themis.list
+    themis.list = lambda **kw: reads.append(1) or listing(**kw)
+    assert [themis.personal("themis.personal.week_start") for _ in range(20)] == ["monday"] * 20
+    assert len(reads) == 1
+    themis.set("themis.personal.week_start", "sunday")
+    assert themis.personal("themis.personal.week_start") == "sunday"
