@@ -74,6 +74,10 @@ export class HxkQuicklog extends LitElement {
     const prev = chip.state;
     const r = await this.host.api(this.action.method, fillPath(this.action.path, { id: chip.id }), { body });
     this._busy = '';
+    if (r.status === 409 && r.error && this.action.undo && !body['date']) {   // already done: say it, and offer to take it back
+      this.host.toast(r.error, 'info', { label: tr('Cancel'), run: () => this.undo(chip, prev === 'done' ? 'todo' : prev) });
+      return;
+    }
     if (!r.ok) {
       // 409/422: the module says why (e.g. «already logged today»), better than a generic failure.
       const said = (r.status === 409 || r.status === 422) && r.error && !r.error.startsWith('HTTP') ? r.error : '';
@@ -101,9 +105,18 @@ export class HxkQuicklog extends LitElement {
     this.chips = (this.chips ?? []).map(c => (c.id === chip.id ? { ...c, state } : c));
   }
 
+  /** Enter or space on the chip itself: the same keys typed in its menu (a note with spaces) are not a tap. */
+  private onKey(e: KeyboardEvent, chip: QuickChip) {
+    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    void this.log(chip);
+  }
+
   private openMenu(e: Event, chip: QuickChip) {
     e.stopPropagation();
-    this._date = new Date().toISOString().slice(0, 10);
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());   // the day here, not the one in UTC
+    this._date = now.toISOString().slice(0, 10);
     this._note = '';
     this._menu = this._menu === chip.id ? '' : chip.id;
   }
@@ -113,7 +126,7 @@ export class HxkQuicklog extends LitElement {
     if (!this.chips.length) return html`<span class="err">${this._err || tr('Nothing to mark today')}</span>`;
     return this.chips.map(c => html`
       <div class="chip" role="button" tabindex="0" data-state=${c.state ?? 'todo'} aria-busy=${this._busy === c.id}
-           @click=${() => this.log(c)} @keydown=${(e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && this.log(c)}>
+           @click=${() => this.log(c)} @keydown=${(e: KeyboardEvent) => this.onKey(e, c)}>
         ${c.favorite ? html`<hxk-icon class="star" name="star" size="14"></hxk-icon>` : nothing}
         ${c.state === 'done' ? html`<hxk-icon name="check" size="16"></hxk-icon>` : c.icon ? html`<hxk-icon name=${c.icon} size="16"></hxk-icon>` : nothing}
         <span class="col"><span class="lab">${c.label}</span>${c.hint ? html`<span class="hint">${c.hint}</span>` : nothing}</span>

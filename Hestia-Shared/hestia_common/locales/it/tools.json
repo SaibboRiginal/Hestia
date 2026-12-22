@@ -100,7 +100,7 @@
   "summary": "Rimette un'attività standard come la prevede il suo modulo."
  },
  "agenda_today": {
-  "summary": "Mostra gli eventi di oggi."
+  "summary": "Mostra gli eventi di oggi e cosa resta da fare nel piano del giorno."
  },
  "updates_rollback": {
   "summary": "Torna alla versione di Hestia di prima dell'ultimo aggiornamento."

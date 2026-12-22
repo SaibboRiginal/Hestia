@@ -34,11 +34,14 @@ public class SettingsController : ControllerBase
     public async Task<IActionResult> Get()
     {
         var s = _sessionManager.GetSettings();
+        var tone = ProfileValue(Tone, "warm");
+        var instructions = ProfileValue(Instructions, "");
+        await Task.WhenAll(tone, instructions);
         return Ok(new
         {
             settings = new SessionSettings(
-                Tone: await ProfileValue(Tone, "warm"),
-                CustomPrompt: await ProfileValue(Instructions, ""),
+                Tone: tone.Result,
+                CustomPrompt: instructions.Result,
                 ThinkingDisplay: s.GetValueOrDefault("thinking_display", "compact")
             )
         });

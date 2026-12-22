@@ -20,8 +20,9 @@ import { ConnectionsComponent } from './connections.component';
     <div class="body"><div class="wrap"><hx-connections [open]="open()" /></div></div>`,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-    .body { padding: 0 var(--page-pad, 20px) 24px; overflow: auto; }
+    .body { padding: 6px var(--page-pad, 20px) 24px; overflow: auto; }
     .wrap { max-width: 760px; }
+    @media (max-width: 860px) { hx-page-header { padding-left: 56px; } }   /* room for the shell's menu button */
   `],
 })
 export class ConnectionsPageComponent {

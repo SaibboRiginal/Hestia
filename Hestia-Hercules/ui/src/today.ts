@@ -164,7 +164,7 @@ export class HerculesToday extends HestiaElement {
       if (p.weight_kg !== null && p.weight_kg !== undefined) return p.weight_kg;
       const prev = this.L.lastTime(block.exercise_id, sess.id);
       const work = prev?.sets.filter((x: any) => x.type !== 'warmup') || [];
-      return work.length ? work[Math.min(i, work.length - 1)].weight_kg ?? null : null;
+      return work.length ? work[Math.max(0, Math.min(i, work.length - 1))].weight_kg ?? null : null;
     }
     return p[field] ?? null;
   }

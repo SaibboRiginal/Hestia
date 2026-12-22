@@ -96,6 +96,9 @@ DEFAULT_VOCABULARIES: dict[str, list[dict]] = {
         ("cream", "Cream", "#efe6d0"), ("gold", "Gold", "#c9a227"), ("silver", "Silver", "#c0c0c0")]],
 }
 
+# Other spellings of a colour of the list (a photo read by a model, an import).
+COLOR_ALIASES = {"gray": "grey", "navy_blue": "navy", "dark_blue": "navy", "sky_blue": "light_blue", "bordeaux": "burgundy",
+                 "violet": "purple", "tan": "camel", "khaki": "olive"}
 NEUTRAL_COLORS = {"black", "white", "grey", "navy", "beige", "brown", "camel", "cream", "denim", "silver", "gold"}
 
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -193,6 +196,7 @@ def colors(value: Any, vocab: dict[str, dict] | None = None) -> list[dict]:
         else:
             name, hexv, share = c, None, None
         key = slug(name)
+        key = COLOR_ALIASES.get(key, key)
         key = key if key in vocab else by_label.get(key, key)
         if not key:
             continue

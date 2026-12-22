@@ -217,7 +217,7 @@ public class OracleStreamService
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "event=hub_stream_error url={Url}", url);
-            fatalEvent = new OracleEvent("error", Content: ex.Message);
+            fatalEvent = new OracleEvent("error", Content: Texts.Tr("I can't answer right now: try again later."));
         }
 
         if (fatalEvent is not null)

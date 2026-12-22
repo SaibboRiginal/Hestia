@@ -1,5 +1,5 @@
 /** <argus-status-widget> — "System status": healthy / total from Argus's last cycle, open incidents, who is down. */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, ago, statusOf } from './util';
 
 export class ArgusStatusWidget extends HestiaElement {
@@ -26,7 +26,7 @@ export class ArgusStatusWidget extends HestiaElement {
     return html`<div class="w" @click=${() => this.host.navigate('health')}>
       <div class="row"><span class="small muted grow">${tr("System status")}</span><span class="small muted">${ago(d.last_cycle_at)}</span></div>
       <div class="big">${d.healthy}<span class="muted" style="font-size:15px"> / ${d.total} ${tr("healthy")}</span></div>
-      ${bad.length ? html`<div class="row wrap">${bad.slice(0, n).map(s => html`<hxk-badge tone=${statusOf(s.status)[0]}>${s.service}</hxk-badge>`)}
+      ${bad.length ? html`<div class="row wrap">${bad.slice(0, n).map(s => html`<hxk-badge tone=${statusOf(s.status)[0]}>${moduleLabel(s.service)}</hxk-badge>`)}
           ${bad.length > n ? html`<span class="small muted">+${bad.length - n}</span>` : nothing}</div>`
         : html`<hxk-badge tone="success">${tr("all in order")}</hxk-badge>`}
       ${d.open_incidents && this.ctx?.size !== 's' ? html`<span class="small muted">${d.open_incidents} ${tr("open incidents")}</span>` : nothing}

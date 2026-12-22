@@ -179,3 +179,7 @@ to use again, and now and then a page or a module got «connection reset» (502/
 `GET /api/discovery/commands` also returns `silent`: the services whose tools could not be read (starting, or off). They are
 asked again after 3 seconds; an empty answer used to be kept like a good one. When missing
 tools arrive the registry revision grows (reason `tools`) and the clients that keep a list (Telegram) read it again.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+The map says how long ago in the owner's language and shows the names of the modules, not their ids.

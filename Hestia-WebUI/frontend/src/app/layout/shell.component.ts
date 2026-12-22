@@ -164,7 +164,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
           @case ('settings') {
             <div class="p-scroll">
-              <a class="item" routerLink="/settings" routerLinkActive="active" [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'subset', fragment: 'ignored', matrixParams: 'ignored' }" (click)="mobileOpen.set(false)"><hx-icon name="settings" [size]="17" /><span>{{ "Settings" | tr }}</span></a>
+              <a class="item" routerLink="/settings" [class.active]="nav.url().startsWith('/settings') && !nav.url().includes('level=technical')" (click)="mobileOpen.set(false)"><hx-icon name="settings" [size]="17" /><span>{{ "Settings" | tr }}</span></a>
               <div class="p-sect">{{ "System" | tr }}</div>
               @for (l of nav.systemLinks(); track l.id) { <ng-container *ngTemplateOutlet="plain; context: { $implicit: l }" /> }
               <a class="item" routerLink="/settings" [queryParams]="{ level: 'technical' }" routerLinkActive="active"
@@ -262,7 +262,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .logo:hover { background: var(--surface-2); }
     .rb { position: relative; width: 62px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px;
           border-radius: var(--radius-md); color: var(--text-3); font: 500 10.5px/1.2 var(--font-sans); text-decoration: none !important; background: none; border: 0; cursor: pointer; }
-    .rb span:not(.tile) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rb span:not(.tile) { max-width: calc(100% + 4px); margin: 0 -2px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rb:hover { background: var(--surface-2); color: var(--text); }
     .rb.on { background: var(--accent-soft); color: var(--accent); }
     .rb.off { color: var(--warning); cursor: default; }

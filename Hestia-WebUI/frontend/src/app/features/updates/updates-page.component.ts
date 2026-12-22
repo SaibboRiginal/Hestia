@@ -178,9 +178,9 @@ export class UpdatesPageComponent {
   ago(t: number): string {
     const min = Math.round((Date.now() / 1000 - t) / 60);
     if (min < 1) return tr('just now');
-    if (min < 60) return `${min} min fa`;
+    if (min < 60) return tr('{0} min ago', min);
     const h = Math.round(min / 60);
-    return h < 24 ? `${h} h fa` : tr("{0} days ago", Math.round(h / 24));
+    return h < 24 ? tr('{0} h ago', h) : tr("{0} days ago", Math.round(h / 24));
   }
 
   date(t: number): string {

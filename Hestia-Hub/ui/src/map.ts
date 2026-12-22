@@ -4,7 +4,7 @@
  * <hub-online-widget> — "Online services": n / total, the offline ones by name.
  * SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A2.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 
 const API = '/api/ui';
 const HEALTH: Record<string, [string, string]> = {
@@ -14,9 +14,9 @@ const HEALTH: Record<string, [string, string]> = {
 function ago(epoch?: number | null): string {
   if (!epoch) return '–';
   const s = Math.max(0, Math.round(Date.now() / 1000 - epoch));
-  if (s < 60) return `${s} s fa`;
-  if (s < 3600) return `${Math.round(s / 60)} min fa`;
-  if (s < 86400) return `${Math.round(s / 3600)} h fa`;
+  if (s < 60) return tr('{0} s ago', s);
+  if (s < 3600) return tr('{0} min ago', Math.round(s / 60));
+  if (s < 86400) return tr('{0} h ago', Math.round(s / 3600));
   return new Date(epoch * 1000).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
@@ -139,7 +139,7 @@ export class HubOnlineWidget extends HestiaElement {
     return html`<div class="w" @click=${() => this.host.navigate('map')}>
       <span class="small muted">${tr("Services online")}</span>
       <div class="big">${d.online_count}<span class="muted" style="font-size:15px"> / ${d.services_count}</span></div>
-      ${off.length ? html`<div class="row wrap">${(small ? off.slice(0, 2) : off.slice(0, 6)).map((n: string) => html`<hxk-badge tone="danger">${n}</hxk-badge>`)}
+      ${off.length ? html`<div class="row wrap">${(small ? off.slice(0, 2) : off.slice(0, 6)).map((n: string) => html`<hxk-badge tone="danger">${moduleLabel(n)}</hxk-badge>`)}
           ${off.length > (small ? 2 : 6) ? html`<span class="small muted">+${off.length - (small ? 2 : 6)}</span>` : nothing}</div>`
         : html`<hxk-badge tone="success">${tr("all online")}</hxk-badge>`}
     </div>`;

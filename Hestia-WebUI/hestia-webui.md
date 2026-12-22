@@ -799,3 +799,12 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 - **Toasts**: at most three, no duplicates, above the tab bar on the phone.
 - **Buttons with only an icon** get their name (tooltip and screen readers) from the icon (`kit/basics.ts`).
 - **Choices**: the site translates labels, never the codes it sends back.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+- Quick actions: a chip already marked says so and offers to take it back; Enter or space on its star or its ⋯ press that button only.
+- A page of the user is arranged also without dragging: «Move earlier» and «Move later» on every widget (touch and keyboard); a new page opens
+  the catalog of widgets at once.
+- Settings: the technical key is shown only at the technical level; only one of «Settings» and «Technical settings» is highlighted.
+- An answer that fails on the road (module restarting, Hub not reachable) is said in words («Not available right now»): `CentralSettingsController`,
+  `HubClient.RouteRawAsync`, `ChatHub` and the calendar export used to pass the English message of the HTTP library.

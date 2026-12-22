@@ -175,7 +175,7 @@ def session_prs(data: Data, session: dict, formula: str = "epley") -> list[dict]
         for key, label in _PR_LABELS.items():
             new, old = upto.get(key), before.get(key)
             if new and new.get("session_id") == session["id"] and (not old or new["value"] > old["value"]):
-                out.append({"exercise_id": ex_id, "exercise": name, "kind": key, "label": label,
+                out.append({"exercise_id": ex_id, "exercise": name, "kind": key, "label": tr(label),
                             "value": new["value"], "previous": old["value"] if old else None,
                             "weight": new.get("weight"), "reps": new.get("reps"), "first": old is None})
     return out

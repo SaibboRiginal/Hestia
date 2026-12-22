@@ -21,7 +21,7 @@ const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getT
       <section class="strip"  [attr.aria-label]="'Quick actions' | tr">
         @for (c of shown(); track c.key) {
           <div class="chip" role="button" tabindex="0" [attr.data-state]="c.state || 'todo'" [attr.aria-busy]="qa.busy() === c.key"
-               [attr.title]="c.hint ? c.label + ' · ' + c.hint : moduleTitle(c)" (click)="tap(c)" (keydown.enter)="tap(c)" (keydown.space)="$event.preventDefault(); tap(c)">
+               [attr.title]="c.hint ? c.label + ' · ' + c.hint : moduleTitle(c)" (click)="tap(c)" (keydown.enter)="key($event, c)" (keydown.space)="key($event, c)">
             @if (c.state === 'done') { <hx-icon name="check" [size]="16" /> } @else if (c.icon) { <hx-icon [name]="c.icon" [size]="16" /> }
             <span class="txt"><span class="lab">{{ c.label }}</span>@if (c.hint) {<span class="hint">{{ c.hint }}</span>}</span>
             <button class="mini" [class.pinned]="isPinned(c)" (click)="$event.stopPropagation(); plugins.togglePin(c.key)"
@@ -110,6 +110,13 @@ export class QuickStripComponent implements OnInit {
 
   isPinned(c: QuickChipView) { return this.plugins.quickPins().includes(c.key); }
   moduleTitle(c: QuickChipView) { return this.plugins.modules().get(c.action.module)?.title ?? c.action.module; }
+
+  /** Enter or space on the chip itself: on its star or its ⋯ they press that button only. */
+  key(e: Event, c: QuickChipView): void {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    void this.tap(c);
+  }
 
   tap(c: QuickChipView): void {
     if (Object.keys(c.action.params ?? {}).length) { this.openAt(c, null); return; }   // needs values: open the sheet

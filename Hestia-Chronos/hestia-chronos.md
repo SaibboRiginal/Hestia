@@ -585,3 +585,9 @@ The plugin decides «offline» / «not available» on `r.status` (the host now g
 ### The last choice wins (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 «Do not disturb» and a state picked by hand replace each other (`presence._forget`): «Do not disturb» turned on after a
 state picked by hand answered ok and changed nothing. Errors for people (agenda, routines, special days) go through `tr`.
+
+### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
+
+`GET /api/calendar/agenda/today` (tool `agenda_today`) also returns `plan`: what the week plan still has to do today (skipped, done and cancelled
+items are left out), and the card lists it under the events. «What do I have to do today» used to answer «nothing» on a day with a workout. The
+plan not being readable never blocks the events.

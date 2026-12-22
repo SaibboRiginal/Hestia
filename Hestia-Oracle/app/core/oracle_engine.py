@@ -964,7 +964,7 @@ class OracleEngine:
         )
 
         # ── Phase 1: INIT ─────────────────────────────────────────────────────
-        yield stream_emitter.emit_status(tr("📂 Loading history and routing..."))
+        yield stream_emitter.emit_status(tr("📂 Rereading the conversation..."))
         t_init = time.perf_counter()
         history_text, available_domains, schemas = self._phase_init(
             session_id,

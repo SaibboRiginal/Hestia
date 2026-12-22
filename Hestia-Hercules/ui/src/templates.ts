@@ -177,6 +177,7 @@ export class HerculesTemplate extends LocalPage {
   }
   protected async loaded() {
     if (!this.ctx?.params?.id) return;
+    if (!this.t?.items?.length) return;                  // just made, maybe not saved yet: no history to read
     const r = await this.L.cached(`${API}/templates/${this.ctx.params.id}`);
     this.detail = r.data;
   }

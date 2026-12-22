@@ -231,7 +231,7 @@ public class ChatHub : Hub
         {
             _logger.LogWarning(ex, "event=chat_stream_error connection={Conn}", Context.ConnectionId);
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = ex.Message });
+                new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") });
         }
         finally
         {
@@ -270,7 +270,7 @@ public class ChatHub : Hub
         if (string.IsNullOrEmpty(lastMessage))
         {
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = "No message to retry" });
+                new { type = "error", content = Texts.Tr("Something went wrong, try again") });
             return;
         }
 
@@ -296,8 +296,9 @@ public class ChatHub : Hub
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
+            _logger.LogWarning(ex, "event=chat_regenerate_error connection={Conn}", Context.ConnectionId);
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = ex.Message });
+                new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") });
         }
         finally
         {
@@ -369,8 +370,9 @@ public class ChatHub : Hub
         }
         catch (Exception ex)
         {
+            _logger.LogWarning(ex, "event=chat_answer_error connection={Conn}", Context.ConnectionId);
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = $"Failed: {ex.Message}" });
+                new { type = "error", content = Texts.Tr("The answer did not arrive: try again from the notifications") });
         }
     }
 

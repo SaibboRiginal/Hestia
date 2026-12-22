@@ -98,7 +98,7 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
       }
       @default {
         <input class="hx-input" [value]="text(it.value)" [disabled]="disabled()" [attr.aria-label]="it.label"
-               [placeholder]="it.type === 'duration' ? 'es. 30s, 5m, 2h' : ''"
+               [placeholder]="it.type === 'duration' ? ('e.g. 30s, 5m, 2h' | tr) : ''"
                (change)="commitText($any($event.target).value)" (keydown.enter)="blur($event)" />
       }
     }

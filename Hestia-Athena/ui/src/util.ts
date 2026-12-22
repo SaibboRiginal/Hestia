@@ -40,8 +40,8 @@ export function ago(iso?: string | null): string {
   if (!iso) return '';
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
   if (s < 60) return tr('just now');
-  if (s < 3600) return `${Math.floor(s / 60)} min fa`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h fa`;
+  if (s < 3600) return tr('{0} min ago', Math.floor(s / 60));
+  if (s < 86400) return tr('{0} h ago', Math.floor(s / 3600));
   return tr("{0} days ago", Math.floor(s / 86400));
 }
 
@@ -68,7 +68,7 @@ export const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, Number(v
 
 /** Life areas in user words (never module names). */
 export const AREAS: Record<string, string> = {
-  fitness: tr('Training'), selfcare: tr('Self care'), finance: tr('Expenses'), wardrobe: tr('Wardrobe'), real_estate: tr('Houses'),
+  fitness: tr('Training'), selfcare: tr('Self care'), finance: tr('Expenses'), wardrobe: tr('Wardrobe'), mood: tr('Mood'), real_estate: tr('Houses'),
   cognition: assistantName(),
 };
 export const area = (d?: string) => (d && AREAS[d]) || d || '';
