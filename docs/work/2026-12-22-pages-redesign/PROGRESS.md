@@ -13,7 +13,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Settings (seen at 1366/390 on the bench; words tried with a real model: tone, theme, hours, a new thing, nonsense)
 - [x] House hunt (seen at 1366/820/390 on the bench: grid, map, wish, one house, visit in the calendar; not tried with real alert emails)
 - [x] Expenses (seen at 1366/390 on the bench with invented expenses; no real PayPal email or bank PDF)
-- [ ] Email
+- [x] Email (seen at 1366/390 on the bench with an invented mailbox and invented model answers; not tried with real Gmail nor Telegram)
 - [ ] Training
 - [ ] Food
 - [ ] Self care

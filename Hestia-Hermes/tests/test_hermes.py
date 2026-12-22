@@ -157,6 +157,16 @@ class TestHermesService:
         assert kwargs["audience"] == "origin"
         assert kwargs["origin"] == {"client": "telegram", "session_id": "42"}
 
+    def test_a_module_asking_in_its_own_domain_reaches_the_owner(self, hermes_service):
+        """The permanent subscription is on domain «system»: the wardrobe, the email or the calendar asking must arrive too."""
+        rows = {"system": [{"id": "sys", "filters": {}, "channels": [{"type": "all", "target": "owner"}]}]}
+        hermes_service.archive.get_active_subscriptions.side_effect = lambda domain, event_type: rows.get(domain, [])
+        hermes_service.process_event("service.action_required", "email", "d1", {"_message": "Shall I send it?"})
+        assert hermes_service.notifications.publish.call_args.kwargs["domain"] == "email"
+        hermes_service.notifications.publish.reset_mock()
+        hermes_service.process_event("entity.upserted", "email", "d2", {"_message": "x"})
+        hermes_service.notifications.publish.assert_not_called()
+
     def test_voice_flag_reaches_publish(self, hermes_service):
         hermes_service.archive.get_active_subscriptions.return_value = [
             {"id": "sub1", "filters": {}, "channels": [{"type": "all", "target": "owner"}]}]

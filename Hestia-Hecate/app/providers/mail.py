@@ -42,12 +42,12 @@ class MailGateway:
         return {"backend": "gmail_api" if gmail.is_available() else None,
                 "gmail_api": gmail.status(), "can_send": gmail.can_send}
 
-    def search(self, q: str = "", since: datetime | None = None, limit: int = 50) -> tuple[list[dict], str]:
+    def search(self, q: str = "", since: datetime | None = None, limit: int = 50, full: bool = True) -> tuple[list[dict], str]:
         gmail = self.gmail()
         if not gmail.is_available():
             raise MailUnavailable(gmail._init_error or "Gmail not authorized", auth_required=True)
         try:
-            return gmail.list_messages(q=q, limit=limit, since=since), "gmail_api"
+            return gmail.list_messages(q=q, limit=limit, since=since, full=full), "gmail_api"
         except GoogleMailAuthError as exc:
             self.reset()
             raise MailUnavailable(str(exc), auth_required=True)
@@ -64,10 +64,10 @@ class MailGateway:
         except GoogleMailAuthError as exc:
             raise MailUnavailable(str(exc), auth_required=True)
 
-    def send(self, to: str, subject: str, body: str) -> tuple[dict, str]:
+    def send(self, to: str, subject: str, body: str, thread_id: str = "", in_reply_to: str = "") -> tuple[dict, str]:
         gmail = self.gmail()
         try:
-            return gmail.send(to, subject, body), "gmail_api"
+            return gmail.send(to, subject, body, thread_id=thread_id, in_reply_to=in_reply_to), "gmail_api"
         except GoogleMailAuthError as exc:
             raise MailUnavailable(f"{exc} — re-authorize Google to grant gmail.send", auth_required=True)
         except Exception as exc:

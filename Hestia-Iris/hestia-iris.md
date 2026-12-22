@@ -14,7 +14,11 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 - GET /api/logs
 - GET /api/email/inbox
 - GET /api/email/messages
-- POST /api/email/send
+- POST /api/email/send — «Send» pressed on the page; `reply_to` = id of the mail answered (address, subject, conversation come from it)
+- GET /api/email/today · /count · /waiting — the «Email» page, its badge, the same for assistant and Telegram
+- GET /api/email/letters/{id} — one mail with its body · POST …/{id}/help `{wish}` — what they want + prepared answers · POST /api/email/letters/done `{id, done}`
+- POST /api/email/drafts `{to, subject, body}` · /drafts/answer `{id, text}` — an email to confirm · POST /drafts/{id}/send · /drop
+- GET /api/email/box?box=all|sent&q=&limit= — the mailbox, headers only
 - GET /api/email/threads/{thread_id}
 - POST /api/email/subscriptions — a module declares its full rule set `{owner, rules}` (idempotent; new/changed rules → backfill)
 - GET /api/email/subscriptions?owner= — list subscriptions
@@ -31,7 +35,7 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 - name: iris
 - service_type: module
 - topology_tags: layer:domain, domain:email, status:experimental
-- commands: email_search, email_send, email_thread, email_subscriptions (read only), iris_reconcile
+- commands: email_waiting, email_answer, email_done, email_send (a draft to confirm), email_search, email_thread, email_subscriptions (read only), iris_reconcile
 - capabilities: `mail_dispatch: /api/email/incoming` + WebUI plugin (kind `core`)
 
 ## Mail backend (via Hecate)
@@ -65,15 +69,23 @@ mailbox and posts new mail **headers** to `/api/email/incoming`.
 - Logs: `event=mail_dispatched owner= key= count=`, `event=mail_incoming count= delivered= unmatched=`,
   `[🔄] event=mail_ring_failed`, `[🔄] event=mail_store_failed`.
 
+## The owner's mail (`app/letters.py`, dossier `docs/work/2026-12-22-pages-redesign` §3.9)
+
+- One `letter` per mail of the last 30 days in `iris-store`: headers, first words, group, notes (`ask`, `line`, `seen`, `answered`, `done`,
+  prepared `replies`). Never the body: it is read from Hecate when the mail is opened.
+- Fed by `/api/email/incoming` at once and by a look at inbox and sent mail (at most every 5 minutes, only while the page is used).
+- Group = the module's rule (`group`/`done`), then Gmail's labels, then the model (`iris.sort`, 12 mails per call, headers only).
+  `[🔄] event=letters_sort_failed`: they stay unsorted and are asked again.
+- `iris.reply` prepares the answers on opening. Both use cases have no tools: a mail is a stranger's text.
+- Drafts: what the assistant writes waits as `draft`; `confirm` in the tool's answer (chat) or `service.action_required` with two buttons.
+
 ## WebUI plugin «Email»
 
-Iris serves a small core plugin (`ui/`, entry `iris.js`): page **Email** (place `space`: one of the owner's spaces, not under System; subscriptions, last deliveries, unmatched
-count, watcher state) and quick action «Controlla email» (`POST /api/email/check`), so no log reading is needed.
-Tiles «Subscribed modules» (each with what it asks for) and «Emails seen» (latest subjects) open their list (dossier
-`docs/work/2026-11-18-real-test-problems` D); page texts name no module.
+Pages: `email` (today: list + mail, answer), `all` and `sent` (the mailbox, search), `rules` («What I check for you»: each rule, its last
+delivery, «Look again», «Check now» = `POST /api/email/check`). The plugin draws the side bar of the space (`ui/src/util.ts`).
 
 ## Telegram menus
-Tool titles are plain Italian without emoji; each tool says where it goes on Telegram with `telegram_group` (area) and `telegram={section, primary, summary, label}` (docs/work/2026-10-23-telegram-from-scratch §5.7, checked by `tools/governance/check_telegram.py`). Here: posta › Messaggi: 3; posta › Iscrizioni: 1; posta › Avanzate: 1 (area › section: tools).
+Tool titles are plain Italian without emoji; each tool says where it goes on Telegram with `telegram_group` (area) and `telegram={section, primary, summary, label}` (docs/work/2026-10-23-telegram-from-scratch §5.7, checked by `tools/governance/check_telegram.py`). Here: posta › Messaggi: 6; posta › Iscrizioni: 1; posta › Avanzate: 1 (area › section: tools).
 
 ## Module guide for the assistant (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`, Cindy 30)
 The Hub registration declares `capabilities.when_to_use` (one line in the assistant's «MODULI» index) and

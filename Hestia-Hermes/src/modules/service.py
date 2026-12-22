@@ -188,6 +188,9 @@ class HermesService:
                         "closed": closed}
 
         subscriptions = self.archive.get_active_subscriptions(domain=domain, event_type=event_type)
+        if event_type == "service.action_required" and domain != "system" and not subscriptions:
+            # «Something of mine needs you» is one permanent subscription (domain system): it holds whatever module asks.
+            subscriptions = self.archive.get_active_subscriptions(domain="system", event_type=event_type)
         matched_subs = [s for s in subscriptions if subscription_matches(s, payload)]
         if not matched_subs:
             logger.info(

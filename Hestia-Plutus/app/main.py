@@ -433,7 +433,8 @@ _mail_stats: dict[str, Any] = {"last_run": None, "processed": 0, "added": 0, "la
 def _mail_rules() -> list[dict]:
     senders = settings.get("plutus.mail.senders") or DEFAULT_PAYPAL_SENDERS
     return [mail_rule(MAIL_KEY, "PayPal payments", path=f"{API}/mail", domain=DOMAIN, senders=senders,
-                      description="Receipts, refunds and money received: Expenses records them by itself.")]
+                      description="Receipts, refunds and money received: Expenses records them by itself.",
+                      group="Money", icon="wallet", color="green", done="written in the expenses", page="plutus:overview")]
 
 
 def process_pending_mail() -> dict:

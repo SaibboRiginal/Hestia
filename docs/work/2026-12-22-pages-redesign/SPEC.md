@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -125,6 +125,24 @@ the home display.
 - Side bar: this month, envelopes, subscriptions; to understand: month by month, search, bank statements, what goes where. Drawn by the
   module on every page of it.
 - The hour is shown only for email and phone movements: the others know the day only.
+
+### 3.9 Email
+- **Today** is a mail program: the list on the left (by group or by date), the mail on the right, one at a time on the phone. First who
+  waits for an answer, with what they want in a few words; then what arrived since yesterday, by group. The sentence on top counts both.
+- **Who waits** is decided by a small model on headers and first words, many mails per call; Gmail's own labels and the modules' rules come
+  first, so most mails never reach it. A robot's address never waits. No model: the mails stay in their group and are asked again later.
+  Answered or put away in Gmail = it stops waiting here too (seen at the next look, every five minutes while the page is used).
+- **What was handled**: a mail rule may name its group, what was done (`group`, `done`, `icon`, `color`, `page` in `mail_rule`); the card
+  «I took care of these» leads to the page where the result is. An address is a stronger sign than a word in the subject.
+- **The answer** is prepared when the mail is opened: what they want in one sentence, two answers that differ in substance; or the owner
+  says in the box what to answer. It leaves only with «Send», inside its conversation.
+- **From chat and Telegram** nothing leaves by itself: `email_send` and `email_answer` write a draft that the owner confirms with a button
+  (in the chat that wrote it, or as a notice). Pressed twice, sent once.
+- The body of a mail is never copied: Iris keeps headers, first words and its own notes for 30 days, the rest is read when opened. The model
+  that reads a stranger's mail has no tools.
+- Side bar: today, all, sent; rules: what I check for you.
+- Found on the way: a module asking something in its own domain (`service.action_required` with a domain other than `system`) reached nobody;
+  Hermes now holds the permanent subscription for every module.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

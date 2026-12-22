@@ -146,6 +146,9 @@ Archive under `domain` (`reference_id = mail:<domain>:<gmail id>`) and calls `PO
 count, reference_ids, source}`. The module processes its unevaluated records there **and once at startup** (mail
 that arrived while it was down). Fails soft (`[🔄] event=mail_subscribe_failed`).
 
+For the «Email» page a rule may say how its mails are shown: `group` («Money»), `icon`, `color`, `done` = what the module did with them
+(«written in the expenses») and `page` = `<module>:<page>` with the result. `group` and `done` are plain English, translated at the edge.
+
 ## Module signals (`hestia_common.signals_client`)
 
 First layer of the reflection (`docs/work/2026-10-20-layered-reflection`): each domain module judges its own data

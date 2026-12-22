@@ -131,7 +131,8 @@ def _mail_rules() -> list[dict]:
     senders, queries = scout_settings.mail_rule_parts()
     return [mail_rule(MAIL_KEY, "Real estate listings", path="/api/scout/mail", domain=TARGET_DOMAIN,
                       senders=senders, queries=queries,
-                      description="Emails from property portals: Scout extracts and updates the houses.")]
+                      description="Emails from property portals: Scout extracts and updates the houses.",
+                      group="Houses", icon="home", color="blue", done="put among the houses", page="scout:houses")]
 
 
 def _on_settings_change(changed: dict) -> None:

@@ -726,7 +726,8 @@ class GoogleMailProvider:
         except HttpError as exc:
             raise self._http(exc, "watch") from exc
 
-    def send(self, to: str, subject: str, body: str) -> dict:
+    def send(self, to: str, subject: str, body: str, *, thread_id: str = "", in_reply_to: str = "") -> dict:
+        """``thread_id`` + ``in_reply_to`` (the Message-ID answered) = a reply inside its conversation, for both sides."""
         import base64
         from email.message import EmailMessage
 
@@ -734,10 +735,13 @@ class GoogleMailProvider:
             raise GoogleMailAuthError("Gmail send not authorized (scope gmail.send missing)")
         msg = EmailMessage()
         msg["To"], msg["Subject"] = to, subject
+        if in_reply_to:
+            msg["In-Reply-To"] = msg["References"] = in_reply_to
         msg.set_content(body)
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
         try:
-            sent = self._service.users().messages().send(userId="me", body={"raw": raw}).execute()
+            sent = self._service.users().messages().send(
+                userId="me", body={"raw": raw, **({"threadId": thread_id} if thread_id else {})}).execute()
         except HttpError as exc:
             if exc.resp.status in (401, 403):
                 raise self._auth_error(exc) from exc

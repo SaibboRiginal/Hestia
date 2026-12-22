@@ -3864,6 +3864,141 @@ paths:
         "200":
           description: "{status, query, count, messages[]}"
 
+  /api/email/today:
+    get:
+      tags: [Iris]
+      summary: "The «Email» page: who waits, the mail since yesterday by group (looks at the mailbox in the background)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{waiting[], groups[{id, label, icon, color, done, page, items[]}], arrived, unsorted, problem, synced_at, looking}"}
+
+  /api/email/count:
+    get:
+      tags: [Iris]
+      summary: "How many mails wait for an answer (badge)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{waiting}"}
+
+  /api/email/waiting:
+    get:
+      tags: [Iris]
+      summary: "Who waits for an answer, short (MCP tool email_waiting)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{status, waiting[], since_yesterday[], display}"}
+
+  /api/email/letters/{id}:
+    get:
+      tags: [Iris]
+      summary: "One mail with its body and what was prepared for it"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{id, who, address, subject, body, waits, answered, brief, replies[]}"}
+
+  /api/email/letters/{id}/help:
+    post:
+      tags: [Iris]
+      summary: "What they want in one sentence and up to two answers"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {wish: {type: string, description: What the owner wants to answer}}}
+      responses:
+        "200": {description: "{brief, replies[{label, text}]}"}
+        "503": {description: No answer could be prepared}
+
+  /api/email/letters/done:
+    post:
+      tags: [Iris]
+      summary: "No answer needed, or it waits again (MCP tool email_done)"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}, done: {type: boolean, default: true}}}
+      responses:
+        "200": {description: "the letter"}
+        "404": {description: Unknown mail}
+
+  /api/email/drafts:
+    post:
+      tags: [Iris]
+      summary: "A new email to confirm (MCP tool email_send): nothing leaves"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [to, body], properties: {to: {type: string}, subject: {type: string}, body: {type: string}}}
+      responses:
+        "200": {description: "{status: waiting, confirm?}: confirm when X-Session-Id is there, otherwise a notice with buttons"}
+
+  /api/email/drafts/answer:
+    post:
+      tags: [Iris]
+      summary: "An answer to confirm (MCP tool email_answer): nothing leaves"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}, text: {type: string, description: Empty = one is prepared}}}
+      responses:
+        "200": {description: "{status: waiting, confirm?}"}
+
+  /api/email/drafts/{id}/send:
+    post:
+      tags: [Iris]
+      summary: "The owner confirmed: the email leaves, once"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, message}"}
+        "409": {description: Already handled}
+
+  /api/email/drafts/{id}/drop:
+    post:
+      tags: [Iris]
+      summary: "The owner does not want it sent"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, message}"}
+        "409": {description: Already handled}
+
+  /api/email/box:
+    get:
+      tags: [Iris]
+      summary: "The whole mailbox or the sent mail, newest first, headers only"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: box, in: query, schema: {type: string, enum: [all, sent], default: all}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 40, maximum: 120}}
+      responses:
+        "200": {description: "{items[], problem, more}"}
+
   /api/email/send:
     post:
       tags: [Iris]
@@ -3876,7 +4011,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [to, subject, body]
+              required: [body]
               properties:
                 to:
                   type: string
@@ -3886,6 +4021,9 @@ paths:
                   type: string
                 thread_id:
                   type: string
+                reply_to:
+                  type: string
+                  description: Id of the mail answered (address, subject and conversation come from it)
       responses:
         "200":
           description: "{status, sent}"

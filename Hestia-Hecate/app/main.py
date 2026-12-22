@@ -1079,6 +1079,8 @@ class MailSendRequest(BaseModel):
     to: str
     subject: str
     body: str
+    thread_id: str = ""      # the provider's conversation, for a reply
+    in_reply_to: str = ""    # Message-ID of the mail answered
 
 
 def _parse_since(since: str | None) -> datetime | None:
@@ -1115,14 +1117,15 @@ def gateway_mail_status():
 
 @app.get("/api/gateway/email/messages")
 @app.get("/api/gateway/mail/messages")
-def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 20):
+def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 20, light: bool = False):
     """Search mail. ``q``: Gmail syntax, raw IMAP criteria ('FROM "x"') or free text.
 
+    ``light`` = headers and first words only (a list), without reading every body.
     Gmail API (OAuth token); an auth failure notifies the user with a re-auth button.
     """
     since_dt = _parse_since(since)
     try:
-        rows, backend = mail_gateway.search(q=q, since=since_dt, limit=max(1, min(limit, 200)))
+        rows, backend = mail_gateway.search(q=q, since=since_dt, limit=max(1, min(limit, 200)), full=not light)
     except MailUnavailable as exc:
         logger.warning("[🔄] event=gateway_email_unavailable error=%s", exc)
         return _mail_unavailable(exc, q)
@@ -1145,7 +1148,7 @@ def gateway_email_message(message_id: str):
 def gateway_email_send(req: MailSendRequest):
     """Send mail via Gmail API (scope gmail.send)."""
     try:
-        sent, backend = mail_gateway.send(req.to, req.subject, req.body)
+        sent, backend = mail_gateway.send(req.to, req.subject, req.body, req.thread_id, req.in_reply_to)
     except MailUnavailable as exc:
         logger.warning("[🔄] event=gateway_email_send_unavailable error=%s", exc)
         raise HTTPException(status_code=503, detail=_mail_problem(exc))

@@ -39,6 +39,26 @@ class FakeGmail:
                 "body": "never sent"}
 
 
+@pytest.mark.unit
+def test_a_reply_stays_in_its_conversation():
+    import base64
+    from unittest.mock import MagicMock
+
+    from providers.google import GoogleMailProvider
+
+    class Ready(GoogleMailProvider):
+        can_send = True
+
+    g = Ready.__new__(Ready)
+    g._service = MagicMock()
+    g.send("a@example.it", "Re: One", "Yes.", thread_id="t1", in_reply_to="<a@x>")
+    body = g._service.users().messages().send.call_args.kwargs["body"]
+    raw = base64.urlsafe_b64decode(body["raw"]).decode()
+    assert body["threadId"] == "t1" and "In-Reply-To: <a@x>" in raw and "References: <a@x>" in raw
+    g.send("a@example.it", "New", "Hi.")
+    assert "threadId" not in g._service.users().messages().send.call_args.kwargs["body"]
+
+
 class FakeGateway:
     def __init__(self, gmail):
         self._g = gmail

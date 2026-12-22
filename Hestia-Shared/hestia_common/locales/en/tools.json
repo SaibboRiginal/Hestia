@@ -346,14 +346,30 @@
    "limit": "Maximum number of results (max 200)"
   }
  },
- "email_send": {
-  "summary": "Sends an email.",
+ "email_waiting": {
+  "summary": "Who waits for your answer, and what arrived since yesterday."
+ },
+ "email_answer": {
   "params": {
-   "to": "Recipient",
+   "id": "Mail id",
+   "text": "Your answer (empty = one is prepared)"
+  },
+  "summary": "Answer an email; you confirm before it leaves."
+ },
+ "email_done": {
+  "params": {
+   "id": "Mail id",
+   "done": "false = it waits again"
+  },
+  "summary": "This email needs no answer any more."
+ },
+ "email_send": {
+  "params": {
+   "to": "Recipient address",
    "subject": "Subject",
-   "body": "Message body",
-   "thread_id": "Thread ID to reply in an existing thread"
-  }
+   "body": "Message body"
+  },
+  "summary": "Write a new email; you confirm before it leaves."
  },
  "email_subscriptions": {
   "summary": "Shows which modules receive which emails and the latest deliveries."

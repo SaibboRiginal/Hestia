@@ -10,7 +10,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 from app.core import wishes
-from hestia_common.i18n import tr
+from hestia_common.i18n import t as tr
 
 pytestmark = pytest.mark.unit
 

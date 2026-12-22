@@ -343,14 +343,30 @@
   },
   "summary": "Cerca messaggi email per testo."
  },
+ "email_waiting": {
+  "summary": "Chi aspetta una tua risposta e cosa è arrivato da ieri."
+ },
+ "email_answer": {
+  "params": {
+   "id": "Id dell'email",
+   "text": "La tua risposta (vuoto = la preparo io)"
+  },
+  "summary": "Risponde a un'email: parte solo dopo la tua conferma."
+ },
+ "email_done": {
+  "params": {
+   "id": "Id dell'email",
+   "done": "false = aspetta di nuovo"
+  },
+  "summary": "A questa email non serve più rispondere."
+ },
  "email_send": {
   "params": {
-   "to": "Destinatario",
+   "to": "Indirizzo del destinatario",
    "subject": "Oggetto",
-   "body": "Corpo del messaggio",
-   "thread_id": "ID thread per rispondere in un thread esistente"
+   "body": "Testo"
   },
-  "summary": "Invia una email."
+  "summary": "Scrive una nuova email: parte solo dopo la tua conferma."
  },
  "email_subscriptions": {
   "summary": "Mostra quali moduli ricevono quali email e le ultime consegne."

@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Email redesigned: who waits for your answer first, with an answer already prepared, then the rest by group and what was already handled for you; an email written by the assistant leaves only after you press «Send», on Telegram too → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
+- Questions from the wardrobe, the workouts, the documents, the calendar and the appearance now reach you: they were written but delivered to nobody → `docs/work/2026-12-22-pages-redesign/` [ai]
 - Expenses redesigned: how much you can still spend once bills and subscriptions to come are taken off, a diary by day, one envelope per category that shows what remains, «What was it?» answered with one touch → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - What the assistant says from the top of a page no longer covers the page's sentence, and undoing is called «Annulla» everywhere → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - House hunting redesigned: you say what you look for and the right houses come first, as pictures or on a map, the others are left out with the reason; one house shows how it compares, the old price, what to ask, the message for the agency, and the visit goes in your calendar → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
