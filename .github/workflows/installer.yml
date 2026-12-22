@@ -29,6 +29,9 @@ on:
         type: boolean
         default: false
 
+permissions:
+  contents: read
+
 concurrency:
   group: installer-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
