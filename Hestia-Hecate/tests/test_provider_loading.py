@@ -1,3 +1,4 @@
+import os
 from app.main import detect_gateway_providers
 
 
@@ -27,7 +28,7 @@ def test_detect_gateway_providers_empty(monkeypatch):
 def test_detect_gateway_providers_configured_google(monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "x")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "y")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "z")
+    monkeypatch.setattr("providers.google.has_stored_token", lambda: True)
 
     providers = _providers_index(detect_gateway_providers())
     assert "google" in providers
@@ -35,13 +36,37 @@ def test_detect_gateway_providers_configured_google(monkeypatch):
     assert providers["google"]["auth_status"] == "configured"
 
 
-def test_detect_gateway_providers_configured_google_token_json(monkeypatch):
+def test_old_env_token_moves_into_the_token_file(monkeypatch, tmp_path):
+    """2026-12-22: a refresh token written by hand in .env becomes data/google_token.json, then is not read again."""
+    from providers import google as gp
+    monkeypatch.setattr(gp, "_TOKEN_FILE", tmp_path / "google_token.json")
     monkeypatch.setenv(
         "GOOGLE_TOKEN_JSON",
         '{"token":"x","refresh_token":"y","client_id":"z","client_secret":"w"}',
     )
+    assert gp.adopt_env_token() is True
+    assert "GOOGLE_TOKEN_JSON" not in os.environ and gp.has_stored_token()
+    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "other")
+    assert gp.adopt_env_token() is False          # a token file is already there: it wins
+    import json as _json
+    assert _json.loads((tmp_path / "google_token.json").read_text())["refresh_token"] == "y"
 
     providers = _providers_index(detect_gateway_providers())
     assert "google" in providers
     assert providers["google"]["configured"] is True
     assert providers["google"]["auth_status"] == "configured"
+
+
+def test_old_google_lines_saved_as_key_then_emptied(monkeypatch):
+    """The service account written by hand becomes HECATE_KEY_GOOGLE_SERVICE_ACCOUNT; every old line is emptied."""
+    import app.main as m
+    calls = {}
+    monkeypatch.setenv("GOOGLE_CREDENTIALS_JSON", '{"type": "service_account"}')
+    monkeypatch.delenv("HECATE_KEY_GOOGLE_SERVICE_ACCOUNT", raising=False)
+    monkeypatch.setattr(m, "_GOOGLE_OLD_ENV", ["GOOGLE_REFRESH_TOKEN", "GOOGLE_CREDENTIALS_JSON"])
+    monkeypatch.setattr(m.connections.hub, "save_secret", lambda n, v: calls.setdefault("saved", (n, v)))
+    monkeypatch.setattr(m.connections.hub, "clear_legacy", lambda envs: calls.setdefault("cleared", envs))
+    m._adopt_old_google_lines()
+    assert calls["saved"][0] == "google_service_account"
+    assert calls["cleared"] == ["GOOGLE_REFRESH_TOKEN", "GOOGLE_CREDENTIALS_JSON"] and m._GOOGLE_OLD_ENV == []
+    assert "GOOGLE_CREDENTIALS_JSON" not in os.environ

@@ -243,6 +243,12 @@ app.include_router(ui.router())
 
 vault = ArchiveClient()
 memory = StateManager("data/state.json")  # Move this to a mounted volume!
+from providers import google as _google_provider  # noqa: E402
+# Old Google lines written by hand in .env: noted now, the token moved into data/ before the first sign-in check,
+# the lines emptied later through Hephaestus (``_adopt_old_env_lines``).
+_GOOGLE_OLD_ENV = [e for e in (*_google_provider.LEGACY_TOKEN_ENVS, *_google_provider.LEGACY_ACCOUNT_ENVS)
+                   if os.getenv(e, "").strip()]
+_google_provider.adopt_env_token()
 _calendar_registry = CalendarProviderRegistry()
 
 _CALENDAR_SOURCES = {"gcal", "outlook_calendar"}
@@ -364,16 +370,8 @@ def _get_mail_provider():
 def _provider_env_is_configured(provider: str) -> bool:
     if provider == "google":
         from providers.google import has_stored_token
-        return bool(
-            has_stored_token()
-            or os.getenv("GOOGLE_TOKEN_JSON")
-            or os.getenv("GOOGLE_CREDENTIALS_JSON")
-            or (
-                os.getenv("HECATE_KEY_GOOGLE_CLIENT_ID")
-                and os.getenv("HECATE_KEY_GOOGLE_CLIENT_SECRET")
-                and os.getenv("GOOGLE_REFRESH_TOKEN")
-            )
-        )
+        from providers.google import service_account_info
+        return bool(has_stored_token() or service_account_info())
     if provider == "microsoft":
         from providers import outlook as _outlook
         return bool(_outlook.client()[0] and (_outlook.load_refresh_token() or _outlook.client()[2]))
@@ -1962,10 +1960,32 @@ connections.register(connections.PhoneConnector(devices_api.phone_status))
 external_mcp = connections.register(connections.ExternalMcpConnector(settings=hecate_settings))
 
 
+def _adopt_old_google_lines() -> None:
+    """A service account JSON written by hand moves into HECATE_KEY_GOOGLE_SERVICE_ACCOUNT; then every old Google
+    line (refresh token, token JSON, service account) is emptied. On failure they stay, unused but the account one,
+    and the next start tries again."""
+    import base64
+    if not _GOOGLE_OLD_ENV:
+        return
+    try:
+        legacy = _google_provider.legacy_service_account()
+        if legacy and not os.getenv(_google_provider.SERVICE_ACCOUNT_KEY):
+            connections.hub.save_secret("google_service_account", base64.b64encode(legacy.encode()).decode())
+        connections.hub.clear_legacy(list(_GOOGLE_OLD_ENV))
+        for env in _GOOGLE_OLD_ENV:
+            os.environ.pop(env, None)
+        logger.info("[🔄] event=google_env_lines_adopted lines=%d", len(_GOOGLE_OLD_ENV))
+        _GOOGLE_OLD_ENV.clear()
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[🔄] event=google_env_lines_adopt_failed error=%s — kept, next start tries again",
+                       type(exc).__name__)
+
+
 def _adopt_old_env_lines() -> None:
     """Lines written by hand in .env before the cards: external MCP servers move into their card; an old Garmin
     email/password pair is emptied once Garmin has its tokens (it was only used to get them)."""
     external_mcp.adopt()
+    _adopt_old_google_lines()
     if devices_api.garmin.has_tokens() and (os.getenv("GARMIN_EMAIL") or os.getenv("GARMIN_PASSWORD")):
         try:
             connections.hub.clear_legacy(["GARMIN_EMAIL", "GARMIN_PASSWORD"])

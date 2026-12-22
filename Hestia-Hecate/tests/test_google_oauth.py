@@ -177,31 +177,22 @@ def test_token_file_counts_as_configured(monkeypatch):
 
 
 @pytest.mark.unit
-def test_provider_falls_back_from_dead_file_token_to_env(monkeypatch):
-    """A revoked token in the file must not hide a valid env refresh token."""
+def test_dead_file_token_is_dropped(monkeypatch):
+    """A revoked token in the file is deleted, so the next Google sign-in starts clean (no .env fallback)."""
     from providers import google as gp
 
     with open(os.environ["GOOGLE_TOKEN_FILE"], "w") as fh:
         json.dump({"refresh_token": "dead"}, fh)
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "alive")
-
-    tried = []
 
     def fake_refresh(self, request):
-        tried.append(self.refresh_token)
-        if self.refresh_token == "dead":
-            raise Exception("invalid_grant: Token has been expired or revoked.")
-        self.token = "ya29.new"
+        raise Exception("invalid_grant: Token has been expired or revoked.")
 
     monkeypatch.setattr(gp.Credentials, "refresh", fake_refresh)
-    monkeypatch.setattr(gp, "build", lambda *a, **k: object())
     provider = gp.GoogleCalendarProvider()
-    assert provider.is_available()
-    assert tried == ["dead", "alive"]
-    stored = json.loads(open(os.environ["GOOGLE_TOKEN_FILE"]).read())
-    assert stored["refresh_token"] == "alive"
+    assert not provider.is_available()
+    assert not os.path.exists(os.environ["GOOGLE_TOKEN_FILE"])
 
 
 @pytest.mark.unit
@@ -210,7 +201,8 @@ def test_provider_error_explains_testing_mode(monkeypatch):
 
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "dead")
+    with open(os.environ["GOOGLE_TOKEN_FILE"], "w") as fh:
+        json.dump({"refresh_token": "dead"}, fh)
 
     def fake_refresh(self, request):
         raise Exception("invalid_grant")

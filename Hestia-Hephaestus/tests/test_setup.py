@@ -316,4 +316,5 @@ def test_old_hand_written_lines_can_only_be_emptied(tmp_path):
         secrets.set_connection_secret(repo, "apollo", "GARMIN_PASSWORD", "")
     secrets.set_connection_secret(repo, "hecate", "HECATE_MCP_NOTION_URL", "")
     secrets.set_connection_secret(repo, "hecate", "GARMIN_PASSWORD", "")
+    secrets.set_connection_secret(repo, "hecate", "GOOGLE_REFRESH_TOKEN", "")   # 2026-12-22: old Google lines too
     assert (repo / "Hestia-Hecate/app/.env").read_text() == "HECATE_MCP_NOTION_URL=\nGARMIN_PASSWORD=\n"

@@ -163,11 +163,9 @@ def _notify_hecate():
 
 
 def _print_summary(creds):
-    print(f"\n  refresh_token: {creds.refresh_token}")
     print(f"  access_token:  {(creds.token or '')[:30]}...")
     print(f"  expiry:        {getattr(creds, 'expiry', '?')}")
-    print(f"\n  Copy this line into {ENV_FILE} if you want a bootstrap fallback:")
-    print(f"  GOOGLE_REFRESH_TOKEN={creds.refresh_token}")
+    print("\n  The token is saved in data/google_token.json: nothing to copy into .env.")
 
 
 if __name__ == "__main__":

@@ -58,7 +58,7 @@ def test_detect_providers_empty(monkeypatch):
 def test_detect_providers_google_configured(monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "gtoken")
+    monkeypatch.setattr("providers.google.has_stored_token", lambda: True)
 
     providers = {row["provider"]: row for row in hecate_main.detect_gateway_providers()}
     assert "google" in providers
@@ -97,7 +97,7 @@ def test_detect_providers_microsoft_configured(monkeypatch):
 def test_gateway_providers_endpoint(client, monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
-    monkeypatch.setenv("GOOGLE_REFRESH_TOKEN", "gtoken")
+    monkeypatch.setattr("providers.google.has_stored_token", lambda: True)
 
     resp = client.get("/api/gateway/providers")
     assert resp.status_code == 200

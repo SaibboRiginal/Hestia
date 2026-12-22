@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-22
+
+- Google is linked only from its card: the old Google lines written by hand in .env (refresh token, token JSON, service account) move by themselves into Hestia's own storage once and are emptied → `docs/work/2026-12-22-google-env-leftovers/` [ext-chat]
+
 ## 2026-12-14
 
 - Settings cleanup, step 3: System settings in chapters by what you want to change (brain and models, voice, notifications, calendar and accounts, thoughts, maintenance, development, data); repairs are one choice «Only tell me / Repair asking me / Repair alone» (simulation no longer on by default); one-click presets for thoughts, system checks and the brain; Modules and Home is one row per module → `docs/work/2026-12-14-settings-cleanup/` [ext-chat]
