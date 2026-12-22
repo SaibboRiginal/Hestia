@@ -152,6 +152,8 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-22 | «Do not disturb» answered ok and changed nothing | Chronos `test_the_owners_last_choice_wins` | A state picked by hand earlier stayed on top |
 | 2026-12-22 | The wardrobe found nothing for Italian words | Wardrobe `test_search_in_the_owners_words` | Only the English labels were searched |
 | 2026-12-22 | Pages failed now and then with 502/503 | `flows webui` | The Hub closed idle connections after 5 s, just as they were used again |
+| 2026-12-22 | Everything «not available» for 30–60 s after many calls together | Archive `test_one_seat_each.py` | Threads waited for connections held by answers waiting for a thread |
+| 2026-12-22 | The dataset export button always failed | Metis `test_export.py`, `flows buttons` | Choices passed by position to a function that takes them by name |
 | 2026-12-22 | «What do I have to do today» said nothing with a workout in the week plan | Chronos `test_agenda_display.py` | The today route listed only the calendar events |
 | 2026-12-22 | The site slowed down for seconds when many settings were read | Themis `test_themis_personal.py` | Every translated text read all the stored values five times |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |

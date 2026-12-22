@@ -256,13 +256,13 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     :host { display: block; height: 100vh; height: 100dvh; }
     .shell { display: flex; height: 100%; }
     /* Rail */
-    .rail { width: 76px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px 10px;
+    .rail { width: 76px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 4px 10px;
             background: var(--bg-subtle); border-right: 1px solid var(--border); overflow-y: auto; overflow-x: hidden; scrollbar-width: none; z-index: 2; }
     .logo { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 8px; border-radius: var(--radius-md); }
     .logo:hover { background: var(--surface-2); }
-    .rb { position: relative; width: 62px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px;
+    .rb { position: relative; width: 66px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 0;
           border-radius: var(--radius-md); color: var(--text-3); font: 500 10.5px/1.2 var(--font-sans); text-decoration: none !important; background: none; border: 0; cursor: pointer; }
-    .rb span:not(.tile) { max-width: calc(100% + 4px); margin: 0 -2px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .rb span:not(.tile) { max-width: 100%; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rb:hover { background: var(--surface-2); color: var(--text); }
     .rb.on { background: var(--accent-soft); color: var(--accent); }
     .rb.off { color: var(--warning); cursor: default; }
@@ -363,10 +363,10 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .conn[data-state=disconnected] .dot { background: var(--danger); }
     @media (max-width: 860px) {
       .rail { display: none; }
-      .panel { position: fixed; inset: 0 auto 0 0; z-index: 800; width: min(300px, 86vw) !important; transform: translateX(-100%); display: flex !important;
-               transition: transform var(--dur) var(--ease); box-shadow: var(--shadow-3); background: var(--bg-subtle); padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+      .panel { position: fixed; inset: 0 auto 0 0; z-index: 800; width: min(300px, 86vw) !important; transform: translateX(-100%); visibility: hidden; display: flex !important;
+               transition: transform var(--dur) var(--ease), visibility var(--dur); box-shadow: var(--shadow-3); background: var(--bg-subtle); padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
       .panel hx-resize { display: none; }
-      .mobile-open .panel { transform: none; }
+      .mobile-open .panel { transform: none; visibility: visible; }
       .mobile-open .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 790; }
       .opener, .panel-closed .opener { display: inline-grid; top: 12px; }
       main { --head-inset: 44px; padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }

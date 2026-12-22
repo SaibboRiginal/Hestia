@@ -811,5 +811,6 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 - A page of the user is arranged also without dragging: «Move earlier» and «Move later» on every widget (touch and keyboard); a new page opens
   the catalog of widgets at once.
 - Settings: the technical key is shown only at the technical level; only one of «Settings» and «Technical settings» is highlighted.
+- The menu closed on the phone is out of the reach of the keyboard and of screen readers; the names under the icons of the bar are never cut.
 - An answer that fails on the road (module restarting, Hub not reachable) is said in words («Not available right now»): `CentralSettingsController`,
   `HubClient.RouteRawAsync`, `ChatHub` and the calendar export used to pass the English message of the HTTP library.

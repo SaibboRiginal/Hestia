@@ -598,3 +598,5 @@ state picked by hand answered ok and changed nothing. Errors for people (agenda,
 `GET /api/calendar/agenda/today` (tool `agenda_today`) also returns `plan`: what the week plan still has to do today (skipped, done and cancelled
 items are left out), and the card lists it under the events. «What do I have to do today» used to answer «nothing» on a day with a workout. The
 plan not being readable never blocks the events.
+
+With the filters closed (narrow page) their buttons are out of the reach of the keyboard too.

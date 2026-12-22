@@ -23,6 +23,8 @@ import time
 INTERNAL = re.compile(r"\b(alt\d?|pl|f)::|\bNone\b|\bnull\b|Traceback|[a-z]+_[a-z]+_[a-z]+")
 NOT_PRESSED = re.compile(r"riavvia|aggiorna hestia|ripristina|installa|esci$|log out|arresta|spegni il|fuori casa|tunnel|"
                          r"scarica modell|avvia (il )?backup|svuota tutto|elimina tutt", re.I)
+# Whatever a button is called, these never leave the browser: a public tunnel, an update, a restart, an install.
+NEVER_SENT = re.compile(r"/(tunnel|update/(apply|back|answer)|restart|install|rollback|brain/pull|voice/pull)(/|\?|$)")
 # Calls of the frame around the page: the page is ready without them.
 BACKGROUND = re.compile(r"/hubs?/|/webui/settings$|central-settings|/presence|/counts|/finance/summary|/ui/chats|appearance/now|/now\b")
 FOLLOWED: set = set()
@@ -54,7 +56,7 @@ COLLECT = r"""(scope) => {
     if (e.tagName === 'A') look += '|' + e.getAttribute('href');
     window.__press.push(e);
     out.push({ i: i++, tag: e.tagName.toLowerCase(), type: e.type || '', text: label(e), look, off, title: e.title || '',
-               href: e.tagName === 'A' ? e.getAttribute('href') : null, on: /\b(on|active|selected)\b/.test(e.getAttribute('class') || '') || e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-current') === 'page' });
+               href: e.tagName === 'A' ? e.getAttribute('href') : null, on: /\b(on|active|selected)\b/.test(e.getAttribute('class') || '') || e.getAttribute('aria-selected') === 'true' || e.getAttribute('aria-pressed') === 'true' || e.getAttribute('aria-current') === 'page' });
   }
   return { items: out, over: over.length };
 }"""
@@ -95,6 +97,7 @@ class Crawl:
         self.went: set = set()
         self.clean = ""
         self.flying = 0
+        page.route(NEVER_SENT, lambda r: r.fulfill(status=200, json={"status": "ok"}) if r.request.method != "GET" else r.continue_())
         page.on("pageerror", lambda e: self.breaks.append(str(e)[:300]))
         page.on("console", lambda m: self.breaks.append("console: " + m.text[:300]) if m.type == "error" and "Failed to load" not in m.text else None)
         page.on("request", lambda r: self._sent(r))
@@ -314,7 +317,8 @@ class Crawl:
 def pages(http, web: str) -> list[str]:
     cat = http("GET", f"{web}/api/webui/plugins/catalog")[1]
     rows = cat["contributions"]["webui"]["page"]
-    return ["/home", "/settings?level=technical", "/system", "/discover", "/agenda", "/notifications", "/chat"] + [
+    return ["/today", "/home", "/settings?level=technical", "/system", "/discover", "/agenda", "/notifications", "/chat",
+            "/spaces", "/connections", "/machines", "/updates", "/download", "/setup?step=voice", "/setup?step=away"] + [
         f"/p/{p['module']}/{p['local_id']}" for p in rows if not p.get("detail") and ":" not in p["local_id"]]
 
 
@@ -442,34 +446,42 @@ def flow_widgets(ctx: dict) -> None:
         os.environ["BUTTONS_PAGES"] = old
 
 
+RELOADS = {"Lingua", "Language", "Accesso senza token sulla rete di casa", "Access without a token on the home network"}
+
+
 def flow_knobs(ctx: dict) -> None:
     """Every setting changed by hand on the page (toggle, menu, number, time, text, list, slider), read back, put back."""
-    from flows import SHOTS, WEBUI, browser, http, need, step
+    from flows import SHOTS, WEBUI, browser, http, hub, need, step
     api = f"{WEBUI}/api/webui/central-settings"
     # Addresses and presets of the bench itself, and what other pages edit.
-    skip = re.compile(r"^(oracle\.(providers|chains|models|provider)|.*\.(address|url|host|port))")
+    skip = re.compile(r"^(oracle\.(providers|chains|models)$|.*\.(address|url|host|port))")
 
     def every():
         items = {i["key"]: i for i in http("GET", f"{api}/items")[1]["items"]}
         pw, br = browser()
         bad, done, seen, other = [], 0, set(), []
-        for where in ("/settings", "/settings?level=technical"):
+        for where in os.environ.get("KNOBS_PAGES", "/settings /settings?level=technical").split():
             pg = br.new_page(viewport={"width": 1440, "height": 900}, locale="it-IT")
             c = Crawl(WEBUI, pg)
             c.url = where
             c.open(where)
-            for _ in range(20):
-                if pg.locator("hx-setting").count():
-                    break
-                pg.wait_for_timeout(500)
+            pg.locator("hx-setting").first.wait_for(timeout=20000)
             pg.wait_for_timeout(1500)
             rows = pg.locator("hx-setting")
             names = rows.evaluate_all("l => l.map(e => e.querySelector('.lbl span').textContent.trim())")
             by: dict = {}
             for i in items.values():
                 by.setdefault(i["label"], []).append(i)
-            for n, name in enumerate(names):
-                row = rows.nth(n)
+            order = sorted(range(len(names)), key=lambda n: names[n] in RELOADS)      # they load the page again: last
+            for n in order:
+                name, row = names[n], rows.nth(n)
+                if n % 40 == 0:
+                    print(f"  {where}: {n} of {len(names)}", flush=True)
+                try:
+                    row.wait_for(state="attached", timeout=8000)
+                except Exception:
+                    bad.append(f"{name}: no longer on the page")
+                    continue
                 text = row.inner_text()
                 if INTERNAL.search(text) or re.search(r"undefined|\[object", text):
                     bad.append(f"{name}: technical words «{' '.join(text.split())[:120]}»")
@@ -525,8 +537,17 @@ def flow_knobs(ctx: dict) -> None:
                         old = box.input_value()
                         box.fill(old + ("\nprova" if kind == "area" and hit and hit[0]["type"] == "list" else " prova"))
                         box.press("Tab")
-                    c.quiet(200)
-                    puts = [x for x in c.calls if x[0] == "PUT"]
+                    if kind == "area" and hit and hit[0]["type"] == "object":           # broken on purpose: it must say so
+                        pg.wait_for_timeout(300)
+                        if not any(t.startswith("danger") for t in pg.evaluate(TOASTS)):
+                            bad.append(f"{name}: broken JSON taken without a word")
+                        done += 1
+                        continue
+                    for _ in range(40):
+                        pg.wait_for_timeout(100)
+                        puts = [x for x in c.calls if x[0] == "PUT" and "/key/" in x[1]]
+                        if puts:
+                            break
                     if not puts:
                         bad.append(f"{name} ({kind}): the change is not saved")
                         continue
@@ -536,14 +557,14 @@ def flow_knobs(ctx: dict) -> None:
                         note = " ".join(pg.evaluate(TOASTS))
                         bad.append(f"{key_} ({kind}): refused {puts[-1][2]} {note[:160]}")
                     else:
-                        now = {i["key"]: i for i in http("GET", f"{api}/items?module={items[key_]['module']}")[1]["items"]}[key_]
+                        now = {i["key"]: i for i in hub("themis", "GET", "api/settings", query={"module": items[key_]["module"]})[1]["items"]}[key_]
                         if json.dumps(now["value"]) == json.dumps(items[key_]["value"]):
                             bad.append(f"{key_} ({kind}): still {now['value']!r}")
                         done += 1
                     if items[key_]["source"] == "default":
-                        http("DELETE", f"{api}/key/{key_}")
+                        hub("themis", "DELETE", f"api/settings/key/{key_}")
                     else:
-                        http("PUT", f"{api}/key/{key_}", {"value": items[key_]["value"]})
+                        hub("themis", "PUT", f"api/settings/key/{key_}", {"value": items[key_]["value"]})
                 except Exception as exc:
                     bad.append(f"{name} ({kind}): {str(exc).splitlines()[0][:140]}")
             bad += [str(x) for x in dict.fromkeys(c.breaks)]

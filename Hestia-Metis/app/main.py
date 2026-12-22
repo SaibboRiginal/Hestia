@@ -257,9 +257,9 @@ def metis_now_refresh(body: dict | None = None):
     return out
 
 
-def _traces_call(fn, *args):
+def _traces_call(fn, *args, **kwargs):
     try:
-        return fn(*args)
+        return fn(*args, **kwargs)
     except Invalid:
         raise
     except Exception as exc:  # noqa: BLE001 — Archive away
@@ -336,7 +336,8 @@ def _review_card(limit: int = 1) -> dict:
 def metis_export(body: dict | None = None):
     """«Export»: JSONL zip (sft, dpo, eval, card). ``{plain: false}`` = names and contacts hidden (default)."""
     b = body or {}
-    return _traces_call(exporter.build, not bool(b.get("plain")), bool(b.get("include_unreviewed")))
+    return _traces_call(exporter.build, masked=not bool(b.get("plain")),
+                        include_unreviewed=bool(b.get("include_unreviewed")))
 
 
 @app.get("/api/metis/export")
