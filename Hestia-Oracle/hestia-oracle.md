@@ -155,6 +155,8 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
   prompt explains `[[m:WHO ACT WHERE]]` (grammar in `hestia_common.stage`). The stream filter takes the markers out of tokens,
   `final.reply` and the saved history, also when cut across tokens, and sends `{"type":"signal","event":"mascot.stage",
   "data":{who, act, where?}}` (at most 3). Unknown orders disappear. An answer made only of orders is written as 👌.
+  With `stage.stickers` (Telegram, no page) the prompt offers `[[m:WHO ACT]]` with the poses that work as a picture (`STICKERS`): one
+  at most, no place.
 - **Reactions** (`core/services/reaction_marker.py`): for `webui`/`telegram` owner turns the prompt allows a leading
   `[[r:EMOJI]]`; the stream filter turns it into `{"type":"reaction","emoji"}` before the text, strips it from
   tokens, `final.reply` and the saved history; a marker-only answer → `final.reaction_only: true`, `reply: ""`.

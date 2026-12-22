@@ -32,8 +32,8 @@
     `aphrodite.describe`; without an answer the owner's words are used), then Apollo draws one picture per pose: `idle` first,
     when it is there the others (pet: run, sit, sleep, jump, play; assistant: talk, think, happy, judge, sleep). Each picture
     **starts from the ready-made character in that pose**, grey (then in the colour of the `idle` just drawn) on a quiet
-    grey background (light for a dark character; a strong colour would end up in the fur), strength 0.75: so the pose, the side it looks at and the empty background come out right with any model; a text
-    alone does not get them. Same seed for all the poses, asked again = another seed.
+    grey background (light for a dark character), strength 0.75: so the pose, the side it looks at and the empty background
+    come out right with any model; a text alone does not get them. Same seed for all the poses, asked again = another seed.
   - From the owner's drawings: PNG, WebP, JPEG or GIF with a plain or transparent background; one is enough; several, or an
     animated GIF, are the frames of that pose.
   - `drawing.py` (Pillow only, no model): cuts the character out (its own transparency, or the flat background found on the
@@ -50,13 +50,15 @@
   fast chain) answers with 1–3 orders (`hestia_common.stage`). Themis settings `aphrodite.director.daily` (12) and
   `aphrodite.director.gap_minutes` (20); the count of the day is a row of kind `director`, written before asking. Limit
   reached or no answer = no orders, nothing else changes.
+- **Stickers** (`GET /sticker?who=&act=&client=`): who lives on the site in one pose, as WebP 512 px with a white line around, for
+  a client without a page (Telegram). A drawn character uses its own pose picture, a pixel one a frame of the sheet.
 - Archive `appearance-store` (`profile`, `character`, `choice`, `moment`, `director`); export/import section `look`.
 
 ## API (`/api/appearance`)
 
 `GET /now?client=` · `GET/POST /profiles` · `PUT /profiles/{key}` · `GET/POST /characters` · `PUT/DELETE /characters/{id}` ·
 `PUT/DELETE /characters/{id}/poses/{pose}` (own drawings) · `POST /characters/{id}/draw` (draw again) ·
-`GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
+`GET /sticker` · `GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
 `GET /image/{id}` (a background, a sheet or a pose, `builtin:<key>` too; only pictures this module uses).
 
 ## Tools (Telegram area «Images and look»)

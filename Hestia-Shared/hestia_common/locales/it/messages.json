@@ -8908,5 +8908,8 @@
   "Turns your description of a new character into words for the image generator.": "Trasforma la tua descrizione di un personaggio nuovo in parole per il generatore di immagini.",
   "New character": "Nuovo personaggio",
   "Draw a character again": "Ridisegna un personaggio",
-  "Delete a character": "Elimina un personaggio"
+  "Delete a character": "Elimina un personaggio",
+  "nobody here": "qui non c'è nessuno",
+  "Minutes between two stickers": "Minuti tra due adesivi",
+  "In the chat the assistant can send a sticker of itself or of the pet that lives on the site. At least this much time passes between one and the next.": "In chat l'assistente può mandare un adesivo di sé o dell'animale che vive sul sito. Tra uno e l'altro passa almeno questo tempo."
 }

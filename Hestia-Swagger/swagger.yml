@@ -535,7 +535,7 @@ components:
         stage:
           type: object
           nullable: true
-          description: "Characters on the owner's screen: {who: [assistant, pet], places: [names of blocks, max 14]}. The answer may then carry signal frames {type: signal, event: mascot.stage, data: {who, act, where?}}, never the markers. docs/work/2026-12-22-mascot-game"
+          description: "Characters on the owner's screen: {who: [assistant, pet], places: [names of blocks, max 14]}. The answer may then carry signal frames {type: signal, event: mascot.stage, data: {who, act, where?}}, never the markers. With stickers: true (Telegram) the orders are pictures: no places, one at most. docs/work/2026-12-22-mascot-game"
 
     DisplayBlock:
       type: object
@@ -14698,6 +14698,20 @@ paths:
         - {name: bid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
+
+  /api/appearance/sticker:
+    get:
+      tags: [Aphrodite]
+      summary: "Who lives on the site, in one pose, as a chat sticker {mime: image/webp, data_b64} (long side 512 px); an unknown pose is the idle one"
+      servers:
+        - url: http://localhost:19023
+      parameters:
+        - {name: who, in: query, schema: {type: string, enum: [assistant, pet], default: pet}}
+        - {name: act, in: query, schema: {type: string, default: cheer}, description: "STICKERS of hestia_common.stage"}
+        - {name: client, in: query, schema: {type: string, default: webui}}
+      responses:
+        "200": {description: OK}
+        "404": {description: nobody lives there}
 
   /api/appearance/choice/{client}:
     get:

@@ -21,7 +21,7 @@ from hestia_common.i18n import t as tr
 from hestia_common.module_kit import Invalid, NotFound, now_iso
 
 from . import drawing
-from .characters import ANIMATIONS, ASSETS, PREFIX, ROLES, Characters, _meta, check_sheet
+from .characters import ANIMATIONS, ASSETS, ROLES, Characters, _meta, builtin_sheet, check_sheet
 
 logger = logging.getLogger("hestia_aphrodite.studio")
 
@@ -38,11 +38,11 @@ POSES: dict[str, dict[str, str]] = {
                   "judge": "arms crossed, unimpressed look, one eyebrow up, front view", "sleep": "sleeping, eyes closed, head down, front view"},
 }
 STYLE = {"pixel": "pixel art game sprite, thick clean outline, few flat colours",
-         "drawn": "clean anime line art, soft cel shading, cute game character"}
+         "drawn": "flat anime illustration, clean thick line art, simple cel shading, chibi mascot"}
 NEGATIVE = ("text, watermark, frame, scenery, room, furniture, ground, shadow, cropped, two characters, collage, sprite sheet, "
             "extra legs, extra arms, blurry, photo")
 STRENGTH = .75              # enough to forget the grey character it starts from, not its pose
-# The background it starts from: a quiet grey (a strong colour ends up in the fur), light for who is dark.
+# The background it starts from: a quiet grey (its tint on the edges harms nobody), light for who is dark.
 BACK, LIGHT_BACK = (78, 92, 96), (208, 216, 220)
 DARK = re.compile(r"\b(black|dark|night|shadow|raven|crow|panther|charcoal|navy|bat|gr[ea]y)\b", re.I)
 
@@ -120,7 +120,7 @@ class Studio:
             raise Invalid(tr("poses: ") + ", ".join(ANIMATIONS[row["role"]]))
         if pose != "idle" and not (row.get("poses") or {}).get("idle"):
             raise Invalid(tr("at least the still pose is needed"))
-        ids = [self._blob(drawing.png(im), "pose") for im in self._cut(files)]
+        ids = [self._blob(drawing.png(im), "pose") for im in self._cut(files, row["role"])]
 
         def change(row: dict) -> dict:
             row["poses"][pose] = ids
@@ -130,12 +130,12 @@ class Studio:
         return self._change(cid, change)
 
     @staticmethod
-    def _cut(files: list[bytes]) -> list[Image.Image]:
+    def _cut(files: list[bytes], role: str) -> list[Image.Image]:
         try:
             frames = [f for data in files[:drawing.MAX_FRAMES] for f in drawing.frames_of(data)][:drawing.MAX_FRAMES]
             if not frames:
                 raise drawing.Unreadable("nothing")
-            return drawing.cut_out(frames)
+            return drawing.cut_out(frames, shoes=role == "assistant")
         except drawing.Unreadable as exc:
             logger.info("event=aphrodite_drawing_unreadable reason=%s", exc)
             raise Invalid(tr("I can't separate the character from the background: use a picture with a plain or transparent background")
@@ -181,7 +181,7 @@ class Studio:
         if any(c["name"].casefold() == name.casefold() for c in self.characters.all(role)):
             raise Invalid(tr("there is already a character with this name"))
         if files:
-            self._cut(files[:1])                          # a bad file is told before anything is saved
+            self._cut(files[:1], role)                          # a bad file is told before anything is saved
         c = self._write(self.characters.new_id(), {
             "name": name, "role": role, "look": look, "style": style if style in drawing.STYLES else "pixel", "poses": {}, "mirror": [],
             "sheet": "", "making": {}, "failed": {}, "seed": random.randint(1, 2 ** 31)})
@@ -208,21 +208,35 @@ class Studio:
             self._write(cid, {**self._row(cid), "words": words})
         return words
 
+    @staticmethod
+    def _no_flame(im: Image.Image) -> None:
+        """Without the flame on the head of the ready-made assistant: a model takes it for a lock of hair."""
+        px, w, h = im.load(), im.width, im.height
+        for x in range(w):
+            column = [px[x, y] for y in range(h // 3)]
+            flame = next((y for y, (r, g, b, a) in enumerate(column) if a and r > 200 and b < 120), None)
+            hair = next((y for y, (r, g, b, a) in enumerate(column) if a and b > r + 25 and b > 110), None)
+            if flame is not None and hair is not None and flame < hair:
+                im.paste((0, 0, 0, 0), (x, 0, x + 1, hair))
+
     def guide(self, role: str, pose: str, words: str, tint: tuple[int, ...] | None = None) -> bytes:
         """The picture a pose starts from: a ready-made character in that pose, grey (or in the colour of this one)."""
         key = "cat_grey" if role == "pet" else "spirit_he" if re.search(r"\b(man|boy|male|he)\b", words, re.I) else "spirit_she"
         about, (w, h) = _meta()[key], _meta()[key]["frame"].values()
         row = about["animations"].get(pose, about["animations"]["idle"])["row"]
         im = Image.open(ASSETS / f"{key}.png").convert("RGBA").crop((0, row * h, w, (row + 1) * h))
+        if role == "assistant":
+            self._no_flame(im)
         im = im.crop(im.getbbox())
-        light = im.convert("L").point([90 + v // 3 for v in range(256)])
+        light = im.convert("L").point([90 + v // 3 if role == "pet" else 50 + v * 2 // 3 for v in range(256)])
         c = tint or (255, 255, 255)
         im = Image.merge("RGBA", (*(light.point([min(255, int(v * (.45 + .55 * k / max(c)))) for v in range(256)]) for k in c), im.getchannel("A")))
         size = SIZE[role]
-        k = min(size[0] * .7 / im.width, size[1] * .8 / im.height)
+        high, foot = (.8, .9) if role == "pet" else (.66, .8)            # room for the legs the ready-made assistant has not
+        k = min(size[0] * .7 / im.width, size[1] * high / im.height)
         im = im.resize((round(im.width * k), round(im.height * k)), Image.Resampling.BICUBIC)
         out = Image.new("RGB", size, LIGHT_BACK if DARK.search(words) else BACK)
-        out.paste(im, ((size[0] - im.width) // 2, round(size[1] * .9) - im.height), im)
+        out.paste(im, ((size[0] - im.width) // 2, round(size[1] * foot) - im.height), im)
         buf = io.BytesIO()
         out.filter(ImageFilter.GaussianBlur(size[0] / 90)).save(buf, "PNG")
         return buf.getvalue()
@@ -282,7 +296,7 @@ class Studio:
             return {"stored": False}
         whole = (row.get("making") or {}).get(pose) == "all"
         try:
-            [picture] = self._cut([self._bytes(blobs[0])])
+            [picture] = self._cut([self._bytes(blobs[0])], row["role"])
             if pose != "idle" and row["poses"].get("idle"):
                 picture = drawing.same_colours(picture, drawing.frames_of(self._bytes(row["poses"]["idle"][0]))[0])
             c = self.set_pose(cid, pose, [drawing.png(picture)])
@@ -314,6 +328,18 @@ class Studio:
                                      "_message": tr("The drawings are done: choose it in Look to have it on the site."),
                                      "level": "info", "target": "owner", "icon": "palette", "_link": {"module": "aphrodite", "page": "look"}}})
 
-    def reason(self, why: str) -> str:
-        return {"not_configured": tr("The image generator is not linked yet."), "unreachable": tr("The image generator is not ready"),
-                "no_model": tr("ComfyUI has no model: put one in its «checkpoints» folder.")}.get(why, why)
+    # ── a sticker ───────────────────────────────────────────────────────────
+    def sticker(self, c: dict, act: str) -> dict:
+        """``{mime, data_b64}``: the character in that pose, for a client without a page."""
+        anim = {"cheer": "happy"}.get(act, act)
+        soft, row = c.get("scale", 2) < 1, c["animations"].get(anim) or c["animations"]["idle"]
+        sources = drawing.MOTION[c["role"]].get(anim, (("idle",),))[0]
+        pose = next((p for p in sources if (c.get("poses") or {}).get(p)), "") if soft else ""
+        if pose:                                          # the drawing itself is larger than its frame in the sheet
+            im = drawing.frames_of(self._bytes(c["poses"][pose][0]))[0]
+        else:
+            w, h, i = c["frame"]["w"], c["frame"]["h"], row["frames"] // 2
+            raw = builtin_sheet(c["sheet"])
+            data = base64.b64decode(raw["data_b64"]) if raw else self._bytes(c["sheet"])
+            im = drawing.frames_of(data)[0].crop((i * w, row["row"] * h, (i + 1) * w, (row["row"] + 1) * h))
+        return {"mime": "image/webp", "data_b64": base64.b64encode(drawing.sticker(im, soft)).decode()}

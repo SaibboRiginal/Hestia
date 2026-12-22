@@ -17,7 +17,7 @@ from typing import Any
 import requests
 
 from telegram_bot import catalog, core, store, ui
-from telegram_bot.services import assistant_questions, chat_queue, chat_wait, reactions, voice_service
+from telegram_bot.services import assistant_questions, chat_queue, chat_wait, reactions, stickers, voice_service
 from telegram_bot.services.reply_renderer import ReplyRenderer
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -146,6 +146,7 @@ def ask_oracle(chat_id, session_id: str, user_text: str, status_message_id: int,
     signals: list[dict[str, Any]] = []
     questions: list[dict[str, Any]] = []
     instructions = core.build_client_instructions_for_chat(str(chat_id))
+    on_stage = stickers.stage(chat_id)
     if extra_instructions:
         instructions = f"{instructions}\n{extra_instructions}" if instructions else extra_instructions
     try:
@@ -161,6 +162,7 @@ def ask_oracle(chat_id, session_id: str, user_text: str, status_message_id: int,
                 **({"queued": queued} if queued else {}),
                 **({"quoted": quoted} if quoted else {}),
                 **({"spoken": True} if spoken else {}),
+                **({"stage": on_stage} if on_stage else {}),
             },
             stream=True,
             # (connect, max silence between chunks)
@@ -313,6 +315,7 @@ def _one_turn(message, chat_id, user_text: str, *, status_msg=None, spoken: bool
                                       reply_to=getattr(message, "message_id", None))
         except Exception as exc:              # the text reply is already there: voice is an addition
             logger.warning("[🔄] event=voice_after_reply_failed chat_id=%s error=%s", chat_id, exc)
+        stickers.send(chat_id, result.signals)
         send_oracle_questions(chat_id, session_id, result.signals, result.questions)
         return result.signals
     except Exception as error:
