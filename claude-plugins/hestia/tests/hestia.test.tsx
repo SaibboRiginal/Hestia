@@ -8,24 +8,33 @@ const answers: Record<string, unknown> = {
   memory_note: { saved: [{ fact: 'Likes coffee' }], skipped: [] },
 }
 
+declare const setTimeout: (fn: (value?: any) => void, ms: number) => unknown
+let connected = true
+let clock = 1_000
+let opened: string[] = []
+let sent: string[] = []
 const engine = (on: any) => {
   on('command.register', (_: unknown, e: { name: string }) => ({ value: { command: e.name } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
-  on('mcp.connect', () => ({ value: { isConnected: true, server: 'plugin:hestia:hestia' } }))
+  on('mcp.connect', () => ({ value: { isConnected: connected, server: 'plugin:hestia:hestia' } }))
   on('mcp.call', (_: unknown, e: { tool: string }) => {
     const out = answers[e.tool] ?? {}
     return { value: { content: [{ type: 'text', text: JSON.stringify(out) }], isError: false, structuredContent: out } }
   })
   on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'You are Claude.', scope: 'shared' }] }))
   on('tool.check', () => ({ decision: 'allow' }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('clock.now', () => ({ value: 1_000 }))
+  on('ui.open', (_: unknown, e: any) => { opened.push(e.id); return { value: { isPlaced: true } } })
+  on('prompt.submit', (_: unknown, e: any) => { sent.push(e.text); return { text: e.text } })
+  on('clock.every', () => new Promise(() => {})) // no period passes by itself in a test
+  on('clock.after', () => new Promise(done => setTimeout(() => done({ value: undefined }), 20)))
+  on('clock.now', () => ({ value: clock }))
   on('ui.render', ($: any, e: any) => {
     const { Box } = $.ui.resolve(e)
     return <Box />
   })
 }
 
+const soon = () => new Promise(done => setTimeout(done, 60)) // what is handed to Claude goes right after the press
 const OPTIONS = { options: { url: 'https://hestia.example.org', default_mode: 'off' } }
 const TOOL = 'mcp__plugin_hestia_hestia__memory_recall'
 const compose = { model: 'm', promptModel: 'm', surfaces: [], tools: [], outputStyle: null, traits: [] }
@@ -54,10 +63,10 @@ test('tools: tools without persona; remember saves through memory_note', OPTIONS
   engine(on)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await $.command.run({ command: 'hestia', args: 'tools' } as any)
-  expect((await $.prompt.compose(compose as any)).sections.map(s => s.id)).toEqual(['intro'])
+  expect((await $.prompt.compose(compose as any)).sections.map(s => s.id)).toEqual(['intro', 'hestia:care'])
   expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('allow')
   const { text } = await $.command.run({ command: 'hestia', args: 'remember Likes coffee' } as any)
-  expect(text).toBe('Remembered in Hestia (1).')
+  expect(text).toBe('Saved in the memory of Hestia (1).')
 })
 
 test('the band draws the three modes on every surface, and switches', OPTIONS, async ($, on) => {
@@ -82,7 +91,7 @@ test('texts follow the owner language from the profile; Italian words work after
   const { text } = await $.command.run({ command: 'hestia', args: 'strumenti' } as any)
   expect(text).toBe('Strumenti di Hestia attivi, voce di Claude.')
   const saved = await $.command.run({ command: 'hestia', args: 'ricorda Ama il caffè' } as any)
-  expect(saved.text).toBe('Ricordato in Hestia (1).')
+  expect(saved.text).toBe('Salvato nella memoria di Hestia (1).')
   answers.assistant_profile = { ...(answers.assistant_profile as object), language: 'en' }
 })
 
@@ -109,4 +118,117 @@ test('on: every button on the band, and «?» opens the explanation, also while 
   const pane = await $.ui.mount({ plugin: 'hestia', surface: 'desktop', component: 'Pane', requestId: 'hestia-pane', props: {} } as any)
   expect(JSON.stringify(await pane.drawn())).toContain('Plain Claude: nothing of Hestia comes in')
   await pane.unmount()
+})
+
+const BAND = {
+  plugin: 'hestia', surface: 'desktop', component: 'AbovePrompt', requestId: 'band',
+  props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 } },
+} as any
+
+test('every button asks first: only a confirmation, never a double click, does it', OPTIONS, async ($, on) => {
+  opened = []
+  sent = []
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'hestia', args: 'on' } as any)
+  const done = () => opened.length + sent.length
+  for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+    const ui = await $.ui.mount({ ...BAND, surface })
+    for (const key of ['remember', 'memory', 'status', 'development']) {
+      const before = done()
+      await ui.press({ key })
+      expect(await ui.find({ key: 'confirm' })).toBeDefined()
+      expect(await ui.find({ key })).toBeUndefined()
+      await ui.press({ key: 'confirm' }) // the second half of a double click
+      expect(done()).toBe(before)
+      expect(await ui.find({ key: 'confirm' })).toBeDefined()
+      await ui.press({ key: 'cancel' })
+      expect(await ui.find({ key: 'confirm' })).toBeUndefined()
+      expect(done()).toBe(before)
+      await ui.press({ key })
+      clock += 1_000
+      await ui.press({ key: 'confirm' })
+      await soon()
+      expect(done()).toBe(before + 1)
+      expect(await ui.find({ key: 'confirm' })).toBeUndefined()
+    }
+    await ui.unmount()
+  }
+})
+
+test('the band uses the name the owner gave the assistant, from the field or from the profile text', OPTIONS, async ($, on) => {
+  const before = answers.assistant_profile as object
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  for (const [profile, name] of [
+    [{ text: 'YOU ARE Luna INSIDE CLAUDE (the owner decides)' }, 'Luna'],
+    [{ text: 'YOU ARE Luna INSIDE CLAUDE (the owner decides)', name: 'Anna Maria' }, 'Anna Maria'],
+  ] as const) {
+    answers.assistant_profile = { ...before, ...profile }
+    const { text } = await $.command.run({ command: 'hestia', args: 'on' } as any)
+    expect(text).toContain(`I'm ${name}`)
+    await $.command.run({ command: 'hestia', args: 'off' } as any)
+    const ui = await $.ui.mount(BAND) // off: the name stays
+    const drawn = JSON.stringify(await ui.drawn())
+    expect(drawn).toContain(`${name} answers`)
+    expect(drawn).toContain('Claude uses Hestia')
+    await ui.unmount()
+  }
+  answers.assistant_profile = before
+})
+
+test('the state is a summary, and a repair goes to Claude only once confirmed', OPTIONS, async ($, on) => {
+  const before = answers.system_status
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  const band = async (status: unknown) => {
+    answers.system_status = status
+    await $.command.run({ command: 'hestia', args: 'tools' } as any)
+    const ui = await $.ui.mount(BAND)
+    return { ui, drawn: JSON.stringify(await ui.drawn()) }
+  }
+  const fine = await band({ services: { hub: { status: 'up' }, chronos: { status: 'up' } } })
+  expect(fine.drawn).toContain('All fine: the 2 parts of Hestia answer')
+  expect(await fine.ui.find({ key: 'fix' })).toBeUndefined()
+  await fine.ui.unmount()
+
+  sent = []
+  const bad = await band({ services: { hub: { status: 'up' }, chronos: { status: 'down', error: 'timeout' } } })
+  expect(bad.drawn).toContain('To fix: Agenda')
+  await bad.ui.press({ key: 'fix' })
+  expect(sent.length).toBe(0)
+  clock += 1_000
+  await bad.ui.press({ key: 'confirm' })
+  await soon()
+  expect(sent.length).toBe(1)
+  expect(sent[0]).toContain('chronos (down: timeout)')
+  await bad.ui.unmount()
+
+  await $.command.run({ command: 'hestia', args: 'status' } as any)
+  const pane = await $.ui.mount({ plugin: 'hestia', surface: 'desktop', component: 'Pane', requestId: 'hestia-pane', props: {} } as any)
+  const rows = JSON.stringify(await pane.drawn())
+  expect(rows).toContain('Agenda')
+  expect(rows).not.toContain('System map') // what works is not listed
+  expect(await pane.find({ key: 'fix' })).toBeDefined()
+  await pane.unmount()
+  answers.system_status = before
+})
+
+test('a stopped Hestia: «Start» on the band, and /hestia start works while off', OPTIONS, async ($, on) => {
+  connected = false
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  sent = []
+  await $.command.run({ command: 'hestia', args: 'avvia' } as any)
+  await soon()
+  expect(sent.length).toBe(1)
+  await $.command.run({ command: 'hestia', args: 'tools' } as any)
+  const ui = await $.ui.mount(BAND)
+  await ui.press({ key: 'fix' })
+  clock += 1_000
+  await ui.press({ key: 'confirm' })
+  await soon()
+  expect(sent[1]).toContain('probably stopped')
+  await ui.unmount()
+  connected = true
 })

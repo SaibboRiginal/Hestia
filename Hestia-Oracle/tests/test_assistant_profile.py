@@ -74,3 +74,18 @@ def test_profile_carries_the_owner_language():
     from core.services import prompt_config
     with patch.object(prompt_config, "owner_language", return_value="en"):
         assert _build()["language"] == "en"
+
+
+@pytest.mark.unit
+def test_profile_carries_the_assistant_name():
+    """«Hestia» is the app: the band calls the assistant by the name the owner chose."""
+    from core.services import prompt_config
+    with patch.object(prompt_config, "assistant_label", return_value="Luna"):
+        assert _build()["name"] == "Luna"
+
+
+@pytest.mark.unit
+def test_contract_keeps_the_sentence_the_mod_reads_the_name_from():
+    """A mod newer than its Hestia reads the name from this sentence (`nameOf` in the mod)."""
+    from core.services import prompt_config
+    assert "YOU ARE {assistant} INSIDE CLAUDE" in prompt_config._DEFAULT_PROMPTS["client_contract_claude"]

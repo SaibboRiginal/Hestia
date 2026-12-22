@@ -375,13 +375,16 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   restart a key saved later would be missing and a removed one would come back.
 - **Hestia inside another AI** (2026-10-30): the repo is also a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` → `claude-plugins/hestia`, `claude-plugins/hestia-dev`). The `hestia` mod is a
-  client like Telegram: a band above Claude's prompt with modes *off · tools · Hestia* (default off: no network,
-  Hestia's tools refused, nothing in the prompt). In *Hestia* mode it adds one session section with Oracle's
+  client like Telegram: a band above Claude's prompt with modes *Claude only · Claude uses Hestia · {assistant} answers* (default Claude only: no network,
+  Hestia's tools refused, nothing in the prompt). When the assistant answers it adds one session section with Oracle's
   `assistant_profile` (persona, the user's instructions, memory digest, capped by `oracle.chat.profile_max_tokens`),
   so persona and memory have one source: Oracle. It reaches Hestia only through this MCP door with OAuth; what Claude
   learns goes back with `memory_note`. The mod holds no Hestia logic and never calls a model of its own.
   The band explains itself (a line under the pointer, `?` pane) and falls back to native buttons where a surface or an
-  older Claude Code refuses drawn ones.
+  older Claude Code refuses drawn ones. «Hestia» on the band is the app; the assistant has the owner's name for it
+  (`name` of the profile). Every button asks for a confirmation. The state is a summary (all fine, or only the parts to
+  fix) and *Fix* / *Start* hands the repair to Claude, who acts with its own tools on the computer where Hestia runs
+  (start and restart of Hestia's containers only; anything else waits for the owner), so it works also when Hestia is down.
 
 ---
 

@@ -1,6 +1,6 @@
 {
   "name": "hestia",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Hestia inside Claude: a band above the prompt to switch Hestia on when you want (off, tools, Hestia) with her personality, your instructions and shared memory.",
   "author": {
     "name": "SaibboRiginal"
@@ -20,13 +20,13 @@
     "url": {
       "type": "string",
       "title": "Hestia address",
-      "description": "The public address of your Hestia (the tunnel hostname, e.g. https://hestia.example.org). Claude connects to <address>/mcp and asks you to allow it on the AI access page.",
+      "description": "The address of your Hestia: http://localhost:19015 on Hestia's own computer, else its public address (e.g. https://hestia.example.org). Claude connects to <address>/mcp and asks you to allow it on the AI access page.",
       "default": ""
     },
     "default_mode": {
       "type": "string",
       "title": "Starting mode",
-      "description": "How every new session starts: off (plain Claude), tools (Hestia's tools, Claude's voice), hestia (Claude is Hestia).",
+      "description": "How every new session starts: off (Claude only), tools (Claude uses Hestia), hestia (your assistant answers).",
       "options": [
         "off",
         "tools",

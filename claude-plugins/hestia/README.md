@@ -16,15 +16,24 @@ live from your Hestia. What Claude learns about you goes back into Hestia's memo
 
 | Mode | What Claude gets |
 |---|---|
-| **off** | nothing: plain Claude, Hestia's tools refused |
-| **tools** | Hestia's tools (development tasks, system health, settings proposals, memory), Claude's own voice |
-| **Hestia** | the tools, plus Hestia's personality, your instructions and a short memory digest |
+| **Claude only** (`off`) | nothing: plain Claude, Hestia's tools refused |
+| **Claude uses Hestia** (`tools`) | Hestia's tools (development tasks, system health, settings proposals, memory), Claude's own voice |
+| **{your assistant} answers** (`on`) | the tools, plus the assistant's personality, your instructions and a short memory digest |
 
 The band is one framed row: the mark, the three modes, what Hestia is doing (green, amber or red dot), the buttons.
 Point at a mode or a button for one line on what it does; **?** opens the full explanation.
 
+«Hestia» on the band is the app; your assistant is called by the name you gave it.
+
+The state is a summary: *All fine*, or only the parts to fix (point at it for one sentence more). When something is wrong
+**Fix** appears, or **Start** if Hestia does not answer: Claude looks for the fault on the computer it runs on and starts or
+restarts Hestia's containers. It asks before anything else (updates, settings, code) and never deletes data. Claude Code must run on
+Hestia's own computer for this.
+
+Every button asks for a confirmation first, so a press by mistake does nothing.
+
 Buttons: **Remember** (Claude saves the lasting facts of this chat into Hestia), **Memory**, **Status**, **Development**.
-Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · import-memory · refresh · help`
+Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · fix [what is wrong] · import-memory · refresh · help`
 (the words of your language work too, e.g. `/hestia strumenti`). The band's texts follow Hestia's *Language* setting
 (read from Hestia the first time it is switched on; Italian until then).
 `import-memory` shows the personal facts in Claude's own memory and saves them into Hestia only after your ok.
@@ -53,7 +62,7 @@ press *Consenti*. You can revoke it there at any time.
 
 The plugin talks only to **your own** Hestia, at the address you give, through Hestia's MCP door with the
 OAuth grant you approve. It sends nothing anywhere else and stores nothing outside Claude's own session
-state. While the mode is *off* it makes no network call at all. Notes Claude saves are listed on Hestia's
+state, except your language and your assistant's name, kept in the plugin's own store on your computer. While the mode is *off* it makes no network call at all. Notes Claude saves are listed on Hestia's
 *Memoria* page, where you can delete them.
 
 ## Develop

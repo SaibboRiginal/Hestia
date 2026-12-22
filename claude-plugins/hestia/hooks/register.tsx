@@ -5,7 +5,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { HestiaMode, HestiaPane, HestiaProfile, HestiaRow, HestiaStatus } from '../types'
+import type { HestiaAction, HestiaAsk, HestiaMode, HestiaPane, HestiaProfile, HestiaRow, HestiaStatus, HestiaVoice } from '../types'
 import * as it from '../locales/it'
 
 const mode = atom({ plugin: 'hestia', key: 'mode' } as const, null)
@@ -14,24 +14,29 @@ const status = atom({ plugin: 'hestia', key: 'status' } as const, null)
 const notes = atom({ plugin: 'hestia', key: 'notes' } as const, 0)
 const pane = atom({ plugin: 'hestia', key: 'pane' } as const, null)
 const busy = atom({ plugin: 'hestia', key: 'busy' } as const, '')
+const voice = atom({ plugin: 'hestia', key: 'voice' } as const, null)
+const asking = atom({ plugin: 'hestia', key: 'asking' } as const, null)
 
 const PANE = 'hestia-pane'
+// Each label says who answers. «Hestia» is the app; the assistant is `{assistant}`, the name the owner chose.
 const MODES: { id: HestiaMode; label: string }[] = [
-  { id: 'off', label: 'Off' },
-  { id: 'tools', label: 'Tools' },
-  { id: 'hestia', label: 'Hestia' },
+  { id: 'off', label: 'Claude only' },
+  { id: 'tools', label: 'Claude uses Hestia' },
+  { id: 'hestia', label: '{assistant} answers' },
 ]
 const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development', help: 'How it works' }
-const COMMANDS = 'on · tools · off · remember · memory · status · development · import-memory · refresh · help'
+const COMMANDS = 'on · tools · off · remember · memory · status · development · fix · import-memory · refresh · help'
 
 // Texts people read: English here, translated by the owner's language (Hestia's «Language» setting, carried by
 // `assistant_profile`); Italian until Hestia has answered once, like hestia_common.i18n.
 const CATALOGS: Record<string, { messages: Record<string, string>; words: Record<string, string[]> }> = { it }
-const FALLBACK = 'it'
+const FALLBACK: HestiaVoice = { language: 'it', name: 'Hestia' }
 
-export const tr = (lang: string, text: string, holes: Record<string, string | number> = {}): string => {
-  const out = CATALOGS[lang.slice(0, 2)]?.messages[text] ?? text
-  return out.replace(/\{(\w+)\}/g, (all, k: string) => (k in holes ? String(holes[k]) : all))
+// `{assistant}` is always filled; the other holes come from the caller.
+export const tr = (lang: HestiaVoice, text: string, holes: Record<string, string | number> = {}): string => {
+  const out = CATALOGS[lang.language.slice(0, 2)]?.messages[text] ?? text
+  const all: Record<string, string | number> = { assistant: lang.name, ...holes }
+  return out.replace(/\{(\w+)\}/g, (hole, k: string) => (k in all ? String(all[k]) : hole))
 }
 
 // What the owner typed after /hestia, in English or in any language with a catalog.
@@ -43,9 +48,38 @@ export const verbOf = (typed: string): string => {
   return w
 }
 
-async function langOf($: EngineInterface): Promise<string> {
-  return (await read($, profile))?.language || FALLBACK
+// The language and the assistant's name, kept across sessions so the band is right also before Hestia is on.
+const VOICE_KEY = 'voice'
+async function langOf($: EngineInterface): Promise<HestiaVoice> {
+  return (await read($, voice)) ?? FALLBACK
 }
+
+async function recallVoice($: EngineInterface): Promise<void> {
+  try {
+    const kept = (await $.store.get(VOICE_KEY)) as Partial<HestiaVoice> | undefined
+    if (typeof kept?.language !== 'string' || typeof kept.name !== 'string' || !kept.name) return
+    const known: HestiaVoice = { language: kept.language, name: kept.name }
+    await update($, voice, now => now ?? known)
+  } catch {
+    // No store: the band speaks with the defaults until Hestia answers.
+  }
+}
+
+async function keepVoice($: EngineInterface, fresh: HestiaVoice): Promise<void> {
+  const known = await read($, voice)
+  if (known?.language === fresh.language && known.name === fresh.name) return
+  await update($, voice, () => fresh)
+  try {
+    await $.store.set(VOICE_KEY, fresh)
+  } catch {
+    // Not kept: read again from Hestia next time.
+  }
+}
+
+// The profile's own `name`; a Hestia without that field still says it in the profile's contract.
+export const nameOf = (out: Record<string, unknown>): string =>
+  (String(out.name ?? '') || /YOU ARE (.+?) INSIDE CLAUDE/.exec(String(out.text ?? ''))?.[1] || '').trim() || FALLBACK.name
+
 const PROFILE_TTL_MS = 10 * 60 * 1000
 const STATUS_TTL_MS = 60 * 1000
 const ACCENT = '#A8602A' // white text on it stays readable, light theme and dark
@@ -61,32 +95,63 @@ const LOGO_OFF = logo(GREY, GREY)
 const icon = (path: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="${GREY}" ` +
   `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`
-type Action = 'remember' | 'memory' | 'status' | 'development'
-const ACTIONS: { id: Action; label: string; icon: string }[] = [
+const ACTIONS: { id: HestiaAction; label: string; icon: string }[] = [
   { id: 'remember', label: 'Remember', icon: icon('M6 3h12v18l-6-4-6 4z') },
   { id: 'memory', label: 'Memory', icon: icon('M9 3a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a2 2 0 0 0-3-2zM15 3a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1') },
   { id: 'status', label: 'Status', icon: icon('M2 12h4l3-8 4 16 3-8h6') },
   { id: 'development', label: 'Development', icon: icon('M16 18l6-6-6-6M8 6l-6 6 6 6') },
 ]
 // One line each: shown in the band under the pointer.
-const HINTS: Record<HestiaMode | Action, string> = {
+const HINTS: Record<HestiaMode | HestiaAction, string> = {
   off: 'Plain Claude, without Hestia',
   tools: "Claude talks, with Hestia's tools",
-  hestia: 'Hestia answers, and knows you',
+  hestia: '{assistant} talks, and knows you',
   remember: 'Saves what came up about you here',
-  memory: 'What Hestia remembers about you',
+  memory: 'What {assistant} remembers about you',
   status: 'Which parts of Hestia are on',
   development: 'The latest work on Hestia',
 }
+// A button of the four asks first: a press by mistake does nothing.
+const QUESTIONS: Record<HestiaAction, string> = {
+  remember: 'Save what came up about you in this chat?',
+  memory: 'Open what {assistant} remembers about you?',
+  status: 'Open the state of the parts of Hestia?',
+  development: 'Open the latest work on Hestia?',
+}
+// What people call each part, as hestia_common.areas.MODULE_LABELS; a part with no name here keeps its own.
+const PARTS: Record<string, string> = {
+  hub: 'System map', archive: 'Archive', argus: 'System health', athena: 'Thoughts', chronos: 'Agenda',
+  hecate: 'Accounts and devices', hephaestus: 'Development', hermes: 'Notifications', iris: 'Email', metis: 'Improvement',
+  oracle: 'Assistant', themis: 'Settings', mcp: 'Commands', echo: 'Voice', atlas: 'Web search', scout: 'House hunting',
+  hercules: 'Training', hygieia: 'Self care', wardrobe: 'Wardrobe', plutus: 'Expenses', kairos: 'Deadlines',
+  hera: 'People', demeter: 'Nutrition', lares: 'Home', apollo: 'Images', aphrodite: 'Look', calliope: 'Documents',
+  psyche: 'Mood', webui: 'Site', telegram: 'Telegram',
+}
+const partOf = (lang: HestiaVoice, name: string): string => tr(lang, PARTS[name.toLowerCase()] ?? name)
+const stateOf = (lang: HestiaVoice, state: string): string => tr(lang, state === 'degraded' ? 'works badly' : 'does not answer')
+const namesOf = (lang: HestiaVoice, st: HestiaStatus, room: number): string => {
+  const names = st.bad.map(b => partOf(lang, b.name))
+  return names.slice(0, room).join(', ') + (names.length > room ? ` +${names.length - room}` : '')
+}
+// The state in one sentence: all fine, or only what is wrong.
+const summaryOf = (lang: HestiaVoice, st: HestiaStatus): string =>
+  !st.online
+    ? tr(lang, 'Hestia does not answer: it may be stopped. Claude can start it.')
+    : st.bad.length
+      ? tr(lang, '{up} parts of {all} work. To fix: {parts}', { up: st.all - st.bad.length, all: st.all, parts: namesOf(lang, st, 3) })
+      : tr(lang, 'All fine: the {all} parts of Hestia answer', { all: st.all })
+const DOUBLE_PRESS_MS = 700 // a double click on a button must not land on «Confirm»
 // The «?» pane: the same things in full.
 const HELP: { title: string; detail: string }[] = [
-  { title: 'Off', detail: 'Plain Claude: nothing of Hestia comes in and her tools are blocked.' },
-  { title: 'Tools', detail: 'Claude stays Claude, and can use Hestia: her memory, her state, the work on her code, her settings.' },
-  { title: 'Hestia', detail: 'Claude answers as Hestia: her personality, your instructions, what she remembers about you, and all her tools.' },
-  { title: 'Remember', detail: 'Claude rereads this conversation and saves in Hestia the lasting facts about you.' },
-  { title: 'Memory', detail: 'What Hestia remembers about you. You can also write a fact to save.' },
+  { title: 'Claude only', detail: 'Plain Claude: nothing of Hestia comes in and its tools are blocked.' },
+  { title: 'Claude uses Hestia', detail: 'Claude stays Claude, and can use Hestia: the memory, the state, the work on the code, the settings.' },
+  { title: '{assistant} answers', detail: 'You talk with {assistant}: personality, your instructions, the memories about you, and all the tools of Hestia.' },
+  { title: 'Remember', detail: 'Claude rereads this conversation and saves in the memory of {assistant} the lasting facts about you.' },
+  { title: 'Memory', detail: 'What {assistant} remembers about you. You can also write a fact to save.' },
   { title: 'Status', detail: 'The parts of Hestia, and whether each one is on.' },
   { title: 'Development', detail: 'The latest changes to Hestia that were asked for, and how far they are.' },
+  { title: 'Fix', detail: 'Appears when something is wrong, or as «Start» when Hestia is stopped: Claude finds the fault on this computer and repairs it.' },
+  { title: 'Confirm', detail: 'The buttons always ask before doing anything: a press by mistake does nothing.' },
 ]
 
 // A Hestia tool, from this plugin's server or one the user added by hand: same Hestia, same switch.
@@ -117,7 +182,32 @@ export const REMEMBER_PROMPT =
   "short sentences in the third person, no temporary work, code or secrets. If there are none, say so in one line, " +
   "in my language."
 
+// Claude looks after Hestia as its own app: where it lives, and what it must never touch.
+const CARE =
+  "Hestia is the owner's app: Docker containers labelled com.docker.compose.project (names hestia_*), usually on this " +
+  "computer. Look with `docker ps -a` and `docker logs --tail 100 <container>`; the labels " +
+  "com.docker.compose.project.working_dir and .config_files of a container say its folder and compose files. " +
+  "If its tools answer, system_status and system_log say more. " +
+  "Start a stopped container with `docker start`, unblock one with `docker restart`: the data stays. " +
+  "Touch only Hestia's containers. Never delete containers, volumes, images or folders, never `down -v` or prune, " +
+  "never read or print .env. Anything beyond start and restart (update, rebuild, re-create, settings, code): say what " +
+  "and why, and wait for the owner's ok."
+
+export const CARE_SECTION = "HESTIA ON THIS COMPUTER (when the owner asks to start, check or repair it):\n" + CARE
+
+export const fixPrompt = (problem: string): string =>
+  "Repair Hestia now. " + problem + "\n" + CARE + "\n" +
+  "I confirmed: find the cause, then start or restart what is needed without asking again. If Docker itself is off, start it " +
+  "(Docker Desktop on Windows and Mac) and wait for it. If Hestia is not on this computer, say so and stop. " +
+  "Then check that every part answers, and tell me in one or two lines, in plain words and in my language, " +
+  "what was wrong, what you did and whether all is fine now."
+
 type Cfg = { start: HestiaMode; configured: boolean }
+
+// A turn cannot be asked for from inside a command's own hook (the engine refuses it): it is, right after.
+function handToClaude($: EngineInterface, text: string): void {
+  $.clock.after(100, () => void $.prompt.submit({ text }))
+}
 
 async function currentMode($: EngineInterface, cfg: Cfg): Promise<HestiaMode> {
   return (await read($, mode)) ?? cfg.start
@@ -144,10 +234,10 @@ async function loadProfile($: EngineInterface, force = false): Promise<HestiaPro
       text: String(out.text ?? ''),
       tokens: Number(out.tokens_estimate ?? 0),
       memories: Number(out.memories ?? 0),
-      language: String(out.language ?? '') || FALLBACK,
       at: now,
     }
     if (!fresh.text) return cached
+    await keepVoice($, { language: String(out.language ?? '') || FALLBACK.language, name: nameOf(out) })
     await update($, profile, () => fresh)
     return fresh
   } catch (err) {
@@ -159,15 +249,16 @@ async function loadProfile($: EngineInterface, force = false): Promise<HestiaPro
 async function loadStatus($: EngineInterface, force = false): Promise<void> {
   const cached = await read($, status)
   const now = await $.clock.now()
-  if (!force && cached && now - cached.at < STATUS_TTL_MS) return
-  const lang = await langOf($)
-  const next: HestiaStatus = { online: false, services: '', queue: null, at: now }
+  if (!force && cached?.online && !cached.bad.length && now - cached.at < STATUS_TTL_MS) return
+  const next: HestiaStatus = { online: false, all: 0, bad: [], queue: null, at: now }
   try {
     const health = (await call($, 'system_status')) as Record<string, unknown>
-    const up = Number(health.healthy_count ?? 0)
-    const down = Number(health.unhealthy_count ?? 0)
+    const parts = Object.entries((health.services ?? {}) as Record<string, Record<string, unknown>>)
     next.online = true
-    next.services = down ? tr(lang, '{up}/{all} services running', { up, all: up + down }) : tr(lang, 'All running')
+    next.all = parts.length || Number(health.healthy_count ?? 0) + Number(health.unhealthy_count ?? 0)
+    next.bad = parts
+      .filter(([, r]) => r.status !== 'up')
+      .map(([name, r]) => ({ name, state: String(r.status ?? ''), error: String(r.error ?? '') }))
     const forge = (await call($, 'forge_status')) as Record<string, unknown>
     next.queue = Array.isArray(forge.queue) ? forge.queue.length : null
   } catch {
@@ -176,8 +267,45 @@ async function loadStatus($: EngineInterface, force = false): Promise<void> {
   await update($, status, () => next)
 }
 
+// Hands the repair to Claude, with what is known about the fault.
+async function fix($: EngineInterface, what = ''): Promise<string> {
+  const st = await read($, status)
+  const known = !st
+    ? 'Its state is not known: check it.'
+    : !st.online
+      ? 'It does not answer at all: it is probably stopped.'
+      : st.bad.length
+        ? 'Not working: ' + st.bad.map(b => `${b.name} (${b.state}${b.error ? `: ${b.error.slice(0, 200)}` : ''})`).join('; ') + '.'
+        : 'At the last check every part answered.'
+  handToClaude($, fixPrompt(what ? `${known} The owner says: ${what}` : known))
+  return tr(await langOf($), 'Claude is looking at what is wrong with Hestia.')
+}
+
+// A button arms the question; only «Confirm», and not the second half of a double click, does the thing.
+async function ask($: EngineInterface, id: HestiaAsk): Promise<void> {
+  const at = await $.clock.now()
+  await update($, asking, () => ({ id, at }))
+}
+
+async function confirmAsked($: EngineInterface): Promise<void> {
+  const pending = await read($, asking)
+  if (!pending || (await $.clock.now()) - pending.at < DOUBLE_PRESS_MS) return
+  await update($, asking, () => null)
+  if (pending.id === 'remember') $.ui.toast(await remember($, ''))
+  else if (pending.id === 'fix') $.ui.toast(await fix($))
+  else await openPane($, pending.id)
+}
+
+const questionOf = (lang: HestiaVoice, id: HestiaAsk, st: HestiaStatus | null): string =>
+  id !== 'fix'
+    ? tr(lang, QUESTIONS[id])
+    : st?.online
+      ? tr(lang, 'Let Claude repair Hestia? To fix: {parts}', { parts: namesOf(lang, st, 3) })
+      : tr(lang, 'Let Claude start Hestia on this computer?')
+
 async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<string> {
   await update($, mode, () => next)
+  await update($, asking, () => null)
   if (next === 'off') return tr(await langOf($), 'Hestia is off: Claude is just Claude again.')
   if (!cfg.configured) return tr(await langOf($), "Hestia's address is missing: set it in /config, section hestia.")
   // The profile is read in both modes: its language drives the band; only «hestia» puts its text in the prompt.
@@ -186,8 +314,8 @@ async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<
   const lang = await langOf($)
   if (next === 'tools') return tr(lang, "Hestia's tools are on, Claude's voice.")
   return got
-    ? tr(lang, "I'm Hestia. ({tokens} profile tokens, {memories} memories)", { tokens: got.tokens, memories: got.memories })
-    : tr(lang, 'Hestia does not answer: I stay Claude until she is back.')
+    ? tr(lang, "I'm {assistant}. ({tokens} profile tokens, {memories} memories)", { tokens: got.tokens, memories: got.memories })
+    : tr(lang, 'Hestia does not answer: Claude keeps answering until it is back.')
 }
 
 async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promise<void> {
@@ -201,10 +329,13 @@ async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promi
       const list = Array.isArray(out.memories) ? out.memories : Array.isArray(out.result) ? out.result : []
       rows = list.map((m: Record<string, unknown>) => ({ title: String(m.fact ?? ''), detail: String(m.since ?? '') }))
     } else if (kind === 'status') {
-      const out = (await call($, 'system_status')) as Record<string, unknown>
-      const services = (out.services ?? {}) as Record<string, Record<string, unknown>>
-      rows = Object.entries(services).map(([name, r]) => ({ title: name, detail: String(r.status ?? '') }))
       await loadStatus($, true)
+      const st = await read($, status)
+      const lang = await langOf($)
+      if (st) {
+        rows = [{ title: summaryOf(lang, st), detail: '' },
+          ...st.bad.map(b => ({ title: partOf(lang, b.name), detail: stateOf(lang, b.state) }))]
+      }
     } else {
       const out = (await call($, 'forge_tasks', { limit: 15 })) as Record<string, unknown>
       const list = Array.isArray(out.tasks) ? out.tasks : []
@@ -223,14 +354,14 @@ async function remember($: EngineInterface, text: string): Promise<string> {
   const lang = await langOf($)
   const facts = text.trim()
   if (!facts) {
-    void $.prompt.submit({ text: REMEMBER_PROMPT })
-    return tr(lang, 'Asking Claude to save the facts of this conversation into Hestia.')
+    handToClaude($, REMEMBER_PROMPT)
+    return tr(lang, 'Asking Claude to save the facts of this conversation in the memory of {assistant}.')
   }
   try {
     const out = (await call($, 'memory_note', { facts, topic: 'from Claude' })) as Record<string, unknown>
     const saved = Array.isArray(out.saved) ? out.saved.length : 0
     await update($, notes, n => n + saved)
-    return saved ? tr(lang, 'Remembered in Hestia ({n}).', { n: saved }) : tr(lang, 'Hestia already knew it.')
+    return saved ? tr(lang, 'Saved in the memory of {assistant} ({n}).', { n: saved }) : tr(lang, '{assistant} already knew it.')
   } catch (err) {
     return tr(lang, 'Not saved: {error}', { error: (err as Error).message })
   }
@@ -243,13 +374,18 @@ export const register: Register = (on, options) => {
   }
 
   on('session.start', async ($, e, next) => {
+    await recallVoice($)
     await $.command.register({
       name: 'hestia',
       description: `Hestia: ${COMMANDS}`,
-      argumentHint: '[on|tools|off|remember|memory|status|development|import-memory|refresh|help]',
+      argumentHint: '[on|tools|off|remember|memory|status|development|fix|import-memory|refresh|help]',
     })
     // Nothing reaches Hestia while off: no network, no consent prompt in sessions that never use her.
     if ((await currentMode($, cfg)) !== 'off' && cfg.configured) void loadProfile($)
+    // A fault shows up by itself. Only while Hestia answers: a stopped or not yet allowed one is not called over and over.
+    $.clock.every(STATUS_TTL_MS, async () => {
+      if ((await currentMode($, cfg)) !== 'off' && (await read($, status))?.online) await loadStatus($, true)
+    })
     return next(e)
   })
 
@@ -258,7 +394,7 @@ export const register: Register = (on, options) => {
     const arg = rest.join(' ')
     const verb = verbOf(typed)
     const off = async () => (await currentMode($, cfg)) === 'off'
-    const offText = async () => ({ text: tr(await langOf($), 'Hestia is off: switch her on with /hestia on or /hestia tools.') })
+    const offText = async () => ({ text: tr(await langOf($), 'Hestia is off: switch it on with /hestia on or /hestia tools.') })
     switch (verb) {
       case 'on':
       case 'hestia':
@@ -278,9 +414,13 @@ export const register: Register = (on, options) => {
         const lang = await langOf($)
         return { text: tr(lang, '{pane} pane open.', { pane: tr(lang, PANES[verb]).toLowerCase() }) }
       }
+      // Works while off too: a stopped Hestia is started from here.
+      case 'fix':
+      case 'start':
+        return { text: await fix($, arg) }
       case 'import-memory':
         if (await off()) return offText()
-        void $.prompt.submit({ text: IMPORT_PROMPT })
+        handToClaude($, IMPORT_PROMPT)
         return { text: tr(await langOf($), 'Preparing the preview of Claude’s memory: nothing is saved without your ok.') }
       case 'help':
         await openPane($, 'help')
@@ -294,7 +434,7 @@ export const register: Register = (on, options) => {
       default: {
         const m = await currentMode($, cfg)
         const lang = await langOf($)
-        return { text: tr(lang, 'Hestia: {mode}. Commands: {commands}', { mode: tr(lang, m), commands: COMMANDS }) }
+        return { text: tr(lang, 'Hestia: {mode}. Commands: {commands}', { mode: tr(lang, MODES.find(o => o.id === m)!.label), commands: COMMANDS }) }
       }
     }
   })
@@ -302,19 +442,21 @@ export const register: Register = (on, options) => {
   // Off: Hestia's tools stay behind ToolSearch (the engine's own rule for MCP) and their calls are refused.
   on('tool.check', async ($, e, next) => {
     if (isHestiaTool(e.tool) && (await currentMode($, cfg)) === 'off') {
-      return { decision: 'deny', reason: 'Hestia is off in this session: ask to switch her on with /hestia on.' }
+      return { decision: 'deny', reason: 'Hestia is off in this session: ask to switch it on with /hestia on.' }
     }
     return next(e)
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'deny' as const }))
 
-  // On as Hestia: one session section with Oracle's own persona, instructions and memory digest.
+  // On: how to look after Hestia; when the assistant answers, also Oracle's own persona, instructions and memories.
   on('prompt.compose', async ($, e, next) => {
     const composed = await next(e)
-    if ((await currentMode($, cfg)) !== 'hestia') return composed
-    const got = await read($, profile)
-    if (!got?.text) return composed
+    const m = await currentMode($, cfg)
+    if (m === 'off') return composed
+    const care = { id: 'hestia:care', text: CARE_SECTION, scope: 'session' as const }
+    const got = m === 'hestia' ? await read($, profile) : null
+    if (!got?.text) return { sections: [...composed.sections, care] }
     return {
-      sections: [...composed.sections, { id: 'hestia:persona', text: got.text, scope: 'session' as const }],
+      sections: [...composed.sections, care, { id: 'hestia:persona', text: got.text, scope: 'session' as const }],
     }
   })
 
@@ -347,6 +489,7 @@ export const register: Register = (on, options) => {
     const wait = await read($, busy)
     const lang = await langOf($)
     const lit = m !== 'off'
+    const asked = lit ? (await read($, asking))?.id ?? null : null
 
     const pick = (id: HestiaMode) => async () => {
       await update($, busy, () => id)
@@ -354,11 +497,6 @@ export const register: Register = (on, options) => {
       await update($, busy, () => '')
       $.ui.toast(text)
     }
-    const act = (id: Action) => async () => {
-      if (id === 'remember') $.ui.toast(await remember($, ''))
-      else await openPane($, id)
-    }
-
     // Dot + words: what Hestia is doing now; off says what off means.
     const [tone, line] = !lit
       ? ['', tr(lang, HINTS.off)]
@@ -368,10 +506,15 @@ export const register: Register = (on, options) => {
           ? ['warning', tr(lang, 'Connecting Hestia…')]
           : !st.online
             ? ['error', tr(lang, 'Unavailable')]
-            : ['success', [st.services, st.queue ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
+            : [st.bad.length ? 'warning' : 'success', [
+                st.bad.length ? tr(lang, 'To fix: {parts}', { parts: namesOf(lang, st, 2) }) : tr(lang, 'All fine'),
+                st.queue ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
                 count ? tr(lang, '{n} memories saved here', { n: count }) : '']
                 .filter(Boolean)
                 .join(' · ')]
+
+    const known = lit && cfg.configured && !wait ? st : null
+    const broken = known !== null && (!known.online || known.bad.length > 0)
 
     // VS Code and the phone draw only a button's label: there, native buttons keep the chosen mode visible.
     const canRich = e.surface === 'desktop' || e.surface === 'terminal'
@@ -404,34 +547,60 @@ export const register: Register = (on, options) => {
       const actions = ACTIONS.map(a => (
         <Box key={`tip-${a.id}`} hover={{ scope: `hestia-${a.id}` }}>
           {rich && framed && Svg ? (
-            <Button key={a.id} label={tr(lang, a.label)} plain onPress={act(a.id)}>
+            <Button key={a.id} label={tr(lang, a.label)} plain onPress={() => ask($, a.id)}>
               <Box flexDirection="row" gap={1} alignItems="center">
                 <Svg source={a.icon} alt="" width={15} height={15} />
                 <Text dimColor size="footnote">{tr(lang, a.label)}</Text>
               </Box>
             </Button>
           ) : (
-            <Button key={a.id} label={tr(lang, a.label)} plain dimColor onPress={act(a.id)} />
+            <Button key={a.id} label={tr(lang, a.label)} plain dimColor onPress={() => ask($, a.id)} />
           )}
         </Box>
       ))
-      const hints = [...MODES, ...(lit ? ACTIONS : [])].map(o => (
+      const hints = [...MODES, ...(lit && !asked ? ACTIONS : [])].map(o => (
         <Box key={`hint-${o.id}`} display="none" hover={{ scope: `hestia-${o.id}`, display: 'flex' }}>
           <Text dimColor italic size="footnote" wrap="truncate-end">{tr(lang, HINTS[o.id])}</Text>
         </Box>
       ))
 
+      const question = asked && (
+        <Box flexDirection="row" gap={1} alignItems="center">
+          <Text size="footnote">{questionOf(lang, asked, st)}</Text>
+          {rich ? (
+            <Button key="confirm" label={tr(lang, 'Confirm')} plain onPress={() => confirmAsked($)}>
+              <Box paddingX={1} backgroundColor={ACCENT}>
+                <Text color="#FFFFFF" weight="semibold">{tr(lang, 'Confirm')}</Text>
+              </Box>
+            </Button>
+          ) : (
+            <Button key="confirm" label={tr(lang, 'Confirm')} variant="primary" onPress={() => confirmAsked($)} />
+          )}
+          <Button key="cancel" label={tr(lang, 'Cancel')} plain dimColor onPress={() => update($, asking, () => null)} />
+        </Box>
+      )
+
       const row = (
         <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap" flexGrow={1}>
           {mark}
           <Box flexDirection="row" backgroundColor={framed ? 'promptBorder' : undefined}>{modes}</Box>
-          <Box flexDirection="row" gap={1} alignItems="center">
+          <Box key="tip-state" flexDirection="row" gap={1} alignItems="center" hover={{ scope: 'hestia-state' }}>
             {tone !== '' && <Text color={tone}>●</Text>}
             <Text dimColor size="footnote">{line}</Text>
           </Box>
-          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">{hints}</Box>
+          {broken && !asked && (
+            <Button key="fix" label={tr(lang, known.online ? 'Fix' : 'Start')} variant="primary" onPress={() => ask($, 'fix')} />
+          )}
+          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
+            {hints}
+            {known && (
+              <Box key="hint-state" display="none" hover={{ scope: 'hestia-state', display: 'flex' }}>
+                <Text dimColor italic size="footnote" wrap="truncate-end">{summaryOf(lang, known)}</Text>
+              </Box>
+            )}
+          </Box>
           <Box flexDirection="row" gap={2} alignItems="center">
-            {lit && actions}
+            {question || (lit && actions)}
             <Button key="help" label="?" plain dimColor onPress={() => openPane($, 'help')} />
           </Box>
         </Box>
@@ -477,6 +646,9 @@ export const register: Register = (on, options) => {
         </Box>
       )
     }
+    const st = view.kind === 'status' ? await read($, status) : null
+    const broken = st !== null && (!st.online || st.bad.length > 0)
+    const askedFix = broken && (await read($, asking))?.id === 'fix'
     const room = Math.max(3, (e.viewport?.rows ?? 24) - 6)
     const Input = 'Input' in t ? t.Input : null
     const input =
@@ -501,8 +673,18 @@ export const register: Register = (on, options) => {
             {r.detail !== '' && <Text dimColor>{r.detail}</Text>}
           </Box>
         ))}
+        {askedFix && (
+          <Box flexDirection="row" gap={1} alignItems="center">
+            <Text>{questionOf(lang, 'fix', st)}</Text>
+            <Button key="confirm" label={tr(lang, 'Confirm')} variant="primary" onPress={() => confirmAsked($)} />
+            <Button key="cancel" label={tr(lang, 'Cancel')} plain dimColor onPress={() => update($, asking, () => null)} />
+          </Box>
+        )}
         <Box flexDirection="row" gap={1}>
           <Button key="refresh" label={tr(lang, 'Refresh')} onPress={() => openPane($, view.kind)} />
+          {broken && !askedFix && (
+            <Button key="fix" label={tr(lang, st.online ? 'Fix' : 'Start')} variant="primary" onPress={() => ask($, 'fix')} />
+          )}
         </Box>
       </Box>
     )
