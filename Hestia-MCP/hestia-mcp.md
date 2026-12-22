@@ -188,5 +188,6 @@ Page review (2026-11-28): the groups of the Commands page are titled with `modul
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Hub tells when a module comes or goes (`POST /api/events/registry-changed`, `hub_events_webhook`): the tool list is read
-again at once and often for the next 45 seconds, so after a restart of the whole system the chat has every tool in seconds.
+again at once. While the Hub says some module has not given its tools yet (`silent` in `/api/discovery/commands`) it is read
+every 3 seconds, for three minutes at most: after a start of the whole system the chat has every tool in seconds.
 The commands page shows the choices of a field translated; the value sent stays the code.

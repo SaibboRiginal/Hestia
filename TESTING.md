@@ -146,6 +146,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-22 | «Do not disturb» answered ok and changed nothing | Chronos `test_the_owners_last_choice_wins` | A state picked by hand earlier stayed on top |
 | 2026-12-22 | The wardrobe found nothing for Italian words | Wardrobe `test_search_in_the_owners_words` | Only the English labels were searched |
 | 2026-12-22 | Pages failed now and then with 502/503 | `flows webui` | The Hub closed idle connections after 5 s, just as they were used again |
+| 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |
 | 2026-10 | Google OAuth always failed (`Error 400 invalid_request`) | Hecate 7.13–7.25 | OOB redirect blocked by Google since 2023 |
 | _first entry TBD_ | LLM returns `**bold**` instead of `<b>bold</b>` | Telegram 2.1.1, Oracle 1.8.13 | Format contract not enforced on all paths |
 | _first entry TBD_ | Tool not called for calendar query | Oracle 1.8.1 | Agent loop pattern matching failed |

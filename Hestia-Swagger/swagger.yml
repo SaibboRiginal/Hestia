@@ -1577,6 +1577,10 @@ paths:
               schema:
                 type: object
                 properties:
+                  silent:
+                    type: array
+                    items: {type: string}
+                    description: Services whose tools could not be read (starting, or off); asked again after 3 s
                   commands:
                     type: array
                     items:

@@ -913,14 +913,14 @@ def flow_webui(ctx: dict) -> None:
         page.wait_for_timeout(2500)
         page.screenshot(path=str(SHOTS / "phone-home-quick.png"), full_page=True)
         after = len(api("hygieia", "GET", "api/selfcare/logs", query={"days": 1})["items"])
-        undo = page.get_by_text(ui("Undo")).first
+        undo = page.get_by_text(ui("alt::Undo"), exact=True).first
         undone = None
         if undo.count():
             undo.click()
             page.wait_for_timeout(2000)
             undone = len(api("hygieia", "GET", "api/selfcare/logs", query={"days": 1})["items"])
         page.close()
-        need(after != before or undone is not None, f"the tap did not change the logs ({before}→{after})")
+        need(after != before and undone == before, f"logs {before} → tap {after} → Undo {undone}")
         return f"tap on the chip: logs {before}→{after}, Undo → {undone}"
     step(A, "Home on the phone: one tap on a self care chip, then Undo")(home_quick)
 

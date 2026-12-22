@@ -175,3 +175,7 @@ The plugin decides «offline» / «not available» on `r.status` (the host now g
 ### Connections kept open (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 uvicorn runs with `--timeout-keep-alive 75`: with its default of 5 seconds the Hub closed a connection a client was about
 to use again, and now and then a page or a module got «connection reset» (502/503) for no reason.
+
+`GET /api/discovery/commands` also returns `silent`: the services whose tools could not be read (starting, or off). They are
+asked again after 3 seconds; an empty answer used to be kept like a good one. When missing
+tools arrive the registry revision grows (reason `tools`) and the clients that keep a list (Telegram) read it again.

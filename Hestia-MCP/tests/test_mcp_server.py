@@ -153,3 +153,16 @@ def test_a_module_that_arrives_is_seen_at_once(monkeypatch):
     assert cat.count() == 1 and cat.count() == 1
     cat.registry_changed()
     assert cat.count() == 2
+
+
+@pytest.mark.unit
+def test_a_list_with_silent_modules_is_read_again_soon(monkeypatch):
+    from unittest.mock import MagicMock
+    from core import catalog as c
+    answers = [{"commands": [{"command": "a"}], "silent": ["hygieia"]}, {"commands": [{"command": "a"}, {"command": "b"}]}]
+    monkeypatch.setattr(c.requests, "get", lambda *a, **k: MagicMock(json=lambda: answers.pop(0)))
+    cat = c.ToolCatalog("http://hub/api")
+    monkeypatch.setattr(cat, "_read_again", lambda: None)
+    assert cat.count() == 1 and cat.count() == 1
+    cat._ts -= c.SETTLING_TTL + 1
+    assert cat.count() == 2 and cat.count() == 2        # complete: kept for the normal time again

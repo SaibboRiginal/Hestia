@@ -46,6 +46,8 @@ def discover_module_tools(registry: ServiceRegistry) -> dict[str, list[str]]:
 
 # ── MCP tool discovery cache ───────────────────────────────────────────────────
 _mcp_commands_cache: dict[str, tuple[float, list[dict]]] = {}
+_mcp_silent: set[str] = set()      # services whose tools could not be read at the last try (starting, or off)
+_MCP_SILENT_TTL = 3.0              # they are asked again soon: at the start of the system nobody has answered yet
 
 
 def _fetch_mcp_tools_as_commands(
@@ -63,10 +65,11 @@ def _fetch_mcp_tools_as_commands(
     now = time.time()
     if cache_key in _mcp_commands_cache:
         cached_ts, cached_commands = _mcp_commands_cache[cache_key]
-        if now - cached_ts < _MCP_DISCOVERY_CACHE_TTL:
+        if now - cached_ts < (_MCP_SILENT_TTL if service_name in _mcp_silent else _MCP_DISCOVERY_CACHE_TTL):
             return cached_commands
 
     commands: list[dict] = []
+    _mcp_silent.add(service_name)
     # mcp_endpoint is already the full /mcp URL (e.g. http://host:port/mcp)
     mcp_url = mcp_endpoint.rstrip("/")
     try:
@@ -125,6 +128,7 @@ def _fetch_mcp_tools_as_commands(
             "event=mcp_tools_discovered service=%s endpoint=%s tool_count=%s",
             service_name, mcp_endpoint, len(commands),
         )
+        _mcp_silent.discard(service_name)
     except Exception as exc:
         logger.debug(
             "event=mcp_discovery_failed service=%s endpoint=%s error=%s",
@@ -133,6 +137,11 @@ def _fetch_mcp_tools_as_commands(
 
     _mcp_commands_cache[cache_key] = (now, commands)
     return commands
+
+
+def silent_services(registry: ServiceRegistry) -> list[str]:
+    """Registered services with tools that did not answer the last time: the list of commands lacks theirs."""
+    return sorted(_mcp_silent & {str(s.get("name", "")).strip().lower() for s in registry.all_services()})
 
 
 def _mcp_input_schema_to_args(schema: dict | None) -> dict:
