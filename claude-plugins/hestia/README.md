@@ -57,7 +57,7 @@ of the desktop app); a plain claude.ai chat draws no band, there use the connect
 `localhost` works only in a **local** session on Hestia's own computer. The Claude app's *Add custom connector* window refuses
 it, because connectors start from Anthropic's servers: cancel it, or give a public `https://` address there for cloud sessions.
 
-The first time Hestia is switched on, your browser opens Hestia's consent page (*Accessi AI*):
+The first time, switch Hestia on and press **Connect** on the band: your browser opens Hestia's consent page (*Accessi AI*):
 press *Consenti*. You can revoke it there at any time.
 
 ## Privacy

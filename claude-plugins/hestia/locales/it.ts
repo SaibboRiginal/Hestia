@@ -7,6 +7,12 @@ export const messages: Record<string, string> = {
   'Yes': 'Sì',
   'No': 'No',
   'Stopped': 'Ferma',
+  'To connect': 'Da collegare',
+  'Connect': 'Collega',
+  'Press «Allow» in the browser.': 'Premi «Consenti» nel browser.',
+  'Connected: open a new session.': 'Collegata: apri una sessione nuova.',
+  'Not connected: try again.': 'Non collegata: riprova.',
+  'Hestia is on: press «Connect» on the band.': 'Hestia è accesa: premi «Collega» sulla barra.',
   'Connecting…': 'Collego…',
   'Address missing': 'Manca l’indirizzo',
   'The buttons always ask before doing anything: a press by mistake does nothing.':

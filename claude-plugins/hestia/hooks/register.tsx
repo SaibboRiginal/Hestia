@@ -123,7 +123,9 @@ const namesOf = (lang: HestiaVoice, st: HestiaStatus, room: number): string => {
 }
 // The state in one sentence: all fine, or only what is wrong.
 const summaryOf = (lang: HestiaVoice, st: HestiaStatus): string =>
-  !st.online
+  st.needsLogin
+    ? tr(lang, 'Hestia is on: press «Connect» on the band.')
+    : !st.online
     ? tr(lang, 'Hestia does not answer: it may be stopped. Claude can start it.')
     : st.bad.length
       ? tr(lang, '{up} parts of {all} work. To fix: {parts}', { up: st.all - st.bad.length, all: st.all, parts: namesOf(lang, st, 3) })
@@ -238,8 +240,10 @@ async function loadStatus($: EngineInterface, force = false): Promise<void> {
   const cached = await read($, status)
   const now = await $.clock.now()
   if (!force && cached?.online && !cached.bad.length && now - cached.at < STATUS_TTL_MS) return
-  const next: HestiaStatus = { online: false, all: 0, bad: [], queue: null, at: now }
+  const next: HestiaStatus = { online: false, needsLogin: false, all: 0, bad: [], queue: null, at: now }
   try {
+    const door = await $.mcp.connect('hestia')
+    next.needsLogin = !door.isConnected && door.reason === 'auth'
     const health = (await call($, 'system_status')) as Record<string, unknown>
     const parts = Object.entries((health.services ?? {}) as Record<string, Record<string, unknown>>)
     next.online = true
@@ -253,6 +257,20 @@ async function loadStatus($: EngineInterface, force = false): Promise<void> {
     // Offline, or Forge alone not answering: the band says what is known.
   }
   await update($, status, () => next)
+}
+
+// The first time, Hestia asks the owner to allow Claude. The engine never opens that page by itself: its own command does.
+const LOGIN_MS = 10 * 60 * 1000
+async function connect($: EngineInterface): Promise<void> {
+  const lang = await langOf($)
+  $.ui.toast(tr(lang, 'Press «Allow» in the browser.'))
+  let done = false
+  try {
+    done = (await $.process.run(['claude', 'mcp', 'login', 'plugin:hestia:hestia'], { timeoutMs: LOGIN_MS })).exitCode === 0
+  } catch {
+    // No `claude` command here, or nobody pressed: the toast says how to go on.
+  }
+  $.ui.toast(tr(lang, done ? 'Connected: open a new session.' : 'Not connected: try again.'))
 }
 
 // Hands the repair to Claude, with what is known about the fault.
@@ -485,16 +503,19 @@ export const register: Register = (on, options) => {
     }
     // Dot + a word or two: all fine, or only what is wrong. Pressing it opens the details.
     const known = lit && cfg.configured && !wait ? st : null
-    const broken = known !== null && (!known.online || known.bad.length > 0)
+    const login = known?.needsLogin === true
+    const broken = known !== null && !login && (!known.online || known.bad.length > 0)
     const [tone, line] = !cfg.configured
       ? ['warning', tr(lang, 'Address missing')]
       : known === null
         ? ['warning', tr(lang, 'Connecting…')]
-        : !known.online
-          ? ['error', tr(lang, 'Stopped')]
-          : known.bad.length
-            ? ['warning', namesOf(lang, known, 1)]
-            : ['success', tr(lang, 'All fine')]
+        : known.needsLogin
+          ? ['warning', tr(lang, 'To connect')]
+          : !known.online
+            ? ['error', tr(lang, 'Stopped')]
+            : known.bad.length
+              ? ['warning', namesOf(lang, known, 1)]
+              : ['success', tr(lang, 'All fine')]
 
     // Seen in the desktop app (2026-12-22): it already frames the band, paints a background as a hard square, and showed
     // a white text on a filled box as nothing. So no frame, fill or coloured text of ours: its own buttons, and Svg.
@@ -519,7 +540,9 @@ export const register: Register = (on, options) => {
         {lit && (
           <Box flexDirection="row" gap={1} alignItems="center">
             {Svg ? <Svg source={DOTS[tone]!} alt="" width={8} height={8} /> : <Text color={tone}>●</Text>}
-            {known ? (
+            {login ? (
+              <Button key="connect" label={tr(lang, 'Connect')} variant="primary" onPress={() => connect($)} />
+            ) : known ? (
               <Button key="status" label={line} plain dimColor onPress={() => ask($, 'status')} />
             ) : (
               <Text dimColor>{line}</Text>
@@ -537,7 +560,7 @@ export const register: Register = (on, options) => {
             <Button key="cancel" label={tr(lang, 'No')} plain dimColor onPress={() => update($, asking, () => null)} />
           </Box>
         ) : (
-          lit && (
+          lit && !login && (
             <Box flexDirection="row" gap={1} alignItems="center">
               {ACTIONS.filter(a => a.id !== 'status').map(a =>
                 rich && Svg ? (
@@ -592,7 +615,7 @@ export const register: Register = (on, options) => {
       )
     }
     const st = view.kind === 'status' ? await read($, status) : null
-    const broken = st !== null && (!st.online || st.bad.length > 0)
+    const broken = st !== null && !st.needsLogin && (!st.online || st.bad.length > 0)
     const askedFix = broken && (await read($, asking))?.id === 'fix'
     const room = Math.max(3, (e.viewport?.rows ?? 24) - 6)
     const Input = 'Input' in t ? t.Input : null

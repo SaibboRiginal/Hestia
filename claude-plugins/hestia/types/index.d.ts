@@ -23,6 +23,8 @@ export type HestiaProfile = {
 
 export type HestiaStatus = {
   online: boolean
+  /** Hestia answers, but the owner has not allowed Claude yet: not a fault. */
+  needsLogin: boolean
   all: number
   /** Only the parts that do not work. */
   bad: { name: string; state: string; error: string }[]
