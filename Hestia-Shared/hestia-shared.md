@@ -96,7 +96,7 @@ message, even on an empty piece; Athena puts them in the Hermes event (e.g. Hygi
 
 The common skeleton of the W5 modules (Hera, Kairos, Demeter, Lares, Calliope, Apollo, Aphrodite), so each one holds
 only its own domain code. `ModuleKit(name, port=, api=, domain=, title=, store=, when_to_use=, manual=, tags=)` builds
-the FastAPI app (CORS, `/health` with mirror state, log router, errors: `Invalid` → 422, `NotFound` → 404,
+the FastAPI app (CORS, `/health` with mirror state, `/api/logs` and the log level, errors: `Invalid` → 422, `NotFound` → 404,
 `StoreUnavailable` → 503), the Hub client `kit.hub` (`ok`/`call` through `/route`, `notify(event)` = Hermes ingest,
 `llm(prompt, use_case=)` = Oracle `/api/llm/chat`, None on failure), the Archive mirror `kit.store`
 (`Store`: LWW rows by cursor, `items/data/upsert/delete`, epoch reset), `kit.settings` (Themis) and `kit.caps`.

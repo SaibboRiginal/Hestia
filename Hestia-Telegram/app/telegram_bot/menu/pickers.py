@@ -76,6 +76,7 @@ LISTS: dict[str, Source] = {
     "routine_from_template.template_id": Source(tool="routine_templates", at="templates", label=("label",)),
     "agenda_assistant_from_template.template_id": Source(tool="agenda_assistant_templates", at="templates",
                                                          label=("label",), fill={"owner": "owner"}),
+    "agenda_assistant_from_template.values.service": _SERVICES,
     "agenda_standard_restore.key": Source(tool="agenda_standard", at="activities", value=("key",), label=("title",)),
     "presence_set.state": Source(service="chronos", path="api/presence/states", at="states.*", value=("key",),
                                  label=("label",), where={"kind": ("base",)}),

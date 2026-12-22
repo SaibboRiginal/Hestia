@@ -306,7 +306,7 @@ class Themis:
         try:
             value = validate(d, value)
         except SettingValueError as exc:
-            raise ThemisError(f"{d.get('label') or key}: {exc}", 422)
+            raise ThemisError(f"{tr(str(d.get('label') or key))}: {exc}", 422)
         scope, scope_id = self._target(d, scope, scope_id)
         self.hub.ok("archive", "PUT", "api/settings-store/values", body={
             "key": key, "scope": scope, "scope_id": scope_id, "value": value, "actor": actor,
@@ -437,7 +437,7 @@ class Themis:
         try:
             value = validate(d, value)
         except SettingValueError as exc:
-            raise ThemisError(f"{d.get('label') or key}: {exc}", 422)
+            raise ThemisError(f"{tr(str(d.get('label') or key))}: {exc}", 422)
         if not scope and d.get("scope") == "user" and d.get("module") in CLIENT_MODULES:
             scope, scope_id = "client", d["module"]
         scope, scope_id = self._target(d, scope, scope_id)

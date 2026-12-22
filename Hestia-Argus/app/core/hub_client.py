@@ -21,6 +21,8 @@ ARGUS_SERVICE_BASE_URL = os.getenv(
     "ARGUS_SERVICE_BASE_URL", "http://hestia_argus:19008"
 ).rstrip("/")
 
+_no_logs: set[str] = set()      # services whose log did not answer at the last cycle
+
 
 def register(*, quiet_success: bool = False) -> bool:
     """Register Argus with the Hub service registry. Returns True on success."""
@@ -151,9 +153,14 @@ def fetch_service_log_events(
                         "message") or "").strip(),
                 )
             )
+        _no_logs.discard(service_name)
         return events
     except Exception as exc:
-        logger.warning(
+        # Said once, not at every cycle: a computer that is off filled the log it was meant to watch.
+        level_now = logging.DEBUG if service_name in _no_logs else logging.WARNING
+        _no_logs.add(service_name)
+        logger.log(
+            level_now,
             "event=could_fetch_logs_hub_monitor Could not fetch logs via Hub monitor | service=%s error=%s",
             service_name,
             exc,

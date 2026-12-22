@@ -302,3 +302,4 @@ Recurring errors and backup paths become at most one Development proposal per se
 
 ### Texts for people (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 The state of a service is named by `health_history.status_text` in the owner's language in cards and notices.
+A service whose log cannot be read (its computer is off) is named once in Argus' own log, not at every cycle.

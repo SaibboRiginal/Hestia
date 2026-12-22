@@ -312,7 +312,7 @@ def start() -> None:
             type="task", types=["task", "job"], icon="refresh",
             fields={"service": {"type": "string", "label": tr("Service"), "in": "path", "description": tr("Service name (e.g. hecate)")}},
             required=["service"], title=tr("Recheck {service}"),
-            description="Argus checks the service health at the chosen time and starts the repair if needed.")])
+            description=tr("At the chosen time I check that it works and repair it if needed."))])
     thread = threading.Thread(
         target=_monitor_loop,
         daemon=True,

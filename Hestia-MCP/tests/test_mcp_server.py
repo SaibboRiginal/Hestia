@@ -166,3 +166,14 @@ def test_a_list_with_silent_modules_is_read_again_soon(monkeypatch):
     assert cat.count() == 1 and cat.count() == 1
     cat._ts -= c.SETTLING_TTL + 1
     assert cat.count() == 2 and cat.count() == 2        # complete: kept for the normal time again
+
+
+@pytest.mark.unit
+def test_an_argument_named_like_a_context_word_reaches_the_path():
+    """Daily use 2026-12-22: «Create from template» always answered 404: «owner» stayed in braces in the address."""
+    from hestia_common.tool_call import build_request
+    schema = {"properties": {"owner": {"type": "string"}, "template_id": {"type": "string"}}}
+    for tool in ({"inputSchema": schema}, {"input_schema": schema}, {"arguments_schema": schema["properties"]}):
+        req = build_request({"service": "chronos", "method": "POST", "path": "/t/{owner}/{template_id}", **tool},
+                            {"owner": "argus", "template_id": "recheck"}, {"notify_target": "owner"})
+        assert req["path"] == "t/argus/recheck"

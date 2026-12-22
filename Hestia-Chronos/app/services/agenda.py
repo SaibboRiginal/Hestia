@@ -40,6 +40,7 @@ from dateutil.rrule import rrulestr
 
 from core import archive_client
 from core import chronos_settings as CS
+from hestia_common.areas import module_label
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_chronos.agenda")
@@ -852,7 +853,8 @@ def create_from_template(owner: str, template_id: str, *, values: dict, start_at
             body[name] = v
     action.update(path=path, body=body)
     try:
-        title = str(tpl.get("title") or tpl.get("label")).format(**{k: v for k, v in values.items()})
+        title = str(tpl.get("title") or tpl.get("label")).format(
+            **{k: tr(module_label(v)) if k == "service" else v for k, v in values.items()})
     except (KeyError, IndexError, ValueError):
         title = str(tpl.get("label"))
     if kind == "window" and not end_at and tpl.get("duration_minutes"):

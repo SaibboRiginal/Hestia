@@ -98,6 +98,6 @@ def validate(defn: dict, value: Any) -> Any:
                 try:
                     out[name] = validate(sub, value[name])
                 except SettingValueError as exc:
-                    raise SettingValueError(f"{sub.get('label') or name}: {exc}")
+                    raise SettingValueError(f"{tr(str(sub.get('label') or name))}: {exc}")
         return out
     raise SettingValueError(tr("unknown type {0}", kind))

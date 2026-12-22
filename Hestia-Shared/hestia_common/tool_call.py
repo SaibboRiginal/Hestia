@@ -100,7 +100,9 @@ def build_request(tool: dict, args: dict | None, ctx: dict | None = None) -> dic
     path = resolve(str(tool.get("path") or "").strip(), args, ctx)
     consumed: set[str] = set()
 
-    declared = (tool.get("parameters") or tool.get("inputSchema") or {}).get("properties") or {}
+    # A tool comes from its module (parameters), from Hestia-MCP (inputSchema) or from Hub (input_schema).
+    schema = tool.get("parameters") or tool.get("inputSchema") or tool.get("input_schema") or {}
+    declared = schema.get("properties") or tool.get("arguments_schema") or {}
 
     def _fill(m: re.Match) -> str:
         name = m.group(1) or m.group(2)

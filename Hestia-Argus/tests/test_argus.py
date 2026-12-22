@@ -138,3 +138,15 @@ def test_health_states_are_sentences():
     from services.health_history import status_text
     assert not {status_text(s) for s in ("up", "down", "degraded")} & {"up", "down", "degraded"}
     assert status_text("other") == "other"
+
+
+@pytest.mark.unit
+def test_a_service_that_is_off_is_said_once(monkeypatch, caplog):
+    """Daily use 2026-12-22: nine warnings a minute, forever, about logs that could not be read."""
+    from core import hub_client
+    monkeypatch.setattr(hub_client.requests, "get", MagicMock(side_effect=OSError("off")))
+    hub_client._no_logs.clear()
+    with caplog.at_level("WARNING"):
+        for _ in range(3):
+            assert hub_client.fetch_service_log_events("atlas") == []
+    assert len([r for r in caplog.records if "could_fetch_logs" in r.getMessage()]) == 1

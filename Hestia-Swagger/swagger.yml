@@ -1720,6 +1720,7 @@ paths:
         - Argus (19008)
         - Athena (19009)
         - Hephaestus (19010)
+        - every module built on `hestia_common.module_kit`
         - Telegram control API (internal: hestia_telegram:8010)
 
         Sensitive values (tokens, passwords, secrets, credential URLs, auth headers)

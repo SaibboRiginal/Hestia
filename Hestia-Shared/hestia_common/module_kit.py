@@ -347,7 +347,7 @@ class ModuleKit:
         from .settings_client import SettingsClient
 
         self.name, self.api, self.domain, self.title = name, api.rstrip("/"), domain, title
-        self.logger, _ = setup_service_logging(f"hestia_{name}")
+        self.logger, log_buffer = setup_service_logging(f"hestia_{name}")
         self.base_url = os.getenv("SERVICE_BASE_URL", f"http://hestia_{name}:{port}")
         self.version = os.getenv("SERVICE_VERSION", version)
         self.hub_url = os.getenv("HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
@@ -384,6 +384,12 @@ class ModuleKit:
         def health():
             return {"status": "ok", "service": f"hestia_{name}", "version": self.version,
                     "mirror_loaded": self.store.loaded, "rows": len(self.store.rows), **self.health_extra()}
+
+        @app.get("/api/logs")
+        def get_logs(limit: int = 200, level: str | None = None, contains: str | None = None):
+            """The latest log lines (System health reads them through Hub, like every service's)."""
+            logs = log_buffer.query(limit=limit, level=level, contains=contains)
+            return {"service": f"hestia_{name}", "count": len(logs), "logs": logs}
 
         app.include_router(create_log_control_router(f"hestia_{name}"))
         app.router.add_event_handler("startup", self.start)
