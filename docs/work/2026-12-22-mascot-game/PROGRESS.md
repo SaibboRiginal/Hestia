@@ -1,10 +1,12 @@
 # Progress
 
 ## Phase 1 — characters and engine
-- [ ] Aphrodite: character format, built-in pixel art (assistant, cat), PNG sheets, `/now` and choice with two roles
-- [ ] WebUI: sheet player, world, physics, path, pet brain, assistant, drag, bubble and mini chat next to her
-- [ ] Settings: two choices (assistant, pet)
-- [ ] Tests, screenshots, docs, PR
+- [x] Aphrodite: character format, built-in pixel art (assistant, cat), PNG sheets, `/now` and choice with two roles
+- [x] WebUI: sheet player, world, physics, path, pet brain, assistant, drag, bubble and mini chat next to her
+- [x] Settings: two choices (assistant, pet)
+- [x] Look page: choice with moving previews
+- [x] Engine tests (`npm test`, CI job), docs, texts
+- [ ] PR green and merged
 
 ## Phase 2 — orders from the model
 - [ ] Oracle marker → `mascot.stage` signal; WebUI executes

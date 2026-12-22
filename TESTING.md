@@ -113,8 +113,8 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 - **Images / ComfyUI** (W5 A1): on the PC with the GPU start ComfyUI with `--listen 0.0.0.0`; WebUI → Connections →
   ComfyUI → address `http://host.docker.internal:8188` (same PC) or `http://<pc>:8188` → «Save and test» (version,
   video card, models). ComfyUI → your txt2img workflow → *Save (API Format)* → WebUI Immagini →
-  Flussi → upload it as «generico» (and «Mascot» for the pet). Then «Nuova immagine»: the job goes queued → running →
-  done and Hermes says «Image ready». Aspetto → pet → «Genera» uses the «Mascot» flow.
+  Flussi → upload it as «generico». Then «Nuova immagine»: the job goes queued → running →
+  done and Hermes says «Image ready». 
 - **House / Home Assistant** (W5 A3): WebUI → Connections → Home Assistant → address + token (HA → profile →
   Security → Long-lived access tokens) → «Save and test». WebUI Casa shows the rooms; star a light → it appears as a Home chip and in Telegram Casa.
   Themis «You in Home Assistant» = your `person.*` → leaving home sets the presence.

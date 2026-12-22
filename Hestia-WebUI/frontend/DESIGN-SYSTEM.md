@@ -229,10 +229,15 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   `this.host.event?.(kind, data)` (`mood_logged`, `workout_done`, `deadline_done`, `budget_over`, `item_added`). The page
   still gives its own toast; it never writes a reaction itself. `services/mascot.service.ts` maps each kind with fixed
   rules (no model) to `react(kind, text?, action?)` — kinds `cheer · proud · comfort · nudge` — at most one every 15 s.
-  The mascot side reads the `reaction` signal and plays its pose (`data-reaction` on the mascot) with the text in a bubble
+  The characters read the `reaction` signal and play their pose, with the text in a bubble
   and the optional button, which opens the mini chat with a sentence ready (`run(action)`). No mascot on screen: only a
   reaction with a button becomes a toast. A new kind = one rule in `RULES` + its texts in `tr`; never show sprites or
   names of modules in it.
+- **Characters** (dossier `docs/work/2026-12-22-mascot-game`): `<hx-characters>` uses the visible blocks of every page as
+  the platforms of a game, also inside the plugin pages; there is nothing to do for a new page. They never press or move
+  anything. An element where nobody must stand (a map, a drawing area) says `data-perch="off"`. Animated things with a
+  meaning stay out of their way: dialogs, menus and the message box are excluded already. New characters are sprite
+  sheets of the module «Look», pixel art or drawn, never flat shapes put together.
 - In Angular, show a plugin element with `<hx-plugin-outlet [module] [element] [ctx]>` (loading/offline/error states built in).
 - Navigation (`layout/shell.component.ts` + `layout/nav.service.ts`, dossier `docs/work/2026-11-27-webui-rethink`):
   an **icon rail** (logo, Oggi, Chat, Agenda, Spazi, the assistant by its chosen name, the pages the owner pins, then

@@ -1,2 +1,3 @@
 # Changelog of the spec
 - v1.0 — 2026-12-22 — first version — vision of 2026-11-19 and answers of 2026-12-22 — user via external chat
+- v1.1 — 2026-12-22 — built-in characters are PNG files drawn by `tools/mascot_art` instead of being encoded at run time; size of the characters per browser; no face in the call overlay — simpler module, better drawings — ai, while building

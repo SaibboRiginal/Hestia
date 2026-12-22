@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
 | **Status** | In development |
 
@@ -27,13 +27,13 @@ the phone is the same as the PC; real drawn characters (pixel art or made with C
 
 ### 3.1 Characters (Aphrodite)
 - A character = `{id, name, role: assistant|pet, sheet, frame: {w, h}, scale, animations: {name: {row, frames, fps,
-  loop}}}`. One format for all: a PNG sprite sheet, one row per animation. Built-in ones are pixel grids in Python,
-  turned into a PNG by a small encoder (no new library).
+  loop}}}`. One format for all: a PNG sprite sheet, one row per animation. Built-in ones are committed
+  PNG files (two spirits, four cats) drawn by `tools/mascot_art` (Pillow only there, never in the module).
 - Missing animations fall back (`run → walk → idle`), so a pack with few poses works; the engine adds the motion.
 - `GET /now` returns `assistant` and `pet`. The choice per client has both, each can be `none`.
-- The old shapes and the three-picture pets go away.
+- The old shapes and the three-picture pets go away. The call overlay shows no face: the assistant is already there.
 
-### 3.2 Engine (WebUI, `layout/mascot/`, no model)
+### 3.2 Engine (WebUI, `layout/characters/`, no model)
 - **World**: top edges of the visible blocks are one-way platforms, plus the floor. Read again on scroll, resize,
   page change and DOM change (throttled). `data-perch="off"` excludes a block; the message box is always excluded.
 - **Physics**: fixed step; gravity, walk, ballistic jump, fall, pick up and throw. A character standing on a block
@@ -44,6 +44,7 @@ the phone is the same as the PC; real drawn characters (pixel art or made with C
 - **Assistant**: floats, so she can stay anywhere; keeps the place where the owner puts her. Shows thinking, talking,
   listening, sleeping (from presence, no fixed hours), looks at the pet or the cursor, judges what the pet does,
   plays the reactions of `MascotService`.
+- Size of the characters: chosen per browser.
 - Never in the way: only the sprite takes the pointer, nothing on the page is pressed or moved. Loop only while the
   tab is visible; «reduce motion» = still poses.
 

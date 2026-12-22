@@ -159,21 +159,34 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   through the Aphrodite plugin door at start, when the catalog shows the module and when the tab comes back after
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
-  hearts, stars, pumpkins, sun) is a fixed layer with no pointer events, off with *riduci movimento*. The mascot
-  (`layout/mascot.component.ts`, dossier `docs/work/2026-11-18-real-test-problems` G): built-in ones (`pet.drawn`:
-  ember, cat, owl) are inline SVG animated with CSS, pets with pictures use their poses (`host.image`). States: thinking
-  (answer being prepared, or «Parla» thinking), speaking (text streaming, read aloud, «Parla» speaking), listening
-  («Parla» listening), sleeping 23–7; still with reduced motion. A click opens the **mini chat** next to it
+  hearts, stars, pumpkins, sun) is a fixed layer with no pointer events, off with *riduci movimento*. Who lives on
+  the site is in «Characters» below. A click on the assistant opens the **mini chat** next to it
   (`layout/mascot-chat.component.ts`: the conversation in course, or the last one loaded without leaving the page;
-  same conversation as the Chat page; «Apri nella chat», «Parla», Esc closes); on the Chat page a click only cheers.
-  Holding it (550 ms) starts or stops «Parla». While a mascot is on screen the bottom-right bubble is hidden (one door).
+  same conversation as the Chat page; «Apri nella chat», «Parla», Esc closes); on the Chat page a click only makes it wave.
+  Holding it (550 ms) starts or stops «Parla». While it is on screen the bottom-right bubble is hidden (one door).
   **Reactions** (`services/mascot.service.ts`, piece 4 of `docs/work/2026-11-27-webui-rethink`): plugin pages call
   `host.event(kind, data)`; fixed rules turn it into `{kind: cheer|proud|comfort|nudge, text?, action?}` (15 s quiet time),
-  shown as a bubble by the mascot (5 s, 9 s with a button; the button opens the mini chat with the sentence ready) and as
-  `data-reaction` for the poses. Without a mascot only reactions with a button become a toast. Drag it: it docks to the nearest side,
-  place kept in `localStorage` (`hx.mascot.place`). No Aphrodite = standard look, no mascot.
-  Impostazioni → Personali → Aspetto: «Temi delle feste» (profile of now, link to *Aspetto*) and «Mascotte» (choose
-  it or none, `PUT /api/appearance/choice/webui`; also found with Ctrl+K).
+  shown as a bubble by the assistant with its own gesture (5 s, 9 s with a button; the button opens the mini chat with the
+  sentence ready), and the pet cheers too. With nobody on screen only reactions with a button become a toast.
+  Impostazioni → Personali → Aspetto: «Temi delle feste» (profile of now, link to *Aspetto*), who is the assistant's
+  figure, who is the pet (`PUT /api/appearance/choice/webui`) and their size (this browser); also found with Ctrl+K.
+- **Characters** (`layout/characters/`, dossier `docs/work/2026-12-22-mascot-game`): the assistant made visible and a pet,
+  sprite sheets from `GET /api/appearance/now`. A small game engine moves them, no model; it only reads the page.
+  - `world.ts`: the visible top edges of the blocks (buttons, links, titles, pictures, boxes with a border, a colour or a
+    shadow; plugin pages too, through their shadow roots) are one-way platforms, plus the floor (on the phone the bottom
+    bar). Read again after a DOM change, a resize or a page change (at most twice a second) and followed while scrolling.
+    The message box and the field in use are never walked on. `data-perch="off"` on an element excludes it and what is in it.
+  - `path.ts`: A* on walks, jumps and drops, only the first step is used. `body.ts`: gravity, jumps, being carried and
+    thrown. `pet-brain.ts`: energy, boredom, curiosity and affection score what it can do (explore, chase the pointer,
+    look at something new, play near the assistant, wash, rest, sleep); the best wins and every choice has a reason. Calm
+    while the owner writes, asleep when the assistant's presence is asleep.
+  - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
+    (`localStorage` `hx.assistant.place`, shares of the window). It shows what the assistant is doing (thinking, talking,
+    listening, sleeping from presence), looks at the pet or the pointer and judges what the pet does (9 s between comments).
+  - `characters.component.ts` (`<hx-characters>`): the loop (outside Angular, only with the tab visible, slower when
+    nothing moves), hands (tap, hold, drag, throw; only the body takes the pointer) and `MascotService.order({who, act,
+    where})`, false when nobody can do it. «Riduci movimento» = still poses, still draggable.
+  - Tests of the engine without a browser: `npm test` in `Hestia-WebUI/frontend` (`tests/characters.test.mjs`, also in CI).
 - **Web Push** (`services/push.service.ts`, `public/sw.js`): Impostazioni → Personali → Messaggi → *Notifiche su
   questo dispositivo*: VAPID key from `GET /api/ui/push/key` (Hermes door; no key = «Non ancora attive sul
   server»), `pushManager.subscribe`, `POST /api/ui/push/subscribe {subscription, device}` (device = browser + OS
@@ -758,7 +771,7 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 ### Real test fixes (2026-11-28)
 
 - «Search everything» box at the top of the side panel (opens the Ctrl+K box).
-- The mascot sits in a strip the shell keeps free at the bottom (`main.with-mascot`), never over a control.
+- The characters have a strip the shell keeps free at the bottom (`main.with-mascot`): their ground, never over a control.
 - `host.api` errors are sentences for people (403 «Not allowed», 502/503/504 «Not available right now», 5xx «Something went wrong, try again», 4xx the module's detail, no network «You are offline»).
 - Settings: an object setting with its own editor (`llm_*`) shows only the link to it, no JSON.
 - The chat queued notice has no emoji and is translated also right after a restart (`Texts` waits up to 3 s for the catalog). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
