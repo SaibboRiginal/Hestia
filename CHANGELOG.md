@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- The other seasonal effects are drawn properly too: birch, oak and maple leaves, cherry petals and blossoms, carved pumpkins, confetti with streamers, hearts and stars, each with its own colours and its own way of falling → `docs/work/2026-12-22-real-snowflakes/` [ai]
 - The snow of the holiday theme is made of real snowflakes: five crystals, far and near, that swing and turn as they fall, white on dark themes and ice blue on light ones; when a seasonal effect ends nothing of it keeps working → `docs/work/2026-12-22-real-snowflakes/` [ext-chat]
 - Hestia's band in Claude redesigned: one framed row with the three modes together, a status dot, light buttons with icons and the current logo; pointing at a mode or a button says what it does, «?» explains everything → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Linux: running the installer again to update no longer stops on a key file that Hestia had written as administrator → `docs/work/2026-10-30-one-click-setup/` [ai]

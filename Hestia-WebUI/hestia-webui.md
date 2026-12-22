@@ -164,8 +164,9 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   through the Aphrodite plugin door at start, when the catalog shows the module and when the tab comes back after
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
-  hearts, stars, pumpkins, sun) is a fixed layer with no pointer events, off with *riduci movimento*. The snow is `layout/snow.component.ts` over `layout/snow.ts`
-  (computed six-armed crystals in three depths, one compositor animation per flake). After about 11 s an effect fades out and its
+  hearts, stars, pumpkins, sun) is a fixed layer with no pointer events, off with *riduci movimento*. What falls is
+  `<hx-falling>` (`layout/falling.component.ts`) over `layout/falling.ts`: shapes, own colours, three depths, one compositor
+  animation per piece; a new effect = one entry in its `EFFECTS` and in Aphrodite's. After about 11 s an effect fades out and its
   elements leave the page. Who lives on
   the site is in «Characters» below. A click on the assistant opens the **mini chat** next to it
   (`layout/mascot-chat.component.ts`: the conversation in course, or the last one loaded without leaving the page;
