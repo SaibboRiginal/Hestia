@@ -8,7 +8,7 @@ import pytest
 
 from core.recap import RecapComposer
 from core.today import TodayView, assemble, build_prompt, clean_sentence, fixed_sentence, telegram_card
-from test_recap import FakeHub, _Resp
+from .test_recap import FakeHub, _Resp
 
 pytestmark = pytest.mark.unit
 NOW = datetime(2026, 12, 22, 14, 20)
