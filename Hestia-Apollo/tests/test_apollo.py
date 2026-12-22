@@ -11,6 +11,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
         sys.path.insert(0, _p)
 from hestia_common.module_kit import FakeArchive, Invalid, Store
 
+from app.core import ready
 from app.core.comfy import ComfyError, ComfyUI
 from app.core.service import Images, detect_inputs, fill
 
@@ -26,7 +27,17 @@ GRAPH = {"3": {"class_type": "KSampler", "inputs": {"seed": 1, "steps": 20}},
 class FakeComfy(ComfyUI):
     def __init__(self, fail=False):
         super().__init__("http://gpu.local:8188")
-        self.graphs, self.fail = [], fail
+        self.graphs, self.fail, self.up, self.models, self.uploads = [], fail, True, [], []
+
+    def ping(self):
+        return self.up
+
+    def checkpoints(self):
+        return self.models
+
+    def upload(self, data, mime, name):
+        self.uploads.append((data, mime))
+        return name
 
     def run(self, graph, timeout=600):
         self.graphs.append(graph)
@@ -66,11 +77,11 @@ def test_job_runs_saves_blob_and_pushes_callback(ai):
     assert ("aphrodite", "POST", "/api/appearance/images/done") in hub.calls
 
 
-def test_missing_flow_and_failures_are_told(ai):
+def test_what_is_missing_is_told(ai):
     images, hub, comfy = ai
     j = images.request("a logo", purpose="icon")
-    assert j["status"] == "failed" and j["error"] == "missing_flow"
-    assert ("hermes", "POST", "apollo-missing-icon") in hub.calls
+    images.run_next()
+    assert images.job(j["id"])["error"] == "no_model" and ("hermes", "POST", "apollo-missing-no_model") in hub.calls
     images.save_flow({"purpose": "icon", "graph": GRAPH})
     comfy.fail = True
     j = images.request("a logo", purpose="icon", notify=True)
@@ -78,6 +89,67 @@ def test_missing_flow_and_failures_are_told(ai):
     assert images.job(j["id"])["error"].startswith("errore nel flusso")
     off = Images(Store(FakeArchive(), "images-store"), ComfyUI(""), FakeArchive()).request("x")
     assert off["error"] == "not_configured"
+
+
+def test_ready_made_workflow_with_the_model_installed(ai):
+    """Without an uploaded workflow: basic nodes, steps by the family of the model (dossier 2026-12-22-mascot-game)."""
+    images, _, comfy = ai
+    comfy.models = ["sd_xl_refiner_1.0.safetensors", "dreamshaperXL_lightning.safetensors", "v1-5-pruned.ckpt"]
+    images.request("a cat", width=1536, height=864, negative="text")
+    images.run_next()
+    g = comfy.graphs[-1]
+    assert g["1"]["inputs"]["ckpt_name"] == "dreamshaperXL_lightning.safetensors" and g["5"]["inputs"]["steps"] == 8
+    assert g["4"]["inputs"]["width"] == 1536 and g["2"]["inputs"]["text"] == "a cat" and g["5"]["inputs"]["denoise"] == 1.0
+    images.get = lambda k, d=None: "v1-5-pruned.ckpt"
+    images.request("a cat", width=1024, height=1024)
+    images.run_next()
+    assert comfy.graphs[-1]["1"]["inputs"]["ckpt_name"] == "v1-5-pruned.ckpt" and comfy.graphs[-1]["4"]["inputs"]["width"] < 700     # made for 512 px
+    graph, _ = ready.workflow("flux1-dev-fp8.safetensors")
+    assert graph["5"]["inputs"]["cfg"] == 1.0 and graph["5"]["inputs"]["positive"] == ["10", 0]
+    ids = set(graph)
+    assert all(v[0] in ids for n in graph.values() for v in n["inputs"].values() if isinstance(v, list))
+
+
+def test_start_from_a_picture(ai):
+    images, hub, comfy = ai
+    comfy.models = ["sdxl.safetensors"]
+    images.save_flow({"purpose": "generic", "graph": GRAPH})               # takes no picture: not used for this
+    with pytest.raises(Invalid):
+        images.request("same, running", image_b64="aGVsbG8=")
+    import base64
+    j = images.request("same, running", image_b64="data:image/png;base64," + base64.b64encode(b"\x89PNG start").decode(), strength=0.5)
+    images.run_next()
+    g = comfy.graphs[-1]
+    assert comfy.uploads == [(b"\x89PNG start", "image/png")] and g["8"]["inputs"]["image"].endswith(".png")
+    assert g["5"]["inputs"]["denoise"] == 0.5 and images.job(j["id"])["workflow_id"] == "ready:sdxl.safetensors"
+    own = {**GRAPH, "3": {"class_type": "KSampler", "inputs": {"seed": 1, "denoise": 0.7}}, "2": {"class_type": "LoadImage", "inputs": {"image": "a.png"}}}
+    images.save_flow({"purpose": "generic", "graph": own, "name": "from picture"})
+    assert [f["default"] for f in images.flows()] == [True, True]           # one for texts, one for pictures
+    images.request("again", image=j["image"])
+    images.run_next()
+    assert comfy.graphs[-1]["2"]["inputs"]["image"].startswith("hestia-") and comfy.graphs[-1]["3"]["inputs"]["denoise"] == 0.6
+    images.request("only text")
+    images.run_next()
+    assert "2" not in comfy.graphs[-1]
+
+
+def test_jobs_wait_while_comfyui_is_off(ai):
+    images, _, comfy = ai
+    comfy.models, comfy.up = ["sdxl.safetensors"], False
+    j = images.request("a cat")
+    assert images.run_next() is False and images.job(j["id"])["status"] == "queued" and images.waiting()
+    comfy.up = True
+    assert images.run_next() is True and images.job(j["id"])["status"] == "done"
+
+
+def test_upload_goes_to_comfyui():
+    class Http:
+        def post(self, url, **kw):
+            self.sent = (url, kw)
+            return type("R", (), {"status_code": 200, "json": lambda s: {"name": "x.png", "subfolder": "in"}})()
+    http = Http()
+    assert ComfyUI("http://gpu:8188", session=http).upload(b"1", "image/png", "x.png") == "in/x.png"
+    assert http.sent[0].endswith("/upload/image") and http.sent[1]["files"]["image"][2] == "image/png"
 
 
 @pytest.mark.api
@@ -95,3 +167,7 @@ def test_endpoints_and_tools(monkeypatch):
     assert out["status"] == "done" and out["display"]["files"][0]["blob_id"] == "b1"
     assert c.get("/api/images/flows").json()["items"][0]["purpose"] == "portrait"
     assert "graph" not in c.get("/api/images/flows").json()["items"][0]
+    comfy.models = ["sdxl.safetensors"]
+    assert c.get("/api/images/models").json()["options"][1] == {"value": "sdxl.safetensors", "label": "sdxl"}
+    again = c.post("/api/images/tools/create", json={"prompt": "bluer", "like": out["id"], "strength": 0.3}).json()
+    assert again["status"] == "done" and len(comfy.uploads) == 1

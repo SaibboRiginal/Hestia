@@ -24,11 +24,27 @@
   {name: {row, frames, fps, loop}}`; only `idle` is needed, clients fall back to the nearest one they find. Built-in ones
   (`builtin:spirit_she`, `builtin:spirit_he`, `builtin:cat_tabby|grey|black|white`) are pixel art files in
   `app/assets/characters`, drawn by `python -m tools.mascot_art.build`; they cannot be changed or deleted. Own ones keep
-  their sheet in Archive blobs (PNG, max 4 MB, frame max 256 px). A client that never chose gets the built-in ones (the
+  their sheet in Archive blobs (PNG, max 4 MB, frame max 640 px). A client that never chose gets the built-in ones (the
   figure follows the assistant's gender), `none` = nobody, a deleted one falls back to the built-in one. How they move is
   the client's job: here there is only how they look.
+- **Own characters** (`app/core/studio.py`, `app/core/drawing.py`):
+  - From a sentence (page «Look», `look_create` in chat): the description becomes English tags (`api/llm/generate`, use case
+    `aphrodite.describe`; without an answer the owner's words are used), then Apollo draws one picture per pose: `idle` first,
+    when it is there the others (pet: run, sit, sleep, jump, play; assistant: talk, think, happy, judge, sleep). Each picture
+    **starts from the ready-made character in that pose**, grey (then in the colour of the `idle` just drawn) on a quiet
+    grey background (light for a dark character; a strong colour would end up in the fur), strength 0.75: so the pose, the side it looks at and the empty background come out right with any model; a text
+    alone does not get them. Same seed for all the poses, asked again = another seed.
+  - From the owner's drawings: PNG, WebP, JPEG or GIF with a plain or transparent background; one is enough; several, or an
+    animated GIF, are the frames of that pose.
+  - `drawing.py` (Pillow only, no model): cuts the character out (its own transparency, or the flat background found on the
+    edges, also shaded; the shadow on the ground goes too; a photo is refused with the reason), brings all the poses to the same
+    bulk and near colours, and makes the sheet with **every** animation: the motion is made here (breath, steps, hops, tilts)
+    from the nearest pose there is. Styles: `pixel` (28 colours, hard edges, dark outline) and `drawn` (the drawing, smaller).
+  - The row (`character`): `name, role, look, words, style, seed, poses {pose: [files]}, mirror [poses], making {pose},
+    failed {pose: why}, sheet, frame…, pictures` (all its files). It is usable after the first drawing and gets better at every
+    one that arrives; the owner is told once, at the end. No sheet yet = it cannot be chosen.
 - **Pictures** are asked to the image module (`POST /route/apollo/api/images/jobs` with a callback to
-  `/api/appearance/images/done`): a profile background.
+  `/api/appearance/images/done`): a profile background, the poses of a character (`ref` = `character:<id>:<pose>`).
 - **Little direction** (`app/core/director.py`): the characters live on their own; when the owner is back or the assistant
   wrote first the client sends a scene to `POST /direct` and the model (`api/llm/generate`, use case `aphrodite.director`,
   fast chain) answers with 1–3 orders (`hestia_common.stage`). Themis settings `aphrodite.director.daily` (12) and
@@ -39,20 +55,22 @@
 ## API (`/api/appearance`)
 
 `GET /now?client=` · `GET/POST /profiles` · `PUT /profiles/{key}` · `GET/POST /characters` · `PUT/DELETE /characters/{id}` ·
+`PUT/DELETE /characters/{id}/poses/{pose}` (own drawings) · `POST /characters/{id}/draw` (draw again) ·
 `GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
-`GET /image/{id}` (a background or a sheet, `builtin:<key>` too; only pictures this module uses).
+`GET /image/{id}` (a background, a sheet or a pose, `builtin:<key>` too; only pictures this module uses).
 
 ## Tools (Telegram area «Images and look»)
 
-`look_now`, `look_choice`, `look_next`, `look_characters`, `look_generate`.
+`look_now`, `look_choice`, `look_next`, `look_characters`, `look_create`, `look_draw`, `look_delete` (asks with a button first),
+`look_generate`.
 
 ## WebUI plugin
 
-Page **Aspetto** (place `system`, under Settings › System; `aphrodite-look`: the look now and why, automatic themes on or off for the site, the characters with moving previews (`ui/src/characters.ts`) and the choice of who lives on the site, profile editor with colours, effect, dates, picture prompt, upcoming themes). The WebUI shell draws palette, effect and characters from `GET /now`. Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
+Page **Aspetto** (place `system`, under Settings › System; `aphrodite-look`: the look now and why, automatic themes on or off for the site, the characters with moving previews (`ui/src/characters.ts`) and the choice of who lives on the site, «New» and the editor of the own ones: every pose with its drawing, to draw again, replace, turn or delete, profile editor with colours, effect, dates, picture prompt, upcoming themes). The WebUI shell draws palette, effect and characters from `GET /now`. Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
 
 ## Tests
 
-`Hestia-Aphrodite/tests/test_aphrodite.py` and `tests/test_webui_plugin.py` (FakeArchive with a fake image module).
+`Hestia-Aphrodite/tests/test_aphrodite.py`, `tests/test_studio.py` (cut-out, sheets, poses one after the other) and `tests/test_webui_plugin.py` (FakeArchive with a fake image module).
 
 
 **2026-11-14 (backend English, dossier `docs/work/2026-11-14-english-backend`)**: tool descriptions and the module manual are English (for the model). What people read about the tools comes from `hestia_common/locales/<lang>/tools.json`.

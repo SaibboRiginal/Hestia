@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Characters of your own: describe one (page Look, or in chat) and ComfyUI draws it pose by pose, or give a drawing of yours, one is enough; every pose can be redrawn, replaced or turned, in pixel art or drawn style. Images need only a model in ComfyUI: uploading a workflow is optional, an image can start from another one, and requests wait while ComfyUI is off → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - The assistant directs the characters: in the chat it can point at a menu entry, send the pet somewhere or react with a gesture, and when you are back after a while it prepares a little scene (few a day, limits in the settings) → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Two characters live on the site: the assistant made visible, who stays where you put it, shows when it thinks, talks, listens and sleeps and judges the pet; and a cat that uses the blocks of every page as a platform game (jumps from card to card, chases the pointer, plays, sleeps). Pixel art, drag and throw them, same on the phone; choose them with moving previews under Look. The old flame, cat and owl made of shapes are gone → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Review of the connections: saved keys no longer lost when a container restarts, Google can be unlinked, every form can be cancelled, dangerous actions ask first, errors in plain words; the keys of model and speech providers are typed on their card, never in .env → `docs/work/2026-12-22-connections-review/` [ext-chat]

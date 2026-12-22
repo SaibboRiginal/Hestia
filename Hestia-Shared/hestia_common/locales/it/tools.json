@@ -1129,5 +1129,14 @@
  },
  "presence_status": {
   "summary": "Stato di attività dell'assistente: sveglio, in attesa, pisolino, sonno profondo, non disturbare, ultima interazione, lavori in corso ed effetti."
+ },
+ "look_create": {
+  "summary": "Crea un personaggio nuovo per il sito da una descrizione: nome, com'è fatto, animaletto o figura dell'assistente, pixel art o disegnato."
+ },
+ "look_draw": {
+  "summary": "Ridisegna un personaggio, tutto o una sola posa."
+ },
+ "look_delete": {
+  "summary": "Elimina un personaggio creato da te, dopo la tua conferma."
  }
 }

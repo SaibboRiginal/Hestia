@@ -17,19 +17,28 @@
   (`ComfyUI.probe`). Not linked → requests fail at once with `not_configured` and a notice that points to Connections.
   On the same PC as Docker the address is `http://host.docker.internal:8188` (compose maps `host-gateway`).
 - **Flows**: ComfyUI workflows in API format (ComfyUI → Save (API Format); the whole `/prompt` body is accepted too),
-  one default per purpose (`generico, ritratto, sfondo, mascotte, icona, illustrazione`). Inputs (prompt, negative,
-  width, height, seed) are detected on the usual txt2img nodes or given as `inputs: {prompt: "6.inputs.text", …}`.
-  A purpose without a flow uses the `generic` one.
+  one default per purpose (`generic, portrait, background, mascot, icon, illustration`) and, apart, one that starts from a
+  picture (`LoadImage` node). Inputs (prompt, negative, width, height, seed, image, strength) are detected on the usual nodes or given as `inputs: {prompt: "6.inputs.text", …}`.
+  A purpose without a flow uses the `generic` one, and without that the ready-made one.
+- **Ready-made workflow** (`app/core/ready.py`): uploading is optional. Two graphs of basic nodes (from a text; from a text and a
+  picture) with a model installed in ComfyUI: the setting `apollo.comfyui.model` («Image model», choices from `GET /models`),
+  empty = the first that makes whole images. Steps, guidance, sampler and size (1024 or 512 px) follow the family read in the
+  file name (SDXL, SD 1.5, SD 3, Flux, turbo, lightning, LCM).
+- **Start from a picture**: a job takes `image` (Archive blob) or `image_b64`, uploaded to ComfyUI, and `strength` 0–1 (how much
+  it changes). An uploaded workflow without a `LoadImage` node is not used for these. `image_create` does it with `like` = the
+  id of an image already made.
 - **Jobs** (Archive `images-store`, kind `job`): one worker thread woken by new jobs (no timer); each job is queued on
   ComfyUI, followed on its websocket (`executing` with node null = done, `execution_error` = failed), the images are
   read from `/history` + `/view` and stored as Archive blobs. A job left `running` by a restart runs again.
+  ComfyUI off = the jobs wait in the queue; they start when it answers again (checked when the page asks the status, when a
+  job arrives, when the address changes, and once an hour).
 - Results by **push**: `callback {service, path}` gets `{job_id, status, blob_ids, purpose, ref, error}` through Hub
   (the appearance module uses it); `notify` → a Hermes notice «Image ready».
-- Missing flow → job `failed` (`missing_flow`) and a Hermes notice saying where to upload one. Nothing is dropped.
+- No model in ComfyUI → job `failed` (`no_model`), not linked → `not_configured`: a Hermes notice says what to do. Nothing is dropped.
 
 ## API (`/api/images`)
 
-`GET /status` · `GET/POST /flows` · `PUT/DELETE /flows/{id}` · `GET/POST /jobs` (`POST` = request from a module) ·
+`GET /status` · `GET /models` · `GET/POST /flows` · `PUT/DELETE /flows/{id}` · `GET/POST /jobs` (`POST` = request from a module) ·
 `GET /jobs/{id}` · `GET /connections` · `POST /connections/{id}` · `POST /connections/{id}/{action}` (`test`, `edit`,
 `cancel`) · `DELETE /connections/{id}` (shared contract) · `POST /api/connections/reload-keys`. For the WebUI page:
 `GET /jobs/{id}/image/{n}` (`{mime, data_b64}`).
@@ -41,7 +50,7 @@ Images reach Telegram as photos through `display.files`.
 
 ## WebUI plugin
 
-Pages **Immagini** (`apollo-images`: new image, grid of the jobs, refreshed every 4 s while one is queued or running), **Immagine** (`job/:id`) and **Flussi** (`apollo-flows`: upload the ComfyUI API JSON per purpose, default flow). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
+Pages **Immagini** (`apollo-images`: new image, also from a picture, grid of the jobs, refreshed every 4 s while one is queued or running), **Immagine** (`job/:id`) and **Flussi** (`apollo-flows`: upload the ComfyUI API JSON per purpose, default flow, the model of the ready-made one). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
 
 ## Tests
 

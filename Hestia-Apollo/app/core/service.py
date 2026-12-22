@@ -1,10 +1,10 @@
 """Apollo — images through a remote ComfyUI («Images», dossier docs/work/2026-10-24-whole-cindy-brainstorm W5 A1).
 
-Marko uploads **flows** (ComfyUI workflows in API format) with a purpose (``portrait``, ``background``, ``mascot``…);
-Apollo fills the prompt/size/seed inputs and queues **jobs** one at a time (a worker woken by new jobs, no timer).
-Finished images go to Archive blobs; the requester is told by push (``callback`` = ``{service, path}``, e.g. the
-appearance module) and/or by a Hermes notice. A purpose with no flow fails at once with a notice saying where to
-upload one: nothing is silently dropped.
+Apollo queues **jobs** one at a time (a worker woken by new jobs, no timer) and fills the prompt/size/seed inputs of a
+ComfyUI workflow: the **flow** the owner uploaded for that purpose (``portrait``, ``background``, ``mascot``…), else a
+ready-made one (``ready.py``) with a model installed in ComfyUI. A job can start from a picture (``image``, ``strength``
+= how much it may change). Finished images go to Archive blobs; the requester is told by push (``callback`` =
+``{service, path}``, e.g. the appearance module) and/or by a Hermes notice. While ComfyUI is off the jobs wait.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from typing import Any, Callable
 
 from hestia_common.module_kit import Invalid, NotFound, StoreUnavailable, new_id, now_iso
 
+from . import ready
 from .comfy import ComfyError
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -24,11 +25,13 @@ logger = logging.getLogger("hestia_apollo.service")
 
 PURPOSES = {"generic": "Generic image", "portrait": "Portrait", "background": "Background", "mascot": "Mascot",
             "icon": "Icon", "illustration": "Illustration"}
-INPUTS = ("prompt", "negative", "width", "height", "seed")
+INPUTS = ("prompt", "negative", "width", "height", "seed", "image", "strength")
+MODEL = "apollo.comfyui.model"
+MAX_IMAGE = 10_000_000        # bytes of a picture to start from
 
 
 def detect_inputs(graph: dict) -> dict:
-    """Where prompt/negative/size/seed go when the flow does not say: the usual nodes of a txt2img graph."""
+    """Where prompt/negative/size/seed go when the flow does not say: the usual nodes of a text or picture graph."""
     found: dict[str, str] = {}
     texts = [nid for nid, n in graph.items() if n.get("class_type") in ("CLIPTextEncode", "CLIPTextEncodeSDXL")
              and isinstance((n.get("inputs") or {}).get("text"), str)]
@@ -44,6 +47,12 @@ def detect_inputs(graph: dict) -> dict:
             found["seed"] = f"{nid}.inputs.seed"
         elif n.get("class_type", "").startswith("KSampler") and "noise_seed" in ins and "seed" not in found:
             found["seed"] = f"{nid}.inputs.noise_seed"
+        if n.get("class_type") == "LoadImage" and "image" not in found:
+            found["image"] = f"{nid}.inputs.image"
+        if n.get("class_type", "").startswith("KSampler") and "denoise" in ins and "strength" not in found:
+            found["strength"] = f"{nid}.inputs.denoise"
+    if "image" not in found:
+        found.pop("strength", None)                      # without a picture to start from it must stay 1
     return found
 
 
@@ -93,8 +102,9 @@ class Images:
                 "default": bool(body.get("default", True)), "updated_at": now_iso()}
         fid = fid or new_id("wf")
         if data["default"]:
-            for other in self.store.items("workflow"):
-                if other["purpose"] == purpose and other["id"] != fid and other.get("default"):
+            for other in self.store.items("workflow"):       # one for texts and one for pictures to start from
+                if (other["purpose"] == purpose and other["id"] != fid and other.get("default")
+                        and ("image" in other["inputs"]) == ("image" in inputs)):
                     self.store.upsert("workflow", other["id"], {**{k: v for k, v in other.items() if k != "id"},
                                                                 "default": False})
         self.store.upsert("workflow", fid, data, ref_id=purpose)
@@ -106,15 +116,33 @@ class Images:
             raise NotFound(tr("workflow not found"))
         return {"deleted": True}
 
-    def flow_for(self, purpose: str) -> dict | None:
-        flows = [f for f in self.store.items("workflow") if f["purpose"] == purpose] or \
-                [f for f in self.store.items("workflow") if f["purpose"] == "generic"]
-        return next((f for f in flows if f.get("default")), flows[0] if flows else None)
+    def flow_for(self, purpose: str, image: bool = False) -> dict | None:
+        """The uploaded workflow for this image; None = the ready-made one. With a picture to start from only a
+        workflow that takes one is good."""
+        every = self.store.items("workflow")
+        for wanted in (purpose, "generic"):
+            rows = [f for f in every if f["purpose"] == wanted and ("image" in f["inputs"] or not image)]
+            rows.sort(key=lambda f: (("image" in f["inputs"]) != image, not f.get("default")))
+            if rows:
+                return rows[0]
+        return None
+
+    def _workflow(self, job: dict) -> tuple[str, dict, dict]:
+        """``(id, graph, inputs)`` for a job."""
+        flow = self.flow_for(job["purpose"], bool(job.get("image")))
+        if flow:
+            return flow["id"], flow["graph"], flow["inputs"]
+        model = ready.choose(self.comfy.checkpoints(), str(self.get(MODEL, "") or ""))
+        if not model:
+            raise ComfyError("no_model")
+        return f"ready:{model}", *ready.workflow(model, image=bool(job.get("image")), width=job["width"], height=job["height"])
 
     # ── jobs ────────────────────────────────────────────────────────────────
     def request(self, prompt: str, *, purpose: str = "generic", negative: str = "", width: int | None = None,
                 height: int | None = None, seed: int | None = None, callback: dict | None = None,
-                ref: str = "", by: str = "user", notify: bool = False) -> dict:
+                ref: str = "", by: str = "user", notify: bool = False, image: str = "", image_b64: str = "",
+                strength: float | None = None) -> dict:
+        """``image`` (an Archive blob) or ``image_b64``: the picture to start from; ``strength`` 0–1: how much changes."""
         prompt = str(prompt or "").strip()[:2000]
         if not prompt:
             raise Invalid(tr("describe the image"))
@@ -123,16 +151,36 @@ class Images:
             if v is not None and not 64 <= int(v) <= 2048:
                 raise Invalid(tr("width and height between 64 and 2048"))
         jid = new_id("job")
+        if image_b64:
+            image = self._start_from(image_b64, jid)
         job = {"prompt": prompt, "negative": str(negative or "")[:1000], "purpose": purpose, "width": width,
                "height": height, "seed": seed, "status": "queued", "blob_ids": [], "error": "", "by": by,
+               "image": str(image or ""), "strength": min(1.0, max(.05, float(strength or .6))) if image else None,
                "ref": str(ref or "")[:120], "notify": bool(notify), "created_at": now_iso(),
                "callback": callback if isinstance(callback, dict) and callback.get("service") and callback.get("path")
                else None}
         self.store.upsert("job", jid, job)
-        if not self.comfy.configured or not self.flow_for(purpose):
-            return self._finish(jid, job, error="missing_flow" if self.comfy.configured else "not_configured")
+        if not self.comfy.configured:
+            return self._finish(jid, job, error="not_configured")
         self._wake.set()
         return {**job, "id": jid}
+
+    def _start_from(self, image_b64: str, jid: str) -> str:
+        try:
+            data = base64.b64decode(str(image_b64).rpartition(",")[2], validate=True)
+        except ValueError:
+            data = b""
+        mime = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg" if data[:2] == b"\xff\xd8" else \
+            "image/webp" if data[8:12] == b"WEBP" else ""
+        if not mime or len(data) > MAX_IMAGE:
+            raise Invalid(tr("the picture to start from must be PNG, JPEG or WebP, at most 10 MB"))
+        return self._blob(data, mime, jid, 0, kind="start")
+
+    def waiting(self) -> bool:
+        return any(j["status"] in ("queued", "running") for j in self.store.items("job"))
+
+    def wake(self) -> None:
+        self._wake.set()
 
     def job(self, jid: str) -> dict:
         self.store.refresh()
@@ -173,32 +221,39 @@ class Images:
                             key=lambda j: j["created_at"])
             if not queued:
                 return False
+            if self.comfy.configured and not self.comfy.ping():
+                logger.warning("[🔄] event=apollo_generator_off queued=%d fallback=wait_in_queue", len(queued))
+                return False
             j = queued[0]
             jid = j.pop("id")
-            flow = self.flow_for(j["purpose"])
-            if not flow:
-                self._finish(jid, j, error="missing_flow")
-                return True
-            self.store.upsert("job", jid, {**j, "status": "running", "workflow_id": flow["id"]})
             values = {"prompt": j["prompt"], "negative": j["negative"], "width": j["width"], "height": j["height"],
                       "seed": j["seed"] if j["seed"] is not None else random.randint(1, 2 ** 31)}
             try:
-                images = self.comfy.run(fill(flow["graph"], flow["inputs"], values))
+                j["workflow_id"], graph, inputs = self._workflow(j)
+                self.store.upsert("job", jid, {**j, "status": "running"})
+                if j.get("image"):
+                    values.update(image=self._upload(j["image"]), strength=j["strength"])
+                images = self.comfy.run(fill(graph, inputs, values))
                 blob_ids = [self._blob(data, mime, jid, n) for n, (data, mime) in enumerate(images)]
-                self._finish(jid, {**j, "workflow_id": flow["id"]}, blob_ids=blob_ids)
+                self._finish(jid, j, blob_ids=blob_ids)
             except StoreUnavailable:
                 raise
             except (ComfyError, Invalid) as exc:
-                self._finish(jid, {**j, "workflow_id": flow["id"]}, error=str(exc))
+                self._finish(jid, j, error=str(exc))
             except Exception as exc:
                 logger.warning("[🔄] event=apollo_job_failed error=%s", exc)
-                self._finish(jid, {**j, "workflow_id": flow["id"]}, error=tr("unexpected error: {0}", exc))
+                self._finish(jid, j, error=tr("unexpected error: {0}", exc))
             return True
 
-    def _blob(self, data: bytes, mime: str, jid: str, n: int) -> str:
+    def _upload(self, blob_id: str) -> str:
+        blob = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        mime = blob.get("mime") or "image/png"
+        return self.comfy.upload(base64.b64decode(blob.get("data_b64") or ""), mime, f"hestia-{blob_id[:16]}.{mime.split('/')[-1]}")
+
+    def _blob(self, data: bytes, mime: str, jid: str, n: int, kind: str = "image") -> str:
         meta = self.hub.ok("archive", "POST", "api/blobs", body={
             "owner_module": "apollo", "content_type": mime or "image/png", "data_base64": base64.b64encode(data).decode(),
-            "meta": {"name": f"{jid}-{n + 1}.png", "kind": "image", "job": jid}}, timeout=30) or {}
+            "meta": {"name": f"{jid}-{n + 1}.png", "kind": kind, "job": jid}}, timeout=30) or {}
         if not meta.get("blob_id"):
             raise ComfyError(tr("I can't save the image"))
         return meta["blob_id"]
@@ -217,8 +272,8 @@ class Images:
             except Exception as exc:
                 logger.warning("[🔄] event=apollo_callback_failed service=%s error=%s fallback=job_record",
                                cb.get("service"), exc)
-        if error in ("missing_flow", "not_configured"):
-            self._missing_notice(job["purpose"], error)
+        if error in ("no_model", "not_configured"):
+            self._missing_notice(error)
         elif job.get("notify"):
             self.hub.notify({"event_type": "service.action_required", "domain": "images", "entity_id": f"apollo-{jid}",
                              "payload": {"kind": "apollo.job", "service": "apollo", "_source": tr("Images"),
@@ -228,13 +283,12 @@ class Images:
                                          "icon": "camera", "_link": {"module": "apollo", "page": f"job/{jid}"}}})
         return {**job, "id": jid}
 
-    def _missing_notice(self, purpose: str, error: str) -> None:
-        msg = (tr("To create images link ComfyUI in Connections.")
-               if error == "not_configured" else
-               tr("I have no workflow for «{0}»: upload it in Images → Workflows (from ComfyUI: Save → API Format).", PURPOSES.get(purpose, purpose)))
-        self.hub.notify({"event_type": "service.action_required", "domain": "images",
-                         "entity_id": f"apollo-missing-{purpose}",
-                         "payload": {"kind": "apollo.missing_flow", "service": "apollo", "_source": tr("Images"),
-                                     "_title": tr("ComfyUI is not linked") if error == "not_configured" else tr("A workflow for images is missing"), "_message": msg, "level": "warning",
-                                     "target": "owner", "icon": "camera", "replaces": f"apollo.missing.{purpose}",
-                                     "_link": {"module": "apollo", "page": "workflows"}}})
+    def _missing_notice(self, error: str) -> None:
+        link = {"module": "apollo", "page": "images"}
+        title, msg = ((tr("ComfyUI is not linked"), tr("To create images link ComfyUI in Connections."))
+                      if error == "not_configured" else
+                      (tr("ComfyUI has no model"), tr("Put a model in ComfyUI's «checkpoints» folder, then ask for the image again.")))
+        self.hub.notify({"event_type": "service.action_required", "domain": "images", "entity_id": f"apollo-missing-{error}",
+                         "payload": {"kind": "apollo.missing", "service": "apollo", "_source": tr("Images"), "_title": title,
+                                     "_message": msg, "level": "warning", "target": "owner", "icon": "camera",
+                                     "replaces": f"apollo.missing.{error}", "_link": link}})
