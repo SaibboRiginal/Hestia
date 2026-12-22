@@ -29,7 +29,8 @@ class FakeHub:
             if method == "GET":
                 return {"rows": []}
             self.rows += body["rows"]
-            return {"applied": [], "stale": []}
+            first = len(self.rows) - len(body["rows"]) + 1
+            return {"applied": [{"kind": r["kind"], "id": r["id"], "seq": n} for n, r in enumerate(body["rows"], first)], "stale": []}
         if service == "oracle":
             self.asked.append(body)
             got = self.answers.get(body["use_case"], {})

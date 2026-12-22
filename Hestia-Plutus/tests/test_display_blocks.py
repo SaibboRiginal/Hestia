@@ -18,7 +18,7 @@ def test_summary_card_budget_and_categories():
                               "pace": 1200, "to_review": 2,
                               "categories": [{"label": "Spesa", "spent": 320, "budget": 300, "pct": 107}]})
     assert d["title"] == "Spese · ottobre 2026"
-    assert d["lines"][0] == "Speso 812,40 € su 1.000,00 € · restano 187,60 €"
+    assert d["lines"][0] == "Spesi 812,40 € su 1.000,00 € · restano 187,60 €"
     assert d["lines"][1] == "A questo ritmo arrivi a 1.200,00 €"
     assert d["items"][0]["tone"] == "danger"
     assert d["actions"][-1] == {"label": "Da rivedere (2)", "tool": "finance_search", "args": {"to_review": True}}

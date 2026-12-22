@@ -731,7 +731,7 @@ def _tx_item(t: dict) -> dict:
 
 
 def summary_display(s: dict) -> dict:
-    lines = [tr("Spent {0}", money(s.get('spent'))) + (tr(" of {0}", money(s['budget'])) if s.get("budget") else "")
+    lines = [(tr("Spent {0} of {1}", money(s.get("spent")), money(s["budget"])) if s.get("budget") else tr("Spent {0}", money(s.get("spent"))))
              + (tr(" · {0} left", money(s['left'])) if s.get("budget") and s.get("left") is not None else "")]
     if s.get("per_day"):
         lines.append(tr("You can still spend {0}, about {1} a day", money(s['free']), money(s['per_day'])))
