@@ -46,6 +46,7 @@ services:
     env_file:
       - ./Hestia-Hecate/app/.env
     environment:
+      - TZ=${TZ:-Europe/Rome}
       - HUB_API_URL=http://hestia_hub:19001/api
       - HECATE_SERVICE_BASE_URL=http://hestia_hecate:19003
       - ARCHIVE_API_URL=http://hestia_archive:19002/api/archive
@@ -99,6 +100,7 @@ services:
       - path: ./Hestia-Hermes/src/.env          # HERMES_KEY_* (Web Push pair) written by Hestia; optional
         required: false
     environment:
+      - TZ=${TZ:-Europe/Rome}
       - HUB_API_URL=http://hestia_hub:19001/api
       - HERMES_SERVICE_BASE_URL=http://hestia_hermes:19005
       - ARCHIVE_API_URL=http://hestia_archive:19002/api
@@ -120,6 +122,7 @@ services:
     env_file:
       - ./Hestia-Telegram/app/.env
     environment:
+      - TZ=${TZ:-Europe/Rome}
       - HUB_API_URL=http://hestia_hub:19001/api
       - ORACLE_API_URL=http://hestia_oracle:19004/api/chat
       - LOG_HEALTH_ACCESS_MODE=off

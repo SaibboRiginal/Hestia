@@ -101,6 +101,7 @@ def _register_to_hub(config: RuntimeConfig, logger) -> None:
                     "path": "/api/module/maintenance/reconcile",
                     "response_mode": "direct",
                     "clients": ["telegram"],
+                    "telegram": {"section": "internal"},     # a development part: never among the owner's buttons
                 }
             ]
         },

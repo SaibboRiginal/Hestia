@@ -885,7 +885,7 @@ def gateway_calendar_create(body: dict):
         providers = _calendar_registry.active_providers
     if not providers:
         raise HTTPException(
-            status_code=503, detail="No calendar providers available")
+            status_code=503, detail=tr("No calendar is linked yet: link one from Connections on the site."))
 
     calendar_id = str(body.get("calendar_id", "primary")
                       ) if isinstance(body, dict) else "primary"
@@ -1086,6 +1086,11 @@ def _parse_since(since: str | None) -> datetime | None:
         raise HTTPException(status_code=400, detail="since must be ISO date/datetime")
 
 
+def _mail_problem(exc: MailUnavailable) -> str:
+    """What the owner reads: how to get mail back, never the technical reason (it is in the log)."""
+    return tr("Google is not linked: link it from the Connections page of the site.") if exc.auth_required else str(exc)
+
+
 def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
     if exc.auth_required:
         # The technical reason stays in the log; the owner reads what to do.
@@ -1093,7 +1098,8 @@ def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
         _notify_action_required(
             "reauth_google_gmail", tr("I can't read your mail: Google is not connected. Sign in again with the button below."),
             actions=_REAUTH_ACTIONS, title=tr("Gmail not connected"))
-    return {"status": "error", "query": q, "count": 0, "messages": [], "error": str(exc),
+    return {"status": "error", "query": q, "count": 0, "messages": [],
+            "error": _mail_problem(exc),
             "action_required": "reauth_google" if exc.auth_required else None}
 
 
@@ -1137,7 +1143,8 @@ def gateway_email_send(req: MailSendRequest):
     try:
         sent, backend = mail_gateway.send(req.to, req.subject, req.body)
     except MailUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        logger.warning("[🔄] event=gateway_email_send_unavailable error=%s", exc)
+        raise HTTPException(status_code=503, detail=_mail_problem(exc))
     return {"status": "ok", "backend": backend, "sent": sent}
 
 
@@ -1633,7 +1640,7 @@ def _initiate_google_device_flow() -> dict:
     if not client_id or not client_secret:
         raise HTTPException(
             status_code=400,
-            detail="HECATE_KEY_GOOGLE_CLIENT_ID and HECATE_KEY_GOOGLE_CLIENT_SECRET must be set to start OAuth flow",
+            detail=tr("Google is not set up yet: open Connections on the site and follow the steps."),
         )
     try:
         resp = requests.post(

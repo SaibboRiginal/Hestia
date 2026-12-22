@@ -29,7 +29,7 @@ import { tr, TrPipe } from '../../core/i18n';
               <span class="mt">{{ g.title }}</span>
               <span class="cnt">{{ g.summary }}</span>
             </button>
-            <hx-toggle [checked]="!plugins.isHidden(g.module + '.*')" (changed)="plugins.setHidden(g.module + '.*', !$event)" [attr.title]="('Show ' | tr) + g.title" />
+            <hx-toggle [checked]="!plugins.isHidden(g.module + '.*')" (changed)="plugins.setHidden(g.module + '.*', !$event)" [name]="('Show ' | tr) + g.title" [attr.title]="('Show ' | tr) + g.title" />
           </header>
           @if (open().has(g.module) && !plugins.isHidden(g.module + '.*')) {
             @if (g.description) { <p class="md">{{ g.description }}</p> }
@@ -40,7 +40,7 @@ import { tr, TrPipe } from '../../core/i18n';
                 <span class="rl">{{ row.label }}</span>
                 <span class="hx-grow"></span>
                 @if (row.link) { <a [routerLink]="row.link" class="open">{{ "Open" | tr }}</a> }
-                <hx-toggle [checked]="!plugins.hidden().includes(row.id)" (changed)="plugins.setHidden(row.id, !$event)" [attr.title]="('Show ' | tr) + row.label" />
+                <hx-toggle [checked]="!plugins.hidden().includes(row.id)" (changed)="plugins.setHidden(row.id, !$event)" [name]="('Show ' | tr) + row.label" [attr.title]="('Show ' | tr) + row.label" />
               </div>
             }
           }

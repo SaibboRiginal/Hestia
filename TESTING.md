@@ -67,7 +67,9 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 
 - Output: `.cloud-test/report.md` + `.cloud-test/screens/*.png` (git-ignored).
 - `flows` (`tools/cloud_test/flows.py`, dossier `docs/work/2026-10-19-bench-real-runs/`): areas hercules, hygieia, wardrobe,
-  agenda, presence, settings, plugins, mcp, webui, transfer, vita (new modules), shell (Adesso, Scopri, chats, push) (none = all); report `.cloud-test/flows.md`, screenshots `.cloud-test/flows/`.
+  agenda, presence, settings, plugins, mcp, webui, transfer, life (new modules), house (the house hunt from the alert email to the notification, stand-in portals), telegram (every door, area and action of the bot against `tools/cloud_test/fake_telegram.py`), shell (Adesso, Scopri, chats, push) (none = all); report `.cloud-test/flows.md`, screenshots `.cloud-test/flows/`.
+  `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
+  service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`.
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
 - Brain: `GEMINI_API_KEY` (or `ORACLE_KEY_GEMINI`) in the environment (cloud environment variable / Codespaces secret,
   never in the repo) → every Oracle chain except `embedding` becomes a Gemini chain of four models (Flash-Lite
@@ -139,6 +141,12 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-10-19 | Chatting in the WebUI leaves the assistant «Waiting» | Oracle `test_webui_chat_counts_as_user_activity` | Presence pinged only when `notify_target` was set (Telegram) |
 | 2026-10-19 | Coach/Self care sidebar entries show the «Info» icon | `cloud_test.py flows plugins` (icon check) | Plugin manifests used icons the WebUI did not draw |
 | 2026-10-19 | *Mappa* shows WebUI and Hermes offline after 3 min; a Hub restart forgets them | Hermes `TestHubKeepalive` | Hermes started its keepalive only if every first registration failed; the WebUI had none |
+| 2026-12-22 | A price drop on a known house was never seen, a house of an alert was lost when the model forgot it | Scout `test_daily_use.py`, `flows house` | The stored price won over the page's; only what the model returned was stored |
+| 2026-12-22 | Listings read perfectly were thrown away as «blocked» | Atlas `test_a_listing_with_the_antibot_script_is_not_a_blocked_page` | The portals load the anti-bot script on every page |
+| 2026-12-22 | «Do not disturb» answered ok and changed nothing | Chronos `test_the_owners_last_choice_wins` | A state picked by hand earlier stayed on top |
+| 2026-12-22 | The wardrobe found nothing for Italian words | Wardrobe `test_search_in_the_owners_words` | Only the English labels were searched |
+| 2026-12-22 | Pages failed now and then with 502/503 | `flows webui` | The Hub closed idle connections after 5 s, just as they were used again |
+| 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |
 | 2026-10 | Google OAuth always failed (`Error 400 invalid_request`) | Hecate 7.13–7.25 | OOB redirect blocked by Google since 2023 |
 | _first entry TBD_ | LLM returns `**bold**` instead of `<b>bold</b>` | Telegram 2.1.1, Oracle 1.8.13 | Format contract not enforced on all paths |
 | _first entry TBD_ | Tool not called for calendar query | Oracle 1.8.1 | Agent loop pattern matching failed |

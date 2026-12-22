@@ -141,6 +141,15 @@ def test_adaptation_for_pain_removes_pressing(hc):
     assert a["warnings"] or a["trace"]
 
 
+def test_the_latest_adaptation_is_applied_without_its_id(hc):
+    """Bench 2026-12-22: «Apply adaptation» from the Telegram menu asked for a code nobody has."""
+    with pytest.raises(Exception, match="allenamento adattato"):
+        hc.apply_adaptation("")
+    t = _template(hc)
+    a = hc.adapt_today({"energy": 2, "time_minutes": 30}, template_id=t["id"])
+    assert hc.apply_adaptation("")["id"] == hc.store.data("adaptation", a["adaptation_id"])["session_id"]
+
+
 def test_quick_done_and_goal_progress(hc):
     t = _template(hc)
     hc.save("goal", {"times": 3, "per": "week", "scope": "any"})

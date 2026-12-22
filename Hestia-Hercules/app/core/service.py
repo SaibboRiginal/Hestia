@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from . import adapt as adapt_engine
 from . import catalog, domain, goals as goals_engine, importer, progression, records
+from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
 from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
@@ -487,6 +488,9 @@ class Hercules:
 
     def _find_exercise(self, name: str, exs: list[dict]) -> dict | None:
         n = name.lower().strip()
+        by_id = next((e for e in exs if e["id"] == name.strip()), None)      # chosen from a list, not written
+        if by_id:
+            return by_id
         exact = importer.match_exercise(name, exs)
         if exact:
             return exact
@@ -651,6 +655,12 @@ class Hercules:
         return n + (1 if readiness.get("pain_areas") else 0)
 
     def apply_adaptation(self, adaptation_id: str) -> dict:
+        if not adaptation_id:
+            since = (datetime.now(timezone.utc) - timedelta(hours=18)).isoformat()
+            recent = [x for x in self.store.items("adaptation") if str(x.get("created_at") or "") >= since]
+            if not recent:
+                raise NotFound(tr("There is no adapted workout to apply: adapt today's workout first."))
+            adaptation_id = max(recent, key=lambda x: str(x.get("created_at")))["id"]
         a = self.get("adaptation", adaptation_id)
         exercises = [e for e in a["result"]["exercises"] if not e.get("skipped")]
         if a.get("session_id"):
@@ -780,7 +790,7 @@ class Hercules:
             flags.append("stall")
         lines = []
         if act:
-            lines.append(tr("In progress: {0}", act.get('name')))
+            lines.append(tr("In progress: {0}", tr(str(act.get('name') or "Training"))))
         if nxt.get("template"):
             lines.append(f"{tr('Today') if not nxt.get('rest_day') else tr('Next')}: {nxt['template']['name']}"
                          f" · {nxt.get('estimated_minutes', '?')} min")
@@ -796,7 +806,7 @@ class Hercules:
                 and str(a.get("date") or "")[:10] >= week_start] if week_start else []
         if acts:
             lines.append(tr("Activity: ") + ", ".join(
-                f"{a.get('kind')}" + (f" {float(a['km']):g} km" if a.get("km") else "") + (f" {a['minutes']} min" if a.get("minutes") else "")
+                activity_label(str(a.get("kind") or "")) + (f" {float(a['km']):g} km" if a.get("km") else "") + (f" {a['minutes']} min" if a.get("minutes") else "")
                 for a in acts[-5:]))
         if prs:
             lines.append(tr("PR: ") + ", ".join(f"{p['exercise']} {p['label'].lower()} {progression.fmt_kg(p['value'])}" for p in prs))
@@ -807,7 +817,7 @@ class Hercules:
         if missed:
             lines.append(tr("alt::Skipped: ") + ", ".join(missed))
         if last:
-            lines.append(tr("Last: {0} {1}", last.get('name'), records.local_date(last.get('started_at'), self.tz)))
+            lines.append(tr("Last: {0} {1}", tr(str(last.get('name') or "Training")), records.local_date(last.get('started_at'), self.tz)))
         return {"text": " · ".join(lines), "lines": lines, "next": nxt, "week": week[-1], "previous_week": week[0],
                 "activities_week": [{k: a.get(k) for k in ("kind", "date", "km", "minutes")} for a in acts],
                 "goals": [{"label": g["progress"]["label"], **{k: g["progress"][k] for k in ("done", "times", "behind", "streak")}}

@@ -83,6 +83,13 @@ export class PluginPageComponent {
     // The same page component serves every plugin page: a new page starts at the top (2026-11-28: pages opened
     // scrolled down, title hidden, with the scroll of the page before).
     effect(() => { const r = this.route(); void r.module; void r.path; untracked(() => { this.host.nativeElement.scrollTop = 0; }); });
+    // Narrow screens: the strip scrolls, so the open tab is brought into view (2026-12-22: it stayed hidden on the right).
+    effect(() => { if (this.nav.family()?.active) setTimeout(() => this.showTab()); });
+  }
+  private showTab(): void {
+    const strip = this.host.nativeElement.querySelector('.tabs') as HTMLElement | null;
+    const on = strip?.querySelector('a.on') as HTMLElement | null;
+    if (strip && on) strip.scrollLeft = on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
   }
   readonly hasSettings = computed(() => this.settings.modulesById().has(this.route().module));
 

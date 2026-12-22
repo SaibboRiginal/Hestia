@@ -8,6 +8,7 @@ and the same execution rules (docs/work/2026-10-18-core-modules-and-external-mcp
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import requests
 
@@ -25,6 +26,9 @@ logger = logging.getLogger("hestia_mcp.catalog")
 
 # Command discovery predates the WebUI name: its commands use the client key "ui".
 CLIENT_KEYS = {"webui": "ui"}
+# At the start of the system, or when a module comes, its tools answer a little later: while some are missing the list is
+# read again often, for this long.
+SETTLING_SECONDS, SETTLING_TTL = 180, 3
 _META_KEYS = ("method", "path", "response_mode", "response_prompt", "arguments_help", "arg_picker", "clients",
               "telegram_visible", "telegram_help_visible", "telegram_group", "telegram", "query_template",
               "body_template", "summary")
@@ -80,20 +84,46 @@ class ToolCatalog:
         self._hub = hub_api_url.rstrip("/")
         self._commands: list[dict] = []
         self._ts = 0.0
+        self._changed_at = time.time()
+        self._incomplete = False
+        self._timer: threading.Timer | None = None
+
+    def registry_changed(self) -> None:
+        """A module came or went (Hub's webhook): the next reading asks again. At the start of the whole system the list
+        read first held a few modules only, and the chat had no tools of the others until the cache ran out."""
+        self._ts, self._changed_at = 0.0, time.time()
 
     def commands(self, refresh: bool = False) -> list[dict]:
         ttl = int(settings.get(TOOLS_CACHE_TTL))
+        if self._incomplete and time.time() - self._changed_at < SETTLING_SECONDS:
+            ttl = min(ttl, SETTLING_TTL)
         if not refresh and self._commands and time.time() - self._ts < ttl:
             return self._commands
         try:
             resp = requests.get(f"{self._hub}/discovery/commands", timeout=int(settings.get(HUB_DISCOVERY_TIMEOUT)))
             resp.raise_for_status()
-            items = [c for c in (resp.json() or {}).get("commands") or [] if isinstance(c, dict) and c.get("command")]
-            self._commands, self._ts = items, time.time()
-            logger.info("event=tool_catalog_refreshed count=%d", len(items))
+            found = resp.json() or {}
+            items = [c for c in found.get("commands") or [] if isinstance(c, dict) and c.get("command")]
+            self._commands, self._ts, self._incomplete = items, time.time(), bool(found.get("silent"))
+            if self._incomplete:
+                self._read_again()
+            logger.info("event=tool_catalog_refreshed count=%d silent=%s", len(items), ",".join(found.get("silent") or []) or "-")
         except Exception as exc:  # noqa: BLE001 — keep serving the last list
             logger.warning("[🔄] event=tool_catalog_refresh_failed kept=%d error=%s", len(self._commands), exc)
         return self._commands
+
+    def _read_again(self) -> None:
+        """Some modules are still starting: read again by itself. When their tools arrive Hub tells the clients that
+        keep a list (Telegram had only the tools of the first modules until something else changed)."""
+        if time.time() - self._changed_at >= SETTLING_SECONDS or (self._timer and self._timer.is_alive()):
+            return
+        self._timer = threading.Timer(SETTLING_TTL, self._settle)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _settle(self) -> None:
+        self._timer = None
+        self.commands(refresh=True)
 
     def tools(self, client: str = "", services: list[str] | None = None) -> list[dict]:
         seen: set[str] = set()

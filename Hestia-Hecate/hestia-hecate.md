@@ -459,3 +459,7 @@ linked only from its card or Telegram (an old `GARMIN_EMAIL/PASSWORD` pair is us
 deleted, the typed client stays); every form opened by «Change…» and Garmin's code have «Cancel»; «Link again» while
 linked shows the paste field; errors of Google, Outlook, ComfyUI and Home Assistant are sentences, the technical reason
 goes to the log; a token that cannot be written to `data/` keeps its old `.env` line.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+What a client reads when mail, calendar or Drive is not linked is how to link it (`_mail_problem`); the technical reason stays
+in the log.

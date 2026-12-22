@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 
 import requests
 
@@ -12,6 +13,22 @@ logger = logging.getLogger("hestia_hermes.oracle")
 _HUB_API_URL = os.getenv(
     "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 _SESSION_ID = "hermes-narration"
+
+
+_KEPT_TAGS = {"a", "b", "strong", "i", "em", "u", "s", "code", "pre", "blockquote"}
+
+
+def message_html(text: str) -> str:
+    """The HTML a notification may hold: links and bold. Models also write pages (<p>, <ul>, <h2>) and code fences:
+    blocks become lines, any other tag goes away and its words stay."""
+    out = re.sub(r"^\s*```(?:html)?\s*|\s*```\s*$", "", str(text or ""))
+    out = re.sub(r"<br\s*/?>", "\n", out, flags=re.IGNORECASE)
+    out = re.sub(r"<li\b[^>]*>", "\n• ", out, flags=re.IGNORECASE)
+    out = re.sub(r"<h[1-6]\b[^>]*>(.*?)</h[1-6]\s*>", r"\n<b>\1</b>\n", out, flags=re.IGNORECASE | re.DOTALL)
+    out = re.sub(r"</(?:p|div|ul|ol)\s*>", "\n\n", out, flags=re.IGNORECASE)
+    out = re.sub(r"</?([a-z][a-z0-9-]*)\b[^>]*>",
+                 lambda m: m.group(0) if m.group(1).lower() in _KEPT_TAGS else "", out, flags=re.IGNORECASE)
+    return re.sub(r"\n{3,}", "\n\n", re.sub(r"[ \t]+\n", "\n", out)).strip()
 
 
 def narrate(prompt: str) -> str:
@@ -40,8 +57,8 @@ def narrate(prompt: str) -> str:
             return ""
         payload = routed.get("payload") if isinstance(routed, dict) else {}
         if isinstance(payload, dict):
-            return str(payload.get("response") or "").strip()
-        return str(payload or "").strip()
+            return message_html(payload.get("response") or "")
+        return message_html(payload or "")
     except Exception as exc:
         logger.warning("event=oracle_narration_failed Oracle narration failed: %s", exc)
         return ""

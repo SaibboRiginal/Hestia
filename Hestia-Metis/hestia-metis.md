@@ -242,3 +242,6 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «Lowest confidence to accept a fix by itself» translated, slider «Accepts more by itself ↔ Asks you more».
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
+
+### Dataset export (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The export honours «masked» and «include what is not reviewed» as the caller asked; the two were lost on the way.

@@ -47,25 +47,14 @@ def _voice(chat_id, args, on: bool | None = None):
     voice_service.set_live(chat_id, value)
     text = (tr("I also answer your voice messages aloud.") if value
             else tr("I answer only in text; under each answer there is «Listen»."))
-    return Rendered(ui.card(tr("Voice replies: ") + (tr("yes") if value else "no"), [ui.esc(text)]),
+    return Rendered(ui.card(tr("Voice replies: ") + (tr("yes") if value else tr("no")), [ui.esc(text)]),
                     rows=[[ui.button(tr("Turn off") if value else tr("Turn on"), "n:voice")]])
 
 
 def _help(chat_id, args):
-    from telegram_bot.menu import model
-    menu = model.current()
-    lines = [
-        tr("Write to me like to a person: I understand sentences, voice messages, photos and files."),
-        tr("• <b>Today</b>: your day"),
-        tr("• <b>Areas</b>: everything I can do, by topic"),
-        tr("• <b>Notifications</b>: what waits for an answer"),
-        tr("• <b>Settings</b>: chat, menu, voice"),
-        ui.note(tr("Reply to one of my messages to talk about exactly that.")),
-    ]
-    shortcuts = "\n".join(f"/{t.command} — {ui.esc(menu.label(t.name))}"
-                          for t in sorted(catalog.all_tools(), key=lambda t: t.command) if t.name in menu.tool_area)
-    return Rendered(ui.card(tr("How to use it"), lines, detail=tr("<b>Shortcuts to type</b>\n{0}", shortcuts)),
-                    rows=[[ui.button(tr("Areas"), "n:areas"), ui.button(tr("Settings"), "n:imp")]])
+    from telegram_bot import nav
+    html, rows = nav.help_page()
+    return Rendered(html, rows=rows)
 
 
 # ── WebUI access (Telegram → WebUI admin API: the one guarded exception to Hub-only) ──

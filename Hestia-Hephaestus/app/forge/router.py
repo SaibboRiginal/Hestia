@@ -12,6 +12,7 @@ from .export import MAX_EXPORT, export_markdown
 from .inspector import TaskInspector
 from .repo_browser import RepoBrowser, RepoError
 from .service import BRANCH_SUBMIT_STATES, USER_SOURCES, Forge, ForgeError
+from hestia_common.display import action, display, item
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.forge")
@@ -137,7 +138,8 @@ def create_forge_router(forge: Forge) -> APIRouter:
     @router.get("/tasks/brief")
     def forge_brief(state: str | None = None, limit: int = 50) -> dict[str, Any]:
         """Every task in one short line each (chat tool forge_tasks): fits Oracle's tool-result cap."""
-        return {"status": "ok", **brief(forge.list(state=state, limit=limit))}
+        rows = forge.list(state=state, limit=limit)
+        return {"status": "ok", **brief(rows), "display": jobs_card(rows)}
 
     @router.get("/counts")
     def forge_counts() -> dict[str, Any]:
@@ -314,6 +316,27 @@ def counts(rows: list[dict]) -> dict[str, Any]:
 
 _CLOSED_STATES = {"deployed", "merged", "rejected", "rolled_back", "no_changes"}
 BRIEF_CHARS = 1600   # Oracle cuts tool results at ~2000 chars: the whole list must fit below that
+
+
+# State of a job for a person: (tone, words).
+JOB_WORDS = {"proposed": ("info", "To approve"), "queued": ("info", "In the queue"), "awaiting_review": ("warning", "To check"), "scheduled": ("info", "Waiting for its time"),
+        "waiting_limit": ("info", "Waiting for its time"), "no_changes": ("", "No changes needed"),
+             "failed": ("danger", "Failed"), "rejected": ("", "Rejected"), "rolled_back": ("warning", "Taken back"),
+             "cancelled": ("", "Cancelled"), "merged": ("success", "Released"), "deployed": ("success", "Released"),
+             "done": ("success", "Done")}
+
+
+def jobs_card(rows: list[dict]) -> dict:
+    """The same list as a card for a person (Telegram): what was asked and how far it is, no ids."""
+    def words(t: dict, limit: int) -> str:
+        text = " ".join(str(t.get("title") or t.get("request") or "").split())
+        return text[:limit - 1] + "…" if len(text) > limit else text
+    items = []
+    for t in rows[:15]:
+        tone, state = JOB_WORDS.get(str(t.get("state") or ""), ("info", "In progress"))
+        items.append(item(words(t, 120), [tr(state), t.get("updated_at") or t.get("created_at")], tone=tone))
+    return display(tr("Development jobs"), items=items, lines=[] if rows else [tr("No job.")],
+                   actions=[action(words(t, 40), "forge_task", {"task_id": t["id"]}) for t in rows[:6]])
 
 
 def brief(rows: list[dict]) -> dict[str, Any]:

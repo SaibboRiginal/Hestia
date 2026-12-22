@@ -64,7 +64,7 @@ export class HxkField extends LitElement {
 
   render() {
     return html`${this.label ? html`<label>${this.label}</label>` : nothing}
-      <div class="ctl">${this.control()}${this.unit ? html`<span class="u">${this.unit}</span>` : nothing}</div>
+      <div class="ctl">${this.control()}${this.unit ? html`<span class="u">${tr(this.unit)}</span>` : nothing}</div>
       ${this.help ? html`<div class="h">${this.help}</div>` : nothing}`;
   }
 }

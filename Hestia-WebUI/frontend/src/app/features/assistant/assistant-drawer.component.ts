@@ -34,11 +34,11 @@ const DEFAULT_SUGGESTIONS: Record<string, string[]> = {
   template: `
     @if (assistant.isOpen()) {
       <div class="scrim hx-fade-in" (click)="assistant.close()"></div>
-      <aside class="drawer hx-glass" role="dialog"  [attr.aria-label]="'Create with {assistant}' | tr" [style.width.px]="width()">
+      <aside class="drawer hx-glass" role="dialog"  [attr.aria-label]="heading()" [style.width.px]="width()">
         <hx-resize [(width)]="width" edge="left" [min]="340" [def]="440" key="assistant" />
         <header>
           <hx-icon name="sparkle" [size]="17" class="spark" />
-          <h2>{{ "Create with {assistant}" | tr }}</h2>
+          <h2>{{ heading() }}</h2>
           <div class="hx-grow"></div>
           <button hx-btn variant="ghost" size="sm" icon="plus" iconOnly  [attr.aria-label]="'New conversation' | tr"  [title]="'New conversation' | tr"
                   (click)="reset()" [disabled]="chat.isStreaming()"></button>
@@ -57,7 +57,8 @@ const DEFAULT_SUGGESTIONS: Record<string, string[]> = {
         <div class="scroll" #scroller>
           @if (!chat.messages().length) {
             <div class="empty">
-              <p>{{ "Tell me what to create or change: I do it with my tools. If a tool is missing, I propose a development." | tr }}</p>
+              @if (asking()) { <p>{{ "Ask me anything, or tell me what to do." | tr }}</p> }
+              @else { <p>{{ "Tell me what to create or change: I do it with my tools. If a tool is missing, I propose a development." | tr }}</p> }
               <div class="chips">
                 @for (s of suggestions(); track s) { <button (click)="use(s)">{{ s }}</button> }
               </div>
@@ -173,6 +174,9 @@ export class AssistantDrawerComponent implements AfterViewChecked {
   readonly width = signal(savedWidth('assistant', 440));
 
   readonly ctx = this.assistant.context;
+  /** Opened from «Ask» on a page or on one thing of it: the owner wants an answer, not a new object. */
+  readonly asking = computed(() => ['ask', 'explain'].includes(this.ctx()?.intent ?? ''));
+  readonly heading = computed(() => this.asking() ? tr('Ask {assistant}') : tr('Create with {assistant}'));
   readonly packet = computed(() => AssistantService.serialize(this.ctx()));
   readonly thinkingMode = computed(() => this.settings.settings().thinkingDisplay || 'compact');
   readonly suggestions = computed(() => {

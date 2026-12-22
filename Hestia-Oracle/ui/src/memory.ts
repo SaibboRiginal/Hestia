@@ -59,7 +59,7 @@ export class OracleMemory extends HestiaElement {
     return html`<div class="mem">
       <hxk-icon name=${ext ? 'external' : 'chat'} tone=${ext ? 'info' : 'accent'} size="18"></hxk-icon>
       <div class="grow">
-        <div class="fact">${m.fact}</div>
+        <div class="fact" style="overflow-wrap:anywhere">${m.fact}</div>
         <div class="meta"><span>${origin(m)}</span>${m.topic ? html`<span>· ${m.topic}</span>` : nothing}
           <span>· ${day(m.created_at)}</span>
           ${(m.domains || []).filter(Boolean).map((d: string) => html`<hxk-badge>${d}</hxk-badge>`)}</div>

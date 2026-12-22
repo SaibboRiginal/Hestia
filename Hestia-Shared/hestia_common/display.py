@@ -83,6 +83,16 @@ def strip(payload: Any) -> Any:
     return payload
 
 
+def number(value: Any, digits: int = 1, lang: str | None = None) -> str:
+    """``4.0`` → «4» · ``4.25`` → «4,3» (Italian) · «4.3» (English)."""
+    from . import i18n
+    try:
+        text = f"{float(value):.{digits}f}".rstrip("0").rstrip(".") if digits else f"{float(value):.0f}"
+    except (TypeError, ValueError):
+        return ""
+    return text if str(lang or i18n.current())[:2] == "en" else text.replace(".", ",")
+
+
 def money(value: Any, lang: str | None = None) -> str:
     """``1234.5`` → «1.234,50 €» (Italian) · «€1,234.50» (English): the owner's language."""
     from . import i18n

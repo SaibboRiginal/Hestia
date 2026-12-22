@@ -3,10 +3,10 @@ from __future__ import annotations
 import re
 from hestia_common.i18n import is_yes
 from typing import Optional
-from urllib.parse import urlparse, urlunparse
 
 from pydantic import BaseModel, Field
 
+from domain.listing_url import normalize_listing_url
 from domain.listing_status import ListingStatus, coerce_listing_status
 
 
@@ -113,11 +113,11 @@ class HouseEntity(BaseModel):
         domain: str,
         status: str = "active",
     ) -> "HouseEntity":
-        normalized_id = _normalize_listing_url(entity_id)
+        normalized_id = normalize_listing_url(entity_id)
 
         payload_copy = dict(payload or {})
         payload_url = str(payload_copy.get("url") or normalized_id).strip()
-        payload_copy["url"] = _normalize_listing_url(payload_url)
+        payload_copy["url"] = normalize_listing_url(payload_url)
 
         specs = payload_copy.get("specs") if isinstance(
             payload_copy.get("specs"), dict) else {}
@@ -175,22 +175,6 @@ class HouseEntity(BaseModel):
             "status": self.status,
             "payload": self.payload.model_dump(),
         }
-
-
-def _normalize_listing_url(url: str) -> str:
-    if not url:
-        return ""
-    try:
-        parsed = urlparse(str(url).strip())
-        clean_path = parsed.path.rstrip("/")
-        return urlunparse((
-            parsed.scheme,
-            parsed.netloc.lower(),
-            clean_path,
-            "", "", "",
-        ))
-    except Exception:
-        return str(url).strip()
 
 
 def _normalize_specs(specs: dict) -> dict:

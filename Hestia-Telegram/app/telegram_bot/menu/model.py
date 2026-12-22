@@ -37,8 +37,13 @@ class Area:
         return [n for names in self.sections.values() for n in names]
 
     @property
+    def title(self) -> str:
+        """The name in the owner's language (``label`` stays the source text of the menu data)."""
+        return tr(self.label)
+
+    @property
     def button_text(self) -> str:
-        return f"{self.emoji} {self.label}".strip() if not self.icon else self.label
+        return f"{self.emoji} {self.title}".strip() if not self.icon else self.title
 
 
 @dataclass

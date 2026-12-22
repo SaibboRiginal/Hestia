@@ -310,3 +310,16 @@ Hestia» and other texts about the app keep «Hestia».
 
 ## Module agents (Oracle operating mode «agents», 2026-11-17)
 The `agent` frame (a module agent at work) becomes one status line «<job>: al lavoro…» and one step per start/end in the reasoning block (`ReplyRenderer.on_agent`); the label is translated with `tr`. Dossier `docs/work/2026-11-06-modules-as-agents`.
+
+## Choices, cards and tests of daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+- **Pickers** (`menu/pickers.py`): a field that names a thing (routine, garment, reminder, forge task, setting…) is a list
+  of buttons read from its module, never an id to type. A choice can fill other fields (`filled_by_choice`), leave out what
+  was already chosen (`other_than`) or keep only the rows the action can work on (`having`, `proposable`). Nothing to
+  choose from: an optional field is skipped, a required one says so.
+- **Cards** (`views.py`): one view per tool that returns data without a `display` block, so no answer shows keys, codes or
+  raw dates; `render.py` is what is left for the others.
+- **API address**: `TELEGRAM_API_URL` (infrastructure, empty = the official one), for a self-hosted Bot API server and
+  for the bench.
+- **Whole-bot test**: `tools/cloud_test/fake_telegram.py` is a Bot API with Telegram's own limits (HTML, 4096 characters,
+  64 bytes per button, «not modified»); `python tools/cloud_test.py flows telegram` opens every door, area and action
+  (TESTING.md).

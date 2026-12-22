@@ -30,7 +30,15 @@ export function locale(): string { const l = language(); return l === 'en' ? 'en
 const KEEP_KEYS = new Set(['id', 'key', 'value', 'status', 'state', 'type', 'kind', 'slug', 'path', 'url', 'href',
   'code', 'icon', 'color', 'tone', 'module', 'service', 'method', 'tool', 'command', 'domain', 'source', 'role', 'lang',
   'language', 'page', 'link', 'view', 'tab', 'event', 'event_type', 'use_case', 'provider', 'model', 'format', 'mime',
-  'unit_code', 'action', 'name_id', 'entity_id', 'dedupe_key', 'replaces', 'query', 'q', 'args', 'params']);
+  'unit_code', 'action', 'name_id', 'entity_id', 'dedupe_key', 'replaces', 'query', 'q', 'args', 'params',
+  'place', 'parent', 'local_id', 'element', 'open_page', 'enum', 'default',
+  'work.light', 'work.heavy', 'llm.claude', 'notify.level', 'chat.style', 'chat.reply']);   // presence effects: values, not words
+/** A single lower-case word («sold», «week») is the value of an enum in most fields: clients compare it and send it
+ * back, so it is translated only where the field is a text for people (same list as `hestia_common.i18n.TEXT_KEYS`). */
+const TEXT_KEYS = new Set(['label', 'title', 'name', 'text', 'sub', 'subtitle', 'hint', 'help', 'detail', 'details', 'description',
+  'summary', 'message', 'note', 'reason', 'error', 'what', 'when', 'meta', 'lines', 'today', 'placeholder', 'empty', 'notice', 'answer']);
+const WORD = /^[a-z][a-z0-9_]*$/;
+const isText = (key: string, word: string) => !key || TEXT_KEYS.has(key) || key === word || /_(label|text|word)$/.test(key);
 const TAG = /^[a-z][a-z0-9.]*::/;
 
 /** A copy of an API payload whose people texts are in the owner's language: every string value that is a catalog
@@ -41,14 +49,14 @@ export function localize<T>(payload: T): T {
   if (!payload || typeof payload !== 'object') return payload;
   const messages = c.language === 'en' ? {} as Record<string, string> : c.messages;
   const text = (s: string): string => named(messages[s] || (TAG.test(s) ? s.replace(TAG, '') : s));
-  const walk = (node: any): any => {
-    if (Array.isArray(node)) return node.map(walk);
+  const walk = (node: any, key = ''): any => {
+    if (Array.isArray(node)) return node.map(x => walk(x, key));
     if (node && typeof node === 'object') {
       const out: any = {};
-      for (const [k, v] of Object.entries(node)) out[k] = KEEP_KEYS.has(k) ? v : walk(v);
+      for (const [k, v] of Object.entries(node)) out[k] = KEEP_KEYS.has(k) ? v : walk(v, k);
       return out;
     }
-    return typeof node === 'string' ? text(node) : node;
+    return typeof node !== 'string' || (WORD.test(node) && !isText(key, node)) ? node : text(node);
   };
   return walk(payload);
 }

@@ -896,7 +896,7 @@ def _summary_display(s: dict) -> dict:
     acts = ([action(tr("Log set"), "fitness_log_sets", style="primary"), action(tr("Finish"), "fitness_finish_session")]
             if act else [action(tr("f::Start"), "fitness_start_session", style="primary"), action(tr("How I feel"), "fitness_checkin")])
     lines = s.get("lines") or [x for x in str(s.get("text") or "").split(" · ") if x]
-    return display(tr("Training"), subtitle=tr("In progress: {0}", act['name']) if act else "",
+    return display(tr("Training"), subtitle=tr("In progress: {0}", tr(str(act['name'] or "Training"))) if act else "",
                    lines=[x for x in lines if not (act and x.startswith(tr("In progress: {0}").split("{0}")[0]))],
                    actions=acts + [action(tr("History"), "fitness_history")],
                    tone="warning" if "deload_suggested" in (s.get("flags") or []) else "")
@@ -1169,9 +1169,9 @@ try:
                 handler=_t(_adapt), title="Adapt workout", method="POST", path=f"{API}/adapt", clients=["ui"],
                 telegram_visible=False, telegram_group="training",
                 telegram={"section": "Today"}),
-        MCPTool(name="fitness_apply_adaptation", description="Apply the proposed adaptation (only after the user's yes).",
-                parameters={"type": "object", "properties": {"adaptation_id": S}, "required": ["adaptation_id"]},
-                handler=_t(_apply), title="Apply adaptation", method="POST", path=f"{API}/adapt/{{adaptation_id}}/apply",
+        MCPTool(name="fitness_apply_adaptation", description="Apply the proposed adaptation (only after the user's yes); without adaptation_id the latest one of today.",
+                parameters={"type": "object", "properties": {"adaptation_id": S}},
+                handler=_t(_apply), title="Apply adaptation", method="POST", path=f"{API}/adapt/apply",
                 clients=["ui"], telegram_visible=False, telegram_group="training",
                 telegram={"section": "Today"}),
         MCPTool(name="fitness_restore_today", description="Restore today's original workout template (undo the adaptation).",

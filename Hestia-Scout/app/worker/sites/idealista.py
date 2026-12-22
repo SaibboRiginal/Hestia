@@ -8,11 +8,12 @@ The LLM handles primary extraction; this handler augments with page data.
 import json
 import re
 from typing import Optional
-from urllib.parse import urlparse, urlunparse
 
 from bs4 import BeautifulSoup
 
+from domain.listing_url import normalize_listing_url
 from worker.sites.base import BaseSiteHandler
+from domain.places import is_area, is_street
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
 
@@ -30,17 +31,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         return "idealista.it" in str(url).lower()
 
     def normalize_url(self, url: str) -> str:
-        try:
-            parsed = urlparse(str(url).strip())
-            clean_path = parsed.path.rstrip("/")
-            return urlunparse((
-                parsed.scheme,
-                parsed.netloc.lower(),
-                clean_path,
-                "", "", "",
-            ))
-        except Exception:
-            return str(url).strip()
+        return normalize_listing_url(url)
 
     # ------------------------------------------------------------------ #
     #  Public enrichment entry point                                      #
@@ -52,7 +43,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         specs = dict(enriched.get("specs") or {})
         extras = dict(enriched.get("extras") or {})
 
-        enriched, specs = self._extract_json_ld(soup, enriched, specs)
+        enriched, specs = self._extract_json_ld(soup, enriched, specs, extras)
         enriched = self._extract_meta_tags(soup, enriched)
         enriched, specs, extras = self._extract_primary_dom_facts(
             soup, enriched, specs, extras)
@@ -156,6 +147,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         soup: BeautifulSoup,
         enriched: dict,
         specs: dict,
+        extras: dict,
     ) -> tuple[dict, dict]:
         for script in soup.find_all("script", attrs={"type": "application/ld+json"}):
             raw = (script.string or "").strip()
@@ -187,6 +179,8 @@ class IdealistaSiteHandler(BaseSiteHandler):
                 address = item.get("address")
                 if isinstance(address, dict):
                     self._apply_structured_address(address, enriched)
+                    if address.get("addressLocality"):
+                        extras["city"] = str(address["addressLocality"]).strip()
 
                 self._apply_ld_specs(item, specs)
 
@@ -397,10 +391,14 @@ class IdealistaSiteHandler(BaseSiteHandler):
             full = ", ".join(parts)
             if not str(enriched.get("address", "")).strip() or len(full) > len(str(enriched.get("address", "")).strip()):
                 enriched["address"] = full
-            if len(parts) > 1:
-                extras.setdefault("city", parts[1])
-            if len(parts) > 2:
-                extras.setdefault("area", parts[2])
+            # The map list goes from the street to the province, with the quarters in between: the town is the
+            # first entry that is neither a street nor a quarter (the second one used to be taken, a quarter).
+            towns = [p for p in parts if not is_street(p) and not is_area(p)]
+            areas = [p for p in parts if is_area(p)]
+            if towns:
+                extras.setdefault("city", towns[0])
+            if areas:
+                extras.setdefault("area", ", ".join(areas))
         return enriched, extras
 
     def _extract_agency_facts(
@@ -466,7 +464,8 @@ class IdealistaSiteHandler(BaseSiteHandler):
         lowered = text.lower()
 
         if "m²" in lowered or "m2" in lowered:
-            val = self._extract_first_number(text)
+            number = re.search(r"\d[\d.,]*", text)          # «1.200 m²» is not 1, «85,5 m²» not 85
+            val = self._to_number(number.group(0).strip(".,")) if number else None
             if val is not None and "surface_m2" not in specs:
                 specs["surface_m2"] = val
 
@@ -491,7 +490,9 @@ class IdealistaSiteHandler(BaseSiteHandler):
         if has("heating", lowered) and "heating" not in specs:
             specs["heating"] = text
 
-        if has("elevator", lowered):
+        if has("no_elevator", lowered):         # «no lift» names the lift too
+            specs["elevator"] = False
+        elif has("elevator", lowered):
             specs["elevator"] = True
         if has("balcony", lowered) or has("terrace", lowered):
             specs["balcony_or_terrace"] = True

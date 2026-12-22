@@ -513,3 +513,13 @@ def test_chat_photo_handler_declared():
     from app import main
     h = main.ATTACHMENT_HANDLERS[0]
     assert "image/jpeg" in h["mime"] and "wardrobe" in h["match"] and h["path"] == "/api/wardrobe/attachments"
+
+
+@pytest.mark.unit
+def test_search_in_the_owners_words(wd, monkeypatch):
+    """Bench 2026-12-22: labels are English, so «camicia azzurro» found nothing; the assistant searches by code too."""
+    from hestia_common import i18n
+    monkeypatch.setattr(i18n, "current", lambda: "it")
+    wd.save_piece({"name": "Oxford 12", "category": "shirt", "colors": ["light_blue"], "seasons": ["autumn"]})
+    for words in ("camicia azzurro", "autunno oxford", "light_blue"):
+        assert [p["name"] for p in wd.pieces(q=words)["items"]] == ["Oxford 12"], words

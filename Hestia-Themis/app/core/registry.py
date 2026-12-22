@@ -100,20 +100,23 @@ class Registry:
                     return dict(d)
         return None
 
-    def definitions(self, module: str | None = None, q: str = "") -> list[dict]:
-        """Definitions, optionally filtered by module and a search over label, help, key, group, module."""
+    def definitions(self, module: str | None = None, q: str = "", lang: str = "") -> list[dict]:
+        """Definitions, optionally filtered by module and a search over label, help, key, group, module: both as
+        declared (English) and as the owner reads them (``lang``)."""
+        from hestia_common.settings_client import translated
         terms = [t for t in _norm(q).split() if t]
-        out: list[dict] = []
         with self._lock:
-            for owner, entry in sorted(self._modules.items()):
-                if module and owner != module:
-                    continue
-                for d in entry.get("definitions", []):
-                    hay = " ".join(_norm(d.get(f)) for f in ("key", "label", "help", "group", "module"))
-                    hay += " " + " ".join(_norm(o.get("label")) for o in d.get("options") or [])
-                    if all(t in hay for t in terms):
-                        out.append(dict(d))
-        return out
+            found = [dict(d) for owner, entry in sorted(self._modules.items()) if not module or owner == module
+                     for d in entry.get("definitions", [])]
+        if not terms:
+            return found
+
+        def words(d: dict) -> str:
+            return " ".join([*(_norm(d.get(f)) for f in ("key", "label", "help", "group", "module")),
+                             *(_norm(o.get("label")) for o in d.get("options") or [])])
+        # outside the lock: translating reads a setting, which reads this registry
+        return [d for d in found
+                if all(t in f"{words(d)} {words(translated(d, lang)) if lang else ''}" for t in terms)]
 
     def presets(self, owner: str) -> list[dict]:
         with self._lock:

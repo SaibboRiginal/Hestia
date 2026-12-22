@@ -10,6 +10,8 @@ import { addMinutes, fmt, fromLocalInput, toLocalInput } from './date';
 import { calStyles, ic, segmented } from './ui';
 import { formStyles } from './editor';
 
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export interface TemplateCreate { tpl: AgendaTemplate; body: TemplateBody; }
 type Freq = 'HOURLY' | 'DAILY' | 'WEEKLY' | 'MONTHLY';
 const UNIT1: Record<Freq, string> = { HOURLY: 'hour', DAILY: 'day', WEEKLY: 'week', MONTHLY: 'f::month' };   // through tr
@@ -107,7 +109,7 @@ export class ChronosCalWizard extends LitElement {
   private input(f: { name: string; spec: AgendaTemplate['fields'][string] }) {
     const v = this.values[f.name];
     if (f.spec.enum?.length) return html`<select @change=${(e: any) => this.setValue(f.name, e.target.value)}>
-      ${f.spec.enum.map(o => html`<option value=${o} ?selected=${o === (v ?? '')}>${o || tr('(default)')}</option>`)}</select>`;
+      ${f.spec.enum.map(o => html`<option value=${o} ?selected=${o === (v ?? '')}>${o ? cap(tr(o)) : tr('(default)')}</option>`)}</select>`;
     if (f.spec.type === 'integer' || f.spec.type === 'number')
       return html`<input type="number" .value=${v === undefined ? '' : String(v)} @change=${(e: any) => this.setValue(f.name, +e.target.value)}>`;
     if (f.spec.type === 'boolean')

@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from core import argus_settings as cfg
 from core import docker_client, forge_proposer, health_poller, hub_client
 from services import oracle_watch, health_history, immune, performance
+from hestia_common.areas import module_label
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -71,12 +72,12 @@ def _plan_recheck(service: str, status: str, error: str | None) -> None:
     minutes = min(cap, first * 2 ** (attempt - 1))
     when = datetime.now(timezone.utc).timestamp() + minutes * 60
     _agenda.plan(
-        _repair_key(service), tr("🩺 Recheck {0} ({1}) — attempt {2}", service, status, attempt),
+        _repair_key(service), tr("Recheck «{0}» ({1}), attempt {2}", tr(module_label(service)), health_history.status_text(status), attempt),
         datetime.fromtimestamp(when, tz=timezone.utc),
         action={"service": "argus", "path": f"/api/argus/recheck/{service}", "method": "POST",
                 "body": {"trigger": "agenda"}, "timeout_seconds": 30},
-        description=tr("Service {0} unhealthy: {1}. Argus checks again and asks Hephaestus for the repair again.",
-                       service, str(error or "unknown")[:200]),
+        description=tr("«{0}» {1}: I check again and, if needed, ask for the repair again.",
+                       tr(module_label(service)), health_history.status_text(status)),
         params={"service": service, "attempt": attempt})
     health_history.note_action(service, "recheck_planned", tr("Recheck planned in {0} min (attempt {1})", minutes, attempt))
 
@@ -95,7 +96,7 @@ def recheck(service: str) -> dict:
         report = health_poller.poll_service(target)
         report_status, error = report.status, report.error
     health_history.record(service, report_status, error)
-    health_history.note_action(service, "recheck", tr("Rechecked: {0}", report_status), ok=report_status == "up")
+    health_history.note_action(service, "recheck", tr("Rechecked: {0}", health_history.status_text(report_status)), ok=report_status == "up")
     if report_status == "up":
         health_history.note_recovered(service)
         _close_repair(service)
@@ -105,7 +106,7 @@ def recheck(service: str) -> dict:
             oracle_watch.observe("up")
         elif was:
             send_recovery(service)
-        return {"status": "ok", "service": service, "health": "up", "message": tr("{0} answers ✓", service)}
+        return {"status": "ok", "service": service, "health": "up", "message": tr("{0} answers ✓", tr(module_label(service)))}
     health_history.note_unhealthy(service, report_status, error)
     if service == oracle_watch.ORACLE:
         oracle_watch.observe(report_status if target is not None else None, error)
@@ -117,12 +118,12 @@ def recheck(service: str) -> dict:
             requested_action="auto_health_recovery", environment=cfg.get_str(cfg.REMEDIATE_ENVIRONMENT),
             dry_run=False, auto_approve=cfg.remediate_alone(),
             metadata={"status": report_status, "error": error, "recheck_attempt": _repair_attempts.get(service, 0)})
-        health_history.note_action(service, "remediation", tr("Repair asked again to Hephaestus"), ok=ok)
+        health_history.note_action(service, "remediation", tr("Repair asked again"), ok=ok)
     _plan_recheck(service, report_status, error)
     logger.info("[🔄] event=argus_recheck_still_unhealthy service=%s status=%s remediation_ok=%s next_attempt=%d",
                 service, report_status, ok, _repair_attempts.get(service, 0))
     return {"status": "ok", "service": service, "health": report_status,
-            "message": f"{service}: {report_status}" + (tr(" · repair requested") if ok else ""),
+            "message": f"{tr(module_label(service))}: {health_history.status_text(report_status)}" + (tr(" · repair requested") if ok else ""),
             "remediation_requested": ok, "remediation": response,
             "next_attempt": _repair_attempts.get(service, 0)}
 
@@ -219,7 +220,7 @@ def _run_once() -> None:
             with _unhealthy_lock:
                 _unhealthy[name] = report.status
             if health_history.note_unhealthy(name, report.status, report.error):
-                health_history.note_action(name, "alert", tr("Notice to Hermes") if name != oracle_watch.ORACLE
+                health_history.note_action(name, "alert", tr("I told you") if name != oracle_watch.ORACLE
                                            else tr("«Unavailable» state after the wait"))
             if name != oracle_watch.ORACLE:
                 send_alert(
@@ -311,7 +312,7 @@ def start() -> None:
             type="task", types=["task", "job"], icon="refresh",
             fields={"service": {"type": "string", "label": tr("Service"), "in": "path", "description": tr("Service name (e.g. hecate)")}},
             required=["service"], title=tr("Recheck {service}"),
-            description="Argus checks the service health at the chosen time and starts the repair if needed.")])
+            description=tr("At the chosen time I check that it works and repair it if needed."))])
     thread = threading.Thread(
         target=_monitor_loop,
         daemon=True,

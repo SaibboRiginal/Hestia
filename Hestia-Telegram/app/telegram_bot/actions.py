@@ -3,7 +3,7 @@ confirm when it writes, run it, show the result in the same message.
 
 One flow per chat, persisted in ``store`` (survives a restart). Callback data:
 ``t:<tool id>[:<values id>]`` start an action (values preset by a result button) · ``f:v:<n>`` pick button n ·
-``f:skip`` · ``f:back`` · ``f:cancel`` · ``f:ok`` confirm · ``f:more`` optional details · ``f:edit`` change the
+``f:p:<page>`` other choices · ``f:done`` the ticked choices are all · ``f:skip`` · ``f:back`` · ``f:cancel`` · ``f:ok`` confirm · ``f:more`` optional details · ``f:edit`` change the
 options of the last result · ``f:retry`` · ``f:quit`` / ``f:stay`` (a sentence written in the middle of a flow).
 """
 from __future__ import annotations
@@ -15,14 +15,16 @@ import re
 from typing import Any
 
 from telegram_bot import catalog, core, inputs, store, ui, usage
-from telegram_bot.menu import model
+from telegram_bot.menu import model, pickers
 from telegram_bot.render import Rendered, render
+from hestia_common import i18n
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.i18n import word_set
 
 logger = logging.getLogger("hestia_telegram.actions")
 
 _DELETE = re.compile(r"(delete|remove)", re.I)   # tool names (English)
+_ENGLISH = re.compile(r"\b(the|is|are|must|not|needs?|required|invalid|with|unknown|missing|cannot)\b", re.I)
 _TECH = re.compile(r"(error|exception|traceback|http|\{|\[|=|_id\b|errno|refused|timeout)", re.I)
 
 
@@ -40,8 +42,23 @@ def _area(menu: model.Menu, tool: catalog.Tool):
     return menu.area_of(tool.name)
 
 
-def _fields(tool: catalog.Tool) -> dict[str, inputs.Field]:
-    return {f.name: f for f in inputs.fields(tool)}
+CHOICES_PAGE = 12     # choices per page of a question
+
+
+def _fields(tool: catalog.Tool, values: dict | None = None) -> dict[str, inputs.Field]:
+    return {f.name: f for f in inputs.fields(tool, values)}
+
+
+def _nested(values: dict) -> dict:
+    """The pieces of an object (``updates.title``) back inside it, as the tool wants them."""
+    out: dict = {}
+    for name, value in values.items():
+        head, dot, piece = name.partition(".")
+        if dot:
+            out.setdefault(head, {})[piece] = value
+        else:
+            out[name] = value
+    return out
 
 
 def values_id(args: dict) -> str:
@@ -77,7 +94,13 @@ def _human_problem(payload: Any) -> str:
     """A module's error detail only when it is already a sentence for a person."""
     detail = payload.get("detail") or payload.get("message") or payload.get("error") \
         if isinstance(payload, dict) else payload
-    text = str(detail or "").strip()
+    if isinstance(detail, dict):
+        detail = detail.get("error") or detail.get("message") or detail.get("detail")
+    raw = str(detail or "").strip()
+    text = tr(raw)
+    if text == raw and i18n.current() != i18n.SOURCE and _ENGLISH.search(raw):   # written for the model
+        logger.info("event=telegram_problem_not_for_people detail=%s", raw[:200])
+        return tr("Try again shortly.")
     if 6 <= len(text) <= 140 and not _TECH.search(text):
         return text if text.endswith(".") else text + "."
     return tr("Try again shortly.")
@@ -97,9 +120,11 @@ def start(chat_id, name: str, message_id: int | None = None, preset: dict | None
         return
     fields = _fields(tool)
     values = {k: v for k, v in (preset or {}).items() if v not in (None, "")}
-    queue = [f.name for f in fields.values() if f.required and f.name not in values]
+    asked = pickers.ASK.get(tool.name, ())
+    skip = {*values, *pickers.filled_by_choice(tool, fields)}
+    queue = [f.name for f in fields.values() if (f.required or f.name in asked) and f.name not in skip]
     if extra:
-        queue += [f.name for f in fields.values() if not f.required and f.name not in values]
+        queue += [f.name for f in fields.values() if not f.required and f.name not in skip and f.name not in queue]
     flow = {"kind": "action", "tool": tool.name, "values": values, "queue": queue, "pos": 0,
             "mode": "ask", "message_id": message_id, "extra": extra, "asked": []}
     store.count_use(tool.name)
@@ -112,7 +137,11 @@ def _advance(chat_id, flow: dict) -> None:
     if not tool:
         store.clear_flow(chat_id)
         return
-    fields = _fields(tool)
+    fields = _fields(tool, flow["values"])
+    # a choice can open new questions (the fields of the chosen template, the scores of an area)
+    asked = pickers.ASK.get(tool.name, ())
+    flow["queue"] += [n for n, f in fields.items() if n not in flow["queue"] and n not in flow["values"] and "." in n
+                      and (f.required or n.split(".")[0] in asked or n.startswith("values."))]
     while flow["pos"] < len(flow["queue"]) and flow["queue"][flow["pos"]] in flow["values"]:
         flow["pos"] += 1
     if flow["pos"] < len(flow["queue"]):
@@ -132,32 +161,42 @@ def _advance(chat_id, flow: dict) -> None:
 
 # ── asking ───────────────────────────────────────────────────────────────────
 
-def _picker_values(chat_id, tool: catalog.Tool, f: inputs.Field) -> list[tuple[str, str]]:
-    """Real items for an argument declared with ``arg_picker`` (e.g. which subscription)."""
+def _human_part(value: Any) -> str:
+    """One piece of a choice's label: dates in words, amounts with the comma."""
+    if isinstance(value, dict):
+        return ", ".join(str(x) for x in value.values() if str(x).strip())
+    text = str(value if value is not None else "").strip()
+    if re.match(r"\d{4}-\d{2}-\d{2}", text):
+        return inputs.human_datetime(text)
+    if isinstance(value, float):
+        return f"{value:.2f}".replace(".", ",")
+    return tr(text) if text else ""
+
+
+def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field, words: str = "",
+                  chosen: dict | None = None) -> tuple[pickers.Source | None, bool, list[tuple[str, str, dict]]]:
+    """The owner's real things for this value: ``(source, reachable, [(label, value, other arguments it fills)])``."""
+    src = pickers.source(tool, f.name)
     picker = tool.arg_picker or {}
-    source = picker.get("source") if isinstance(picker.get("source"), dict) else {}
-    if str(picker.get("arg") or "") != f.name or not source.get("service"):
-        return []
-    ok, payload = catalog.route(str(source["service"]), str(source.get("path") or ""),
-                                str(source.get("method") or "GET"), timeout=10)
-    rows = payload.get("items") if isinstance(payload, dict) else payload
-    if not ok or not isinstance(rows, list):
-        return []
-    value_field = str(picker.get("value_field") or f.name)
-    label_fields = [str(x) for x in picker.get("label_fields") or []]
-    out: list[tuple[str, str]] = []
-    for row in rows[:12]:
-        if not isinstance(row, dict) or not str(row.get(value_field) or "").strip():
+    declared = picker.get("source") if isinstance(picker.get("source"), dict) else {}
+    if str(picker.get("arg") or "") == f.name and declared.get("service"):
+        src = pickers.Source(service=str(declared["service"]), path=str(declared.get("path") or ""), at="",
+                             value=(str(picker.get("value_field") or f.name),),
+                             label=tuple(str(x) for x in picker.get("label_fields") or []))
+    if not src:
+        return None, True, []
+    ok, rows = pickers.load(src, chat_id, words)
+    out: list[tuple[str, str, dict]] = []
+    seen: set[str] = {str((chosen or {}).get(src.other_than) or "")} - {""}
+    for row in rows:
+        value = pickers.first(row, src.value)
+        if not value or value in seen:
             continue
-        parts = []
-        for lf in label_fields:
-            v = row.get(lf)
-            if isinstance(v, dict):
-                v = ", ".join(str(x) for x in v.values() if str(x).strip())
-            if str(v or "").strip():
-                parts.append(str(v).strip())
-        out.append((" · ".join(parts[:2]) or tr("Voice {0}", len(out) + 1), str(row[value_field])))
-    return out
+        seen.add(value)
+        parts = [p for name in src.label if (p := _human_part(row.get(name)))]
+        out.append((" · ".join(parts[:2]) or tr("Item {0}", len(out) + 1), value,
+                    {arg: row[key] for arg, key in src.fill.items() if row.get(key)}))
+    return src, ok, out
 
 
 def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str = "") -> None:
@@ -166,6 +205,15 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     total = len(flow["queue"])
     time_step = f.kind == "datetime" and bool(flow.get("date_part"))
     lines: list[str] = []
+    src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f, str(flow.get("find") or ""),
+                                                                                   flow["values"])
+    if src and not live and not flow.get("find") and not problem and (reachable or not src.typed):
+        # Nothing of theirs to name yet (no workout plan, no deadline): writing a name could only end in «not found».
+        if f.required:
+            return _nothing_to_choose(chat_id, flow, tool, reachable)
+        if reachable and not src.search:
+            flow["pos"] += 1
+            return _advance(chat_id, flow)
     question = f.label + ("?" if f.kind in ("bool",) else "")
     if time_step:
         question = tr("{0}: at what time?", f.label)
@@ -175,6 +223,11 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     if f.kind == "file":
         lines.append(ui.note(tr("Send me a voice message here in the chat.") if f.media.startswith("audio")
                              else tr("Send me the photo or the file here in the chat.")))
+    elif src and src.search:
+        lines.append(ui.note(tr("Write a word to search, or choose one.") if live else tr("Nothing with these words: write others.")))
+    elif live and not problem:
+        lines.append(ui.note(tr("Tick the ones you want, then «Done».") if f.kind == "list"
+                             else tr("Choose one or write its name.") if src and src.typed else tr("Choose one.")))
     elif f.placeholder and not time_step:
         lines.append(ui.note(tr("E.g. {0}", f.placeholder)))
     elif f.kind == "datetime" and not time_step:
@@ -186,15 +239,27 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     if time_step:
         choices = inputs.time_values()
     else:
-        choices = _picker_values(chat_id, tool, f) or inputs.quick_values(f)
+        choices = [(label, value) for label, value, _ in live] or inputs.quick_values(f)
+    picked = [str(v) for v in flow.get("picked") or []]
     current = flow["values"].get(f.name)
+    pages = max(1, -(-len(choices) // CHOICES_PAGE))
+    page = min(max(int(flow.get("page") or 0), 0), pages - 1)
+    first = page * CHOICES_PAGE
     buttons = []
-    for i, (label, value) in enumerate(choices):
-        shown = f"• {label}" if current is not None and str(current) == str(value) else label
-        buttons.append(ui.button(shown, f"f:v:{i}", limit=32))
+    for i, (label, value) in enumerate(choices[first:first + CHOICES_PAGE], start=first):
+        on = str(value) in picked or current is not None and str(current) == str(value)
+        buttons.append(ui.button(f"• {label}" if on else label, f"f:v:{i}", limit=32))
     flow["choices"] = [v for _, v in choices]
-    per_row = 3 if all(len(lbl) <= 10 for lbl, _ in choices) else 2
+    flow["names"] = {str(v): label for label, v in choices} if live else {}
+    flow["fills"] = {v: fill for _, v, fill in live if fill}
+    shown_labels = [lbl for lbl, _ in choices[first:first + CHOICES_PAGE]]
+    per_row = 3 if all(len(lbl) <= 10 for lbl in shown_labels) else 1 if any(len(lbl) > 22 for lbl in shown_labels) else 2
     rows = ui.grid(buttons, per_row=per_row)
+    if pages > 1:
+        rows.append([ui.button("‹", f"f:p:{(page - 1) % pages}"), ui.button(f"{page + 1}/{pages}", f"f:p:{page}"),
+                     ui.button("›", f"f:p:{(page + 1) % pages}")])
+    if f.kind == "list" and picked:
+        rows.append([ui.button(tr("Done"), "f:done", style="success")])
     nav_row = [ui.button(tr(ui.BACK), "f:back")]
     if not f.required:
         nav_row.append(ui.button(ui.SKIP, "f:skip"))
@@ -207,6 +272,26 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     store.set_flow(chat_id, flow)
 
 
+def _nothing_to_choose(chat_id, flow: dict, tool: catalog.Tool, reachable: bool) -> None:
+    """The value can only be one of the owner's things and there is none (or the list doesn't answer)."""
+    from telegram_bot import nav
+    menu = _menu()
+    area = _area(menu, tool)
+    store.clear_flow(chat_id)
+    text = tr("There is nothing to choose from yet.") if reachable else tr("I can't read the list right now. Try again shortly.")
+    rows = [[ui.button(f"‹ {area.title}", f"n:a:{area.key}")]] if area else []
+    nav.place(chat_id, ui.card(_title(menu, tool), [ui.note(text)], marker=area.emoji if area else "",
+                               crumbs=[area.label] if area else []), ui.keyboard(rows), flow.get("message_id"), live=False)
+
+
+def _start_of(values: dict, f: inputs.Field) -> str:
+    """The start already chosen, when ``f`` is the end of the same period («end_at» of «start_at»)."""
+    if f.kind != "datetime" or "end" not in f.name:
+        return ""
+    other = values.get(f.name.replace("end", "start"))
+    return str(other) if other and f.name.replace("end", "start") != f.name else ""
+
+
 def _set_value(chat_id, flow: dict, f: inputs.Field, value: Any, problem: str = "") -> None:
     tool = catalog.get(flow["tool"])
     if f.kind == "datetime":
@@ -216,7 +301,20 @@ def _set_value(chat_id, flow: dict, f: inputs.Field, value: Any, problem: str = 
             flow["date_part"] = str(value)[:10]
             _ask(chat_id, flow, tool, f)
             return
+    start = _start_of(flow["values"], f)
+    if start and str(value) <= start:
+        _ask(chat_id, flow, tool, f, tr("The end must be after the start ({0}).", inputs.human_datetime(start)))
+        return
     flow["values"][f.name] = value
+    flow.pop("find", None)
+    names, fills = flow.pop("names", None) or {}, flow.pop("fills", None) or {}
+    chosen = [str(v) for v in value] if isinstance(value, list) else [str(value)]
+    if any(v in names for v in chosen):
+        flow.setdefault("shown", {})[f.name] = ", ".join(names.get(v, v) for v in chosen)
+    if not isinstance(value, list):
+        flow["values"].update(fills.get(value) or {})
+    flow.pop("picked", None)
+    flow.pop("page", None)
     flow["asked"] = [*flow.get("asked", []), f.name]
     flow["pos"] += 1
     _advance(chat_id, flow)
@@ -226,17 +324,19 @@ def _current_field(flow: dict) -> tuple[catalog.Tool | None, inputs.Field | None
     tool = catalog.get(flow.get("tool", ""))
     if not tool or flow.get("mode") != "ask" or flow["pos"] >= len(flow["queue"]):
         return tool, None
-    return tool, _fields(tool).get(flow["queue"][flow["pos"]])
+    return tool, _fields(tool, flow["values"]).get(flow["queue"][flow["pos"]])
 
 
 # ── confirm, run, result ─────────────────────────────────────────────────────
 
-def _summary(fields: dict[str, inputs.Field], values: dict) -> list[str]:
+def _summary(fields: dict[str, inputs.Field], values: dict, names: dict | None = None) -> list[str]:
     lines = []
     for name, value in values.items():
         f = fields.get(name)
-        label = f.label if f else re.sub(r"[_.]+", " ", name).capitalize()
-        shown = inputs.shown_value(f, value) if f else str(value)
+        if not f:        # filled by a choice or by a button for the module only: nothing to read
+            continue
+        label = f.label
+        shown = (names or {}).get(name) or inputs.shown_value(f, value)
         lines.append(f"{ui.esc(label)}: {ui.esc(shown[:200])}")
     return lines
 
@@ -245,7 +345,7 @@ def _confirm(chat_id, flow: dict, tool: catalog.Tool, fields: dict[str, inputs.F
     menu = _menu()
     area = _area(menu, tool)
     title = _title(menu, tool)
-    lines = _summary(fields, flow["values"]) or [ui.note(tr("Nothing to add."))]
+    lines = _summary(fields, flow["values"], flow.get("shown")) or [ui.note(tr("Nothing to add."))]
     if tool.destructive:
         ok_label = tr("Delete") if _DELETE.search(tool.name + " " + tool.title) else title
         ok_button = ui.button(ok_label, "f:ok", style="danger")
@@ -277,14 +377,15 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
         core.bot.send_chat_action(chat_id, "typing")
     except Exception:  # noqa: BLE001
         pass
-    ok, payload = catalog.run(tool, chat_id, flow["values"], timeout=45)
+    ok, payload = catalog.run(tool, chat_id, _nested(flow["values"]), timeout=45)
     logger.info("event=telegram_action_run action=%s ok=%s values=%d", tool.name, ok, len(flow["values"]))
     rows: list = []
     if not ok:
         html = ui.error(tr("I couldn't do it: {0}", title), _human_problem(payload))
         rows.append([ui.button(tr("Try again"), "f:retry")])
     else:
-        result = payload if isinstance(payload, Rendered) else render(payload, title, marker)
+        result = payload if isinstance(payload, Rendered) else render(payload, title, marker, tool.name, tool.writes)
+        refused = isinstance(payload, dict) and isinstance(payload.get("error"), str) and not payload.get("display")
         html = result.html
         acts = [a for a in result.actions if catalog.get(a.tool)]
         rows += ui.grid([tool_button(menu, a.tool, args=a.args, text=a.label, style=a.style) for a in acts])
@@ -295,9 +396,9 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
             _media(chat_id, result)
     back = []
     if area:
-        back.append(ui.button(f"‹ {area.label}", f"n:a:{area.key}"))
+        back.append(ui.button(f"‹ {area.title}", f"n:a:{area.key}"))
     if ok and tool.writes:
-        back.append(ui.button(tr("Again"), f"t:{store.sid(tool.name)}"))
+        back.append(ui.button(tr("Try again") if refused else tr("Again"), f"t:{store.sid(tool.name)}"))
     rows.append(back)
     nav.place(chat_id, html, ui.keyboard(rows), flow.get("message_id"), live=False,
               preview=ok and html.count("<a href") == 1)
@@ -371,6 +472,11 @@ def on_text(chat_id, text: str) -> bool:
         if _looks_like_chat(text):
             return _offer_quit(chat_id, flow, tool, text)
         _ask(chat_id, flow, tool, f, tr("Waiting for a voice message.") if f.media.startswith("audio") else tr("Waiting for a photo or a file."))
+        return True
+    src = pickers.source(tool, f.name)
+    if src and src.search:          # words to search with: the list is drawn again with what matches
+        flow["find"], flow["page"] = text.strip()[:60], 0
+        _ask(chat_id, flow, tool, f)
         return True
     ok, value, problem = inputs.parse(f, text)
     if not ok:
@@ -477,7 +583,7 @@ def cancel(chat_id, message_id: int | None = None) -> None:
     mid = message_id or (flow or {}).get("message_id")
     from telegram_bot import nav
     area = _area(_menu(), tool) if tool else None
-    rows = [[ui.button(f"‹ {area.label}", f"n:a:{area.key}")]] if area else []
+    rows = [[ui.button(f"‹ {area.title}", f"n:a:{area.key}")]] if area else []
     nav.place(chat_id, ui.note(tr("I let it go: {0}.", title)), ui.keyboard(rows), mid, live=False)
 
 
@@ -535,6 +641,10 @@ def handle_flow(call) -> None:
         if f is None or not 0 <= idx < len(choices):
             return _advance(chat_id, flow)
         value = choices[idx]
+        if f.kind == "list":
+            picked = [v for v in flow.get("picked") or []]
+            flow["picked"] = [v for v in picked if v != value] if value in picked else [*picked, value]
+            return _ask(chat_id, flow, tool, f)
         if f.kind == "bool":
             value = value == "true"
         elif f.kind in ("int", "number"):
@@ -544,15 +654,28 @@ def handle_flow(call) -> None:
             return _ask(chat_id, flow, tool, f)
         elif f.kind == "datetime":
             return _set_value(chat_id, flow, f, value)
-        elif f.kind == "list":
-            value = [value]
         _set_value(chat_id, flow, f, value)
+    elif op == "p" and flow["mode"] == "ask":
+        _, f = _current_field(flow)
+        flow["page"] = int(parts[2]) if len(parts) > 2 and parts[2].isdigit() else 0
+        if f is None:
+            return _advance(chat_id, flow)
+        _ask(chat_id, flow, tool, f)
+    elif op == "done" and flow.get("picked"):
+        _, f = _current_field(flow)
+        if f is None:
+            return _advance(chat_id, flow)
+        _set_value(chat_id, flow, f, flow["picked"])
     elif op == "skip":
         flow["pos"] += 1
+        flow.pop("picked", None)
+        flow.pop("page", None)
         flow.pop("date_part", None)
         _advance(chat_id, flow)
     elif op == "back":
         flow.pop("date_part", None)
+        flow.pop("picked", None)
+        flow.pop("page", None)
         if flow["mode"] == "confirm" and flow["queue"]:
             flow["pos"] = len(flow["queue"]) - 1
         elif flow["pos"] > 0:
@@ -568,7 +691,7 @@ def handle_flow(call) -> None:
     elif op == "ok" and flow["mode"] == "confirm":
         _run(chat_id, flow, tool)
     elif op == "more":
-        fields = _fields(tool)
+        fields = _fields(tool, flow["values"])
         flow["queue"] += [n for n, f in fields.items() if not f.required and n not in flow["values"]
                           and n not in flow["queue"]]
         flow["extra"] = True
@@ -580,7 +703,7 @@ def handle_flow(call) -> None:
     elif op == "retry":
         if tool.writes:
             flow["mode"] = "confirm"
-            _confirm(chat_id, flow, tool, _fields(tool))
+            _confirm(chat_id, flow, tool, _fields(tool, flow["values"]))
         else:
             _run(chat_id, flow, tool)
     else:

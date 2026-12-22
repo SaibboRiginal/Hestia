@@ -8,13 +8,16 @@ every time.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from telegram_bot import ui
 from telegram_bot.inputs import human_datetime
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, t_once  # fixed texts in the owner's language
+
+logger = logging.getLogger(__name__)
 
 MAX_CHARS = 3600
 MAX_ITEMS = 15
@@ -40,9 +43,24 @@ FIELD_LABELS = {
     "week": "Week", "month": "Month", "score": "Score", "message": "Message", "detail": "Detail",
     "summary": "Summary", "reason": "Reason", "description": "Description", "price": "Price", "size": "Size",
     "enabled": "Active", "active": "Active", "paused": "Paused", "mode": "alt::Mode", "level": "Level",
+    "name": "Name", "title": "Title", "value": "Value", "unit": "Unit", "kind": "Type", "type": "Type", "text": "Text",
+    "minutes": "Minutes", "days": "Days", "times": "How many times", "per": "Every", "steps": "Steps", "slot": "When",
+    "cadence": "How often", "reminder": "Reminder", "history": "History", "stats": "Statistics", "total_uses": "Uses",
+    "uses": "Uses", "opened_at": "Opened on", "expiry": "Expires on", "due": "Due date", "category_label": "Category",
+    "label": "Name", "code": "Code", "url": "Web address", "address": "Address", "provider": "Provider",
+    "color": "Colour", "brand": "Brand", "theme": "Theme", "percent": "Percentage", "window": "Time window",
+    "months": "Months", "categories": "Categories", "currency": "Currency", "by": "Who", "author": "Who",
+    "minutes_before": "Minutes before", "minutes_after": "Minutes after", "trace": "What changes", "warnings": "Notices",
 }
+# Answers of a write: what they say is «done», in the title, not a line «Saved: Yes».
+DONE_KEYS = ("saved", "logged", "deleted", "updated", "created", "removed", "sent", "done", "restored", "cancelled")
+# Fields whose one-word value is a state or a kind: shown only when the catalog has its people word.
+ENUM_KEYS = {"status", "state", "kind", "type", "slot", "level", "mode", "phase", "scope", "per", "category", "source",
+             "priority", "severity", "today"}
+_ENUM = re.compile(r"[a-z][a-z0-9_.]*")
 
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$")
+_ISO_INSIDE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\b")
 _ID_KEY = re.compile(r"(^|_)(id|uuid|ref|key|hash|token)$")
 
 
@@ -66,14 +84,32 @@ class Rendered:
 
 
 def _label_of(key: str) -> str:
-    return tr(FIELD_LABELS.get(key, re.sub(r"[_.]+", " ", key).strip().capitalize()))
+    """The people name of a field, or nothing: a field without one («repo_path») is for the machines, not shown."""
+    label = FIELD_LABELS.get(key)
+    return tr(label) if label else ""
+
+
+def _word(value: str) -> str:
+    """«in_use» → the label in the owner's language; a word no catalog knows is a code: nothing."""
+    from hestia_common import i18n
+    plain = value.replace("_", " ").strip()
+    if i18n.current() == i18n.SOURCE:
+        return plain
+    return next((shown for w in (value, plain, plain.capitalize()) if (shown := tr(w)) != w), "")
+
+
+def human_text(text: Any) -> str:
+    """A module's sentence with its dates said to a person («Next: 2026-12-24» → «Next: Thu 24 Dec»); a name the
+    catalog knows (the «Training» a module gives to a workout without one) in the owner's language."""
+    text = str(text or "")
+    return _ISO_INSIDE.sub(lambda m: human_datetime(m.group(0)), t_once(text))
 
 
 def value_text(value: Any, key: str = "") -> str:
     if value is None or value == "" or value == [] or value == {}:
         return ""
     if isinstance(value, bool):
-        return tr("Yes") if value else "No"
+        return tr("Yes") if value else tr("No")
     if isinstance(value, float):
         text = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         text = text.rstrip("0").rstrip(",")
@@ -84,7 +120,9 @@ def value_text(value: Any, key: str = "") -> str:
         s = value.strip()
         if _ISO.match(s):
             return human_datetime(s)
-        return s
+        if key in ENUM_KEYS and _ENUM.fullmatch(s):
+            return _word(s)
+        return _ISO_INSIDE.sub(lambda m: human_datetime(m.group(0)), s)
     if isinstance(value, list):
         parts = [value_text(v) for v in value if not isinstance(v, (dict, list))]
         return ", ".join(p for p in parts if p)[:200]
@@ -112,7 +150,7 @@ def _url_of(obj: dict) -> str:
 
 def _item_line(obj: Any) -> str:
     if not isinstance(obj, dict):
-        return ui.item(value_text(obj) or str(obj))
+        return ui.item(human_text(value_text(obj) or obj))
     title = _title_of(obj) or next((value_text(v, k) for k, v in obj.items()
                                     if k not in SKIP_KEYS and not _ID_KEY.search(k) and value_text(v, k)), "—")
     used = next((k for k in TITLE_KEYS if obj.get(k) and ui.strip_emoji(str(obj.get(k)))[:120] == title), None)
@@ -150,13 +188,17 @@ def _fields(obj: dict, skip: set[str] = frozenset()) -> list[str]:
             continue
         if isinstance(v, dict):
             inner = _title_of(v)
+            if not _label_of(k):
+                continue
             if inner:
                 lines.append(f"{ui.esc(_label_of(k))}: {ui.esc(inner)}")
             else:
                 sub = [f"{_label_of(sk)} {value_text(sv, sk)}" for sk, sv in v.items()
-                       if not isinstance(sv, (dict, list)) and value_text(sv, sk) and not _ID_KEY.search(sk)][:3]
+                       if _label_of(sk) and not isinstance(sv, (dict, list)) and value_text(sv, sk) and not _ID_KEY.search(sk)][:3]
                 if sub:
                     lines.append(f"{ui.esc(_label_of(k))}: {ui.esc(' · '.join(sub))}")
+            continue
+        if not _label_of(k):
             continue
         if isinstance(v, list) and v and isinstance(v[0], dict):
             lines.append(f"{ui.esc(_label_of(k))}:")
@@ -173,17 +215,17 @@ def _fields(obj: dict, skip: set[str] = frozenset()) -> list[str]:
 
 
 def _display(block: dict, title: str, marker: str) -> Rendered:
-    lines = [ui.esc(str(x)) for x in block.get("lines") or [] if str(x or "").strip()]
+    lines = [ui.esc(human_text(x)) for x in block.get("lines") or [] if str(x or "").strip()]
     for it in block.get("items") or []:
         if isinstance(it, dict):
-            line = ui.item(str(it.get("title") or ""), [str(m) for m in it.get("meta") or []], str(it.get("url") or ""))
+            line = ui.item(human_text(it.get("title")), [human_text(m) for m in it.get("meta") or []], str(it.get("url") or ""))
             dot = ui.tone_dot(it.get("tone"))
             lines.append(line.replace("• ", f"{dot} ", 1) if dot else line)
         else:
-            lines.append(ui.item(str(it)))
-    html = ui.card(str(block.get("title") or title), lines, subtitle=str(block.get("subtitle") or ""),
+            lines.append(ui.item(human_text(it)))
+    html = ui.card(str(block.get("title") or title), lines, subtitle=human_text(block.get("subtitle")),
                    marker="" if block.get("tone") else marker, tone=block.get("tone"),
-                   footer=str(block.get("footer") or ""))
+                   footer=human_text(block.get("footer")))
     actions = [Action(label=str(a.get("label") or ""), tool=str(a.get("tool") or ""),
                       args=a.get("args") if isinstance(a.get("args"), dict) else {}, style=str(a.get("style") or ""))
                for a in block.get("actions") or [] if isinstance(a, dict) and a.get("label") and a.get("tool")]
@@ -193,40 +235,86 @@ def _display(block: dict, title: str, marker: str) -> Rendered:
 
 
 def _cap(html: str) -> str:
-    if len(html) <= MAX_CHARS:
-        return html
-    cut = html[:MAX_CHARS].rsplit("\n", 1)[0]
-    return cut + "\n" + ui.note(tr("… more: ask me in the chat for the rest."))
+    return ui.fit(html, MAX_CHARS)
 
 
-def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
-    """Any tool answer → a card. ``title``: the action's name; ``marker``: its area emoji."""
+def _sentence(text: str) -> str:
+    text = ui.strip_emoji(text.strip()) or text.strip()
+    return text[:1].upper() + text[1:] + ("" if text[-1:] in ".!?…:" else ".")
+
+
+def _problem(payload: dict, title: str) -> Rendered:
+    """A module that says «no» with a sentence (``error``) and maybe the way out (``hint``)."""
+    lines = [ui.esc(_sentence(tr(str(payload["error"]).strip())))]
+    hint = payload.get("hint")
+    if isinstance(hint, str) and hint.strip():
+        lines.append(ui.note(_sentence(hint)))
+    return Rendered(_cap(ui.card(title, lines, tone="warning")))
+
+
+def _undo(payload: dict) -> list[Action]:
+    """«Undo» offered by the answer of a write."""
+    undo = payload.get("undo")
+    if not isinstance(undo, dict) or not undo.get("tool"):
+        return []
+    return [Action(str(undo.get("label") or tr("Undo")), str(undo["tool"]),
+                   undo["args"] if isinstance(undo.get("args"), dict) else {})]
+
+
+def _view(tool: str, payload: Any) -> dict | None:
+    """The card written for this tool (``views``); a payload it does not expect goes to the generic one."""
+    from telegram_bot.views import VIEWS
+    fn = VIEWS.get(tool)
+    if not fn or not isinstance(payload, (dict, list)) or (isinstance(payload, dict) and payload.get("error")):
+        return None
+    try:
+        return fn(payload)
+    except Exception as exc:  # noqa: BLE001 — the generic card is always there
+        logger.warning("[🔄] event=telegram_view_failed tool=%s error=%s fallback=generic_card", tool, exc)
+        return None
+
+
+def render(payload: Any, title: str = "", marker: str = "", tool: str = "", wrote: bool = False) -> Rendered:
+    """Any tool answer → a card. ``title``: the action's name; ``marker``: its area emoji; ``tool``: its name, for the
+    card made for it; ``wrote``: the action changed something, so an empty answer means «done», not «nothing»."""
+    empty = tr("Done.") if wrote else tr("Nothing to show.")
+    if tool and not (isinstance(payload, dict) and isinstance(payload.get("display"), dict)):
+        block = _view(tool, payload)
+        if block:
+            shown = _display(block, title, marker)
+            shown.actions += [a for a in _undo(payload) if a.tool not in {x.tool for x in shown.actions}] if isinstance(payload, dict) else []
+            return shown
     if isinstance(payload, str):
         s = payload.strip()
         if s[:1] in "{[":
             try:
-                return render(json.loads(s), title, marker)
+                return render(json.loads(s), title, marker, tool, wrote)
             except ValueError:
                 pass
-        body = ui.esc(s[:MAX_CHARS]) if s else ui.note(tr("Done."))
+        body = ui.esc(s[:MAX_CHARS]) if s else ui.note(empty)
         return Rendered(ui.card(title, [body], marker=marker))
     if isinstance(payload, list):
         if not payload:
             return Rendered(ui.card(title, [ui.note(tr("Nothing to show."))], marker=marker))
         return Rendered(_cap(ui.card(title, _items(payload), marker=marker)))
     if not isinstance(payload, dict):
-        return Rendered(ui.card(title, [ui.esc(value_text(payload) or tr("Done."))], marker=marker))
+        return Rendered(ui.card(title, [ui.esc(value_text(payload) or empty)], marker=marker))
     if isinstance(payload.get("display"), dict):
-        return _display(payload["display"], title, marker)
+        shown = _display(payload["display"], title, marker)
+        shown.actions += [a for a in _undo(payload) if a.tool not in {x.tool for x in shown.actions}]
+        return shown
+    if isinstance(payload.get("error"), str) and payload["error"].strip():
+        return _problem(payload, title)
     if isinstance(payload.get("result"), (dict, list)) and len(payload) <= 3:
-        return render(payload["result"], title, marker)
+        return render(payload["result"], title, marker, tool, wrote)
     found = _list_in(payload)
     lines: list[str] = []
     subtitle = ""
     message = payload.get("message") or payload.get("detail") or payload.get("text")
     if isinstance(message, str) and message.strip() and len(message) < 600:
         lines.append(ui.esc(ui.strip_emoji(message.strip()) or message.strip()))
-    skip = {"message", "detail", "text"}
+    skip = {"message", "detail", "text", "undo"}
+    done = any(payload.get(k) is True for k in DONE_KEYS)
     if found:
         key, rows = found
         skip.add(key)
@@ -236,7 +324,8 @@ def render(payload: Any, title: str = "", marker: str = "") -> Rendered:
     else:
         lines.extend(_fields(payload, skip))
     if not lines:
-        lines = [ui.note(tr("Done."))]
+        lines = [ui.note(empty)]
     if payload.get("ok") is False or str(payload.get("status") or "").lower() in ("error", "failed"):
         return Rendered(_cap(ui.card(title, lines, tone="danger")))
-    return Rendered(_cap(ui.card(title, lines, subtitle=subtitle, marker=marker)))
+    return Rendered(_cap(ui.card(title, lines, subtitle=subtitle, marker="" if done else marker, tone="success" if done else None)),
+                    _undo(payload))

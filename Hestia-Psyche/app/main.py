@@ -20,7 +20,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import job_rule
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, number
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
 from hestia_common.plugin_client import page, quick_action, widget
@@ -186,7 +186,7 @@ def _today() -> dict:
 def _history(days: int = 30) -> dict:
     h = psyche.history(days)
     st = h["stats"]
-    sub = (tr("average {0:.1f}/5 · {1} good days · {2} bad", st['mood_avg'], st['good_days'], st['bad_days'])
+    sub = (tr("average {0}/5 · good days: {1} · bad days: {2}", number(st['mood_avg']), st['good_days'], st['bad_days'])
            if st["mood_avg"] is not None else "")
     return {"days": h["days"], "stats": st,
             "display": display(tr("Mood, last {0} days", days), subtitle=sub,

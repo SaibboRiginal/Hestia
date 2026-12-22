@@ -148,3 +148,12 @@ def test_oracle_limited_overlay_brief_and_heavy_waits(engine):
     assert state["effects"]["chat.reply"] == "live"
     engine.clear_signal("oracle.limited")
     assert engine.view()["overlays"] == []
+
+
+@pytest.mark.unit
+def test_the_owners_last_choice_wins(engine):
+    """Bench 2026-12-22: with «Awake» picked by hand, «Do not disturb» answered ok and changed nothing."""
+    engine.set_manual("awake", minutes=60)
+    assert engine.set_dnd(minutes=5)["base"] == "dnd"
+    assert engine.set_manual("awake", minutes=60)["base"] == "awake"
+    assert engine.clear_manual()["base"] != "dnd"

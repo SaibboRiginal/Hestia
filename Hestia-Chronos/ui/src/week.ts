@@ -205,7 +205,7 @@ export class ChronosWeek extends HestiaElement {
     return html`<hxk-card heading=${tr("Goals of the week")}>
       ${targets.map(t => { const p = Math.max(0, Number(t.progress) || 0);
         return html`<div class="r"><hxk-icon name=${areaIcon(t.domain)} size="16"></hxk-icon><div class="grow" style="display:flex;flex-direction:column;gap:4px">
-          <div><b>${t.title}</b>${t.value !== null && t.value !== undefined ? html` · ${t.value} ${t.unit || ''}` : nothing}</div>
+          <div><b>${t.title}</b>${t.value !== null && t.value !== undefined ? html` · ${t.value} ${t.unit ? tr(t.unit) : ''}` : nothing}</div>
           ${t.progress !== null && t.progress !== undefined ? html`<div class="bar ${p > 1 ? 'over' : ''}"><span style="width:${Math.min(100, Math.round(p * 100))}%"></span></div>` : nothing}
           ${t.reason ? html`<div class="small muted">${t.reason}</div>` : nothing}</div></div>`; })}
     </hxk-card>`;
@@ -257,7 +257,7 @@ export class ChronosWeek extends HestiaElement {
       <div class="row wrap">
         <hxk-button icon="refresh" ?loading=${this.busy === 'replan'} @click=${() => this.replan()}>${tr("Redo the plan")}</hxk-button>
         <hxk-button variant="ghost" icon="plus" @click=${() => (this.adding = !this.adding)}>${tr("Add appointment")}</hxk-button>
-        <span class="sub grow">${c.planned || 0} ${tr("to do ·")} ${c.done || 0} ${tr("pl::done")}${c.skipped ? tr(' · {0} skipped', c.skipped) : ''}</span>
+        <span class="sub grow" style="flex-basis:200px">${c.planned || 0} ${tr("to do ·")} ${c.done || 0} ${tr("pl::done")}${c.skipped ? tr(' · {0} skipped', c.skipped) : ''}</span>
       </div>
       ${this.renderAdd()}
       ${d.text ? html`<div class="text">${d.text}</div>` : nothing}

@@ -26,4 +26,6 @@ ENV HUB_UI_DIST=/ui/dist
 
 EXPOSE 19001
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "19001"]
+# Every service keeps its connections to the Hub open and uses them again: uvicorn's default (5 s) closed them right
+# while a request was leaving («connection reset by peer» → an error page now and then).
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "19001", "--timeout-keep-alive", "75"]

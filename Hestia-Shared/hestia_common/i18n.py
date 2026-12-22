@@ -108,6 +108,18 @@ def bare(text: str) -> str:
     return _CTX.sub("", text, count=1)
 
 
+@lru_cache(maxsize=8)
+def _spoken(code: str) -> frozenset:
+    return frozenset(v for v in catalog("messages", code).values() if isinstance(v, str))
+
+
+def t_once(text: Any) -> str:
+    """``t`` for a text that may already be in the owner's language (a module's card): «Data» (Date) stays as it is
+    instead of being read as the English word «Data»."""
+    raw = "" if text is None else str(text)
+    return raw if not raw or raw in _spoken(current()[:2]) else t(raw)
+
+
 def t(text: Any, *args: Any, lang: str | None = None, **kwargs: Any) -> str:
     """``text`` (English source) in the owner's language; with arguments it is then ``str.format``-ed.
 
@@ -150,20 +162,35 @@ def weekday_name(weekday: int, lang: str | None = None) -> str:
 
 
 # Keys whose string value is never a people text (ids, codes, states): ``localize`` leaves them alone.
+# The effects of the presence state are values a client compares («chat.reply» == «queued»), not words to read.
+_PRESENCE = frozenset({"work.light", "work.heavy", "llm.claude", "notify.level", "chat.style", "chat.reply"})
 KEEP_KEYS = frozenset({"id", "key", "value", "status", "state", "type", "kind", "slug", "path", "url", "href",
                        "code", "icon", "color", "tone", "module", "service", "method", "tool", "command",
                        "domain", "source", "role", "lang", "language", "page", "link", "view", "tab", "event",
                        "event_type", "use_case", "provider", "model", "format", "mime", "unit_code", "action",
                        "name_id", "entity_id", "dedupe_key", "replaces", "query", "q", "args", "params",
-                       "place", "parent", "local_id", "element", "open_page"})
-# Kept keys whose value is the owner's data even as a list or object (a setting value, tool arguments): never walked.
+                       "place", "parent", "local_id", "element", "open_page", "enum", "default"}) | _PRESENCE
+# Kept keys whose value is data even as a list or object (a setting value, tool arguments, the allowed values of an
+# argument): never walked.
 # Under the other kept keys a list or object (a plugin's ``page`` list, an ``action`` button) holds people texts.
-DATA_KEYS = frozenset({"id", "key", "value", "query", "q", "args", "params", "replaces"})
+DATA_KEYS = frozenset({"id", "key", "value", "query", "q", "args", "params", "replaces",
+                       "enum", "default"}) | _PRESENCE
+# A single lower-case word («sold», «week», «favorite») is the value of an enum in most fields: clients compare it and
+# send it back, so it is translated only where the field is a text for people (these names, ``*_label``, ``*_text``,
+# ``*_word``) or where a ``{value: label}`` map holds the same word twice.
+TEXT_KEYS = frozenset({"label", "title", "name", "text", "sub", "subtitle", "hint", "help", "detail", "details", "description",
+                       "summary", "message", "note", "reason", "error", "what", "when", "meta", "lines", "today",
+                       "placeholder", "empty", "notice", "answer"})
+_WORD = re.compile(r"[a-z][a-z0-9_]*")
+
+
+def _is_text(key: str, word: str) -> bool:
+    return not key or key in TEXT_KEYS or key == word or key.endswith(("_label", "_text", "_word"))
 
 
 def localize(payload: Any, lang: str | None = None) -> Any:
     """A copy of a JSON payload whose people texts are in the owner's language: every string value that is a
-    catalog key (an English source text) is translated, except under ``KEEP_KEYS``. Module-level labels (manifests,
+    catalog key (an English source text) is translated, except under ``KEEP_KEYS`` and the one-word values of an enum (``TEXT_KEYS``). Module-level labels (manifests,
     pages, widgets, cards, choices) are written in English and translated here, at the edge to the owner."""
     code = str(lang or current())[:2]
     table = catalog("messages", code) if code != SOURCE else {}
@@ -182,7 +209,7 @@ def localize(payload: Any, lang: str | None = None) -> Any:
         if isinstance(node, list):
             return [walk(v, key) for v in node]
         if isinstance(node, str):
-            return text(node)
+            return node if _WORD.fullmatch(node) and not _is_text(key, node) else text(node)
         return node
     return walk(payload)
 

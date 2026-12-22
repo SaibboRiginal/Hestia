@@ -18,7 +18,7 @@ export class ChronosRuns extends HestiaElement {
   static styles = [...HestiaElement.styles, css`
     .head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
     .sub { color: var(--text-3); font-size: 13px; }
-    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; } .chips.grow { flex: 1 1 300px; }   /* phone: own line, never under the selects */
     .chip { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border-strong);
       background: var(--surface); color: var(--text-2); cursor: pointer; }
     .chip[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }

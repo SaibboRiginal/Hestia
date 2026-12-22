@@ -600,13 +600,13 @@ class Forge:
             self._set_state(task, "approved", f"merge approved by {approved_by}")
             self._queue.put(task["id"])
             return task
-        raise ForgeError(f"Task in state '{state}': nothing to approve")
+        raise ForgeError(tr("This change is not waiting for your ok."))
 
     def reject(self, task_id: str, reason: str = "", rejected_by: str = "user") -> dict[str, Any]:
         task = self._require(task_id)
         if task.get("state") not in {"proposed", "scheduled", "waiting_limit", "awaiting_review", "failed",
                                      "no_changes"}:
-            raise ForgeError(f"Task in state '{task.get('state')}' cannot be rejected")
+            raise ForgeError(tr("This change can't be thrown away any more."))
         self._cleanup(task, delete_branch=True)
         self.agenda.hide_task(task["id"])
         self._set_state(task, "rejected", f"by {rejected_by}: {reason}")
@@ -615,7 +615,7 @@ class Forge:
     def rollback(self, task_id: str, reason: str = "", requested_by: str = "user") -> dict[str, Any]:
         task = self._require(task_id)
         if task.get("state") not in {"merged", "deployed"} or not task.get("merge_sha"):
-            raise ForgeError(f"Task in state '{task.get('state')}' has nothing to roll back")
+            raise ForgeError(tr("This change was not released: there is nothing to undo."))
         self._do_rollback(task, f"by {requested_by}: {reason}")
         return task
 
@@ -624,7 +624,7 @@ class Forge:
         old = self._require(task_id)
         if old.get("state") in ACTIVE_STATES or old.get("state") in {"proposed", "scheduled", "awaiting_review",
                                                                         "waiting_limit", "reviewing"}:
-            raise ForgeError(f"Task in state '{old.get('state')}' is still open: nothing to retry", 409)
+            raise ForgeError(tr("This change is still open: there is nothing to retry."), 409)
         return self.submit(request=old.get("request", ""), title=old.get("title") or "", origin=old.get("origin") or None,
                            services=old.get("services") or [],
                            engine="" if old.get("engine_requested") in (None, "auto") else old["engine_requested"],
@@ -657,11 +657,10 @@ class Forge:
         branch = str(branch or "").strip()
         if (not _BRANCH_RE.match(branch) or ".." in branch or "//" in branch or branch.endswith((".lock", "/"))
                 or branch.startswith("auto/forge/")):
-            raise ForgeError(f"Invalid branch '{branch}' (a branch on origin, not auto/forge/*)")
+            raise ForgeError(tr("«{0}» is not a branch of the repository.", branch))
         state = task.get("state")
         if state not in BRANCH_SUBMIT_STATES:
-            raise ForgeError(f"Task in state '{state}': a branch can be submitted when it is "
-                             f"{', '.join(sorted(BRANCH_SUBMIT_STATES))}", 409)
+            raise ForgeError(tr("A branch can't be handed over for this change now: it is running or already released."), 409)
         if not git_ops.is_repo(self.cfg.repo_path):
             raise ForgeError(f"Repo not mounted at {self.cfg.repo_path} (volume ./:/repo)", 503)
         with self._lock:

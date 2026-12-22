@@ -2,6 +2,7 @@ from typing import Any, Optional
 
 import requests
 
+from domain.places import in_place
 from tools.geocoding import GeocodingService, extract_city_from_text, haversine_km
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from hestia_common.i18n import t as tr, words  # fixed texts in the owner's language
@@ -79,7 +80,7 @@ class ScoutRetrievalService:
 
         payload = {
             "domain": self.target_domain,
-            "limit": min(max(req.limit * 5, 30), 100),
+            "limit": 500,           # ranked and cut below: the city check and the discarded ones come after
             "filters": text_filters,
             "filters_gt": filters_gt or None,
             "filters_lt": filters_lt or None,
@@ -268,8 +269,10 @@ class ScoutRetrievalService:
         if req.city:
             center_geo = self.geocoder.geocode(req.city)
 
-        geo_filtered = self._apply_geo_filter(entities, req, center_geo)
-        working_set = geo_filtered if (req.nearby and center_geo) else entities
+        if req.nearby and center_geo:
+            working_set = self._apply_geo_filter(entities, req, center_geo)
+        else:       # also when the map does not answer: the houses named in that town, never those of everywhere
+            working_set = [e for e in entities if in_place(e, req.city)] if req.city else entities
 
         ranked = sorted(
             working_set,

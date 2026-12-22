@@ -341,3 +341,21 @@ The page is «House hunting» with the shared header; Statistics is a tab of the
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: mail senders and extraction help without module names.
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
+
+## Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+- **One identity per house** (`domain/listing_url.py`): `http`/`https`, `www`, a language prefix, a page behind the
+  listing and tracking parameters all give the same address; each spelling used to be another house.
+- **Town** (`domain/places.py`, words `address.*`): `city_of` reads the town whatever the order of the address;
+  `in_place` keeps «Via Roma, Milano» out of a search for Roma. When the map does not answer, `nearby` falls back to the
+  houses named in that town, never to those of everywhere.
+- **No house forgotten**: a link of the alert the model leaves out, or invents, is stored from the words of the email
+  (`payload_from_text`) and completed by its page.
+- **Prices**: each amount of an alert goes to its own house (`pre_parser.listing_amounts`: price above or below the link);
+  the page price is read every time. A price between half and double the known one is a change: it is stored with the
+  price per m² and a drop is told through Hermes («Price drop»), never for a discarded or sold house.
+- **Known houses**: a new reading never erases what is known (`only_known`), and the maintenance writes only the keys it
+  changed (`_save`), so a mark or a state given meanwhile stays. A favourite that is sold stays among the favourites and
+  leaves counts and averages.
+- `scout_stats` counts like the page: a sold favourite is among the states, not in the total.
+- **An alert that arrives during a check** makes the cycle run once more at the end (`main._again`); it used to wait for the
+  next alert.

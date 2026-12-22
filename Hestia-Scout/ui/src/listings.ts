@@ -148,7 +148,7 @@ export class ScoutListings extends HestiaElement {
           ${[['new', tr('Most recent')], ['price_asc', tr('Price ↑')], ['price_desc', tr('Price ↓')], ['ppm2', tr('lower €/m²')], ['surface', tr('Largest')]]
             .map(([v, l]) => html`<option value=${v} ?selected=${v === this.f.sort}>${l}</option>`)}
         </select>
-        <hxk-button class="ftoggle" variant="ghost" icon="filter" @click=${() => this.showFilters = !this.showFilters}>${tr("Filters")}</hxk-button>
+        <hxk-button class="ftoggle" variant="ghost" icon="filter" @click=${() => this.showFilters = !this.showFilters}>${tr("Filters")}${this.active() ? ` (${this.active()})` : ''}</hxk-button>
       </div>
       <div class="adv ${this.showFilters ? 'open' : ''}">
         <div class="seg" role="tablist" aria-label=${tr("Which houses")}>
@@ -157,7 +157,7 @@ export class ScoutListings extends HestiaElement {
         </div>
         <label>${tr("Max price")}<input type="number" inputmode="numeric" step="10000" placeholder="€" .value=${this.f.price_max}
                @change=${(e: Event) => this.set('price_max', (e.target as HTMLInputElement).value)}></label>
-        <label>${tr("Local min")}<input type="number" inputmode="numeric" min="1" .value=${this.f.rooms_min}
+        <label>${tr("Min rooms")}<input type="number" inputmode="numeric" min="1" .value=${this.f.rooms_min}
                @change=${(e: Event) => this.set('rooms_min', (e.target as HTMLInputElement).value)}></label>
         <label>${tr("Status")}<select @change=${(e: Event) => this.set('status', (e.target as HTMLSelectElement).value)}>
           ${[['', tr('pl::All')], ['available', tr('Available')], ['in_negotiation', tr('Under negotiation')], ['sold', tr('Sold')], ['unknown', tr('To check')]]
@@ -168,12 +168,22 @@ export class ScoutListings extends HestiaElement {
     </div>`;
   }
 
+  /** How many filters are on: they are remembered, and on the phone their panel is closed. */
+  private active() { return (['city', 'status', 'flag', 'price_max', 'rooms_min'] as const).filter(k => this.f[k]).length; }
+
+  private clear() {
+    this.f = { ...EMPTY, sort: this.f.sort };
+    void this.host.config.set('filters', this.f);
+    this.load();
+  }
+
   private body() {
     if (this.error && !this.items.length)
       return html`<hxk-state kind=${this.error === 'offline' ? 'offline' : 'error'} @retry=${() => this.load()}></hxk-state>`;
     if (this.loading && !this.items.length) return html`<hxk-state kind="loading"></hxk-state>`;
     if (!this.items.length)
-      return html`<hxk-state kind="empty" text=${this.f.flag === 'favorite' ? tr('No favourites: tap the star on a house to save it') : tr('No house with these filters')}></hxk-state>`;
+      return html`<hxk-state kind="empty" text=${this.f.flag === 'favorite' ? tr('No favourites: tap the star on a house to save it') : this.active() || this.f.q ? tr('No house with these filters') : tr('No houses yet: they arrive from the alert emails of the property sites')}></hxk-state>
+        ${this.active() || this.f.q ? html`<hxk-button class="moreb" variant="ghost" icon="x" @click=${() => this.clear()}>${tr("Remove the filters")}</hxk-button>` : nothing}`;
     return html`<div class="count">${num(this.total)} ${tr("houses")}</div>
       <div class="grid">${this.items.map(l => this.card(l))}</div>
       ${this.more ? html`<hxk-button class="moreb" variant="ghost" ?loading=${this.loading} @click=${() => this.load(true)}>${tr("Show more")}</hxk-button>` : nothing}`;

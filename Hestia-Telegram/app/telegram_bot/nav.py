@@ -30,6 +30,7 @@ CARD_DELETE_WINDOW = 47 * 3600     # Telegram refuses deleting bot messages olde
 def place(chat_id, html: str, markup=None, message_id: int | None = None, *, live: bool = True,
           preview: bool = False) -> int | None:
     """Edit ``message_id`` in place, or send a new live card (collapsing the previous one)."""
+    html = ui.fit(html)
     if message_id:
         try:
             core.bot.edit_message_text(html, chat_id=chat_id, message_id=message_id, parse_mode="HTML",
@@ -152,7 +153,7 @@ def show_today(chat_id, message_id: int | None = None) -> None:
         ok, payload = catalog.run(tool, chat_id, {}, timeout=12)
         if not ok:
             continue
-        body = render(payload, "").html.strip()
+        body = render(payload, "", tool=tool.name).html.strip()
         if body:
             parts.append(body)
     if len(parts) == 1:
@@ -199,7 +200,7 @@ def area(chat_id, key: str, message_id: int | None = None) -> None:
     if a.header and (tool := catalog.get(a.header)):
         ok, payload = catalog.run(tool, chat_id, {}, timeout=12)
         if ok:
-            body = render(payload, "").html.strip()
+            body = render(payload, "", tool=tool.name).html.strip()
             if body:
                 lines.append(body)
     primary = [ui.button(menu.label(n), f"t:{store.sid(n)}", style="primary" if i == 0 else "")
@@ -218,9 +219,9 @@ def all_actions(chat_id, key: str, page: int = 0, message_id: int | None = None)
         return show_areas(chat_id, message_id)
     sections = list(a.sections)
     if len(sections) > 1:
-        rows = [[ui.button(f"{name} ({len(a.sections[name])})", f"n:s:{a.key}:{i}:0", limit=32)]
+        rows = [[ui.button(f"{tr(name)} ({len(a.sections[name])})", f"n:s:{a.key}:{i}:0", limit=32)]
                 for i, name in enumerate(sections)]
-        rows.append([ui.button(f"‹ {a.label}", f"n:a:{a.key}")])
+        rows.append([ui.button(f"‹ {a.title}", f"n:a:{a.key}")])
         place(chat_id, ui.card(tr("All actions"), [], marker=a.emoji, crumbs=[a.label]), ui.keyboard(rows),
               message_id)
         return
@@ -246,9 +247,8 @@ def section(chat_id, key: str, index: int, page: int = 0, message_id: int | None
         rows.append(nav_row)
     back = f"n:all:{a.key}:0" if len(a.sections) > 1 else f"n:a:{a.key}"
     rows.append([ui.button(tr(ui.BACK), back)])
-    crumbs = [a.label] + ([tr("All actions")] if len(a.sections) == 1 else [])
     place(chat_id, ui.card(title if len(a.sections) > 1 else tr("All actions"), [], marker=a.emoji,
-                           crumbs=crumbs if len(a.sections) == 1 else [a.label]), ui.keyboard(rows), message_id)
+                           crumbs=[a.label]), ui.keyboard(rows), message_id)
 
 
 # ── Notifications ───────────────────────────────────────────────────────────────
@@ -309,7 +309,7 @@ def notification_detail(chat_id, short: str, message_id: int | None = None) -> N
 
 def show_settings(chat_id, message_id: int | None = None) -> None:
     from telegram_bot.services import voice_service
-    voice = tr("yes") if voice_service.is_live(chat_id) else "no"
+    voice = tr("yes") if voice_service.is_live(chat_id) else tr("no")
     rows = [
         [ui.button(tr("Chat"), "set:menu"), ui.button(tr("Menu"), "m:root")],
         [ui.button(tr("Voice replies: {0}", voice), "n:voice")],
@@ -324,6 +324,41 @@ def toggle_voice(chat_id, message_id: int | None = None) -> None:
     from telegram_bot.services import voice_service
     voice_service.set_live(chat_id, not voice_service.is_live(chat_id))
     show_settings(chat_id, message_id)
+
+
+# ── How to use it ────────────────────────────────────────────────────────────
+
+SHORTCUTS_PAGE = 40
+
+
+def help_card(chat_id, page: int = 0, message_id: int | None = None) -> None:
+    """The guide with every `/shortcut`, a page at a time: all together they pass Telegram's message limit."""
+    html, rows = help_page(page)
+    place(chat_id, html, ui.keyboard(rows), message_id)
+
+
+def help_page(page: int = 0) -> tuple[str, list]:
+    menu = model.current()
+    tools = sorted((t for t in catalog.all_tools() if t.name in menu.tool_area), key=lambda t: t.command)
+    last = max(0, (len(tools) - 1) // SHORTCUTS_PAGE)
+    page = min(page, last)
+    chunk = tools[page * SHORTCUTS_PAGE:(page + 1) * SHORTCUTS_PAGE]
+    lines = [
+        tr("Write to me like to a person: I understand sentences, voice messages, photos and files."),
+        tr("• <b>Today</b>: your day"),
+        tr("• <b>Areas</b>: everything I can do, by topic"),
+        tr("• <b>Notifications</b>: what waits for an answer"),
+        tr("• <b>Settings</b>: chat, menu, voice"),
+        ui.note(tr("Reply to one of my messages to talk about exactly that.")),
+    ]
+    shortcuts = "\n".join(f"/{t.command} — {ui.esc(menu.label(t.name))}" for t in chunk)
+    turn = []
+    if page > 0:
+        turn.append(ui.button(tr("‹ Previous"), f"n:help:{page - 1}"))
+    if page < last:
+        turn.append(ui.button(tr(ui.MORE), f"n:help:{page + 1}"))
+    rows = ([turn] if turn else []) + [[ui.button(tr("Areas"), "n:areas"), ui.button(tr("Settings"), "n:imp")]]
+    return ui.card(tr("How to use it"), lines, detail=tr("<b>Shortcuts to type</b>\n{0}", shortcuts)), rows
 
 
 # ── callbacks ────────────────────────────────────────────────────────────────
@@ -353,6 +388,8 @@ def handle(call) -> None:
         notification_detail(chat_id, parts[2], mid)
     elif what == "imp":
         show_settings(chat_id, mid)
+    elif what == "help":
+        help_card(chat_id, _int(parts, 2), mid)
     elif what == "voice":
         toggle_voice(chat_id, mid)
     else:

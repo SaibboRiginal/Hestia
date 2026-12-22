@@ -196,10 +196,15 @@ export class CentralSettingsStore {
     }
   }
 
+  /** Changes sent so far: a list read before the last one is old news and must not put the old value back. */
+  private writes = 0;
+
   async loadItems(): Promise<void> {
     this.loading.set(true);
+    const writes = this.writes;
     try {
       const page = await this.api.items();
+      if (writes !== this.writes) return;      // the change reads the list again by itself
       this.items.set(page.items ?? []);
       this.presets.set(page.presets ?? []);
       this.revision = page.revision ?? this.revision;
@@ -250,9 +255,12 @@ export class CentralSettingsStore {
     if (JSON.stringify(value) === JSON.stringify(item.value)) return;
     const before = item.value;
     this.saving.set(item.key);
+    this.writes++;
     try {
       await this.api.set(item.key, value);
-      await this.loadItems();
+      // The new value at once: reading everything again takes a second, and a second tap in the meantime was lost.
+      this.items.update(rows => rows.map(r => r.key === item.key ? { ...r, value } : r));
+      void this.loadItems();
       void this.loadModules();
       const restart = item.apply === 'restart';
       this.toast.show(restart ? tr("{0}: saved, {1} needs a restart", item.label, moduleLabel(item.module)) : tr("{0}: saved", item.label),

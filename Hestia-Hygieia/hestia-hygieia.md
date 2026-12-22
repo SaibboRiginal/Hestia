@@ -187,3 +187,6 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review` group 3): di
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «Deadline alert».
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The timeline names areas and scores of the diary in the owner's language, scores as «n/5»; the form shows the units translated.

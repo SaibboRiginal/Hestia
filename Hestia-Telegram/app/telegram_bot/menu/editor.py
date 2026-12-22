@@ -92,7 +92,7 @@ def primary(chat_id, key: str, message_id=None) -> None:
         rows.append([ui.button(menu.label(name), "x:noop", limit=20), ui.button("Su", f"m:pu:{key}:{i}"),
                      ui.button(tr("Down"), f"m:pd:{key}:{i}"), ui.button(tr("Remove"), f"m:px:{key}:{i}")])
     rows.append([ui.button(tr("Add"), f"m:pa:{key}:0")])
-    rows.append([ui.button(f"‹ {a.label}", f"m:a:{key}")])
+    rows.append([ui.button(f"‹ {a.title}", f"m:a:{key}")])
     lines = [ui.note(tr("These are the buttons at the top of the area card, in this order."))]
     if not a.primary:
         lines.append(ui.note(tr("None: add one.")))
@@ -152,7 +152,7 @@ def move_target(chat_id, short: str, message_id=None) -> None:
 def ask_text(chat_id, op: str, key: str, message_id=None) -> None:
     menu = model.current()
     a = menu.area(key) if key else None
-    question = {"rn": tr("New name for {0}?", a.label if a else 'l area'), "em": tr("Which emoji? Send me one."),
+    question = {"rn": tr("New name for {0}?", a.title if a else tr("the area")), "em": tr("Which emoji? Send me one."),
                 "new": tr("What is the new area called?")}[op]
     store.set_flow(chat_id, {"kind": "menu", "op": op, "area": key, "message_id": message_id})
     rows = [[ui.button(ui.CANCEL, f"m:a:{key}" if key else "m:root")]]

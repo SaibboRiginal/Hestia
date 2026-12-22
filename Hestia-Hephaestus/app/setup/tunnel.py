@@ -28,7 +28,7 @@ NETWORK = "hestia_net"
 METRICS = "http://hestia_tunnel:20241"
 TARGET = "http://hestia_webui:19015"
 COMMAND = ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:20241", "--url", TARGET]
-URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
+URL_RE = re.compile(r"https://(?!api\.)[a-z0-9-]+\.trycloudflare\.com")   # api. = where it asks for one, in its errors
 
 
 def _client():
@@ -203,7 +203,8 @@ def stop(client=None) -> dict[str, Any]:
         _starting.update(phase="", error="")
     client = client or _client()
     box = _container(client)
-    if box is not None and box.status == "running":
+    if box is not None and box.status not in ("exited", "created", "dead"):
+        # «restarting» too: a tunnel that keeps failing would open by itself as soon as it can
         box.stop(timeout=10)       # unless-stopped: stays off after a reboot too
     logger.info("event=setup_tunnel_stopped")
     return {"on": False, "url": ""}

@@ -185,7 +185,7 @@ class Themis:
              include_status: bool = True, translate: bool = True) -> dict:
         """Settings with their current value, where it comes from and its state. Labels, help, groups and option
         labels are in the owner's language (``translate``); keys and values never change."""
-        defs = self.registry.definitions(module, q)
+        defs = self.registry.definitions(module, q, self.owner_language() if q else "")
         system_rows = {r["key"]: r for r in self._stored(scope="system")}
         user_keys = {d["key"] for d in defs if d.get("scope") == "user"}
         layers = self._user_layers(user_keys, client, session) if user_keys else {}
@@ -306,7 +306,7 @@ class Themis:
         try:
             value = validate(d, value)
         except SettingValueError as exc:
-            raise ThemisError(f"{d.get('label') or key}: {exc}", 422)
+            raise ThemisError(f"{tr(str(d.get('label') or key))}: {exc}", 422)
         scope, scope_id = self._target(d, scope, scope_id)
         self.hub.ok("archive", "PUT", "api/settings-store/values", body={
             "key": key, "scope": scope, "scope_id": scope_id, "value": value, "actor": actor,
@@ -366,7 +366,10 @@ class Themis:
                     "preset" if reason.startswith("preset ") else "change")
             out.append({**r, "label": d.get("label") or r.get("key"), "module": row_module, "type": d.get("type"),
                         "kind": kind, "latest": latest,
-                        "undoable": latest and bool(d) and r.get("scope") != "session"})
+                        "undoable": latest and bool(d) and r.get("scope") != "session",
+                        # what the assistant may touch: the choices of «undo» outside the site, where it asks for it
+                        "proposable": latest and bool(d) and r.get("scope") != "session"
+                        and d.get("oracle", "propose") == "propose"})
         page = out[offset: offset + limit]
         return {"items": page, "total": len(out), "offset": offset,
                 "next_offset": offset + limit if offset + limit < len(out) else None,
@@ -434,7 +437,7 @@ class Themis:
         try:
             value = validate(d, value)
         except SettingValueError as exc:
-            raise ThemisError(f"{d.get('label') or key}: {exc}", 422)
+            raise ThemisError(f"{tr(str(d.get('label') or key))}: {exc}", 422)
         if not scope and d.get("scope") == "user" and d.get("module") in CLIENT_MODULES:
             scope, scope_id = "client", d["module"]
         scope, scope_id = self._target(d, scope, scope_id)

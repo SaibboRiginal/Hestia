@@ -155,6 +155,7 @@ def test_endpoints_capture_and_tools():
     main.psyche.store = Store(hub, "mood-store", min_refresh_seconds=0)
     main.signals.changed = lambda: None
     c = TestClient(main.app)
+    assert "logs" in c.get("/api/logs").json()        # System health reads every module's log
     out = c.post("/api/mood/capture", json={"mood": 2, "labels": ["stanco"], "quote": "sono stanco"}).json()
     assert out["source"] == "chat" and out["labels"] == ["tired"]
     assert c.get("/api/mood/today").json()["summary"]["mood"] == 2
