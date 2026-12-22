@@ -453,7 +453,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   hecate → `app/.env`, hermes → `src/.env`); an empty value clears the key. Then the module re-reads them live
   (`POST /api/connections/reload-keys`, in `service.LIVE`), else its container is re-created once →
   `{keys, applied, reloaded, detail}`; values are never logged or returned. Old lines written by hand before a card
-  existed (`secrets.LEGACY_CLEARABLE`: Hecate's `HECATE_MCP_<NAME>_URL/_KEY`, `GARMIN_EMAIL/PASSWORD`) can only be
+  existed (`secrets.LEGACY_CLEARABLE`: Hecate's `HECATE_MCP_<NAME>_URL/_KEY`, `GARMIN_EMAIL/PASSWORD`, and since 2026-12-22 `GOOGLE_REFRESH_TOKEN`, `GOOGLE_TOKEN_JSON`, `GOOGLE_CREDENTIALS_JSON`, `GOOGLE_SERVICE_ACCOUNT_JSON`) can only be
   emptied, once their value moved into the card (2026-11-27).
 - Keys in seconds (round 6): for Oracle and Echo provider keys (`ORACLE_KEY_*`, `ECHO_KEY_*`, `service.LIVE`),
   `set_secrets` writes the `.env` and then asks the module to re-read it (`POST /api/llm/setup/reload-keys`,

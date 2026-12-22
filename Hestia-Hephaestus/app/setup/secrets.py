@@ -38,7 +38,8 @@ CONNECTION_MODULES: dict[str, str] = {"apollo": "Hestia-Apollo/app/.env", "lares
 _CONNECTION_KEY = re.compile(r"^(" + "|".join(m.upper() for m in CONNECTION_MODULES) + r")_KEY_[A-Z0-9_]{1,40}$")
 # Old lines written by hand before a card existed: only emptied, once their value moved into the card.
 LEGACY_CLEARABLE: dict[str, re.Pattern] = {
-    "hecate": re.compile(r"^(HECATE_MCP_[A-Z0-9_]{1,40}_(URL|KEY)|GARMIN_EMAIL|GARMIN_PASSWORD)$"),
+    "hecate": re.compile(r"^(HECATE_MCP_[A-Z0-9_]{1,40}_(URL|KEY)|GARMIN_EMAIL|GARMIN_PASSWORD|GOOGLE_REFRESH_TOKEN|"
+                         r"GOOGLE_TOKEN_JSON|GOOGLE_CREDENTIALS_JSON|GOOGLE_SERVICE_ACCOUNT_JSON)$"),
 }
 _ORACLE_KEY = re.compile(r"^ORACLE_KEY_[A-Z0-9_]{1,40}$")
 _ECHO_KEY = re.compile(r"^ECHO_KEY_[A-Z0-9_]{1,40}$")     # speech services' keys (setup «Voice»)

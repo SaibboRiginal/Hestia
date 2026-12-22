@@ -364,6 +364,9 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
 - Outbound (third-party MCP servers Hestia may use): credentials are Hecate's, linked from the card
   «External MCP servers» in Connections (setting `hecate.mcp.servers`, keys `HECATE_KEY_MCP_<NAME>`); Hecate lists
   names and status, never a value.
+- Old lines written by hand in a module's `.env` before its Connections card (MCP servers, Garmin pair, Google
+  refresh token / token JSON / service account) are moved once into the card's place (setting, key or `data/` file)
+  and then emptied through Hephaestus (`secrets.LEGACY_CLEARABLE`, `Connections.clear_legacy`); nothing reads them after.
 - **Hestia inside another AI** (2026-10-30): the repo is also a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` → `claude-plugins/hestia`, `claude-plugins/hestia-dev`). The `hestia` mod is a
   client like Telegram: a band above Claude's prompt with modes *off · tools · Hestia* (default off: no network,

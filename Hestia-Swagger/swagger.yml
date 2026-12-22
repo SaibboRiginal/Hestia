@@ -8023,7 +8023,7 @@ paths:
   /api/setup/connection-secret:
     post:
       tags: [Hephaestus]
-      summary: "A connection card's keys {module apollo|lares|hecate|hermes, values{<MODULE>_KEY_<NAME>: value}} → written in that module's .env (empty = cleared), re-read live else container re-created → {keys, applied, reloaded, detail}; values never logged or returned. Old hand-written lines of that module (Hecate: HECATE_MCP_<NAME>_URL/_KEY, GARMIN_EMAIL/PASSWORD) can only be emptied"
+      summary: "A connection card's keys {module apollo|lares|hecate|hermes, values{<MODULE>_KEY_<NAME>: value}} → written in that module's .env (empty = cleared), re-read live else container re-created → {keys, applied, reloaded, detail}; values never logged or returned. Old hand-written lines of that module (Hecate: HECATE_MCP_<NAME>_URL/_KEY, GARMIN_EMAIL/PASSWORD, GOOGLE_REFRESH_TOKEN/GOOGLE_TOKEN_JSON/GOOGLE_CREDENTIALS_JSON/GOOGLE_SERVICE_ACCOUNT_JSON) can only be emptied"
       servers:
         - url: http://localhost:19010
       responses:

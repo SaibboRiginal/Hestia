@@ -231,17 +231,16 @@ Hecate re-checks provider auth status every `hecate.auth.recheck_interval` secon
 ### Token Persistence & Recovery
 
 **Token persistence (Google):** After every successful credential refresh or OAuth completion, the refreshed token (access + refresh) is automatically serialized to:
-1. The volume-mounted file at `GOOGLE_TOKEN_FILE` (default `/code/data/google_token.json`)
-2. The `GOOGLE_TOKEN_JSON` environment variable (process lifetime)
+the volume-mounted file at `GOOGLE_TOKEN_FILE` (default `/code/data/google_token.json`), the only place the
+token lives. An old `GOOGLE_REFRESH_TOKEN` / `GOOGLE_TOKEN_JSON` written by hand in `.env` is moved into that file at
+start (`providers.google.adopt_env_token`, only when there is no file yet), and an old `GOOGLE_CREDENTIALS_JSON` /
+`GOOGLE_SERVICE_ACCOUNT_JSON` into the key `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT` (base64); then those lines are emptied
+through Hephaestus (`[🔄] event=google_env_lines_adopted`). The token's own granted scopes are used (asking for scopes
+it never had → `invalid_scope`). A cached access token is reused only when its stored `expiry` is in the future.
+Client id/secret come from the card's keys and win over the token file.
 
-On startup Hecate tries refresh-token candidates in order: persistent file →
-`GOOGLE_REFRESH_TOKEN` → `GOOGLE_TOKEN_JSON` (duplicates skipped). The token's own granted scopes
-are used (asking for scopes it never had → `invalid_scope`). A cached access token is reused only
-when its stored `expiry` is in the future. Client id/secret from env win over the token file.
-
-**`invalid_grant` recovery:** a revoked/expired refresh token is dropped (file deleted, or the env
-var cleared for the process) and the next candidate is tried, so a dead file never hides a valid
-`.env` token. With no valid candidate a `service.action_required` notification with the
+**`invalid_grant` recovery:** a revoked/expired refresh token is dropped (file deleted), so the next
+sign-in from the Google card starts clean. With no valid candidate a `service.action_required` notification with the
 "🔑 Riautentica Google" button is pushed (startup + every `hecate.auth.recheck_interval` seconds).
 
 `POST /api/gateway/auth/refresh/{provider}` refreshes active providers and fully reloads the
@@ -285,13 +284,11 @@ Env holds only secrets, infrastructure and credential-bound deployment choices
 | `HECATE_KEY_MCP_<NAME>` | — | Key of an external MCP server (optional, sent as Bearer), written by Hestia from Connections; name and address are the setting `hecate.mcp.servers`. Old hand-written `HECATE_MCP_<NAME>_URL/_KEY` still work and move into the card on the next start |
 | `HECATE_KEY_GOOGLE_CLIENT_ID` | — | Google OAuth client ID, written by Hestia from Connections → Google (never by hand) |
 | `HECATE_KEY_GOOGLE_CLIENT_SECRET` | — | Google OAuth client secret, written the same way |
-| `GOOGLE_REFRESH_TOKEN` | — | Google OAuth refresh token (never expires — the only secret needed for API access) |
-| `GOOGLE_TOKEN_JSON` | — | Bundled alternative — refresh_token extracted from here if `GOOGLE_REFRESH_TOKEN` not set |
+| `GOOGLE_REFRESH_TOKEN` · `GOOGLE_TOKEN_JSON` | — | Not needed (Connections → Google). Old lines written by hand are moved into the token file once, then emptied |
 | `GOOGLE_TOKEN_FILE` | `/code/data/google_token.json` | Persistent token cache (volume-mounted `data/` dir) |
 | `GOOGLE_OAUTH_REDIRECT_URI` | `http://localhost:19003/api/gateway/auth/callback/google` | Loopback redirect used by the OAuth flow |
 | `GOOGLE_OAUTH_SCOPES` | `calendar gmail.readonly gmail.send drive.file` (full URLs) | Space/comma separated scopes |
-| `GOOGLE_CREDENTIALS_JSON` | — | Google service account JSON (JSON string; not a path) |
-| `GOOGLE_SERVICE_ACCOUNT_JSON` | — | Alias for `GOOGLE_CREDENTIALS_JSON` |
+| `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT` | — | A Google service account (base64 JSON), only when one was used before: an old `GOOGLE_CREDENTIALS_JSON` / `GOOGLE_SERVICE_ACCOUNT_JSON` line is moved here once, then emptied |
 | `HECATE_KEY_OUTLOOK_CLIENT_ID` · `_TENANT` · `_CLIENT_SECRET` | — | The Microsoft app, written by Hestia from Connections → Outlook (never by hand); sign-in token in `data/outlook_token.json` |
 | `GOOGLE_OAUTH_FLOW_MODE` | `redirect` | `redirect` (PKCE; any device with the Cloudflare tunnel, paste-URL fallback otherwise) or `device_code` (Desktop/TV clients only) |
 | `GOOGLE_TUNNEL_URL_FILE` | `/code/data/tunnel-url.txt` | Public tunnel URL written by `cloudflare-tunnel.bat`, used as redirect base |
@@ -303,17 +300,9 @@ Env holds only secrets, infrastructure and credential-bound deployment choices
 | `HECATE_KEY_PHONE` | — | The phone's key (sent in `X-Hestia-Phone-Token`), created in Connections → Android phone; empty = phone webhook off (503) |
 | `LOG_LEVEL` | `INFO` | Boot log level only; runtime level = setting `hecate.log.level` |
 
-**Canonical Google OAuth setup (no expiring values):**
-```
-HECATE_KEY_GOOGLE_CLIENT_ID=...
-HECATE_KEY_GOOGLE_CLIENT_SECRET=...
-GOOGLE_REFRESH_TOKEN=...
-```
-These three values **never expire**. On every cold start, Hecate constructs fresh
-credentials using only the refresh token, calls Google's token endpoint to get a
-new access token, and caches the result to the persistent file. No access token
-or expiry timestamp is stored in `.env` — the 1‑hour access token is always
-obtained live.
+**Google setup without expiring values:** the client (`HECATE_KEY_GOOGLE_CLIENT_ID/SECRET`) is typed in
+Connections → Google, the refresh token lands in `data/google_token.json` after «Link Google». Neither expires; on every
+cold start Hecate asks Google for a fresh 1-hour access token. Nothing of it is written in `.env` by hand.
 
 ### Google Drive files (`providers/drive.py`)
 Generic file API for other modules (first user: Archive's backup, later «Importa ed esporta dati»). Scope
@@ -466,3 +455,7 @@ linked only from its card or Telegram (an old `GARMIN_EMAIL/PASSWORD` pair is us
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: Gmail instant notices translated; new email check help without module names.
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: `GET /api/gateway/calendar/calendars/options` (calendars of every linked account, main one first; providers `list_calendars()`) feeds «Calendar to import» of the agenda; `GET /api/gateway/phone/wifi/options` offers the Wi-Fi names the phone reported (memory only, last 5) for «Home Wi-Fi». Only this module checks the linked accounts (the duplicate check of system health was removed). Cooldowns and caches are `technical`.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-google-env-leftovers`)**: the old manual Google lines in `.env`
+(refresh token, token JSON, service account) are no longer read: moved once into the token file / the key
+`HECATE_KEY_GOOGLE_SERVICE_ACCOUNT`, then emptied. Google is linked only from its card in Connections.
