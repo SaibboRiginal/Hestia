@@ -24,6 +24,10 @@ on:
         description: "Also run a real install on Linux (builds the whole stack, ~30 min)"
         type: boolean
         default: false
+      published:
+        description: "Also install the published release on Linux, like a new user (ready-made images, ~5 min)"
+        type: boolean
+        default: false
 
 concurrency:
   group: installer-${{ github.event.pull_request.number || github.sha }}
@@ -125,6 +129,27 @@ jobs:
             bash "$HOME/Hestia/install.sh" --no-browser
       - name: Health
         run: curl -fsS http://localhost:19001/health && curl -fsS -o /dev/null http://localhost:19015
+      - name: Log on failure
+        if: failure()
+        run: tail -n 200 ~/.local/state/hestia-install/install.log || true
+
+  published-linux:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.published }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install the latest release from an empty folder
+        run: |
+          curl -fsSL -o install.sh "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh"
+          bash install.sh --dir "$HOME/Hestia" --no-browser
+      - name: The newest tag, on ready-made images, and it answers
+        run: |
+          cd "$HOME/Hestia"
+          newest="$(git tag -l 'v*.*.*' --sort=-v:refname | sed -n 1p)"
+          test "$(git describe --tags --exact-match)" = "$newest"
+          docker inspect -f '{{.Config.Image}}' hestia_webui hestia_oracle hestia_hub | tee images.txt
+          test "$(grep -c -- "-${newest#v}\$" images.txt)" = 3
+          curl -fsS http://localhost:19001/health && curl -fsS -o /dev/null http://localhost:19015
       - name: Log on failure
         if: failure()
         run: tail -n 200 ~/.local/state/hestia-install/install.log || true

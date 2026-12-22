@@ -13,7 +13,8 @@ running containers, with an automatic way back.
   WebUI) → ready-made image of the new version when this install uses them, else a local build, then re-create the
   container on it. Only running containers are touched (a «central home» keeps voice/training off). Health check
   through the Hub; anything unhealthy → back to the previous version and the previous images, the same way.
-- Hephaestus itself restarts last; an image change of Hephaestus itself is left to the installer's ``--update``.
+- Hephaestus itself restarts last; an image change of Hephaestus itself, or new container settings in the compose
+  file, are left to the installer's ``--update`` (the final notice says so).
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ logger = logging.getLogger("hestia_hephaestus.setup.updater")
 
 TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 IMAGES = "ghcr.io/saibboriginal/hestia"
+COMPOSE = "docker-compose.global.yml"
 NOTES_MAX = 12
 ANSWER_PATH = "/api/setup/update/answer"
 
@@ -244,7 +246,7 @@ class Updater:
             rebuild = [s for s in plan.rebuild if s in running and s != "hephaestus"]
             restart = [s for s in plan.restart if s in running]
             note = (tr("Hestia itself has a change that needs the computer: run the installer again with --update.")
-                    if "hephaestus" in plan.rebuild else "")
+                    if "hephaestus" in plan.rebuild or self._compose_changed(before) else "")
             touched = rebuild + restart
             for svc in rebuild:
                 self._step(tr("Preparing the new version of {0}", svc))
@@ -277,6 +279,15 @@ class Updater:
             self._git("merge", "--ff-only", "--quiet", "origin/main")
         else:
             self._git("-c", "advice.detachedHead=false", "checkout", "--quiet", ref)
+
+    def _compose_changed(self, before: str) -> bool:
+        """The container settings (ports, folders, variables) changed between the two versions, comments aside: a
+        restart keeps the old ones, only the installer's ``docker compose up`` applies them."""
+        def settings(ref: str) -> list[str]:
+            text = self._git("show", f"{ref}:{COMPOSE}", check=False)
+            lines = (re.sub(r"(^|\s)#.*$", "", line).rstrip() for line in text.splitlines())
+            return [line for line in lines if line]
+        return settings(before) != settings("HEAD")
 
     def _undo(self, before: str, branch: str, images: dict[str, str], touched: list[str]) -> None:
         try:
@@ -360,7 +371,7 @@ def _compose_build(repo: Path, svc: str) -> tuple[str, str] | None:
     """``services.<svc>.build`` of the global compose → (context, dockerfile relative to it). Read as text (no YAML
     dependency): the file keeps one service per two-space block with ``context:`` / ``dockerfile:`` lines."""
     try:
-        text = (repo / "docker-compose.global.yml").read_text(encoding="utf-8")
+        text = (repo / COMPOSE).read_text(encoding="utf-8")
     except OSError:
         return None
     m = re.search(rf"^  {re.escape(svc)}:\n(.*?)(?=^  [a-z_][a-z0-9_]*:\n|^\S|\Z)", text, re.M | re.S)

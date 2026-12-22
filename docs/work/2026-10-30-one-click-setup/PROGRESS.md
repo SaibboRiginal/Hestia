@@ -44,4 +44,6 @@
 - [x] v2.30 (Marko 2026-11-27): Hecate `google_oauth.builtin_client` (/opt/hestia/google_client.json, own wins, loopback redirect), Dockerfile BuildKit secret + images.yml build-args/secrets, connector one button; Hecate tests (2 failures already on main in this venv: google-api-python-client missing), BuildKit secret build checked with and without the secret
 - [x] v2.31 (Marko 2026-12-22): built-in Google app removed (google_oauth, connector, Dockerfile, images.yml, tests, texts, docs); Hecate tests run in CI
 - [x] install.sh: five `cmd | grep -q` checks read from `< <(cmd)` (with pipefail an early grep exit could count as «not found»; found by shellcheck 0.12)
+- [x] v2.32 (Marko 2026-12-22): real install on Linux of main (Actions, real_run) and of v1.0.0 with its images (cloud session); v1.0.0 filled with data then moved to main: modules on, data kept; fixed: compose changes unsaid by the update, stored choices with an old name
+- [ ] Release v1.0.1, then «published» install and v1.0.0 → v1.0.1 with the installer
 - Left to Marko: real Windows install, real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build

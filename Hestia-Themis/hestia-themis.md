@@ -18,6 +18,8 @@
   answer from any client wins.
 - **State for every client**: each setting reports `ok`, `restart_required` (stored ≠ value the module
   uses) or `offline`; a global `revision` tells clients when to refetch.
+- **A stored choice that no longer exists** (an update renamed or removed an option of an `enum` with static options)
+  counts as not set: the module and the page get the default. The row stays in Archive until the owner chooses again.
 
 Not settings (stay in env): secrets (tokens, API keys, passwords) and infrastructure (URLs, ports, paths).
 
