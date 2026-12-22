@@ -85,3 +85,28 @@ test('texts follow the owner language from the profile; Italian words work after
   expect(saved.text).toBe('Ricordato in Hestia (1).')
   answers.assistant_profile = { ...(answers.assistant_profile as object), language: 'en' }
 })
+
+test('on: every button on the band, and «?» opens the explanation, also while off', OPTIONS, async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  for (const args of ['off', 'on']) {
+    await $.command.run({ command: 'hestia', args } as any)
+    for (const surface of ['terminal', 'desktop', 'vscode', 'mobile'] as const) {
+      const ui = await $.ui.mount({
+        plugin: 'hestia', surface, component: 'AbovePrompt', requestId: 'band',
+        props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 80, scroll: { offset: 0, bodyRows: 10 } },
+      } as any)
+      expect(await ui.find({ key: 'help' })).toBeDefined()
+      for (const key of ['remember', 'memory', 'status', 'development']) {
+        if (args === 'on') expect(await ui.find({ key })).toBeDefined()
+        else expect(await ui.find({ key })).toBeUndefined()
+      }
+      await ui.unmount()
+    }
+  }
+  const { text } = await $.command.run({ command: 'hestia', args: 'help' } as any)
+  expect(text).toContain('How it works')
+  const pane = await $.ui.mount({ plugin: 'hestia', surface: 'desktop', component: 'Pane', requestId: 'hestia-pane', props: {} } as any)
+  expect(JSON.stringify(await pane.drawn())).toContain('Plain Claude: nothing of Hestia comes in')
+  await pane.unmount()
+})
