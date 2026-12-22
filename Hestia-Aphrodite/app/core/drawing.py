@@ -117,24 +117,26 @@ def _pieces(mask: Image.Image, keep: float = .04, least: int = 0) -> Image.Image
     return out
 
 
-def _no_shadow(im: Image.Image, body: Image.Image, back: tuple[int, ...]) -> Image.Image:
-    """Without the shadow on the ground: a flat, dark, even patch that sticks out at the feet."""
+def _no_shadow(im: Image.Image, body: Image.Image, back: tuple[int, ...], shoes: bool = False) -> Image.Image:
+    """Without the shadow on the ground: a flat, dark, even patch that sticks out at the feet. With ``shoes`` (dark ones look
+    the same) they stay, and what is dark beside the legs goes."""
     box = body.getbbox()
     if not box:
         return body
     band = max(4, round((box[3] - box[1] + box[2] - box[0]) * .11))
-    top, body, px = box[3] - band, body.copy(), im.load()
+    top, whole, body, px = box[3] - band, body, body.copy(), im.load()
     for side in (min, max, min, max):
         m = body.load()
         row = [(x, y) for y in range(top, box[3]) for x in range(box[0], box[2]) if m[x, y]]
         if not row:
             break
         x0, y0 = side(row)
-        # The colour a little inside: the very edge is mixed with the background.
-        x0 = min(box[2] - 1, max(box[0], x0 + (3 if side is min else -3)))
-        c = px[x0, y0]
-        if not m[x0, y0] or sum(c) > sum(back) - 45:
+        # The colour a little inside: the very edge is mixed with the background, and a long shadow fades out.
+        inside = [min(box[2] - 1, max(box[0], x0 + (k if side is min else -k))) for k in range(3, max(4, (box[2] - box[0]) // 6))]
+        x0 = next((x for x in inside if m[x, y0] and sum(px[x, y0]) <= sum(back) - 45), None)
+        if x0 is None:
             continue
+        c = px[x0, y0]
         seen, todo = {(x0, y0)}, [(x0, y0)]
         while todo:
             x, y = todo.pop()
@@ -146,13 +148,23 @@ def _no_shadow(im: Image.Image, body: Image.Image, back: tuple[int, ...]) -> Ima
         wide, high = max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
         if min(ys) <= top or wide < high * 1.8 or len(seen) < 12:             # goes on above: it is the body
             continue
-        ImageDraw.Draw(body).point(list(seen), 0)
+        without = body.copy()
+        ImageDraw.Draw(without).point(list(seen), 0)
         # The soft rim of the patch, too thin to be a paw.
-        body = body.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+        without = without.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(3))
+        if shoes and (without.getbbox() or box)[3] < box[3] - band // 5:       # they were the shoes, not a shadow
+            body = whole.copy()
+            break
+        body = without
+    if shoes:
+        legs = body.crop((box[0], max(box[1], top - band // 2), box[2], top)).getbbox() or (0, 0, box[2] - box[0], 0)
+        left, right, m = box[0] + legs[0] - band // 7, box[0] + legs[2] + band // 7, body.load()
+        ImageDraw.Draw(body).point([(x, y) for y in range(top, box[3]) for x in (*range(box[0], max(box[0], left)), *range(right, box[2]))
+                                    if m[x, y] and sum(px[x, y]) < sum(back)], 0)
     return body
 
 
-def _mask(im: Image.Image) -> Image.Image:
+def _mask(im: Image.Image, shoes: bool = False) -> Image.Image:
     """The character of a drawing: its own transparency if it has one, else all but the background around it."""
     alpha = im.getchannel("A")
     if alpha.histogram()[0] > im.width * im.height * .03:
@@ -175,17 +187,17 @@ def _mask(im: Image.Image) -> Image.Image:
         # A quiet colour: only what is really that one (on white a white belly stays).
         same = _far(small, Image.new("RGB", small.size, tuple(int(v) for v in colour))).point([255 if d < (15 if tinted else 9) else 0 for d in range(256)])
         body = ImageChops.subtract(body, _pieces(same.filter(ImageFilter.MinFilter(3)), 0, 25).filter(ImageFilter.MaxFilter(5)))
-    body = _pieces(_no_shadow(small, _pieces(body), colour)).filter(ImageFilter.MinFilter(3))                   # the edge carries the background's tint
+    body = _pieces(_no_shadow(small, _pieces(body), colour, shoes)).filter(ImageFilter.MinFilter(3))                   # the edge carries the background's tint
     return body.resize(im.size, Image.Resampling.BILINEAR).point([0 if v < 90 else min(255, int((v - 90) * 2.2)) for v in range(256)])
 
 
-def cut_out(pictures: list[Image.Image], mirror: bool = False) -> list[Image.Image]:
+def cut_out(pictures: list[Image.Image], mirror: bool = False, shoes: bool = False) -> list[Image.Image]:
     """The character alone, the pictures of one pose cropped together so that their motion stays."""
     out = []
     for im in pictures:
         im = im.convert("RGBA")
         im.thumbnail((KEEP * 2, KEEP * 2), Image.Resampling.LANCZOS)
-        im.putalpha(_mask(im))
+        im.putalpha(_mask(im, shoes))
         out.append(im)
     boxes = [b for b in (im.getchannel("A").point([0 if v < 40 else 255 for v in range(256)]).getbbox() for im in out) if b]
     if not boxes:

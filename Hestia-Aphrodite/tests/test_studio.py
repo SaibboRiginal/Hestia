@@ -77,6 +77,19 @@ def test_between_the_legs_and_under_who_floats_it_is_empty():
     assert out.getpixel((out.width // 2, 230))[3] == 0 and out.getpixel((out.width // 2, 60))[3] > 200
 
 
+def test_dark_shoes_stay_and_the_long_shadow_beside_them_goes():
+    im = Image.new("RGB", (400, 500), (78, 84, 90))
+    d = ImageDraw.Draw(im)
+    d.rectangle((60, 444, 340, 454), (30, 32, 36))
+    d.ellipse((120, 60, 280, 260), FUR)
+    for x in (150, 220):
+        d.rectangle((x, 240, x + 34, 440), (60, 90, 160))
+        d.rectangle((x - 4, 434, x + 38, 456), (18, 18, 22))
+    [out] = drawing.cut_out([im], shoes=True)
+    assert abs(out.width - 160) < 14 and abs(out.height - 397) < 8
+    assert drawing.cut_out([im])[0].height < 385                          # an animal has none: the dark patch goes
+
+
 def test_own_transparency_is_kept_and_photos_are_refused():
     im = Image.new("RGBA", (200, 200))
     ImageDraw.Draw(im).ellipse((50, 50, 150, 170), (*FUR, 255))

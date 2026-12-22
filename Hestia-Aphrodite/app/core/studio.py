@@ -120,7 +120,7 @@ class Studio:
             raise Invalid(tr("poses: ") + ", ".join(ANIMATIONS[row["role"]]))
         if pose != "idle" and not (row.get("poses") or {}).get("idle"):
             raise Invalid(tr("at least the still pose is needed"))
-        ids = [self._blob(drawing.png(im), "pose") for im in self._cut(files)]
+        ids = [self._blob(drawing.png(im), "pose") for im in self._cut(files, row["role"])]
 
         def change(row: dict) -> dict:
             row["poses"][pose] = ids
@@ -130,12 +130,12 @@ class Studio:
         return self._change(cid, change)
 
     @staticmethod
-    def _cut(files: list[bytes]) -> list[Image.Image]:
+    def _cut(files: list[bytes], role: str) -> list[Image.Image]:
         try:
             frames = [f for data in files[:drawing.MAX_FRAMES] for f in drawing.frames_of(data)][:drawing.MAX_FRAMES]
             if not frames:
                 raise drawing.Unreadable("nothing")
-            return drawing.cut_out(frames)
+            return drawing.cut_out(frames, shoes=role == "assistant")
         except drawing.Unreadable as exc:
             logger.info("event=aphrodite_drawing_unreadable reason=%s", exc)
             raise Invalid(tr("I can't separate the character from the background: use a picture with a plain or transparent background")
@@ -181,7 +181,7 @@ class Studio:
         if any(c["name"].casefold() == name.casefold() for c in self.characters.all(role)):
             raise Invalid(tr("there is already a character with this name"))
         if files:
-            self._cut(files[:1])                          # a bad file is told before anything is saved
+            self._cut(files[:1], role)                          # a bad file is told before anything is saved
         c = self._write(self.characters.new_id(), {
             "name": name, "role": role, "look": look, "style": style if style in drawing.STYLES else "pixel", "poses": {}, "mirror": [],
             "sheet": "", "making": {}, "failed": {}, "seed": random.randint(1, 2 ** 31)})
@@ -296,7 +296,7 @@ class Studio:
             return {"stored": False}
         whole = (row.get("making") or {}).get(pose) == "all"
         try:
-            [picture] = self._cut([self._bytes(blobs[0])])
+            [picture] = self._cut([self._bytes(blobs[0])], row["role"])
             if pose != "idle" and row["poses"].get("idle"):
                 picture = drawing.same_colours(picture, drawing.frames_of(self._bytes(row["poses"]["idle"][0]))[0])
             c = self.set_pose(cid, pose, [drawing.png(picture)])
