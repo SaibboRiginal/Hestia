@@ -10,13 +10,15 @@ const answers: Record<string, unknown> = {
 
 declare const setTimeout: (fn: (value?: any) => void, ms: number) => unknown
 let connected = true
+let refusal: 'failed' | 'auth' = 'failed'
+let ran: string[][] = []
 let clock = 1_000
 let opened: string[] = []
 let sent: string[] = []
 const engine = (on: any) => {
   on('command.register', (_: unknown, e: { name: string }) => ({ value: { command: e.name } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
-  on('mcp.connect', () => ({ value: { isConnected: connected, server: 'plugin:hestia:hestia' } }))
+  on('mcp.connect', () => ({ value: connected ? { isConnected: true, server: 'plugin:hestia:hestia' } : { isConnected: false, reason: refusal, message: '' } }))
   on('mcp.call', (_: unknown, e: { tool: string }) => {
     const out = answers[e.tool] ?? {}
     return { value: { content: [{ type: 'text', text: JSON.stringify(out) }], isError: false, structuredContent: out } }
@@ -25,6 +27,7 @@ const engine = (on: any) => {
   on('tool.check', () => ({ decision: 'allow' }))
   on('ui.open', (_: unknown, e: any) => { opened.push(e.id); return { value: { isPlaced: true } } })
   on('prompt.submit', (_: unknown, e: any) => { sent.push(e.text); return { text: e.text } })
+  on('process.run', (_: unknown, e: any) => { ran.push([...e.argv]); return { value: { exitCode: 0, stdout: '', stderr: '' } } })
   on('clock.every', () => new Promise(() => {})) // no period passes by itself in a test
   on('clock.after', () => new Promise(done => setTimeout(() => done({ value: undefined }), 20)))
   on('clock.now', () => ({ value: clock }))
@@ -229,4 +232,22 @@ test('a stopped Hestia: «Start» on the band, and /hestia start works while off
   expect(sent[1]).toContain('probably stopped')
   await ui.unmount()
   connected = true
+})
+
+test('Hestia on but not allowed yet: «Connect» starts the sign-in, never a repair', OPTIONS, async ($, on) => {
+  connected = false
+  refusal = 'auth'
+  ran = []
+  sent = []
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.command.run({ command: 'hestia', args: 'tools' } as any)
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ key: 'fix' })).toBeUndefined()
+  await ui.press({ key: 'connect' })
+  expect(ran).toEqual([['claude', 'mcp', 'login', 'plugin:hestia:hestia']])
+  expect(sent.length).toBe(0)
+  await ui.unmount()
+  connected = true
+  refusal = 'failed'
 })

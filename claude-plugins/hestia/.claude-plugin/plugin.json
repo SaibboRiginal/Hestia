@@ -1,6 +1,6 @@
 {
   "name": "hestia",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Hestia inside Claude: a band above the prompt to switch Hestia on when you want (off, tools, Hestia) with her personality, your instructions and shared memory.",
   "author": {
     "name": "SaibboRiginal"

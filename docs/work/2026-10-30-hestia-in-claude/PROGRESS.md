@@ -23,6 +23,9 @@
       (`remember` with no fact and `import-memory`, refused by the engine). Not tried: a real repair on Marko's PC, the desktop app's look
 - [x] v2.5 (2026-12-22) band with native buttons and short words (mod 0.5.0); `claude plugin test` 10/10 on 2.1.299, 2.1.319, 2.1.355
 - [ ] v2.5: Marko's yes on the image before merging, then a screenshot of the real app (it cannot be captured from here)
+- [x] v2.6 code and tests (mod 0.5.1)
+- [ ] v2.6: check on Marko's PC that `claude mcp login` works from the band, then PR
+- [x] Found on Marko's PC: `/oauth/authorize` sent to `/p/mcp/access`, the page is `accesses` since the English rename (#126) → fixed, test in `Hestia-MCP/tests/test_oauth.py`; reaches installed copies with the next release
 - [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.5 |
+| **Version** | 2.6 |
 | **Source** | User via external chat (project thread «Progettare un marketplace Claude per Hestia», 2026-10-30) |
 | **Status** | Approved 2026-10-30 (Marko, cards) — implemented, see PROGRESS.md; Marko real run pending |
 
@@ -10,6 +10,7 @@ Versioning: minor = refinement, major = scope/design change.
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
+| 2.6 | 2026-12-22 | A Hestia that is on but not allowed yet shows «To connect» and a *Connect* button that opens the consent page (`claude mcp login`), instead of «Stopped» with *Start* | Marko: connecting is far too complicated; pressing the band never opened the consent page, the engine does not dial a server that waits on sign-in |
 | 2.5 | 2026-12-22 | Band redrawn from the desktop app as it is: the app's own buttons (chosen = primary, or secondary when off), no frame, fill or coloured text of ours, state dot as Svg; one word per mode (`Off · Claude · {assistant}`); no hover lines, no `?` (`/hestia help` stays); the state (`All fine`, or the part that fails) is pressed to open the details, so the Status button goes; confirmation in two words (`Remember? Yes / No`) | Marko's screenshot of the real desktop app: the chosen mode empty, the other two one grey square block, a frame inside the app's frame, too much text |
 | 2.4 | 2026-12-22 | Labels say who answers (`Claude only · Claude uses Hestia · {assistant} answers`); the assistant has the owner's name (`name` in `assistant_profile`, else read from the profile's contract sentence so an installed Hestia needs no update; kept with the language in `$.store`); the four buttons ask first (question + *Confirm* / *Cancel*, a second press within 700 ms is ignored, typed commands are explicit and do not ask); state in one sentence under the pointer and in the Status pane (all fine, or only what is wrong, parts by their human name), rechecked every minute while Hestia answers; *Fix* / *Start* and `/hestia fix` hand the fault to Claude, who starts or restarts Hestia's containers on this computer; one short section tells Claude how to look after Hestia in both on-modes | Marko: the options do not say how they differ, «Hestia» is the app and the assistant can have another name, a press by mistake must do nothing, a summary of the services instead of the list, and Claude able to fix and start Hestia |
 | 2.3 | 2026-12-22 | New look of the band, approved on a preview: one framed row aligned with the prompt, modes as one segmented control (chosen one amber), status dot + words, light icon buttons at the right (WebUI icons), the WebUI's current mark (ring) in band and plugin icon. Explanations inside: one line under the pointer, `?` pane and `/hestia help`. Native buttons where a surface or an older Claude Code refuses drawn ones. Minimum Claude Code 2.1.299 (tried) | Marko: band ugly and rough; look approved; modes and buttons not clear |
