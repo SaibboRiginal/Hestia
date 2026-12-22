@@ -254,3 +254,17 @@ class TestOAuthFlow:
         store._forget()
         resp = _rpc(c, "tools/list", token=tokens["access_token"])
         assert resp.status_code == 401 and 'error="invalid_token"' in resp.headers["www-authenticate"]
+
+
+@pytest.mark.unit
+def test_the_door_sends_to_a_page_that_exists():
+    """The consent card lives on a page of this module: the WebUI door once pointed to a renamed one («Page not found»)."""
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    door = root / "Hestia-WebUI" / "app" / "Controllers" / "OAuthDoorController.cs"
+    if not door.exists():
+        pytest.skip("WebUI sources not next to this module")
+    target = re.search(r'Redirect\(\$"/p/mcp/([\w-]+)\?oauth=', door.read_text(encoding="utf-8"))
+    pages = re.findall(r'\bpage\("([\w-]+)"', (root / "Hestia-MCP" / "app" / "main.py").read_text(encoding="utf-8"))
+    assert target and target.group(1) in pages

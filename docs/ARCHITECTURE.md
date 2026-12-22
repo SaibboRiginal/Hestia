@@ -385,6 +385,7 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   (`name` of the profile). Every button asks for a confirmation. The state is a summary (all fine, or only the parts to
   fix) and *Fix* / *Start* hands the repair to Claude, who acts with its own tools on the computer where Hestia runs
   (start and restart of Hestia's containers only; anything else waits for the owner), so it works also when Hestia is down.
+  Not allowed yet is not a fault: *Connect* opens the consent page (`claude mcp login`).
 
 ---
 
