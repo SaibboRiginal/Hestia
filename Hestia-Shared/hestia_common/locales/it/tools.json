@@ -1186,5 +1186,13 @@
  },
  "document_rename": {
   "summary": "Cambia il titolo di un documento."
+ },
+ "reminder_add": {
+  "summary": "Ti ricorda una cosa a una certa ora: in quel momento ti arriva un messaggio.",
+  "params": {
+   "title": "Cosa ricordare",
+   "start": "Quando, data e ora",
+   "note": "Dettagli, facoltativo"
+  }
  }
 }

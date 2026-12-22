@@ -463,3 +463,8 @@ goes to the log; a token that cannot be written to `data/` keeps its old `.env` 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 What a client reads when mail, calendar or Drive is not linked is how to link it (`_mail_problem`); the technical reason stays
 in the log.
+
+### All-day events (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.3)
+
+`PUT /api/gateway/calendar/events/{id}`: `updates.all_day` true sends whole days (Google `date`, Outlook `isAllDay`), false a time; a change between the two works.
+Outlook's all-day events are created and read as bare dates like Google's, and its times say they are UTC.

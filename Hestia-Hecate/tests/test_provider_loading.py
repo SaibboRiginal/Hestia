@@ -88,3 +88,17 @@ def test_a_token_that_cannot_be_written_keeps_its_old_line(monkeypatch, tmp_path
     monkeypatch.setattr(m.connections.hub, "clear_legacy", cleared.append)
     m._adopt_old_google_lines()
     assert cleared == []
+
+
+def test_changes_between_a_timed_and_an_all_day_event():
+    """Moving an all-day event used to send it as a timed one (docs/work/2026-12-22-pages-redesign §3.3)."""
+    from providers.google import _build_google_patch_body
+    from providers.outlook import _build_outlook_patch_body, _outlook_item_to_record
+    days = {"start_datetime": "2027-03-10", "end_datetime": "2027-03-11", "all_day": True}
+    assert _build_google_patch_body(days, {})["start"] == {"date": "2027-03-10", "dateTime": None, "timeZone": None}
+    hour = _build_google_patch_body({"start_datetime": "2027-03-10T09:00:00+01:00", "timezone": "Europe/Rome"}, {"start": {"date": "2027-03-10"}})
+    assert hour["start"] == {"dateTime": "2027-03-10T09:00:00+01:00", "timeZone": "Europe/Rome", "date": None}
+    assert _build_outlook_patch_body(days)["isAllDay"] is True
+    row = {"id": "1", "isAllDay": True, "start": {"dateTime": "2027-03-10T00:00:00.0000000", "timeZone": "UTC"}, "end": {}}
+    assert _outlook_item_to_record(row).start_datetime == "2027-03-10"
+    assert _outlook_item_to_record({**row, "isAllDay": False}).start_datetime.endswith("Z")

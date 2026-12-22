@@ -1186,5 +1186,13 @@
  },
  "document_rename": {
   "summary": "Gives a document another title."
+ },
+ "reminder_add": {
+  "summary": "Reminds the user of something at a time: a message arrives then.",
+  "params": {
+   "title": "What to remember",
+   "start": "When, date and time",
+   "note": "Details, optional"
+  }
  }
 }

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime, timedelta
+from datetime import datetime
 
 import requests
 
@@ -166,30 +166,26 @@ def _document_delete(chat_id, args):
 
 # ── quick reminder / task / alert ────────────────────────────────────────────
 
-def _calendar_item(kind: str, args: dict) -> dict:
-    when = str(args.get("start_at") or args.get("due") or "")
-    if when and "T" not in when:
-        when = f"{when}T09:00:00"
-    start = datetime.fromisoformat(when) if when else datetime.now()
-    body = {"external_id": None, "source": "hestia", "kind": kind, "title": str(args.get("title") or "").strip(),
-            "description": str(args.get("note") or "").strip() or None, "start_at": start.isoformat(),
-            "end_at": (start + timedelta(hours=1)).isoformat(), "all_day": not args.get("start_at"),
-            "location": None, "status": "confirmed", "nag_enabled": True}
-    ok, result = catalog.route("archive", "api/calendar/items", "POST", body=body)
+def _remind(args: dict) -> None:
+    """In the owner's calendar (Chronos), like the ones written on the site: told at its time, or in the morning of the
+    day when there is no time."""
+    when = str(args.get("start_at") or args.get("due") or "") or datetime.now().date().isoformat()
+    ok, _ = catalog.route("chronos", "api/agenda/calendar/reminder", "POST", body={
+        "title": str(args.get("title") or "").strip(), "note": str(args.get("note") or "").strip() or None, "start": when,
+        "all_day": "T" not in when})
     if not ok:
         raise ActionError(tr("I couldn't save it, try again shortly."))
-    return result if isinstance(result, dict) else {}
 
 
 def _new_reminder(chat_id, args):
-    _calendar_item("reminder", args)
+    _remind(args)
     from telegram_bot.inputs import human_datetime
     return Rendered(ui.outcome(tr("Reminder saved")) + "\n" + ui.item(
         str(args.get("title") or ""), [human_datetime(str(args.get("start_at") or ""))]))
 
 
 def _new_task(chat_id, args):
-    _calendar_item("task", args)
+    _remind(args)
     return Rendered(ui.outcome(tr("Task saved")) + "\n" + ui.item(str(args.get("title") or "")))
 
 

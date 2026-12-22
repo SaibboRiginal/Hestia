@@ -37,7 +37,7 @@ import { tr, TrPipe } from '../core/i18n';
     }`,
   styles: [`
     .backdrop { position: fixed; inset: 0; background: var(--overlay); z-index: 1000; display: grid; place-items: center; padding: 16px; }
-    .dlg { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-3);
+    .dlg { background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-3);
            width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; outline: none; }
     .dlg[data-size=sm] { max-width: 400px; } .dlg[data-size=md] { max-width: 560px; }
     .dlg[data-size=lg] { max-width: 760px; } .dlg[data-size=xl] { max-width: 960px; }
@@ -89,7 +89,7 @@ export type Anchor = DOMRect | { x: number; y: number; width?: number; height?: 
       </div>
     }`,
   styles: [`
-    .pop { position: fixed; z-index: 900; background: var(--surface); border: 1px solid var(--border);
+    .pop { position: fixed; z-index: 900; background: var(--surface-float, var(--surface)); border: 1px solid var(--border);
            border-radius: var(--radius-lg); box-shadow: var(--shadow-3); max-height: calc(100vh - 24px); overflow: auto;
            backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
   `],
@@ -166,7 +166,7 @@ export interface MenuItem { id: string; label: string; icon?: string; danger?: b
     :host { position: relative; display: inline-flex; }
     .trg { display: inline-flex; }
     .menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 190px; z-index: 950; padding: 5px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
+            background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
             backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
     .menu.left { right: auto; left: 0; }
     .menu.up { top: auto; bottom: calc(100% + 4px); }

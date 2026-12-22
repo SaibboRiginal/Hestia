@@ -49,7 +49,7 @@ export class HxkQuicklog extends LitElement {
       display: grid; place-items: center; cursor: pointer; }
     .more:hover { background: var(--surface-3); color: var(--text); }
     .star { color: var(--warning); }
-    .menu { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; background: var(--surface); border: 1px solid var(--border-strong);
+    .menu { position: absolute; z-index: 5; top: calc(100% + 6px); left: 0; background: var(--surface-float, var(--surface)); border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-2); border-radius: var(--radius-md); padding: 10px; display: flex; flex-direction: column; gap: 8px; min-width: 220px; cursor: default; }
     .menu input { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 6px 8px; }
     .err { color: var(--text-3); font-size: 13px; }

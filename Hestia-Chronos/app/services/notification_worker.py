@@ -61,6 +61,7 @@ _BUCKET_TITLES = {
     "30m": "Reminder — in 30 minutes",
     "2h": "Reminder — in 2 hours",
     "1d": "Reminder — tomorrow",
+    "now": "Reminder",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -79,6 +80,18 @@ def _determine_bucket(minutes_until: float) -> str | None:
     if minutes_until <= _look_ahead_hours() * 60:
         return "1d"
     return None
+
+
+def _reminder_due(minutes_until: float) -> str | None:
+    """A reminder of the owner is told once, at its time: the check closest to it, or the first one after."""
+    return "now" if -60 <= minutes_until <= _poll_seconds() / 120 else None
+
+
+def _morning_of(start: datetime) -> datetime:
+    """A reminder without a time is told at nine in the morning of its day (stored as midnight UTC)."""
+    from zoneinfo import ZoneInfo
+    day = start.astimezone(timezone.utc).date()
+    return datetime(day.year, day.month, day.day, 9, tzinfo=ZoneInfo(os.getenv("TZ") or "Europe/Rome"))
 
 
 def _format_datetime(iso_str: str) -> str:
@@ -152,7 +165,7 @@ def _tick() -> None:
     look_ahead = now + timedelta(hours=_look_ahead_hours())
 
     items = archive_client.list_upcoming(
-        from_time=now.isoformat(),
+        from_time=(now - timedelta(hours=12)).isoformat(),      # a reminder of the day, or one between two checks
         to_time=look_ahead.isoformat(),
         nag_enabled=True,
         limit=500,
@@ -176,14 +189,16 @@ def _tick() -> None:
         if start_dt.tzinfo is None:
             start_dt = start_dt.replace(tzinfo=timezone.utc)
 
+        if item.get("kind") == "reminder" and item.get("all_day"):
+            start_dt = _morning_of(start_dt)
         minutes_until = (start_dt - now).total_seconds() / 60.0
-        bucket = _determine_bucket(minutes_until)
+        bucket = _reminder_due(minutes_until) if item.get("kind") == "reminder" else _determine_bucket(minutes_until)
         if bucket is None:
             continue
 
         last_bucket = item.get("last_notified_bucket")
         # Priority order: "30m" > "2h" > "1d"
-        bucket_priority = {"30m": 3, "2h": 2, "1d": 1}
+        bucket_priority = {"now": 4, "30m": 3, "2h": 2, "1d": 1}
         if last_bucket and bucket_priority.get(last_bucket, 0) >= bucket_priority.get(bucket, 0):
             # Already sent this bucket or a more urgent one — skip.
             continue

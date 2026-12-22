@@ -305,3 +305,5 @@ other module.
 **A burst never stops the archive** (`database.OneSeatEach`): at most `SEATS` (40) requests are served together, the others wait at the door without
 holding anything, and the pool has more connections than seats. Before, 250 calls arriving together (a page with many widgets, tests, a restart
 of the modules) held all the connections and all the threads against each other: 30–60 s with every module «not available». `/health` never waits.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.3)**: `GET /api/calendar/items` takes `exclude_source` (the owner's calendar = every source but `hestia`).

@@ -97,6 +97,7 @@ export class ThemeService {
     const g = GLASS[k.glass];
     const see = (name: string, pct: number) => { if (pct < 100) tokens[name] = `color-mix(in srgb, ${t[name]} ${pct}%, transparent)`; };
     see('--surface', g.surface); see('--bg-subtle', g.subtle); see('--surface-2', g.surface2);
+    tokens['--surface-float'] = t['--surface'];        // dialogs, menus, tips: what floats over text is never see-through
     tokens['--glass'] = g.blur;
     tokens['--backdrop'] = k.glass === 'no' ? 'var(--bg)'
       : 'radial-gradient(ellipse at 12% 8%, var(--accent-soft), transparent 55%), '

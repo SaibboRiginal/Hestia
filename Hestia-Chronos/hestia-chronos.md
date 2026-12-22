@@ -600,3 +600,16 @@ items are left out), and the card lists it under the events. «What do I have to
 plan not being readable never blocks the events.
 
 With the filters closed (narrow page) their buttons are out of the reach of the keyboard too.
+
+### The owner's calendar (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.3)
+
+Page «Calendar» (`chronos-calendar`, first of Agenda) on `services/my_calendar.py`: `GET /api/agenda/calendar?start&end&own` = things in layers
+(`commitments`, `reminders`, `plan`, `deadlines`, `people`, `own`), a sentence per day about the free time, the headline of today. `POST`, `PATCH`, `DELETE`
+on the same path write where the thing lives: the linked calendar through Hecate plus the Archive copy at once, the Archive alone without one (source
+`local`, reminders always), the agenda, the week plan. Ids are `<source>:<id>`. A module's agenda event is in the owner's calendar only when it
+declares `params.calendar = {layer, label, detail, page}`. Public holidays: library `holidays`, country from `TZ`.
+
+- `create_event` without a linked calendar keeps the event here (it answered 503); update and delete take provider `local`.
+- New tool `reminder_add` (`POST /api/agenda/calendar/reminder`). A reminder is told at its time (or at 9 without one), not hours before.
+- The sync removes from the Archive the events deleted at the provider, looks 120 days ahead and 7 back (it was 30 and 1).
+- `GET /api/calendar/agenda` (tool `agenda`) also returns `also`: reminders, plan, deadlines, birthdays and holidays of those days.

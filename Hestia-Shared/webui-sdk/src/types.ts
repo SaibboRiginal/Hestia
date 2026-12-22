@@ -106,12 +106,20 @@ export interface SideItem {
   label: string;
   icon?: string;
   count?: number;
-  page: string;                      // a page of this module ('documents')
+  page?: string;                     // a page of this module ('documents'); without it, `run` answers the click
+  run?: () => void;
+  checked?: boolean;                 // a thing to show or hide: a tick of the given colour instead of the icon
+  color?: string;
   query?: Record<string, string>;
   active?: boolean;
   depth?: number;                    // inset, for things inside others
 }
-export interface SideSection { label?: string; items: SideItem[]; }
+export interface SideSection {
+  label?: string;
+  items: SideItem[];
+  /** A small month: the day chosen, the days with something, what a click does (days are «YYYY-MM-DD»). */
+  month?: { day: string; marked: string[]; pick: (day: string) => void };
+}
 
 export type PageEventKind = 'mood_logged' | 'workout_done' | 'deadline_done' | 'budget_over' | 'item_added' | (string & {});
 

@@ -113,7 +113,7 @@ export const plutusStyles = css`
   .bar > span.warn { background: var(--warning); } .bar > span.bad { background: var(--danger); }
   .click { cursor: pointer; }
   .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-  .sheet > .card { width: min(640px, 100%); max-height: 88vh; overflow: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+  .sheet > .card { background: var(--surface-float, var(--surface)); width: min(640px, 100%); max-height: 88vh; overflow: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   @media (min-width: 861px) { .sheet { align-items: center; } .sheet > .card { border-radius: var(--radius-lg); } }
   @media (max-width: 860px) { .page { padding: 12px 12px 90px; } }
 `;

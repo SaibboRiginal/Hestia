@@ -63,7 +63,7 @@ except ModuleNotFoundError:
 from hestia_common.plugin_client import PluginClient, page, quick_action, widget
 from hestia_common import recap as recap_contract
 from hestia_common.display import action, display, item
-from services import day_view
+from services import day_view, my_calendar
 
 logger, log_buffer = setup_service_logging("hestia_chronos")
 
@@ -72,9 +72,11 @@ ui = PluginClient("chronos", title="Assistant agenda", icon="repeat", color="amb
                   description="What the assistant does on its own and when: runs, errors, rules, routines, special events.",
                   version=os.getenv("CALENDAR_SERVICE_VERSION", "1.0.0"))
 ui.webui(entry="chronos.js", api_prefix="/api/agenda/",
-         pages=[page("agenda", "{assistant}'s agenda", element="chronos-agenda", icon="calendar", order=150,
+         pages=[page("calendar", "Calendar", element="chronos-calendar", icon="calendar", order=60, place="agenda",
+                     help="Everything with a date in one place: your calendars, reminders, workouts, deadlines, birthdays and holidays. By days, week or month; drag to move, click a day to add."),
+                page("agenda", "{assistant}'s agenda", element="chronos-agenda", icon="calendar", order=150,
                      help="The assistant's calendar: events, tasks, jobs and windows of every module, in day, week, month or list view. Create, move, skip or cancel; your changes win over the modules."),
-                page("week", "Your week", element="chronos-week", icon="calendar", order=149, place="agenda",
+                page("week", "Your week", element="chronos-week", icon="target", order=149, place="agenda",
                      help="The week plan: workouts, routines and the rest placed in your free time, around the calendar commitments. Drag to move; your moves win."),
                 page("runs", "Runs", element="chronos-runs", icon="repeat", order=151, parent="agenda",
                      help="Every run of the assistant's agenda jobs: succeeded, failed or skipped, how long it took, and the rules registered by every module."),
@@ -145,7 +147,8 @@ try:
     _chronos_mcp_tools = [
         MCPTool(
             name="agenda",
-            description="Show the events in the agenda (next 7 days by default; days = how many)",
+            description=("What the user has in the next days (7 by default; days = how many): calendar events (items) and, in "
+                         "also, reminders, week plan, deadlines, birthdays and holidays."),
             parameters={
                 "type": "object",
                 "properties": {
@@ -158,8 +161,8 @@ try:
             title="Agenda", method="GET", path="/api/calendar/agenda",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(
-                ("Show the agenda events readably and in order: title, date/time, place (if any) and a short "
-                 "description for each. Group by day. Friendly and brief.")
+                ("Show the agenda readably and in order, events and the rest together: title, date/time, place (if any). "
+                 "Group by day. Friendly and brief.")
             ),
             telegram_visible=True, telegram_group="day",
                 telegram={"section": "Agenda", "primary": 1, "label": "Agenda"}),
@@ -201,6 +204,21 @@ try:
             ),
             telegram_visible=False, telegram_group="day",
                 telegram={"section": "Calendar", "primary": 4}),
+        MCPTool(
+            name="reminder_add",
+            description=("Remind the user of something at a time: they get a message then («remind me to call the plumber "
+                         "at 15:30»). Not an appointment: for that use create_event."),
+            parameters={"type": "object", "properties": {
+                "title": {"type": "string", "description": "What to remember, in the user's words"},
+                "start": {"type": "string", "description": "When, ISO 8601 local time"},
+                "note": {"type": "string", "description": "Details, optional"}},
+                "required": ["title", "start"]},
+            handler=lambda **kw: {"status": "ok", "tool": "reminder_add", "params": kw},
+            title="New reminder", method="POST", path="/api/agenda/calendar/reminder",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            response_prompt="Confirm in one line what and when.",
+            telegram_visible=False, telegram_group="day",
+                telegram={"section": "internal"}),      # the button «New reminder» of Telegram asks for the same
         MCPTool(
             name="calendar_list_events",
             description="List the events in a time range per calendar provider.",
@@ -773,6 +791,16 @@ def create_event(req: CreateEventRequest) -> CreateEventResponse:
         body=body,
         timeout_seconds=20,
     )
+    if status_code == 503 and req.calendar_id == "primary":      # no calendar linked: it is kept here
+        e = req.event
+        made = _calendar_guard(my_calendar.create, {
+            "title": e.title, "note": e.description, "location": e.location, "all_day": e.all_day,
+            "start": e.start_datetime.isoformat(),
+            "end": (e.end_datetime - timedelta(days=1) if e.all_day and e.end_datetime.date() > e.start_datetime.date()
+                    else e.end_datetime).isoformat()})
+        return CreateEventResponse.model_validate({"results": [{
+            "provider": made["source"], "success": True, "event_id": made["id"].partition(":")[2], "error": None}],
+            "total_created": 1, "total_failed": 0})
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
     return CreateEventResponse.model_validate(payload)
@@ -801,6 +829,8 @@ def list_events(req: ListEventsRequest) -> ListEventsResponse:
 
 @app.delete("/api/calendar/events/{event_id}")
 def delete_event(event_id: str, req: DeleteEventRequest) -> JSONResponse:
+    if req.provider == my_calendar.LOCAL:
+        return JSONResponse({"success": True, **_calendar_guard(my_calendar.remove, f"{my_calendar.LOCAL}:{event_id}")})
     status_code, payload = _route_hecate(
         method="DELETE",
         path=f"/api/gateway/calendar/events/{event_id}",
@@ -809,11 +839,18 @@ def delete_event(event_id: str, req: DeleteEventRequest) -> JSONResponse:
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
+    archive_client.delete_calendar_item_by_external(req.provider, event_id)      # gone from the page too, at once
     return JSONResponse(payload)
 
 
 @app.patch("/api/calendar/events/{event_id}")
 def update_event(event_id: str, req: UpdateEventRequest) -> JSONResponse:
+    if req.provider == my_calendar.LOCAL:
+        u = req.updates
+        body = {"title": u.get("title"), "note": u.get("description"), "location": u.get("location"), "start": u.get("start_datetime"),
+                "end": u.get("end_datetime"), "all_day": u.get("all_day")}
+        out = _calendar_guard(my_calendar.change, f"{my_calendar.LOCAL}:{event_id}", {k: v for k, v in body.items() if v is not None})
+        return JSONResponse({"success": True, **out})
     status_code, payload = _route_hecate(
         method="PUT",
         path=f"/api/gateway/calendar/events/{event_id}",
@@ -850,6 +887,26 @@ def refresh_provider(provider: str) -> dict:
     return payload
 
 
+def _calendar_guard(fn, *args, **kwargs):
+    try:
+        return fn(*args, **kwargs)
+    except (my_calendar.CalendarError, agenda_assistant.AgendaError, weekly_coach.CoachError) as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+def _besides_events(days: int, plan: bool = True) -> list[dict]:
+    """What the days hold besides the calendar events: reminders, plan, deadlines, birthdays, holidays."""
+    first = datetime.now(day_view._tz()).date()
+    try:
+        rows = my_calendar.span(first, first + timedelta(days=days - 1))
+    except Exception as exc:  # noqa: BLE001 — the events answer also when the rest can't be read
+        logger.warning("[🔄] event=agenda_besides_unavailable error=%s", exc)
+        return []
+    return [{**{k: r[k] for k in ("id", "layer", "title", "detail", "start", "all_day", "state")}, "date": r["first"]}
+            for r in rows if r["state"] not in ("done", "skipped") and (plan or r["layer"] != "plan")
+            and r["source"] not in my_calendar.PROVIDERS and not (r["source"] == my_calendar.LOCAL and r["layer"] == "commitments")]
+
+
 @app.get("/api/calendar/agenda")
 def get_agenda(
     days: int = Query(
@@ -862,8 +919,13 @@ def get_agenda(
     """Return upcoming calendar items from Archive for the requested window.
 
     This endpoint is used by Telegram commands (``/agenda``, ``/agenda_today``)
-    and by Oracle when the user asks about their schedule.
+    and by Oracle when the user asks about their schedule. ``also`` (without filters): what those days hold besides the
+    events, reminders, plan, deadlines, birthdays and holidays.
     """
+    return _agenda_answer(days, source, kind)
+
+
+def _agenda_answer(days: int, source: str | None, kind: str | None, plan: bool = True) -> dict:
     # Window starts at local midnight: "today's agenda" used to start at "now",
     # hiding events already started today and all-day events (stored 00:00).
     from zoneinfo import ZoneInfo
@@ -876,17 +938,21 @@ def get_agenda(
         source=source,
         kind=kind,
         limit=200,
+        exclude_source=None if source else agenda_assistant.SOURCE,
     )
     if not source:
         # The assistant's own agenda (source=hestia) is not part of the user's calendar.
-        items = [i for i in items if i.get("source") != agenda_assistant.SOURCE]
+        items = [i for i in items if i.get("source") != agenda_assistant.SOURCE and i.get("kind") != "reminder"]
+    also = _besides_events(days, plan) if not source and not kind else []
     return {
         "from": now.isoformat(),
         "to": to_time.isoformat(),
         "days": days,
         "count": len(items),
         "items": items,
-        "display": agenda_display(items, days, now),
+        "also": also,
+        "display": agenda_display([*items, *({"title": a["title"], "location": a["detail"], "all_day": a["all_day"],
+                                              "start_at": a["start"] or f"{a['date']}T00:00:00{now.strftime('%z')}"} for a in also)], days, now),
     }
 
 
@@ -894,7 +960,7 @@ def get_agenda(
 def get_agenda_today() -> dict:
     """Today's items (MCP ``agenda_today``) and what the week plan has today, still to do: «what do I do today» is both.
     Without the plan the answer was «nothing in the agenda» on a day with a workout in it (2026-12-22)."""
-    out = get_agenda(days=1, source=None, kind=None)
+    out = _agenda_answer(1, None, None, plan=False)
     try:
         plan = [{k: i.get(k) for k in ("title", "label", "start_at", "minutes", "status", "time_of_day")}
                 for i in weekly_coach.today_items(None) if i.get("status") not in ("skipped", "done", "cancelled")]
@@ -920,6 +986,7 @@ def agenda_display(items: list[dict], days: int, start: datetime) -> dict:
     """Telegram card of the agenda (hestia_common.display): one line per item, grouped by day when days > 1."""
     tz = start.tzinfo
     rows, last_day = [], None
+    items = sorted(items, key=lambda i: (str(i.get("start_at"))[:10], not i.get("all_day"), str(i.get("start_at"))))
     for it in items[:30]:
         try:
             at = datetime.fromisoformat(str(it.get("start_at")).replace("Z", "+00:00")).astimezone(tz)
@@ -1332,6 +1399,47 @@ def agenda_day(date: str | None = None) -> dict:
     """One day on one line of time: the owner's calendar, his reminders, the weekly plan («Today» page)."""
     day = _coach_day(date) or weekly_coach.now().date()
     return {"date": day.isoformat(), "items": day_view.day(day)}
+
+
+class CalendarThing(BaseModel):
+    id: str = Field("", description="what to change: <source>:<id> as the calendar gives it")
+    title: str | None = None
+    start: str | None = Field(None, description="ISO date-time, or a date with all_day")
+    end: str | None = Field(None, description="ISO date-time, or the last day with all_day")
+    all_day: bool | None = None
+    location: str | None = None
+    note: str | None = None
+    kind: str | None = Field(None, description="commitment | reminder")
+    occurrence: str | None = Field(None, description="one time of a repeated thing")
+
+
+@app.get("/api/agenda/calendar")
+def my_calendar_view(start: str, end: str | None = None, own: bool = False) -> dict:
+    """The owner's calendar page: everything with a date from ``start`` to ``end`` (days, both included), in layers."""
+    first = _coach_day(start)
+    return _calendar_guard(my_calendar.view, first, _coach_day(end) or first, own)
+
+
+@app.post("/api/agenda/calendar")
+def my_calendar_add(req: CalendarThing) -> dict:
+    """A new commitment (linked calendar, or kept here without one) or reminder."""
+    return _calendar_guard(my_calendar.create, req.model_dump(exclude_none=True))
+
+
+@app.post("/api/agenda/calendar/reminder")
+def my_calendar_remind(req: CalendarThing) -> dict:
+    """Tool ``reminder_add``: a message at that time, nothing else to choose."""
+    return _calendar_guard(my_calendar.create, {**req.model_dump(exclude_none=True), "kind": "reminder"})
+
+
+@app.patch("/api/agenda/calendar")
+def my_calendar_change(req: CalendarThing) -> dict:
+    return _calendar_guard(my_calendar.change, req.id, req.model_dump(exclude_none=True, exclude={"id"}))
+
+
+@app.delete("/api/agenda/calendar")
+def my_calendar_remove(id: str, occurrence: str = "") -> dict:
+    return _calendar_guard(my_calendar.remove, id, occurrence)
 
 
 @app.get("/api/agenda/windows/{key}")

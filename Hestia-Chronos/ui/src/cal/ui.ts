@@ -77,8 +77,10 @@ export class ChronosDialog extends LitElement {
   declare open: boolean; declare heading: string; declare size: string;
   static styles = [tokens, kitStyles, css`
     :host { display: contents; }
-    .bd { position: fixed; inset: 0; background: var(--overlay); z-index: 900; display: grid; place-items: center; padding: 16px; }
-    .dlg { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
+    /* A native dialog: it stands over everything of the site, the phone's bar and the assistant's figure too. */
+    .bd { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; box-sizing: border-box; background: var(--overlay);
+      color: var(--text); place-items: center; padding: 16px; } .bd[open] { display: grid; } .bd::backdrop { background: none; }
+    .dlg { background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
       width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
     :host([size=lg]) .dlg { width: min(720px, 100%); }
     header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px 20px; }
@@ -96,13 +98,15 @@ export class ChronosDialog extends LitElement {
   private close() { this.dispatchEvent(new CustomEvent('close')); }
   render() {
     if (!this.open) return nothing;
-    return html`<div class="bd" @click=${(e: Event) => { if (e.target === e.currentTarget) this.close(); }}>
-      <div class="dlg" role="dialog" aria-modal="true" aria-label=${this.heading}>
+    return html`<dialog class="bd" aria-label=${this.heading} @cancel=${(e: Event) => { e.preventDefault(); this.close(); }}
+        @mousedown=${(e: Event) => { if (e.target === e.currentTarget) this.close(); }}>
+      <div class="dlg" aria-label=${this.heading}>
         <header><h2>${this.heading}</h2><button class="x" aria-label=${tr("Close")} @click=${this.close}><hxk-icon name="x" size="18"></hxk-icon></button></header>
         <div class="body"><slot></slot></div>
         <footer><slot name="footer"></slot></footer>
-      </div></div>`;
+      </div></dialog>`;
   }
+  updated() { const d = this.renderRoot.querySelector('dialog'); if (d && !d.open) d.showModal(); }
 }
 
 /** Floating panel next to `anchor` (a DOMRect), flips to stay on screen; bottom sheet on phones. Event `close`. */
@@ -111,8 +115,9 @@ export class ChronosPop extends LitElement {
   declare open: boolean; declare anchor: DOMRect | null; declare width: number; declare placement: 'side' | 'below';
   static styles = [tokens, css`
     :host { display: contents; }
-    .scrim { position: fixed; inset: 0; z-index: 800; }
-    .p { position: fixed; z-index: 801; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    .top { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; }
+    .scrim { position: fixed; inset: 0; }
+    .p { position: fixed; background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-lg);
       box-shadow: var(--shadow-3); max-height: calc(100dvh - 24px); overflow: auto; }
     @media (max-width: 600px) {
       .scrim { background: var(--overlay); }
@@ -139,8 +144,9 @@ export class ChronosPop extends LitElement {
   }
   render() {
     if (!this.open) return nothing;
-    return html`<div class="scrim" @click=${this.close}></div><div class="p" style=${this.pos()} role="dialog"><slot></slot></div>`;
+    return html`<div class="top" popover="manual"><div class="scrim" @click=${this.close}></div><div class="p" style=${this.pos()} role="dialog"><slot></slot></div></div>`;
   }
+  updated() { const t = this.renderRoot.querySelector<HTMLElement>('.top'); if (t && !t.matches(':popover-open')) t.showPopover(); }
 }
 
 export interface MenuItem { id: string; label: string; icon?: string; danger?: boolean; divider?: boolean; }

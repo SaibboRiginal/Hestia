@@ -55,6 +55,15 @@ the home display.
 - The site shows the pages of PDF, Word, Excel, pictures and texts; other files are downloaded. New library: PDFium (`pypdfium2`), in the module's image.
 - The assistant reads, changes (same place, same id), moves and renames; «Send it to me on Telegram» goes through Hermes.
 
+### 3.3 Calendar
+- One page for everything with a date, in layers the owner shows or hides (side bar, with a small month): commitments (Google, Outlook, or kept
+  here when none is linked), reminders, week plan, deadlines, people and public holidays, and, off at first, what the assistant does by herself.
+- Days, Week, Month are modes; the last one used opens. Drag to move (with «Undo»), a click on an hour or «+» to add, the box for the rest.
+- A module puts a date in the owner's calendar by declaring `params.calendar = {layer, label, detail, page}` on its agenda event.
+- Events deleted in Google or Outlook leave the page at the next sync; the sync looks 120 days ahead instead of 30.
+- A reminder is told once, at its time; without a time, at nine in the morning. Telegram's «New reminder» writes the same thing.
+- Floating panels (dialogs, menus) are never see-through: new token `--surface-float`.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.

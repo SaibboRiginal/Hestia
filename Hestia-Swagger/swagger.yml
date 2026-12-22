@@ -2890,6 +2890,11 @@ paths:
           description: Comma list of statuses to leave out (the assistant agenda reads its live rules with cancelled,completed).
           schema:
             type: string
+        - name: exclude_source
+          in: query
+          description: One origin to leave out (hestia = only the calendar of the owner).
+          schema:
+            type: string
         - name: external_ids
           in: query
           description: Comma list of external ids (only those items, whatever their status).
@@ -5939,6 +5944,59 @@ paths:
       responses:
         "200": {description: "{date, items[{ref, at, end, all_day, title, detail, kind: event|reminder|plan|special, module, page, state: done|skipped|past|next|later}]}"}
         "422": {description: "date must be YYYY-MM-DD"}
+
+  /api/agenda/calendar:
+    get:
+      tags: [Chronos]
+      summary: "The owner's calendar: everything with a date, in layers, with the free time of each day"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+        - {name: end, in: query, schema: {type: string, format: date}, description: "Last day included (default start, at most 63 days)"}
+        - {name: own, in: query, schema: {type: boolean}, description: "Also what the assistant does by herself"}
+      responses:
+        "200": {description: "{first, last, today, items[{id, layer, title, detail, note, all_day, start, end, first, last, state, can[edit|move|remove], module, page, link, occurrence, source}], free{day: text}, layers[{id, label}], headline{text, sub}}"}
+        "422": {description: "wrong or too long period"}
+    post:
+      tags: [Chronos]
+      summary: "New commitment (linked calendar, or kept here) or reminder"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [title, start], properties: {title: {type: string}, start: {type: string}, end: {type: string}, all_day: {type: boolean}, location: {type: string}, note: {type: string}, kind: {type: string, enum: [commitment, reminder]}}}}}}
+      responses:
+        "200": {description: "{status, id, source, title, start, end, all_day}"}
+        "422": {description: "no title or wrong dates"}
+        "502": {description: "the linked calendar refused it"}
+    patch:
+      tags: [Chronos]
+      summary: "Change or move one thing (only the fields sent)"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string}, occurrence: {type: string}, title: {type: string}, start: {type: string}, end: {type: string}, all_day: {type: boolean}, location: {type: string}, note: {type: string}}}}}}
+      responses:
+        "200": {description: "{status, id}"}
+        "404": {description: "gone, or not something to change here"}
+    delete:
+      tags: [Chronos]
+      summary: "Remove one thing (a plan item is skipped)"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: id, in: query, required: true, schema: {type: string}}
+        - {name: occurrence, in: query, schema: {type: string}}
+      responses:
+        "200": {description: "{status, id}"}
+
+  /api/agenda/calendar/reminder:
+    post:
+      tags: [Chronos]
+      summary: "New reminder: a message at that time (tool reminder_add)"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [title, start], properties: {title: {type: string}, start: {type: string}, all_day: {type: boolean}, note: {type: string}}}}}}
+      responses:
+        "200": {description: "{status, id, source, title, start, end, all_day}"}
 
   /api/agenda/windows/{key}:
     get:

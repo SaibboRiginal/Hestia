@@ -184,8 +184,10 @@ def busy(start: date, end: date) -> dict[date, list[tuple[datetime, datetime]]]:
     hi = datetime.combine(end, time(0), tzinfo=tz())
     out: dict[date, list[tuple[datetime, datetime]]] = {}
     spans: list[tuple[datetime, datetime]] = []
-    for ev in archive_client.list_items(from_time=lo.isoformat(), to_time=hi.isoformat(), limit=500):
-        if ev.get("source") == agenda.SOURCE or ev.get("all_day") or str(ev.get("status") or "") == "cancelled":
+    for ev in archive_client.list_items(from_time=lo.isoformat(), to_time=hi.isoformat(), exclude_source=agenda.SOURCE,
+                                        limit=500):
+        if ev.get("source") == agenda.SOURCE or ev.get("all_day") or ev.get("kind") == "reminder" \
+                or str(ev.get("status") or "") == "cancelled":
             continue
         s, e = _local(ev.get("start_at")), _local(ev.get("end_at"))
         if s and (not e or e <= s):

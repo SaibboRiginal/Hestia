@@ -193,8 +193,11 @@ def list_items(
     source: Optional[str] = None,
     kind: Optional[str] = None,
     limit: int = 100,
+    exclude_source: Optional[str] = None,
+    external_ids: Optional[str] = None,
 ) -> list[dict]:
-    """General calendar item listing used by the agenda endpoint."""
+    """General calendar item listing. ``exclude_source`` leaves one origin out (the assistant's own agenda), so its
+    many rows never push the owner's events past ``limit``."""
     query: dict[str, Any] = {"limit": limit}
     if from_time:
         query["from_time"] = from_time
@@ -204,6 +207,10 @@ def list_items(
         query["source"] = source
     if kind:
         query["kind"] = kind
+    if exclude_source:
+        query["exclude_source"] = exclude_source
+    if external_ids:
+        query["external_ids"] = external_ids
     try:
         result = _route_archive(
             "GET", "api/calendar/items", query=query, timeout=_TIMEOUT)

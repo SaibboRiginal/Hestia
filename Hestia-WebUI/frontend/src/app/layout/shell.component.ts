@@ -19,6 +19,7 @@ import { AppearanceLayerComponent } from './appearance-layer.component';
 import { LiveOverlayComponent } from './live-overlay.component';
 import { QuickBubbleComponent } from './quick-bubble.component';
 import { MascotChatComponent } from './mascot-chat.component';
+import { SideSectionsComponent } from './side-sections.component';
 import { ChatHistoryComponent } from '../features/chat/chat-history.component';
 import { ChatSummary, ChatsService, TAG_CSS } from '../services/chats.service';
 import { ChatService } from '../services/chat.service';
@@ -38,7 +39,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  */
 @Component({
   selector: 'app-shell',
-  imports: [TrPipe, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, ToastHostComponent, DialogHostComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent],
+  imports: [TrPipe, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, ToastHostComponent, DialogHostComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
@@ -181,15 +182,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
                 <a class="item dim" routerLink="/spaces"><hx-icon name="chevron-left" [size]="16" /><span>{{ "All spaces" | tr }}</span></a>
                 <div class="p-sect">{{ f.top.label }}</div>
                 @for (t of f.tabs; track t.id) { <ng-container *ngTemplateOutlet="own; context: { $implicit: t, active: f.active }" /> }
-                @for (s of plugins.side(); track $index) {
-                  @if (s.label) { <div class="p-sect">{{ s.label }}</div> }
-                  @for (i of s.items; track $index) {
-                    <a class="item" [class.active]="i.active" [style.padding-left.px]="10 + 20 * (i.depth ?? 0)" [routerLink]="i.link" [queryParams]="i.query" [attr.title]="i.label" [attr.aria-current]="i.active ? 'page' : null" (click)="mobileOpen.set(false)">
-                      <hx-icon [name]="i.icon || 'folder'" [size]="17" /><span>{{ i.label }}</span>
-                      @if (i.count) { <small class="n">{{ i.count }}</small> }
-                    </a>
-                  }
-                }
+                <app-side-sections (left)="mobileOpen.set(false)" />
               } @else {
               @for (l of nav.spaces(); track l.id) { <ng-container *ngTemplateOutlet="space; context: { $implicit: l }" /> }
               @empty { <p class="p-empty">{{ "No space yet: the modules you install add theirs here." | tr }}</p> }
@@ -200,6 +193,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
             <div class="p-scroll">
               @for (l of groupLinks(); track l.id) { <ng-container *ngTemplateOutlet="plain; context: { $implicit: l }" /> }
               @empty { <p class="p-empty">{{ "Nothing here yet." | tr }}</p> }
+              <app-side-sections (left)="mobileOpen.set(false)" />
             </div>
           }
         }

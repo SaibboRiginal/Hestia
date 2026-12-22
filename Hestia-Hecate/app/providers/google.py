@@ -459,15 +459,16 @@ def _build_google_patch_body(updates: dict, existing: dict) -> dict:
         patch["description"] = updates["description"]
     if "location" in updates:
         patch["location"] = updates["location"]
-    if "start_datetime" in updates:
-        tz = updates.get("timezone", existing.get(
-            "start", {}).get("timeZone", "UTC"))
-        patch["start"] = {
-            "dateTime": updates["start_datetime"], "timeZone": tz}
-    if "end_datetime" in updates:
-        tz = updates.get("timezone", existing.get(
-            "end", {}).get("timeZone", "UTC"))
-        patch["end"] = {"dateTime": updates["end_datetime"], "timeZone": tz}
+    # An all-day event has ``date``, a timed one ``dateTime``: a patch merges, so the other one is cleared.
+    for side in ("start", "end"):
+        value = updates.get(f"{side}_datetime")
+        if not value:
+            continue
+        if updates.get("all_day"):
+            patch[side] = {"date": str(value)[:10], "dateTime": None, "timeZone": None}
+        else:
+            tz = updates.get("timezone", existing.get(side, {}).get("timeZone", "UTC"))
+            patch[side] = {"dateTime": value, "timeZone": tz, "date": None}
     return patch
 
 

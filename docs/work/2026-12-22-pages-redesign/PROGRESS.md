@@ -7,7 +7,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Wardrobe (seen at 1366/820/390 on the bench with real photos)
 - [ ] Wardrobe: bring in the owner's outfits (private file, outside the repo)
 - [x] Documents
-- [ ] Calendar
+- [x] Calendar (seen at 1366/390 on the bench: three views, drag and undo, add, change, remove; not tried with a real Google account)
 - [ ] Assistant
 - [ ] Notices and planned things
 - [ ] Settings
