@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.1 |
+| **Version** | 2.2 |
 | **Source** | User via external chat (project thread «Progettare un marketplace Claude per Hestia», 2026-10-30) |
 | **Status** | Approved 2026-10-30 (Marko, cards) — implemented, see PROGRESS.md; Marko real run pending |
 
@@ -10,6 +10,7 @@ Versioning: minor = refinement, major = scope/design change.
 
 | Version | Date | Change | Reason |
 |---|---|---|---|
+| 2.2 | 2026-12-22 | Ready for Marko's test: mod code English (modes `off · tools · hestia`, panes `memory · status · development`, commands in English plus the words of each language), band texts translated by the owner's language carried by `assistant_profile` (`language`, read in both on-modes), hidden prompts English; install lines fixed everywhere (`/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, Claude app Plugins page) | the English rename left the mod half Italian with type errors; the documented install line was wrong (Marko 2026-12-22: «make the bar ready so I can test it») |
 | 1.0 | 2026-10-30 | Plugin `hestia` (MCP + 5 skills + commands) + `hestia-dev` + marketplace | first request |
 | 2.1 | 2026-10-30 | Answers: three modes, default *off*, Claude memory import only on command with preview. Implementation details: cap is `oracle.chat.profile_max_tokens` (group Contesto, advanced); the Memoria page already filters by origin (no change); the mod's MCP server uses OAuth only (no token header in the plugin); prompt section refreshed per request (no invalidate needed); `check.py` replaced by `claude plugin validate` + `claude plugin test` (the plugins' own tests), CI has no Claude CLI | Marko's answers on the cards; what the code showed |
 | 2.0 | 2026-10-30 | Main piece becomes a **Claude Code mod** (function hooks): band above the prompt with modes like Ponytail v5, Hestia persona only when switched on, near-zero context when off, persona/instructions/memory served live by Hestia like Oracle, shared memory both ways, icon coherent with the README. Skills of plugin `hestia` dropped (their know-how is served by Hestia when on). | Marko: "like Ponytail v5" (screenshot of its band), "only when I want", "don't eat context", "work like Oracle", share memory, personality and system instructions |
