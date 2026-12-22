@@ -51,6 +51,7 @@ def build(memory_service=None, *, client: str = "claude", session: str = "") -> 
     """The block another AI adds to its system prompt, plus a revision to cache it by.
 
     ``language`` is the owner's language code: the other AI's own texts (the mod's band) follow it.
+    ``name`` is the name the owner gave the assistant: «Hestia» is the app, those texts call the assistant by it.
 
     Order: persona → style → the user's instructions → the client contract → memory digest (what is left of
     the budget). Persona and contract are never cut; instructions and memory are."""
@@ -78,4 +79,5 @@ def build(memory_service=None, *, client: str = "claude", session: str = "") -> 
                 client, len(text), len(memory), revision)
     return {"client": client, "revision": revision, "text": text,
             "tokens_estimate": len(text) // _CHARS_PER_TOKEN, "memories": len(memory),
-            "max_tokens": max_chars // _CHARS_PER_TOKEN, "language": prompt_config.owner_language()}
+            "max_tokens": max_chars // _CHARS_PER_TOKEN, "language": prompt_config.owner_language(),
+            "name": prompt_config.assistant_label()}

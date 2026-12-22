@@ -2,6 +2,15 @@
 
 export type HestiaMode = 'off' | 'tools' | 'hestia'
 
+/** The band's four buttons: each asks for a confirmation first. */
+export type HestiaAction = 'remember' | 'memory' | 'status' | 'development'
+
+/** What a press may be waiting to do: a button, or handing a repair to Claude. */
+export type HestiaAsk = HestiaAction | 'fix'
+
+/** How the band speaks: the owner's language code and the name they gave the assistant. */
+export type HestiaVoice = { language: string; name: string }
+
 export type HestiaPane = 'memory' | 'status' | 'development' | 'help'
 
 export type HestiaProfile = {
@@ -9,14 +18,14 @@ export type HestiaProfile = {
   text: string
   tokens: number
   memories: number
-  /** The owner's language code (Hestia's «Language» setting): the band's texts follow it. */
-  language: string
   at: number
 }
 
 export type HestiaStatus = {
   online: boolean
-  services: string
+  all: number
+  /** Only the parts that do not work. */
+  bad: { name: string; state: string; error: string }[]
   queue: number | null
   at: number
 }
@@ -32,6 +41,8 @@ declare module 'claude-code' {
       notes: number
       pane: { kind: HestiaPane; rows: HestiaRow[]; error: string } | null
       busy: string
+      voice: HestiaVoice | null
+      asking: { id: HestiaAsk; at: number } | null
     }
   }
 }
