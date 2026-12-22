@@ -17,7 +17,8 @@ interface Kept { el: Element; dx1: number; dx2: number; dy: number }
 /**
  * The page as a platform game sees it (docs/work/2026-12-22-mascot-game): the visible top edges of its blocks, also
  * inside the plugin pages (shadow roots). It only reads the page, it never touches it. `scan` is the full reading
- * (after a change), `follow` moves what is already known (while the page scrolls).
+ * (after a change), a few milliseconds at a time; `follow` moves what is already known (while the page scrolls or the
+ * window is resized).
  */
 export class World {
   platforms: Platform[] = [];
@@ -37,57 +38,81 @@ export class World {
   /** Blocks that were not there at the previous reading. */
   fresh: Element[] = [];
 
-  scan(height: number): void {
+  /** The whole reading at once. */
+  scan(height: number): void { for (const _ of this.read(height)) { /* to the end */ } }
+
+  /** The reading in small pieces: whoever calls stops when the time of a frame is over; the platforms change only at the end. */
+  *read(height: number): Generator<void> {
     this.width = window.innerWidth;
     const vh = window.innerHeight;
     const bar = document.querySelector('.tabbar');                     // phone: the bottom bar is the ground
     const barBox = bar?.getBoundingClientRect();
     this.floor = barBox && barBox.height > 0 ? barBox.top : vh - 2;
-    this.zones = [];
-    this.controls = [];
+    const zones: Box[] = [], controls: Box[] = [], fresh: Element[] = [], head = Math.max(HEAD, height + 6);
     const raw: { el: Element; r: Box }[] = [];
-    this.fresh = [];
     let left = MAX_ELEMENTS;
-    const visit = (el: Element): void => {
+    const visit = (el: Element, next: Element[]): void => {
       if (left-- <= 0 || SKIP.has(el.tagName) || el.matches(OFF)) return;
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
-      if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); this.zones.push(z); this.controls.push(z); return; }
-      if (inView && r.width > 0 && CONTROL.has(el.tagName)) this.controls.push(r);
-      if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > HEAD && r.top < this.floor - 14
+      if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
+      if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
+      if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14
           && !(r.width > this.width * .9 && r.height > vh * .8) && this.solid(el, r)) raw.push({ el, r });
-      for (const c of (el as HTMLElement).shadowRoot?.children ?? []) visit(c);
-      if (el.tagName !== 'BUTTON' && el.tagName !== 'SELECT' && !(el.tagName === 'A' && r.height < 70)) for (const c of el.children) visit(c);
+      for (const c of (el as HTMLElement).shadowRoot?.children ?? []) next.push(c);
+      if (el.tagName !== 'BUTTON' && el.tagName !== 'SELECT' && !(el.tagName === 'A' && r.height < 70)) for (const c of el.children) next.push(c);
     };
-    visit(document.body);
+    const todo: Element[] = [document.body];
+    for (let i = 0; i < todo.length && left > 0; i++) { visit(todo[i], todo); if (i % 20 === 19) yield; }
     const typing = deepActive();
-    if (typing && /^(INPUT|SELECT)$/.test(typing.tagName)) this.zones.push(typing.getBoundingClientRect());
+    if (typing && /^(INPUT|SELECT)$/.test(typing.tagName)) zones.push(typing.getBoundingClientRect());
+    this.zones = zones;                                                // `cut` reads them
 
-    const seen = raw.filter(({ el, r }) => this.onTop(el, r)).sort((a, b) => (b.r.right - b.r.left) - (a.r.right - a.r.left));
-    const out: Platform[] = [];
-    this.kept.clear();
+    raw.sort((a, b) => (b.r.right - b.r.left) - (a.r.right - a.r.left));
+    const out: Platform[] = [], kept = new Map<number, Kept>();
     const add = (el: Element | null, id: number, x1: number, x2: number, y: number, top: Box | null) => {
       let part = 0;
       for (const [a, b] of this.cut(x1, x2, y, height)) {
         if (b - a < this.narrowest) continue;
         const pid = id + part++ * .1;                                   // pieces of one block keep their number
         out.push({ id: pid, x1: a, x2: b, y, el });
-        if (el && top) this.kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: 0 });
+        if (el && top) kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: 0 });
       }
     };
-    for (const { el, r } of seen) {
+    let looked = 0;
+    for (const { el, r } of raw) {
       if (out.length >= MAX_PLATFORMS) break;
       // A child with the same edge as its parent is the same platform.
       if (out.some(p => Math.abs(p.y - r.top) < 7 && p.x1 <= r.left + 6 && p.x2 >= r.right - 6)) continue;
+      if (++looked % 6 === 0) yield;
+      if (!this.onTop(el, r)) continue;
       let id = this.ids.get(el);
       if (!id) { id = this.seq++; this.ids.set(el, id); }
-      if (!this.known.has(el)) { this.known.add(el); if (!this.first) this.fresh.push(el); }
+      if (!this.known.has(el)) { this.known.add(el); if (!this.first) fresh.push(el); }
       add(el, id, Math.max(0, r.left), Math.min(this.width, r.right), r.top, r);
     }
     add(null, 1, 0, this.width, this.floor, null);
+    // The message box takes the whole ground and there is nothing else: then on its edge, never nowhere.
+    if (!out.length) { const z = zones.sort((a, b) => a.top - b.top)[0]; out.push({ id: 2, x1: Math.max(0, z?.left ?? 0), x2: Math.min(this.width, z?.right ?? this.width), y: z?.top ?? this.floor, el: null }); }
+    this.kept = kept;
+    this.controls = controls;
+    this.fresh = fresh;
     this.platforms = out;
     this.first = false;
+  }
+
+  /** The window has another size: the ground at once, the blocks where they are now. */
+  resize(): void {
+    const bar = document.querySelector('.tabbar')?.getBoundingClientRect(), old = this.width;
+    this.width = window.innerWidth;
+    this.floor = bar && bar.height > 0 ? bar.top : window.innerHeight - 2;
+    this.follow();
+    for (const p of this.platforms) {
+      if (p.id < 2) { p.y = this.floor; if (p.x2 >= old - 1) p.x2 = this.width; }
+      p.x1 = Math.max(0, p.x1);
+      p.x2 = Math.min(this.width, p.x2);
+    }
   }
 
   /** While the page scrolls: the same blocks at their new place. */
@@ -97,7 +122,7 @@ export class World {
       if (!k) continue;
       const r = k.el.getBoundingClientRect();
       if (!k.el.isConnected || r.height === 0 || r.top < 20 || r.top > this.floor) { p.y = -9999; continue; }   // gone: whoever is on it falls
-      p.x1 = r.left + k.dx1; p.x2 = r.left + k.dx2; p.y = r.top;
+      p.x1 = r.left + k.dx1; p.x2 = Math.min(r.right, r.left + k.dx2); p.y = r.top;
     }
   }
 

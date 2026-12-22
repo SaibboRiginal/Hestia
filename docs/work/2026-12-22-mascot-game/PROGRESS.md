@@ -39,4 +39,14 @@
 - [x] Words and refusals for a cartoon, tried with two real models (a general one and one for anime)
 - [x] Colours and clothes of the first drawing in every pose
 - [x] Help of «Image model», docs, texts, tests
+- [x] PR green and merged (#171)
+
+## Phase 7 — new ready-made characters (SPEC v1.6)
+- [x] Versions shown to the owner, choice made (eight creatures, the first woman of true proportions)
+- [x] Creatures: cut-out, eyes and mouth, 13 animations each
+- [x] Woman: seven expressions
+- [x] Woman: 16 animations with one posture of the arms (redrawn postures gave a third arm or another person: dropped)
+- [x] Aphrodite: list, names, defaults, guides of the studio
+- [x] Resize: never out of sight, reading of the page in small pieces, measured before and after
+- [x] Docs, tests, check on the page (computer, phone, page «Look»)
 - [ ] PR green and merged

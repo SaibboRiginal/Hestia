@@ -108,6 +108,7 @@ export class AphroditeSprite extends LitElement {
 const styles = css`
   .role { display: grid; gap: 10px; } .role + .role { margin-top: 18px; }
   .cast { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); }
+  .slot, .who { min-width: 0; } .who { overflow: hidden; }           /* a wide frame is mostly empty: its sides are cut, not the card */
   .who { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-height: 150px; padding: 12px 8px 10px;
     border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface-2); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
   .who:hover { border-color: var(--border-strong); }
