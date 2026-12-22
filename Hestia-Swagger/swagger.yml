@@ -7597,6 +7597,15 @@ paths:
         "403": {description: A read-only access called a write tool}
         "429": {description: "Over the per-minute limit (Retry-After: 60)"}
 
+  /api/events/registry-changed:
+    post:
+      tags: [MCP]
+      summary: Hub's webhook — a module came or went, the tool list is read again (Telegram has the same path)
+      servers:
+        - url: http://localhost:19013
+      responses:
+        "200": {description: "{status: ok}"}
+
   /api/mcp/ui/tools:
     get:
       tags: [MCP]

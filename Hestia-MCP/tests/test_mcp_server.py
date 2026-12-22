@@ -139,3 +139,17 @@ class TestSharedRules:
         cmds = {cm["command"]: cm for cm in (as_command(t) for t in client.list_tools())}
         assert cmds["forge_approve"]["path"] == "/api/forge/tasks/$task_id/approve" and cmds["forge_approve"]["writes"]
         assert client.call("forge_tasks", {"limit": 1}) == (True, [{"id": "t1"}])
+
+
+@pytest.mark.unit
+def test_a_module_that_arrives_is_seen_at_once(monkeypatch):
+    """Daily use 2026-12-22: after a restart of everything the chat answered «Unknown tool» for a minute."""
+    from unittest.mock import MagicMock
+    from core import catalog as c
+    lists = [["a"], ["a", "b"]]
+    monkeypatch.setattr(c.requests, "get", lambda *a, **k: MagicMock(
+        json=lambda: {"commands": [{"command": n} for n in (lists.pop(0) if len(lists) > 1 else lists[0])]}))
+    cat = c.ToolCatalog("http://hub/api")
+    assert cat.count() == 1 and cat.count() == 1
+    cat.registry_changed()
+    assert cat.count() == 2

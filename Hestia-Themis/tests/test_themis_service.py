@@ -197,7 +197,6 @@ def test_preset_choices_are_translated_like_their_group():
 def test_search_finds_a_setting_by_the_words_the_owner_reads(monkeypatch):
     """«conferma» found nothing: only the declared English words were searched. The language is read outside the
     registry's lock (it is a setting itself: with the lock held the whole service stopped)."""
-    from core.registry import Registry
     from hestia_common import i18n
     reg = Registry()
     reg.register("x", [{"key": "x.a", "label": "Week start", "help": "", "group": "Personal", "module": "x"}], [])

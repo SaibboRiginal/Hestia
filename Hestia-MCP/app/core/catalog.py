@@ -25,6 +25,8 @@ logger = logging.getLogger("hestia_mcp.catalog")
 
 # Command discovery predates the WebUI name: its commands use the client key "ui".
 CLIENT_KEYS = {"webui": "ui"}
+# A module registers a moment before its tools answer: for this long after a change the list is read again often.
+SETTLING_SECONDS, SETTLING_TTL = 45, 3
 _META_KEYS = ("method", "path", "response_mode", "response_prompt", "arguments_help", "arg_picker", "clients",
               "telegram_visible", "telegram_help_visible", "telegram_group", "telegram", "query_template",
               "body_template", "summary")
@@ -80,9 +82,17 @@ class ToolCatalog:
         self._hub = hub_api_url.rstrip("/")
         self._commands: list[dict] = []
         self._ts = 0.0
+        self._changed_at = 0.0
+
+    def registry_changed(self) -> None:
+        """A module came or went (Hub's webhook): the next reading asks again. At the start of the whole system the list
+        read first held a few modules only, and the chat had no tools of the others until the cache ran out."""
+        self._ts, self._changed_at = 0.0, time.time()
 
     def commands(self, refresh: bool = False) -> list[dict]:
         ttl = int(settings.get(TOOLS_CACHE_TTL))
+        if time.time() - self._changed_at < SETTLING_SECONDS:
+            ttl = min(ttl, SETTLING_TTL)
         if not refresh and self._commands and time.time() - self._ts < ttl:
             return self._commands
         try:

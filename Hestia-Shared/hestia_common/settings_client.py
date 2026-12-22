@@ -355,8 +355,10 @@ class SettingsClient:
 
         def _loop():
             ok = first if first is not None else self.register()
+            wait = 2.0      # when everything starts together Themis is a few seconds late: until then a module uses defaults
             while True:
-                time.sleep(refresh_seconds if ok else retry_seconds)
+                time.sleep(refresh_seconds if ok else min(wait, retry_seconds))
+                wait = 2.0 if ok else wait * 2
                 ok = self.register()
 
         thread = threading.Thread(target=_loop, daemon=True, name=f"settings-register-{self.owner}")
