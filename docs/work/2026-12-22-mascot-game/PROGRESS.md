@@ -25,4 +25,12 @@
 - [x] Aphrodite: `/sticker` (WebP 512, white line around)
 - [x] Telegram: sends it after the text, never more often than the minimum gap (setting)
 - [x] Docs, swagger, texts, tests
-- [x] PR green and merged
+- [x] PR green and merged (#165)
+
+## Phase 5 — calm, pointer, CPU (SPEC v1.4)
+- [x] Three paces, calm by default; still while the owner writes; not in front of controls; whole body on the block
+- [x] Pointer: look, paw, purr, chase only when teased
+- [x] Menu of the pet: pace, change the character, hide with undo; row in the settings
+- [x] Loop slower at rest, measured in the browser before and after
+- [x] Docs, texts, engine tests
+- [ ] PR green and merged

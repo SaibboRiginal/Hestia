@@ -1,18 +1,19 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
-import { NavigationEnd, Router } from '@angular/router';
-import { ToastService } from '../../ui';
-import { assistantName, TrPipe } from '../../core/i18n';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { IconComponent, ToastService } from '../../ui';
+import { assistantName, tr, TrPipe } from '../../core/i18n';
 import { AppearanceService } from '../../services/appearance.service';
 import { ChatService } from '../../services/chat.service';
 import { LiveVoiceService } from '../../services/live-voice.service';
-import { MascotService, Moment, StageOrder } from '../../services/mascot.service';
+import { MascotService, Moment, PACE_CHOICES, StageOrder } from '../../services/mascot.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { PresenceService } from '../../services/presence.service';
 import { VoiceService } from '../../services/voice.service';
 import { AssistantAct, AssistantBrain, Doing, freeSpot } from './assistant-brain';
 import { Body } from './body';
-import { PetAct, PetBrain } from './pet-brain';
-import { Sprite } from './sprite';
+import { REACH } from './path';
+import { Pace, PetAct, PetBrain } from './pet-brain';
+import { Character, Sprite } from './sprite';
 import { World, deepActive, deepHit } from './world';
 
 const HOME = 'hx.assistant.place';
@@ -34,18 +35,19 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
  * <hx-characters> — the assistant made visible and a pet, on every page (docs/work/2026-12-22-mascot-game). The pet uses
  * the blocks of the page like a platform game (`world`, `path`, `body`) with a head of its own (`pet-brain`); the
  * assistant floats where the owner puts it, shows what it is doing and judges the pet (`assistant-brain`). No model
- * here: an order of the assistant (`MascotService.order`) only says who, what and where. One loop outside Angular,
- * stopped while the tab is hidden, slow while they sleep. Click on the assistant = mini chat, hold = «Talk».
+ * here: an order of the assistant (`MascotService.order`) only says who, what and where. One loop outside Angular:
+ * stopped while the tab is hidden, at most 60 steps a second while somebody moves, a few while they rest or sleep. Click
+ * on the assistant = mini chat, hold = «Talk»; right click (on touch: hold the pet) = pace, hide, change.
  */
 @Component({
   selector: 'hx-characters',
-  imports: [TrPipe],
+  imports: [IconComponent, RouterLink, TrPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (look.pet()) {
       <div class="c" #pet>
         <canvas #petCanvas aria-hidden="true"></canvas>
-        <div class="hit pet" (pointerdown)="down('pet', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()"></div>
+        <div class="hit pet" (pointerdown)="down('pet', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('pet', $event)"></div>
         <span class="zz" #petZ aria-hidden="true">z<small>z</small></span>
       </div>
     }
@@ -53,7 +55,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
       <div class="c" #assistant [class.left]="side() === 'left'">
         <canvas #assistantCanvas aria-hidden="true"></canvas>
         <button class="hit" [attr.aria-label]="name" (keydown.enter)="tap()" (keydown.space)="tap(); $event.preventDefault()"
-                (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()"></button>
+                (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('assistant', $event)"></button>
         @if (doing() === 'listen') { <span class="ring" aria-hidden="true"></span> }
         @if (doing() === 'think') { <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> }
         @if (doing() === 'sleep') { <span class="zz on" aria-hidden="true">z<small>z</small></span> }
@@ -66,6 +68,19 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
             </div>
           }
         }
+      </div>
+    }
+    @if (menu(); as m) {
+      <div class="hx-ctx-scrim" (click)="menu.set(null)" (contextmenu)="menu.set(null); $event.preventDefault()"></div>
+      <div class="hx-ctx hx-fade-in" role="menu" [style.left.px]="m.x" [style.top.px]="m.top" [style.bottom.px]="m.bottom" (keydown.escape)="menu.set(null)">
+        @if (m.who === 'pet') {
+          @for (p of paces; track p.value) {
+            <button type="button" role="menuitemradio" [attr.aria-checked]="mascot.pace() === p.value" (click)="mascot.setPace(p.value); menu.set(null)">
+              <hx-icon [name]="mascot.pace() === p.value ? 'check' : p.icon" [size]="16" />{{ p.label }}</button>
+          }
+        }
+        <button type="button" role="menuitem" class="next" routerLink="/p/aphrodite/look" (click)="menu.set(null)"><hx-icon name="palette" [size]="16" />{{ "Change the character" | tr }}</button>
+        <button type="button" role="menuitem" (click)="hide(m.who)"><hx-icon name="eye-off" [size]="16" />{{ "Hide" | tr }}</button>
       </div>
     }`,
   styles: [`
@@ -95,6 +110,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
     .say button { align-self: flex-start; font-size: 13px; color: var(--accent); padding: 0; background: none; border: 0; cursor: pointer; }
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
+    .next:not(:first-child) { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 9px; }
     :host-context([data-motion=off]) *, :host-context([data-motion=off]) .zz { animation: none !important; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
   `],
@@ -118,6 +134,8 @@ export class CharactersComponent {
   private herBox = viewChild<ElementRef<HTMLElement>>('assistant');
   private herCanvas = viewChild<ElementRef<HTMLCanvasElement>>('assistantCanvas');
 
+  readonly menu = signal<{ who: Character['role']; x: number; top: number | null; bottom: number | null } | null>(null);
+  readonly paces = PACE_CHOICES;
   readonly side = signal<'left' | 'right'>('right');
   readonly doing = computed<Doing>(() => {
     const live = this.live.state();
@@ -146,6 +164,7 @@ export class CharactersComponent {
   private wantScan = true;
   private pageAt = 0;
   private inputAt = performance.now() / 1000;
+  private typedAt = -99;
   private frameId = 0;
   private timerId: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
@@ -185,14 +204,14 @@ export class CharactersComponent {
   private start(): void {
     const on = (t: EventTarget, name: string, fn: (e: any) => void, capture = false) => t.addEventListener(name, fn, { passive: true, capture, signal: this.abort.signal });
     on(window, 'pointermove', (e: PointerEvent) => { this.cursor = { x: e.clientX, y: e.clientY, at: this.now() }; this.here(); }, true);
-    on(window, 'keydown', () => this.here(), true);
+    on(window, 'keydown', () => { this.typedAt = this.now(); this.here(); }, true);
     on(window, 'pointerdown', () => this.here(), true);
     on(window, 'scroll', () => { this.scrolledAt = this.now(); }, true);
     on(window, 'resize', () => { this.wantScan = true; this.goHome(true); });
     on(window, 'click', (e: MouseEvent) => this.used(e), true);
     on(document, 'visibilitychange', () => { if (!document.hidden) this.wake(); });
     new MutationObserverUntil(document.body, () => { this.wantScan = true; }, this.abort.signal);
-    const sub = this.router.events.subscribe(e => { if (e instanceof NavigationEnd) { this.pageAt = this.now(); this.wantScan = true; this.brain.boredom = Math.min(1, this.brain.boredom + .25); } });
+    const sub = this.router.events.subscribe(e => { if (e instanceof NavigationEnd) { this.pageAt = this.now(); this.wantScan = true; this.brain.boredom = Math.min(1, this.brain.boredom + .1); } });
     this.abort.signal.addEventListener('abort', () => sub.unsubscribe());
     this.wake();
   }
@@ -236,7 +255,8 @@ export class CharactersComponent {
 
   private frame(): void {
     if (this.stopped || document.hidden) return;                       // visibilitychange starts it again
-    const now = this.now(), dt = Math.min(.05, now - this.last);
+    const now = this.now(), dt = Math.min(.2, now - this.last);
+    if (dt < 1 / 75) { this.frameId = requestAnimationFrame(() => this.frame()); return; }       // a 144 Hz screen: 60-70 steps are enough
     this.last = now;
     const pet = this.look.pet(), her = this.look.assistant();
     if (pet || her) {
@@ -244,17 +264,17 @@ export class CharactersComponent {
       this.moveAll(dt, now);
       this.drawAll(now);
     }
-    // Nothing to see moving: a few looks a second are enough.
-    const quiet = (!pet && !her) || this.still && !this.grab
-      || (!this.grab && !this.her.flying && this.doing() !== 'talk' && !this.body.moving && this.brain.task?.act === 'sleep' && now - this.inputAt > 2);
-    if (quiet) this.timerId = setTimeout(() => { this.frameId = requestAnimationFrame(() => this.frame()); }, 180);
+    // Nobody goes anywhere: only the picture changes, some steps a second are enough; fewer while they sleep.
+    const wait = !pet && !her ? 1000 : this.grab || now - this.scrolledAt < .3 ? 0 : this.still ? 200
+      : this.her.flying || (pet && this.body.moving) ? 0 : pet && this.brain.task?.act === 'sleep' && now - this.inputAt > 2 && this.doing() !== 'talk' ? 200 : 80;
+    if (wait) this.timerId = setTimeout(() => { this.frameId = requestAnimationFrame(() => this.frame()); }, wait);
     else this.frameId = requestAnimationFrame(() => this.frame());
   }
 
   /** Reads the blocks again when something changed (never more than twice a second), follows them while scrolling. */
   private readPage(now: number): void {
     if (now - this.scrolledAt < .15) this.world.follow();
-    else if ((this.wantScan && now - this.scanAt > .5) || now - this.scanAt > 3 || this.scrolledAt > this.scanAt) {
+    else if ((this.wantScan && now - this.scanAt > (this.body.moving ? .5 : 1.5)) || now - this.scanAt > 5 || this.scrolledAt > this.scanAt) {
       this.wantScan = false;
       this.scanAt = now;
       this.world.scan((this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8);
@@ -286,12 +306,16 @@ export class CharactersComponent {
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
     const half = (this.petSprite.char?.frame.w ?? 42) * this.scale('pet') * .3;
+    REACH.margin = Math.max(10, half * .85);                           // the whole body on the block, not half of it in the air
+    this.world.narrowest = half * 1.4;
+    this.brain.pace = this.mascot.pace();
+    this.brain.hand.size = { w: half * 2.4, h: (this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8 };
     this.brain.bounds = { x1: half, x2: this.world.width - half, floor: this.world.floor };
     const pet = this.look.pet();
     const typing = deepActive();
     const senses = {
-      now, platforms: this.world.platforms, cursor: this.cursor, assistant: this.look.assistant() ? this.her : null,
-      calm: !!typing && /^(TEXTAREA|INPUT)$/.test(typing.tagName) && now - this.inputAt < 20, night: this.presence.tone() === 'sleep' && now - this.inputAt > 60,
+      now, platforms: this.world.platforms, controls: this.world.controls, cursor: this.cursor, assistant: this.look.assistant() ? this.her : null,
+      calm: !!typing && /^(TEXTAREA|INPUT)$/.test(typing.tagName) && now - this.inputAt < 20 || now - this.typedAt < 6, night: this.presence.tone() === 'sleep' && now - this.inputAt > 60,
     };
     if (pet) {
       if (this.still) { if (!this.body.on && !this.body.held) this.fallAtOnce(); }
@@ -299,7 +323,7 @@ export class CharactersComponent {
       for (const n of this.brain.news.splice(0)) this.her.comment(n, now, this.doing() !== 'idle' || !!this.mascot.reaction());
     }
     if (this.still) { const at = this.her.aside ?? this.her.home; if (!this.her.held) { this.her.x = at.x; this.her.y = at.y; } }
-    else this.her.tick(dt, now, pet ? { x: this.body.x, y: this.body.y, lively: this.body.moving } : null, this.cursor);
+    else this.her.tick(Math.min(dt, .05), now, pet ? { x: this.body.x, y: this.body.y, lively: this.body.moving } : null, this.cursor);
   }
 
   /** «Reduce motion»: it is simply there, on the block below. */
@@ -365,12 +389,14 @@ export class CharactersComponent {
 
   // ── hands: tap, hold, drag, throw ─────────────────────────────────────────
   down(who: Grab['who'], e: PointerEvent): void {
+    if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const o = who === 'pet' ? this.body : this.her;
     this.grab = { who, id: e.pointerId, dx: o.x - e.clientX, dy: o.y - e.clientY, x0: e.clientX, y0: e.clientY, moved: false, held: false, trail: [] };
     clearTimeout(this.holdTimer);
     // Hold (without moving) = «Talk», like a walkie-talkie button.
     if (who === 'assistant') this.holdTimer = setTimeout(() => { const g = this.grab; if (g && !g.moved) { g.held = true; this.talk(); } }, 550);
+    if (who === 'pet' && e.pointerType === 'touch') this.holdTimer = setTimeout(() => { const g = this.grab; if (g && !g.moved) { g.held = true; this.showMenu('pet', g.x0, g.y0); } }, 550);
   }
 
   move(e: PointerEvent): void {
@@ -432,6 +458,33 @@ export class CharactersComponent {
     this.mascot.dismiss();
     if (this.router.url.startsWith('/chat')) { this.her.play('wave', 2.2, this.now()); return; }
     this.mascot.chatOpen.update(v => !v);
+  }
+
+  openMenu(who: Grab['who'], e: MouseEvent): void {
+    e.preventDefault();
+    if (this.grab?.held) return;                                       // touch: the hold already did its thing
+    this.drop();
+    this.showMenu(who, e.clientX, e.clientY);
+  }
+
+  private showMenu(who: Grab['who'], x: number, y: number): void {
+    const tall = who === 'pet' ? 260 : 110, floor = Math.min(this.world.floor || Infinity, window.innerHeight - 8);
+    const up = y > floor / 2;                                          // low on the page it opens upwards, never under the bar of the phone
+    const at = up ? Math.min(Math.max(y, tall), floor - 4) : Math.max(8, Math.min(y, floor - tall));
+    // The finger that opened the menu goes up now: that click is not a choice, nor a «close».
+    const mine = new AbortController();
+    window.addEventListener('click', e => { if (e.detail) { e.preventDefault(); e.stopPropagation(); } }, { capture: true, signal: mine.signal });
+    window.addEventListener('pointerdown', () => mine.abort(), { capture: true, once: true, signal: this.abort.signal });
+    this.zone.run(() => this.menu.set({ who, x: clamp(x, 8, window.innerWidth - 220), top: up ? null : at, bottom: up ? window.innerHeight - at : null }));
+  }
+
+  /** Off the site with one click, and back with another. */
+  async hide(who: Grab['who']): Promise<void> {
+    const c = who === 'pet' ? this.look.pet() : this.look.assistant();
+    this.menu.set(null);
+    if (!c) return;
+    if (!await this.look.choose(who, 'none')) { this.toasts.error(tr("It didn't work, try again.")); return; }
+    this.toasts.show(tr('Hidden. You find it again in Settings, Personal.'), 'info', { label: tr('alt::Undo'), run: () => void this.look.choose(who, c.id) }, 9000);
   }
 
   private talk(): void {
