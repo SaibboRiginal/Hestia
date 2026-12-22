@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
 | **Status** | In development |
 
@@ -58,10 +58,14 @@ the phone is the same as the PC; real drawn characters (pixel art or made with C
 
 ### 3.4 Packs, editor, ComfyUI
 - Page «Look»: gallery by role, live preview of every animation, create a character from own images or from ComfyUI.
-- Generated pictures become frames in the browser: flat background removed, cropped, reduced to the frame size and to
-  few colours, so they are pixel art and coherent.
-- Apollo: flows accept a reference image; ready-made flows (text to image, image to image) with the model chosen from
-  the installed ones.
+- Pictures become frames in Aphrodite (Pillow), not in the browser, so a character can be made from the chat and Telegram too:
+  flat background and ground shadow removed, poses brought to one size and near colours, every animation made from the nearest
+  pose, pixel style (few colours, outline) or drawn style.
+- From a sentence: one picture per pose, each starting from the ready-made character in that pose (grey, flat background): tried
+  with a real model, a text alone gets neither the pose nor the background right.
+- Apollo: jobs can start from a picture; ready-made workflows with the model chosen from the installed ones, so uploading one
+  is optional; jobs wait while ComfyUI is off.
+- Not in this version: the assistant composing ComfyUI workflows by itself.
 
 ### 3.5 Telegram
 - Poses of the chosen assistant and pet as stickers, sent like a reaction.

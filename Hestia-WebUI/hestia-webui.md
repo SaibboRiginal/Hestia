@@ -192,6 +192,9 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     → Oracle) and the answer may bring `mascot.stage` signals, done by `MascotService.perform` (each character its own
     orders, one after the other). When the owner is back after 10 minutes, or the assistant writes first, the site asks
     a little scene to `POST /api/appearance/direct` (few a day, limits in the settings). An order that cannot be done is ignored.
+  - A change made on the page «Look», or a drawing that arrives there, shows at once: `PluginsService.changed` (every write of a
+    plugin page through its host, or `host.event('changed')`) makes `AppearanceService` read `GET /now` again. Characters with
+    `scale` < 1 are drawings: they are drawn smooth, not in blocks.
   - Tests of the engine without a browser: `npm test` in `Hestia-WebUI/frontend` (`tests/characters.test.mjs`, also in CI).
 - **Web Push** (`services/push.service.ts`, `public/sw.js`): Impostazioni → Personali → Messaggi → *Notifiche su
   questo dispositivo*: VAPID key from `GET /api/ui/push/key` (Hermes door; no key = «Non ancora attive sul

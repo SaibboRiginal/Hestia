@@ -11,11 +11,14 @@
 ## Phase 2 — orders from the model
 - [x] Oracle marker → `mascot.stage` signal; WebUI executes
 - [x] Director (Aphrodite + Themis limits)
-- [ ] PR green and merged
+- [x] PR green and merged (#162)
 
 ## Phase 3 — packs, editor, ComfyUI
-- [ ] Aphrodite packs + editor with previews
-- [ ] Apollo reference image, ready-made flows
+- [x] Apollo: start from a picture, ready-made workflows, model from the installed ones, jobs wait while ComfyUI is off
+- [x] Aphrodite: cut-out, sheet from few drawings, poses drawn one after the other, own drawings, tools
+- [x] Page «Look»: new character, editor of the poses with previews; the site updates at once
+- [x] Docs, swagger, texts, tests
+- [ ] PR green and merged
 
 ## Phase 4 — Telegram stickers
 - [ ] Poses as stickers

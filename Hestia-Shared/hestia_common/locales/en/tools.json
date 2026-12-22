@@ -1165,5 +1165,14 @@
  },
  "mood_today": {
   "summary": "Today's mood."
+ },
+ "look_create": {
+  "summary": "Makes a new character for the site from a description: name, how it looks, pet or the assistant's figure, pixel art or drawn."
+ },
+ "look_draw": {
+  "summary": "Draws a character again, all of it or one pose."
+ },
+ "look_delete": {
+  "summary": "Deletes a character you made, after your confirmation."
  }
 }

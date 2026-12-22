@@ -108,6 +108,19 @@ class ComfyUI:
         except ComfyError:
             return False
 
+    def upload(self, data: bytes, mime: str, name: str) -> str:
+        """A picture to start from goes in ComfyUI's input folder → the value of a ``LoadImage`` node."""
+        try:
+            resp = self.http.post(f"{self.url}/upload/image", files={"image": (name, data, mime or "image/png")},
+                                  data={"overwrite": "true"}, headers=self._headers(), timeout=60)
+        except requests.RequestException as exc:
+            logger.warning("event=comfy_unreachable error=%s", type(exc).__name__)
+            raise ComfyError(tr("the image generator does not answer.")) from exc
+        if resp.status_code >= 400:
+            raise ComfyError(tr("the generator answered {0}", resp.status_code), resp.status_code)
+        out = resp.json() or {}
+        return "/".join(p for p in (out.get("subfolder"), out.get("name") or name) if p)
+
     def queue(self, graph: dict, client_id: str) -> str:
         try:
             resp = self.http.post(f"{self.url}/prompt", json={"prompt": graph, "client_id": client_id},

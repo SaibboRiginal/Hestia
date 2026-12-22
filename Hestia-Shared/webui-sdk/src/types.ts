@@ -88,6 +88,7 @@ export interface HestiaHost {
   /** Tells the site what the owner just did (docs/work/2026-11-27-webui-rethink piece 4): the WebUI turns it into a
    *  short reaction of the assistant/mascot by fixed rules (no model). Kinds: `mood_logged` {score 1-5},
    *  `workout_done` {name?, records?}, `deadline_done` {title?}, `budget_over` {category?, over?}, `item_added` {what?}.
+   *  `changed` = this module's data changed without a call of the page (a job finished): the site reads it again.
    *  Unknown kinds are ignored; optional (an older WebUI may lack it: call `host.event?.(…)`). */
   event?(kind: PageEventKind, data?: Record<string, unknown>): void;
 }

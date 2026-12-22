@@ -465,13 +465,13 @@ Details: `Hestia-Calliope/hestia-calliope.md`.
 
 ### Hestia-Apollo 🎨
 Images module «Images» (port 19022, `image_*` tools): the only caller of image generators (remote ComfyUI,
-linked from Connections: address in Themis, optional key `APOLLO_KEY_COMFYUI`); flows per purpose uploaded by the owner, one job worker woken by new jobs, ComfyUI websocket,
+linked from Connections: address in Themis, optional key `APOLLO_KEY_COMFYUI`); flows per purpose uploaded by the owner or a ready-made one with an installed model, from a text or a picture, one job worker woken by new jobs, ComfyUI websocket,
 images in Archive blobs, `callback` push to the requester or a Hermes notice. Details: `Hestia-Apollo/hestia-apollo.md`.
 
 ### Hestia-Aphrodite 🌸
 Appearance module «Look» (port 19023, `look_*` tools): decides the look of each client (today's special
 moment, dated profiles, holidays, season), the characters that live on the clients (the assistant's figure and a pet: sprite sheets,
-built-in or the owner's), per-client choice (`auto` off = standard); pictures asked to Apollo;
+built-in or the owner's, made from a sentence or from drawings), per-client choice (`auto` off = standard); pictures asked to Apollo;
 clients read `GET /api/appearance/now`. Rows in Archive `appearance-store`. Details: `Hestia-Aphrodite/hestia-aphrodite.md`.
 
 ### Weekly plan — coaches (contract, 2026-10-20)

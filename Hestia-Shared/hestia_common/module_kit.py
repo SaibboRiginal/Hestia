@@ -283,7 +283,8 @@ class FakeArchive:
 
     def _blob(self, method, path, body):
         if method == "POST":
-            bid = f"b{len(self.blobs) + 1}"
+            self.blob_count = getattr(self, "blob_count", 0) + 1       # an id is never used twice, also after a delete
+            bid = f"b{self.blob_count}"
             self.blobs[bid] = {"mime": body["content_type"], "data_b64": body["data_base64"], "meta": body.get("meta")}
             return {"blob_id": bid, "content_type": body["content_type"]}
         bid = path.split("/")[2]

@@ -43,6 +43,7 @@ _FORGE = Source(service="hephaestus", path="api/hephaestus/forge/tasks", at="tas
                 label=("title", "request"))
 _REPAIRS = Source(tool="hephaestus_tasks", at="tasks", value=("task_id",), label=("label",))
 _DEVICES = Source(tool="home_devices", value=("entity_id", "id", "name"), label=("name",), typed=True)
+_CHARACTER = Source(tool="look_characters", label=("name",))
 _FAVORITES = Source(service="lares", path="api/home/favorites", label=("label", "name"))
 _PEOPLE = Source(tool="people_list", label=("name",), typed=True)
 _PRODUCT = Source(tool="selfcare_products", label=("name",), typed=True)
@@ -144,6 +145,10 @@ LISTS: dict[str, Source] = {
     "settings_undo.key": Source(service="themis", path="api/settings/history", value=("key",), label=("label",),
                                 where={"proposable": (True,)}),
     "settings_get.key": _SETTING, "settings_propose.key": _SETTING,
+    "look_choice.assistant": replace(_CHARACTER, where={"role": ("assistant",)}),
+    "look_choice.pet": replace(_CHARACTER, where={"role": ("pet",)}),
+    "aphrodite:character": _CHARACTER, "look_delete.character": replace(_CHARACTER, where={"builtin": (False,)}),
+    "look_generate.profile": Source(service="aphrodite", path="api/appearance/profiles", value=("key",), label=("name",)),
     "image_status.job": Source(service="apollo", path="api/images/jobs", at="jobs", value=("id", "job"), label=("prompt",)),
 }
 
@@ -193,7 +198,7 @@ HIDDEN: dict[str, tuple[str, ...]] = {
                    "workdoc", "agenda_parent"),
     "iris": ("thread_id",), "hecate": ("calendar_id", "sources"), "plutus": ("import_id",), "metis": ("requested_by",),
     "hercules": ("changes", "adaptation_id"), "archive": ("domain",), "oracle": ("training_off",), "hygieia": ("position",),
-    "aphrodite": ("client",),
+    "aphrodite": ("client", "confirmed", "pose"),
 }
 
 # Optional arguments asked anyway (they can be skipped): without them the action has nothing to do.

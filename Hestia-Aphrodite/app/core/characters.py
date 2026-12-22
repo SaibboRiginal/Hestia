@@ -2,7 +2,8 @@
 
 One format for all: a PNG sprite sheet (one row per animation, one column per frame) and its description. The built-in
 ones are pixel art files of this module (``assets/characters``, drawn by ``tools/mascot_art``); the owner's are rows of
-kind ``character`` with the sheet in Archive blobs. Clients move them: here there is only how they look.
+kind ``character`` with the sheet in Archive blobs, made by ``studio.py`` from a sentence or from drawings (one without
+a sheet is still being drawn). Clients move them: here there is only how they look.
 """
 from __future__ import annotations
 
@@ -29,7 +30,7 @@ NAMES = {"spirit_she": "Spirit with long hair", "spirit_he": "Spirit with short 
          "cat_black": "Black cat", "cat_white": "White cat"}
 DEFAULT_PET = PREFIX + "cat_tabby"
 MAX_SHEET = 4_000_000        # bytes of a sheet
-MAX_SIDE = 256               # px of a frame
+MAX_SIDE = 640               # px of a frame
 
 
 @lru_cache(maxsize=1)
@@ -99,9 +100,14 @@ class Characters:
         if ref == NONE:
             return None
         try:
-            return self.get(ref or default(role), role)
+            c = self.get(ref or default(role), role)
         except NotFound:
-            return self.get(default(role), role)
+            c = None
+        return c if c and c.get("sheet") else self.get(default(role), role)
+
+    @staticmethod
+    def new_id() -> str:
+        return new_id("ch")
 
     def save(self, body: dict, cid: str | None = None) -> dict:
         old = self.get(cid) if cid else {}
@@ -119,14 +125,14 @@ class Characters:
             data.update(check_sheet(role, body), sheet=str(body["sheet"]))
         if not data.get("sheet"):
             raise Invalid(tr("at least the still pose is needed"))
-        cid = old.get("id") or new_id("ch")
+        cid = old.get("id") or self.new_id()
         self.store.upsert("character", cid, data, ref_id=name.casefold())
         return {**data, "id": cid, "builtin": False}
 
     def delete(self, ref: str) -> dict:
-        """``sheet`` = the blob nobody uses any more (the same picture can serve two characters), '' otherwise."""
+        """The deleted row: its files are the caller's to clean."""
         c = self.get(ref)
         if c["builtin"]:
             raise Invalid(tr("the ready-made characters cannot be deleted"))
         self.store.delete("character", c["id"])
-        return {"deleted": True, "sheet": "" if any(x["sheet"] == c["sheet"] for x in self.all()) else c["sheet"]}
+        return c

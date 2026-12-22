@@ -29,17 +29,19 @@ from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
 
 from .core.comfy import ComfyUI
-from .core.service import PURPOSES, Images
+from .core.service import MODEL, PURPOSES, Images
 
 API = "/api/images"
 kit = ModuleKit("apollo", port=19022, api=API, domain="images", title="Images", store="images-store",
                 when_to_use="create images (portraits, backgrounds, mascots, icons, illustrations)",
-                manual="image_create: describe the image in English in prompt, pick purpose; if ready soon you get it at once, otherwise a notice follows (image_status to see it). Workflows (image_flows) are uploaded by the user from ComfyUI.")
+                manual="image_create: describe the image in English in prompt, pick purpose; if ready soon you get it at once, otherwise a notice follows (image_status to see it). like = id of an image already made, to change it. A workflow uploaded by the user (image_flows) is used if there is one, else a ready-made one.")
 app = kit.app
 COMFY_ADDRESS = "apollo.comfyui.address"
 kit.settings.declare([
     setting(COMFY_ADDRESS, "Image server address", "string", "", group="Images", editor="connection:apollo.comfyui",
             help="Where your ComfyUI answers (e.g. http://192.168.1.50:8188): set it in Connections → ComfyUI, which also tests it."),
+    setting(MODEL, "Image model", "enum", "", group="Images", order=1, options_source=f"{API}/models",
+            help="Which of the models installed in ComfyUI makes the images. Automatic takes the first good one. An uploaded workflow uses its own."),
 ])
 connections = Connections("apollo", f"{API}/", env_file=Path(__file__).resolve().parent / ".env")
 comfy = ComfyUI("", "")
@@ -54,21 +56,32 @@ class ComfyConnector(AddressConnector):
     key_help = "The address where ComfyUI answers. The key only if you put a proxy with a password in front of it."
     guide = ("Start ComfyUI so it accepts the network: python main.py --listen 0.0.0.0 --port 8188",
              "On the same computer as Hestia the address is http://host.docker.internal:8188, otherwise the computer's IP.",
-             "Then upload a workflow in Images → Workflows (from ComfyUI: Save → API Format).")
+             "One model in ComfyUI's «checkpoints» folder is enough. If you have your own workflow, upload it in Images → Workflows.")
 
 
 comfy_card = connections.register(ComfyConnector(
     connections, settings=kit.settings, setting_key=COMFY_ADDRESS,
-    probe=lambda address, key: comfy.probe(address, key), apply=comfy.configure))
-images = Images(kit.store, comfy, kit.hub)
+    probe=lambda address, key: comfy.probe(address, key),
+    apply=lambda address, key: (comfy.configure(address, key), images.wake())))      # what waited for it starts
+images = Images(kit.store, comfy, kit.hub, kit.settings.get)
 kit.health_extra = lambda: {"configured": comfy.configured}
 kit.on_warm(comfy_card.apply_now)       # Themis values are there once the module is warm
 
 
 @app.get(f"{API}/status")
 def status():
-    return {"configured": comfy.configured, "reachable": comfy.ping() if comfy.configured else False,
-            "flows": len(images.flows()), "purposes": PURPOSES}
+    up = comfy.ping() if comfy.configured else False
+    flows_ = images.flows()
+    if up and images.waiting():
+        images.wake()                                    # jobs that waited for ComfyUI to be turned on
+    return {"configured": comfy.configured, "reachable": up, "flows": len(flows_), "purposes": PURPOSES}
+
+
+@app.get(f"{API}/models")
+def models():
+    """The models installed in ComfyUI: choices of the setting «Image model» (Themis ``options_source``)."""
+    return {"options": [{"value": "", "label": tr("Automatic")}] + [
+        {"value": m, "label": m.rsplit(".", 1)[0]} for m in (comfy.checkpoints() if comfy.configured else [])]}
 
 
 @app.get(f"{API}/flows")
@@ -93,11 +106,13 @@ def delete_flow(fid: str):
 
 @app.post(f"{API}/jobs")
 def request_job(body: dict = Body(...)):
-    """Other modules (e.g. the appearance one) ask an image here, with ``callback: {service, path}``."""
+    """Other modules (e.g. the appearance one) ask an image here, with ``callback: {service, path}``; ``image`` (Archive blob) or
+    ``image_b64`` = the picture to start from, ``strength`` 0–1 = how much it changes."""
     return images.request(body.get("prompt", ""), purpose=body.get("purpose", "generic"),
                           negative=body.get("negative", ""), width=body.get("width"), height=body.get("height"),
                           seed=body.get("seed"), callback=body.get("callback"), ref=body.get("ref", ""),
-                          by=str(body.get("by") or "module"), notify=bool(body.get("notify")))
+                          by=str(body.get("by") or "module"), notify=bool(body.get("notify")), image=body.get("image", ""),
+                          image_b64=body.get("image_b64", ""), strength=body.get("strength"))
 
 
 @app.get(f"{API}/jobs")
@@ -127,15 +142,19 @@ def _job_display(j: dict) -> dict:
         return display(tr("Image ready"), subtitle=PURPOSES.get(j["purpose"], ""), lines=[j["prompt"][:200]],
                        files=files)
     if j["status"] == "failed":
-        why = {"missing_flow": tr("a flow for this image type is missing: upload it in Images → Flows."),
+        why = {"no_model": tr("ComfyUI has no model: put one in its «checkpoints» folder."),
                "not_configured": tr("the image generator is not connected yet.")}.get(j["error"], j["error"])
         return display(tr("Image failed"), lines=[why], tone="warning")
     return display(tr("Image in progress"), lines=[tr("I'll let you know when it's ready.")])
 
 
 def _create(prompt: str, purpose: str = "generic", negative: str = "", width: int | None = None,
-            height: int | None = None) -> dict:
-    j = images.request(prompt, purpose=purpose, negative=negative, width=width, height=height, by="user", notify=True)
+            height: int | None = None, like: str = "", strength: float | None = None) -> dict:
+    start = (images.job(like).get("blob_ids") or [""])[0] if like else ""
+    if like and not start:
+        raise NotFound(tr("image not found"))
+    j = images.request(prompt, purpose=purpose, negative=negative, width=width, height=height, by="user", notify=True, image=start,
+                       strength=strength)
     if j["status"] in ("queued", "running"):
         j = images.wait(j["id"], 60)
     return {"id": j["id"], "status": j["status"], "error": j.get("error") or None, "display": _job_display(j)}
@@ -145,9 +164,11 @@ S, I = {"type": "string"}, {"type": "integer"}
 G = "look"
 kit.tools([
     MCPTool(name="image_create", description="Creates an image: prompt (better in English), purpose " +
-            "|".join(PURPOSES) + ", negative, width, height.",
+            "|".join(PURPOSES) + ", negative, width, height. like = id of an image already made, to get a changed one "
+            "(strength 0.2 = little, 0.8 = much).",
             parameters={"type": "object", "properties": {"prompt": S, "purpose": {"type": "string", "enum": list(
-                PURPOSES)}, "negative": S, "width": I, "height": I}, "required": ["prompt"]},
+                PURPOSES)}, "negative": S, "width": I, "height": I, "like": S,
+                "strength": {"type": "number"}}, "required": ["prompt"]},
             handler=_create, title="Create image", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Images", "primary": 1}),
     MCPTool(name="image_status", description="State of a requested image (and the image if ready).",
@@ -170,7 +191,7 @@ kit.tools([
             handler=lambda: (lambda fl: {"configured": comfy.configured, "items": fl, "display": display(
                 tr("Image workflows"), items=[item(f["name"], [PURPOSES.get(f["purpose"], f["purpose"])]) for f in fl],
                 lines=([] if comfy.configured else [tr("Generator not linked.")]) +
-                      ([] if fl else [tr("No workflow: upload one from the Images page.")]))})(images.flows()),
+                      ([] if fl else [tr("None uploaded: the ready-made ones are used.")]))})(images.flows()),
             title="Image workflows", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Images"}),
 ], prefix="image_")
 
@@ -186,16 +207,16 @@ kit.capabilities(transfer.capabilities)
 
 def _start_worker() -> None:
     threading.Thread(target=images.work_forever, daemon=True, name="apollo-worker").start()
-    images._wake.set()                                   # jobs left from before a restart
+    images.wake()                                        # jobs left from before a restart
 
 
 kit.on_warm(_start_worker)
 app.include_router(connections.router())
 kit.webui(icon="camera", color="purple", description="Images made with your ComfyUI: portraits, backgrounds, mascots.",
           pages=[page("images", "Images", element="apollo-images", icon="camera", order=210,
-                      help="Create an image and see the ones made. You need your ComfyUI and one flow per type."),
+                      help="Create an image and see the ones made. You need your ComfyUI with a model."),
                  page("job/:id", "Image", element="apollo-job", detail=True, parent="images"),
                  page("workflows", "Workflows", element="apollo-flows", icon="upload", order=211, parent="images",
-                      help="Upload from ComfyUI the flow saved in API format (Save → API Format), one per image type.")])
+                      help="Optional: your own ComfyUI workflows saved in API format (Save → API Format), one per image type. Without them the ready-made ones are used.")])
 kit.ui.connections(connections)
 kit.finish()
