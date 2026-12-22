@@ -31,8 +31,8 @@ const SETTINGS_ROUTES = ['/settings', '/system', '/updates', '/connections', '/m
 
 /**
  * The navigation model (docs/work/2026-11-27-webui-rethink §3, piece 1), read by the rail, the context panel, the
- * phone bar, the Spaces page and the tabs of a module page. One rule: each page declares its `place`; a sub-page is a
- * tab of its parent and never a list entry of its own.
+ * phone bar and the Spaces page. One rule: each page declares its `place`; inside a space the panel lists the pages of
+ * that space (`family`), there is no other menu on the page (docs/work/2026-12-22-pages-redesign).
  */
 @Injectable({ providedIn: 'root' })
 export class NavService {
@@ -92,7 +92,7 @@ export class NavService {
     return this.plugins.navPinned().filter(id => all.has(id)).map(id => all.get(id)!);
   });
 
-  /** The family of the module page on screen: its top page and the sub-pages shown as tabs. */
+  /** The family of the module page on screen: its top page and the pages of its space. */
   readonly family = computed<{ top: NavLink; tabs: NavLink[]; active: string } | null>(() => {
     const m = /^\/p\/([^/?#]+)\/([^?#]*)/.exec(this.url());
     if (!m) return null;
@@ -105,7 +105,7 @@ export class NavService {
     const tabs = [top, ...visible.filter(c => c.module === module && c.parent === top.local_id && !c.detail)];
     const active = tabs.find(t => t.local_id === match.page.local_id)?.id
       ?? tabs.find(t => t.local_id === match.page.parent)?.id ?? top.id;
-    return { top: this.toLink(top), tabs: tabs.length > 1 ? tabs.map(t => this.toLink(t)) : [], active };
+    return { top: this.toLink(top), tabs: tabs.length > 1 ? tabs.map(t => ({ ...this.toLink(t), label: t.inside || t.label, badge: this.plugins.badges()[t.id] ?? 0 })) : [], active };
   });
 
   /** The group of the page on screen (which rail button is lit, what the panel lists). */

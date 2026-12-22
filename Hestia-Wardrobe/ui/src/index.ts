@@ -7,6 +7,7 @@ import { WardrobePieceForm } from './form';
 import { WardrobeAccessories, WardrobePiece, WardrobePieces } from './pieces';
 import { WardrobeOutfit, WardrobeOutfitBuilder, WardrobeOutfits } from './outfits';
 import { WardrobeSuggest } from './suggest';
+import { WardrobeStart } from './start';
 import { WardrobeStats } from './stats';
 import { WardrobeCollection, WardrobeCollections } from './collections';
 import { WardrobeVocab } from './vocab';
@@ -17,6 +18,7 @@ import {
 definePlugin({
   'wardrobe-piece-form': WardrobePieceForm,
   'wardrobe-outfit-builder': WardrobeOutfitBuilder,
+  'wardrobe-start': WardrobeStart,
   'wardrobe-pieces': WardrobePieces,
   'wardrobe-accessories': WardrobeAccessories,
   'wardrobe-piece': WardrobePiece,

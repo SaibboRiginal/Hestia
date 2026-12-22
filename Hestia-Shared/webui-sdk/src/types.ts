@@ -77,6 +77,10 @@ export interface HestiaHost {
   toast(text: string, tone?: Tone, action?: { label: string; run: () => void }): void;
   confirm(title: string, text: string, opts?: { label?: string; danger?: boolean }): Promise<boolean>;
   assistant(open: AssistantOpen): void;
+  /** Sends what the owner wrote in the page's box; the answer opens next to it (kit `hxk-say`). */
+  say?(text: string, hints?: Record<string, string | number>): void;
+  /** Where the assistant's figure sits while this element is on the page (kit `hxk-hero`). */
+  seat?(el: HTMLElement | null): void;
   /** Browser notification (asks permission once). Returns false when not allowed. */
   notify(title: string, body?: string, opts?: { tag?: string }): Promise<boolean>;
   /** Per-client preferences of this plugin (stored by the WebUI in its own settings). */

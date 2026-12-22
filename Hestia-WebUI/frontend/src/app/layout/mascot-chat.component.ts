@@ -103,6 +103,15 @@ export class MascotChatComponent implements AfterViewChecked {
         setTimeout(() => this.ta()?.nativeElement.focus());
       });
     });
+    // Written in the box of a page: sent from here; while an answer is being written it waits in this box.
+    effect(() => {
+      const o = this.mascot.outbox();
+      if (o) untracked(() => {
+        this.mascot.outbox.set(null);
+        if (this.chat.isStreaming()) this.mascot.draft.set(o.text);
+        else void this.chat.sendMessage(o.text, this.session.sessionId() || '', 'auto', 'generic', o.context || undefined);
+      });
+    });
   }
 
   ngAfterViewChecked() {

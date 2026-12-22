@@ -76,3 +76,74 @@ export class HxkEmpty extends LitElement {
         ${tr('or say it in chat:')} <b>«${this.example}»</b></button>` : nothing}`;
   }
 }
+
+/**
+ * The head of a page that speaks (docs/work/2026-12-22-pages-redesign §3): the assistant's figure next to a short
+ * sentence about what is on the page, one line under it, one action on the right (default slot). The sentence is a
+ * fixed text built from the facts, never a model call. The figure comes by itself: the element tells the site where
+ * its seat is; with the figure hidden there is no empty place.
+ *
+ *   <hxk-hero kicker=${tr('Wardrobe')} heading=${tr('With «{0}» you have {1}.', …)} sub=${tr('Touch an item…')}></hxk-hero>
+ */
+export class HxkHero extends LitElement {
+  static properties = { kicker: {}, heading: {}, sub: {} };
+  declare kicker: string;
+  declare heading: string;
+  declare sub: string;
+  static styles = [tokens, kitStyles, css`
+    :host { display: flex; align-items: center; gap: 16px; min-height: 96px; }
+    .seat { display: var(--assistant-seat, none); width: 74px; height: 96px; flex: none; }
+    .t { flex: 1; min-width: 0; }
+    .k { color: var(--text-3); font-size: 13.5px; margin-bottom: 3px; } .k:empty { display: none; }
+    h1 { font: 700 clamp(20px, 2.1vw, 28px)/1.22 var(--font-display, var(--font-sans)); letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+    p { margin: 5px 0 0; color: var(--text-2); font-size: 14.5px; } p:empty { display: none; }
+    .a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+    @media (max-width: 860px) { :host { gap: 10px; min-height: 74px; flex-wrap: wrap; } .seat { width: 52px; height: 74px; } .t { flex-basis: 60%; } }
+    @media (max-width: 480px) { :host { min-height: 62px; } .seat { width: 44px; height: 62px; } }
+  `];
+  constructor() { super(); this.kicker = ''; this.heading = ''; this.sub = ''; }
+  firstUpdated() {
+    this.dispatchEvent(new CustomEvent('hxk-seat', { detail: this.renderRoot.querySelector('.seat'), bubbles: true, composed: true }));
+  }
+  render() {
+    return html`<div class="seat" aria-hidden="true"></div>
+      <div class="t"><div class="k">${this.kicker}</div><h1>${this.heading}</h1><p>${this.sub}</p></div>
+      <div class="a"><slot></slot></div>`;
+  }
+}
+
+/**
+ * The box at the bottom of a page: what the owner writes goes to the assistant with the page as context and the
+ * answer opens next to it, without leaving the page. `hints` = what is on screen (ids, filters), compact.
+ *
+ *   <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ piece: this.piece }}></hxk-say>
+ */
+export class HxkSay extends LitElement {
+  static properties = { placeholder: {}, hints: { attribute: false }, text: { state: true } };
+  declare placeholder: string;
+  declare hints: Record<string, string | number>;
+  declare text: string;
+  static styles = [tokens, kitStyles, css`
+    :host { display: block; position: sticky; bottom: 12px; z-index: 3; margin-top: auto; }
+    form { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 18px; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
+      border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); }
+    form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
+    input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; padding: 0; font-size: 15px; }
+    input:focus { box-shadow: none; }
+    button { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; flex: none;
+      background: var(--accent); color: var(--accent-contrast); } button:disabled { opacity: .4; cursor: default; }
+  `];
+  constructor() { super(); this.placeholder = ''; this.hints = {}; this.text = ''; }
+  private send(e: Event) {
+    e.preventDefault();
+    const text = this.text.trim();
+    if (!text) return;
+    this.dispatchEvent(new CustomEvent('hxk-say', { detail: { text, hints: this.hints }, bubbles: true, composed: true }));
+    this.text = '';
+  }
+  render() {
+    return html`<form @submit=${(e: Event) => this.send(e)}>
+      <input .value=${this.text} placeholder=${this.placeholder} aria-label=${tr('Message')} autocomplete="off" @input=${(e: any) => (this.text = e.target.value)}>
+      <button type="submit" ?disabled=${!this.text.trim()} aria-label=${tr('Send')}><hxk-icon name="send" size="17"></hxk-icon></button></form>`;
+  }
+}

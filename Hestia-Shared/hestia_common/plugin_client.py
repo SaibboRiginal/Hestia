@@ -69,12 +69,15 @@ def _params(params: dict | None) -> dict:
 
 
 def page(id: str, label: str, *, element: str, icon: str = "", order: int = 100, parent: str = "",
-         detail: bool = False, help: str = "", badge: dict | None = None, place: str = "") -> dict:
+         detail: bool = False, help: str = "", badge: dict | None = None, place: str = "",
+         inside: str = "") -> dict:
     """A full page. Non-detail pages are always visible by default (navigation entry); ``detail`` pages open
-    from an item (``case/:id``); ``parent`` makes a sub-page (a tab of its parent). ``badge`` = ``{source, field}``:
+    from an item (``case/:id``); ``parent`` makes a sub-page (listed in the
+    side bar inside its parent's space). ``badge`` = ``{source, field}``:
     a GET under api_prefix whose ``field`` (a number) the client shows next to the entry (e.g. unread count).
     ``place`` = where the page lives in the navigation (``PLACES``; "" = from the module kind); a sub-page follows
-    its parent."""
+    its parent. ``inside`` = the entry's name in the list of its own space, when ``label`` names the whole space
+    («Wardrobe» → «Start from an item»)."""
     if not _ID_RE.match(id):
         raise ValueError(f"bad page id {id!r}")
     if place not in PLACES:
@@ -83,7 +86,7 @@ def page(id: str, label: str, *, element: str, icon: str = "", order: int = 100,
         raise ValueError(f"page {id}: badge needs source and field")
     return {"id": id, "label": label, "element": element, "icon": icon, "order": int(order),
             "parent": parent, "detail": bool(detail or ":" in id), "help": help, "place": place,
-            "badge": {"source": badge["source"], "field": badge["field"]} if badge else None}
+            "inside": inside, "badge": {"source": badge["source"], "field": badge["field"]} if badge else None}
 
 
 def widget(id: str, label: str, *, element: str, sizes: list[str] | None = None, size: str = "",

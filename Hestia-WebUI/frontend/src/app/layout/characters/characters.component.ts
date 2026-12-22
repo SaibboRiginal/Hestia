@@ -179,6 +179,7 @@ export class CharactersComponent {
       if (c) this.herSprite.load(c, this.look.sheetUrl(c));
       this.mascot.present.set(!!c);                    // on screen = the one door to the assistant
     });
+    effect(() => { document.documentElement.style.setProperty('--assistant-seat', this.look.assistant() ? 'block' : 'none'); });
     effect(() => { document.documentElement.dataset['mascotSide'] = this.side(); });
     effect(() => {
       const r = this.mascot.reaction();
@@ -305,9 +306,11 @@ export class CharactersComponent {
     this.her.aside = spot.x === x && spot.y === y ? null : spot;
   }
 
-  /** «Today» keeps a seat for the assistant next to its sentence (`data-assistant-seat`), unless moved away from it. */
+  /** A page keeps a seat for the assistant next to its sentence («Today»: `data-assistant-seat`; module pages: the
+   *  SDK's `hxk-hero`), unless moved away from it. */
   private seat(): { x: number; y: number } | null {
-    const el = document.querySelector('[data-assistant-seat]');
+    const own = this.mascot.seat();
+    const el = document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
     if (!el) { this.leftSeat = false; return null; }
     const r = el.getBoundingClientRect();
     return this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };

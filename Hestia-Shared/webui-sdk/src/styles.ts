@@ -47,6 +47,12 @@ export const kitStyles = css`
     padding-right: var(--head-inset-end, 0px); }   /* room for the shell's settings gear, top right */
 `;
 
+/** A page with a head that speaks and a box at the bottom: it fills the height, so the box stays down. */
+export const talkStyles = css`
+  :host { display: flex; flex-direction: column; }
+  .page { flex: 1 0 auto; }
+`;
+
 export const toneColor = (tone?: string) => {
   switch (tone) {
     case 'success': return ['var(--success)', 'var(--success-soft)'];

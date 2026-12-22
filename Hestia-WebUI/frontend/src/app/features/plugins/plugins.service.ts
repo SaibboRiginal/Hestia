@@ -374,6 +374,9 @@ export class PluginsService {
       confirm: (title: string, text: string, o?: { label?: string; danger?: boolean }) => svc.dialogs.confirm(title, text, o?.label ?? tr('Confirm'), !!o?.danger),
       assistant: (o: { label: string; hints?: Record<string, string | number>; prompt?: string; suggestions?: string[] }) =>
         svc.assistant.open({ page: `plugin:${module}`, intent: 'ask', label: o.label, hints: { module, ...(o.hints ?? {}) }, prompt: o.prompt, suggestions: o.suggestions }),
+      say: (text: string, hints?: Record<string, string | number>) =>
+        svc.mascot.say(text, AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(hints ?? {}) } })),
+      seat: (el: HTMLElement | null) => { svc.mascot.seat.set(el); },
       notify: (title: string, body?: string, o?: { tag?: string }) => notify(title, body, o?.tag),
       // What the owner just did → a short reaction of the mascot by fixed rules (piece 4 of the WebUI rethink).
       event: (kind: string, data?: Record<string, unknown>) => (kind === 'changed' ? svc.touch(module) : svc.mascot.pageEvent(kind, data ?? {}, module)),

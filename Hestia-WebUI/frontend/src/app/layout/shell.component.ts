@@ -32,8 +32,8 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  * App frame (docs/work/2026-11-27-webui-rethink, piece 1): an icon rail that is always there (Today, Chat, Agenda,
  * Spaces, the assistant, the pinned pages; Search, Notifications, Settings and the assistant's state at the bottom),
  * a context panel next to it that lists what fits where you are (spaces, conversations, the agenda's or the
- * assistant's pages, Settings and the system pages), resizable and closable, and the routed page. Sub-pages are tabs
- * of their page (plugin-page), never list entries. On a phone the rail becomes a bottom bar and the panel a drawer.
+ * assistant's pages, Settings and the system pages), resizable and closable, and the routed page. Inside a space the
+ * panel lists the pages of that space: it is the only menu, pages draw no tabs. On a phone the rail becomes a bottom bar and the panel a drawer.
  * «Write here» and «Talk» live in the bubble (layout/quick-bubble).
  */
 @Component({
@@ -177,8 +177,14 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
           @case ('spaces') {
             <div class="p-scroll">
+              @if (spacePages(); as f) {
+                <a class="item dim" routerLink="/spaces"><hx-icon name="chevron-left" [size]="16" /><span>{{ "All spaces" | tr }}</span></a>
+                <div class="p-sect">{{ f.top.label }}</div>
+                @for (t of f.tabs; track t.id) { <ng-container *ngTemplateOutlet="own; context: { $implicit: t, active: f.active }" /> }
+              } @else {
               @for (l of nav.spaces(); track l.id) { <ng-container *ngTemplateOutlet="space; context: { $implicit: l }" /> }
               @empty { <p class="p-empty">{{ "No space yet: the modules you install add theirs here." | tr }}</p> }
+              }
             </div>
           }
           @default {
@@ -191,7 +197,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       </aside>
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
-      <main [class.with-mascot]="mascot.present()">
+      <main [class.with-mascot]="mascot.present() && !mascot.seat()">
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>
@@ -232,7 +238,21 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     @defer (when live.on) { <hx-live-overlay /> }
     <hx-toast-host />
     <hx-dialog-host />
+    <!-- One page of the space (or of the page) on screen. -->
+    <ng-template #own let-t let-active="active">
+      <a class="item" [class.off]="!t.online" [class.active]="t.id === active" [routerLink]="t.link" [attr.aria-current]="t.id === active ? 'page' : null" (click)="mobileOpen.set(false)">
+        <hx-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>
+        @if (t.badge) { <b class="count">{{ t.badge > 99 ? '99+' : t.badge }}</b> }
+      </a>
+    </ng-template>
     <ng-template #plain let-l>
+      @if (nav.family(); as f) {
+        @if (f.tabs.length && f.top.id === l.id) {
+          <div class="p-sub">@for (t of f.tabs; track t.id) { <ng-container *ngTemplateOutlet="own; context: { $implicit: t, active: f.active }" /> }</div>
+        } @else { <ng-container *ngTemplateOutlet="one; context: { $implicit: l }" /> }
+      } @else { <ng-container *ngTemplateOutlet="one; context: { $implicit: l }" /> }
+    </ng-template>
+    <ng-template #one let-l>
       <a class="item" [class.off]="!l.online" [routerLink]="l.link" routerLinkActive="active" (click)="mobileOpen.set(false)"
          [attr.title]="l.online ? l.label : l.label + (' (not reachable)' | tr)">
         <hx-icon [name]="l.icon" [size]="17" /><span>{{ l.label }}</span>
@@ -286,6 +306,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .p-title { flex: 1; font: 700 17px/1.2 var(--font-display, var(--font-sans)); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .p-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; padding: 0 8px 8px; scrollbar-width: thin; }
     .p-sect { font: 600 11px var(--font-sans); color: var(--text-3); text-transform: uppercase; letter-spacing: .05em; padding: 14px 10px 4px; }
+    .p-sub { display: flex; flex-direction: column; gap: 2px; padding: 4px; margin: 2px -4px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
     .p-empty { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--text-3); }
     .new-chat { margin: 0 2px 8px; justify-content: center; flex-shrink: 0; }
     .item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-md); width: 100%;
@@ -433,6 +454,8 @@ export class ShellComponent {
       .map(d => ({ id: 'dash.' + d.id, label: d.title, icon: d.icon || 'grid', link: '/d/' + d.id, online: true, badge: 0, color: '' })),
     { id: 'app.discover', label: tr('Discover'), icon: 'sparkle', link: '/discover', online: true, badge: 0, color: '' },
   ]);
+  /** Inside a space with more than one page: its pages take the place of the list of the spaces. */
+  readonly spacePages = computed(() => { const f = this.nav.family(); return f?.tabs.length ? f : null; });
   isPinned(l: NavLink): boolean { return this.plugins.navPinned().includes(l.id); }
 
   readonly bellLabel = computed(() => {

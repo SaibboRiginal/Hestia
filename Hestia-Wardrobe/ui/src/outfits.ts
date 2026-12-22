@@ -3,17 +3,23 @@
  * <wardrobe-outfit>         — one outfit: pieces by slot, «Worn» (today or another day), rating, tags, photos, history.
  * <wardrobe-outfit-builder> — pick pieces (tap = added in its usual slot), change slot, name it, save.
  */
-import { HestiaElement, css, html, nothing, plural, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, Meta, seasonIcon, WardrobeElement, call, dayLabel, dots, img, localDay, norm, photo, relDays, vocabOptions, wardrobeStyles } from './util';
 
 /** 2×2 collage of the pieces when the outfit has no photo of its own. */
-function collage(host: any, o: any) {
-  if (o.photos?.length) return img(host, o.photos[0], o.name);
+function collage(host: any, o: any, size: 'thumb' | 'medium' = 'thumb') {
+  if (o.photos?.length) return img(host, o.photos[0], o.name, size);
   const ps = (o.pieces || []).filter((p: any) => p.photo).slice(0, 4);
   if (!ps.length) return html`<hxk-icon name="shirt" size="28"></hxk-icon>`;
   if (ps.length === 1) return img(host, ps[0].photo, o.name);
   return html`<div style="display:grid;grid-template-columns:1fr 1fr;width:100%;height:100%;gap:1px">${ps.map((p: any) =>
     html`<img loading="lazy" style="width:100%;height:100%;object-fit:cover;aspect-ratio:1" src=${photo(host, p.photo)} alt="">`)}</div>`;
+}
+
+/** «4/14°» of an outfit's weather range, '' when it has none. */
+function range(w: any): string {
+  const lo = w?.min_c, hi = w?.max_c;
+  return lo != null && hi != null ? `${lo}/${hi}°` : hi != null ? tr('up to {0}°', hi) : lo != null ? tr('from {0}°', lo) : '';
 }
 
 export class WardrobeOutfitBuilder extends HestiaElement {
@@ -94,7 +100,7 @@ export class WardrobeOutfits extends WardrobeElement {
   private _t: any = null;
   static styles = [...WardrobeElement.styles, wardrobeStyles, css`
     .today { position: absolute; bottom: 52px; right: 6px; }
-    .tile .ph { aspect-ratio: 4 / 5; }
+    .tiles { --tile: 178px; } .tile .ph { aspect-ratio: 3 / 4; }
   `];
   constructor() { super(); this.items = undefined; this.q = ''; this.f = { sort: 'favorites' }; this.building = false; this.seed = []; }
   connectedCallback() {
@@ -120,7 +126,7 @@ export class WardrobeOutfits extends WardrobeElement {
   render() {
     const m = this.m, items = this.items, today = localDay();
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Outfit")} sub=${items?.length ?? ''} ask=${tr("Outfit")}>
+      <hxk-page-head heading=${tr("My outfits")} sub=${items?.length ?? ''} ask=${tr("My outfits")}>
         <hxk-button variant="ghost" icon="sparkle" @click=${() => this.host.navigate('what-to-wear')}>${tr("What should I wear")}</hxk-button>
         <hxk-button variant="primary" icon="plus" @click=${() => { this.building = !this.building; this.seed = []; }}>${tr("New outfit")}</hxk-button></hxk-page-head>
       ${this.building ? html`<div class="card"><wardrobe-outfit-builder .host=${this.host} .ctx=${this.ctx} .meta=${m} .value=${this.seed}
@@ -137,7 +143,7 @@ export class WardrobeOutfits extends WardrobeElement {
       </div>
       ${items === undefined ? html`<hxk-state kind="loading"></hxk-state>` : !items.length ? html`<hxk-empty icon="shirt" heading=${tr("No outfit yet")} example=${tr("Put together an outfit for a dinner out")}>${tr("Create one from «New outfit», from «What should I wear» or by selecting items in the Wardrobe.")}</hxk-empty>` : html`
         <div class="tiles">${items.map(o => html`<div class="tile" @click=${() => this.host.navigate('outfit/' + o.id)}>
-          <div class="ph">${collage(this.host, o)}</div>
+          <div class="ph">${collage(this.host, o, 'medium')}</div>
           ${o.favorite ? html`<span class="fav"><hxk-icon name="star" size=${13} tone="warning"></hxk-icon></span>` : nothing}
           ${!o.complete ? html`<hxk-badge class="badge" tone="warning">${tr("to review")}</hxk-badge>` : !o.available ? html`<hxk-badge class="badge" tone="info">${tr("not available")}</hxk-badge>` : nothing}
           <hxk-button class="today" size="sm" variant=${o.last_worn === today ? 'primary' : 'default'} icon="check" title=${tr("Worn today")}
@@ -151,9 +157,27 @@ export class WardrobeOutfits extends WardrobeElement {
 export class WardrobeOutfit extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, o: { state: true }, editing: { state: true }, day: { state: true }, busy: { state: true } };
   declare o: any; declare editing: boolean; declare day: string; declare busy: string;
-  static styles = [...WardrobeElement.styles, wardrobeStyles, css`
-    .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-    .slot .lab { font-size: 11px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
+  static styles = [...WardrobeElement.styles, wardrobeStyles, talkStyles, css`
+    .split { display: grid; grid-template-columns: minmax(0, .86fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .big { padding: 10px; border-radius: var(--radius-xl); display: flex; flex-direction: column; gap: 8px; }
+    .big > .ph { aspect-ratio: 3 / 4; border-radius: calc(var(--radius-xl) - 8px); overflow: hidden; background: var(--surface-2); display: grid; place-items: center; color: var(--text-3); }
+    .big > .ph > img { width: 100%; height: 100%; object-fit: cover; }
+    h2 { font-size: 16px; margin-bottom: 11px; }
+    .looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 13px; color: var(--text-2); }
+    .bars { display: flex; align-items: flex-end; height: 26px; margin-bottom: 4px; }
+    .bars button { padding: 0 2px 0 0; border: 0; background: none; height: 26px; display: flex; align-items: flex-end; cursor: pointer; }
+    .bars i { width: 7px; height: calc(6px + var(--n) * 3px); border-radius: 3px; background: var(--surface-3); } .bars [aria-pressed=true] i { background: var(--accent); }
+    .deg { display: block; font-size: 19px; line-height: 26px; margin-bottom: 4px; color: var(--text); white-space: nowrap; }
+    .need { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 10px; margin-bottom: 15px; }
+    .need button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; min-width: 0; }
+    .need .ph { display: grid; place-items: center; aspect-ratio: 1; border-radius: 15px; overflow: hidden; background: var(--surface-2); color: var(--text-3); }
+    .need img { width: 100%; height: 100%; object-fit: cover; } .need button:hover .ph { box-shadow: 0 0 0 2px var(--accent); }
+    .need b { display: block; font-size: 13px; font-weight: 600; line-height: 1.25; margin-top: 7px; overflow-wrap: anywhere; } small { color: var(--text-3); font-size: 12px; }
+    .near { display: flex; align-items: center; gap: 13px; padding: 9px 14px 9px 9px; font: inherit; color: inherit; text-align: left; cursor: pointer; } .near:hover { border-color: var(--border-strong); }
+    .near .thumb { width: 58px; height: 74px; border-radius: 13px; } .near b, .near small { display: block; } .near b { font-size: 14.5px; font-weight: 600; }
+    summary { cursor: pointer; font-weight: 600; } .more { display: flex; flex-direction: column; gap: 14px; padding-top: 14px; }
+    .more > * { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--text-3); } .more > .row { flex-direction: row; } .more .in { color: var(--text); }
+    @media (max-width: 640px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } .looks { gap: 6px; font-size: 12px; } }
     .stars button { background: none; border: none; line-height: 0; cursor: pointer; color: var(--border-strong); padding: 0 2px; }
     .stars button[aria-pressed=true] { color: var(--warning); }
     .photos { display: flex; gap: 8px; flex-wrap: wrap; } .photos .ph { width: 120px; height: 150px; border-radius: var(--radius-md); overflow: hidden; position: relative; background: var(--surface-2); }
@@ -199,48 +223,57 @@ export class WardrobeOutfit extends WardrobeElement {
     const o = this.o, m = this.m;
     if (o === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (o === null) return html`<div class="page"><hxk-state kind="empty" text=${tr("Outfit not found.")}></hxk-state></div>`;
-    const wornToday = o.last_worn === localDay();
+    const wornToday = o.last_worn === localDay(), w = o.weather || {}, look = o.look || {};
+    const worn = o.wear_count ? tr("recorded {0} times · last {1}", o.wear_count, relDays(o.last_worn)) : '';
     return html`<div class="page">
-      <div class="head"><hxk-button variant="ghost" size="sm" @click=${() => this.host.navigate('outfit')}>‹ Outfit</hxk-button></div>
-      <div class="between"><div class="grow"><input class="in" style="font-size:20px;font-weight:650;width:100%;background:transparent;border-color:transparent"
-          .value=${o.name} @change=${(e: any) => e.target.value.trim() && this.patch({ name: e.target.value.trim() })}>
-          <div class="small muted" style="padding-left:10px">${o.wear_count ? tr("recorded {0} times · last {1}", o.wear_count, relDays(o.last_worn)) : tr('never recorded')}${o.source === 'assistant' ? tr(' · proposed by the assistant') : ''}</div></div>
-        <button class="chip" aria-pressed=${!!o.favorite} title=${tr("Favourite (appears in Home)")} @click=${() => this.patch({ favorite: !o.favorite }, o.favorite ? '' : tr('In the favourites: you find it in Home'))}><hxk-icon name="star" size=${14}></hxk-icon></button></div>
-      ${!o.complete ? html`<div class="card" style="border-color:var(--warning)">${tr("Some items are no longer there or were given away: edit the items of the outfit.")}</div>` : nothing}
-      <div class="row wrap">
-        <hxk-button variant=${wornToday ? 'default' : 'primary'} icon="check" @click=${() => markWorn(this.host, o, '', () => this.load())}>${tr("Worn today")}</hxk-button>
-        <input class="in" type="date" max=${localDay()} .value=${this.day} @change=${(e: any) => (this.day = e.target.value)}>
-        ${this.day ? html`<hxk-button size="sm" @click=${() => { markWorn(this.host, o, this.day, () => this.load()); this.day = ''; }}>${tr("Mark")} ${dayLabel(this.day)}</hxk-button>` : nothing}
-        <span class="grow"></span>
-        <hxk-button variant="ghost" icon="sparkle" @click=${() => this.host.assistant({ label: o.name, hints: { outfit_id: o.id }, prompt: tr("What do you think of the outfit «{0}»?", o.name), suggestions: [tr('How do I improve it?'), tr('What accessories do I add?'), tr('Which occasion is it good for?')] })}>${tr("Ask")}</hxk-button>
+      <hxk-hero kicker=${[tr('Wardrobe'), ...(o.seasons?.length < 4 ? o.seasons.map((k: string) => m?.seasons[k]) : [])].join(' · ')} heading=${o.name}
+        sub=${!o.complete ? tr("Some items are no longer there or were given away: edit the items of the outfit.") : worn}>
+        <button class="chip" aria-pressed=${!!o.favorite} title=${tr("Favourite (appears in Home)")} aria-label=${tr("Favourite (appears in Home)")} @click=${() => this.patch({ favorite: !o.favorite }, o.favorite ? '' : tr('In the favourites: you find it in Home'))}><hxk-icon name="star" size=${15}></hxk-icon></button>
+        <hxk-button icon="chevron-left" @click=${() => history.length > 1 ? history.back() : this.host.navigate('outfit')}>${tr('Back')}</hxk-button></hxk-hero>
+      <div class="split">
+        <div class="card big"><div class="ph">${collage(this.host, o, 'medium')}</div>
+          ${(o.photos?.length ?? 0) > 1 ? html`<div class="photos">${o.photos.slice(1).map((id: string) => html`<div class="ph"><img src=${photo(this.host, id, 'medium')} alt="">
+            <button class="x" title=${tr("Remove")} aria-label=${tr("Remove")} @click=${() => this.removePhoto(id)}>×</button></div>`)}</div>` : nothing}
+          <div class="row wrap"><hxk-button size="sm" variant="ghost" icon="camera" ?loading=${this.busy === 'photo'} @click=${() => this.addPhoto()}>${o.photos?.length ? tr("Add a photo") : tr("Add the photo of the whole outfit")}</hxk-button>
+            ${o.photos?.length === 1 ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.removePhoto(o.photos[0])}>${tr("Remove the photo")}</hxk-button>` : nothing}</div></div>
+        <div class="col" style="gap:14px">
+          <div class="card looks">${Object.entries(m?.look ?? {}).map(([k, v]) => html`<div><span class="bars" role="group" aria-label=${v}>${[1, 2, 3, 4, 5].map(n => html`
+              <button data-dense aria-pressed=${(look[k] || 0) >= n} aria-label=${`${v} ${n}/5`} style="--n:${n}" @click=${() => this.patch({ look: { ...look, [k]: look[k] === n ? null : n } })}><i></i></button>`)}</span>${v}</div>`)}
+            <div><b class="deg">${range(w) || '–'}</b>${w.rain_ok === true ? tr('Fine with the rain') : w.rain_ok === false ? tr('Not with the rain') : tr('Temperature')}</div></div>
+          ${this.editing ? html`<div class="card"><wardrobe-outfit-builder .host=${this.host} .ctx=${this.ctx} .meta=${m} .value=${o.slots} name=${o.name}
+              @save=${async (e: CustomEvent) => { if (await this.patch(e.detail, tr('Saved'))) this.editing = false; }} @cancel=${() => (this.editing = false)}></wardrobe-outfit-builder></div>` : html`
+            <div class="card"><h2>${tr('What you need')}</h2>
+              <div class="need">${o.pieces.map((p: any) => html`<button title=${tr('Every outfit with «{0}»', p.name)} @click=${() => this.host.navigate('start', { piece: p.id })}>
+                <span class="ph">${img(this.host, p.photo, '')}</span><b>${p.name}</b><small>${p.available ? p.slot_label : m?.statuses[p.status] || p.status}</small></button>`)}</div>
+              <div class="row wrap"><hxk-button variant=${wornToday ? 'default' : 'primary'} icon="check" @click=${() => markWorn(this.host, o, '', () => this.load())}>${wornToday ? tr('Worn today') : tr("I'll wear this")}</hxk-button>
+                <hxk-button @click=${() => (this.editing = true)}>${tr('Change an item')}</hxk-button></div></div>`}
+          <div class="card"><h2>${tr('When to wear it')}</h2><div class="chips">${vocabOptions(m, 'occasion').map(v => html`<button class="chip" aria-pressed=${(o.occasions || []).includes(v.key)} @click=${() => this.toggle('occasions', v.key)}>${v.label}</button>`)}</div></div>
+          ${(o.near || []).map((n: any) => html`<button class="card near" @click=${() => this.host.navigate('outfit/' + n.id)}>
+            <span class="thumb">${n.cover ? html`<img src=${photo(this.host, n.cover)} alt="">` : html`<hxk-icon name="shirt"></hxk-icon>`}</span>
+            <span class="grow"><b>${n.name}</b><small>${n.changes.length ? tr('almost the same, with {0}', n.changes.join(', ')) : tr('the same items, one less')}</small></span><hxk-icon name="chevron-right" size="17"></hxk-icon></button>`)}
+        </div>
       </div>
-      ${this.editing ? html`<div class="card"><wardrobe-outfit-builder .host=${this.host} .ctx=${this.ctx} .meta=${m} .value=${o.slots} name=${o.name}
-          @save=${async (e: CustomEvent) => { if (await this.patch(e.detail, tr('Saved'))) this.editing = false; }} @cancel=${() => (this.editing = false)}></wardrobe-outfit-builder></div>` : html`
-        <div class="card col"><div class="between"><h3>${tr("Items")}</h3><hxk-button size="sm" variant="ghost" icon="edit" @click=${() => (this.editing = true)}>${tr("Change items")}</hxk-button></div>
-          <div class="slots">${o.pieces.map((p: any) => html`<div class="tile slot" @click=${() => this.host.navigate('items/' + p.id)}>
-            <div class="ph">${img(this.host, p.photo, p.name)}</div>
-            ${!p.available ? html`<hxk-badge class="badge" tone="info">${m?.statuses[p.status] || p.status}</hxk-badge>` : nothing}
-            <div class="tx"><span class="lab">${p.slot_label}</span><span class="nm">${p.name}</span>${dots(p.colors, 10)}</div></div>`)}</div></div>`}
-      <div class="card col">
-        <div class="row wrap" style="gap:14px"><span class="small muted">${tr("Rating")}</span>
-          <span class="stars">${[1, 2, 3, 4, 5].map(n => html`<button aria-pressed=${(o.rating || 0) >= n} title=${`${n}/5`} @click=${() => this.patch({ rating: o.rating === n ? null : n })}><hxk-icon name="star" size=${20}></hxk-icon></button>`)}</span></div>
-        <div class="col" style="gap:4px"><span class="small muted">${tr("Occasions")}</span><div class="chips">${vocabOptions(m, 'occasion').map(v => html`<button class="chip soft" aria-pressed=${(o.occasions || []).includes(v.key)} @click=${() => this.toggle('occasions', v.key)}>${v.label}</button>`)}</div></div>
-        <div class="col" style="gap:4px"><span class="small muted">${tr("Style")}</span><div class="chips">${vocabOptions(m, 'style').map(v => html`<button class="chip soft" aria-pressed=${(o.styles || []).includes(v.key)} @click=${() => this.toggle('styles', v.key)}>${v.label}</button>`)}</div></div>
-        <div class="col" style="gap:4px"><span class="small muted">${tr("Seasons")}</span><div class="chips">${Object.entries(m?.seasons || {}).map(([k, v]) => html`<button class="chip soft" aria-pressed=${(o.seasons || []).includes(k)} @click=${() => this.toggle('seasons', k)}>${seasonIcon(k)} ${v}</button>`)}</div></div>
-        <textarea class="in" rows="2" placeholder=${tr("Notes (e.g. with the brown belt)")} .value=${o.notes || ''} @change=${(e: any) => this.patch({ notes: e.target.value })}></textarea>
-      </div>
-      <div class="card col"><div class="between"><h3>${tr("Worn photo")}</h3><hxk-button size="sm" icon="camera" ?loading=${this.busy === 'photo'} @click=${() => this.addPhoto()}>${tr("Add")}</hxk-button></div>
-        ${o.photos?.length ? html`<div class="photos">${o.photos.map((id: string) => html`<div class="ph"><img src=${photo(this.host, id, 'medium')} alt="">
-            <button class="x" title=${tr("Remove")} @click=${() => this.removePhoto(id)}>×</button></div>`)}</div>`
-          : html`<div class="empty">${tr("Optional: a mirror photo helps to remember what it looked like.")}</div>`}</div>
-      ${o.wears?.length ? html`<div class="card col"><h3>${tr("History")}</h3><div class="chips">${o.wears.map((w: any) => html`<span class="pill">${dayLabel(w.date)}
-          <button class="link" title=${tr("Remove")} @click=${async () => { await call(this.host, 'DELETE', `/wears/${w.id}`); this.load(); }}>×</button></span>`)}</div></div>` : nothing}
-      <div class="row"><span class="grow"></span>
-        ${o.status === 'archived' ? html`<hxk-button size="sm" @click=${() => this.patch({ status: 'active' }, tr('Restored'))}>${tr("f::Restore")}</hxk-button>`
-          : html`<hxk-button size="sm" variant="ghost" @click=${() => this.drop(false)}>${tr("f::Archive")}</hxk-button>`}
-        <hxk-button size="sm" variant="danger" icon="trash" @click=${() => this.drop(true)}>${tr("Delete")}</hxk-button></div>
+      <details class="card"><summary>${tr('Everything else about this outfit')}</summary>
+        <div class="more">
+          <label>${tr('Name')}<input class="in" .value=${o.name} @change=${(e: any) => e.target.value.trim() && this.patch({ name: e.target.value.trim() })}></label>
+          <div>${tr('Temperature')}<span class="row"><input class="in num" type="number" aria-label=${tr('from {0}°', '')} .value=${String(w.min_c ?? '')} @change=${(e: any) => this.patch({ weather: { ...w, min_c: e.target.value } })}>
+            / <input class="in num" type="number" aria-label=${tr('up to {0}°', '')} .value=${String(w.max_c ?? '')} @change=${(e: any) => this.patch({ weather: { ...w, max_c: e.target.value } })}> °C
+            <button class="chip soft" aria-pressed=${w.rain_ok === true} @click=${() => this.patch({ weather: { ...w, rain_ok: w.rain_ok !== true } })}><hxk-icon name="umbrella" size=${14}></hxk-icon> ${tr('Rain')}</button></span></div>
+          <div>${tr("Rating")}<span class="stars">${[1, 2, 3, 4, 5].map(n => html`<button aria-pressed=${(o.rating || 0) >= n} title=${`${n}/5`} aria-label=${`${n}/5`} @click=${() => this.patch({ rating: o.rating === n ? null : n })}><hxk-icon name="star" size=${20}></hxk-icon></button>`)}</span></div>
+          <div>${tr("Seasons")}<span class="chips">${Object.entries(m?.seasons || {}).map(([k, v]) => html`<button class="chip soft" aria-pressed=${(o.seasons || []).includes(k)} @click=${() => this.toggle('seasons', k)}>${seasonIcon(k)} ${v}</button>`)}</span></div>
+          <div>${tr("Style")}<span class="chips">${vocabOptions(m, 'style').map(v => html`<button class="chip soft" aria-pressed=${(o.styles || []).includes(v.key)} @click=${() => this.toggle('styles', v.key)}>${v.label}</button>`)}</span></div>
+          <label>${tr('Notes')}<textarea class="in" rows="2" placeholder=${tr("Notes (e.g. with the brown belt)")} .value=${o.notes || ''} @change=${(e: any) => this.patch({ notes: e.target.value })}></textarea></label>
+          <div>${tr('Worn another day')}<span class="row wrap"><input class="in" type="date" aria-label=${tr('Day')} max=${localDay()} .value=${this.day} @change=${(e: any) => (this.day = e.target.value)}>
+            ${this.day ? html`<hxk-button size="sm" @click=${() => { markWorn(this.host, o, this.day, () => this.load()); this.day = ''; }}>${tr("Mark")} ${dayLabel(this.day)}</hxk-button>` : nothing}
+            ${(o.wears || []).map((x: any) => html`<span class="pill">${dayLabel(x.date)} <button class="link" title=${tr("Remove")} aria-label=${tr("Remove")} @click=${async () => { await call(this.host, 'DELETE', `/wears/${x.id}`); this.load(); }}>×</button></span>`)}</span></div>
+          <div class="row"><span class="grow"></span>
+            ${o.status === 'archived' ? html`<hxk-button size="sm" @click=${() => this.patch({ status: 'active' }, tr('Restored'))}>${tr("f::Restore")}</hxk-button>`
+              : html`<hxk-button size="sm" variant="ghost" @click=${() => this.drop(false)}>${tr("f::Archive")}</hxk-button>`}
+            <hxk-button size="sm" variant="danger" icon="trash" @click=${() => this.drop(true)}>${tr("Delete")}</hxk-button></div>
+        </div></details>
+      <hxk-say placeholder=${tr('What if I change the shoes…')} .hints=${{ outfit_id: o.id, outfit: o.name }}></hxk-say>
     </div>`;
   }
 }
 
-export { collage, markWorn };
+export { collage, markWorn, range };

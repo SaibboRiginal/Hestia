@@ -117,8 +117,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - **Navigation** (2026-11-27, dossier `docs/work/2026-11-27-webui-rethink`): icon rail (Oggi, Chat, Agenda, Spazi, the
   assistant, pins, Cerca, Avvisi, Impostazioni, state dot) + resizable, closable context panel (`layout/nav.service.ts`
   builds every list from the page `place` declared in the manifest: `space` · `agenda` · `assistant` ·
-  `notifications` · `system`; default space for domain modules, system for core ones). Sub-pages are tabs at the top of
-  their module page, never list entries. `/spaces` = tiles of every space. Phone: bottom bar Oggi · Chat · Agenda ·
+  `notifications` · `system`; default space for domain modules, system for core ones). Sub-pages are in the side bar,
+  inset under the open page; inside an open space the side bar lists that space's pages with «All spaces» to go back. `/spaces` = tiles of every space. Phone: bottom bar Oggi · Chat · Agenda ·
   Spazi · Altro. Module pages at `/p/<module>/<page>`; plugin pages may show a `badge` counter (DESIGN-SYSTEM §9).
   **Search everything** (Ctrl/⌘+K or `/`, `features/plugins/command-palette.component.ts`): «Now», quick actions,
   module pages, dashboards, WebUI pages and, while typing, quick maths and dates (`quick-answers.ts`: «12*3»,

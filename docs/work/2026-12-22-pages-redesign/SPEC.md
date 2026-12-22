@@ -1,0 +1,66 @@
+# SPEC — The pages of the spaces, redrawn one by one
+
+| | |
+|---|---|
+| **Version** | 1.0 |
+| **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
+| **Status** | In progress |
+
+## 1. Today (verified in code)
+- Every space opens on a list with filters; its other pages are a strip of tabs on top, while the side bar lists the spaces again.
+- Nobody speaks on a module page: the sentence of the assistant and her figure exist only on «Today».
+- The wardrobe has items, outfits by slot, seasons, occasions, photos and suggestions, but no way to start from one item.
+
+## 2. Goal
+Each space says at a glance what matters now, does the next thing with one button, and takes a request in words.
+
+## 3. Scope and design
+Rules for every page, from the owner's choices on the drafts:
+1. **One menu, the side bar.** Inside a space it lists the pages of that space, with «All spaces» on top. No strip of tabs.
+2. **Head**: the assistant's figure, a short sentence about the content (fixed text from the facts, no model), one action.
+3. **Box** at the bottom: a request in words, sent to the assistant with the page as context; the answer opens next to it.
+4. Two views the owner likes are two modes or two entries of the same space, never two spaces.
+5. Real photos only: a product, a garment or a person without a photo shows a neutral place, never a drawing.
+
+Pages, in the order they are built:
+| Page | What was chosen |
+|---|---|
+| Wardrobe | Start from an item → every outfit that uses it, as whole-outfit pictures; season and occasion are filters the owner may leave alone, the occasion only sorts; an outfit opens on its big picture with its items |
+| Documents | Like a file explorer: folders, path, list or icons, preview, context menu, upload |
+| Calendar | Days, week and month; opens on the last one used, month the first time |
+| Assistant | A diary with the buttons inside |
+| Notices and planned things | Sentences with coloured words (Agenda) |
+| Settings | Chapters, and asking for a change in words |
+| House hunt | Grid and map as two modes; the page of one house |
+| Expenses | Diary on the left, readable envelopes on the right |
+| Email | Classic mail layout, groups inside the list, «I took care of these» |
+| Training | Opens on the week, «Start» leads to the exercises |
+| Food | Opens on today; the week at the table is its second page |
+| Self care | Opens on today; products with how much is left |
+| People | One person at a time: dates, tastes, gifts, things to remember, only from what the owner tells |
+| Mood | Opens on today with one tap; «How I'm doing» is its second page |
+
+Not in scope: earned trust (changes the rule «she proposes, he confirms», needs his explicit yes), Images (waits for ComfyUI),
+the home display.
+
+### 3.1 Wardrobe
+- An outfit gains `look` = elegance, comfort, impact (1–5, optional) next to the weather range it already had.
+- `GET /outfits?piece=<id>`; the tool `wardrobe_outfits` takes `piece` too, so the same question works in chat and on Telegram.
+- The outfit's page lists the saved outfits closest to it («change one thing»).
+- A product photo on a plain background is trimmed and squared for the small sizes; the original is untouched.
+
+## 4. New feature checklist (`docs/MARKO-RULES.md`)
+1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
+2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.
+3. Configuration: none new, except where a page says so.
+4. Push or poll: pages read when opened and when the host says something changed.
+5. Who confirms: unchanged.
+6. WebUI and Telegram: every new question is a tool parameter too.
+7. Stop, correct, undo: as today for each module.
+8. Docs: DESIGN-SYSTEM, SDK README, hestia-webui, the module's doc, swagger.
+9. Texts: English + Italian catalog.
+
+## 5. Acceptance criteria
+- On every module page the side bar lists the pages of the space, on computer and phone, and no tab strip is drawn.
+- From an item, two taps lead to a whole outfit; an occasion never hides an outfit.
+- No horizontal overflow at 390, 820, 1366 px.

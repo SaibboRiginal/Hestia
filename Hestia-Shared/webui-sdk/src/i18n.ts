@@ -29,7 +29,7 @@ export function locale(): string { const l = language(); return l === 'en' ? 'en
 /** Keys whose string value is never a people text (same list as `hestia_common.i18n.KEEP_KEYS`). */
 const KEEP_KEYS = new Set(['id', 'key', 'value', 'status', 'state', 'type', 'kind', 'slug', 'path', 'url', 'href',
   'code', 'icon', 'color', 'tone', 'module', 'service', 'method', 'tool', 'command', 'domain', 'source', 'role', 'lang',
-  'language', 'page', 'link', 'view', 'tab', 'event', 'event_type', 'use_case', 'provider', 'model', 'format', 'mime',
+  'language', 'page', 'link', 'view', 'tab', 'event', 'event_type', 'use_case', 'provider', 'model', 'format', 'mime', 'brand', 'store',
   'unit_code', 'action', 'name_id', 'entity_id', 'dedupe_key', 'replaces', 'query', 'q', 'args', 'params',
   'place', 'parent', 'local_id', 'element', 'open_page', 'enum', 'default',
   'work.light', 'work.heavy', 'llm.claude', 'notify.level', 'chat.style', 'chat.reply']);   // presence effects: values, not words

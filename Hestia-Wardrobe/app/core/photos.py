@@ -42,8 +42,28 @@ def decode(upload: dict, max_mb: float) -> tuple[bytes, str]:
     return raw, mime or "image/jpeg"
 
 
-def process(raw: bytes) -> dict:
-    """Return ``{original: (bytes, mime), medium: …, thumb: …, width, height}``. Re-encoding drops EXIF/GPS."""
+def frame(img):
+    """A product photo on a plain background (a shop's picture) → the item in the middle of a square of that colour,
+    so every tile shows it at the same size. Any other picture is returned as it is."""
+    from PIL import Image, ImageChops
+    w, h = img.size
+    corners = [img.getpixel(p) for p in ((2, 2), (w - 3, 2), (2, h - 3), (w - 3, h - 3))]
+    if min(w, h) < 40 or any(max(c[i] for c in corners) - min(c[i] for c in corners) > 8 for i in range(3)) or min(corners[0]) < 200:
+        return img
+    back = Image.new("RGB", img.size, corners[0])
+    box = ImageChops.difference(img, back).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+    if not box or (box[2] - box[0]) * (box[3] - box[1]) < w * h * 0.04:
+        return img
+    item = img.crop(box)
+    side = int(max(item.size) * 1.14)
+    out = Image.new("RGB", (side, side), corners[0])
+    out.paste(item, ((side - item.width) // 2, (side - item.height) // 2))
+    return out
+
+
+def process(raw: bytes, trim: bool = False) -> dict:
+    """Return ``{original: (bytes, mime), medium: …, thumb: …, width, height}``. Re-encoding drops EXIF/GPS.
+    ``trim`` = an item's photo: the small sizes are framed (see ``frame``), the original stays whole."""
     try:
         from PIL import Image, ImageOps
     except ModuleNotFoundError:                      # tests / no Pillow: keep the bytes as they are
@@ -65,8 +85,9 @@ def process(raw: bytes) -> dict:
     else:
         img.save(buf, "JPEG", quality=90, optimize=True)
         out["original"] = (buf.getvalue(), "image/jpeg")
+    small = frame(img) if trim and not has_alpha else img
     for name, side in SIZES.items():
-        copy = img.copy()
+        copy = small.copy()
         copy.thumbnail((side, side))
         b = io.BytesIO()
         copy.save(b, "WEBP", quality=80 if name == "medium" else 72)

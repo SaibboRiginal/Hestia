@@ -147,8 +147,12 @@ export class NotesPageComponent {}
   a picker that lists only the models that fit). Rarely needed choices sit behind «Show the advanced settings».
 - **A seat for the assistant's figure**: an element with `data-assistant-seat` (92×124) calls it there while it is in view;
   one per page, only next to words that are the assistant's («Today»).
-- **Sub-pages are tabs**: a page with `parent` is drawn as a tab at the top of its family (`plugin-page.component.ts`
-  from `NavService.family()`), never as a list entry of its own; a `detail` page is reached from its parent only.
+- **One menu, the side bar** (2026-12-22): a page with `parent` is listed in the side bar, inset under the open page of its
+  family (`NavService.family()`), and inside an open space the side bar shows that space's pages with «All spaces» to go
+  back; no tab strips. `inside` = the label of the top page in that list. A `detail` page is reached from its parent only.
+- **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
+  says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).
+- **Two good views are two modes** of one page (a switch, last one remembered), not two pages.
 - **Chat box**: no instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates
   at the cursor, hold = voice message) and «Talk» sit together in the box.
 - **Random ids**: `uid()` from `core/uid.ts` (`crypto.randomUUID` is missing on plain-http LAN addresses).
@@ -216,8 +220,8 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
 - **One page pattern** (dossier `docs/work/2026-11-27-webui-rethink` piece 2): a list page opens with
   `<hxk-page-head heading sub ask>` — title, one line of context, at most ONE primary action in the slot (refresh is an
   icon-only ghost button; a second action goes in the page) and «Ask», which opens the assistant on this page
-  (`.suggestions` for the chips). Page settings stay on the shell's gear, never in the header. Sub-pages are tabs of the
-  shell: no «‹ Back» link or in-page nav rows. Nothing yet = `<hxk-empty icon heading example>` with the sentence, the
+  (`.suggestions` for the chips). Page settings stay on the shell's gear, never in the header. Sub-pages are in the
+  side bar: no «‹ Back» link or in-page nav rows. Nothing yet = `<hxk-empty icon heading example>` with the sentence, the
   start button (`slot="action"`) and an example the owner can tap to say it in chat. Detail pages keep their own title.
   No developer text for people: no scores, thresholds, formulas, setting paths or module names
   (`tools/governance/check_module_names.py` blocks a module name in a `tr()` text).

@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Wardrobe redesigned: you start from an item and see every outfit that uses it as a whole picture, by season and occasion if you want; an outfit opens on its big photo with its items, elegance, comfort, impact and temperature; every page of a space is in the side bar, no more tabs → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Allowing Claude, ChatGPT or another AI works again: the page with «Allow» opened on «Page not found» since 1.0.1 (its address had been renamed) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude: the first time, «Connect» opens Hestia's consent page by itself → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude redrawn with the desktop app's own buttons: one word per choice (Off, Claude, your assistant), no explaining sentences, a two-word confirmation, the state pressed for its details → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]

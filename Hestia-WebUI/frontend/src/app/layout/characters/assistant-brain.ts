@@ -18,7 +18,9 @@ export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box,
       if (free(x, y)) return { x: Math.round(x), y: Math.round(y) };
     }
   }
-  return at;
+  // A wall of cards to press: over a card is better than over a button or a box to write in.
+  const small = taken.filter(b => b.right - b.left < 260 || b.bottom - b.top < 60);
+  return small.length < taken.length ? freeSpot(at, w, h, small, area, reach) : at;
 }
 
 /** How she comments what the pet just did: the first line is the usual one, the next when it does it again. */

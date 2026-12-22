@@ -10718,14 +10718,14 @@ paths:
   /api/wardrobe/outfits:
     get:
       tags: [Wardrobe]
-      summary: "Outfits with filters q, season, occasion, style, favorite; sort recent|name|worn|least_recent|rating|favorites"
+      summary: "Outfits with filters q, season, occasion, style, favorite, piece (id: only the outfits that use that item); sort recent|name|worn|least_recent|rating|favorites"
       servers:
         - url: http://localhost:19017
       responses:
         "200": {description: OK}
     post:
       tags: [Wardrobe]
-      summary: "Create {name?, slots[{slot,piece_id}] or piece_ids, occasions, styles, seasons, favorite}"
+      summary: "Create {name?, slots[{slot,piece_id}] or piece_ids, occasions, styles, seasons, favorite, look{elegance,comfort,impact 1-5}, weather{min_c,max_c,rain_ok}}"
       servers:
         - url: http://localhost:19017
       responses:
@@ -10734,7 +10734,7 @@ paths:
   /api/wardrobe/outfits/{id}:
     get:
       tags: [Wardrobe]
-      summary: "Outfit with pieces by slot, availability, last worn, marks"
+      summary: "Outfit with pieces by slot, availability, last worn, marks, look, weather and near (outfits that differ by one or two items: id, name, cover, changes[])"
       servers:
         - url: http://localhost:19017
       responses:
