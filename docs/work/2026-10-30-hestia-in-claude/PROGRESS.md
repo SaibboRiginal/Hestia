@@ -25,6 +25,7 @@
 - [ ] v2.5: Marko's yes on the image before merging, then a screenshot of the real app (it cannot be captured from here)
 - [x] v2.6 code and tests (mod 0.5.1)
 - [ ] v2.6: check on Marko's PC that `claude mcp login` works from the band, then PR
+- [x] Found on Marko's PC: `/oauth/authorize` sent to `/p/mcp/access`, the page is `accesses` since the English rename (#126) → fixed, test in `Hestia-MCP/tests/test_oauth.py`; reaches installed copies with the next release
 - [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 
