@@ -509,7 +509,8 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   containers: image change → pull `ghcr.io/saibboriginal/hestia:<svc>-<ver>` when the container runs a ready-made
   image, else Docker SDK build from the compose `build` (read as text), then `recreate_with_env(image=…)`; others
   restart; health through the Hub; any error/unhealthy → previous commit and previous images, restart, notice.
-  Hephaestus restarts itself last; its own image change is left to the installer. MCP tools `updates_status`,
+  Hephaestus restarts itself last; its own image change, and new container settings in
+  `docker-compose.global.yml` (comments aside), are left to the installer: the final notice says to run it with `--update`. MCP tools `updates_status`,
   `updates_install`, `updates_rollback` (Telegram «Updates»).
 
 

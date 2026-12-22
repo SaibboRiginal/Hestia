@@ -90,7 +90,19 @@ class Themis:
                 scope_id: str | None = None) -> list[dict]:
         rows = self.hub.ok("archive", "GET", "api/settings-store/values",
                            query={"key": key, "prefix": prefix, "scope": scope, "scope_id": scope_id})
-        return rows if isinstance(rows, list) else []
+        return [r for r in rows if self._still_valid(r)] if isinstance(rows, list) else []
+
+    def _still_valid(self, row: dict) -> bool:
+        """False for a choice that an update took away or renamed: the setting goes back to its default instead of
+        handing the module a value it no longer knows. The row stays in Archive (going back a version finds it)."""
+        d = self.registry.definition(row.get("key") or "")
+        if not d or d.get("type") != "enum" or not d.get("options"):
+            return True
+        # Compared here and not with ``validate``: its message is translated, and the language is a setting itself.
+        if str(row.get("value")) in {str(o.get("value")) for o in d["options"]}:
+            return True
+        logger.info("[🔄] event=themis_stored_choice_unknown key=%s fallback=default", row.get("key"))
+        return False
 
     def system_values(self, owner: str) -> dict[str, Any]:
         return {r["key"]: r.get("value") for r in self._stored(prefix=f"{owner}.", scope="system")}

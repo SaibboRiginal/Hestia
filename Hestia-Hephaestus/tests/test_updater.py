@@ -97,6 +97,23 @@ def test_apply_restarts_only_running_touched_services_then_records(repos, tmp_pa
     assert st["available"] is None
 
 
+def test_new_container_settings_ask_for_the_installer_comments_do_not(repos, tmp_path):
+    """v1.0.0 → next: the compose file gained time zone and address lines that a restart never applies."""
+    origin, install = repos
+    compose = "services:\n  oracle:\n    environment:\n      - A=1      # {0}\n"
+    commit(origin, {"docker-compose.global.yml": compose.format("old words")}, "three", "v1.2.0")
+    commit(origin, {"docker-compose.global.yml": compose.format("new words")}, "four", "v1.3.0")
+    commit(origin, {"docker-compose.global.yml": compose.format("new words") + "      - TZ=x\n"}, "five", "v1.4.0")
+    u = make(install, tmp_path, docker=FakeDocker(["oracle"]))
+    details = {}
+    u._git("fetch", "--tags", "origin")
+    for ref in ("v1.2.0", "v1.3.0", "v1.4.0"):
+        u.apply(ref)
+        u._thread.join(10)
+        details[ref] = u.status()["job"]["detail"]
+    assert details["v1.3.0"] == "" and "--update" in details["v1.4.0"]
+
+
 def test_unhealthy_goes_back_to_previous_version(repos, tmp_path):
     _, install = repos
     dock = FakeDocker(["oracle"])
