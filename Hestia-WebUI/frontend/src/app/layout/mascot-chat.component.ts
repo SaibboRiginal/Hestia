@@ -19,7 +19,7 @@ import { SessionService } from '../services/session.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (mascot.chatOpen()) {
-      <section class="mc hx-fade-in" role="dialog" [attr.aria-label]="name()">
+      <section class="mc hx-fade-in" [style]="spot()" role="dialog" [attr.aria-label]="name()">
         <header>
           <b>{{ name() }}</b>
           <span class="grow"></span>
@@ -47,7 +47,6 @@ import { SessionService } from '../services/session.service';
     .mc { position: fixed; right: 92px; bottom: 18px; z-index: 790; width: min(380px, calc(100vw - 32px)); height: min(520px, calc(100vh - 120px));
           display: flex; flex-direction: column; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
           border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-3); overflow: hidden; }
-    :host-context([data-mascot-side=left]) .mc { right: auto; left: 92px; }
     header { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-bottom: 1px solid var(--border); }
     header b { font-size: 14.5px; } .grow { flex: 1; }
     .ib { width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-md); color: var(--text-3); }
@@ -67,7 +66,7 @@ import { SessionService } from '../services/session.service';
     .dots { display: inline-flex; gap: 3px; } .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .4; animation: hx-dot 1s infinite; }
     .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
     @keyframes hx-dot { 50% { opacity: 1; } }
-    @media (max-width: 860px) { .mc, :host-context([data-mascot-side=left]) .mc { left: 16px; right: 16px; width: auto; bottom: calc(128px + env(safe-area-inset-bottom, 0px)); height: min(62vh, 520px); } }
+    @media (max-width: 860px) { .mc { left: 16px !important; right: 16px !important; width: auto; top: auto !important; bottom: calc(128px + env(safe-area-inset-bottom, 0px)) !important; height: min(62vh, 520px); } }
     @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   `],
 })
@@ -86,6 +85,15 @@ export class MascotChatComponent implements AfterViewChecked {
   readonly name = computed(() => assistantName() || tr('Assistant'));
   /** The latest part of the conversation: enough to pick up the thread, the rest is in «Open». */
   readonly shown = computed(() => this.chat.messages().filter(m => m.role !== 'system').slice(-14));
+
+  /** Next to the assistant's figure, wherever the owner put it, on the side with room. */
+  readonly spot = computed(() => {
+    const p = this.mascot.place();
+    if (!p) return '';
+    const w = window.innerWidth, h = window.innerHeight, tall = Math.min(520, h - 120), away = 34 + 22 * this.mascot.size();
+    const top = Math.max(16, Math.min(h - tall - 18, p.y - tall * .7));
+    return `top:${top}px;bottom:auto;` + (p.x > w / 2 ? `right:${w - p.x + away}px` : `right:auto;left:${p.x + away}px`);
+  });
 
   constructor() {
     effect(() => {

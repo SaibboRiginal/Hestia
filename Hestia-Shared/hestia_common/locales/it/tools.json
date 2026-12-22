@@ -114,20 +114,17 @@
  "look_now": {
   "summary": "Che aspetto ha adesso il sito e perché."
  },
- "look_pet": {
-  "summary": "Crea un animaletto da compagnia e ne chiede le immagini."
- },
- "look_pets": {
-  "summary": "Gli animaletti creati."
+ "look_characters": {
+  "summary": "Chi può abitare il sito: le figure dell'assistente e gli animaletti, e chi c'è adesso."
  },
  "look_generate": {
-  "summary": "Chiedi di nuovo le immagini: target profile o pet; ref = chiave del profilo o id/nome dell'animaletto."
+  "summary": "Chiede di nuovo lo sfondo di un tema: profile = chiave del tema."
  },
  "look_next": {
   "summary": "I temi dei prossimi giorni."
  },
  "look_choice": {
-  "summary": "Per un client: auto=false spegne i temi, true li riaccende; pet = id o nome dell'animaletto, vuoto per nessuno."
+  "summary": "Per un client: auto=false spegne i temi, true li riaccende; assistant / pet = id o nome del personaggio che ci abita, none = nessuno."
  },
  "assistant_profile": {
   "summary": "Hestia's persona, the user's tone and instructions, and what Hestia remembers about the user, as one block to follow when the user switches Hestia on inside…"

@@ -114,20 +114,17 @@
  "look_now": {
   "summary": "What the site looks like now and why."
  },
- "look_pet": {
-  "summary": "Creates a companion pet and asks for its images."
- },
- "look_pets": {
-  "summary": "The pets created."
+ "look_characters": {
+  "summary": "Who can live on the site: the assistant's figures and the pets, and who is there now."
  },
  "look_generate": {
-  "summary": "Ask for the images again: target profile or pet; ref = profile key or pet id/name."
+  "summary": "Asks the image module for a theme's background again: profile = theme key."
  },
  "look_next": {
   "summary": "The themes of the next days."
  },
  "look_choice": {
-  "summary": "For a client: auto=false turns themes off, true turns them back on; pet = pet id or name, empty for none."
+  "summary": "For a client: auto=false turns themes off, true turns them back on; assistant / pet = id or name of the character that lives there, none = nobody."
  },
  "assistant_profile": {
   "summary": "Hestia's persona, the user's tone and instructions, and what Hestia remembers about the user, as one block to follow when the user switches Hestia on inside…"

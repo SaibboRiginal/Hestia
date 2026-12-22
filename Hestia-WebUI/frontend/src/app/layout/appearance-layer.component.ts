@@ -3,7 +3,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { IconComponent } from '../ui';
-import { MascotComponent } from './mascot.component';
+import { CharactersComponent } from './characters/characters.component';
 import { AppearanceService } from '../services/appearance.service';
 
 interface Bit { left: number; delay: number; dur: number; size: number; alt: boolean; }
@@ -19,13 +19,13 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
 /**
  * Never in the way (pointer-events off): the light effect of the active graphic profile (snow, leaves, petals,
  * confetti, hearts, stars, pumpkins, a warm sun) — only on Home, and the falling bits fade out after about ten
- * seconds so reading is never disturbed (dossier 2026-10-29-frontend-review-and-tests §6.4) — and the mascot on every
- * page (`<hx-mascot>`, dossier 2026-11-18-real-test-problems G).
+ * seconds so reading is never disturbed (dossier 2026-10-29-frontend-review-and-tests §6.4) — and the characters on every
+ * page (`<hx-characters>`, dossier 2026-12-22-mascot-game).
  * With «reduce motion» or the «Animations: reduced» knob the effect is off.
  */
 @Component({
   selector: 'hx-appearance-layer',
-  imports: [IconComponent, MascotComponent],
+  imports: [IconComponent, CharactersComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (onHome()) {
@@ -42,7 +42,7 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
         </div>
       }
     }
-    <hx-mascot />`,
+    <hx-characters />`,
   styles: [`
     .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .fx { animation: hx-fx-life 11s var(--ease) forwards; }
