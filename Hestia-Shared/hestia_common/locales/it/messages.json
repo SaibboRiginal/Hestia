@@ -8832,7 +8832,6 @@
   "mascot character figure avatar assistant": "mascotte personaggio figura avatar assistente",
   "{assistant} visible on every page: thinks, talks, listens and sleeps when {g:she|he} really does, and keeps an eye on the pet. Drag {g:her|him} anywhere; click to chat, hold to talk.": "{assistant} visibile su ogni pagina: pensa, parla, ascolta e dorme quando lo fa davvero, e tiene d'occhio l'animaletto. Trascina la figura dove vuoi; un clic per la chat, tieni premuto per parlare.",
   "mascot pet animal companion cat": "mascotte animaletto animale compagnia gatto",
-  "It climbs on the blocks of the page, chases the pointer, plays and sleeps. Pick it up, throw it, stroke it with a click: it never presses anything.": "Si arrampica sui blocchi della pagina, insegue il puntatore, gioca e dorme. Prendilo in mano, lancialo, accarezzalo con un clic: non preme mai nulla.",
   "Size of the characters": "Grandezza dei personaggi",
   "mascot pet size small large": "mascotte animaletto grandezza dimensione piccolo grande",
   "On this browser.": "Su questo browser.",
@@ -8911,5 +8910,15 @@
   "Delete a character": "Elimina un personaggio",
   "nobody here": "qui non c'è nessuno",
   "Minutes between two stickers": "Minuti tra due adesivi",
-  "In the chat the assistant can send a sticker of itself or of the pet that lives on the site. At least this much time passes between one and the next.": "In chat l'assistente può mandare un adesivo di sé o dell'animale che vive sul sito. Tra uno e l'altro passa almeno questo tempo."
+  "In the chat the assistant can send a sticker of itself or of the pet that lives on the site. At least this much time passes between one and the next.": "In chat l'assistente può mandare un adesivo di sé o dell'animale che vive sul sito. Tra uno e l'altro passa almeno questo tempo.",
+  "It climbs on the blocks of the page, plays with the pointer and sleeps. Shake the pointer in front of it and it runs after it, stroke it and it purrs, pick it up and throw it; it never presses anything. Right click (on the phone hold it) to change its pace or hide it.": "Sale sui blocchi della pagina, gioca con il puntatore e dorme. Agita il puntatore davanti a lui e ti corre dietro, accarezzalo e fa le fusa, prendilo e lancialo; non preme mai nulla. Tasto destro (sul telefono tienilo premuto) per cambiare il ritmo o nasconderlo.",
+  "How lively the pet is": "Quanto è vivace l'animale",
+  "mascot pet calm lively still annoying": "mascotte animale calmo vivace fermo fastidio",
+  "Calm: it rests, takes a short walk now and then and plays when you tease it with the pointer. While you write it never moves. On this browser.": "Calmo: riposa, ogni tanto fa un giretto e gioca quando lo stuzzichi con il puntatore. Mentre scrivi non si muove mai. Su questo browser.",
+  "Change the character": "Cambia personaggio",
+  "It didn't work, try again.": "Non ha funzionato, riprova.",
+  "Hidden. You find it again in Settings, Personal.": "Personaggio nascosto: lo ritrovi in Impostazioni, Personali.",
+  "pet::Calm": "Calmo",
+  "pet::Lively": "Vivace",
+  "pet::Wild": "Scatenato"
 }

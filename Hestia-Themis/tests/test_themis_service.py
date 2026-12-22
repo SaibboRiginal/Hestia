@@ -204,3 +204,19 @@ def test_search_finds_a_setting_by_the_words_the_owner_reads(monkeypatch):
     assert [d["key"] for d in reg.definitions(None, "settimana", "it")] == ["x.a"]
     assert [d["key"] for d in reg.definitions(None, "week", "it")] == ["x.a"]
     assert reg.definitions(None, "settimana") == []
+
+
+def test_a_choice_removed_by_an_update_goes_back_to_the_default():
+    """Upgrade from 1.0.0: «dry» was stored under its old name, so the module got a value it does not know and the
+    page showed no choice. A value still offered, and a list given live by a module, are kept."""
+    themis = Themis(FakeArchive(), Registry(None))
+    style = setting("athena.recap.style", "Style", "enum", "friendly", options=["friendly", "dry"])
+    tone = setting("athena.tone", "Tone", "enum", "warm", options=["warm", "direct"])
+    live = setting("athena.voice", "Voice", "enum", "", options_source="/api/voices")
+    stored = {"athena.recap.style": "asciutto", "athena.tone": "direct", "athena.voice": "anna"}
+    themis.hub.ok = lambda *a, **k: [{"key": key, "scope": "system", "value": v} for key, v in stored.items()]
+    themis.registry.register("athena", [style, tone, live], [], {}, [])
+    assert themis.system_values("athena") == {"athena.tone": "direct", "athena.voice": "anna"}
+    items = {i["key"]: i for i in themis.list(module="athena", include_status=False, translate=False)["items"]}
+    assert (items["athena.recap.style"]["value"], items["athena.recap.style"]["source"]) == ("friendly", "default")
+    assert items["athena.tone"]["value"] == "direct"

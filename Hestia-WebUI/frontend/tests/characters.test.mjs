@@ -74,25 +74,70 @@ test('thrown against the side it stays in the window', () => {
   assert.ok(b.on);
 });
 
-test('left alone it explores the page and rests, with a reason for everything', () => {
+/** Lives alone for `secs`: blocks visited, things done, share of the time spent going around. */
+const alone = (pace, secs, over = {}) => {
   const b = standing(page, 1, 700), brain = new PetBrain(b);
-  brain.bounds = bounds;
+  Object.assign(brain, { bounds, pace });
   const been = new Set(), acts = new Set();
-  live(brain, senses(), 90, () => { if (b.on) been.add(b.on.id); if (brain.task) { acts.add(brain.task.act); assert.ok(brain.task.why); } });
+  let moving = 0, steps = 0;
+  live(brain, senses(over), secs, () => { steps++; if (b.moving) moving++; if (b.on) been.add(b.on.id); if (brain.task) { acts.add(brain.task.act); assert.ok(brain.task.why); } });
+  return { been, acts, moving: moving / steps };
+};
+
+test('left alone it explores the page and rests, with a reason for everything', () => {
+  const { been, acts } = alone('wild', 90);
   assert.ok(been.size >= 4, `blocks: ${[...been]}`);
   for (const a of ['go', 'sit', 'play']) assert.ok(acts.has(a), `${a} in ${[...acts]}`);
 });
 
-test('it chases a pointer that moves nearby, not while the owner writes', () => {
-  const chased = calm => {
-    const b = standing(page, 1, 700), brain = new PetBrain(b);
-    brain.bounds = bounds;
-    let seen = false;
-    live(brain, senses({ calm }), 15, s => { s.cursor = { x: 600 + 200 * Math.sin(s.now), y: 700, at: s.now }; seen ||= brain.task?.act === 'chase'; });
-    return seen;
-  };
-  assert.equal(chased(false), true);
-  assert.equal(chased(true), false);
+test('calm it mostly rests, but it does not sit there for ever; while the owner writes it stays put', () => {
+  const calm = alone('calm', 600), lively = alone('lively', 600), wild = alone('wild', 600);
+  assert.ok(calm.moving < .08 && calm.been.size >= 3, `calm ${calm.moving} ${[...calm.been]}`);
+  assert.ok(calm.moving < lively.moving && lively.moving < wild.moving, `${calm.moving} ${lively.moving} ${wild.moving}`);
+  assert.equal(alone('wild', 60, { calm: true }).moving, 0);
+});
+
+test('on its walks it does not stop in front of something to press', () => {
+  const button = { left: 330, right: 470, top: 250, bottom: 290 }, b = standing(page, 1, 700), brain = new PetBrain(b);   // right above block 13
+  Object.assign(brain, { bounds, pace: 'wild' });
+  let there = 0;
+  live(brain, senses({ controls: [button], assistant: null }), 200, () => { if (b.on?.id === 13 && !b.goal) { there++; assert.ok(b.x > 480, `x ${b.x}`); } });
+  assert.ok(there);
+});
+
+/** The pointer moves around (cx, cy), `wide` px left and right, `hz` times a second; what the pet does meanwhile. */
+const pointer = (cx, cy, wide, hz, secs, over = {}) => {
+  const b = standing(page, 1, 700), brain = new PetBrain(b), seen = new Set();
+  brain.bounds = bounds;
+  live(brain, senses(over), secs, s => {
+    if (hz) s.cursor = { x: cx + wide * Math.sin(s.now * hz * 2 * Math.PI), y: cy, at: s.now }; else s.cursor ??= { x: cx, y: cy, at: s.now };
+    seen.add(brain.task?.act); seen.add(brain.anim(s.now));
+  });
+  return { seen, b, brain };
+};
+
+test('it runs after the pointer only when teased, never while the owner writes', () => {
+  assert.ok(pointer(600, 770, 40, 2, 4).seen.has('chase'));
+  assert.ok(!pointer(600, 770, 40, 2, 4, { calm: true }).seen.has('chase'));
+  assert.ok(!pointer(640, 600, 500, .15, 12).seen.has('chase'));          // somebody at work, passing by
+});
+
+test('it looks at a pointer that passes, gives a paw to one that stops, purrs when stroked', () => {
+  const passing = pointer(560, 740, 30, .2, 3);
+  assert.ok(passing.seen.has('look') && passing.b.facing === -1);
+  assert.ok(pointer(645, 770, 0, 0, 2).seen.has('play'));
+  const stroked = pointer(700, 770, 16, 2, 3);
+  assert.ok(stroked.seen.has('happy') && !stroked.seen.has('chase') && stroked.brain.affection > .3);
+});
+
+test('it stands with the whole body on the block', () => {
+  const old = REACH.margin;
+  REACH.margin = 24;
+  const b = standing(page, 11, 322), brain = new PetBrain(b);
+  brain.bounds = bounds;
+  live(brain, senses({ calm: true }), 3);
+  assert.ok(b.on?.id === 11 && b.x >= 344 - 2, `x ${b.x}`);
+  REACH.margin = old;
 });
 
 test('an order wins over what it was doing, and it goes there', () => {

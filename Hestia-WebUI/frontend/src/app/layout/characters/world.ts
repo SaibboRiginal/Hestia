@@ -9,8 +9,8 @@ const CONTROL = new Set(['BUTTON', 'A', 'INPUT', 'SELECT']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'SVG', 'svg', 'TEMPLATE', 'OPTION', 'PATH', 'BR']);
 const MAX_ELEMENTS = 2500;
 const MAX_PLATFORMS = 140;
-/** Room a character needs above an edge, and the smallest block worth standing on. */
-const HEAD = 60, MIN_W = 34;
+/** Room a character needs above an edge. */
+const HEAD = 60;
 
 interface Kept { el: Element; dx1: number; dx2: number; dy: number }
 
@@ -27,6 +27,8 @@ export class World {
   controls: Box[] = [];
   floor = 0;
   width = 0;
+  /** The smallest block worth standing on (px); the component sets it from the size of the pet. */
+  narrowest = 34;
   private ids = new WeakMap<Element, number>();
   private kept = new Map<number, Kept>();
   private seq = 10;
@@ -53,7 +55,7 @@ export class World {
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); this.zones.push(z); this.controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) this.controls.push(r);
-      if (inView && r.width >= MIN_W && r.height >= 14 && r.top > HEAD && r.top < this.floor - 14
+      if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > HEAD && r.top < this.floor - 14
           && !(r.width > this.width * .9 && r.height > vh * .8) && this.solid(el, r)) raw.push({ el, r });
       for (const c of (el as HTMLElement).shadowRoot?.children ?? []) visit(c);
       if (el.tagName !== 'BUTTON' && el.tagName !== 'SELECT' && !(el.tagName === 'A' && r.height < 70)) for (const c of el.children) visit(c);
@@ -68,7 +70,7 @@ export class World {
     const add = (el: Element | null, id: number, x1: number, x2: number, y: number, top: Box | null) => {
       let part = 0;
       for (const [a, b] of this.cut(x1, x2, y, height)) {
-        if (b - a < MIN_W) continue;
+        if (b - a < this.narrowest) continue;
         const pid = id + part++ * .1;                                   // pieces of one block keep their number
         out.push({ id: pid, x1: a, x2: b, y, el });
         if (el && top) this.kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: 0 });
