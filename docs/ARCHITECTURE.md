@@ -789,7 +789,8 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    reaction (`cheer · proud · comfort · nudge`, 15 s quiet time). A page never draws a reaction or names a pose; the
    mascot never knows which page spoke.
    **Seasonal effects** (2026-12-22): Aphrodite says which one, the client draws it with `transform` animations only (no
-   loop of ours) for about ten seconds, then takes its elements off the page.
+   loop of ours) for about ten seconds, then takes its elements off the page. Shapes and colours of all of them
+   are in one place (WebUI `layout/falling.ts`).
    **Characters move by themselves** (2026-12-22): how they look is Aphrodite's (`GET /now`), how they move is the client's
    (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
    grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
