@@ -17,4 +17,5 @@
 - [x] Step 3: repairs as one three-way choice `argus.remediate.mode` (tell / ask / alone, default ask) replacing «Automatic repair» + «Simulation only»; Hephaestus treats auto_approve from the monitor as the owner's ok (never in production); its approval knobs technical
 - [x] Step 3: presets — Thoughts (Discreet/Normal/Enterprising), System health checks (Calm/Normal/Watchful), Brain (Saving/Balanced/Best); preset choices translated by Themis
 - [x] Step 3: Modules and Home = one row per module with a count, pages/widgets/quick actions only when opened
-- [ ] Step 3: PR, merge
+- [x] Step 3: PR #155 merged
+- [x] Final review points handed to the whole-system test thread (2026-12-22)
