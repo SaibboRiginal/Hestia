@@ -148,7 +148,7 @@ LISTS: dict[str, Source] = {
     "look_choice.assistant": replace(_CHARACTER, where={"role": ("assistant",)}),
     "look_choice.pet": replace(_CHARACTER, where={"role": ("pet",)}),
     "aphrodite:character": _CHARACTER, "look_delete.character": replace(_CHARACTER, where={"builtin": (False,)}),
-    "look_generate.profile": Source(service="aphrodite", path="api/appearance/profiles", value=("key",), label=("name",)),
+    "look_generate.profile": Source(service="aphrodite", path="api/appearance/profiles", label=("name",)),
     "image_status.job": Source(service="apollo", path="api/images/jobs", at="jobs", value=("id", "job"), label=("prompt",)),
 }
 
