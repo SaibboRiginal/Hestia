@@ -204,7 +204,7 @@ export class ToastService {
 
   show(text: string, tone: Toast['tone'] = 'info', action?: Toast['action'], ms = 4500): void {
     const id = ++this.seq;
-    this.toasts.update(t => [...t, { id, text, tone, action }].slice(-5));
+    this.toasts.update(t => [...t.filter(x => x.text !== text), { id, text, tone, action }].slice(-3));   // the same words twice = the last one
     setTimeout(() => this.dismiss(id), ms);
   }
   success(text: string) { this.show(text, 'success'); }
@@ -233,8 +233,9 @@ export class ToastService {
     .toast[data-tone=danger] hx-icon { color: var(--danger); }
     .toast[data-tone=warning] hx-icon { color: var(--warning); }
     .txt { flex: 1; }
-    .act { color: var(--accent); font-weight: 600; font-size: 13px; padding: 2px 6px; }
+    .act { color: inherit; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; font-size: 13px; padding: 2px 6px; }
     .x { color: inherit; opacity: .6; display: inline-flex; padding: 2px; }
+    @media (max-width: 860px) { :host { bottom: calc(66px + env(safe-area-inset-bottom)); } }   /* above the tab bar */
   `],
 })
 export class ToastHostComponent { svc = inject(ToastService); }

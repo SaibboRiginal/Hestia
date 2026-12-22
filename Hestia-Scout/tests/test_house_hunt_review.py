@@ -69,7 +69,8 @@ def test_search_bounds_are_inclusive_and_city_filters(monkeypatch):
 
         @staticmethod
         def json():
-            return {"status_code": 200, "payload": [{"url": "u1", "title": "A"},
+            return {"status_code": 200, "payload": [{"url": "u1", "title": "A", "address": "Via Po 1, Torino"},
+                                                    {"url": "u3", "title": "C", "address": "Via Torino 1, Milano"},
                                                     {"url": "u2", "title": "B", "user_flag": "discarded"}]}
 
     def fake_post(url, json=None, timeout=None):

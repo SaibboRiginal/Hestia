@@ -1577,6 +1577,10 @@ paths:
               schema:
                 type: object
                 properties:
+                  silent:
+                    type: array
+                    items: {type: string}
+                    description: Services whose tools could not be read (starting, or off); asked again after 3 s
                   commands:
                     type: array
                     items:
@@ -1716,6 +1720,7 @@ paths:
         - Argus (19008)
         - Athena (19009)
         - Hephaestus (19010)
+        - every module built on `hestia_common.module_kit`
         - Telegram control API (internal: hestia_telegram:8010)
 
         Sensitive values (tokens, passwords, secrets, credential URLs, auth headers)
@@ -4678,7 +4683,7 @@ paths:
       parameters:
         - name: session_id
           in: query
-          required: true
+          required: false          # or in the JSON body: {session_id}
           schema:
             type: string
       responses:
@@ -7597,6 +7602,15 @@ paths:
         "403": {description: A read-only access called a write tool}
         "429": {description: "Over the per-minute limit (Retry-After: 60)"}
 
+  /api/events/registry-changed:
+    post:
+      tags: [MCP]
+      summary: Hub's webhook — a module came or went, the tool list is read again (Telegram has the same path)
+      servers:
+        - url: http://localhost:19013
+      responses:
+        "200": {description: "{status: ok}"}
+
   /api/mcp/ui/tools:
     get:
       tags: [MCP]
@@ -10233,6 +10247,15 @@ paths:
     post:
       tags: [Hercules]
       summary: "Preview today's adjusted plan (pain, low energy, time, missing equipment, intent); not applied"
+      servers:
+        - url: http://localhost:19019
+      responses:
+        "200": {description: OK}
+
+  /api/hercules/adapt/apply:
+    post:
+      tags: [Hercules]
+      summary: "Apply an adaptation (body adaptation_id; empty = the latest of today) to today's session (tool fitness_apply_adaptation)"
       servers:
         - url: http://localhost:19019
       responses:

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from worker.extractor import normalize_listing_url, sanitize_email_for_ai
+from worker.extractor import AMOUNT_RE, amounts_in, normalize_listing_url, sanitize_email_for_ai
 
 # Matches markers injected by sanitize_email_for_ai for known property links.
 _PROPERTY_LINK_RE = re.compile(
@@ -49,6 +49,7 @@ class EmailPreParseResult:
         "record_id_to_clean_text",
         "unclassified_record_ids",
         "url_text",
+        "url_amounts",
     )
 
     def __init__(self) -> None:
@@ -58,6 +59,8 @@ class EmailPreParseResult:
         self.unclassified_record_ids: list[int] = []
         # (record id, url) → the part of that email about this listing only (status scan of known houses).
         self.url_text: dict[tuple[int, str], str] = {}
+        # (record id, url) → the euro amounts written for this listing in that email.
+        self.url_amounts: dict[tuple[int, str], list[int]] = {}
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -96,6 +99,8 @@ def pre_parse_records(records: list[dict]) -> EmailPreParseResult:
                 result.url_to_record_ids.setdefault(url, []).append(record_id)
             for url, text in listing_segments(clean_text).items():
                 result.url_text[(record_id, url)] = text
+            for url, amounts in listing_amounts(clean_text).items():
+                result.url_amounts[(record_id, url)] = amounts
 
     return result
 
@@ -153,6 +158,41 @@ def listing_segments(clean_text: str) -> dict[str, str]:
         covered = end
         segments.setdefault(url, []).append(clean_text[start:end])
     return {url: "\n".join(parts) for url, parts in segments.items()}
+
+
+def listing_amounts(clean_text: str) -> dict[str, list[int]]:
+    """The euro amounts of each listing of an alert. Some portals write the price under the link of the house, others
+    above it: which one is read from the whole email, or a house would take the price of its neighbour. An amount
+    between two links of the same house (photo and title) is certainly its own."""
+    groups: list[list] = []                     # [url, start of its first link, end of its last link]
+    for match in _PROPERTY_LINK_RE.finditer(clean_text):
+        url = normalize_listing_url(match.group(1).strip())
+        if groups and groups[-1][0] == url:
+            groups[-1][2] = match.end()
+        else:
+            groups.append([url, clean_text.rfind("\n", 0, match.start()) + 1, match.end()])
+    inside, before, after = [], [], []
+    for i, (_url, start, end) in enumerate(groups):
+        inside.append(amounts_in(clean_text[start:end]))
+        before.append(clean_text[groups[i - 1][2] if i else 0:start])
+        after.append(clean_text[end:groups[i + 1][1] if i + 1 < len(groups) else len(clean_text)])
+
+    def distance(texts: list[str], from_end: bool) -> tuple[int, float]:
+        """How many houses have no amount on that side, then how far the nearest one is on average."""
+        gaps = []
+        for text in texts:
+            found = list(AMOUNT_RE.finditer(text))
+            if found:
+                gaps.append(len(text) - found[-1].end() if from_end else found[0].start())
+        return len(texts) - len(gaps), (sum(gaps) / len(gaps) if gaps else 0.0)
+
+    above = bool(groups) and distance(before, True) < distance(after, False)
+    out: dict[str, list[int]] = {}
+    for i, (url, _start, _end) in enumerate(groups):
+        amounts = inside[i] or amounts_in(before[i] if above else after[i])
+        out.setdefault(url, [])
+        out[url] += [a for a in amounts if a not in out[url]]
+    return out
 
 
 def _extract_normalized_urls(clean_text: str) -> list[str]:

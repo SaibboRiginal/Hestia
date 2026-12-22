@@ -293,3 +293,6 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 `/api/llm-usage-store` (Oracle's model usage) was imported but never mounted: usage rows were dropped and the Usage tab failed. Mounted; `test_every_imported_router_is_mounted` guards it. Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: without the passphrase the backup page and the notice point to the guided setup, step Backup (`/setup?step=backup`), never to `.env`.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The backup page never shows Google's own error text: it says Drive is not linked and how to link it.

@@ -356,7 +356,7 @@ def metis_export_b64(export_id: str):
 
 
 def _export_card(plain: bool = False, include_unreviewed: bool = False) -> dict:
-    out = exporter.build(not plain, include_unreviewed)
+    out = exporter.build(masked=not plain, include_unreviewed=include_unreviewed)
     lines = [tr("{0} examples for training, {1} for testing, {2} corrected/original pairs", out['sft'], out['eval'], out['dpo']),
              tr("{0} turns left out (not reviewed, discarded or waiting)", out['skipped']),
              tr("Names and contacts masked") if out["masked"] else tr("Data in clear: don't share the file")]
@@ -499,7 +499,7 @@ try:
             return {
                 "status": "no_dataset",
                 "dataset_name": dataset_name,
-                "message": "Dataset not found. Build it first with metis_dataset_build.",
+                "message": tr("There is no dataset with this name: build it first."),
             }
 
         # Honest placeholder: live candidate inference is not implemented yet

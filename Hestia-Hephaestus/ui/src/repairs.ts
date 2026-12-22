@@ -3,7 +3,7 @@
  * outcome, whether it can be undone, notes). Read only: approving or undoing a repair keeps its consent path
  * (chat / Telegram tools). SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A2.
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, tr, moduleLabel } from '@hestia/webui-sdk';
 import { API, STATE, CONSENT, when, short } from './util';
 
 const FILTERS = [
@@ -14,6 +14,10 @@ const UNDO: Record<string, string> = {
   restored: tr('data restored'), cancelled: tr('stopped before changing anything'),
   nothing_to_undo: tr('nothing to restore'), failed: tr('restore failed, you can retry'),
 };
+
+/** What was wrong, in words (`service_down` → «does not answer»). */
+const PROBLEM: Record<string, string> = { service_down: tr('does not answer'), service_degraded: tr('works badly') };
+const problem = (issue: string) => PROBLEM[issue] || String(issue || '').replace(/_/g, ' ');
 
 export class HephaestusRepairs extends HestiaElement {
   static properties = { ...HestiaElement.properties, tasks: { state: true }, runbooks: { state: true }, info: { state: true },
@@ -78,7 +82,7 @@ export class HephaestusRepairs extends HestiaElement {
     const res = t.execution_result;
     return html`<div class="det" @click=${(e: Event) => e.stopPropagation()}>
       <div class="kv">
-        <span>${tr("Runbook")}</span><span>${rb ? html`<b>${rb.title}</b> · ${rb.summary}` : t.runbook_id || '–'}</span>
+        <span>${tr("Runbook")}</span><span>${rb ? html`<b>${tr(rb.title)}</b> · ${tr(rb.summary)}` : t.runbook_id || '–'}</span>
         <span>${tr("Consent required")}</span><span>${rb ? CONSENT[rb.consent_tier] || rb.consent_tier : '–'}</span>
         <span>${tr("Try (dry-run)")}</span><span>${t.dry_run ? tr('yes, no real change') : tr('no, real run')}</span>
         <span>${tr("Environment")}</span><span>${t.environment || '–'}</span>
@@ -91,7 +95,7 @@ export class HephaestusRepairs extends HestiaElement {
         ${t.forge_task_id ? html`<span>Forge</span><span>${tr("handed to development:")} <a href=${this.host.link('development', { task: t.forge_task_id })} @click=${(e: Event) => { e.preventDefault(); this.host.navigate('development', { task: t.forge_task_id }); }}>${"task"} <code>${short(t.forge_task_id)}</code> ${tr("in Development")}</a></span>` : nothing}
         <span>Id</span><span><code>${t.task_id}</code></span>
       </div>
-      ${rb?.steps?.length ? html`<div><div class="small muted">${tr("Runbook steps")}</div><ol>${rb.steps.map((s: any) => html`<li>${s.title}
+      ${rb?.steps?.length ? html`<div><div class="small muted">${tr("Runbook steps")}</div><ol>${rb.steps.map((s: any) => html`<li>${tr(s.title)}
         <span class="small muted">· ${s.read_only ? tr('read only') : tr('alt::change')}${s.rollback_checkpoint ? tr(" · restore point {0}", s.rollback_checkpoint) : ''}</span></li>`)}</ol></div>` : nothing}
       ${(t.notifications || []).length ? html`<div><div class="small muted">${tr("alt2::History")}</div><div class="notes">
         ${t.notifications.map((n: any) => html`<div><span class="muted">${when(n.ts)}</span> · ${n.note}</div>`)}</div></div>` : nothing}
@@ -118,8 +122,8 @@ export class HephaestusRepairs extends HestiaElement {
         const st = STATE[t.state] || { label: t.state, tone: 'neutral' };
         const rb = this.runbooks[t.runbook_id];
         return html`<div class="t" @click=${() => (this.open = this.open === t.task_id ? '' : t.task_id)}>
-          <div class="top"><div class="grow"><b>${t.service}</b> · ${t.issue}</div><hxk-badge tone=${st.tone}>${st.label}</hxk-badge></div>
-          <div class="meta small muted"><span>${rb?.title || t.runbook_id}</span><span>${t.dry_run ? tr('trial') : tr('real')}</span>
+          <div class="top"><div class="grow"><b>${moduleLabel(t.service)}</b> · ${problem(t.issue)}</div><hxk-badge tone=${st.tone}>${st.label}</hxk-badge></div>
+          <div class="meta small muted"><span>${rb ? tr(rb.title) : t.runbook_id}</span><span>${t.dry_run ? tr('trial') : tr('real')}</span>
             <span>${when(t.updated_at || t.created_at)}</span>${(t.attempts || 1) > 1 ? html`<span>${t.attempts} ${tr("attempts")}</span>` : nothing}</div>
           ${this.open === t.task_id ? this.renderDetail(t) : nothing}
         </div>`;

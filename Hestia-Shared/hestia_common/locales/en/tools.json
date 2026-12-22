@@ -1130,6 +1130,42 @@
  "presence_status": {
   "summary": "Assistant activity state: awake, waiting, nap, deep sleep, do not disturb, last interaction, jobs running and effects."
  },
+ "ask_user": {
+  "summary": "The assistant asks you something, with answers to tap."
+ },
+ "chat_list": {
+  "summary": "Your conversations."
+ },
+ "chat_tag": {
+  "summary": "Puts a label on a conversation."
+ },
+ "connections_status": {
+  "summary": "Which accounts and devices are linked."
+ },
+ "home_devices": {
+  "summary": "Your home devices and how they are now."
+ },
+ "image_create": {
+  "summary": "Makes an image from a description."
+ },
+ "module_manual": {
+  "summary": "How a part of the assistant is used."
+ },
+ "mood_delete": {
+  "summary": "Removes an entry from the mood diary."
+ },
+ "mood_history": {
+  "summary": "Your mood in the last days."
+ },
+ "mood_insights": {
+  "summary": "What makes you feel better or worse, seen from the diary."
+ },
+ "mood_log": {
+  "summary": "Notes how you feel."
+ },
+ "mood_today": {
+  "summary": "Today's mood."
+ },
  "look_create": {
   "summary": "Makes a new character for the site from a description: name, how it looks, pet or the assistant's figure, pixel art or drawn."
  },

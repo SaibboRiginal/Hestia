@@ -1,6 +1,6 @@
 import { HestiaElement, css, html, nothing, tr } from '@hestia/webui-sdk';
 import { setFlag } from './listings';
-import { ListingDetail, ago, euro, num, statusTone } from './shared';
+import { ListingDetail, ago, euro, num, photo, statusTone } from './shared';
 
 const STATUSES: [string, string][] = [
   ['available', tr('Available')], ['in_negotiation', tr('Under negotiation')], ['investment_occupied', tr('Taken (investment)')],
@@ -78,11 +78,11 @@ export class ScoutListing extends HestiaElement {
     const l = this.l;
     const imgs = l.images.length ? l.images : (l.image ? [l.image] : []);
     const facts: [string, string][] = ([
-      [tr('alt::Area'), l.surface_m2 ? `${num(l.surface_m2)} m²` : ''], [tr('pl::Local'), l.rooms ? String(l.rooms) : ''],
+      [tr('alt::Area'), l.surface_m2 ? `${num(l.surface_m2)} m²` : ''], [tr('Rooms'), l.rooms ? String(l.rooms) : ''],
       [tr('Bedrooms'), l.bedrooms ? String(l.bedrooms) : ''], [tr('Bathrooms'), l.bathrooms ? String(l.bathrooms) : ''],
-      [tr('Plan'), l.floor || ''], [tr('Year'), l.year_built ? String(l.year_built) : ''],
+      [tr('Floor'), l.floor || ''], [tr('Year'), l.year_built ? String(l.year_built) : ''],
       [tr('Condominium fees'), l.condo_fees ? (typeof l.condo_fees === 'number' ? tr('{0}/month', euro(l.condo_fees)) : String(l.condo_fees)) : ''],
-      [tr('Warm-up'), l.heating || ''], [tr('Property state'), l.property_state || ''],
+      [tr('Heating'), l.heating || ''], [tr('Property state'), l.property_state || ''],
     ] as [string, string][]).filter(([, v]) => v);
     const extras = [l.elevator && tr('Lift'), l.balcony && tr('Balcony or terrace'), l.parking && tr('Garage or parking space'), ...l.features].filter(Boolean) as string[];
     const map = l.lat && l.lon ? `https://www.openstreetmap.org/?mlat=${l.lat}&mlon=${l.lon}#map=16/${l.lat}/${l.lon}`
@@ -91,7 +91,7 @@ export class ScoutListing extends HestiaElement {
       <button class="back" @click=${() => this.host.navigate('houses')}><hxk-icon name="chevron-left"></hxk-icon>${tr("All houses")}</button>
       <div class="top">
         <div class="gal">
-          ${imgs.length ? html`<img class="main" src=${imgs[this.shot] ?? imgs[0]} alt="" referrerpolicy="no-referrer">
+          ${imgs.length ? html`${photo(imgs[this.shot] ?? imgs[0], 'main')}
             ${imgs.length > 1 ? html`<div class="thumbs">${imgs.map((src, i) => html`<img src=${src} alt=${tr("Photo {0}", i + 1)} loading="lazy"
                 referrerpolicy="no-referrer" class=${i === this.shot ? 'on' : ''} @click=${() => this.shot = i}>`)}</div>` : nothing}`
             : html`<div class="noimg"><hxk-icon name="home" size="40"></hxk-icon></div>`}

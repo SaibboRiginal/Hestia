@@ -122,6 +122,7 @@ mail = MailClient("scout")
 agenda = AgendaClient("scout")
 
 _cycle_lock = threading.Lock()
+_again = threading.Event()          # someone asked for a cycle (also while one was running)
 _cycle_state: dict[str, Any] = {"running": False, "last_started": None, "last_finished": None,
                                 "last_trigger": None, "last_error": None, "last_ts": 0.0}
 
@@ -144,9 +145,24 @@ scout_central_settings.on_change(_on_settings_change)
 
 
 def run_cycle_guarded(trigger: str) -> dict:
-    """One cycle at a time; concurrent triggers (agenda, fallback, user) are skipped."""
+    """One cycle at a time. A call while one runs is remembered and the cycle runs once more at the end: it had
+    already read the list of waiting emails, so one that arrived meanwhile stayed unread until the next alert."""
+    _again.set()
     if not _cycle_lock.acquire(blocking=False):
         return {"status": "busy", "started_at": _cycle_state["last_started"]}
+    try:
+        result: dict = {}
+        while _again.is_set():
+            _again.clear()
+            result = _run_one_cycle(trigger)
+    finally:
+        _cycle_lock.release()
+    if _again.is_set():                 # rang between the last check and the release of the lock
+        return run_cycle_guarded(trigger)
+    return result
+
+
+def _run_one_cycle(trigger: str) -> dict:
     try:
         _cycle_state.update(running=True, last_trigger=trigger, last_error=None,
                             last_started=datetime.now(timezone.utc).isoformat(), last_ts=time.time())
@@ -159,7 +175,6 @@ def run_cycle_guarded(trigger: str) -> dict:
         return {"status": "error", "trigger": trigger, "error": str(error)[:300]}
     finally:
         _cycle_state.update(running=False, last_finished=datetime.now(timezone.utc).isoformat())
-        _cycle_lock.release()
 
 
 RETRY_KEY = "scout.retry_waiting"
@@ -200,6 +215,7 @@ def scout_cycle(req: CycleRequest | None = None):
     if req.wait:
         return run_cycle_guarded(req.trigger)
     if _cycle_state["running"]:
+        _again.set()
         return {"status": "busy", "started_at": _cycle_state["last_started"]}
     threading.Thread(target=run_cycle_guarded, args=(req.trigger,), daemon=True,
                      name="scout-cycle").start()
@@ -431,7 +447,8 @@ if _HAS_MCP:
         """Return real_estate domain summary: counts, statuses, date ranges."""
         # Every active listing (it used to count at most the 100 newest), without the discarded ones.
         views = [v for v in ui_store.views() if v["flag"] != "discarded"]
-        total = len(views)
+        # A sold favourite stays among the states but is not a house to look at: same number as the page.
+        total = sum(1 for v in views if v["status"] != "sold")
         status_counts: dict[str, int] = {}
         for v in views:
             status_counts[v["status"]] = status_counts.get(v["status"], 0) + 1

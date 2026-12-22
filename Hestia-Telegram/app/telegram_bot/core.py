@@ -7,11 +7,13 @@ import logging
 
 import requests
 import telebot
+from telebot import apihelper
 
 import message_format
 import session_store
 import telegram_settings as tg_settings
 from telegram_settings import settings
+from telegram_bot import store
 from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
 try:
@@ -53,6 +55,13 @@ def resolve_notify_target(target) -> str:
         return value
     allowed = [x.strip() for x in str(ALLOWED_USER_ID or "").split(",") if x.strip()]
     return allowed[0] if allowed else ""
+
+
+# Infrastructure: a self-hosted Bot API server (or the stand-in of the test bench). Empty = Telegram's own.
+if _api_url := os.getenv("TELEGRAM_API_URL", "").strip().rstrip("/"):
+    apihelper.API_URL = _api_url + "/bot{0}/{1}"
+    apihelper.FILE_URL = _api_url + "/file/bot{0}/{1}"
+
 bot = telebot.TeleBot(TELEGRAM_TOKEN)
 
 HUB_API_URL = os.getenv(
@@ -97,42 +106,13 @@ def _is_feedback_eligible(message_text: str, has_tools: bool = False) -> bool:
 
 
 def _is_feedback_snoozed(chat_id: str) -> bool:
-    """Check if feedback prompting is snoozed for this chat."""
+    """Whether the owner asked not to be asked for a rating for some days (state of this client, not a memory)."""
+    import datetime as _dt
     try:
-        resp = requests.get(
-            f"{HUB_API_URL}/route/archive/api/memory/active?domain=controls",
-            json={
-                "method": "GET", "headers": {}, "query": {
-                    "domain": "controls",
-                }, "body": None, "timeout_seconds": 5,
-            },
-            timeout=9,
-        )
-        if resp.status_code != 200:
-            return False
-        routed = resp.json() if resp.content else {}
-        memories = (routed or {}).get("payload", [])
-        if not isinstance(memories, list):
-            return False
-        for mem in memories:
-            fact = str(mem.get("fact", "") or mem.get("content", ""))
-            if "feedback_prompting_paused_until" in fact:
-                # Extract ISO date
-                import re as _re
-                import datetime as _dt
-                match = _re.search(
-                    r"feedback_prompting_paused_until=(\S+)", fact)
-                if match:
-                    try:
-                        until = _dt.datetime.fromisoformat(
-                            match.group(1).replace("Z", "+00:00"))
-                        if until > _dt.datetime.now(_dt.timezone.utc):
-                            return True
-                    except (ValueError, TypeError):
-                        pass
+        until = _dt.datetime.fromisoformat(store.quiet_until(chat_id))
+    except ValueError:
         return False
-    except Exception:
-        return False
+    return until > _dt.datetime.now(_dt.timezone.utc)
 
 
 def should_show_feedback_prompt(chat_id: str, message_text: str, has_tools: bool = False) -> bool:
@@ -190,37 +170,15 @@ def submit_feedback_to_archive(
 
 
 def snooze_feedback(chat_id: str, days: int | None = None) -> str:
-    """Save a snooze preference to Archive. Returns until-ISO string."""
+    """No rating asked for some days. Returns until-ISO string."""
     if days is None:
         days = int(settings.get(tg_settings.FEEDBACK_SNOOZE_DAYS))
     import datetime as _dt
     until = _dt.datetime.now(_dt.timezone.utc) + _dt.timedelta(days=days)
     until_iso = until.isoformat()
-    fact = f"feedback_prompting_paused_until={until_iso}"
-    try:
-        resp = requests.post(
-            f"{HUB_API_URL}/route/archive/api/memory",
-            json={
-                "method": "POST",
-                "headers": {},
-                "query": {},
-                "body": {
-                    "domain": "controls",
-                    "fact": fact,
-                    "memory_class": "durable_user_preference",
-                    "owner": str(chat_id),
-                },
-                "timeout_seconds": 8,
-            },
-            timeout=12,
-        )
-        if resp.status_code < 400:
-            LOGGER.info(
-                "event=feedback_snoozed chat_id=%s until=%s", chat_id, until_iso)
-            return until_iso
-    except Exception as exc:
-        LOGGER.warning("event=feedback_snooze_failed error=%s", exc)
-    return ""
+    store.set_quiet_until(chat_id, until_iso)
+    LOGGER.info("event=feedback_snoozed chat_id=%s until=%s", chat_id, until_iso)
+    return until_iso
 
 
 _oracle_base_url: str | None = None

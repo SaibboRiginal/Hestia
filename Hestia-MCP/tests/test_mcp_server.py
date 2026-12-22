@@ -139,3 +139,41 @@ class TestSharedRules:
         cmds = {cm["command"]: cm for cm in (as_command(t) for t in client.list_tools())}
         assert cmds["forge_approve"]["path"] == "/api/forge/tasks/$task_id/approve" and cmds["forge_approve"]["writes"]
         assert client.call("forge_tasks", {"limit": 1}) == (True, [{"id": "t1"}])
+
+
+@pytest.mark.unit
+def test_a_module_that_arrives_is_seen_at_once(monkeypatch):
+    """Daily use 2026-12-22: after a restart of everything the chat answered «Unknown tool» for a minute."""
+    from unittest.mock import MagicMock
+    from core import catalog as c
+    lists = [["a"], ["a", "b"]]
+    monkeypatch.setattr(c.requests, "get", lambda *a, **k: MagicMock(
+        json=lambda: {"commands": [{"command": n} for n in (lists.pop(0) if len(lists) > 1 else lists[0])]}))
+    cat = c.ToolCatalog("http://hub/api")
+    assert cat.count() == 1 and cat.count() == 1
+    cat.registry_changed()
+    assert cat.count() == 2
+
+
+@pytest.mark.unit
+def test_a_list_with_silent_modules_is_read_again_soon(monkeypatch):
+    from unittest.mock import MagicMock
+    from core import catalog as c
+    answers = [{"commands": [{"command": "a"}], "silent": ["hygieia"]}, {"commands": [{"command": "a"}, {"command": "b"}]}]
+    monkeypatch.setattr(c.requests, "get", lambda *a, **k: MagicMock(json=lambda: answers.pop(0)))
+    cat = c.ToolCatalog("http://hub/api")
+    monkeypatch.setattr(cat, "_read_again", lambda: None)
+    assert cat.count() == 1 and cat.count() == 1
+    cat._ts -= c.SETTLING_TTL + 1
+    assert cat.count() == 2 and cat.count() == 2        # complete: kept for the normal time again
+
+
+@pytest.mark.unit
+def test_an_argument_named_like_a_context_word_reaches_the_path():
+    """Daily use 2026-12-22: «Create from template» always answered 404: «owner» stayed in braces in the address."""
+    from hestia_common.tool_call import build_request
+    schema = {"properties": {"owner": {"type": "string"}, "template_id": {"type": "string"}}}
+    for tool in ({"inputSchema": schema}, {"input_schema": schema}, {"arguments_schema": schema["properties"]}):
+        req = build_request({"service": "chronos", "method": "POST", "path": "/t/{owner}/{template_id}", **tool},
+                            {"owner": "argus", "template_id": "recheck"}, {"notify_target": "owner"})
+        assert req["path"] == "t/argus/recheck"

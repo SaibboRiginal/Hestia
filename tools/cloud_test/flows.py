@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import re
 import struct
 import sys
@@ -406,6 +407,7 @@ def flow_hygieia(ctx: dict) -> None:
     def reminder_chain():
         code, _ = http("PUT", f"{THEMIS}/api/settings/key/hygieia.reminder.enabled", {"value": True, "actor": "banco"})
         need(code == 200, f"Themis does not accept hygieia.reminder.enabled → {code}")
+        time.sleep(2)                       # the module gets the new value right after
         r = api(M, "POST", f"{P}/routines", {"name": f"Banco Crema mani {RUN}", "areas": ["hands"], "slot": "anytime",
                                              "cadence": {"mode": "daily"}, "reminder": True,
                                              "steps": [{"label": "crema mani"}]})
@@ -607,6 +609,9 @@ def flow_agenda(ctx: dict) -> None:
     step(A, "«Run now» of hygieia.planner from Chronos → run ok")(run_now)
 
 
+RESTING = ("idle", "sleep", "deep_sleep")      # the same silence has another name at night
+
+
 def flow_presence(ctx: dict) -> None:
     A = "Assistant presence"
 
@@ -634,12 +639,12 @@ def flow_presence(ctx: dict) -> None:
         deadline, st = time.time() + 150, {}
         while time.time() < deadline:
             st = http("GET", f"{WEBUI}/api/webui/presence")[1]
-            if st.get("base") == "idle":
+            if st.get("base") in RESTING:
                 break
             time.sleep(10)
         waited = int(150 - (deadline - time.time()))
         setting("chronos.presence.idle_after", 5)
-        need(st.get("base") == "idle", f"with idle_after=1 after {waited} s the state is {st.get('base')}")
+        need(st.get("base") in RESTING, f"with idle_after=1 after {waited} s the state is {st.get('base')}")
         chat("eccomi di nuovo")
         again = http("GET", f"{WEBUI}/api/webui/presence")[1]
         need(again.get("base") == "awake", f"after the chat: {again.get('base')}")
@@ -659,6 +664,7 @@ def flow_settings(ctx: dict) -> None:
     def set_history_undo():
         key = "hygieia.default_pao_months"
         code, out = setting(key, 18)
+        time.sleep(1)
         need(code == 200, f"PUT → {code} {str(out)[:200]}")
         items = http("GET", f"{WEBUI}/api/webui/central-settings/items?module=hygieia")[1]["items"]
         val = next(i for i in items if i["key"] == key)
@@ -666,6 +672,7 @@ def flow_settings(ctx: dict) -> None:
         p18 = api("hygieia", "POST", "api/selfcare/products", {"name": f"Banco crema senza PAO {RUN}", "status": "in_use"})
         hist = http("GET", f"{WEBUI}/api/webui/central-settings/key/{key}/history")[1]
         code, _ = http("POST", f"{WEBUI}/api/webui/central-settings/key/{key}/undo", {})
+        time.sleep(1)                       # the module gets it a quarter of a second later
         items = http("GET", f"{WEBUI}/api/webui/central-settings/items?module=hygieia")[1]["items"]
         back = next(i for i in items if i["key"] == key)["value"]
         need(back == 12, f"after Undo the value is {back}")
@@ -736,7 +743,7 @@ def flow_plugins(ctx: dict) -> None:
     def bundles():
         c = (ctx.get("catalog") or {}).get("contributions", {}).get("webui", {})
         bad = []
-        for bnd in c.get("bundle") or []:
+        for bnd in [b for b in c.get("bundle") or [] if b.get("entry")]:        # a module may bring only cards, no page
             file = bnd["entry"].split("/ui/webui/", 1)[-1]
             code, body = http("GET", f"{WEBUI}/api/webui/plugins/{bnd['module']}/bundle/{file}")
             if code != 200 or len(str(body)) < 500:
@@ -834,7 +841,16 @@ def browser():
     from playwright.sync_api import sync_playwright  # noqa: PLC0415
     exe = next(iter(sorted(Path("/opt/pw-browsers").glob("chromium-*/chrome-linux*/chrome"))), None)
     pw = sync_playwright().start()
-    return pw, pw.chromium.launch(executable_path=str(exe) if exe else None)
+    br = pw.chromium.launch(executable_path=str(exe) if exe else None)
+    new_page = br.new_page
+
+    def page(**options):
+        """The first visit of a browser opens the guided setup until it is finished: here it counts as already seen."""
+        pg = new_page(**options)
+        pg.add_init_script("sessionStorage.setItem('hestia_setup_seen', '1')")
+        return pg
+    br.new_page = page
+    return pw, br
 
 
 def _errors_on(page) -> list[str]:
@@ -897,14 +913,14 @@ def flow_webui(ctx: dict) -> None:
         page.wait_for_timeout(2500)
         page.screenshot(path=str(SHOTS / "phone-home-quick.png"), full_page=True)
         after = len(api("hygieia", "GET", "api/selfcare/logs", query={"days": 1})["items"])
-        undo = page.get_by_text(ui("Undo")).first
+        undo = page.get_by_text(ui("alt::Undo"), exact=True).first
         undone = None
         if undo.count():
             undo.click()
             page.wait_for_timeout(2000)
             undone = len(api("hygieia", "GET", "api/selfcare/logs", query={"days": 1})["items"])
         page.close()
-        need(after != before or undone is not None, f"the tap did not change the logs ({before}→{after})")
+        need(after != before and undone == before, f"logs {before} → tap {after} → Undo {undone}")
         return f"tap on the chip: logs {before}→{after}, Undo → {undone}"
     step(A, "Home on the phone: one tap on a self care chip, then Undo")(home_quick)
 
@@ -935,12 +951,12 @@ def flow_webui(ctx: dict) -> None:
     def webui_chat_presence():
         setting("chronos.presence.idle_after", 1)
         deadline = time.time() + 150
-        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") != "idle":
+        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") not in RESTING:
             time.sleep(10)
         page = br.new_page(viewport={"width": 1280, "height": 900})
         page.goto(f"{WEBUI}/chat", wait_until="networkidle", timeout=60000)
         deadline = time.time() + 150      # opening the page may count: wait for idle again, then type
-        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") != "idle":
+        while time.time() < deadline and http("GET", f"{WEBUI}/api/webui/presence")[1].get("base") not in RESTING:
             time.sleep(10)
         idle = http("GET", f"{WEBUI}/api/webui/presence")[1].get("base")
         box = page.locator("textarea").first
@@ -951,7 +967,7 @@ def flow_webui(ctx: dict) -> None:
         page.close()
         st = http("GET", f"{WEBUI}/api/webui/presence")[1]
         setting("chronos.presence.idle_after", 5)
-        need(idle == "idle", f"before writing the state was {idle}")
+        need(idle in RESTING, f"before writing the state was {idle}")
         need(st.get("base") == "awake", f"after a message in the WebUI chat the state is still «{st.get('label')}»")
         return "from «Waiting» a message in the WebUI chat brings back «Awake»; answer with the tool in the screenshot"
     step(A, "WebUI chat: writing brings the presence back to «Awake»")(webui_chat_presence)
@@ -1243,14 +1259,17 @@ def flow_shell(ctx: dict) -> None:
     step(A, "New pages in the browser (Discover, System, new modules)")(pages)
 
 
+from flows_house import flow_house  # noqa: E402  (the house hunt has its own stand-in portals: one file)
+from flows_telegram import flow_telegram  # noqa: E402
+
 AREAS = {"hercules": flow_hercules, "hygieia": flow_hygieia, "wardrobe": flow_wardrobe, "agenda": flow_agenda,
          "presence": flow_presence, "settings": flow_settings, "plugins": flow_plugins, "mcp": flow_mcp, "webui": flow_webui,
-         "transfer": flow_transfer, "life": flow_life, "shell": flow_shell}
+         "transfer": flow_transfer, "life": flow_life, "shell": flow_shell, "house": flow_house, "telegram": flow_telegram}
 
 
 def main(argv: list[str]) -> int:
     wanted = [a for a in argv if a in AREAS] or list(AREAS)
-    ctx: dict = {}
+    ctx: dict = {"real_model": bool(os.getenv("GEMINI_API_KEY") or os.getenv("ORACLE_KEY_GEMINI"))}
     notes: list[str] = []
     for name in wanted:
         try:
@@ -1264,4 +1283,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    sys.modules.setdefault("flows", sys.modules["__main__"])     # flows_house shares this run's report
     raise SystemExit(main(sys.argv[1:]))

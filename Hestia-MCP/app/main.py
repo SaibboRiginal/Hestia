@@ -68,6 +68,7 @@ class MCPService(HestiaServiceBase):
             "mcp_gateway": True,
             "mcp_server": "/mcp",
             "mcp_external": "/mcp/external",
+            "hub_events_webhook": "/api/events/registry-changed",
             **ui.capabilities(SERVICE_BASE_URL),
         }
 
@@ -129,6 +130,13 @@ def on_startup():
 
 
 # ── Endpoints ────────────────────────────────────────────────────────────────
+
+
+@app.post("/api/events/registry-changed")
+def registry_changed() -> dict:
+    """Hub: a module came or went."""
+    catalog.registry_changed()
+    return {"status": "ok"}
 
 
 @app.get("/health")

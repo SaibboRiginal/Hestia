@@ -427,7 +427,11 @@
   "vicolo",
   "strada",
   "piazzale",
-  "località"
+  "località",
+  "piazzetta",
+  "contrada",
+  "lungomare",
+  "salita"
  ],
  "common.greeting": [
   "ciao",
@@ -1820,7 +1824,8 @@
   "annuncio aggiornato"
  ],
  "scout.label.no_elevator": [
-  "no ascensore"
+  "no ascensore",
+  "senza ascensore"
  ],
  "scout.label.of": [
   "di"
@@ -1923,5 +1928,41 @@
  "plutus.paypal.amount_for": [
   "di",
   "per"
+ ],
+ "address.area_word": [
+  "quartiere",
+  "distretto",
+  "zona",
+  "urbanizzazione",
+  "area",
+  "circoscrizione",
+  "municipio",
+  "frazione"
+ ],
+ "address.region": [
+  "italia",
+  "abruzzo",
+  "basilicata",
+  "calabria",
+  "campania",
+  "emilia-romagna",
+  "emilia romagna",
+  "friuli-venezia giulia",
+  "friuli venezia giulia",
+  "lazio",
+  "liguria",
+  "lombardia",
+  "marche",
+  "molise",
+  "piemonte",
+  "puglia",
+  "sardegna",
+  "sicilia",
+  "toscana",
+  "trentino-alto adige",
+  "trentino alto adige",
+  "umbria",
+  "valle d'aosta",
+  "veneto"
  ]
 }

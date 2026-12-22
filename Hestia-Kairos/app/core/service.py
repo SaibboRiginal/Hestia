@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common.display import money
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr, word_regex, word_set  # owner language; owner words per language
 
@@ -169,7 +170,7 @@ class Deadlines:
             return
         start = datetime.combine(date.fromisoformat(d["due"]), datetime.min.time().replace(hour=9), self.tz)
         self.agenda.show(f"kairos.{d['id']}", tr("Deadline: {0}", d['title']), start,
-                         description=(f"{d['amount']:.2f} €. " if d.get("amount") else "") + (d.get("advice") or ""),
+                         description=(f"{money(d['amount'])}. " if d.get("amount") else "") + (d.get("advice") or ""),
                          end_at=start + timedelta(minutes=30), params={"deadline_id": d["id"]})
 
     def done(self, ref: str) -> dict:
@@ -243,7 +244,7 @@ class Deadlines:
                        "amount": find_amount(text), "category": guess_category(text), "mail_ref": ref},
                       source="mail", status="proposed")
         if self.hub:
-            amount = f" · {d['amount']:.2f} €" if d.get("amount") else ""
+            amount = f" · {money(d['amount'])}" if d.get("amount") else ""
             self.hub.notify({"event_type": "service.action_required", "domain": "deadlines",
                              "entity_id": f"kairos-proposal-{d['id']}",
                              "payload": {"kind": "kairos.proposal", "service": "kairos", "_source": tr("Deadlines"),

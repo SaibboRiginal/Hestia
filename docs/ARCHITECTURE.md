@@ -727,6 +727,10 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
 
 ## Messaging Contract (Global UX Rules)
 
+- Every service that speaks of days and hours has `TZ` in the compose (default `Europe/Rome`): a container without it says
+  «tomorrow» and «today» in UTC.
+- `i18n.localize` translates text keys and labels only: a code (enum value, id) reaches the client as it is. What a person
+  reads never holds a technical reason: it says what to do, and the reason goes to the log.
 - Web clients (WebUI, plugins) draw minimal stroke icons coloured by intent, never emoji. Data shown by both carries `emoji` (Telegram area markers) and `icon` + `tone` (WebUI). Check: `tools/governance/check_icons.py`.
 - **Texts for people** (2026-10-29): every client groups functions by **area** and shows people's words, never module
   names or prompt text: `hestia_common.areas` (`AREAS`, `area_of`, `for_people`, `module_label`). A tool may declare

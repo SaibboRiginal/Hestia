@@ -159,7 +159,8 @@ flowchart LR
 4. For each match Iris stores the full mail in Archive as a raw record under the subscriber's domain (deduped), then
    rings the module `POST route/<module>/<path> {owner, key, domain, count, reference_ids}`.
 5. The module processes its unevaluated records (also once at startup, so nothing is lost while it was down).
-   Subscribers: Scout (listings), Plutus (PayPal receipts).
+   Subscribers: Scout (listings), Plutus (PayPal receipts). A bell that rings while Scout is working starts its cycle
+   once more; a lower price on a known house → Scout → Hermes `entity.upserted` → «Price drop» notice.
 
 ### Chat attachment hand-off
 1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`.
@@ -210,7 +211,8 @@ flowchart LR
 2. Menu = defaults (data) + module hints + Themis `telegram.menu.layout` → bottom keyboard, Aree, area cards.
 3. A tap starts a guided action: fields from the input schema (buttons for choices / `arg_picker`), confirmation for
    writes → Hestia-MCP `tools/call` → module → result card from the module's `display` block (Hestia-MCP keeps it
-   only for Telegram) or the generic renderer; next-step buttons start other tools with preset arguments.
+   only for Telegram), Telegram's own view for that tool, or the generic renderer; a field naming a thing is a list read
+   from its module through Hestia-MCP; next-step buttons start other tools with preset arguments.
 4. Reply / quote of a message + text → Oracle `/api/chat` with `quoted` (context for that turn only).
 5. Emoji reactions: Oracle stream `reaction` → Telegram `setMessageReaction` / WebUI bubble; the owner's reaction →
    client → Oracle `/api/chat/reaction` (one history line). Owner turns also read Psyche `/api/mood/today`, Hermes

@@ -57,7 +57,7 @@ def _parse_day(value: Any) -> date:
     try:
         return date.fromisoformat(text)
     except ValueError as exc:
-        raise agenda.AgendaError("date must be YYYY-MM-DD") from exc
+        raise agenda.AgendaError(tr("The date is not valid.")) from exc
 
 
 def _slug(text: str) -> str:
@@ -137,7 +137,7 @@ def add(*, title: str, day: str, kind: str = "custom", lead_days: int | None = N
 
 def remove(key: str) -> dict:
     if not str(key).startswith(PREFIX):
-        raise agenda.AgendaError("not a special moment", 404)
+        raise agenda.AgendaError(tr("This is not one of your special days."), 404)
     return agenda.cancel(key, by="user")
 
 

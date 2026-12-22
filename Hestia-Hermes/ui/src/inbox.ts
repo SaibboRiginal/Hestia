@@ -7,7 +7,7 @@
  * Live toasts and the toast preference stay in the WebUI shell (it is the client); this page polls the
  * counters while visible and reloads when they move.
  */
-import { HestiaElement, html, css, nothing, svg, locale, tr, assistantName } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, svg, locale, tr, assistantName, moduleLabel } from '@hestia/webui-sdk';
 import { API, hermesStyles } from './util';
 
 type Filter = 'unread' | 'pending' | 'all';
@@ -22,12 +22,11 @@ const PREFS_KEY = 'hestia_notification_prefs';
 const PREFS_EVENT = 'hestia:notification-prefs';
 
 const SOURCE_LABELS: Record<string, string> = {
-  themis: tr('Settings'), hephaestus: tr('Development'), chronos: tr('Agenda'), argus: tr('Diagnosis'), athena: 'Athena',
-  scout: 'Scout', hecate: tr('alt::Account'), system: tr('System'), service: tr('System'), real_estate: 'Scout', settings: tr('Settings'),
+  hecate: tr('alt::Account'), system: tr('System'), service: tr('System'), real_estate: tr('House hunting'), settings: tr('Settings'),
 };
 const CLIENT_LABELS: Record<string, string> = { telegram: 'Telegram', webui: 'WebUI' };
 const clientLabel = (name?: string | null) => (name && CLIENT_LABELS[name]) || name || '';
-const sourceLabel = (s: string) => SOURCE_LABELS[s] || (s ? s.charAt(0).toUpperCase() + s.slice(1) : assistantName());
+const sourceLabel = (s: string) => SOURCE_LABELS[s] || (s ? moduleLabel(s) : assistantName());
 const TOAST_OPTIONS: Array<{ id: ToastMode; label: string }> = [
   { id: 'all', label: tr('Pop-up notices for all') },
   { id: 'important', label: tr('Only important ones and to answer') },
@@ -304,7 +303,7 @@ export class HermesInbox extends HestiaElement {
       this.host.navigate('commands', { command: String(r.data.command) }, 'mcp');
     } else if (r.ok) {
       this.applyAnswer(n.id, r.data?.answer ?? { label: a.label, by: 'webui', status: 'done' });
-      this.host.toast(r.data?.answer?.outcome_text || a.label, 'success');
+      this.host.toast(noEmoji(r.data?.answer?.outcome_text || a.label), 'success');
     } else if (r.status === 409) {
       const answer = r.data?.answer ?? {};
       this.applyAnswer(n.id, answer);
@@ -445,7 +444,7 @@ export class HermesInbox extends HestiaElement {
   private outcome(n: any): string {
     const a = n.answer || {};
     if (n.state === 'expired' || a.status === 'expired') return tr('Expired');
-    const parts = [a.outcome_text || a.label || tr('Handled')];
+    const parts = [noEmoji(a.outcome_text || a.label) || tr('Handled')];
     if (a.by && a.by !== 'webui' && CLIENT_LABELS[a.by]) parts.push(`da ${clientLabel(a.by)}`);
     if (a.at) parts.push(time(a.at));
     return parts.join(' · ');
@@ -475,7 +474,7 @@ export class HermesInbox extends HestiaElement {
         ${n.pending && n.question?.kind ? this.questionCard(n) : nothing}
         ${n.pending && n.actions?.length ? html`<div class="actions">
             ${n.actions.map((a: any) => html`<hxk-button size="sm" variant=${this.variant(a.style)} ?loading=${busy} ?disabled=${busy}
-              @click=${() => this.answer(n, a)}>${a.label}</hxk-button>`)}</div>`
+              @click=${() => this.answer(n, a)}>${noEmoji(a.label)}</hxk-button>`)}</div>`
           : n.answer && (n.state === 'answered' || n.state === 'expired') ? html`<div class="outcome" data-status=${n.answer.status || ''}>
             ${icon(n.state === 'expired' ? 'clock' : 'check', 14)}<span>${this.outcome(n)}</span></div>` : nothing}
         ${n.seen && n.seen.by !== 'webui' && n.state === 'seen' ? html`<div class="seen">${tr("Seen on")} ${clientLabel(n.seen.by)}</div>` : nothing}

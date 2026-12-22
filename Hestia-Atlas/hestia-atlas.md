@@ -47,6 +47,11 @@ Response body:
 - `edge_cdp` (default): attach to host Edge with remote debugging.
 - `cdp`: alias accepted for compatibility.
 
+- The page counts as open when its document is there; «networkidle» is waited for a few seconds only (portals with
+  adverts never reach it). `http_status` is the real one: 404/410 = the listing is gone.
+- `blocked` = an anti-bot marker **and** almost no words to read (`BLOCKED_MAX_WORDS`): the portals load that script on
+  every page. One browser at a time (`_edge_lock`), the profile folder is locked by the running one (dossier `docs/work/2026-12-22-daily-use-acceptance`).
+
 ## Hub registration
 
 Registers as service `atlas` in Hub with capability `fetch_html_endpoint=/api/fetch/html`.

@@ -114,13 +114,15 @@ export class PageHeaderComponent {
   selector: 'hx-toggle',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" role="switch" class="sw" [class.on]="checked()" [attr.aria-checked]="checked()"
-            [disabled]="disabled()" (click)="flip()"><span></span></button>
+    <button type="button" role="switch" class="sw" [class.on]="checked()" [attr.aria-checked]="checked()" data-dense
+            [attr.aria-label]="name() || label() || null" [disabled]="disabled()" (click)="flip()"><span></span></button>
     @if (label()) { <span class="lbl" (click)="flip()">{{ label() }}</span> }`,
   styles: [`
     :host { display: inline-flex; align-items: center; gap: 8px; }
     .sw { width: 34px; height: 20px; border-radius: 10px; background: var(--surface-3); position: relative; transition: background var(--dur) var(--ease); flex-shrink: 0; }
     .sw span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--dur) var(--ease); }
+    /* Same shape everywhere; on touch screens only the area that answers grows (--tap). */
+    .sw::before { content: ''; position: absolute; inset: calc((20px - max(var(--tap, 0px), 20px)) / 2) -4px; }
     .sw.on { background: var(--accent); }
     .sw.on span { transform: translateX(14px); }
     .sw:disabled { opacity: .5; }
@@ -130,6 +132,8 @@ export class PageHeaderComponent {
 export class ToggleComponent {
   checked = model(false);
   label = input('');
+  /** What a screen reader says when there is no visible label next to it. */
+  name = input('');
   disabled = input(false);
   changed = output<boolean>();
   flip() { if (this.disabled()) return; this.checked.set(!this.checked()); this.changed.emit(this.checked()); }

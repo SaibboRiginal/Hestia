@@ -806,10 +806,13 @@ class Hygieia:
                 p = products.get(e.get("product_id")) or {}
                 out.append({"date": d, "type": e.get("type"), "title": p.get("name") or tr("Product"),
                             "text": e.get("text") or "", "product_id": e.get("product_id"), "areas": p.get("areas") or []})
+        areas = {o["value"]: tr(o["label"]) for o in self.options("areas")}
+        metrics = {m["value"]: tr(m["label"]) for ms in self.options("metrics").values() for m in ms}
         for j in self.items("journal"):
             if start <= j.get("date", "") <= end:
-                scores = ", ".join(f"{k} {int(v)}" for k, v in (j.get("scores") or {}).items())
-                out.append({"date": j["date"], "type": "journal", "title": tr("Diary · {0}", j.get('area')),
+                scores = ", ".join(f"{metrics.get(k, k)} {int(v)}/5" for k, v in (j.get("scores") or {}).items())
+                area = areas.get(j.get("area"), j.get("area") or "")
+                out.append({"date": j["date"], "type": "journal", "title": tr("Diary · {0}", area),
                             "text": "; ".join(x for x in (scores, j.get("note")) if x), "areas": [j.get("area")]})
         return list(reversed(sorted(out, key=lambda t: t["date"])))
 

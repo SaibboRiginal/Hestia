@@ -37,7 +37,7 @@ def _load() -> dict[str, Any]:
                 _state = json.load(fh)
         except (OSError, ValueError):
             _state = {}
-        for key in ("ids", "flows", "cards", "usage", "pending"):
+        for key in ("ids", "flows", "cards", "usage", "pending", "quiet"):
             _state.setdefault(key, {})
     return _state
 
@@ -173,3 +173,16 @@ def most_used(limit: int = 3, among: set[str] | None = None) -> list[str]:
         usage = dict(_load()["usage"])
     names = [n for n, _ in sorted(usage.items(), key=lambda kv: -kv[1]) if among is None or n in among]
     return names[:limit]
+
+
+# ── ratings: «don't ask me for some days» ────────────────────────────────────
+
+def quiet_until(chat_id) -> str:
+    with _lock:
+        return str(_load()["quiet"].get(str(chat_id)) or "")
+
+
+def set_quiet_until(chat_id, until: str) -> None:
+    with _lock:
+        _load()["quiet"][str(chat_id)] = str(until)
+        _save()

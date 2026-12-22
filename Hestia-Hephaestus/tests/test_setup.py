@@ -322,6 +322,19 @@ def test_old_hand_written_lines_can_only_be_emptied(tmp_path):
     assert (repo / "Hestia-Hecate/app/.env").read_text() == "HECATE_MCP_NOTION_URL=\nGARMIN_PASSWORD=\nGOOGLE_REFRESH_TOKEN=\n"
 
 
+def test_switching_off_also_stops_a_tunnel_that_keeps_restarting():
+    """Daily use 2026-12-22: «off» answered off, but the container went on trying and would have opened later."""
+    from unittest.mock import MagicMock
+    from app.setup import tunnel
+    box = MagicMock(status="restarting")
+    client = MagicMock()
+    client.containers.get.return_value = box
+    assert tunnel.stop(client)["on"] is False
+    box.stop.assert_called_once()
+    assert not tunnel.URL_RE.search("failed to request quick tunnel: https://api.trycloudflare.com/tunnel")
+    assert tunnel.URL_RE.search("https://quiet-river.trycloudflare.com")
+
+
 def test_provider_keys_of_models_and_voice_are_saved_and_removed_from_their_page(tmp_path):
     """2026-12-22: Oracle and Echo save the key typed on a provider's card; the live re-read is their own route."""
     from app.setup import service as svc

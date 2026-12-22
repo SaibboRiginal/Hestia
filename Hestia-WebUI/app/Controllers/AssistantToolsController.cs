@@ -32,7 +32,7 @@ public class AssistantToolsController : ControllerBase
         new
         {
             name = "webui_widgets",
-            title = "🧩 Available widgets",
+            title = "Available widgets",
             description = "Module widgets for the WebUI dashboards: id, name, module, sizes (s m l xl), " +
                           "params. Use before proposing a dashboard.",
             inputSchema = new { type = "object", properties = new { q = new { type = "string", description = "filter (name, module)" } } },
@@ -44,7 +44,7 @@ public class AssistantToolsController : ControllerBase
         new
         {
             name = "webui_dashboards",
-            title = "🧩 WebUI dashboards",
+            title = "Pages of the site",
             description = "Current dashboards (Home + others) with their widgets. To create/change: settings_propose " +
                           "key=webui.dashboards, value = the WHOLE object {dashboards:[{id,title,icon,created_by:'oracle'," +
                           "items:[{widget:'<module>.<id>',size,params,title}]}]} (keep the existing ones). The user confirms in chat.",

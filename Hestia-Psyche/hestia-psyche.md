@@ -81,3 +81,6 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Mascot reactions (2026-11-28)
 
 After a mood is saved (face tap or «Details»), the page tells the WebUI `host.event("mood_logged", {score})`: a low mood gets a gentle offer to talk, a good one a cheer. Dossier `docs/work/2026-11-27-webui-rethink` piece 4.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The average mood is written with the decimal mark of the owner's language (`display.number`).

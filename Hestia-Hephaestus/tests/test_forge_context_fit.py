@@ -98,3 +98,14 @@ class TestShapedCommandOutput:
         from app.forge.agent_tools import AgentTools
         tools = AgentTools(tmp_path, lambda paths: (True, "warning: x\n" * 50 + "ok"))
         assert tools.t_run_tests() == "PASS\nwarning: x  [×50]\nok"
+
+
+@pytest.mark.unit
+def test_jobs_and_repairs_for_a_person_have_no_codes():
+    """Daily use 2026-12-22: Telegram showed task ids, `service_down` and raw states."""
+    from app.core.remediation_service import _repair_label
+    from app.forge.router import jobs_card
+    card = jobs_card([{"id": "0a1b2c3d", "request": "Fix the page", "state": "merged"}])
+    assert "Fix the page" in str(card["items"]) and "0a1b2c3d" not in str(card["items"]) and "merged" not in str(card["items"])
+    assert jobs_card([])["lines"]
+    assert "_" not in _repair_label({"service": "oracle", "issue": "service_down"})

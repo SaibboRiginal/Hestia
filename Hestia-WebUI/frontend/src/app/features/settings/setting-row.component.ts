@@ -15,7 +15,7 @@ export function showValue(item: SettingItem, v: unknown): string {
   if (Array.isArray(v)) return v.join(', ') || '—';
   if (typeof v === 'object') return JSON.stringify(v);
   const s = String(v);
-  return item.unit ? `${s} ${item.unit}` : s;
+  return item.unit ? `${s} ${tr(item.unit)}` : s;
 }
 
 const ACTORS: Record<string, string> = {

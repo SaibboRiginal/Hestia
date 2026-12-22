@@ -85,7 +85,7 @@ export class ArchiveBackupPanel extends HestiaElement {
     this.busy = '';
     if (!r.ok || !r.data?.ok || !r.data.auth_url) { this.host.toast(r.data?.message || tr('Link not available'), 'danger'); return; }
     window.open(r.data.auth_url, '_blank', 'noopener');
-    this.host.toast(r.data.user_code ? `Codice: ${r.data.user_code}` : tr('Grant access on Google\'s page, then come back here'), 'info');
+    this.host.toast(r.data.user_code ? tr('Code: {0}', r.data.user_code) : tr('Grant access on Google\'s page, then come back here'), 'info');
     window.setTimeout(() => this.load(true), 20000);
   }
 
@@ -110,7 +110,7 @@ export class ArchiveBackupPanel extends HestiaElement {
       <span class="grow">${tr("The backup passphrase is missing. Save it in a password manager too: without it, backups cannot be opened.")}</span>
       <a href="/setup?step=backup">${tr("Type the passphrase")}</a></div>`);
     if (st.drive && !st.drive.connected || st.drive && st.drive.scope_ok === false) out.push(html`<div class="note" data-tone="warning">
-      <hxk-icon name="unlock" size="16" tone="warning"></hxk-icon><span class="grow">${tr("Google Drive not linked")}${st.drive.error ? html`: ${st.drive.error}` : nothing}${tr(". Link Google again granting access to Drive (it only sees the files {assistant} creates).")}</span>
+      <hxk-icon name="unlock" size="16" tone="warning"></hxk-icon><span class="grow">${tr("Google Drive not linked")}${tr(". Link Google again granting access to Drive (it only sees the files {assistant} creates).")}</span>
       <hxk-button size="sm" icon="link" ?loading=${this.busy === 'connect'} @click=${() => this.connect()}>${tr("Link Google Drive")}</hxk-button></div>`);
     if (st.problem) out.push(html`<div class="note" data-tone=${st.problem.code === 'drive' ? 'warning' : 'danger'}>
       <hxk-icon name="alert" size="16" tone=${st.problem.code === 'drive' ? 'warning' : 'danger'}></hxk-icon><span>${st.problem.text}</span></div>`);
@@ -131,7 +131,7 @@ export class ArchiveBackupPanel extends HestiaElement {
       ${job ? html`<div class="note"><hxk-icon name="hourglass" size="16"></hxk-icon>
         <span>${JOB[job.kind] || job.kind} ${tr("running:")} ${STEP[job.step] || job.step}…</span></div>` : nothing}
       <div class="row">
-        <div class="grow">
+        <div class="grow" style="flex-basis:180px">
           <div class="t">${last ? html`${tr("Last backup")} ${when(last.created_at)}` : tr('No backup yet')}</div>
           <div class="small muted">
             ${last ? html`${size(last.size)} · ${last.uploaded ? tr('on Google Drive') : tr('waiting for Drive')}` : nothing}

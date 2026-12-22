@@ -23,14 +23,16 @@ Flow
 from __future__ import annotations
 
 import logging
+import re
 import threading
 from dataclasses import dataclass, field
-from html import escape
+from html import escape, unescape
 
 from typing import Callable
 
 from .oracle_client import narrate
 from .hermes_settings import BATCH_MAX_ATTEMPTS, BATCH_WINDOW, settings
+from hestia_common.display import money
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language (path set up by hermes_settings)
 
 logger = logging.getLogger("hestia_hermes.entity_batch")
@@ -187,6 +189,12 @@ def _requeue_failed(key: tuple, entry: _BatchEntry) -> None:
         entry.timer = timer
 
 
+def _header(entities: list[dict]) -> str:
+    if entities and all(e.get("previous_price") for e in entities):
+        return tr("🏠 <b>Price drop</b>")            # already told: not a new listing
+    return tr("🏠 <b>New real estate listing</b>") if len(entities) == 1 else tr("🏠 <b>New real estate listings</b>")
+
+
 def _narrate_entities(entry: _BatchEntry) -> str:
     """Build an Oracle-narrated or fallback HTML message for a batch of entities."""
     entities = entry.entities
@@ -253,16 +261,30 @@ def _narrate_entities(entry: _BatchEntry) -> str:
         f"- Concise but informative: price, location and the most relevant features of each listing.\n"
         f"- Natural flowing text, no bulleted or numbered lists.\n"
         f"- Several listings: group them briefly by area or price range if it makes sense.\n"
-        f"- Format: HTML only, no Markdown. Links: <a href=\"EXACT_URL\">address or title</a>.\n\n"
+        f"- Every listing with its own link, none left out. Prices and measures in figures (€ 285.000, 90 m²), never in words.\n"
+        f"- Format: HTML only (<a>, <b>), no Markdown. Links: <a href=\"EXACT_URL\">address or title</a>.\n\n"
         f"LISTINGS:\n{raw}"
     )
 
     narrated = narrate(prompt)
     if narrated and narrated.strip():
-        header = tr("🏠 <b>New real estate listing</b>") if n == 1 else tr("🏠 <b>New real estate listings</b>")
-        return f"{header}\n\n{narrated.strip()}"
+        # The model may forget one: the houses it did not link follow as a list, a listing is never lost.
+        said = unescape(narrated)
+        missing = [e for e in entities if str(e.get("url") or "").strip() and str(e["url"]).strip() not in said]
+        rest = "\n\n" + "\n".join(_compact_lines(missing)) if missing else ""
+        return f"{_header(entities)}\n\n{narrated.strip()}{rest}"
 
     # Fallback: compact HTML list (still better than one message per property)
+    return _header(entities) + "\n\n" + "\n".join(_compact_lines(entities))
+
+
+def _price(value) -> str:
+    """«€ 285.000» the way the owner writes it, without cents."""
+    return re.sub(r"[.,]00(?=\D*$)", "", money(int(float(value))))
+
+
+def _compact_lines(entities: list[dict]) -> list[str]:
+    """One line per house: address (linked), price, surface."""
     fallback_parts: list[str] = []
     for e in entities:
         url = str(e.get("url") or "").strip()
@@ -273,22 +295,20 @@ def _narrate_entities(entry: _BatchEntry) -> str:
         details: list[str] = []
         if price:
             try:
-                details.append(f"€{int(float(price)):,}")
+                details.append(_price(price))
             except (TypeError, ValueError):
                 pass
         if specs.get("surface_m2"):
             details.append(f"{specs['surface_m2']} m²")
         if e.get("previous_price"):
             try:
-                details.append(tr("was €{0}", f"{int(float(e['previous_price'])):,}"))
+                details.append(tr("was {0}", _price(e["previous_price"])))
             except (TypeError, ValueError):
                 pass
         if details:
             line += f" — {', '.join(details)}"
         fallback_parts.append(line)
-
-    header = tr("🏠 <b>New real estate listing</b>") if n == 1 else tr("🏠 <b>New real estate listings</b>")
-    return header + "\n\n" + "\n".join(fallback_parts)
+    return fallback_parts
 
 
 # ---------------------------------------------------------------------------

@@ -25,6 +25,7 @@ services:
       - HEPHAESTUS_FORGE_ENABLED=1                           # Enable Forge self-development engine (0|1)
       - LOG_LEVEL=INFO                                       # Boot log level only; then setting hephaestus.log.level wins
       - LOG_HEALTH_ACCESS_MODE=off                           # suppress uvicorn access logs for /health-style probes
+      - TZ=${TZ:-Europe/Rome}                               # Local time for updates and the Claude schedule
       - PYTHONUNBUFFERED=1
     volumes:
       - ./data:/code/data

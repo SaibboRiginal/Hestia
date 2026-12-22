@@ -328,7 +328,7 @@ export function dayLabel(d: Date, now = new Date()): string {
     .lst { font-weight: 600; font-size: 14px; }
     .lpart { color: var(--text-2); font-size: 13.5px; font-style: italic; }
     @media (prefers-reduced-motion: reduce) { .rdot, .ldot { animation: none !important; } }
-    @media (max-width: 720px) { .thread { padding: 4px 12px 18px; } .composer-wrap { padding: 0 10px 8px; } .welcome h1 { font-size: 25px; } }
+    @media (max-width: 720px) { .top { gap: 4px; padding-right: 8px; } .ttl { display: none; } .thread { padding: 4px 12px 18px; } .composer-wrap { padding: 0 10px 8px; } .welcome h1 { font-size: 25px; } }
   `],
 })
 export class ChatPageComponent implements AfterViewChecked, OnDestroy {

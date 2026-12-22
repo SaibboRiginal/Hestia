@@ -208,8 +208,8 @@ def image_done(body: dict = Body(...)):
 def _now(client: str = "webui") -> dict:
     n = look.now(client)
     p = n["profile"]
-    lines = [tr("Theme: {0}", p['name']) + ("" if n["auto"] else tr(" (themes off)")), tr("Why: {0}", n['why'])]
-    who = [n[r]["name"] for r in ROLES if n[r]]
+    lines = [tr("Theme: {0}", tr(p['name'])) + ("" if n["auto"] else tr(" (themes off)")), tr("Why: {0}", tr(n['why']))]
+    who = [tr(n[r]["name"]) for r in ROLES if n[r]]
     if who:
         lines.append(tr("On the site: {0}", ", ".join(who)))
     files = [file(p["background"], "background.png", "image/png")] if p.get("background") else []
@@ -232,12 +232,12 @@ def _characters() -> dict:
     rows = [{k: c[k] for k in ("id", "name", "role", "builtin")} | {"on_site": c["id"] in on, "ready": bool(c.get("sheet"))} for c in look.characters.all()]
     kind = {"assistant": tr("{assistant}'s figure"), "pet": tr("Pet")}
     state = {c["id"]: tr("being drawn") if c.get("making") else "" for c in look.characters.all()}
-    acts = [action(tr("Use «{0}»", r["name"]), "look_choice", {"client": "webui", r["role"]: r["id"]})
+    acts = [action(tr("Use «{0}»", tr(r["name"])), "look_choice", {"client": "webui", r["role"]: r["id"]})
             for r in rows if not r["on_site"] and r["ready"]][:8]
     if now_["pet"]:
         acts.append(action(tr("No pet"), "look_choice", {"client": "webui", "pet": NONE}))
     return {"items": rows, "display": display(tr("Characters"), actions=acts, items=[
-        item(r["name"], [kind[r["role"]], tr("on the site") if r["on_site"] else "", state[r["id"]]]) for r in rows])}
+        item(tr(r["name"]), [kind[r["role"]], tr("on the site") if r["on_site"] else "", state[r["id"]]]) for r in rows])}
 
 
 def _create(name: str, look_: str, role: str = "pet", style: str = "pixel") -> dict:
@@ -275,7 +275,7 @@ kit.tools([
     MCPTool(name="look_next", description="The themes of the next days (days, default 60).",
             parameters={"type": "object", "properties": {"days": {"type": "integer"}}},
             handler=lambda days=60: (lambda rows: {"items": rows, "display": display(tr("Upcoming themes"), items=[
-                item(r["why"], [r["date"][8:10] + "/" + r["date"][5:7]]) for r in rows[:15]])})(look.upcoming(days)),
+                item(tr(r["why"]), [r["date"][8:10] + "/" + r["date"][5:7]]) for r in rows[:15]])})(look.upcoming(days)),
             title="Upcoming themes", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Look"}),
     MCPTool(name="look_characters", description="Who can live on the site: the assistant's figures and the pets, and who is there now.",
             parameters={"type": "object", "properties": {}}, handler=_characters, title="Characters",

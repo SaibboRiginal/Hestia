@@ -262,8 +262,24 @@ export class SettingsPageComponent implements OnInit, OnDestroy {
       this.flash(`[data-row="${row}"]`);
       void this.router.navigate([], { queryParams: { row: null }, queryParamsHandling: 'merge', replaceUrl: true });
     } else if (target) {
-      this.go(target, 30);
+      void this.land(target);
     }
+  }
+
+  /** From an address: the chapters above are still arriving and push the target away, so it is kept in place until the
+   *  page stops growing or the owner scrolls. */
+  private async land(id: string) {
+    const until = Date.now() + 5000;
+    let mine = true, height = -1;
+    const stop = () => { mine = false; };
+    const events = ['wheel', 'touchstart', 'keydown', 'mousedown'];
+    events.forEach(e => this.host.nativeElement.addEventListener(e, stop, { passive: true, once: true }));
+    while (mine && Date.now() < until) {
+      const now = this.mainEl()?.nativeElement.scrollHeight ?? 0;
+      if (now !== height) { height = now; this.go(id); }
+      await new Promise(done => setTimeout(done, 250));
+    }
+    events.forEach(e => this.host.nativeElement.removeEventListener(e, stop));
   }
 
   /** One central setting: filters out of the way, scrolled to and highlighted. */

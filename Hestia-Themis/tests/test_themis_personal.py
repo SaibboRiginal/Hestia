@@ -212,3 +212,28 @@ def test_localize_keeps_page_ids_of_a_plugin_catalog(monkeypatch):
                                    "element": "x-today", "open_page": "today"}]})
     assert out["page"] == [{"label": "Oggi", "place": "system", "parent": "today", "local_id": "today",
                             "element": "x-today", "open_page": "today"}]
+
+
+def test_localize_leaves_codes_alone_and_translates_labels(monkeypatch):
+    """Daily use 2026-12-22: «sold» became «venduto» in the data, so filters, colours and save-back broke in Italian."""
+    from hestia_common import i18n
+    monkeypatch.setattr(i18n, "current", lambda: "it")
+    data = {"status": "sold", "flag": "favorite", "unit": "week", "state": "queued", "mode": "user",
+            "status_label": "Sold", "options": [{"value": "week", "label": "week"}]}
+    out = i18n.localize(data)
+    assert {k: out[k] for k in ("status", "flag", "unit", "state", "mode")} == \
+        {"status": "sold", "flag": "favorite", "unit": "week", "state": "queued", "mode": "user"}
+    assert out["status_label"] == "Venduto"
+    assert out["options"] == [{"value": "week", "label": "settimana"}]
+
+
+def test_a_text_already_in_the_owner_language_is_not_translated_again(monkeypatch):
+    from hestia_common import i18n
+    monkeypatch.setattr(i18n, "current", lambda: "it")
+    assert i18n.t("Date") == "Data" and i18n.t_once("Data") == "Data" and i18n.t_once("Training") == "Allenamento"
+
+
+def test_numbers_and_money_as_the_owner_writes_them():
+    from hestia_common.display import money, number
+    assert (number(4.0, lang="it"), number(4.25, lang="it"), number(4.5, lang="en")) == ("4", "4,2", "4.5")
+    assert money(1234.5, "it") == "1.234,50 €"

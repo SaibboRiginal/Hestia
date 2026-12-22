@@ -98,8 +98,8 @@ class TestInputs:
 
     def test_enum_becomes_buttons(self):
         from telegram_bot import inputs
-        f = inputs.fields(_tool({"kind": {"type": "string", "enum": ["run", "bike"]}}))[0]
-        assert f.kind == "choice" and inputs.quick_values(f) == [("Run", "run"), ("Bike", "bike")]
+        f = inputs.fields(_tool({"kind": {"type": "string", "enum": ["jog", "bike"]}}))[0]
+        assert f.kind == "choice" and inputs.quick_values(f) == [("Jog", "jog"), ("Bike", "bike")]
 
     def test_parse_numbers_dates_times(self):
         from telegram_bot import inputs

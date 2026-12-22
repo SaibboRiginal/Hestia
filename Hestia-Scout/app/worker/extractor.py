@@ -11,15 +11,16 @@ import os
 import re
 import logging
 from typing import Optional
-from urllib.parse import parse_qs, unquote, urlparse, urlunparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from bs4 import BeautifulSoup
 
 from core.atlas_client import AtlasClient
+from domain.listing_url import normalize_listing_url  # noqa: F401  (also imported from here by the pipeline)
 from evaluators.oracle_evaluator import OracleEvaluator
 from tools.geocoding import GeocodingService
 from worker.sites.registry import SiteHandlerRegistry
-from hestia_common.i18n import t as tr, words  # fixed texts in the owner's language
+from hestia_common.i18n import word_regex, words  # fixed texts in the owner's language
 
 
 logger = logging.getLogger("hestia_scout.extractor")
@@ -74,8 +75,8 @@ def sanitize_email_for_ai(raw_html: str) -> str:
         if url:
             clean_text = a_tag.get_text(strip=True)
             a_tag.replace_with(f" {clean_text} [PROPERTY_LINK: {url}] ")
-        else:
-            a_tag.decompose()
+        else:                       # not a listing link, but its words may be the price or the rooms of the card
+            a_tag.replace_with(f" {a_tag.get_text(' ', strip=True)} ")
 
     text = soup.get_text(separator="\n")
     return re.sub(r"\n\s*\n", "\n\n", text).strip()
@@ -158,27 +159,6 @@ def parse_ai_entities(raw_text: str) -> list[dict]:
 
 
 # ─────────────────────────────────────────────────────────────────────
-#  URL normalization
-# ─────────────────────────────────────────────────────────────────────
-
-def normalize_listing_url(url: str) -> str:
-    """Normalize listing URL: strip query params, fragments, trailing slashes."""
-    if not url:
-        return url
-    try:
-        parsed = urlparse(str(url).strip())
-        clean_path = parsed.path.rstrip("/")
-        return urlunparse((
-            parsed.scheme,
-            parsed.netloc.lower(),
-            clean_path,
-            "", "", "",
-        ))
-    except Exception:
-        return str(url).strip()
-
-
-# ─────────────────────────────────────────────────────────────────────
 #  Geocoding enrichment
 # ─────────────────────────────────────────────────────────────────────
 
@@ -244,6 +224,75 @@ def _build_geocoding_candidates(payload: dict) -> list[str]:
 
 
 # ─────────────────────────────────────────────────────────────────────
+#  Price
+# ─────────────────────────────────────────────────────────────────────
+
+PRICE_RANGE = (0.5, 2.0)        # a new price outside this ratio of the old one is some other amount
+AMOUNT_RE = re.compile(r"(?:€|\beuro?\b)\s*(\d{1,3}(?:[.\s]\d{3})+|\d{3,})(?!\d)"
+                        r"|(\d{1,3}(?:[.\s]\d{3})+|\d{3,})(?:,\d{2})?\s*(?:€|\beuro?\b)(?!\s*/?\s*(?:m\s*[²2q]|mq))",
+                        re.IGNORECASE)
+
+
+def to_price(value) -> Optional[int]:
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value) or None
+    digits = re.sub(r"\D", "", re.sub(r",\d{1,2}$", "", str(value).strip(" €")))
+    return int(digits) if digits else None
+
+
+def amounts_in(text: str) -> list[int]:
+    """Euro amounts written in a text, in order (prices per m² left out)."""
+    found = []
+    for match in AMOUNT_RE.finditer(str(text or "")):
+        value = int(re.sub(r"\D", "", match.group(1) or match.group(2)))
+        if value not in found:
+            found.append(value)
+    return found
+
+
+def pick_price(amounts: list[int], known: int | None = None) -> Optional[int]:
+    """The price among the amounts written for one house. «€ 250.000 € 235.000» (old and new) gives the lower one,
+    a service charge gives nothing; with the ``known`` price only a plausible change counts, else it stays."""
+    if not amounts:
+        return known
+    near = [a for a in amounts if PRICE_RANGE[0] <= a / (known or max(amounts)) <= PRICE_RANGE[1]]
+    others = [a for a in near if a != known]
+    if not others:
+        return known
+    return min(others)
+
+
+def payload_from_text(url: str, text: str, amounts: list[int]) -> dict:
+    """A house made of the email's words only, when the model did not return it: the listing page completes it."""
+    words_of = re.sub(r"\[PROPERTY_LINK:[^\]]*\]", "\n", str(text or ""))
+    lines = [" ".join(line.split()) for line in words_of.splitlines()]
+    lines = [line for line in lines if line]
+    title = next((line for line in lines if len(line) > 8 and not amounts_in(line)), "")
+    surface = re.search(r"(\d{2,4})(?:[.,]\d+)?\s*(?:m\s*[²2q]|mq)(?!\w)", words_of, re.IGNORECASE)
+    rooms = word_regex(r"(\d{{1,2}})\s+(?:{0})\b", "scout.label.rooms").search(words_of)
+    return {"url": url, "title": title[:160] or None, "price": pick_price(amounts), "summary": " ".join(lines)[:2000],
+            "address": title.split(" in ", 1)[1][:160] if " in " in title and "," in title else None,
+            "specs": {"surface_m2": int(surface.group(1)) if surface else None,
+                      "rooms": int(rooms.group(1)) if rooms else None}}
+
+
+def with_price(payload: dict, price: int | None, before: int | None = None) -> dict:
+    """``payload`` with this price everywhere it is kept; the price per m² follows when the price changed."""
+    updated = dict(payload)
+    updated["price"] = price
+    pricing = dict(updated.get("pricing") or {})
+    if price and (pricing or before != price):
+        pricing["price"] = price
+        surface = (updated.get("specs") or {}).get("surface_m2")
+        if before and before != price and surface:
+            pricing["price_per_m2"] = round(price / float(surface))
+        updated["pricing"] = pricing
+    return updated
+
+
+# ─────────────────────────────────────────────────────────────────────
 #  Listing enrichment  (Atlas fetch + site handler)
 # ─────────────────────────────────────────────────────────────────────
 
@@ -276,6 +325,22 @@ def _get_site_registry() -> SiteHandlerRegistry:
     if _site_registry is None:
         _site_registry = SiteHandlerRegistry()
     return _site_registry
+
+
+def _enrich_from_page(handler, soup: BeautifulSoup, payload: dict) -> dict:
+    """The site handler on what is really missing. A field the model left ``null`` counts as missing (the handlers
+    test «key not in specs», so the page never filled it), and the price is read from the page every time: the stored
+    one used to win, so a price drop was never seen."""
+    known = to_price(payload.get("price"))
+    draft = dict(payload)
+    draft["specs"] = {k: v for k, v in (payload.get("specs") or {}).items() if v is not None}
+    draft["price"] = None
+    result = handler.enrich(soup, draft)
+    page = to_price(result.get("price"))
+    # Another amount of the page (service charge, a suggested house) is not this house's price.
+    if known and (not page or not PRICE_RANGE[0] <= page / known <= PRICE_RANGE[1]):
+        page = known
+    return with_price(result, page, known)
 
 
 def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dict:
@@ -323,13 +388,13 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
                        _http, normalized_url)
         return _set_pending_step(enriched, "listing_content_enrichment", True)
 
-    if result.blocked:
+    if result.blocked or _http in (401, 403, 429):
         # A bot check page instead of the listing: nothing to read (and no sign of a sale), try again later.
         logger.warning("[🔄] event=listing_fetch_blocked url=%s", normalized_url)
         return _set_pending_step(enriched, "listing_content_enrichment", True)
 
     soup = BeautifulSoup(result.html, "html.parser")
-    result_payload = handler.enrich(soup, enriched)
+    result_payload = _enrich_from_page(handler, soup, enriched)
 
     # ── Content-based availability check ─────────────────────────────
     # On the words a person reads, not the raw HTML: scripts and menus of the portals carry words like

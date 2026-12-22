@@ -154,7 +154,7 @@ class HerculesCoach:
                      and (g.get("per") or "week") == "week"), None)
         notes = []
         if goal:
-            notes.append(f"goal {goal.get('times')} per week: {len(done)} done")
+            notes.append(tr("goal {0} per week: {1} done", goal.get("times"), len(done)))
         flags = set(h.summary().get("flags") or [])
         if "deload_suggested" in flags:
             notes.append(tr("low energy often: deload advised"))

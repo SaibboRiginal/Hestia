@@ -1846,5 +1846,20 @@
  "plutus.paypal.amount_for": [
   "for",
   "of"
+ ],
+ "address.area_word": [
+  "district",
+  "quarter",
+  "neighbourhood",
+  "neighborhood"
+ ],
+ "address.region": [
+  "italy",
+  "lombardy",
+  "piedmont",
+  "tuscany",
+  "sicily",
+  "sardinia",
+  "apulia"
  ]
 }

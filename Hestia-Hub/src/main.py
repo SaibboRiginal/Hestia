@@ -39,6 +39,7 @@ from .modules.discovery import (
     discover_catalog,
     discover_commands,
     discover_module_tools,
+    silent_services,
     ui_manifest_cache_invalidate,
 )
 from .modules.events import RegistryEvents
@@ -274,7 +275,12 @@ def discovery_commands(client: str = ""):
     The optional ``client`` query parameter filters commands by client
     compatibility (e.g. ``?client=telegram``).
     """
-    return {"commands": discover_commands(registry, client_key=client)}
+    before = set(silent_services(registry))
+    commands = discover_commands(registry, client_key=client)
+    silent = silent_services(registry)
+    if before - set(silent):        # tools that were missing arrived: a client that keeps a list must know
+        events.bump(registry.all_services(), reason="tools")
+    return {"commands": commands, "silent": silent}
 
 
 @app.get("/api/discovery/catalog")

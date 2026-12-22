@@ -288,7 +288,16 @@ class PresenceEngine:
         if end is None:
             end = _now() + timedelta(minutes=float(minutes or PS.settings.get(PS.DND_DEFAULT) or 120))
         ttl = max(60.0, (end - _now()).total_seconds())
+        self._forget("manual.state")
         return self.set_signal("manual.dnd", _iso(end), meta={"by": "user"}, ttl=ttl, reason="presence_dnd_on")
+
+    def _forget(self, key: str) -> None:
+        """The owner's last choice wins: «Do not disturb» after a state picked by hand (and the other way round) had no
+        effect, the older one stayed on top."""
+        with self._lock:
+            existed = self._signals.pop(key, None) is not None
+        if existed:
+            self._async(self._persist_signal, key)
 
     def clear_dnd(self) -> dict:
         return self.clear_signal("manual.dnd", reason="presence_dnd_off")
@@ -299,6 +308,8 @@ class PresenceEngine:
         if state not in self.states():
             raise KeyError(state)
         ttl = float(minutes) * 60 if minutes else None
+        if self.states()[state]["kind"] == "base":
+            self._forget("manual.dnd")
         return self.set_signal("manual.state", state, meta={"by": "user"}, ttl=ttl, reason="manual_state")
 
     def clear_manual(self) -> dict:

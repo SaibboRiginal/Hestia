@@ -1,7 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
-import { BASE_TOKENS, DEFAULT_DARK, DEFAULT_LIGHT, THEMES, ThemeDef } from './themes';
+import { BASE_TOKENS, DEFAULT_DARK, DEFAULT_LIGHT, THEMES, ThemeDef, accentTokens } from './themes';
 import { DEFAULT_STYLE, GLASS, LookKnobs, MOTION, RADII, STYLES, StyleDef } from './looks';
-import { tr } from '../i18n';
 
 const STORAGE_KEY = 'hestia_theme';
 const LOOK_KEY = 'hestia_look';
@@ -36,7 +35,7 @@ export class ThemeService {
   readonly knobs = computed<LookKnobs>(() => ({ ...this.style().knobs, ...this.look().knobs }));
 
   /** Accent colours of the active graphic profile (Aphrodite: birthday, holidays, seasons), over this theme. */
-  private overlay: Record<string, string> = {};
+  private palette = { accent: '', accent2: '' };
 
   constructor() {
     window.matchMedia?.('(prefers-color-scheme: dark)')
@@ -76,16 +75,8 @@ export class ThemeService {
   setPalette(palette: Record<string, string>): void {
     const hex = (v?: string) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : '');
     const a = hex(palette['accent']), b = hex(palette['accent2']);
-    const next: Record<string, string> = {};
-    if (a) {
-      const [r, g, bl] = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16));
-      next['--accent'] = a;
-      next['--accent-hover'] = tr("color-mix(in srgb, {0} 86%, #000)", a);
-      next['--accent-soft'] = `rgba(${r},${g},${bl},.14)`;
-    }
-    next['--accent-2'] = b || a || '';
-    if (JSON.stringify(next) === JSON.stringify(this.overlay)) return;
-    this.overlay = next;
+    if (a === this.palette.accent && b === this.palette.accent2) return;
+    this.palette = { accent: a, accent2: b };
     this.apply();
   }
 
@@ -96,15 +87,15 @@ export class ThemeService {
     const tokens: Record<string, string> = { ...BASE_TOKENS, ...theme.tokens, ...this.style().tokens, ...RADII[k.corners], ...MOTION[k.motion] };
     const t = theme.tokens;
     if (k.borders === 'light') {
-      tokens['--border'] = tr("color-mix(in srgb, {0} 55%, transparent)", t['--border']);
-      tokens['--border-strong'] = tr("color-mix(in srgb, {0} 75%, transparent)", t['--border-strong']);
+      tokens['--border'] = `color-mix(in srgb, ${t['--border']} 55%, transparent)`;
+      tokens['--border-strong'] = `color-mix(in srgb, ${t['--border-strong']} 75%, transparent)`;
     } else if (k.borders === 'marked') {
       tokens['--border'] = t['--border-strong'];
-      tokens['--border-strong'] = tr("color-mix(in srgb, {0} 65%, {1})", t['--border-strong'], t['--text']);
+      tokens['--border-strong'] = `color-mix(in srgb, ${t['--border-strong']} 65%, ${t['--text']})`;
     }
     // Transparency: the main surfaces let the shaded backdrop through; floating panels blur what is behind them.
     const g = GLASS[k.glass];
-    const see = (name: string, pct: number) => { if (pct < 100) tokens[name] = tr("color-mix(in srgb, {0} {1}%, transparent)", t[name], pct); };
+    const see = (name: string, pct: number) => { if (pct < 100) tokens[name] = `color-mix(in srgb, ${t[name]} ${pct}%, transparent)`; };
     see('--surface', g.surface); see('--bg-subtle', g.subtle); see('--surface-2', g.surface2);
     tokens['--glass'] = g.blur;
     tokens['--backdrop'] = k.glass === 'no' ? 'var(--bg)'
@@ -112,7 +103,10 @@ export class ThemeService {
         + 'radial-gradient(ellipse at 88% 92%, var(--info-soft), transparent 60%), '
         + 'radial-gradient(ellipse at 70% 20%, var(--success-soft), transparent 45%), var(--bg)';
     for (const [name, v] of Object.entries(tokens)) root.style.setProperty(name, v);
-    for (const [name, v] of Object.entries(this.overlay)) if (v) root.style.setProperty(name, v); else root.style.removeProperty(name);
+    const { accent, accent2 } = this.palette;
+    if (accent) for (const [name, v] of Object.entries(accentTokens(accent, theme))) root.style.setProperty(name, v);
+    if (accent2 || accent) root.style.setProperty('--accent-2', accent2 || accent);
+    else if (!tokens['--accent-2']) root.style.removeProperty('--accent-2');
     root.dataset['theme'] = theme.id;
     root.dataset['mode'] = theme.mode;
     root.dataset['style'] = this.style().id;

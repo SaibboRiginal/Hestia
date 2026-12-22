@@ -216,3 +216,7 @@ When a workout is finished the live page tells the WebUI `host.event("workout_do
 The plugin decides «offline» / «not available» on `r.status` (the host now gives `r.error` as a sentence for people, not a code). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on bar weight, increments, max formula (Epley vs Brzycki) and load reduction.
+
+### Applying a proposed adaptation (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+`POST /api/hercules/adapt/apply` without an id applies the latest proposal of the last 18 hours, so «apply it» works from
+every client. An exercise is found by name or by id.

@@ -211,7 +211,7 @@ def google_session_factory():
     from providers.google import load_google_credentials
     creds, error = load_google_credentials()
     if creds is None:
-        raise DriveError(error or tr("Google not linked"), 409, "no_token")
+        raise DriveError(tr("Google not linked"), 409, "no_token")   # the technical reason is already in the log
     scopes = set(getattr(creds, "scopes", None) or getattr(creds, "granted_scopes", None) or [])
     if scopes and DRIVE_FILE_SCOPE not in scopes and "https://www.googleapis.com/auth/drive" not in scopes:
         raise DriveError(tr("Google Drive not authorized: link Google again"), 409, "drive_scope_missing")

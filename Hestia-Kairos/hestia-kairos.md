@@ -67,3 +67,6 @@ Provider «Deadlines» for the WebUI «Search everything» box: `GET /api/deadli
 ### Mascot reactions (2026-11-28)
 
 «Done» on a deadline tells the WebUI `host.event("deadline_done")`: the mascot cheers. Dossier `docs/work/2026-11-27-webui-rethink` piece 4.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+Amounts are written with `display.money`, in the owner's format, in cards, notices and calendar entries.

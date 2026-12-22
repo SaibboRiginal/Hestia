@@ -26,7 +26,8 @@ from pydantic import BaseModel
 from core.archive_client import ArchiveClient
 from domain.listing_key import listing_key
 from domain.listing_status import ListingStatus
-from hestia_common.i18n import t as tr, word_regex  # fixed texts in the owner's language
+from domain.places import city_of
+from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
     from hestia_common.plugin_client import PluginClient, page, quick_action, widget
@@ -119,22 +120,6 @@ def _ts(value: Any) -> datetime | None:
     except ValueError:
         return None
     return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-
-
-_CAP_RE = re.compile(r"\b\d{5}\b")
-
-
-def city_of(payload: dict) -> str:
-    """Best-effort city: the last address part that is not a CAP/province, else the geocoding query."""
-    address = str(payload.get("address") or "")
-    parts = [p.strip() for p in address.split(",") if p.strip()]
-    for part in reversed(parts):
-        cleaned = re.sub(r"\(\s*\w{2}\s*\)", "", _CAP_RE.sub("", part)).strip(" -()")
-        if cleaned and not cleaned.isdigit() and len(cleaned) > 2 and not word_regex(r"^(?:{0})\b", "address.street_word").match(cleaned):
-            return cleaned.title()
-    loc = payload.get("location") if isinstance(payload.get("location"), dict) else {}
-    query = str(loc.get("query") or "").split(",")[-1].strip()
-    return query.title() if query else ""
 
 
 def to_view(record: dict) -> dict:
@@ -272,8 +257,8 @@ def filter_views(views: list[dict], *, q: str = "", city: str = "", status: str 
             continue
         if flag == "discarded" and v["flag"] != "discarded":
             continue
-        if flag in ("", "active") and v["flag"] == "discarded":
-            continue
+        if flag in ("", "active") and (v["flag"] == "discarded" or v["status"] == "sold" and status != "sold"):
+            continue                                       # a sold favourite stays among the favourites only
         if q and q not in f"{v['title']} {v['address']} {v['city']}".lower():
             continue
         if city and v["city"].lower() != city:
@@ -298,6 +283,9 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     active = [v for v in views if v["flag"] != "discarded"]
     if city:
         active = [v for v in active if v["city"].lower() == city.strip().lower()]
+    by_status = Counter(v["status"] for v in active)
+    favorites = sum(1 for v in active if v["flag"] == "favorite")
+    active = [v for v in active if v["status"] != "sold"]      # a sold favourite is history: not in counts and averages
     now = datetime.now(timezone.utc)
     new = [v for v in active if (_ts(v["created_at"]) or now - timedelta(days=999)) >= now - timedelta(days=NEW_DAYS)]
     prices = [v["price"] for v in active if v["price"]]
@@ -323,13 +311,13 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     return {
         "total": len(active),
         "new": len(new),
-        "favorites": sum(1 for v in active if v["flag"] == "favorite"),
+        "favorites": favorites,
         "discarded": sum(1 for v in views if v["flag"] == "discarded"),
         "available": sum(1 for v in active if v["status"] == "available"),
         "avg_price": round(sum(prices) / len(prices)) if prices else None,
         "avg_ppm2": round(sum(ppm2) / len(ppm2)) if ppm2 else None,
         "by_status": [{"status": s, "label": tr(STATUS_LABELS[s]), "count": c}
-                      for s, c in Counter(v["status"] for v in active).most_common()],
+                      for s, c in by_status.most_common()],
         "weeks": weeks,
         "price_by_city": price_by_city,
         "cities": [name for name, _ in cities],
