@@ -145,7 +145,9 @@ class ScoutWorker:
         self._publish_entity_event(entity_id, after)
 
     def _publish_entity_event(self, entity_id: str, payload: dict) -> bool:
-        """Publish entity.upserted to Hermes via Hub. Returns True on success."""
+        """Publish entity.upserted to Hermes via Hub. Returns True on success (or when the owner wants no notices)."""
+        if not scout_settings.settings.get(scout_settings.NOTIFY_ENABLED, True):
+            return True
         # _link: the WebUI opens the listing in Scout's plugin page (several → the list page).
         link = {"module": "scout", "page": f"houses/{listing_key(str(entity_id))}", "list": "houses"}
         event_payload = {

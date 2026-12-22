@@ -73,6 +73,7 @@ LISTS: dict[str, Source] = {
     "agenda_assistant_run.ref": replace(_AGENDA, having="action"), "chronos:ref": _AGENDA, "chronos:parent": replace(_AGENDA, other_than="ref"), "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
     "calendar_delete_event.event_id": _EVENT, "calendar_update_event.event_id": _EVENT,
     "special_remove.key": Source(tool="special_list", value=("key",), label=("title", "next")),
+    "planned_change.key": Source(tool="planned_list", value=("key",), label=("text",)),
     "routine_run.key": Source(tool="routine_list", value=("key", "id")),
     "routine_from_template.template_id": Source(tool="routine_templates", at="templates", label=("label",)),
     "agenda_assistant_from_template.template_id": Source(tool="agenda_assistant_templates", at="templates",

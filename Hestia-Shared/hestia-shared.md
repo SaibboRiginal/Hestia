@@ -90,6 +90,10 @@ capabilities = {**recap.capabilities(), ...}       # recap_endpoint → /api/mod
 builder raises: logged, never a 500; bad date → 400). Pass `today=lambda: svc.today()` so the default day is the module's
 local day, not the container's. Plain facts only, never an LLM call; Athena writes the text.
 `job_rule(..., flex={"earliest": "20:00", "latest": "23:30"})` makes a recurring job fire around the user's events.
+`job_rule(..., tells=tells("When a budget reaches {plutus.alerts.threshold}%, I tell you at {time}.", on="plutus.alerts.enabled", page="plutus:budget"))`:
+the rule speaks to the owner and becomes a sentence of «Notices and planned things» (Chronos). Parts between braces: `{days}` `{time}` `{until}`
+or a setting's key; `on` = the setting that switches it. `notice_rule(key, title, tells(…))` for what has no hour. The sentence goes in the
+catalog by hand. `SettingsClient.catalog()` = every setting with its value, for a page that shows other modules' settings.
 `piece(..., actions=[{label, command}|{label, service, path, method?, body?}])` (max 2) adds buttons under the recap
 message, even on an empty piece; Athena puts them in the Hermes event (e.g. Hygieia «Tell me about your day»).
 

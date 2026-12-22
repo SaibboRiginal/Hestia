@@ -357,7 +357,7 @@ def register_rules(owner: str, rules: list[dict]) -> list[dict]:
             raise AgendaError("each rule needs a stable key")
         current = existing.get(key)
         if current and (current["user_modified"] or current["status"] == "cancelled"):
-            saved.append(current)          # user decision wins
+            saved.append(_same_words(key, current, rule))          # user decision wins
             continue
         if current:
             changed = {f: rule[f] for f in ("title", "description", "start_at", "end_at", "recurrence",
@@ -391,6 +391,18 @@ def register_rules(owner: str, rules: list[dict]) -> list[dict]:
                                 tz=rule.get("tz"), created_by=owner))
     logger.info("event=agenda_rules_registered owner=%s count=%d", owner, len(saved))
     return saved
+
+
+def _same_words(key: str, current: dict, rule: dict) -> dict:
+    """The sentence of a rule (``params.tells``) is the module's, not a choice of the user: it follows the code also on
+    a rule the user changed."""
+    words = (rule.get("params") or {}).get("tells")
+    if current["status"] == "cancelled" or (current.get("params") or {}).get("tells") == words:
+        return current
+    with _lock:
+        item = get(key)
+        params = {k: v for k, v in (item.get("params") or {}).items() if k != "tells"}
+        return _save({**item, "params": {**params, **({"tells": words} if words else {})}})
 
 
 def _standard_state(item: dict) -> str:

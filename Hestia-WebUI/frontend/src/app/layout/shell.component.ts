@@ -243,7 +243,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     <hx-dialog-host />
     <!-- One page of the space (or of the page) on screen. -->
     <ng-template #own let-t let-active="active">
-      <a class="item" [class.off]="!t.online" [class.active]="t.id === active" [routerLink]="t.link" [attr.aria-current]="t.id === active ? 'page' : null" (click)="mobileOpen.set(false)">
+      <a class="item two" [class.off]="!t.online" [class.active]="t.id === active" [routerLink]="t.link" [attr.aria-current]="t.id === active ? 'page' : null" (click)="mobileOpen.set(false)">
         <hx-icon [name]="t.icon" [size]="17" /><span>{{ t.label }}</span>
         @if (t.badge) { <b class="count">{{ t.badge > 99 ? '99+' : t.badge }}</b> }
       </a>
@@ -315,6 +315,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-md); width: 100%;
             color: var(--text-2); font-size: 14px; white-space: nowrap; text-decoration: none !important; text-align: left; background: none; border: 0; cursor: pointer; }
     .item span:not(.tile) { overflow: hidden; text-overflow: ellipsis; }
+    .two span:not(.tile) { white-space: normal; line-height: 1.25; padding: 4px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .item:hover { background: var(--surface-2); color: var(--text); }
     .item.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
     .item hx-icon { color: var(--text-3); flex-shrink: 0; } .item.active hx-icon { color: var(--accent); }

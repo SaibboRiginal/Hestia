@@ -484,3 +484,5 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
 - `GET /api/athena/known` = Oracle's memories with the sentence they come from; `POST/PATCH/DELETE /api/athena/known…` go to Oracle, which owns them.
   `confirm` = facts learned in the last 14 days nobody confirmed (`POST /api/athena/learning/{id}/confirm`, or «No» = undo).
 - Pages: `diary`, `known`, `noticed` in the assistant's space; `recap` under `diary`, `learned` under `known`; `thoughts` and `signals` in System.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the evening recap and «writes to you first»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

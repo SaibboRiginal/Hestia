@@ -12,6 +12,9 @@ const before = (day: string, n = 1) => { const d = new Date(`${day}T12:00:00`); 
 const COLOR: Record<string, string> = { ask: 'var(--accent)', did: 'var(--success)', learned: '#8b5cf6', noticed: '#8b5cf6', wrote: '#3b6fe0', told: 'var(--text-3)' };
 const TONE: Record<string, string> = { warning: 'var(--warning)', error: 'var(--danger)', critical: 'var(--danger)', success: 'var(--success)' };
 
+/** The words of a chat message: no tags, no emoji. */
+const plain = (text?: string) => (new DOMParser().parseFromString(text ?? '', 'text/html').body.textContent ?? '').replace(/\p{Extended_Pictographic}/gu, '').trim();
+
 export class AthenaDiary extends HestiaElement {
   static properties = { ...HestiaElement.properties, days: { state: true }, error: { state: true }, open: { state: true }, busy: { state: true }, free: { state: true } };
   declare days: any[]; declare error: string; declare open: string; declare busy: string; declare free: Record<string, string>;
@@ -86,7 +89,7 @@ export class AthenaDiary extends HestiaElement {
     this.busy = '';
     if (r.ok && r.data?.execute === 'command' && r.data.command) { this.host.navigate('commands', { command: String(r.data.command) }, 'mcp'); return; }
     if (!r.ok && r.status !== 409) { this.host.toast(r.error || tr('alt::Failed'), 'danger'); return; }
-    this.host.toast(r.status === 409 ? tr('Already handled') : r.data?.answer?.outcome_text?.replace(/<[^>]+>|\p{Extended_Pictographic}/gu, '').trim() || label, 'success');
+    this.host.toast(r.status === 409 ? tr('Already handled') : plain(r.data?.answer?.outcome_text) || label, 'success');
     void this.load();
   }
 

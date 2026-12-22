@@ -16,6 +16,7 @@ import requests
 
 from core import archive_client, hermes_client
 from core import chronos_settings as CS
+from hestia_common.agenda_client import tells
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_chronos.sync_worker")
@@ -299,7 +300,9 @@ def agenda_rules() -> list[dict]:
         "start_at": "2026-01-01T00:00:00", "recurrence": f"FREQ=MINUTELY;INTERVAL={minutes}",
         "action": {"service": "chronos", "path": "/api/calendar/sync", "method": "POST",
                    "body": {"trigger": "agenda"}, "timeout_seconds": 20},
-        "params": {"interval_seconds": _DEFAULT_INTERVAL_SECONDS},
+        "params": {"interval_seconds": _DEFAULT_INTERVAL_SECONDS,
+                   "tells": tells("When a new commitment enters your calendar, I tell you.", on=CS.SYNC_NOTIFY_NEW,
+                                  page="chronos:calendar")},
     }]
 
 

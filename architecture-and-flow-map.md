@@ -272,6 +272,8 @@ flowchart LR
    by mail (Chronos subscribes to Iris; Iris rings `/api/routines/mail`) or by a module signal (`/api/routines/signal`).
 2. Run: optional pre-check tool through Hestia-MCP (empty → stop) → Oracle `/api/chat` with origin `routine:<key>` →
    Hermes `routine.result` (or kept for the recap in Archive `chronos-store`). `NIENTE` = nothing sent.
+   Page «Notices and planned things»: Chronos reads its agenda (routines + module rules with `params.tells`) and Themis (values in the
+   sentences); words → Oracle `/api/llm/generate` → a proposal → the owner's yes → agenda or Themis.
 3. Special events: daily job `chronos.special.daily` → Hermes `special.soon` / `special.today` → `special_moment` to
    modules declaring `capabilities.special_moment_endpoint` and to routines waiting for it.
 4. Smart calendar: daily job `chronos.smart_calendar` → Hermes card «Sposta alle» (→ Chronos → Hecate update) /

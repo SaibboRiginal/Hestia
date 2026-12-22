@@ -17,7 +17,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
 from hestia_common import recap
-from hestia_common.agenda_client import job_rule
+from hestia_common.agenda_client import job_rule, tells
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
@@ -223,6 +223,8 @@ kit.caps.update({"special_moment_endpoint": f"{API}/moment", **recap.capabilitie
 kit.capabilities(transfer.capabilities)
 kit.agenda_rules(lambda: [job_rule("hera.daily", tr("People: who to call"), service="hera", path=f"{API}/daily",
                                    recurrence="FREQ=DAILY", start_at="2026-01-01T18:00:00", tz=kit.tz,
+                                   tells=tells("When you have not heard from someone for longer than you wanted, I tell you at {time}.",
+                                               page="hera:people"),
                                    description="A notice for whoever you haven't heard from for longer than the time you chose.")])
 kit.on_warm(lambda: [people.sync_calendar(p) for p in people.store.items("person")])
 def _relation(value: str | None) -> str:

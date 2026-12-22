@@ -51,6 +51,7 @@ const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
     .item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: var(--radius-md); width: 100%; color: var(--text-2);
             font: 500 14px var(--font-sans); text-decoration: none; background: none; border: 0; cursor: pointer; text-align: left; white-space: nowrap; overflow: hidden; }
     .item span:not(.tick) { overflow: hidden; text-overflow: ellipsis; }
+    a.item span { white-space: normal; line-height: 1.25; padding: 4px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
     .item:hover { background: var(--surface-2); color: var(--text); }
     .item.active { background: var(--accent-soft); color: var(--text); font-weight: 600; } .item.dim { color: var(--text-3); }
     .item hx-icon { color: var(--text-3); flex-shrink: 0; } .item.active hx-icon { color: var(--accent); }

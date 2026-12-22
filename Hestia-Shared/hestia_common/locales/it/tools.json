@@ -814,6 +814,20 @@
   },
   "summary": "Recap della giornata: com'è andata e cosa c'è dopo."
  },
+ "planned_change": {
+  "params": {
+   "key": "quale",
+   "on": "acceso o in pausa",
+   "time": "a che ora",
+   "every": "ogni giorno, settimana o mese",
+   "days": "quali giorni",
+   "month_days": "quali giorni del mese"
+  },
+  "summary": "Accende, spegne o sposta uno degli avvisi o delle cose programmate."
+ },
+ "planned_list": {
+  "summary": "Tutto quello che l'assistente ti dice o fa per te da sola: riassunti, promemoria, avvisi, con l'ora e se è acceso."
+ },
  "routine_create": {
   "params": {
    "instruction": "cosa fare, in parole",

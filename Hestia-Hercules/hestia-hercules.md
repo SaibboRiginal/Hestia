@@ -225,3 +225,5 @@ every client. An exercise is found by name or by id.
 
 - The live workout does not stop on a warm-up set without a load; a plan still being written no longer asks for a workout that does not exist.
 - Names of the records are in the owner's language.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the workout reminder and the outdoor advice: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

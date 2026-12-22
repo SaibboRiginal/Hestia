@@ -368,3 +368,5 @@ near Turin, so the house fell out of the searches by distance and never came bac
 check of the houses (`has_position`).
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the new listings in the recap piece carry `at`, `why`, `page` for the assistant's diary.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the new houses (new setting `scout.notifications.enabled`: off = no notice, the houses are still collected): a sentence of «Notices and planned things» (`tells=` on the agenda rule).

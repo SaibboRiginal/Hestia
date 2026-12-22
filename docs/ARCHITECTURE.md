@@ -563,6 +563,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    module adds its own scheduler for it. A value the owner types in a Hermes secret form goes straight to the module
    that asked, through the Hub: Hermes never stores or logs it, and no client asks for it in a chat. A notification
    rings only on the client the owner is using (the others get it silent); Web Push is one more way to ring the WebUI.
+   A rule that speaks to the owner declares its sentence (`tells=`): Chronos shows all of them, with the routines, in «Notices and
+   planned things», where he changes hour, days and numbers (dossier `docs/work/2026-12-22-pages-redesign` §3.5).
 14. **What the assistant learns is evidence-based and undoable; reviews see only evidence (same dossier, W3):** a new
    memory needs the owner's own words (`quote`); every memory change is logged with before/after and can be undone
    unless the owner changed it since (owner edits win). The Forge reviewer gets only labelled evidence (request,

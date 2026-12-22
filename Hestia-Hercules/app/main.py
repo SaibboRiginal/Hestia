@@ -26,7 +26,7 @@ except ModuleNotFoundError:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
 from hestia_common import recap
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.display import action, display, item
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common import search as finder
@@ -808,10 +808,13 @@ def _agenda_rules() -> list[dict]:
     return [signals_rule("hercules", "Training", path=f"{API}/signals/run", tz=TZ),
             job_rule("hercules.reminder", "Workout reminder (Hercules)", service="hercules",
                      path=f"{API}/reminder/check", recurrence="FREQ=DAILY", start_at="2026-01-01T18:30:00",
+                     tells=tells("{days} at {time} I remind you to train if you are behind, at most {hercules.reminder.max_per_week} times a week.",
+                                 on="hercules.reminder.enabled", page="hercules:training"),
                      description="Checks whether you are behind your training goal. It sends nothing if the reminder is off in the settings (default) or if you already trained today.",
                      tz=TZ),
             job_rule("hercules.activity_morning", "Outdoor activity coach (Hercules)", service="hercules",
                      path=f"{API}/activities/morning", recurrence="FREQ=DAILY", start_at="2026-01-01T07:30:00",
+                     tells=tells("When you have a workout outdoors in mind, I tell you at {time} whether the weather is right.", page="hercules:training"),
                      description="Only while you have an open intention (e.g. run twice this week): «Great day for…» when the weather is good, or it proposes to move if it rains.",
                      tz=TZ)]
 

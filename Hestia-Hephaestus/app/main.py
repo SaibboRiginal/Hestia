@@ -68,6 +68,7 @@ remediation_service = RemediationService(
 forge = Forge(load_forge_config())
 _update_agenda = import_shared_symbol("hestia_common.agenda_client", "AgendaClient")("hephaestus", config.hub_api_url)
 _job_rule = import_shared_symbol("hestia_common.agenda_client", "job_rule")
+_tells = import_shared_symbol("hestia_common.agenda_client", "tells")
 
 
 def _escalate_to_forge(task: dict) -> str | None:
@@ -135,6 +136,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         "hephaestus.update_check", tr("Look for Hestia updates"), service="hephaestus",
         path="/api/setup/update/daily", recurrence="FREQ=DAILY", start_at="2026-01-01T11:00:00",
         tz=os.getenv("TZ") or None, timeout_seconds=240,
+        tells=_tells("When there is a new version of me, I ask you at {time} whether to install it."),
         description="If there is a new version I ask you whether to install it (System → Updates).")])
     if forge.cfg.enabled:
         forge.start()

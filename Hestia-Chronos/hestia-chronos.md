@@ -525,9 +525,8 @@ anything by itself.
 **Manual presence** (Telegram parity). `POST /api/presence/manual {state, minutes?}` sets the signal `manual.state`
 (any defined state: a base state wins over the rules, an overlay is added); `DELETE` gives control back.
 
-**WebUI pages** (W7, plugin `api_prefix` `/api/agenda/`): **Routine** (`routine`, `chronos-routines`, order 153: new
-routine in words by time or by mail, the ready-made gallery, «Run now» / Pausa / Elimina through the agenda item
-routes; Hermes `_link` of `routine.result`) and **Eventi speciali** (`events`, `chronos-special`, order 154: list with
+**WebUI pages** (W7, plugin `api_prefix` `/api/agenda/`): **Notices and planned things** (`planned`,
+`chronos-planned`, order 61, see below; Hermes `_link` of `routine.result`) and **Eventi speciali** (`events`, `chronos-special`, order 154: list with
 days left and lead time, add, remove; the birthday from the personal settings is not removable there; `_link` of
 `special.today` / `special.soon`). The proxy only allows the plugin prefix, so the owner-facing routes are also served
 as `/api/agenda/routines` (GET/POST), `/api/agenda/routines/templates`, `/api/agenda/routines/from-template/{id}`,
@@ -552,6 +551,16 @@ MCP tools (all on Telegram through the dynamic menus): `routine_list`, `routine_
 `routine_from_template`, `routine_run`, `special_list`, `special_add`, `special_remove`, `special_propose`,
 `calendar_check`, `presence_set`, `presence_clear`, `presence_history`.
 
+
+### Notices and planned things (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.5)
+`services/planned.py`: everything the assistant tells or does by herself as sentences with parts to change. The lines come from the
+agenda: the owner's routines, his repeating reminders, and every module rule with `params.tells` (`hestia_common.agenda_client.tells`).
+- `GET /api/agenda/planned` lines and ideas · `PATCH /planned/{key}` a part or the switch · `POST /planned/understand` words → proposal ·
+  `/planned/draft` and `/planned/ideas/{id}` a proposal being filled · `POST /planned` adds it.
+- The switch is the setting `tells.on` when declared, else pause. A setting in the sentence is read and written through Themis.
+- `params.tells` follows the code also on a rule the owner changed (`agenda._same_words`); an hour chosen outside `flex` drops `flex`.
+- A routine keeps `says`, the sentence in the assistant's words; rewriting by hand what it does replaces it.
+- Tools `planned_list`, `planned_change`.
 
 **2026-11-14 (backend English, dossier `docs/work/2026-11-14-english-backend`)**: tool descriptions, the agenda parse prompt and the routine wrapper are English; the routine instruction stays the owner's text and the answer follows its language. What people read about the tools comes from `hestia_common/locales/<lang>/tools.json`.
 

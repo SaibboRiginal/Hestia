@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- «Notices and planned things»: all the assistant tells you or does by herself in plain sentences; touch a coloured word to change hour, days or number, switch a line off, or write in words what you would like → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - The assistant has a diary: what she did by herself and why, what she learned and noticed, her questions with the buttons; «What I know about you» is by area, to correct or delete in place → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Calendar: one page with everything that has a date (your calendars, reminders, workouts, deadlines, birthdays, holidays) by days, week or month; drag to move, add without a linked calendar too; events deleted in Google leave the page; reminders arrive at their time → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Documents is a file explorer: folders in the side bar, list or icons, preview, right button, your own files dragged in, a trash; the assistant can read, change, move and rename them, and send you one on Telegram → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

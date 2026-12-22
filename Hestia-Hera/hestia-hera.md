@@ -64,3 +64,5 @@ Provider «People» for the WebUI «Search everything» box: `GET /api/people/se
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Near dates are said as «today», «tomorrow», «in N days» in the cards.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «who you have not heard from»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

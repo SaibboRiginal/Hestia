@@ -27,6 +27,7 @@ BATCH_COOLDOWN = "scout.batch.cooldown"
 LLM_TIMEOUT = "scout.llm.timeout"
 RECONCILE_EVERY_CYCLES = "scout.reconcile.every_cycles"
 ENRICHMENT_ENABLED = "scout.enrichment.enabled"
+NOTIFY_ENABLED = "scout.notifications.enabled"
 NOTIFY_VOICE = "scout.notifications.voice"
 RETRY_FIRST = "scout.retry.first"
 RETRY_MAX = "scout.retry.max"
@@ -68,6 +69,8 @@ settings.declare([
     setting(ENRICHMENT_ENABLED, "Enrich from the listing page", "bool", True, group="Data maintenance",
             order=21,
             help="Opens the listing page to complete description and address and retries the ones left half done."),
+    setting(NOTIFY_ENABLED, "New houses", "bool", True, group="Notifications", order=29,
+            help="A notice for every new house that looks like the ones you want, and when one gets cheaper."),
     # Same key as hestia_common.reminders.voice_setting: off, a list of houses reads badly aloud.
     setting(NOTIFY_VOICE, "Notifications by voice too", "bool", False, group="Notifications", order=30,
             help="Besides the text you get a voice message (Telegram) or a play button (site) for new houses."),

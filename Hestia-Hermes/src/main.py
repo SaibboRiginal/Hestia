@@ -139,7 +139,7 @@ def _deactivate_legacy_system_subscriptions(hub_api_url: str, keep_id: str) -> N
 def _register_agenda() -> None:
     """Periodic work is an agenda job (Chronos), not a Hermes loop."""
     try:
-        from hestia_common.agenda_client import AgendaClient, job_rule
+        from hestia_common.agenda_client import AgendaClient, job_rule, tells
     except ModuleNotFoundError:
         return
     AgendaClient("hermes").register_async([job_rule(
@@ -155,6 +155,7 @@ def _register_agenda() -> None:
         service="hermes", path="/api/notifications/remind-pending",
         recurrence="FREQ=HOURLY",
         description="If a notification has been waiting for your answer for a few hours I send you a single reminder with all those waiting.",
+        tells=tells("When something waits for your answer, I remind you after {hermes.wait.recall_hours} hours."),
         timeout_seconds=60,
     )])
 

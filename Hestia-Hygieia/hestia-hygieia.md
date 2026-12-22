@@ -197,3 +197,5 @@ The timeline names areas and scores of the diary in the owner's language, scores
 - The buttons of the widgets keep their size when the widget is short of room.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: the page's sheets have an opaque background (`--surface-float`).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the care reminders and the product notices: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

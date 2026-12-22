@@ -30,7 +30,7 @@ try:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient
+    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -45,7 +45,7 @@ except ModuleNotFoundError:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient
+    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -610,6 +610,9 @@ if __name__ == "__main__":
     mail.subscribe_async(_mail_rules)
     threading.Thread(target=lambda: agenda.retire(RETIRED_AGENDA_JOBS), daemon=True,
                      name="scout-agenda-retire").start()
+    agenda.register_async([notice_rule(
+        "scout.notices", "New houses", tells("When a house like the ones you look for comes out, I tell you right away.",
+                                             on=scout_settings.NOTIFY_ENABLED, page="scout:houses"))])
 
     # Mails that arrived while Scout was down wait in Archive: process them once at boot, then Iris rings.
     run_cycle_guarded("startup")

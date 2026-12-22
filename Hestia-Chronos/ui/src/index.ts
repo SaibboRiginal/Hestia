@@ -17,7 +17,7 @@ import { ChronosAgenda } from './agenda';
 import { ChronosCalendar } from './mycal/page';
 import { ChronosThingForm } from './mycal/form';
 import { ChronosRuns } from './runs';
-import { ChronosRoutines } from './routines';
+import { ChronosPlanned } from './planned';
 import { ChronosSpecial } from './special';
 import { ChronosStandard } from './standard';
 import { ChronosWeek } from './week';
@@ -30,5 +30,5 @@ definePlugin({
   'chronos-calendar': ChronosCalendar, 'chronos-thing-form': ChronosThingForm,
   'chronos-agenda': ChronosAgenda, 'chronos-runs': ChronosRuns, 'chronos-standard': ChronosStandard, 'chronos-failed-widget': ChronosFailedWidget,
   'chronos-week': ChronosWeek, 'chronos-today-widget': ChronosTodayWidget,
-  'chronos-routines': ChronosRoutines, 'chronos-special': ChronosSpecial,
+  'chronos-planned': ChronosPlanned, 'chronos-special': ChronosSpecial,
 });

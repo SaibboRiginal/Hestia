@@ -73,6 +73,18 @@ the home display.
 - What I know about you: by area, correct and forget in place; she asks to confirm what she learned in the last two weeks, one at a time.
 - «How much I do by myself» is not here: it changes a rule and waits for the owner.
 
+### 3.5 Notices and planned things
+- One page in Agenda for all the assistant tells or does by herself, one sentence per line. A coloured word is a value: touched, it
+  opens the smallest editor that fits (days, hour, number, one of a few, words). A switch stops the line. Replaces «Routine».
+- Groups: «By the clock», «When something happens», «Paused». Under a line: next time, last time of the owner's own ones, its page.
+- Nothing new is stored. A module gives a rule its sentence with `tells(text, on=, page=)`: `{days}`, `{time}`, `{until}` are the rule's,
+  `{a.setting.key}` is a setting. The switch is the setting `on` when there is one, else the pause of the rule.
+- The box takes a wish in words. The model answers with a new line or with the change of one already there; the owner sees the sentence
+  («I understood this» / «I would change this one») and says yes. Without the model the ready ideas still work.
+- One time only = a reminder of the calendar, not a line here.
+- New setting `scout.notifications.enabled`, so that «When a house… comes out» can be switched like the others.
+- Telegram: `planned_list`, `planned_change`.
+
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.
 2. Owner module (R1): each page stays in its module; the shell gives menu, seat and box.

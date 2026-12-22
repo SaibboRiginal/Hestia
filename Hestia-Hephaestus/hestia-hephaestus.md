@@ -555,3 +555,5 @@ Errors of the Forge and of the repairs that reach a client are sentences in the 
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 On the phone the lists of the Development page stay inside the screen and their rows keep their height.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the question about a new version: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

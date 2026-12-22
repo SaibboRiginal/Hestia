@@ -330,3 +330,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 - Every house of a batch is in the message: the ones the model did not link follow as a list (`_compact_lines`), prices in
   figures. `oracle_client.message_html` turns page tags (`<p>`, lists, headings) into lines: Telegram refuses them.
 - Local times in notices follow `TZ` (compose, default `Europe/Rome`).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the reminder of what waits for an answer: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

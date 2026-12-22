@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
 from hestia_common import recap
-from hestia_common.agenda_client import job_rule
+from hestia_common.agenda_client import job_rule, tells
 from hestia_common.display import action, display, item, number
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
@@ -251,6 +251,8 @@ kit.capabilities(transfer.capabilities)
 kit.agenda_rules(lambda: [
     job_rule("psyche.checkin", tr("Mood: how today went"), service="psyche", path=f"{API}/checkin",
              recurrence="FREQ=DAILY", start_at="2026-01-01T20:30:00", tz=kit.tz,
+             tells=tells("{days} at {time} I ask you how today went, if you have not told me.", on="psyche.reminder.enabled",
+                         page="psyche:mood"),
              description="In the evening, if you haven't said how you are today and the mood reminders are on."),
     signals_rule("psyche", tr("Mood"), path=f"{API}/signals/run", tz=kit.tz),
 ])

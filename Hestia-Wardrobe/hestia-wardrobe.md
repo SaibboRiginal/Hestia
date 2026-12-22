@@ -177,3 +177,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 - `GET /outfits/{id}` adds `near`: the outfits with at least half of the same items that differ by one or two.
 - The outfit's own photo is its cover everywhere; without one the pictures of its items are put together. Clothes are never drawn.
 - Small sizes of a product photo on a plain light background are trimmed and squared (`photos.frame`); real photos and originals are untouched.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «what are you wearing» and the monthly review: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

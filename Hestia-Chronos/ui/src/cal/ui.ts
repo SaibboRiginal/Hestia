@@ -112,7 +112,7 @@ export class ChronosDialog extends LitElement {
 /** Floating panel next to `anchor` (a DOMRect), flips to stay on screen; bottom sheet on phones. Event `close`. */
 export class ChronosPop extends LitElement {
   static properties = { open: { type: Boolean }, anchor: { attribute: false }, width: { type: Number }, placement: {} };
-  declare open: boolean; declare anchor: DOMRect | null; declare width: number; declare placement: 'side' | 'below';
+  declare open: boolean; declare anchor: DOMRect | null; declare width: number; declare placement: 'side' | 'below' | 'under';
   static styles = [tokens, css`
     :host { display: contents; }
     .top { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; }
@@ -134,6 +134,7 @@ export class ChronosPop extends LitElement {
     const vw = window.innerWidth, vh = window.innerHeight, w = Math.min(this.width, vw - 16), r = this.anchor;
     if (!r) return `left:${(vw - w) / 2}px;top:80px;width:${w}px`;
     const clampX = (x: number) => Math.max(8, Math.min(x, vw - w - 8));
+    if (this.placement === 'under') return `left:${clampX(r.left)}px;${r.bottom + 330 > vh ? `bottom:${Math.max(8, vh - r.top + 6)}px` : `top:${r.bottom + 6}px`};width:${w}px`;     // starts with the word touched
     if (this.placement === 'below') {
       const top = r.bottom + 4 + 260 > vh ? Math.max(8, r.top - 4 - Math.min(400, vh - 16)) : r.bottom + 4;
       return `left:${clampX(r.right - w)}px;top:${top}px;width:${w}px`;

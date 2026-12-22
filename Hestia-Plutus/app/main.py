@@ -31,7 +31,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.display import action, display, item, money
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.mail_client import MailClient, mail_rule
 from hestia_common.feeds import capabilities as feed_capabilities
@@ -639,12 +639,18 @@ def _agenda_rules() -> list[dict]:
     return [
         job_rule("plutus.daily", "Expenses: budget and subscription alerts", service="plutus", path=f"{API}/alerts/run",
                  recurrence="FREQ=DAILY", start_at="2026-01-01T21:00:00", tz=TZ,
+                 tells=tells("When a budget reaches {plutus.alerts.threshold}%, I tell you at {time}.", on="plutus.alerts.enabled",
+                             page="plutus:budget"),
                  description="Checks the month's budgets (notice at the threshold and when exceeded, one per category) and recognises recurring payments."),
         job_rule("plutus.review", "Expenses: monthly summary", service="plutus", path=f"{API}/review/run",
                  recurrence="FREQ=MONTHLY;BYMONTHDAY=1", start_at="2026-01-01T09:00:00", tz=TZ,
+                 tells=tells("{days} at {time} I tell you how much you spent the month before.", on="plutus.review.enabled",
+                             page="plutus:stats"),
                  description="Only if the monthly summary is on: how last month went."),
         job_rule("plutus.statement_reminder", "Expenses: bank statement reminder", service="plutus",
                  path=f"{API}/reminders/run", recurrence="FREQ=MONTHLY;BYMONTHDAY=3,6,9", start_at="2026-01-01T10:00:00",
+                 tells=tells("{days} at {time} I ask you for the bank statement, if it is missing.", on="plutus.reminder.enabled",
+                             page="plutus:import"),
                  tz=TZ, description="Only if the reminder is on and last month's statement is missing."),
         signals_rule("plutus", "Expenses", path=f"{API}/signals/run", tz=TZ),
     ]

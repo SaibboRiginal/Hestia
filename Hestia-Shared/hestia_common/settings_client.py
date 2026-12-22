@@ -393,6 +393,14 @@ class SettingsClient:
         self._user_cache[cache_key] = (time.monotonic(), values)
         return dict(values)
 
+    def catalog(self) -> dict[str, dict]:
+        """Every setting of every module as Themis shows it (label, type, options, value), by key. For a page that puts
+        other modules' settings in a sentence; raises when Themis does not answer."""
+        status, payload = self._call("GET", "api/settings", query={"status": "false"})
+        if status >= 400 or not isinstance(payload, dict):
+            raise RuntimeError(f"status {status}")
+        return {i["key"]: i for i in payload.get("items") or [] if isinstance(i, dict) and i.get("key")}
+
     def forget_user_values(self, *, client: str = "", session: str = "") -> None:
         """Drop the cached values of a conversation (after the user changed them here)."""
         self._user_cache.pop((client or "", session or ""), None)

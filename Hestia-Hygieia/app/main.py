@@ -29,7 +29,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.display import action, display, item
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.plugin_client import PluginClient, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
@@ -569,9 +569,13 @@ def _agenda_rules() -> list[dict]:
         signals_rule("hygieia", "Self care", path=f"{API}/signals/run", tz=TZ),
         job_rule("hygieia.planner", "Self care reminders (Hygieia)", service="hygieia", path=f"{API}/reminders/run",
                  recurrence="FREQ=DAILY", start_at="2026-01-01T20:30:00", tz=TZ,
+                 tells=tells("{days} at {time} I remind you of the care you are behind with, at most {hygieia.reminder.max_per_week} times a week.",
+                             on="hygieia.reminder.enabled", page="hygieia:today"),
                  description="Checks the routines with the reminder on that are behind their goal. At most 2 a week per routine, only one visible at a time."),
         job_rule("hygieia.alerts", "Self care product alerts (Hygieia)", service="hygieia", path=f"{API}/alerts/run",
                  recurrence="FREQ=DAILY", start_at="2026-01-01T10:00:00", tz=TZ,
+                 tells=tells("When a product expires within {hygieia.alerts.expiry_days} days or runs out within {hygieia.alerts.restock_days}, I tell you at {time}.",
+                             on="hygieia.alerts.enabled", page="hygieia:products"),
                  description="Products expiring or running out. One notice per product, no more than one a week."),
     ]
 

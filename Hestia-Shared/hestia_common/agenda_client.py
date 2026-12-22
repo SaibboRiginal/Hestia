@@ -35,14 +35,18 @@ def _hub_default() -> str:
 def job_rule(key: str, title: str, *, service: str, path: str, recurrence: str,
              start_at: str = "2026-01-01T00:00:00", method: str = "POST", body: dict | None = None,
              description: str = "", params: dict | None = None, tz: str | None = None,
-             timeout_seconds: float = 60, flex: dict | None = None) -> dict:
+             timeout_seconds: float = 60, flex: dict | None = None, tells: dict | None = None) -> dict:
     """Build a recurring ``job`` rule whose action Chronos fires through Hub.
+
+    ``tells``: this rule speaks to the owner, see ``tells()``: it becomes a sentence of «Notices and planned things».
 
     ``flex={"earliest": "20:00", "latest": "23:30"}``: Chronos may fire each occurrence earlier or later inside
     that range to avoid the user's calendar events (stored as ``params.flex``; the user edits it in the calendar)."""
     params = dict(params or {})
     if flex:
         params["flex"] = {"earliest": str(flex.get("earliest") or ""), "latest": str(flex.get("latest") or "")}
+    if tells:
+        params["tells"] = tells
     rule = {"key": key, "type": "job", "title": title, "description": description,
             "start_at": start_at, "recurrence": recurrence,
             "action": {"service": service, "path": path, "method": method, "body": body,
@@ -51,6 +55,22 @@ def job_rule(key: str, title: str, *, service: str, path: str, recurrence: str,
     if tz:
         rule["tz"] = tz
     return rule
+
+
+def tells(text: str, *, on: str = "", page: str = "") -> dict:
+    """The sentence the owner reads, and can change, for a rule that speaks to him (docs/work/2026-12-22-pages-redesign §3.5).
+
+    ``text``: one plain English sentence, a key of the catalog. Between braces the parts he can touch: ``{days}``
+    ``{time}`` ``{until}`` or a setting's key (``{plutus.alerts.threshold}``). With ``{days}`` it comes back by the clock,
+    without it waits for a fact («When a budget reaches …»). ``on``: the bool setting that switches it (none = the switch
+    pauses the rule). ``page``: ``module:page`` to open."""
+    return {k: v for k, v in {"text": text, "on": on, "page": page}.items() if v}
+
+
+def notice_rule(key: str, title: str, says: dict, *, description: str = "") -> dict:
+    """Something a module tells the owner when it happens, with no hour and no job of its own: only its sentence."""
+    return {"key": key, "type": "event", "title": title, "description": description, "start_at": "2026-01-01T00:00:00",
+            "params": {"tells": says}}
 
 
 def window_rule(key: str, title: str, *, start_at: str, end_at: str, recurrence: str,
@@ -64,7 +84,7 @@ def window_rule(key: str, title: str, *, start_at: str, end_at: str, recurrence:
 
 
 def daily_window(key: str, title: str, start_hour: int, end_hour: int, *, description: str = "",
-                 params: dict | None = None, tz: str | None = None) -> dict:
+                 params: dict | None = None, tz: str | None = None, tells: dict | None = None) -> dict:
     """Every day from ``start_hour`` to ``end_hour`` local time (crosses midnight if end <= start)."""
     start_hour, end_hour = int(start_hour) % 24, int(end_hour) % 24
     length = (end_hour - start_hour) % 24 or 24
@@ -72,7 +92,8 @@ def daily_window(key: str, title: str, start_hour: int, end_hour: int, *, descri
     end_day = 1 + (start_hour + length) // 24
     end = datetime(2026, 1, end_day, (start_hour + length) % 24)
     return window_rule(key, title, start_at=start.isoformat(), end_at=end.isoformat(),
-                       recurrence="FREQ=DAILY", description=description, params=params, tz=tz)
+                       recurrence="FREQ=DAILY", description=description,
+                       params={**(params or {}), "tells": tells} if tells else params, tz=tz)
 
 
 def template(id: str, label: str, *, service: str, path: str, type: str = "task",

@@ -27,7 +27,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.display import action, display, item
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
 from hestia_common.plugin_client import PluginClient, page, quick_action, search, widget
@@ -531,9 +531,13 @@ def review_run():
 def _agenda_rules() -> list[dict]:
     return [job_rule("wardrobe.reminder", "Wardrobe reminder", service="wardrobe", path=f"{API}/reminder/check",
                      recurrence="FREQ=DAILY", start_at="2026-01-01T08:30:00", tz=TZ,
+                     tells=tells("{days} at {time} I ask you what you are wearing, at most {wardrobe.reminder.max_per_week} times a week.",
+                                 on="wardrobe.reminder.enabled", page="wardrobe:start"),
                      description="Asks what you are wearing only if you have a «Worn» goal, you are behind and you haven't recorded anything today. Off in the settings = it sends nothing (default)."),
             job_rule("wardrobe.review", "Monthly wardrobe review", service="wardrobe", path=f"{API}/review/run",
                      recurrence="FREQ=MONTHLY;BYDAY=1SU", start_at="2026-01-04T10:00:00", tz=TZ,
+                     tells=tells("{days} at {time} I show you the clothes you forgot and the ones to repair.",
+                                 on="wardrobe.review.enabled", page="wardrobe:start"),
                      description="Forgotten items, to repair, in the laundry for long, outfits to review. Only if the monthly review is on in the settings."),
             signals_rule("wardrobe", "Wardrobe", path=f"{API}/signals/run", tz=TZ)]
 

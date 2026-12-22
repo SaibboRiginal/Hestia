@@ -817,6 +817,20 @@
    "momento": "evening = today and tomorrow; morning = yesterday and today"
   }
  },
+ "planned_change": {
+  "params": {
+   "key": "which one",
+   "on": "on or paused",
+   "time": "what time",
+   "every": "every day, week or month",
+   "days": "which days",
+   "month_days": "which days of the month"
+  },
+  "summary": "Turns one of the notices or planned things on or off, or moves it."
+ },
+ "planned_list": {
+  "summary": "Everything the assistant tells you or does for you: recaps, reminders, alerts, with the hour and whether it is on."
+ },
  "routine_create": {
   "summary": "Creates a routine in words: an instruction the assistant runs at a time or when something happens.",
   "params": {

@@ -6302,6 +6302,94 @@ paths:
       responses:
         "200": {description: "OK"}
 
+  /api/agenda/planned:
+    get:
+      tags: [Chronos — Life]
+      summary: "Notices and planned things: every line as a sentence with the parts the owner can change, and the ready ideas"
+      servers:
+        - url: http://localhost:19007
+      responses:
+        "200": {description: "{items: [{key, pieces, text, on, group, page, mine, next, last}], count, on, ideas}"}
+    post:
+      tags: [Chronos — Life]
+      summary: "Add a proposed line: {draft} as given by understand, draft or ideas"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "the new line"}
+        "422": {description: "a needed field is missing"}
+
+  /api/agenda/planned/short:
+    get:
+      tags: [Chronos — Life]
+      summary: "The lines for a chat: key, sentence, on"
+      servers:
+        - url: http://localhost:19007
+      responses:
+        "200": {description: "{items}"}
+
+  /api/agenda/planned/understand:
+    post:
+      tags: [Chronos — Life]
+      summary: "The owner's words {text} → a new line or the change of one, to confirm. Nothing is saved"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind: new | change | once, pieces, draft? | key, changes}"}
+        "503": {description: "the model is not available"}
+
+  /api/agenda/planned/draft:
+    post:
+      tags: [Chronos — Life]
+      summary: "Change one part of a proposal before adding it: {draft, part, value}"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind, draft, pieces}"}
+
+  /api/agenda/planned/ideas/{template_id}:
+    post:
+      tags: [Chronos — Life]
+      summary: "A ready idea as a proposal: {values, draft?}"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: template_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind, draft, pieces, fields}"}
+
+  /api/agenda/planned/{key}:
+    patch:
+      tags: [Chronos — Life]
+      summary: "Change words of a line or its switch: {changes: {part: value, on?}}, or flat on, time, every, days, month_days"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "the line"}
+        "404": {description: "no such line, or not a part of it"}
+
   /api/agenda/routines:
     get:
       tags: [Chronos — Life]
