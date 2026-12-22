@@ -1,13 +1,15 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ThemeService } from '../core/theme/theme.service';
 import { PluginsService } from '../features/plugins/plugins.service';
+import type { Character } from '../layout/characters/sprite';
 
 export interface AppearanceNow {
   auto: boolean;
   profile: { key: string; name: string; palette: Record<string, string>; effect: string; background?: string | null };
   why: string;
-  /** `drawn`: a built-in mascot the site draws itself (ember, cat, owl); '' = a pet with pictures. */
-  pet: { id: string; name: string; images: Record<string, string>; drawn?: string } | null;
+  /** Who lives on the site: the assistant's figure and the pet, null = nobody (`<hx-characters>`). */
+  assistant: Character | null;
+  pet: Character | null;
 }
 
 const REFRESH_MS = 30 * 60_000;
@@ -15,7 +17,7 @@ const REFRESH_MS = 30 * 60_000;
 /**
  * What the site looks like now (dossier 2026-10-24-whole-cindy-brainstorm A2 Aphrodite, W7): one call,
  * `GET /api/appearance/now?client=webui` through the Aphrodite plugin door; the profile's accents go over the
- * user's own light/dark theme, the light effect and the pet are drawn by `<hx-appearance-layer>`. Read again when
+ * user's own light/dark theme, the light effect and the characters are drawn by `<hx-appearance-layer>`. Read again when
  * the tab comes back after a while (a new day can bring a new profile). No Aphrodite = the standard look.
  */
 @Injectable({ providedIn: 'root' })
@@ -28,6 +30,7 @@ export class AppearanceService {
 
   readonly lightEffect = computed(() => this.now()?.profile.effect || 'none');
   readonly pet = computed(() => this.now()?.pet ?? null);
+  readonly assistant = computed(() => this.now()?.assistant ?? null);
   private readonly hasModule = computed(() => this.plugins.modules().has('aphrodite'));
 
   constructor() {
@@ -56,29 +59,26 @@ export class AppearanceService {
     this.theme.setPalette(now?.profile.palette ?? {});
   }
 
-  /** The mascots to choose from (built-in ones first), for Settings → Personal → «Mascot». */
-  readonly pets = signal<{ id: string; name: string; builtin?: boolean }[]>([]);
+  /** Everyone who can live here (ready-made ones first), for Settings → Personal. */
+  readonly characters = signal<Character[]>([]);
   readonly hasLook = this.hasModule;
 
-  async loadPets(): Promise<void> {
-    if (!this.plugins.modules().has('aphrodite')) { this.pets.set([]); return; }
-    const r = await this.plugins.call<{ items?: { id: string; name: string; builtin?: boolean }[] }>('aphrodite', 'GET', '/api/appearance/pets');
-    if (r.ok) this.pets.set(r.data?.items ?? []);
+  async loadCharacters(): Promise<void> {
+    if (!this.plugins.modules().has('aphrodite')) { this.characters.set([]); return; }
+    const r = await this.plugins.call<{ items?: Character[] }>('aphrodite', 'GET', '/api/appearance/characters');
+    if (r.ok) this.characters.set(r.data?.items ?? []);
   }
 
-  /** The mascot on this site ('none' = no mascot); the look is read again so it shows at once. */
-  async choosePet(id: string): Promise<boolean> {
-    const r = await this.plugins.call('aphrodite', 'PUT', '/api/appearance/choice/webui', { body: { pet: id } });
+  /** Who is on this site for a role ('none' = nobody); the look is read again so it shows at once. */
+  async choose(role: Character['role'], id: string): Promise<boolean> {
+    const r = await this.plugins.call('aphrodite', 'PUT', '/api/appearance/choice/webui', { body: { [role]: id } });
     if (r.ok) await this.load();
     return r.ok;
   }
 
-  /** URL of a pet pose (blob served by Aphrodite through the plugin image door), '' when the pose has no picture. */
-  petImage(pose: string): string {
-    const p = this.pet();
-    const blob = p?.images[pose] || p?.images['idle'];
-    if (!blob) return '';
+  /** URL of a character's sprite sheet (served by the look module through the plugin image door). */
+  sheetUrl(c: Character): string {
     const host = this.plugins.host('aphrodite') as { image: (path: string) => string };
-    return host.image(`/api/appearance/image/${encodeURIComponent(blob)}`);
+    return host.image(`/api/appearance/image/${encodeURIComponent(c.sheet)}`);
   }
 }

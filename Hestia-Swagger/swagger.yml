@@ -114,7 +114,7 @@ tags:
   - name: Apollo
     description: Images — remote ComfyUI flows (API format) per purpose, job queue, images in Archive blobs, callback push
   - name: Aphrodite
-    description: Appearance — profiles (holidays, seasons, today's moment), pets, per-client choice; clients read /now
+    description: Appearance — profiles (holidays, seasons, today's moment), characters (the assistant's figure and the pet), per-client choice; clients read /now
   - name: Lares
     description: House — Home Assistant mirror by websocket push, commands, scenes, quick actions, presence home.present
   - name: Hera
@@ -14552,17 +14552,19 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/appearance/pets:
+  /api/appearance/characters:
     get:
       tags: [Aphrodite]
-      summary: "Pets: the three built-in mascots drawn by the clients first (builtin:ember, builtin:cat, builtin:owl; drawn = key), then the own pets"
+      summary: "Characters that can live on a client, built-in first: {items: [{id, name, role: assistant|pet, builtin, sheet, frame: {w, h}, scale, feet, animations: {name: {row, frames, fps, loop}}}], animations: names by role}"
       servers:
         - url: http://localhost:19023
+      parameters:
+        - {name: role, in: query, required: false, schema: {type: string, enum: [assistant, pet]}}
       responses:
         "200": {description: OK}
     post:
       tags: [Aphrodite]
-      summary: "Add pet"
+      summary: "New character: {name, role, look?, sheet_b64 (PNG, one row per animation), frame, scale, feet, animations}; at least idle"
       servers:
         - url: http://localhost:19023
       requestBody:
@@ -14572,14 +14574,14 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/appearance/pets/{pid}:
+  /api/appearance/characters/{cid}:
     put:
       tags: [Aphrodite]
-      summary: "Update pet"
+      summary: "Change an own character (same body, sheet only when it changes); built-in ones cannot be changed"
       servers:
         - url: http://localhost:19023
       parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: cid, in: path, required: true, schema: {type: string}}
       requestBody:
         content:
           application/json:
@@ -14588,38 +14590,22 @@ paths:
         "200": {description: OK}
     delete:
       tags: [Aphrodite]
-      summary: "Delete pet"
+      summary: "Delete an own character and its sheet"
       servers:
         - url: http://localhost:19023
       parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: cid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
   /api/appearance/image/{bid}:
     get:
       tags: [Aphrodite]
-      summary: "A background or pet picture as {mime, data_b64}; only blobs this module uses"
+      summary: "A background or the sheet of a character (builtin:<key> too) as {mime, data_b64}; only pictures this module uses"
       servers:
         - url: http://localhost:19023
       parameters:
         - {name: bid, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: OK}
-
-  /api/appearance/pets/{pid}/image/{pose}:
-    post:
-      tags: [Aphrodite]
-      summary: "The owner's picture of the pet for a pose (idle, happy, sleep), body {mime, data_b64}; wins over a generated one"
-      servers:
-        - url: http://localhost:19023
-      parameters:
-        - {name: pid, in: path, required: true, schema: {type: string}}
-        - {name: pose, in: path, required: true, schema: {type: string}}
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object}
       responses:
         "200": {description: OK}
 
@@ -14635,7 +14621,7 @@ paths:
         "200": {description: OK}
     put:
       tags: [Aphrodite]
-      summary: "Put choice: {auto?, pet?} — pet = a pet id or name, builtin:<key>, or none (no mascot); never chosen = builtin:ember"
+      summary: "Put choice: {auto?, assistant?, pet?} — a character's id or name, or none (nobody); never chosen = the built-in ones"
       servers:
         - url: http://localhost:19023
       parameters:

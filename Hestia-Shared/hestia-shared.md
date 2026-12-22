@@ -661,3 +661,7 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 **2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: `connections.send_keys(module, {env: value})` is the only way a module saves a key; `clean_key` drops «Bearer »; `Connections(env_file, legacy=)` and `env_keys.reload` make the file win over the container's variables at start (empty line = removed); `AddressConnector` asks again an answer older than 60 s. In the kit, `hxk-connections` confirms every `danger` action and keeps what was typed when a form is refused (never passwords or codes).
 
 **2026-12-22 (own Google app only, dossier `docs/work/2026-10-30-one-click-setup` v2.31)**: the two Italian texts of the built-in Google app removed from `locales/it/messages.json`. No library change.
+
+### Characters on the site (2026-12-22)
+
+`locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. Dossier `docs/work/2026-12-22-mascot-game`.

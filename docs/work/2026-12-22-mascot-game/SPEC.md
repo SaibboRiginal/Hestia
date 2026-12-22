@@ -1,0 +1,89 @@
+# SPEC — Two characters that live on the site (the assistant and a pet)
+
+| | |
+|---|---|
+| **Version** | 1.1 |
+| **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
+| **Status** | In development |
+
+Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
+
+## 1. Today (verified in code)
+- One mascot (`Hestia-WebUI/frontend/src/app/layout/mascot.component.ts`): SVG shapes (`builtin:ember|cat|owl`) or
+  three pictures, docked to the left or right side. Sleep hours are fixed in the code (23–7).
+- The site side exists (dossier `2026-11-27-webui-rethink` piece 4): `MascotService.react(kind, text?, action?)`, page
+  events, click = mini chat, hold = Talk.
+- Aphrodite owns the looks (`pet`, `choice` per client) and asks Apollo for three poses.
+
+## 2. Goal
+Two characters, as the owner described them: **the assistant made visible**, who watches and judges, and a
+**hyperactive pet** that uses the blocks of the page like a 2D platform game. A game engine moves them; the model only
+gives an order now and then («go there», «do this»).
+
+Owner's decisions (2026-12-22): the pet never shakes or moves the blocks; the assistant can stay anywhere on the page;
+the phone is the same as the PC; real drawn characters (pixel art or made with ComfyUI), never flat shapes.
+
+## 3. Scope and design
+
+### 3.1 Characters (Aphrodite)
+- A character = `{id, name, role: assistant|pet, sheet, frame: {w, h}, scale, animations: {name: {row, frames, fps,
+  loop}}}`. One format for all: a PNG sprite sheet, one row per animation. Built-in ones are committed
+  PNG files (two spirits, four cats) drawn by `tools/mascot_art` (Pillow only there, never in the module).
+- Missing animations fall back (`run → walk → idle`), so a pack with few poses works; the engine adds the motion.
+- `GET /now` returns `assistant` and `pet`. The choice per client has both, each can be `none`.
+- The old shapes and the three-picture pets go away. The call overlay shows no face: the assistant is already there.
+
+### 3.2 Engine (WebUI, `layout/characters/`, no model)
+- **World**: top edges of the visible blocks are one-way platforms, plus the floor. Read again on scroll, resize,
+  page change and DOM change (throttled). `data-perch="off"` excludes a block; the message box is always excluded.
+- **Physics**: fixed step; gravity, walk, ballistic jump, fall, pick up and throw. A character standing on a block
+  follows it when the page scrolls.
+- **Path**: graph of platforms (walk, jump, drop) + A*.
+- **Pet brain**: needs (energy, boredom, curiosity, affection) score the behaviours: wander, sit, chase the cursor,
+  look at what is new, play near the assistant, groom, sleep. Every choice has a reason.
+- **Assistant**: floats, so she can stay anywhere; keeps the place where the owner puts her. Shows thinking, talking,
+  listening, sleeping (from presence, no fixed hours), looks at the pet or the cursor, judges what the pet does,
+  plays the reactions of `MascotService`.
+- Size of the characters: chosen per browser.
+- Never in the way: only the sprite takes the pointer, nothing on the page is pressed or moved. Loop only while the
+  tab is visible; «reduce motion» = still poses.
+
+### 3.3 Orders from the model
+- Vocabulary: who (`pet`, `assistant`), what (`go, sit, sleep, play, chase, wave, point, look, judge, cheer, come`),
+  where (`nav:<page>`, `block:<text>`, `chat`, `cursor`, `notifications`, `assistant`, `pet`).
+- **In chat**: a marker in the answer, stripped by Oracle like the reaction one and sent as a `signal` frame
+  `mascot.stage`. The prompt line is added only when the client says that characters are on screen.
+- **Director**: when the owner comes back or the assistant writes first, the site sends a short scene to Aphrodite,
+  which asks Oracle for 1–3 orders. Daily limit and minimum gap are Themis settings. No random timing.
+
+### 3.4 Packs, editor, ComfyUI
+- Page «Look»: gallery by role, live preview of every animation, create a character from own images or from ComfyUI.
+- Generated pictures become frames in the browser: flat background removed, cropped, reduced to the frame size and to
+  few colours, so they are pixel art and coherent.
+- Apollo: flows accept a reference image; ready-made flows (text to image, image to image) with the model chosen from
+  the installed ones.
+
+### 3.5 Telegram
+- Poses of the chosen assistant and pet as stickers, sent like a reaction.
+
+One PR per phase: 1 = 3.1 + 3.2 · 2 = 3.3 · 3 = 3.4 · 4 = 3.5.
+
+## 4. New feature checklist (`docs/MARKO-RULES.md`)
+1. Real job for the owner: the assistant is present on the site, shows what it does and where things are.
+2. Owner module (R1): Aphrodite (looks, director), WebUI (engine), Oracle (only the brain), Apollo (pictures),
+   Telegram (its own rendering).
+3. Configuration: per-client choice of the characters (allowed display choice); director limits in Themis.
+4. Push or poll: page events and signals; no poll.
+5. Who confirms: the characters only move; nothing on the page is pressed.
+6. WebUI: no emoji; Telegram: stickers.
+7. Stop, correct, undo: drag them anywhere, choose «none».
+8. Docs: `hestia-aphrodite.md`, `hestia-webui.md`, `hestia-oracle.md`, `hestia-apollo.md`, `hestia-telegram.md`,
+   DESIGN-SYSTEM §9, swagger, ARCHITECTURE, AI-GUIDE.
+9. Texts: English source + Italian catalog.
+
+## 5. Acceptance criteria
+- The pet reaches a block chosen on the page by walking, jumping and dropping, and never stops on the message box.
+- Scrolling moves it with its block; when the block leaves the window it falls and lands on another one.
+- Both can be dragged anywhere, on PC and phone; the assistant's place is remembered on that browser.
+- Clicks on the page keep working; the loop stops with the tab hidden; «reduce motion» = still.
+- An order from the chat moves the right character to the right block; a wrong order is ignored.

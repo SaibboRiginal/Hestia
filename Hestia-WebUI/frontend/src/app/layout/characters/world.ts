@@ -1,0 +1,209 @@
+import type { Platform } from './path';
+
+export interface Box { left: number; right: number; top: number; bottom: number }
+
+/** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more. */
+const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-live-overlay, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
+const SOLID = new Set(['BUTTON', 'IMG', 'INPUT', 'SELECT', 'H1', 'H2', 'H3', 'VIDEO', 'CANVAS', 'TABLE']);
+const CONTROL = new Set(['BUTTON', 'A', 'INPUT', 'SELECT']);
+const SKIP = new Set(['SCRIPT', 'STYLE', 'SVG', 'svg', 'TEMPLATE', 'OPTION', 'PATH', 'BR']);
+const MAX_ELEMENTS = 2500;
+const MAX_PLATFORMS = 140;
+/** Room a character needs above an edge, and the smallest block worth standing on. */
+const HEAD = 60, MIN_W = 34;
+
+interface Kept { el: Element; dx1: number; dx2: number; dy: number }
+
+/**
+ * The page as a platform game sees it (docs/work/2026-12-22-mascot-game): the visible top edges of its blocks, also
+ * inside the plugin pages (shadow roots). It only reads the page, it never touches it. `scan` is the full reading
+ * (after a change), `follow` moves what is already known (while the page scrolls).
+ */
+export class World {
+  platforms: Platform[] = [];
+  /** Boxes where nobody stands or walks: where the owner writes. */
+  zones: Box[] = [];
+  /** What can be pressed or written in: the assistant's figure never stays on top of it. */
+  controls: Box[] = [];
+  floor = 0;
+  width = 0;
+  private ids = new WeakMap<Element, number>();
+  private kept = new Map<number, Kept>();
+  private seq = 10;
+  private known = new WeakSet<Element>();
+  private first = true;
+  /** Blocks that were not there at the previous reading. */
+  fresh: Element[] = [];
+
+  scan(height: number): void {
+    this.width = window.innerWidth;
+    const vh = window.innerHeight;
+    const bar = document.querySelector('.tabbar');                     // phone: the bottom bar is the ground
+    const barBox = bar?.getBoundingClientRect();
+    this.floor = barBox && barBox.height > 0 ? barBox.top : vh - 2;
+    this.zones = [];
+    this.controls = [];
+    const raw: { el: Element; r: Box }[] = [];
+    this.fresh = [];
+    let left = MAX_ELEMENTS;
+    const visit = (el: Element): void => {
+      if (left-- <= 0 || SKIP.has(el.tagName) || el.matches(OFF)) return;
+      const r = el.getBoundingClientRect();
+      const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
+      if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
+      if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); this.zones.push(z); this.controls.push(z); return; }
+      if (inView && r.width > 0 && CONTROL.has(el.tagName)) this.controls.push(r);
+      if (inView && r.width >= MIN_W && r.height >= 14 && r.top > HEAD && r.top < this.floor - 14
+          && !(r.width > this.width * .9 && r.height > vh * .8) && this.solid(el, r)) raw.push({ el, r });
+      for (const c of (el as HTMLElement).shadowRoot?.children ?? []) visit(c);
+      if (el.tagName !== 'BUTTON' && el.tagName !== 'SELECT' && !(el.tagName === 'A' && r.height < 70)) for (const c of el.children) visit(c);
+    };
+    visit(document.body);
+    const typing = deepActive();
+    if (typing && /^(INPUT|SELECT)$/.test(typing.tagName)) this.zones.push(typing.getBoundingClientRect());
+
+    const seen = raw.filter(({ el, r }) => this.onTop(el, r)).sort((a, b) => (b.r.right - b.r.left) - (a.r.right - a.r.left));
+    const out: Platform[] = [];
+    this.kept.clear();
+    const add = (el: Element | null, id: number, x1: number, x2: number, y: number, top: Box | null) => {
+      let part = 0;
+      for (const [a, b] of this.cut(x1, x2, y, height)) {
+        if (b - a < MIN_W) continue;
+        const pid = id + part++ * .1;                                   // pieces of one block keep their number
+        out.push({ id: pid, x1: a, x2: b, y, el });
+        if (el && top) this.kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: 0 });
+      }
+    };
+    for (const { el, r } of seen) {
+      if (out.length >= MAX_PLATFORMS) break;
+      // A child with the same edge as its parent is the same platform.
+      if (out.some(p => Math.abs(p.y - r.top) < 7 && p.x1 <= r.left + 6 && p.x2 >= r.right - 6)) continue;
+      let id = this.ids.get(el);
+      if (!id) { id = this.seq++; this.ids.set(el, id); }
+      if (!this.known.has(el)) { this.known.add(el); if (!this.first) this.fresh.push(el); }
+      add(el, id, Math.max(0, r.left), Math.min(this.width, r.right), r.top, r);
+    }
+    add(null, 1, 0, this.width, this.floor, null);
+    this.platforms = out;
+    this.first = false;
+  }
+
+  /** While the page scrolls: the same blocks at their new place. */
+  follow(): void {
+    for (const p of this.platforms) {
+      const k = this.kept.get(p.id);
+      if (!k) continue;
+      const r = k.el.getBoundingClientRect();
+      if (!k.el.isConnected || r.height === 0 || r.top < 20 || r.top > this.floor) { p.y = -9999; continue; }   // gone: whoever is on it falls
+      p.x1 = r.left + k.dx1; p.x2 = r.left + k.dx2; p.y = r.top;
+    }
+  }
+
+  byId(id: number): Platform | null { return this.platforms.find(p => p.id === id && p.y > -9000) ?? null; }
+
+  /** The visible element an order names: `nav:<page>` (menu), `block:<text>`, `notifications`, `chat`. */
+  find(where: string): Element | null {
+    const [kind, ...rest] = where.split(':');
+    const text = norm(rest.join(':'));
+    if (kind === 'chat') return document.querySelector('hx-mascot-chat section, .composer, textarea');
+    if (kind === 'notifications') return visible(document.querySelectorAll('a[href*="notifications"], a[href*="hermes"]')) ?? document.querySelector('.count, .dot');
+    if (kind === 'nav') {
+      const links = [...document.querySelectorAll('.rail a, .rail button, .panel a, .tabbar a, .tabbar button')];
+      return visible(links.filter(a => says(a, text) || (text && norm(a.getAttribute('href') ?? '').includes(text))));
+    }
+    if (kind !== 'block' || !text) return null;
+    const hit = this.platforms.filter(p => p.el && says(p.el, text)).sort((a, b) => (a.x2 - a.x1) - (b.x2 - b.x1))[0];
+    return hit?.el ?? null;
+  }
+
+  /** Names of what is on screen, for the scene told to the assistant. */
+  labels(max = 14): string[] {
+    const out = new Set<string>();
+    for (const p of this.platforms) {
+      const t = p.el && (p.el.getAttribute('aria-label') || p.el.getAttribute('heading') || p.el.querySelector('h1,h2,h3,b')?.textContent || (p.el.children.length < 3 ? p.el.textContent : ''));
+      const clean = (t || '').replace(/\s+/g, ' ').trim();
+      if (clean.length > 2 && clean.length < 40) out.add(clean);
+      if (out.size >= max) break;
+    }
+    return [...out];
+  }
+
+  /** Something you can see the edge of: a control, a title, a picture, or a box with a border, a colour or a shadow. */
+  private solid(el: Element, r: Box): boolean {
+    if (SOLID.has(el.tagName) || (el.tagName === 'A' && r.bottom - r.top >= 24)) return true;
+    const s = getComputedStyle(el);
+    if (s.visibility === 'hidden' || +s.opacity < .2) return false;
+    if (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none' && alpha(s.borderTopColor) > .05) return true;
+    if (r.bottom - r.top > window.innerHeight * .92) return false;      // side columns: their top is the window's
+    return alpha(s.backgroundColor) > .08 || s.backgroundImage !== 'none' || s.boxShadow !== 'none';
+  }
+
+  /** The edge is really in view: not scrolled under a header, not covered by a dialog. */
+  private onTop(el: Element, r: Box): boolean {
+    const y = r.top + Math.min(4, (r.bottom - r.top) / 2), w = r.right - r.left;
+    let ok = 0;
+    for (const x of [r.left + w * .2, r.left + w * .5, r.left + w * .8]) {
+      const hit = deepHit(x, y);
+      if (hit && (contains(el, hit) || contains(hit, el))) ok++;
+    }
+    return ok >= 1;
+  }
+
+  /** The whole message box, not only its text field. */
+  private writingBox(el: Element, r: Box): Box {
+    let box = r;
+    for (let p = el.parentElement, i = 0; p && i < 4; p = p.parentElement, i++) {
+      const q = p.getBoundingClientRect();
+      if (q.height > 200 || q.width > (r.right - r.left) + 260) break;
+      box = q;
+    }
+    return { left: box.left - 6, right: box.right + 6, top: box.top - 4, bottom: box.bottom + 4 };
+  }
+
+  /** An edge without the parts where a body of this height would stand on (or cover) the message box. */
+  private cut(x1: number, x2: number, y: number, height: number): [number, number][] {
+    let parts: [number, number][] = [[x1, x2]];
+    for (const z of this.zones) {
+      if (y < z.top || y - height > z.bottom) continue;
+      parts = parts.flatMap(([a, b]): [number, number][] => b <= z.left || a >= z.right ? [[a, b]] : [[a, Math.min(b, z.left - 16)], [Math.max(a, z.right + 16), b]]);
+    }
+    return parts;
+  }
+}
+
+const alpha = (c: string): number => {
+  if (c === 'transparent') return 0;
+  const m = /rgba?\([^)]*?(?:[,/]\s*([\d.]+)%?)?\)$/.exec(c);
+  if (!c.startsWith('rgba') && !c.includes('/')) return 1;
+  return m?.[1] !== undefined ? +m[1] : 1;
+};
+const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+const says = (el: Element, text: string) => !!text && norm(`${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''} ${el.getAttribute('heading') ?? ''} ${el.textContent ?? ''}`).includes(text);
+const visible = (els: Iterable<Element>): Element | null => {
+  for (const e of els) { const r = e.getBoundingClientRect(); if (r.width > 0 && r.bottom > 0 && r.top < window.innerHeight) return e; }
+  return null;
+};
+
+export function deepActive(): Element | null {
+  let a = document.activeElement;
+  while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
+  return a;
+}
+
+export function deepHit(x: number, y: number): Element | null {
+  let root: DocumentOrShadowRoot = document, hit: Element | null = null;
+  for (let i = 0; i < 8; i++) {
+    const e: Element | undefined = root.elementsFromPoint(x, y).find(n => !n.closest('hx-characters'));
+    if (!e || e === hit) return hit;
+    hit = e;
+    if (!e.shadowRoot) return hit;
+    root = e.shadowRoot;
+  }
+  return hit;
+}
+
+/** `a` contains `b`, across shadow roots. */
+function contains(a: Element, b: Element): boolean {
+  for (let n: Node | null = b; n; n = n.parentNode ?? (n as ShadowRoot).host ?? null) if (n === a) return true;
+  return false;
+}

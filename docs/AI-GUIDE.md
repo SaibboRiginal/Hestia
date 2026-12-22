@@ -29,7 +29,7 @@ original conversation. Entry point: `CLAUDE.md`. Each module's truth: `Hestia-<N
 | Plutus | 19020 | hestia_plutus | expenses «Expenses» (domain `finance`): PayPal mails by push, bank statement PDF (Hype) from plugin or chat, categories, budgets, recurring, PayPal↔bank linking, WebUI plugin |
 | Echo | 19021 | hestia_echo | **voice core**: speech → text and text → speech, files and streams in blocks, providers/chains/uses like Oracle a blocchi, keeps audio, WebUI page «Voice» |
 | Apollo | 19022 | hestia_apollo | images through a remote ComfyUI: flows per purpose, job queue, blobs, callback push |
-| Aphrodite | 19023 | hestia_aphrodite | appearance: themes of holidays/seasons/special days, effects, pets; clients read `/api/appearance/now` |
+| Aphrodite | 19023 | hestia_aphrodite | appearance: themes of holidays/seasons/special days, effects, characters (the assistant's figure, the pet); clients read `/api/appearance/now` |
 | Lares | 19024 | hestia_lares | house on Home Assistant: websocket mirror, commands, scenes, quick actions, `home.present` |
 | Hera | 19025 | hestia_hera | important people: dates to the calendar, gift ideas, likes, contacts |
 | Demeter | 19026 | hestia_demeter | nutrition: diet, meals (kcal estimates), supplements; coach of the weekly plan |

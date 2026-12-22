@@ -470,7 +470,8 @@ images in Archive blobs, `callback` push to the requester or a Hermes notice. De
 
 ### Hestia-Aphrodite 🌸
 Appearance module «Look» (port 19023, `look_*` tools): decides the look of each client (today's special
-moment, dated profiles, holidays, season), pets, per-client choice (`auto` off = standard); pictures asked to Apollo;
+moment, dated profiles, holidays, season), the characters that live on the clients (the assistant's figure and a pet: sprite sheets,
+built-in or the owner's), per-client choice (`auto` off = standard); pictures asked to Apollo;
 clients read `GET /api/appearance/now`. Rows in Archive `appearance-store`. Details: `Hestia-Aphrodite/hestia-aphrodite.md`.
 
 ### Weekly plan — coaches (contract, 2026-10-20)
@@ -775,6 +776,9 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    (`mood_logged`, `workout_done`, `deadline_done`, `budget_over`); the WebUI's fixed rules (no model) choose the mascot's
    reaction (`cheer · proud · comfort · nudge`, 15 s quiet time). A page never draws a reaction or names a pose; the
    mascot never knows which page spoke.
+   **Characters move by themselves** (2026-12-22): how they look is Aphrodite's (`GET /now`), how they move is the client's
+   (WebUI `layout/characters`: a small game engine, no model). A model only gives orders (`MascotService.order`), and the
+   characters never press or move anything on the page.
 
 ## Logging Contract (Global Observability)
 

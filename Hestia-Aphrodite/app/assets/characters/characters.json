@@ -1,0 +1,572 @@
+{
+ "spirit_she": {
+  "role": "assistant",
+  "frame": {
+   "w": 48,
+   "h": 60
+  },
+  "scale": 2,
+  "feet": 60,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 8,
+    "fps": 4,
+    "loop": true
+   },
+   "look": {
+    "row": 1,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "fly": {
+    "row": 2,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "think": {
+    "row": 3,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "talk": {
+    "row": 4,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "listen": {
+    "row": 5,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "sleep": {
+    "row": 6,
+    "frames": 4,
+    "fps": 2,
+    "loop": true
+   },
+   "happy": {
+    "row": 7,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "wave": {
+    "row": 8,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "point": {
+    "row": 9,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "judge": {
+    "row": 10,
+    "frames": 4,
+    "fps": 3,
+    "loop": true
+   },
+   "eyeroll": {
+    "row": 11,
+    "frames": 4,
+    "fps": 4,
+    "loop": false
+   },
+   "sigh": {
+    "row": 12,
+    "frames": 4,
+    "fps": 3,
+    "loop": false
+   },
+   "facepalm": {
+    "row": 13,
+    "frames": 2,
+    "fps": 3,
+    "loop": true
+   },
+   "comfort": {
+    "row": 14,
+    "frames": 4,
+    "fps": 3,
+    "loop": true
+   },
+   "held": {
+    "row": 15,
+    "frames": 4,
+    "fps": 5,
+    "loop": true
+   }
+  }
+ },
+ "spirit_he": {
+  "role": "assistant",
+  "frame": {
+   "w": 48,
+   "h": 60
+  },
+  "scale": 2,
+  "feet": 60,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 8,
+    "fps": 4,
+    "loop": true
+   },
+   "look": {
+    "row": 1,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "fly": {
+    "row": 2,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "think": {
+    "row": 3,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "talk": {
+    "row": 4,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "listen": {
+    "row": 5,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "sleep": {
+    "row": 6,
+    "frames": 4,
+    "fps": 2,
+    "loop": true
+   },
+   "happy": {
+    "row": 7,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "wave": {
+    "row": 8,
+    "frames": 4,
+    "fps": 7,
+    "loop": true
+   },
+   "point": {
+    "row": 9,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   },
+   "judge": {
+    "row": 10,
+    "frames": 4,
+    "fps": 3,
+    "loop": true
+   },
+   "eyeroll": {
+    "row": 11,
+    "frames": 4,
+    "fps": 4,
+    "loop": false
+   },
+   "sigh": {
+    "row": 12,
+    "frames": 4,
+    "fps": 3,
+    "loop": false
+   },
+   "facepalm": {
+    "row": 13,
+    "frames": 2,
+    "fps": 3,
+    "loop": true
+   },
+   "comfort": {
+    "row": 14,
+    "frames": 4,
+    "fps": 3,
+    "loop": true
+   },
+   "held": {
+    "row": 15,
+    "frames": 4,
+    "fps": 5,
+    "loop": true
+   }
+  }
+ },
+ "cat_tabby": {
+  "role": "pet",
+  "frame": {
+   "w": 42,
+   "h": 34
+  },
+  "scale": 2,
+  "feet": 33,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 6,
+    "fps": 4,
+    "loop": true
+   },
+   "walk": {
+    "row": 1,
+    "frames": 6,
+    "fps": 10,
+    "loop": true
+   },
+   "run": {
+    "row": 2,
+    "frames": 4,
+    "fps": 14,
+    "loop": true
+   },
+   "jump": {
+    "row": 3,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "fall": {
+    "row": 4,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "land": {
+    "row": 5,
+    "frames": 2,
+    "fps": 8,
+    "loop": false
+   },
+   "sit": {
+    "row": 6,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
+   },
+   "look": {
+    "row": 7,
+    "frames": 2,
+    "fps": 2,
+    "loop": true
+   },
+   "sleep": {
+    "row": 8,
+    "frames": 2,
+    "fps": 1.5,
+    "loop": true
+   },
+   "play": {
+    "row": 9,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "groom": {
+    "row": 10,
+    "frames": 2,
+    "fps": 5,
+    "loop": true
+   },
+   "happy": {
+    "row": 11,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "held": {
+    "row": 12,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "cat_grey": {
+  "role": "pet",
+  "frame": {
+   "w": 42,
+   "h": 34
+  },
+  "scale": 2,
+  "feet": 33,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 6,
+    "fps": 4,
+    "loop": true
+   },
+   "walk": {
+    "row": 1,
+    "frames": 6,
+    "fps": 10,
+    "loop": true
+   },
+   "run": {
+    "row": 2,
+    "frames": 4,
+    "fps": 14,
+    "loop": true
+   },
+   "jump": {
+    "row": 3,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "fall": {
+    "row": 4,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "land": {
+    "row": 5,
+    "frames": 2,
+    "fps": 8,
+    "loop": false
+   },
+   "sit": {
+    "row": 6,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
+   },
+   "look": {
+    "row": 7,
+    "frames": 2,
+    "fps": 2,
+    "loop": true
+   },
+   "sleep": {
+    "row": 8,
+    "frames": 2,
+    "fps": 1.5,
+    "loop": true
+   },
+   "play": {
+    "row": 9,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "groom": {
+    "row": 10,
+    "frames": 2,
+    "fps": 5,
+    "loop": true
+   },
+   "happy": {
+    "row": 11,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "held": {
+    "row": 12,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "cat_black": {
+  "role": "pet",
+  "frame": {
+   "w": 42,
+   "h": 34
+  },
+  "scale": 2,
+  "feet": 33,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 6,
+    "fps": 4,
+    "loop": true
+   },
+   "walk": {
+    "row": 1,
+    "frames": 6,
+    "fps": 10,
+    "loop": true
+   },
+   "run": {
+    "row": 2,
+    "frames": 4,
+    "fps": 14,
+    "loop": true
+   },
+   "jump": {
+    "row": 3,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "fall": {
+    "row": 4,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "land": {
+    "row": 5,
+    "frames": 2,
+    "fps": 8,
+    "loop": false
+   },
+   "sit": {
+    "row": 6,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
+   },
+   "look": {
+    "row": 7,
+    "frames": 2,
+    "fps": 2,
+    "loop": true
+   },
+   "sleep": {
+    "row": 8,
+    "frames": 2,
+    "fps": 1.5,
+    "loop": true
+   },
+   "play": {
+    "row": 9,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "groom": {
+    "row": 10,
+    "frames": 2,
+    "fps": 5,
+    "loop": true
+   },
+   "happy": {
+    "row": 11,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "held": {
+    "row": 12,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ },
+ "cat_white": {
+  "role": "pet",
+  "frame": {
+   "w": 42,
+   "h": 34
+  },
+  "scale": 2,
+  "feet": 33,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 6,
+    "fps": 4,
+    "loop": true
+   },
+   "walk": {
+    "row": 1,
+    "frames": 6,
+    "fps": 10,
+    "loop": true
+   },
+   "run": {
+    "row": 2,
+    "frames": 4,
+    "fps": 14,
+    "loop": true
+   },
+   "jump": {
+    "row": 3,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "fall": {
+    "row": 4,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "land": {
+    "row": 5,
+    "frames": 2,
+    "fps": 8,
+    "loop": false
+   },
+   "sit": {
+    "row": 6,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
+   },
+   "look": {
+    "row": 7,
+    "frames": 2,
+    "fps": 2,
+    "loop": true
+   },
+   "sleep": {
+    "row": 8,
+    "frames": 2,
+    "fps": 1.5,
+    "loop": true
+   },
+   "play": {
+    "row": 9,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "groom": {
+    "row": 10,
+    "frames": 2,
+    "fps": 5,
+    "loop": true
+   },
+   "happy": {
+    "row": 11,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "held": {
+    "row": 12,
+    "frames": 4,
+    "fps": 4,
+    "loop": true
+   }
+  }
+ }
+}

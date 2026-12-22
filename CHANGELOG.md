@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Two characters live on the site: the assistant made visible, who stays where you put it, shows when it thinks, talks, listens and sleeps and judges the pet; and a cat that uses the blocks of every page as a platform game (jumps from card to card, chases the pointer, plays, sleeps). Pixel art, drag and throw them, same on the phone; choose them with moving previews under Look. The old flame, cat and owl made of shapes are gone → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Review of the connections: saved keys no longer lost when a container restarts, Google can be unlinked, every form can be cancelled, dangerous actions ask first, errors in plain words; the keys of model and speech providers are typed on their card, never in .env → `docs/work/2026-12-22-connections-review/` [ext-chat]
 - Google: no shared app inside the release, everyone uses their own Google app typed in the card → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
 - Google is linked only from its card: the old Google lines written by hand in .env (refresh token, token JSON, service account) move by themselves into Hestia's own storage once and are emptied → `docs/work/2026-12-22-google-env-leftovers/` [ext-chat]

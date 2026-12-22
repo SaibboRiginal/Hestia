@@ -101,15 +101,33 @@ jobs:
           # «Run tests» already turns the job red; the report only shows which tests, no second red step.
           fail-on-error: false
 
+  # The game engine of the characters on the site (no browser, dossier 2026-12-22-mascot-game).
+  webui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: Hestia-WebUI/frontend/package-lock.json
+      - name: Install dependencies
+        working-directory: Hestia-WebUI/frontend
+        run: npm ci --no-audit --no-fund
+      - name: Run tests
+        working-directory: Hestia-WebUI/frontend
+        run: npm test
+
   summary:
-    needs: test
+    needs: [test, webui]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check results
         run: |
-          if [ "${{ needs.test.result }}" = "success" ]; then
+          if [ "${{ needs.test.result }}" = "success" ] && [ "${{ needs.webui.result }}" = "success" ]; then
             echo "All services passed"
             exit 0
           else

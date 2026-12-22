@@ -22,7 +22,7 @@ A quick, single-page reference for service roles, dependencies, and runtime data
 | Wardrobe | Domain (Wardrobe) | Yes (pieces, outfits, suggestions) | No | Archive store + blobs, agenda + Hermes, WebUI plugin |
 | Plutus | Domain (Finance) | Yes (expenses, budgets, statements) | No | PayPal mails by push (Iris), statement PDF via plugin or chat (Oracle hand-off), Archive `finance-store`, agenda + Hermes, WebUI plugin «Expenses» |
 | Apollo | Domain (Images) | Yes (flows per purpose, job queue) | Yes (remote ComfyUI, linked from Connections) | The only caller of image generators; ComfyUI websocket push; images in Archive blobs; `callback` push to the requester |
-| Aphrodite | Domain (Appearance) | Yes (which look is on) | No | Profiles, pets, per-client choice; today's moment pushed by Chronos; asks pictures to Apollo; clients read `/now` |
+| Aphrodite | Domain (Appearance) | Yes (which look is on) | No | Profiles, characters (assistant's figure, pet), per-client choice; today's moment pushed by Chronos; asks pictures to Apollo; clients read `/now` |
 | Lares | Domain (House) | Yes (devices, quick actions) | Yes (Home Assistant, linked from Connections) | The only caller of Home Assistant; websocket push of state changes; presence signal `home.present` |
 | Hera | Domain (People) | Yes (cards, gifts, contacts) | No | Dates as Chronos special events (stable keys), gift ideas on `special_moment`, agenda + Hermes |
 | Demeter | Domain (Nutrition) | Yes (diet, meals, supplements) | No | Coach of the weekly plan (tag `coach`), kcal estimates through Oracle, Archive `food-store` |
