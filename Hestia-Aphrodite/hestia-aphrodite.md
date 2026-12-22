@@ -30,12 +30,12 @@
 - **Own characters** (`app/core/studio.py`, `app/core/drawing.py`):
   - From a sentence (page «Look», `look_create` in chat): the description becomes English tags (`api/llm/generate`, use case
     `aphrodite.describe`; without an answer the owner's words are used), then Apollo draws one picture per pose: `idle` first,
-    when it is there the others (pet: run, sit, sleep, jump, play; assistant: talk, think, happy, judge, sleep). Each picture
-    **starts from the ready-made character in that pose**, on a quiet grey background (light for a dark
-    character), strength 0.75: so the pose, the side it looks at and the empty background come out right with any model; a text
-    alone does not get them. The assistant of the guide has legs (the ready-made one floats: a model would draw somebody in a sack). Colours: the first drawing starts from those of the description
-    (an animal its first colour; a person hair, skin, top and trousers, `PARTS`): from a grey figure some models draw a grey one. The other
-    poses start from the colours of the `idle` just drawn (each at its place, so a person keeps its clothes). Same seed for all the poses, asked again = another seed.
+    when it is there the others (pet: run, sit, sleep, jump, play; assistant: talk, think, happy, judge, sleep). A text alone gets
+    neither the pose nor the empty background, so each picture **starts from another one** on a quiet grey background (light for a
+    dark character), strength 0.75: the ready-made character in that pose, in the colours of the description (an animal its first
+    colour, then the one of its `idle`; a person hair, skin, top and trousers, `PARTS`; it gets legs, because the ready-made one
+    floats and a model would draw somebody in a sack). The other poses of a **person** start from its own `idle` (`FROM_FIRST`,
+    strength 0.56-0.64): only face and arms change, body and clothes stay. Same seed for all, asked again = another seed.
   - It asks for a **cartoon** (`FACE`, `STYLE`) and refuses the realistic: a half real face on a small body is unsettling. The words
     «mascot» and «sticker» stay out: some models draw a second character. A model made for cartoons or anime gives the best ones.
   - From the owner's drawings: PNG, WebP, JPEG or GIF with a plain or transparent background; one is enough; several, or an

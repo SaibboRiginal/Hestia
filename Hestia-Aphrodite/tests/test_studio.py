@@ -197,7 +197,7 @@ def _spot(png: bytes, x: float, y: float) -> tuple[int, int, int]:
     return im.getpixel((round(im.width * x), round(im.height * y)))
 
 
-def test_every_pose_starts_from_the_colours_of_the_first_drawing(ap):
+def test_the_first_drawing_starts_from_the_colours_of_the_description(ap):
     guide = ap[0].studio.guide
     r, g, b = _spot(guide("pet", "sit", "orange tabby kitten, red scarf"), .5, .7)
     assert r > g > b and r - b > 60                                       # the first word of colour is the coat
@@ -208,21 +208,22 @@ def test_every_pose_starts_from_the_colours_of_the_first_drawing(ap):
     assert r > g + 40 and r > b + 40                                      # each colour on its own piece
     r, g, b = _spot(png, .47, .85)
     assert b > r + 20 and b > g
-    person = Image.new("RGBA", (200, 500))
-    d = ImageDraw.Draw(person)
-    d.rectangle((20, 0, 180, 180), (120, 70, 40, 255))                    # hair
-    d.rectangle((20, 200, 180, 330), (60, 170, 80, 255))                  # a green top
-    d.rectangle((50, 331, 150, 499), (50, 90, 190, 255))                  # blue trousers
     png = guide("assistant", "idle", "young adult woman, white trousers")
     back, legs = _spot(png, .02, .02), [_spot(png, x / 100, .85) for x in range(100)]
     runs = [c for c in "".join("#" if max(abs(p - q) for p, q in zip(v, back)) > 40 else " " for v in legs).split() if c]
     assert len(runs) == 2                                                 # two legs: without, a model draws somebody in a sack
-    for pose in ("happy", "judge"):
-        png = guide("assistant", pose, "young adult woman", person)
-        r, g, b = _spot(png, .5, .57)
-        assert g > r and g > b, (pose, r, g, b)
-        r, g, b = _spot(png, .47, .85)
-        assert b > r and b > g, (pose, r, g, b)
+
+
+def test_the_other_poses_of_a_person_start_from_its_first_drawing(ap):
+    look, hub = ap
+    look.studio.create("Nina", "assistant", "una ragazza")
+    first = hub.jobs[0]
+    hub.ready(look, first, drawn(shadow=False))
+    others = hub.jobs[1:]
+    assert len(others) == len(POSES["assistant"]) - 1 and all(j["strength"] < first["strength"] for j in others)
+    for j in others:
+        r, g, b = _spot(base64.b64decode(j["image_b64"]), .6, .6)
+        assert abs(r - FUR[0]) + abs(g - FUR[1]) + abs(b - FUR[2]) < 60   # its own drawing, not the ready-made one
 
 
 def test_without_a_generator_the_reason_is_on_the_character(ap):

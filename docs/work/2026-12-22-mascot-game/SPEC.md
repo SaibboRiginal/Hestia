@@ -71,7 +71,7 @@ and is easy to hide; characters can be customised, changed and added.
 - From a sentence: one picture per pose, each starting from the ready-made character in that pose (grey, flat background): tried
   with a real model, a text alone gets neither the pose nor the background right.
 - A drawn character is a cartoon, never a half real doll (the owner found the first one unsettling), and keeps its hair, colours
-  and clothes in every pose: each one starts from the colours of the first drawing.
+  and clothes in every pose: a person's poses start from its own first drawing, an animal's from the ready-made pose in its colour.
 - Apollo: jobs can start from a picture; ready-made workflows with the model chosen from the installed ones, so uploading one
   is optional; jobs wait while ComfyUI is off.
 - Not in this version: the assistant composing ComfyUI workflows by itself.
