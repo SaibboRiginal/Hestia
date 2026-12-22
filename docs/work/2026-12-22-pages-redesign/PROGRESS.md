@@ -14,7 +14,7 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] House hunt (seen at 1366/820/390 on the bench: grid, map, wish, one house, visit in the calendar; not tried with real alert emails)
 - [x] Expenses (seen at 1366/390 on the bench with invented expenses; no real PayPal email or bank PDF)
 - [x] Email (seen at 1366/390 on the bench with an invented mailbox and invented model answers; not tried with real Gmail nor Telegram)
-- [ ] Training
+- [x] Training (seen at 1366/390 on the bench with an invented history: move, undo, adapt, sets, fewer, too heavy; not tried offline nor with a real watch)
 - [ ] Food
 - [ ] Self care
 - [ ] People

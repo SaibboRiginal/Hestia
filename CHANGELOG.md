@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Training redesigned: the week day by day, a workout is moved by touching another day (the two change places), «Start» leads to one exercise at a time with the set to do now, and little time, little energy or a pain show at once how it becomes → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Email redesigned: who waits for your answer first, with an answer already prepared, then the rest by group and what was already handled for you; an email written by the assistant leaves only after you press «Send», on Telegram too → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Questions from the wardrobe, the workouts, the documents, the calendar and the appearance now reach you: they were written but delivered to nobody → `docs/work/2026-12-22-pages-redesign/` [ai]
 - Expenses redesigned: how much you can still spend once bills and subscriptions to come are taken off, a diary by day, one envelope per category that shows what remains, «What was it?» answered with one touch → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

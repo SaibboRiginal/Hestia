@@ -2,10 +2,10 @@
  * <hercules-history> — "History": every workout by month (from the local mirror, works offline).
  * <hercules-session> — one workout: sets by exercise (editable), records, feedback, repeat, delete.
  */
-import { HestiaElement, html, css, nothing, plural, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, plural, locale, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, nowIso, uuid } from './data';
 import { LocalPage } from './templates';
-import { FEEDBACK_TAGS, SET_TYPE_LABEL, dayLabel, herculesStyles, kg, minutes, num, parseNum, setLabel, timeLabel, usesWeight } from './util';
+import { FEEDBACK_TAGS, SET_TYPE_LABEL, dayLabel, herculesStyles, kg, minutes, num, parseNum, relDays, setLabel, timeLabel, usesWeight } from './util';
 
 function summary(L: any, s: any) {
   const sets = L.setsOf(s.id).filter((x: any) => x.type !== 'warmup' && x.completed !== false);
@@ -15,9 +15,10 @@ function summary(L: any, s: any) {
 }
 
 export class HerculesHistory extends LocalPage {
+  protected place = 'history';
   static properties = { ...HestiaElement.properties, tpl: { state: true }, limit: { state: true }, importing: { state: true } };
   declare tpl: string; declare limit: number; declare importing: any;
-  static styles = [...HestiaElement.styles, herculesStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, herculesStyles, css`
     .month { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-3); margin: 8px 0 2px; }
     .li { align-items: flex-start; }
     .d { min-width: 70px; } .d b { display: block; font-size: 15px; }
@@ -55,8 +56,8 @@ export class HerculesHistory extends LocalPage {
     let month = '';
     const im = this.importing;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("History")} sub=${plural(sessions.length, 'workout', 'workouts')} ask=${tr("History")}>
-        <select class="in" .value=${this.tpl} @change=${(e: any) => (this.tpl = e.target.value)}><option value="">${tr("All plans")}</option>${tpls.map(t => html`<option value=${t.id}>${t.name}</option>`)}</select></hxk-page-head>
+      <hxk-hero kicker=${tr('Workouts done')} heading=${sessions.length ? tr('You did {0}.', plural(sessions.length, 'workout', 'workouts')) : tr('No workout yet')} sub=${sessions[0] ? tr('The last one: {0}, {1}.', sessions[0].name, relDays(sessions[0].started_at)) : ''}>
+        <select class="in" .value=${this.tpl} @change=${(e: any) => (this.tpl = e.target.value)}><option value="">${tr("All plans")}</option>${tpls.map(t => html`<option value=${t.id}>${t.name}</option>`)}</select></hxk-hero>
       ${sessions.length ? html`<div class="card list">${sessions.slice(0, this.limit).map(s => {
           const d = new Date(s.started_at);
           const m = d.toLocaleDateString(locale(), { month: 'long', year: 'numeric' });
@@ -87,11 +88,13 @@ export class HerculesHistory extends LocalPage {
           <div class="row"><hxk-button variant="primary" @click=${() => this.commit()}>${tr("Import")}</hxk-button><hxk-button variant="ghost" @click=${() => (this.importing = null)}>${tr("Cancel")}</hxk-button></div>
         </div>` : nothing}
       </div>
+      <hxk-say placeholder=${tr("Yesterday I did 3 sets of bench press at 60 kg…")} .hints=${{ page: 'workouts done' }}></hxk-say>
     </div>`;
   }
 }
 
 export class HerculesSession extends LocalPage {
+  protected place = 'history';
   static properties = { ...HestiaElement.properties, detail: { state: true }, editing: { state: true } };
   declare detail: any; declare editing: boolean;
   static styles = [...HestiaElement.styles, herculesStyles, css`
@@ -118,7 +121,7 @@ export class HerculesSession extends LocalPage {
   }
   private repeat() {
     const s = this.s;
-    if (this.L.activeSession()) { this.host.toast(tr('A workout is already in progress'), 'warning'); this.host.navigate('training'); return; }
+    if (this.L.activeSession()) { this.host.toast(tr('A workout is already in progress'), 'warning'); this.host.navigate('live'); return; }
     const sets = this.L.setsOf(s.id);
     const exercises = (s.exercises || []).map((b: any) => {
       const done = sets.filter((x: any) => x.session_exercise_id === b.id);
@@ -126,7 +129,7 @@ export class HerculesSession extends LocalPage {
       return { ...b, id: uuid(), planned, skipped: false };
     });
     this.L.put('session', uuid(), { name: s.name, status: 'active', started_at: nowIso(), template_id: s.template_id, exercises, readiness: {}, source: 'live', notes: '' });
-    this.host.navigate('training');
+    this.host.navigate('live');
   }
   private feedback(tag: string) {
     this.L.put('feedback', uuid(), { session_id: this.s.id, tags: [tag], at: nowIso(), text: '' });
@@ -145,10 +148,10 @@ export class HerculesSession extends LocalPage {
     const fb = L.list('feedback').filter(f => f.session_id === s.id);
     return html`<div class="page">
       <div class="head"><hxk-button variant="ghost" size="sm" @click=${() => this.host.navigate('history')}>${tr('‹ History')}</hxk-button><span class="grow"></span>
-        ${s.status === 'active' ? html`<hxk-button variant="primary" icon="play" @click=${() => this.host.navigate('training')}>${tr("Resume")}</hxk-button>` : nothing}
+        ${s.status === 'active' ? html`<hxk-button variant="primary" icon="play" @click=${() => this.host.navigate('live')}>${tr("Resume")}</hxk-button>` : nothing}
         <hxk-button variant="ghost" icon="edit" @click=${() => (this.editing = !this.editing)}>${this.editing ? tr('End') : tr('Edit')}</hxk-button></div>
       <div><h1>${s.name}</h1><div class="small muted">${dayLabel(s.started_at)} · ${timeLabel(s.started_at)}${s.ended_at ? '–' + timeLabel(s.ended_at) : ''}</div></div>
-      <hxk-stat .items=${[{ label: tr('Duration'), value: minutes(sm.minutes) }, { label: tr('Streak'), value: sm.sets }, { label: tr('Volume'), value: num(sm.volume), unit: 'kg' },
+      <hxk-stat .items=${[{ label: tr('Duration'), value: minutes(sm.minutes) }, { label: tr('pl::Sets'), value: sm.sets }, { label: tr('Volume'), value: num(sm.volume), unit: 'kg' },
         ...(s.perceived_effort ? [{ label: tr('Effort'), value: s.perceived_effort, unit: '/10' }] : [])]}></hxk-stat>
       ${prs.length ? html`<div class="card col"><h3><hxk-icon name="trophy" size=${16} tone="warning"></hxk-icon> ${tr("Records")}</h3>${prs.map(p => html`<div class="row"><hxk-badge tone="success">PR</hxk-badge><span class="grow">${p.exercise}: ${p.label}</span>
         <span class="tnum">${kg(p.value)}${p.previous ? html` <span class="muted small">${tr("(before")} ${kg(p.previous)})</span>` : nothing}</span></div>`)}</div>` : nothing}
@@ -170,7 +173,7 @@ export class HerculesSession extends LocalPage {
               <input class="in" inputmode="decimal" .value=${x.weight_kg == null ? '' : String(x.weight_kg).replace('.', ',')} @change=${(e: any) => L.put('set', x.id, { ...x, weight_kg: parseNum(e.target.value) })}>
               <input class="in" inputmode="numeric" .value=${String(x.reps ?? '')} @change=${(e: any) => L.put('set', x.id, { ...x, reps: parseNum(e.target.value) })}>
               <hxk-button size="sm" variant="ghost" icon="x" @click=${() => L.remove('set', x.id)}></hxk-button>`)}</div>
-              <div><hxk-button size="sm" variant="ghost" icon="plus" @click=${() => this.addSet(b, mine)}>${tr("Streak")}</hxk-button></div>`
+              <div><hxk-button size="sm" variant="ghost" icon="plus" @click=${() => this.addSet(b, mine)}>${tr('One more set')}</hxk-button></div>`
             : html`<div class="sets">${mine.map(x => html`<span class="n">${x.type === 'warmup' ? 'R' : ++n}</span><span>${setLabel(x, ex?.kind)}${x.rpe ? html` <span class="muted small">@${x.rpe}</span>` : nothing}</span>
               <span class="small muted">${weight && x.reps && x.weight_kg && x.type !== 'warmup' ? '1RM ' + kg(Math.round(x.weight_kg * (1 + x.reps / 30) * 10) / 10) : ''}</span>`)}</div>`}
         </div>`;

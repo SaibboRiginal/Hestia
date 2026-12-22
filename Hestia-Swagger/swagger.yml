@@ -10602,6 +10602,17 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/hercules/week:
+    get:
+      tags: [Hercules]
+      summary: "The «Training» page: seven days (status done | planned | missed | skipped | rest, workout, outdoor activities) and how the main loads go"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: start, in: query, schema: {type: string}, description: Any day of the week wanted (empty = this one)}
+      responses:
+        "200": {description: "{from, today, fixed, done, left, goal, next, days[{date, status, name, template_id, minutes, at, sessions[], activities[]}], loads[{exercise_id, name, points[], value, gain, since}]}"}
+
   /api/hercules/days/skip:
     post:
       tags: [Hercules]
@@ -10621,7 +10632,7 @@ paths:
   /api/hercules/days/postpone:
     post:
       tags: [Hercules]
-      summary: "Move a workout to another day"
+      summary: "Move a workout to another day {to, from?, template_id?}; a day with its own workout changes place with it (swapped_with)"
       servers:
         - url: http://localhost:19019
       responses:

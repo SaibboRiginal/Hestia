@@ -4,3 +4,4 @@
 - v1.1 — 2026-12-22 — §3.7 house hunt written in detail: what the owner looks for becomes settings, distances in km instead of minutes — the draft promised data no free private source gives — [ext-chat]
 - v1.2 — 2026-12-22 — §3.8 expenses written in detail: the payments to come are taken off, envelopes page and search kept as entries of the side bar — the draft had no place for them — [ext-chat]
 - v1.3 — 2026-12-22 — §3.9 email written in detail: nothing leaves without the owner's press, from the chat too — until now one tool call was enough to send — [ext-chat]
+- v1.4 — 2026-12-22 — §3.10 training written in detail: moving onto a busy day swaps the two workouts — before, the other one disappeared — [ext-chat]

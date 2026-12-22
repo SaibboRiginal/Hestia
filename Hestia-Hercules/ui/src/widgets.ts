@@ -2,7 +2,7 @@
 import { HestiaElement, html, css, nothing, plural, tr } from '@hestia/webui-sdk';
 import type { QuickAction } from '@hestia/webui-sdk';
 import { API, Local, local, nowIso, uuid } from './data';
-import { rest } from './today';
+import { rest } from './session';
 import { GROUP_LABEL, WEEKDAYS, dayLabel, dur, herculesStyles, kg, localDay, minutes, num, parseNum, search } from './util';
 
 abstract class Widget extends HestiaElement {
@@ -34,7 +34,7 @@ export class HerculesNextWidget extends Widget {
   protected async load() { this.next = (await this.L.cached(`${API}/next`)).data; }
   render() {
     const act = this.L?.activeSession();
-    if (act) return html`<div class="w click" @click=${() => this.host.navigate('training')}>
+    if (act) return html`<div class="w click" @click=${() => this.host.navigate('live')}>
       <span class="small muted">${tr("In progress")}</span><div class="big truncate">${act.name}</div>
       <div><hxk-button variant="primary" icon="play">${tr("Resume")}</hxk-button></div></div>`;
     const n = this.next;
@@ -82,7 +82,7 @@ export class HerculesQuickWidget extends Widget {
     const action: QuickAction = { method: 'POST', path: `${API}/quick/{id}`, undo: { method: 'DELETE', path: `${API}/quick/{id}` } };
     return html`<div class="w"><span class="small muted">${tr("Mark done today")}</span>
       <hxk-quicklog .host=${this.host} source=${`${API}/quick/templates`} .action=${action} ?compact=${this.size === 's'}
-        @logged=${(e: CustomEvent) => { this.L.sync(); if (e.detail?.chip?.id?.startsWith('resume:')) this.host.navigate('training'); }}></hxk-quicklog></div>`;
+        @logged=${(e: CustomEvent) => { this.L.sync(); if (e.detail?.chip?.id?.startsWith('resume:')) this.host.navigate('live'); }}></hxk-quicklog></div>`;
   }
 }
 
@@ -189,10 +189,10 @@ export class HerculesLiveWidget extends Widget {
     const doneBlocks = new Set(sets.map(s => s.session_exercise_id));
     const current = (act.exercises || []).find((b: any) => sets.filter(s => s.session_exercise_id === b.id).length < (b.planned || []).length) || null;
     const left = rest.until ? (rest.until - Date.now()) / 1000 : 0;
-    return html`<div class="w click" @click=${() => this.host.navigate('training')}>
+    return html`<div class="w click" @click=${() => this.host.navigate('live')}>
       <div class="between"><b class="truncate">${act.name}</b><span class="small muted tnum">${dur((Date.now() - Date.parse(act.started_at)) / 1000)}</span></div>
       <div class="small muted">${sets.length}/${total} ${tr("sets ·")} ${doneBlocks.size}/${plural((act.exercises || []).length, 'exercise', 'exercises')}</div>
-      ${current ? html`<div class="truncate">Ora: <b>${exs.get(current.exercise_id)?.name || '?'}</b></div>` : nothing}
+      ${current ? html`<div class="truncate">${tr('Now:')} <b>${exs.get(current.exercise_id)?.name || '?'}</b></div>` : nothing}
       ${rest.until ? html`<div class="pill tnum" style="font-size:15px"><hxk-icon name="timer" size=${14}></hxk-icon> ${left > 0 ? dur(left) : tr('rest over')}</div>` : nothing}
     </div>`;
   }

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -143,6 +143,18 @@ the home display.
 - Side bar: today, all, sent; rules: what I check for you.
 - Found on the way: a module asking something in its own domain (`service.action_required` with a domain other than `system`) reached nobody;
   Hermes now holds the permanent subscription for every module.
+
+### 3.10 Training
+- **The week**: seven days on top (done, today, meant, missed, skipped, rest; runs and walks in the same day), the chosen day below with its
+  exercises and what can be done: start, little time, not in shape, move, already done, skip. Beside it how the loads go: the heaviest set of
+  each session of the three exercises trained most in eight weeks.
+- **Move**: press it and touch the day (or drag). A day that has its own workout changes place with it: before, that one was lost.
+- **Start** opens the live page, one exercise at a time: the list on the left, the set to do now on the right with its numbers to touch and
+  correct, «Done», «I did fewer», «Too heavy» (the sets left go down a step), «Change exercise»; the rest timer above. Next set, next exercise
+  and the other one of a superset come by themselves. Warm-up, order, rest and sets are behind «Adjust». It works without network as before.
+- **How is the day** (`hercules-adapt`): time, energy, what hurts; the workout as it would become changes at each touch.
+- Side bar: this week, plans, exercises; how I'm doing: progress, workouts done, weight and measurements.
+- Found on the way: the repetitions asked by the progression were dropped at save, so after more kilos the page asked for the top of the range.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

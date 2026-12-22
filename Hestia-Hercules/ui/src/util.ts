@@ -1,5 +1,6 @@
 /** Hercules UI helpers: formatting, labels, small calculations shared by pages and widgets. */
-import { css, locale, tr } from '@hestia/webui-sdk';
+import { css, locale, plural, tr } from '@hestia/webui-sdk';
+import type { HestiaHost, SideItem } from '@hestia/webui-sdk';
 
 export const MUSCLES: Record<string, string> = {
   chest: tr('Chest'), front_delts: tr('Front delt'), side_delts: tr('Side delt'), rear_delts: tr('Rear delt'),
@@ -63,7 +64,7 @@ export function dur(seconds: number): string {
 }
 export function minutes(m: number | null | undefined): string {
   if (!m) return '–';
-  return m >= 60 ? `${Math.floor(m / 60)} h ${String(Math.round(m % 60)).padStart(2, '0')}` : `${Math.round(m)} min`;
+  return m >= 60 ? `${Math.floor(m / 60)} h${Math.round(m % 60) ? ` ${String(Math.round(m % 60)).padStart(2, '0')}` : ''}` : `${Math.round(m)} min`;
 }
 
 export function localDay(iso: string | Date): string {
@@ -136,6 +137,14 @@ export function plannedLabel(p: any, kind?: string): string {
   return `${p.weight_kg ? kg(p.weight_kg) + ' kg × ' : ''}${reps}`;
 }
 
+/** «4 sets of 8, 60 kg» for a planned exercise or for what was done (the heaviest set). */
+export function amount(count: number, p: any, kind?: string): string {
+  const n = plural(count, 'n::set', 'n::sets');
+  if (usesTime(kind)) return tr('sets::{0} of {1}', n, p.duration_s ? dur(p.duration_s) : '–');
+  const reps = p.reps ?? p.reps_target ?? p.reps_max ?? p.reps_min ?? '–', kilos = usesWeight(kind) && p.weight_kg ? `, ${kg(p.weight_kg)} kg` : '';
+  return tr('sets::{0} of {1}', n, reps) + kilos;
+}
+
 export function muscleText(e: any): string {
   return (e?.primary_muscles || []).map((m: string) => MUSCLES[m] || m).join(', ');
 }
@@ -151,6 +160,14 @@ export function search(items: any[], q: string): any[] {
     scored.push([(name.startsWith(words[0]) ? 0 : name.includes(words[0]) ? 1 : 2) * 1000 - (it.times || 0), it]);
   }
   return scored.sort((a, b) => a[0] - b[0]).map(x => x[1]);
+}
+
+/** The one menu of the space, on every page of it. */
+export function trainSide(host: HestiaHost, here: string, plans?: number) {
+  const item = (page: string, label: string, icon: string, count?: number): SideItem => ({ page, label, icon, count, active: here === page });
+  host.side?.([
+    { items: [item('training', tr('This week'), 'calendar'), item('plans', tr('Workout plans'), 'list', plans), item('exercises', tr('Exercises'), 'dumbbell')] },
+    { label: tr("How I'm doing"), items: [item('progress', tr('Progress'), 'chart'), item('history', tr('Workouts done'), 'history'), item('body', tr('Weight and measurements'), 'scale')] }]);
 }
 
 /** Shared styles of Hercules pages (on top of the kit). */

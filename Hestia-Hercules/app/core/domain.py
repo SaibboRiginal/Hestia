@@ -86,8 +86,10 @@ def planned_set(d: dict) -> dict:
     rmax = _num(d.get("reps_max", d.get("reps")), lo=0, hi=200, integer=True)
     if rmin is not None and rmax is not None and rmin > rmax:
         rmin, rmax = rmax, rmin
-    return {"type": t, "reps_min": rmin, "reps_max": rmax, "weight_kg": _num(d.get("weight_kg"), lo=-500, hi=1000),
-            "rpe": _num(d.get("rpe"), lo=1, hi=10), "duration_s": _num(d.get("duration_s"), lo=0, hi=36000, integer=True),
+    # The repetitions the progression asks today: without them the page would show the top of the range again.
+    target = _num(d.get("reps_target"), lo=0, hi=200, integer=True)
+    return {"type": t, "reps_min": rmin, "reps_max": rmax, **({"reps_target": target} if target is not None else {}),
+            "weight_kg": _num(d.get("weight_kg"), lo=-500, hi=1000), "rpe": _num(d.get("rpe"), lo=1, hi=10), "duration_s": _num(d.get("duration_s"), lo=0, hi=36000, integer=True),
             "distance_m": _num(d.get("distance_m"), lo=0, hi=100000)}
 
 

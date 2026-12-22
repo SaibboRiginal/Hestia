@@ -269,24 +269,26 @@ class Hercules:
         override = plans.get(day.isoformat())
         if override and override.get("status") == "skipped":
             out.update(reason=tr("Skipped today."), skipped=True)
-        if override and override.get("status") == "planned" and override.get("template_id") in templates:
+        if override and override.get("status") == "planned" and override.get("template_id") in templates and not done_today:
             out.update(template=templates[override["template_id"]], reason=tr("Moved to today."))
             return self._with_minutes(out)
         prog = self.active_program()
+        if not (prog and prog.get("days") and prog["mode"] == "weekly") and (override or done_today):
+            # Moved to one of the next days: that is the next one, not another today.
+            for offset in range(1, 7):
+                d = day + timedelta(days=offset)
+                t, _ = self._planned_on(d, plans, templates, None)
+                if t:
+                    out.update(template=t, planned_date=d.isoformat(), rest_day=True, reason=tr("Next: {0}.", weekday_name(d.weekday())))
+                    return self._with_minutes(out)
         if prog and prog.get("days"):
             out["program"] = {"id": prog["id"], "name": prog["name"], "mode": prog["mode"]}
             if prog["mode"] == "weekly":
                 for offset in range(0, 7):
                     d = day + timedelta(days=offset)
-                    p = plans.get(d.isoformat())
-                    if p and p.get("status") in ("skipped", "moved"):
+                    t, _ = self._planned_on(d, plans, templates, prog)
+                    if not t or (offset == 0 and done_today):
                         continue
-                    todays = [x for x in prog["days"] if x.get("weekday") == d.weekday() and x["template_id"] in templates]
-                    if not todays:
-                        continue
-                    if offset == 0 and done_today:
-                        continue
-                    t = templates[todays[0]["template_id"]]
                     out.update(template=t, planned_date=d.isoformat(),
                                reason=tr("Scheduled today.") if offset == 0 else tr("Next: {0}.", weekday_name(d.weekday())))
                     out["rest_day"] = offset > 0
@@ -308,6 +310,72 @@ class Hercules:
             favs.sort(key=lambda t: last_done.get(t["id"]) or "")
             out.update(template=favs[0], reason=tr("The plan you haven't done for the longest time."))
         return self._with_minutes(out)
+
+    @staticmethod
+    def _planned_on(day: date, plans: dict[str, dict], templates: dict[str, dict], prog: dict | None) -> tuple[dict | None, str]:
+        """The workout meant for a day and what the owner did to it: (template, "" | planned | skipped | moved)."""
+        p = plans.get(day.isoformat()) or {}
+        if p.get("status") in ("skipped", "moved"):
+            return None, p["status"]
+        if p.get("status") == "planned" and p.get("template_id") in templates:
+            return templates[p["template_id"]], "planned"
+        if prog and prog.get("mode") == "weekly":
+            for x in prog.get("days") or []:
+                if x.get("weekday") == day.weekday() and x.get("template_id") in templates:
+                    return templates[x["template_id"]], ""
+        return None, ""
+
+    def week_view(self, start: date | None = None, placed: list[dict] | None = None, activities: dict[str, list[dict]] | None = None) -> dict:
+        """The seven days of the «Training» page: what was done, what is meant for each day, how the loads go."""
+        self.store.refresh()
+        data, today = self.data(), self.today()
+        first = records.period_start(start or today, "week", self.week_start())
+        templates = {t["id"]: t for t in self.store.items("template") if not t.get("archived")}
+        plans = {p["date"]: p for p in self.store.items("plan")}
+        prog = self.active_program()
+        at = {str(i.get("start_at") or "")[:10]: i for i in placed or []}
+        nxt = self.next_workout()
+        days = []
+        for n in range(7):
+            d = first + timedelta(days=n)
+            key = d.isoformat()
+            done = [s for s in data.sessions if records.local_date(s.get("started_at"), self.tz) == d]
+            t, touched = self._planned_on(d, plans, templates, prog)
+            if not t and not touched and d >= today:
+                if key in at or (d == today and not nxt.get("rest_day") and not nxt.get("planned_date") and not done):
+                    t = nxt.get("template")            # no fixed days: the next one goes on the day of the weekly plan, or today
+            row: dict[str, Any] = {"date": key, "status": "rest", "name": "", "template_id": None, "activities": (activities or {}).get(key, []),
+                                   "sessions": [{"id": s["id"], "name": s.get("name") or tr("Training")} for s in done]}
+            if done:
+                row.update(status="done", name=row["sessions"][-1]["name"], template_id=done[-1].get("template_id"))
+            elif touched == "skipped":
+                row["status"] = "skipped"
+            elif t:
+                row.update(status="missed" if d < today else "planned", name=t["name"], template_id=t["id"],
+                           minutes=adapt_engine.estimate_minutes(self._plan_from_template(t, suggest=False)))
+                if key in at and d >= today:
+                    row["at"] = at[key].get("start_at")
+            days.append(row)
+        goal = next((g for g in self.goals() if (g.get("scope") or "any") == "any"), None)
+        return {"from": first.isoformat(), "today": today.isoformat(), "days": days, "fixed": bool(prog and prog.get("mode") == "weekly"),
+                "done": sum(1 for r in days if r["status"] == "done"), "left": sum(1 for r in days if r["status"] == "planned"),
+                "goal": {k: goal["progress"].get(k) for k in ("label", "hint", "done", "times", "met", "behind", "streak", "per")} if goal else None,
+                "next": {"date": nxt.get("planned_date"), "name": (nxt.get("template") or {}).get("name")}, "loads": self.loads(data)}
+
+    def loads(self, data: records.Data, weeks: int = 8, limit: int = 3) -> list[dict]:
+        """The exercises trained most in the last weeks: the heaviest set of each session, first to last."""
+        since = (self.today() - timedelta(weeks=weeks)).isoformat()
+        out = []
+        for ex_id in list(data.sets_by_exercise):
+            ex = data.exercises.get(ex_id) or {}
+            pts = [x for x in records.exposures(data, ex_id, self.formula()) if x["top_weight"] and str(x["date"]) >= since]
+            if len(pts) < 2 or not ex:
+                continue
+            gain = round(pts[-1]["top_weight"] - pts[0]["top_weight"], 2)
+            out.append({"exercise_id": ex_id, "name": ex.get("name"), "points": [p["top_weight"] for p in pts], "value": pts[-1]["top_weight"],
+                        "gain": gain, "since": str(pts[0]["date"])[:10]})
+        out.sort(key=lambda x: (x["gain"] > 0, len(x["points"]), x["gain"]), reverse=True)
+        return out[:limit]
 
     def _with_minutes(self, out: dict) -> dict:
         if out.get("template"):
@@ -579,13 +647,21 @@ class Hercules:
         tid = template_id or (nxt.get("template") or {}).get("id")
         if not tid:
             raise Conflict(tr("nothing to move"))
+        if to_day == frm:
+            raise Conflict(tr("nothing to move"))
         plans = {p["date"]: p for p in self.store.items("plan")}
-        self.save("plan", {"date": frm, "status": "moved", "template_id": tid, "note": tr("moved to {0}", to_day)},
-                  id=(plans.get(frm) or {}).get("id"))
+        templates = {t["id"]: t for t in self.store.items("template") if not t.get("archived")}
+        there, _ = self._planned_on(date.fromisoformat(to_day), plans, templates, self.active_program())
+        if there and there["id"] != tid:          # that day has its own workout: the two change places, none is lost
+            self.save("plan", {"date": frm, "status": "planned", "template_id": there["id"], "from_date": to_day},
+                      id=(plans.get(frm) or {}).get("id"))
+        else:
+            self.save("plan", {"date": frm, "status": "moved", "template_id": tid, "note": tr("moved to {0}", to_day)},
+                      id=(plans.get(frm) or {}).get("id"))
         out = self.save("plan", {"date": to_day, "status": "planned", "template_id": tid, "from_date": frm},
                         id=(plans.get(to_day) or {}).get("id"))
         self._emit("changed")
-        return out
+        return {**out, "swapped_with": there["name"] if there and there["id"] != tid else None}
 
     # ── how I feel ──────────────────────────────────────────────────────────
     def checkin(self, body: dict) -> dict:

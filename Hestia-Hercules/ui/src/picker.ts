@@ -4,10 +4,11 @@ import { local } from './data';
 import { EQUIPMENT, GROUPS, GROUP_LABEL, herculesStyles, muscleText, search } from './util';
 
 export class HerculesPicker extends HestiaElement {
-  static properties = { ...HestiaElement.properties, q: { state: true }, group: { state: true }, heading: {}, prefer: { attribute: false } };
+  static properties = { ...HestiaElement.properties, q: { state: true }, group: { state: true }, heading: {}, bare: { type: Boolean }, prefer: { attribute: false } };
   declare q: string;
   declare group: string;
   declare heading: string;
+  declare bare: boolean;            // inside a window that already has its title
   declare prefer: string[];          // muscles to rank first (replace = same muscles)
 
   static styles = [...HestiaElement.styles, herculesStyles, css`
@@ -30,9 +31,9 @@ export class HerculesPicker extends HestiaElement {
       const pref = new Set(this.prefer);
       items = [...items.filter(e => (e.primary_muscles || []).some((m: string) => pref.has(m))), ...items.filter(e => !(e.primary_muscles || []).some((m: string) => pref.has(m)))];
     }
-    return html`<div class="box card">
-      <div class="between"><h2>${this.heading}</h2>
-        <hxk-button variant="ghost" size="sm" icon="x" @click=${() => this.dispatchEvent(new CustomEvent('close'))}>${tr("Close")}</hxk-button></div>
+    return html`<div class="box ${this.bare ? '' : 'card'}">
+      ${this.bare ? '' : html`<div class="between"><h2>${this.heading}</h2>
+        <hxk-button variant="ghost" size="sm" icon="x" @click=${() => this.dispatchEvent(new CustomEvent('close'))}>${tr("Close")}</hxk-button></div>`}
       <input class="in" placeholder=${tr("Search: bench, squat, lats…")} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)}>
       <div class="chips">
         <button class="chip" aria-pressed=${!this.group} @click=${() => (this.group = '')}>${tr("pl::All")}</button>
