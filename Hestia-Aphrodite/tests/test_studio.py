@@ -182,6 +182,49 @@ def test_a_character_from_a_sentence(ap):
     assert hub.jobs[-1]["ref"].endswith(":sleep") and hub.jobs[-1]["seed"] != hub.jobs[0]["seed"]
 
 
+def test_a_cartoon_never_a_doll(ap):
+    look, hub = ap
+    for role, face in (("pet", "cartoon animal"), ("assistant", "anime")):
+        for style in drawing.STYLES:
+            look.studio.create(f"{role} {style}", role, "x", style)
+            job = hub.jobs[-1]
+            assert face in job["prompt"] and "realistic" in job["negative"] and "doll" in job["negative"]
+            assert "mascot" not in job["prompt"] and "sticker" not in job["prompt"]             # some models draw a second one
+
+
+def _spot(png: bytes, x: float, y: float) -> tuple[int, int, int]:
+    im = Image.open(io.BytesIO(png))
+    return im.getpixel((round(im.width * x), round(im.height * y)))
+
+
+def test_every_pose_starts_from_the_colours_of_the_first_drawing(ap):
+    guide = ap[0].studio.guide
+    r, g, b = _spot(guide("pet", "sit", "orange tabby kitten, red scarf"), .5, .7)
+    assert r > g > b and r - b > 60                                       # the first word of colour is the coat
+    r, g, b = _spot(guide("pet", "sit", "white cat, red scarf"), .5, .7)
+    assert max(r, g, b) - min(r, g, b) < 12
+    png = guide("assistant", "idle", "young adult man, black hair, long red cloak, blue jeans")
+    r, g, b = _spot(png, .5, .57)
+    assert r > g + 40 and r > b + 40                                      # each colour on its own piece
+    r, g, b = _spot(png, .47, .85)
+    assert b > r + 20 and b > g
+    person = Image.new("RGBA", (200, 500))
+    d = ImageDraw.Draw(person)
+    d.rectangle((20, 0, 180, 180), (120, 70, 40, 255))                    # hair
+    d.rectangle((20, 200, 180, 330), (60, 170, 80, 255))                  # a green top
+    d.rectangle((50, 331, 150, 499), (50, 90, 190, 255))                  # blue trousers
+    png = guide("assistant", "idle", "young adult woman, white trousers")
+    back, legs = _spot(png, .02, .02), [_spot(png, x / 100, .85) for x in range(100)]
+    runs = [c for c in "".join("#" if max(abs(p - q) for p, q in zip(v, back)) > 40 else " " for v in legs).split() if c]
+    assert len(runs) == 2                                                 # two legs: without, a model draws somebody in a sack
+    for pose in ("happy", "judge"):
+        png = guide("assistant", pose, "young adult woman", person)
+        r, g, b = _spot(png, .5, .57)
+        assert g > r and g > b, (pose, r, g, b)
+        r, g, b = _spot(png, .47, .85)
+        assert b > r and b > g, (pose, r, g, b)
+
+
 def test_without_a_generator_the_reason_is_on_the_character(ap):
     look, hub = ap
     hub.off = True

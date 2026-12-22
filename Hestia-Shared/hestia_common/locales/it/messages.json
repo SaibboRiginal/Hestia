@@ -8899,7 +8899,7 @@
   "Choose the model": "Scegli il modello",
   "No workflow of yours: the ready-made one is used.": "Nessun tuo workflow: uso quello già pronto.",
   "Image model": "Modello per le immagini",
-  "Which of the models installed in ComfyUI makes the images. Automatic takes the first good one. An uploaded workflow uses its own.": "Quale dei modelli installati in ComfyUI fa le immagini. Automatico prende il primo adatto. Un workflow caricato da te usa il suo.",
+  "Which of the models installed in ComfyUI makes the images. Automatic takes the first good one. An uploaded workflow uses its own. For the characters of the site a model made for cartoons or anime gives the best ones.": "Quale dei modelli installati in ComfyUI fa le immagini. Automatico prende il primo adatto. Un workflow caricato da te usa il suo. Per i personaggi del sito vengono meglio con un modello fatto per cartoni o anime.",
   "One model in ComfyUI's «checkpoints» folder is enough. If you have your own workflow, upload it in Images → Workflows.": "Basta un modello nella cartella «checkpoints» di ComfyUI. Se hai un tuo workflow, caricalo in Immagini → Workflow.",
   "Create an image and see the ones made. You need your ComfyUI with a model.": "Crea un'immagine e vedi quelle fatte. Serve il tuo ComfyUI con un modello.",
   "Optional: your own ComfyUI workflows saved in API format (Save → API Format), one per image type. Without them the ready-made ones are used.": "Facoltativo: i tuoi workflow di ComfyUI salvati in formato API (Save → API Format), uno per tipo di immagine. Senza, si usano quelli già pronti.",

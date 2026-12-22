@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
-| **Status** | Implemented (5 PRs); run with the real ComfyUI and the whole stack by the owner pending |
+| **Status** | Implemented (6 PRs); run with the real ComfyUI and the whole stack by the owner pending |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -70,6 +70,8 @@ and is easy to hide; characters can be customised, changed and added.
   pose, pixel style (few colours, outline) or drawn style.
 - From a sentence: one picture per pose, each starting from the ready-made character in that pose (grey, flat background): tried
   with a real model, a text alone gets neither the pose nor the background right.
+- A drawn character is a cartoon, never a half real doll (the owner found the first one unsettling), and keeps its hair, colours
+  and clothes in every pose: each one starts from the colours of the first drawing.
 - Apollo: jobs can start from a picture; ready-made workflows with the model chosen from the installed ones, so uploading one
   is optional; jobs wait while ComfyUI is off.
 - Not in this version: the assistant composing ComfyUI workflows by itself.

@@ -23,7 +23,7 @@
 - **Ready-made workflow** (`app/core/ready.py`): uploading is optional. Two graphs of basic nodes (from a text; from a text and a
   picture) with a model installed in ComfyUI: the setting `apollo.comfyui.model` («Image model», choices from `GET /models`),
   empty = the first that makes whole images. Steps, guidance, sampler and size (1024 or 512 px) follow the family read in the
-  file name (SDXL, SD 1.5, SD 3, Flux, turbo, lightning, LCM).
+  file name (SDXL, SD 1.5, SD 3, Flux, turbo, lightning, LCM). The characters of the site come out best with a model made for cartoons or anime.
 - **Start from a picture**: a job takes `image` (Archive blob) or `image_b64`, uploaded to ComfyUI, and `strength` 0–1 (how much
   it changes). An uploaded workflow without a `LoadImage` node is not used for these. `image_create` does it with `like` = the
   id of an image already made.
