@@ -295,7 +295,7 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
             _media(chat_id, result)
     back = []
     if area:
-        back.append(ui.button(f"‹ {area.label}", f"n:a:{area.key}"))
+        back.append(ui.button(f"‹ {area.title}", f"n:a:{area.key}"))
     if ok and tool.writes:
         back.append(ui.button(tr("Again"), f"t:{store.sid(tool.name)}"))
     rows.append(back)
@@ -477,7 +477,7 @@ def cancel(chat_id, message_id: int | None = None) -> None:
     mid = message_id or (flow or {}).get("message_id")
     from telegram_bot import nav
     area = _area(_menu(), tool) if tool else None
-    rows = [[ui.button(f"‹ {area.label}", f"n:a:{area.key}")]] if area else []
+    rows = [[ui.button(f"‹ {area.title}", f"n:a:{area.key}")]] if area else []
     nav.place(chat_id, ui.note(tr("I let it go: {0}.", title)), ui.keyboard(rows), mid, live=False)
 
 

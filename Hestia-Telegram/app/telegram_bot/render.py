@@ -73,7 +73,7 @@ def value_text(value: Any, key: str = "") -> str:
     if value is None or value == "" or value == [] or value == {}:
         return ""
     if isinstance(value, bool):
-        return tr("Yes") if value else "No"
+        return tr("Yes") if value else tr("No")
     if isinstance(value, float):
         text = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
         text = text.rstrip("0").rstrip(",")
@@ -193,10 +193,7 @@ def _display(block: dict, title: str, marker: str) -> Rendered:
 
 
 def _cap(html: str) -> str:
-    if len(html) <= MAX_CHARS:
-        return html
-    cut = html[:MAX_CHARS].rsplit("\n", 1)[0]
-    return cut + "\n" + ui.note(tr("… more: ask me in the chat for the rest."))
+    return ui.fit(html, MAX_CHARS)
 
 
 def render(payload: Any, title: str = "", marker: str = "") -> Rendered:

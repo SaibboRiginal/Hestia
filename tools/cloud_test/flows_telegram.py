@@ -17,7 +17,7 @@ NOT_CONFIRMED = re.compile(r"restart|update_hestia|rollback|restore|forge|dev_|b
                            re.I)
 ENGLISH = re.compile(r"\b(the|your|with|this|what|when|from|which|and|not found|error|failed|unknown|none|null|true|false|"
                      r"undefined)\b", re.I)
-INTERNAL = re.compile(r"\{\"|\bNone\b|\bnull\b|Traceback|\bHTTP \d{3}|[a-z]+_[a-z]+_[a-z]+|\b[0-9a-f]{8}-[0-9a-f]{4}-")
+INTERNAL = re.compile(r"\b(alt\d?|pl)::|\{\"|\bNone\b|\bnull\b|Traceback|\bHTTP \d{3}|[a-z]+_[a-z]+_[a-z]+|\b[0-9a-f]{8}-[0-9a-f]{4}-")
 
 
 class Phone:
@@ -30,7 +30,7 @@ class Phone:
     def messages(self) -> list[dict]:
         return self._get("chat")["messages"]
 
-    def settle(self, since: int, timeout: float = 40) -> bool:
+    def settle(self, since: int, timeout: float = 25) -> bool:
         """Wait until the bot did something after ``since`` and then stays quiet, without «one moment»."""
         end, last, quiet = time.time() + timeout, since, 0
         while time.time() < end:
@@ -46,7 +46,7 @@ class Phone:
     def changes(self) -> int:
         return self._get("chat")["changes"]
 
-    def say(self, text: str, timeout: float = 40) -> dict:
+    def say(self, text: str, timeout: float = 25) -> dict:
         since = self.changes()
         self.http("POST", f"{TG}/text", {"text": text})
         self.settle(since, timeout)
@@ -111,6 +111,10 @@ def flow_telegram(ctx: dict) -> None:
             if INTERNAL.search(line):
                 problems.append({"where": where, "what": f"technical: {line[:200]}"})
 
+    def save(**more) -> None:
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        (SHOTS / "telegram.json").write_text(json.dumps({"problems": problems, "log": log, **more}, ensure_ascii=False, indent=1))
+
     def doors():
         look("/start", phone.say("/start"))
         for word in ("Oggi", "Aree", "Notifiche", "Impostazioni", "/today", "/areas", "/now", "/discover", "/notifications",
@@ -157,6 +161,7 @@ def flow_telegram(ctx: dict) -> None:
         if not answered:
             problems.append({"where": where, "what": "no answer in 60 s"})
             return
+        asked = ""
         for _ in range(12):
             data = dict((d, t) for t, d in buttons(card))
             if "f:ok" in data:
@@ -170,12 +175,18 @@ def flow_telegram(ctx: dict) -> None:
                 break
             picks = [d for d in data if d.startswith("f:v:")]
             look(where + " (question)", card)
-            if "foto" in str(card.get("text")).lower() and not picks or "messaggio vocale" in str(card.get("text")).lower():
+            if card.get("text") == asked:                       # the answer was not taken: say so once and go on
+                problems.append({"where": where, "what": f"question stuck: {asked[:160]}"})
+                card = phone.press(card, "f:cancel")
+                break
+            asked = str(card.get("text"))
+            if "foto" in str(card.get("text")).lower() and not picks or "vocale" in str(card.get("text")).lower():
                 card = phone.press(card, "f:cancel")
                 break
             card = phone.press(card, picks[0]) if picks else (phone.say(sample(card)) and phone.card())
         look(where, card)
         info["done"] = True
+        save()
 
     def actions():
         only = ctx.get("tg_only")
@@ -192,8 +203,7 @@ def flow_telegram(ctx: dict) -> None:
     def verdict():
         refused = phone._get("refused")
         hidden = [c for c in phone._get("callbacks").values() if not c["answered"]]
-        SHOTS.mkdir(parents=True, exist_ok=True)
-        (SHOTS / "telegram.json").write_text(json.dumps({"problems": problems, "refused": refused, "log": log}, ensure_ascii=False, indent=1))
+        save(refused=refused)
         real = [r for r in refused if "not modified" not in r["why"]]
         need(not problems and not real and not hidden,
              f"{len(problems)} problems, {len(real)} refused messages, {len(hidden)} buttons left spinning (flows/telegram.json)")

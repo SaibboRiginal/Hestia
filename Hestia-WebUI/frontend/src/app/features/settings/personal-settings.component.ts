@@ -145,14 +145,14 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
                     @for (row of reminderRows(); track row.module) {
                       <tr>
                         <td class="sp">{{ row.label }}</td>
-                        <td>@if (row.enabled; as e) { <hx-toggle [checked]="!!e.value" [attr.title]="('Reminders' | tr) + ' · ' + row.label" (changed)="store.set(e, $event)" /> }</td>
+                        <td>@if (row.enabled; as e) { <hx-toggle [checked]="!!e.value" [name]="('Reminders' | tr) + ' · ' + row.label" [attr.title]="('Reminders' | tr) + ' · ' + row.label" (changed)="store.set(e, $event)" /> }</td>
                         <td>@if (row.perWeek; as w) {
                           <select class="hx-select n" [disabled]="!row.enabled?.value" [attr.aria-label]="('At most a week' | tr) + ' · ' + row.label"
                                   (change)="store.set(w, +$any($event.target).value)">
                             @for (n of weekCounts(w); track n) { <option [value]="n" [selected]="w.value === n">{{ n }}</option> }
                           </select>
                         }</td>
-                        <td>@if (row.voice; as v) { <hx-toggle [checked]="!!v.value" [attr.title]="('By voice too' | tr) + ' · ' + row.label" (changed)="store.set(v, $event)" /> }</td>
+                        <td>@if (row.voice; as v) { <hx-toggle [checked]="!!v.value" [name]="('By voice too' | tr) + ' · ' + row.label" [attr.title]="('By voice too' | tr) + ' · ' + row.label" (changed)="store.set(v, $event)" /> }</td>
                       </tr>
                     }
                   </tbody>

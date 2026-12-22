@@ -35,7 +35,7 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
     } @else {
     @switch (it.type) {
       @case ('bool') {
-        <hx-toggle [checked]="!!it.value" [disabled]="disabled()" (changed)="commit.emit($event)" />
+        <hx-toggle [name]="it.label" [checked]="!!it.value" [disabled]="disabled()" (changed)="commit.emit($event)" />
       }
       @case ('enum') {
         @if (dynamicEmpty()) {

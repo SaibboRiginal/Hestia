@@ -5,7 +5,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.areas import module_label
 from uuid import uuid4
 
 import requests
@@ -17,6 +17,14 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 # Sources whose auto_approve expresses the owner's «Repair alone» setting (System health monitor and rechecks).
 OWNER_CHOICE_SOURCES = frozenset({"argus.monitor", "argus.recheck"})
+
+
+def _repair_label(task: dict[str, Any]) -> str:
+    """«Web search: does not answer»: what is broken as people say it, never a module id or `service_down`."""
+    problem = {"service_down": tr("does not answer"), "service_degraded": tr("works badly")}
+    issue = str(task.get("issue") or "")
+    return f"{tr(module_label(task.get('service')))}: {problem.get(issue, issue.replace('_', ' '))}"
+
 
 class RemediationService:
     def __init__(
@@ -78,20 +86,19 @@ class RemediationService:
         def _run() -> None:
             key = self._agenda_key(snapshot)
             state = snapshot.get("state")
-            label = f"{snapshot.get('service')}: {snapshot.get('issue')}"
+            label = _repair_label(snapshot)
             try:
                 if state == "pending_approval":
-                    self.agenda.show(key, tr("🛠️ Repair to approve — {0}", label),
+                    self.agenda.show(key, tr("Repair to approve: {0}", label),
                                      datetime.now(timezone.utc),
-                                     description=f"Runbook {snapshot.get('runbook_id')}. "
-                                                 f"Approve: \"approve repair {snapshot['task_id'][:8]}\".",
+                                     description=tr("Approve it on the Repairs page, or tell me in chat."),
                                      params={"task_id": snapshot["task_id"]})
                 elif state == "failed" and not snapshot.get("dry_run"):
                     attempts = int(snapshot.get("attempts") or 1)
                     if attempts < self._max_attempts:
                         when = datetime.now(timezone.utc) + timedelta(minutes=self._retry_minutes * attempts)
                         self.agenda.plan(
-                            key, f"🔁 Retry repair ({attempts + 1}/{self._max_attempts}) — {label}", when,
+                            key, tr("Repair, attempt {0} of {1}: {2}", attempts + 1, self._max_attempts, label), when,
                             action={"service": "hephaestus",
                                     "path": f"/api/hephaestus/remediate/{snapshot['task_id']}/retry",
                                     "method": "POST", "body": {"requested_by": "agenda"},

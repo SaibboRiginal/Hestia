@@ -42,11 +42,12 @@ export function facts(l: Listing): string {
   return [l.surface_m2 ? `${num(l.surface_m2)} m²` : '', l.rooms ? (Number(l.rooms) === 1 ? tr('1 room') : tr('{0} rooms', l.rooms)) : '', l.city].filter(Boolean).join(' · ');
 }
 
-/** Photo with a calm fallback (listing CDNs block hotlinks now and then). */
-export const photo = (src: string, cls = 'ph') => src
-  ? html`<img class=${cls} src=${src} alt="" loading="lazy" referrerpolicy="no-referrer"
-          @error=${(e: Event) => (e.target as HTMLElement).replaceWith(Object.assign(document.createElement('div'), { className: cls + ' none' }))}>`
-  : html`<div class="${cls} none"></div>`;
+const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -24 96 72' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'/%3E%3C/svg%3E";
+
+/** Photo with a calm fallback (listing CDNs block hotlinks now and then). The same <img> stays in the page: replacing
+ *  it broke the next draw of the list, that kept the old photos (2026-12-22). */
+export const photo = (src: string, cls = 'ph') => html`<img class=${cls} src=${src || NO_PHOTO} alt="" loading="lazy" referrerpolicy="no-referrer"
+  @error=${(e: Event) => { const img = e.target as HTMLImageElement; if (img.src !== NO_PHOTO) img.src = NO_PHOTO; }}>`;
 
 export const cardStyles = css`
   .lc { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden;
@@ -54,8 +55,6 @@ export const cardStyles = css`
   .lc:hover { border-color: var(--border-strong); box-shadow: var(--shadow-1); }
   .lc.discarded { opacity: .55; }
   .ph { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: var(--surface-2); }
-  .ph.none { background: var(--surface-2) center / 42px no-repeat
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'/%3E%3C/svg%3E"); }
   .lb { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; }
   .price { font-family: var(--font-serif); font-size: 19px; font-weight: 600; }
   .ppm { color: var(--text-3); font-size: 12px; font-weight: 400; margin-left: 6px; font-family: var(--font-sans); }

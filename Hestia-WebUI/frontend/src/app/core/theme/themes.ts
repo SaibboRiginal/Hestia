@@ -48,6 +48,31 @@ export function mix(a: string, b: string, t: number): string {
 }
 const rgba = (h: string, a: number) => `rgba(${rgbOf(h).join(', ')}, ${a})`;
 
+/** WCAG contrast of two #rrggbb colours (1..21). */
+export function contrast(a: string, b: string): number {
+  const lum = (h: string) => rgbOf(h).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+  const [x, y] = [lum(a), lum(b)];
+  return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+
+/** Accent tokens of a seasonal profile over a theme: the colour moves towards the text until links and chips read well
+ *  on that theme, and the text on it is the lighter or darker one, whichever reads better (2026-12-22: the Christmas
+ *  red was dark text on red buttons and dark red links in the night themes). */
+export function accentTokens(accent: string, theme: ThemeDef): Record<string, string> {
+  const t = theme.tokens, dark = theme.mode === 'dark';
+  let a = accent;
+  for (let i = 0; i < 20 && contrast(a, t['--surface']) < 5; i++) a = mix(a, dark ? '#ffffff' : '#000000', .06);
+  const ink = mix(t['--bg'], '#000000', dark ? .18 : .85);
+  return {
+    '--accent': a,
+    '--accent-hover': mix(a, dark ? '#ffffff' : '#000000', dark ? .12 : .14),
+    '--accent-contrast': contrast('#ffffff', a) >= contrast(ink, a) ? '#ffffff' : ink,
+    '--accent-soft': rgba(a, .14),
+    '--focus-ring': rgba(a, dark ? .5 : .45),
+  };
+}
+
 interface Seed { bg: string; surface: string; text: string; accent: string; chatSans?: boolean; }
 
 /** Full token set from 4 colours, with the same steps as the Claude themes (semantic colours stay readable). */

@@ -257,8 +257,8 @@ def filter_views(views: list[dict], *, q: str = "", city: str = "", status: str 
             continue
         if flag == "discarded" and v["flag"] != "discarded":
             continue
-        if flag in ("", "active") and v["flag"] == "discarded":
-            continue
+        if flag in ("", "active") and (v["flag"] == "discarded" or v["status"] == "sold" and status != "sold"):
+            continue                                       # a sold favourite stays among the favourites only
         if q and q not in f"{v['title']} {v['address']} {v['city']}".lower():
             continue
         if city and v["city"].lower() != city:
@@ -283,6 +283,9 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     active = [v for v in views if v["flag"] != "discarded"]
     if city:
         active = [v for v in active if v["city"].lower() == city.strip().lower()]
+    by_status = Counter(v["status"] for v in active)
+    favorites = sum(1 for v in active if v["flag"] == "favorite")
+    active = [v for v in active if v["status"] != "sold"]      # a sold favourite is history: not in counts and averages
     now = datetime.now(timezone.utc)
     new = [v for v in active if (_ts(v["created_at"]) or now - timedelta(days=999)) >= now - timedelta(days=NEW_DAYS)]
     prices = [v["price"] for v in active if v["price"]]
@@ -308,13 +311,13 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     return {
         "total": len(active),
         "new": len(new),
-        "favorites": sum(1 for v in active if v["flag"] == "favorite"),
+        "favorites": favorites,
         "discarded": sum(1 for v in views if v["flag"] == "discarded"),
         "available": sum(1 for v in active if v["status"] == "available"),
         "avg_price": round(sum(prices) / len(prices)) if prices else None,
         "avg_ppm2": round(sum(ppm2) / len(ppm2)) if ppm2 else None,
         "by_status": [{"status": s, "label": tr(STATUS_LABELS[s]), "count": c}
-                      for s, c in Counter(v["status"] for v in active).most_common()],
+                      for s, c in by_status.most_common()],
         "weeks": weeks,
         "price_by_city": price_by_city,
         "cities": [name for name, _ in cities],

@@ -117,6 +117,11 @@ def record_cycle(health: dict[str, Any], ms: int | None = None, at: float | None
         _cycle.update(at=at, ms=ms, count=int(_cycle["count"]) + 1)
 
 
+def status_text(status: str) -> str:
+    """A health state as people say it (the raw word stays in the data)."""
+    return {"up": tr("it works"), "down": tr("does not answer"), "degraded": tr("works badly")}.get(str(status), str(status))
+
+
 def note_unhealthy(service: str, status: str, error: str | None = None) -> bool:
     """Open an incident (True) or follow a status change of the open one (False)."""
     now = time.time()
@@ -127,13 +132,13 @@ def note_unhealthy(service: str, status: str, error: str | None = None) -> bool:
             _open[service] = {"id": f"{service}-{int(now)}-{_seq['n']}", "service": service, "status": status,
                               "error": error, "opened_at": now, "closed_at": None,
                               "actions": [{"at": now, "kind": "detected", "ok": None,
-                                           "text": tr("Detected: {0}", status) + (f" — {error}" if error else "")}]}
+                                           "text": tr("Detected: {0}", status_text(status)) + (f" — {error}" if error else "")}]}
             opened = True
             changed = _open[service]
         else:
             changed = None
             if inc["status"] != status:
-                inc["actions"].append({"at": now, "kind": "status", "ok": None, "text": tr("Now {0}", status)})
+                inc["actions"].append({"at": now, "kind": "status", "ok": None, "text": tr("Now {0}", status_text(status))})
                 del inc["actions"][:-ACTIONS_KEPT]
                 changed = inc
             inc["status"], inc["error"] = status, error

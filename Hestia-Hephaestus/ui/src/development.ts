@@ -131,7 +131,7 @@ export class HephaestusDevelopment extends HestiaElement {
     .fld .h { font-size: 12px; color: var(--text-3); }
     .fld textarea, .fld input, .fld select { width: 100%; }
     @media (max-width: 860px) {
-      .phead { padding: 10px 48px 10px 12px; }
+      .phead { padding: 10px 48px 10px 12px; } .ptitle { margin-left: var(--head-inset, 0px); }
       .thead { padding: 10px 12px; flex-wrap: wrap; } .acts { flex-basis: 100%; justify-content: flex-start; }
       .chat { padding: 12px 12px 16px; } .composer { padding: 8px 12px 10px; } .ctabs { padding: 8px 12px 0; }
       .two { grid-template-columns: 1fr; } .hint { display: none; } .hide-phone { display: none; }

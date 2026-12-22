@@ -100,6 +100,22 @@ def item(title: str, meta: Iterable[str] = (), url: str = "") -> str:
     return "• " + " · ".join([name, *extra])
 
 
+def fit(html: str, limit: int = 4000) -> str:
+    """At most ``limit`` characters: cut at a line end, open tags closed (Telegram refuses both a longer message and
+    a tag left open), with a line that says the rest can be asked."""
+    if len(html) <= limit:
+        return html
+    head = html[:limit]
+    cut = head.rsplit("\n", 1)[0] if "\n" in head[limit // 2:] else re.sub(r"<[^>]*$|&[^;\s]*$", "", head)
+    still_open: list[str] = []
+    for closing, tag in re.findall(r"<(/?)([a-z][a-z-]*)[^>]*>", cut):
+        if not closing:
+            still_open.append(tag)
+        elif tag in still_open:
+            still_open.remove(tag)
+    return cut + "".join(f"</{t}>" for t in reversed(still_open)) + "\n" + note("… more: ask me in the chat for the rest.")
+
+
 def outcome(text: str, tone: str = "success") -> str:
     return f"{tone_dot(tone)} <b>{esc(tr(text))}</b>".strip()
 

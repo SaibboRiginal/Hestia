@@ -9,6 +9,7 @@
  */
 import { HestiaElement, html, css, nothing, tr, locale } from '@hestia/webui-sdk';
 import { API, hermesStyles, todayStart, when } from './util';
+import { noEmoji } from './inbox';
 
 const FILTERS = [
   { id: '', label: tr('All') }, { id: 'failed', label: tr('Not delivered') }, { id: 'pending', label: tr('Waiting for you') },
@@ -168,7 +169,7 @@ export class HermesDeliveries extends HestiaElement {
       const also = got.length ? ' ' + tr('It did arrive on {0}.', joinNames(got)) : '';
       return { text: tr('Not delivered to {0}: {1}.', where, why) + also, tone: 'danger', retry: true };
     }
-    if (n.answer) return { text: tr('You answered «{0}» {1}.', n.answer.label || n.answer.action_id || '–', when(n.answer.at)), tone: 'success' };
+    if (n.answer) return { text: tr('You answered «{0}» {1}.', noEmoji(n.answer.label) || n.answer.action_id || '–', when(n.answer.at)), tone: 'success' };
     if (f.superseded) return { text: tr('Replaced by a newer one.'), tone: 'neutral' };
     if (f.retracted) return { text: tr('Removed from the chat once it was handled.'), tone: 'neutral' };
     if (f.held) return { text: f.held_released ? tr('Held back while you were busy, then sent in the summary.')
@@ -186,17 +187,17 @@ export class HermesDeliveries extends HestiaElement {
     const area = n.area || { icon: 'bell', label: 'Notifications' };
     return html`<div class="n">
       <span class="ic" data-tone=${st.tone} title=${tr(area.label)}><hxk-icon name=${st.tone === 'danger' ? 'alert' : area.icon} size="16"></hxk-icon></span>
-      <div class="top"><span class="t">${n.title || n.preview || tr('Notification')}</span><span class="time">${when(n.created_at)}</span></div>
+      <div class="top"><span class="t">${noEmoji(n.title || n.preview) || tr('Notification')}</span><span class="time">${when(n.created_at)}</span></div>
       <div class="st" data-tone=${st.tone}>${st.text}</div>
       <div class="acts">
         ${st.retry ? html`<hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.retrying} @click=${() => this.retryNow()}>${tr('Try again now')}</hxk-button>` : nothing}
         <hxk-button size="sm" variant="ghost" @click=${() => (this.open = isOpen ? '' : n.id)}>${isOpen ? tr('Less') : tr('Details')}</hxk-button>
       </div>
       ${isOpen ? html`<div class="det" style="grid-column: 2">
-        ${n.title && n.preview ? html`<div class="pv">${n.preview}</div>` : nothing}
+        ${n.title && n.preview ? html`<div class="pv">${noEmoji(n.preview)}</div>` : nothing}
         <div>${tr('Area')}: ${tr(area.label)}</div>
         ${clients.map(([name, c]) => html`<div>${clientName(name)}: ${c.state || '–'} · ${when(c.at)}${c.attempts > 1 ? ` · ${tr('{0} attempts', c.attempts)}` : ''}${c.detail ? html` · <code>${c.detail}</code>` : nothing}</div>`)}
-        ${n.actions?.length && !n.answer ? html`<div>${tr('Possible answers')}: ${n.actions.join(' · ')}</div>` : nothing}
+        ${n.actions?.length && !n.answer ? html`<div>${tr('Possible answers')}: ${n.actions.map((a: string) => noEmoji(String(a))).join(' · ')}</div>` : nothing}
         ${n.repeat?.count > 1 ? html`<div>${tr('time {0}', n.repeat.count)}</div>` : nothing}
         <div>${tr('Type')} <code>${n.event_type}</code> · <code>${n.state}</code> · id <code>${n.id}</code></div>
       </div>` : nothing}

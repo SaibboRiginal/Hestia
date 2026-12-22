@@ -206,11 +206,15 @@ def flow_house(ctx: dict) -> None:
         return "price, m², rooms, town, lift, bathrooms and photo right on all four"
     step(A, "Data of each house")(right)
 
+    def about(name: str, also: str = "") -> list[str]:
+        """Texts of the notifications of this run that link the house (the inbox keeps the ones of older runs)."""
+        code = H[name]["url"].rstrip("/").split("/")[-1]
+        return [t for n in inbox(limit=100) if code in (t := str(n.get("message"))) and also in t]
+
     def told():
-        def found():
-            return [n for n in inbox(limit=30) if RUN[-4:] in json.dumps(n) or "real_estate" in json.dumps(n)]
-        n = wait(found, "notification", 90)[0]
-        return str(n.get("message"))[:200]
+        for name in H:
+            wait(lambda: about(name), f"notification of {name}", 90)
+        return about("milano")[0][:200]
     step(A, "Notification of the new houses")(told)
 
     def search():
@@ -247,7 +251,6 @@ def flow_house(ctx: dict) -> None:
     step(A, "Favourite, discard, correct the state")(marks)
 
     def drop():
-        before = len(inbox(limit=100))
         H["milano"]["price"] = 359000
         H["sesto"]["price"] = 180000
         mail("c", "Prezzo ribassato", email_idealista([H["milano"], H["sesto"]]).replace(
@@ -257,10 +260,8 @@ def flow_house(ctx: dict) -> None:
         need(v["flag"] == "favorite", "the favourite mark was lost")
         need(v["price_per_m2"] == round(359000 / 92), f"€/m² still {v['price_per_m2']}")
         need(listing("sesto")["price"] == 180000, "price of the other house not updated")
-        new = wait(lambda: (rows := inbox(limit=100)) and len(rows) > before and rows[0], "price drop notification", 90)
-        text = str(new.get("message"))
-        need("359" in text, f"the notification does not say the new price: {text[:200]}")
-        need(H["sesto"]["url"].split("/")[-2] not in text, "a discarded house was notified")
+        text = wait(lambda: about("milano", "359"), "price drop notification", 90)[0]
+        need(not about("sesto", "180"), "a discarded house was notified")
         return text[:200]
     step(A, "Price drop: stored, told, not for the discarded one")(drop)
 
