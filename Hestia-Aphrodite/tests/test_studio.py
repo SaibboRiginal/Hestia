@@ -55,6 +55,15 @@ def test_cut_out_leaves_only_the_character():
     assert im.getchannel("A").getpixel((round(im.width * .45), round(im.height * .74))) > 200
 
 
+def test_the_shadow_under_someone_lying_down_goes_too():
+    im = Image.new("RGB", (400, 400), (82, 83, 88))
+    d = ImageDraw.Draw(im)
+    d.ellipse((40, 288, 370, 330), (26, 28, 38))
+    d.ellipse((90, 220, 320, 318), FUR)
+    [out] = drawing.cut_out([im])
+    assert abs(out.width - 230) < 14 and abs(out.height - 98) < 14
+
+
 def test_own_transparency_is_kept_and_photos_are_refused():
     im = Image.new("RGBA", (200, 200))
     ImageDraw.Draw(im).ellipse((50, 50, 150, 170), (*FUR, 255))
@@ -126,7 +135,9 @@ def test_a_character_from_a_sentence(ap):
     job = hub.jobs[0]
     assert "chubby orange cat" in job["prompt"] and job["callback"]["service"] == "aphrodite" and "green" not in job["prompt"]
     start = Image.open(io.BytesIO(base64.b64decode(job["image_b64"])))
-    assert start.size == (job["width"], job["height"]) and start.getpixel((5, 5)) == (0, 200, 60)
+    assert start.size == (job["width"], job["height"]) and max(start.getpixel((5, 5))) - min(start.getpixel((5, 5))) < 30
+    dark = Image.open(io.BytesIO(look.studio.guide("pet", "idle", "small black cat")))
+    assert min(dark.getpixel((5, 5))) > 180                               # a strong colour ends up in the fur; a dark one needs light
     with pytest.raises(Invalid):
         look.set_choice("webui", pet=c["id"])                             # still being drawn
     hub.ready(look, job)

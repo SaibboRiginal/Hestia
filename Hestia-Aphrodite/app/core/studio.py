@@ -30,7 +30,7 @@ CALLBACK = {"service": "aphrodite", "path": "/api/appearance/images/done"}
 SIZE = {"pet": (1024, 1024), "assistant": (896, 1152)}
 # The poses drawn for a new character, the still one first; the words that describe them to the image model.
 POSES: dict[str, dict[str, str]] = {
-    "pet": {"idle": "standing, side view, facing right", "run": "running fast, side view, facing right",
+    "pet": {"idle": "calm, side profile, looking right", "run": "running fast, side view, facing right",
             "sit": "sitting, side view, facing right", "sleep": "sleeping curled up, eyes closed, side view",
             "jump": "jumping in the air, side view, facing right", "play": "playing, paws up, happy, side view, facing right"},
     "assistant": {"idle": "floating, calm smile, front view", "talk": "talking, mouth open, front view",
@@ -41,10 +41,10 @@ STYLE = {"pixel": "pixel art game sprite, thick clean outline, few flat colours"
          "drawn": "clean anime line art, soft cel shading, cute game character"}
 NEGATIVE = ("text, watermark, frame, scenery, room, furniture, ground, shadow, cropped, two characters, collage, sprite sheet, "
             "extra legs, extra arms, blurry, photo")
-STRENGTH = .8               # enough to forget the grey character it starts from, not its pose
-# The flat background: green, or pink for who is green or dark.
-BACK, OTHER_BACK = (0, 200, 60), (244, 160, 196)
-GREEN_OR_DARK = re.compile(r"green|emerald|mint|lime|olive|frog|toad|turtle|lizard|crocodile|dinosaur|cactus|leaf|black|dark|night|shadow|raven|crow|panther", re.I)
+STRENGTH = .75              # enough to forget the grey character it starts from, not its pose
+# The background it starts from: a quiet grey (a strong colour ends up in the fur), light for who is dark.
+BACK, LIGHT_BACK = (78, 92, 96), (208, 216, 220)
+DARK = re.compile(r"\b(black|dark|night|shadow|raven|crow|panther|charcoal|navy|bat|gr[ea]y)\b", re.I)
 
 
 class Studio:
@@ -221,7 +221,7 @@ class Studio:
         size = SIZE[role]
         k = min(size[0] * .7 / im.width, size[1] * .8 / im.height)
         im = im.resize((round(im.width * k), round(im.height * k)), Image.Resampling.BICUBIC)
-        out = Image.new("RGB", size, OTHER_BACK if GREEN_OR_DARK.search(words) else BACK)
+        out = Image.new("RGB", size, LIGHT_BACK if DARK.search(words) else BACK)
         out.paste(im, ((size[0] - im.width) // 2, round(size[1] * .9) - im.height), im)
         buf = io.BytesIO()
         out.filter(ImageFilter.GaussianBlur(size[0] / 90)).save(buf, "PNG")

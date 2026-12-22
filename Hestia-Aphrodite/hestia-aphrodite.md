@@ -31,8 +31,8 @@
   - From a sentence (page «Look», `look_create` in chat): the description becomes English tags (`api/llm/generate`, use case
     `aphrodite.describe`; without an answer the owner's words are used), then Apollo draws one picture per pose: `idle` first,
     when it is there the others (pet: run, sit, sleep, jump, play; assistant: talk, think, happy, judge, sleep). Each picture
-    **starts from the ready-made character in that pose**, grey (then in the colour of the `idle` just drawn) on a flat
-    background, strength 0.8: so the pose, the side it looks at and the empty background come out right with any model; a text
+    **starts from the ready-made character in that pose**, grey (then in the colour of the `idle` just drawn) on a quiet
+    grey background (light for a dark character; a strong colour would end up in the fur), strength 0.75: so the pose, the side it looks at and the empty background come out right with any model; a text
     alone does not get them. Same seed for all the poses, asked again = another seed.
   - From the owner's drawings: PNG, WebP, JPEG or GIF with a plain or transparent background; one is enough; several, or an
     animated GIF, are the frames of that pose.

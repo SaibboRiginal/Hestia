@@ -116,7 +116,7 @@ def _no_shadow(im: Image.Image, body: Image.Image, back: tuple[int, ...]) -> Ima
     box = body.getbbox()
     if not box:
         return body
-    band = max(4, round((box[3] - box[1]) * .16))
+    band = max(4, round((box[3] - box[1] + box[2] - box[0]) * .11))
     top, body, px = box[3] - band, body.copy(), im.load()
     for side in (min, max, min, max):
         m = body.load()
