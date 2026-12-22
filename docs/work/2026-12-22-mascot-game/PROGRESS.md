@@ -25,4 +25,4 @@
 - [x] Aphrodite: `/sticker` (WebP 512, white line around)
 - [x] Telegram: sends it after the text, never more often than the minimum gap (setting)
 - [x] Docs, swagger, texts, tests
-- [ ] PR green and merged
+- [x] PR green and merged

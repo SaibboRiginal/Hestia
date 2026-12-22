@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.3 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
-| **Status** | In development |
+| **Status** | Implemented (4 PRs); run with the real ComfyUI and the whole stack by the owner pending |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
