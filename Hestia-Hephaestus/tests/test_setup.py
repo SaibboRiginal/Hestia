@@ -309,7 +309,7 @@ def test_old_hand_written_lines_can_only_be_emptied(tmp_path):
     """2026-11-27: HECATE_MCP_<NAME>_URL/_KEY and GARMIN_EMAIL/PASSWORD moved into cards → Hephaestus may empty them."""
     repo = _repo(tmp_path)
     (repo / "Hestia-Hecate/app").mkdir(parents=True)
-    (repo / "Hestia-Hecate/app/.env").write_text("HECATE_MCP_NOTION_URL=https://x/mcp\nGARMIN_PASSWORD=pw\n")
+    (repo / "Hestia-Hecate/app/.env").write_text("HECATE_MCP_NOTION_URL=https://x/mcp\nGARMIN_PASSWORD=pw\nGOOGLE_REFRESH_TOKEN=rt\n")
     with pytest.raises(secrets.SecretRefused):
         secrets.set_connection_secret(repo, "hecate", "HECATE_MCP_NOTION_URL", "https://other")
     with pytest.raises(secrets.SecretRefused):
@@ -317,4 +317,6 @@ def test_old_hand_written_lines_can_only_be_emptied(tmp_path):
     secrets.set_connection_secret(repo, "hecate", "HECATE_MCP_NOTION_URL", "")
     secrets.set_connection_secret(repo, "hecate", "GARMIN_PASSWORD", "")
     secrets.set_connection_secret(repo, "hecate", "GOOGLE_REFRESH_TOKEN", "")   # 2026-12-22: old Google lines too
-    assert (repo / "Hestia-Hecate/app/.env").read_text() == "HECATE_MCP_NOTION_URL=\nGARMIN_PASSWORD=\n"
+    with pytest.raises(secrets.SecretRefused):
+        secrets.set_connection_secret(repo, "hecate", "GOOGLE_REFRESH_TOKEN", "new")
+    assert (repo / "Hestia-Hecate/app/.env").read_text() == "HECATE_MCP_NOTION_URL=\nGARMIN_PASSWORD=\nGOOGLE_REFRESH_TOKEN=\n"
