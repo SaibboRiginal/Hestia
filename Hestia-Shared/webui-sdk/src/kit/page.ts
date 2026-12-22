@@ -99,7 +99,8 @@ export class HxkHero extends LitElement {
     p { margin: 5px 0 0; color: var(--text-2); font-size: 14.5px; } p:empty { display: none; }
     .a { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
     @media (max-width: 860px) { :host { gap: 10px; min-height: 74px; flex-wrap: wrap; } .seat { width: 52px; height: 74px; } .t { flex-basis: 60%; } }
-    @media (max-width: 480px) { :host { min-height: 62px; } .seat { width: 44px; height: 62px; } .a { flex: 1 1 100%; justify-content: space-between; gap: 4px; } .a:not(:has(*)) { display: none; } }
+    @media (max-width: 480px) { :host { min-height: 62px; } .seat { width: 44px; height: 62px; } .a { flex: 1 0 calc(100% + var(--head-inset, 0px) + var(--head-inset-end, 0px)); justify-content: space-between; gap: 4px;
+      margin: 0 calc(-1 * var(--head-inset-end, 0px)) 0 calc(-1 * var(--head-inset, 0px)); } }
   `];
   constructor() { super(); this.kicker = ''; this.heading = ''; this.sub = ''; }
   firstUpdated() {

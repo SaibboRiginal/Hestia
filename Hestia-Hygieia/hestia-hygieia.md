@@ -195,3 +195,5 @@ The timeline names areas and scores of the diary in the owner's language, scores
 
 - «Already marked» is said with the name and the day; the notes of the week rules and the category shown by the widget are in the owner's language.
 - The buttons of the widgets keep their size when the widget is short of room.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: the page's sheets have an opaque background (`--surface-float`).

@@ -499,3 +499,10 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    (live rules only) → due jobs fired through Hub; one item → `external_ids=<key>`.
 3. Tool call: client → Hestia-MCP `/mcp` (worker thread) → Hub → module REST path or `/mcp` (sync handler in a
    worker thread) — a slow tool never blocks another call nor the health check.
+
+### Pages redesign 2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)
+1. Calendar: page → Chronos `/api/agenda/calendar` → Archive calendar rows (every source) + special days + holidays → layers;
+   a change → Hecate `/api/gateway/calendar/events` when the thing lives in Google/Outlook, then the Archive copy at once; a module's
+   date gets there with `params.calendar` on its agenda event (Kairos deadlines).
+2. Reminder: site, Telegram or tool `reminder_add` → Chronos `/api/agenda/calendar/reminder` → Archive (`local`) → at its time Chronos → Hermes.
+3. Documents: page → Lethe folders and files → Archive; Wardrobe: page → outfits of a piece → Archive.
