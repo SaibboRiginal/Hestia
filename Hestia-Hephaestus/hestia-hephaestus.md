@@ -450,8 +450,9 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
 - Connection keys (dossier `docs/work/2026-11-19-unified-connections`): `POST /api/setup/connection-secret
   {module, values: {ENV: value}}` is what a connection card of `hestia_common.connections` calls through the Hub.
   Only `<MODULE>_KEY_<NAME>` of that same module, for the modules in `secrets.CONNECTION_MODULES` (apollo, lares,
-  hecate → `app/.env`, hermes → `src/.env`); an empty value clears the key. Then the module re-reads them live
-  (`POST /api/connections/reload-keys`, in `service.LIVE`), else its container is re-created once →
+  hecate, oracle, echo → `app/.env`, hermes → `src/.env`; Oracle and Echo use it for the key typed on a provider's
+  card); an empty value clears the key. Then the module re-reads them live (`POST /api/connections/reload-keys`, Oracle
+  and Echo their own `…/setup/reload-keys`, in `service.LIVE`), else its container is re-created once →
   `{keys, applied, reloaded, detail}`; values are never logged or returned. Old lines written by hand before a card
   existed (`secrets.LEGACY_CLEARABLE`: Hecate's `HECATE_MCP_<NAME>_URL/_KEY`, `GARMIN_EMAIL/PASSWORD`, and since 2026-12-22 `GOOGLE_REFRESH_TOKEN`, `GOOGLE_TOKEN_JSON`, `GOOGLE_CREDENTIALS_JSON`, `GOOGLE_SERVICE_ACCOUNT_JSON`) can only be
   emptied, once their value moved into the card (2026-11-27).

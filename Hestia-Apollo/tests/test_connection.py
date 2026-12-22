@@ -156,3 +156,23 @@ def test_manifest_lists_the_card_for_the_catalog():
     assert web["connection"][0]["source"] == "/api/images/connections"
     setting = main.kit.settings._defs["apollo.comfyui.address"]
     assert setting["editor"] == "connection:apollo.comfyui"
+
+
+def test_after_a_restart_the_saved_key_is_read_from_the_file(tmp_path, monkeypatch):
+    """The container keeps the variables it was created with: a key saved later was lost at every restart."""
+    import os
+    monkeypatch.delenv("APOLLO_KEY_COMFYUI", raising=False)
+    (tmp_path / ".env").write_text("APOLLO_KEY_COMFYUI=abc\n", encoding="utf-8")
+    Connections("apollo", "/api/images/", env_file=tmp_path / ".env")
+    assert os.environ.pop("APOLLO_KEY_COMFYUI") == "abc"
+
+
+def test_comfyui_turned_on_later_becomes_linked_by_itself(world, monkeypatch):
+    from hestia_common import connections as shared
+    world["http"].up = False
+    c = world["c"]
+    c.post("/api/images/connections/comfyui", json={"values": {"address": "http://pc.local:8188"}})
+    world["http"].up = True
+    assert c.get("/api/images/connections").json()["items"][0]["state"] == "not_connected"      # asked a moment ago
+    monkeypatch.setattr(shared, "PROBE_FRESH_SECONDS", -1)
+    assert c.get("/api/images/connections").json()["items"][0]["state"] == "connected"

@@ -14,6 +14,8 @@ import os
 import re
 from typing import Any
 
+from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+
 logger = logging.getLogger("hestia_oracle.llm_providers")
 
 KEY_PREFIX = "ORACLE_KEY_"
@@ -147,7 +149,7 @@ def available(name: str) -> tuple[bool, str]:
         return False, f"provider '{name}' not configured"
     ptype = prov["type"]
     if ptype in _NEEDS_KEY and not api_key(name):
-        return False, f"{key_env(name)} not set"
+        return False, tr("The key is missing.")
     if ptype in ("openai", "llamacpp") and not url(name):
         return False, "address missing"
     if ptype in ("claude_cli", "llamacpp"):   # CLI login / server health probe (cached)

@@ -762,3 +762,5 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 - `host.api` errors are sentences for people (403 «Not allowed», 502/503/504 «Not available right now», 5xx «Something went wrong, try again», 4xx the module's detail, no network «You are offline»).
 - Settings: an object setting with its own editor (`llm_*`) shows only the link to it, no JSON.
 - The chat queued notice has no emoji and is translated also right after a restart (`Texts` waits up to 3 s for the catalog). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: `/setup?step=<screen>` opens the guided setup on one step (used by the backup page for the passphrase).

@@ -68,7 +68,7 @@ def test_initiate_missing_client_creds(client, monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "")
     resp = client.post("/api/gateway/auth/initiate/google")
     assert resp.status_code == 400
-    assert "Desktop app" in resp.json()["detail"]["hint"]
+    assert "Google" in resp.json()["detail"]["error"] and "KEY" not in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit
@@ -118,7 +118,7 @@ def test_complete_rejects_state_mismatch(client, google_env, monkeypatch):
     resp = client.post("/api/gateway/auth/complete/google",
                        json={"code": "http://localhost/?state=WRONG&code=x"})
     assert resp.status_code == 400
-    assert "state mismatch" in resp.json()["detail"]["error"]
+    assert "tentativo precedente" in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit
@@ -128,7 +128,7 @@ def test_complete_reports_google_error_with_hint(client, google_env, monkeypatch
         400, {"error": "redirect_uri_mismatch", "error_description": "Bad Request"})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert "Desktop app" in resp.json()["detail"]["hint"]
+    assert "App desktop" in resp.json()["detail"]["hint"]
 
 
 @pytest.mark.unit
@@ -138,7 +138,7 @@ def test_complete_without_refresh_token(client, google_env, monkeypatch):
         200, {"access_token": "a", "expires_in": 3600})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert "refresh_token" in resp.json()["detail"]["error"]
+    assert "duraturo" in resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit

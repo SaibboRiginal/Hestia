@@ -4796,6 +4796,23 @@ paths:
         "400": {description: "Invalid value (unknown standard, chain without steps)"}
         "502": {description: Themis refused the change}
 
+  /oracle/api/ui/models/providers/{name}/key:
+    post:
+      tags: [Oracle]
+      summary: The key typed on a model provider's card (empty = removed), saved through Hephaestus and used at once
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {key: {type: string}}}
+      responses:
+        "200": {description: "{status, key_set} (never the key)"}
+        "404": {description: Provider not saved yet}
+        "422": {description: Key refused or not saved, reason in words}
+
   /oracle/api/ui/models/quota/reset:
     post:
       tags: [Oracle]
@@ -13851,6 +13868,23 @@ paths:
         - url: http://localhost:19021
       responses:
         "200": {description: OK}
+
+  /api/voice/providers/{name}/key:
+    post:
+      tags: [Echo]
+      summary: "The key typed on a speech provider's card (empty = removed), saved through Hephaestus and used at once"
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {key: {type: string}}}
+      responses:
+        "200": {description: "{status, key_set} (never the key)"}
+        "404": {description: Provider not saved yet}
+        "422": {description: "Key refused or not saved, reason in words"}
 
   /api/voice/providers/{name}/retry:
     post:

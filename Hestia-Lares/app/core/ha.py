@@ -75,7 +75,8 @@ class HomeAssistant:
             resp = self.http.request(method, f"{self.url}{path}", json=body, timeout=timeout,
                                      headers={"Authorization": f"Bearer {self.token}"})
         except requests.RequestException as exc:
-            raise HAError(tr("home not reachable: {0}", exc)) from exc
+            logger.warning("event=lares_ha_unreachable error=%s", type(exc).__name__)
+            raise HAError(tr("Home Assistant does not answer at this address.")) from exc
         if resp.status_code == 401:
             raise HAError(tr("invalid home token"))
         if resp.status_code >= 400:

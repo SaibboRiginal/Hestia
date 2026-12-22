@@ -1902,6 +1902,7 @@ def _poll_microsoft_oauth() -> dict:
             return {"status": "pending", "provider": "microsoft", "error": error}
         # Token declined, expired, or other terminal error
         _pending_auth.pop("microsoft", None)
+        logger.warning("event=microsoft_oauth_not_completed code=%s", error)     # e.g. expired_token, access_denied
         return {"status": "error", "provider": "microsoft", "error": result.get("error_description", error)}
     except Exception as exc:
         logger.error("event=microsoft_oauth_poll_error error=%s", exc)
@@ -1929,10 +1930,20 @@ connections.register(connections.GoogleConnector(
     save_client=_google_words(lambda v: gateway_auth_google_client(v)),
     initiate=_google_words(_initiate_google_oauth),
     complete=_google_words(lambda code: _complete_google_oauth({"code": code})),
-    cancel=lambda: gateway_auth_cancel("google")))
+    cancel=lambda: gateway_auth_cancel("google"), unlink=lambda: _google_unlink()))
 connections.register(connections.GmailPushConnector(
     settings=hecate_settings, topic_key=gmail_pubsub.TOPIC, subscription_key=gmail_pubsub.SUBSCRIPTION, status=gmail_push.status,
     restart=lambda: _restart_gmail_push()))
+
+
+def _google_unlink() -> None:
+    """The saved access is deleted (the Google app typed in the card stays: linking again is one button)."""
+    _google_provider.forget_token()
+    if os.getenv(_google_provider.SERVICE_ACCOUNT_KEY):
+        connections.hub.save_secret("google_service_account", "")
+    _reinit_calendar_registry()
+    mail_gateway.reset()
+    drive_files.reset()
 
 
 def _outlook_unlink() -> None:
@@ -1971,10 +1982,14 @@ def _adopt_old_google_lines() -> None:
         legacy = _google_provider.legacy_service_account()
         if legacy and not os.getenv(_google_provider.SERVICE_ACCOUNT_KEY):
             connections.hub.save_secret("google_service_account", base64.b64encode(legacy.encode()).decode())
-        connections.hub.clear_legacy(list(_GOOGLE_OLD_ENV))
-        for env in _GOOGLE_OLD_ENV:
+        # A token that could not be written to data/ exists only in its old line: that line stays for the next start.
+        moved = [e for e in _GOOGLE_OLD_ENV
+                 if e not in _google_provider.LEGACY_TOKEN_ENVS or not _google_provider.token_move_failed]
+        if moved:
+            connections.hub.clear_legacy(moved)
+        for env in moved:
             os.environ.pop(env, None)
-        logger.info("[🔄] event=google_env_lines_adopted lines=%d", len(_GOOGLE_OLD_ENV))
+        logger.info("[🔄] event=google_env_lines_adopted lines=%d", len(moved))
         _GOOGLE_OLD_ENV.clear()
     except Exception as exc:  # noqa: BLE001
         logger.warning("[🔄] event=google_env_lines_adopt_failed error=%s — kept, next start tries again",

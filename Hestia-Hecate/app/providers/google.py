@@ -55,6 +55,9 @@ LEGACY_ACCOUNT_ENVS = ("GOOGLE_CREDENTIALS_JSON", "GOOGLE_SERVICE_ACCOUNT_JSON")
 SERVICE_ACCOUNT_KEY = "HECATE_KEY_GOOGLE_SERVICE_ACCOUNT"     # base64 of the service account JSON
 
 
+token_move_failed = False     # the token could not be written: main keeps its old line
+
+
 def adopt_env_token() -> bool:
     """An old refresh token in .env becomes the token file when there is none yet → True if one was moved."""
     rt = os.getenv("GOOGLE_REFRESH_TOKEN", "").strip()
@@ -74,8 +77,18 @@ def adopt_env_token() -> bool:
         return False
     data.setdefault("token_uri", "https://oauth2.googleapis.com/token")
     GoogleCalendarProvider.persist_token(data)
+    global token_move_failed
+    token_move_failed = not has_stored_token()
+    if token_move_failed:
+        logger.warning("[🔄] event=google_token_adopt_failed — the old line is kept, next start tries again")
+        return False
     logger.info("[🔄] event=google_token_adopted_from_env")
     return True
+
+
+def forget_token() -> None:
+    """«Unlink» on the Google card."""
+    _drop_token_file("unlinked")
 
 
 def legacy_service_account() -> str:

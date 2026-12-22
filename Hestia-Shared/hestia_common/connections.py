@@ -31,6 +31,7 @@ import logging
 import os
 import re
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -45,6 +46,9 @@ GROUPS = ("account", "device", "home_service")
 STATES = ("connected", "waiting", "not_connected")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 _ADDRESS_RE = re.compile(r"^https?://[^\s/]+(:\d{1,5})?(/[^\s]*)?$")
+_KEY_OK = re.compile(r"^[\x21-\x7e]{1,4096}$")      # what Hephaestus accepts in a .env line
+PROBE_FRESH_SECONDS = 60      # an older «Test» is asked again when the card is drawn…
+PROBE_WAIT_SECONDS = 2        # …waiting at most this long before showing the last answer
 
 
 class ConnectError(RuntimeError):
@@ -61,6 +65,40 @@ def field(name: str, label: str, type_: str = "text", placeholder: str = "", val
 def key_env(module: str, name: str) -> str:
     """``apollo`` + ``comfyui`` → ``APOLLO_KEY_COMFYUI`` (the only secret names a connection writes)."""
     return f"{module.upper()}_KEY_{re.sub(r'[^A-Z0-9]+', '_', name.upper()).strip('_')}"
+
+
+def clean_key(value: Any) -> str:
+    """A key as pasted by a person: no spaces around, no «Bearer » in front (it is added when it is sent)."""
+    return re.sub(r"^bearer\s+", "", str(value or "").strip(), flags=re.IGNORECASE)
+
+
+def send_keys(module: str, envs: dict[str, str], hub_api_url: str | None = None) -> None:
+    """Hephaestus writes ``envs`` into the ``.env`` of ``module`` (empty = removed), which re-reads them at once; this
+    process sees them too. Raises ``ConnectError`` in words. The only way a module saves a key (cards, providers)."""
+    hub = (hub_api_url or os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")).rstrip("/")
+    if any(v and (not _KEY_OK.match(v) or v.startswith("#")) for v in envs.values()):
+        raise ConnectError(tr("This key does not look right: it has no spaces and no line breaks. Copy it again."))
+    try:
+        resp = requests.post(f"{hub}/route/hephaestus/api/setup/connection-secret",
+                             json={"method": "POST", "headers": {}, "query": {}, "timeout_seconds": 40,
+                                   "body": {"module": module, "values": envs}},
+                             timeout=45)
+        resp.raise_for_status()
+        routed = resp.json() or {}
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[🔄] event=connection_secret_unsaved module=%s keys=%d error=%s", module, len(envs),
+                       type(exc).__name__)
+        raise ConnectError(tr("I couldn't save the key: try again in a minute.")) from None
+    status, payload = int(routed.get("status_code", 500)), routed.get("payload") or {}
+    if status >= 400 or not (isinstance(payload, dict) and payload.get("applied", False)):
+        logger.warning("event=connection_secret_refused module=%s keys=%d status=%s", module, len(envs), status)
+        raise ConnectError(tr("I couldn't save the key: try again in a minute."))
+    for env, value in envs.items():         # the live re-read already ran; make sure this process sees it
+        if value:
+            os.environ[env] = value
+        else:
+            os.environ.pop(env, None)
+    logger.info("event=connection_secret_saved module=%s keys=%d", module, len(envs))
 
 
 def _now() -> str:
@@ -117,7 +155,8 @@ class Connections:
     """The connectors of one module + their routes under the module's plugin ``api_prefix``."""
 
     def __init__(self, module: str, prefix: str, *, env_file: str | os.PathLike | None = None,
-                 hub_api_url: str | None = None):
+                 hub_api_url: str | None = None, legacy: str = ""):
+        """``legacy``: regex of old hand-written names of this module (Hephaestus ``LEGACY_CLEARABLE``)."""
         if not prefix.startswith("/api/") or not prefix.endswith("/"):
             raise ValueError("prefix must look like /api/<something>/ (the plugin api_prefix)")
         self.module = module.strip().lower()
@@ -125,6 +164,20 @@ class Connections:
         self.env_file = Path(env_file) if env_file else None
         self.hub_api_url = (hub_api_url or os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")).rstrip("/")
         self._registry: dict[str, Connector] = {}
+        self._load_file(legacy)
+
+    def _load_file(self, legacy: str) -> None:
+        """At start the file wins over the container's own variables: Docker reads ``env_file`` only when a container is
+        created, so after a restart (or a reboot of the PC) a key saved by a card would be missing, and one removed, or
+        an old line emptied, would come back."""
+        if not self.env_file:
+            return
+        from hestia_common import env_keys
+        env_keys.reload(self.env_file, f"{self.module.upper()}_KEY_")
+        if legacy:
+            for name, value in env_keys.read(self.env_file, "").items():
+                if not value and re.fullmatch(legacy, name):
+                    os.environ.pop(name, None)
 
     # ── registry ────────────────────────────────────────────────────────────
     def register(self, c: Connector) -> Connector:
@@ -172,41 +225,12 @@ class Connections:
         self._send({str(e): "" for e in envs})
 
     def _send(self, envs: dict[str, str]) -> None:
-        try:
-            resp = requests.post(f"{self.hub_api_url}/route/hephaestus/api/setup/connection-secret",
-                                 json={"method": "POST", "headers": {}, "query": {}, "timeout_seconds": 40,
-                                       "body": {"module": self.module, "values": envs}},
-                                 timeout=45)
-            resp.raise_for_status()
-            routed = resp.json() or {}
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("[🔄] event=connection_secret_unsaved module=%s keys=%d error=%s", self.module,
-                           len(envs), type(exc).__name__)
-            raise ConnectError(tr("I couldn't save the key: try again in a minute.")) from None
-        status, payload = int(routed.get("status_code", 500)), routed.get("payload") or {}
-        if status >= 400 or not (isinstance(payload, dict) and payload.get("applied", False)):
-            detail = payload.get("detail") if isinstance(payload, dict) else ""
-            logger.warning("event=connection_secret_refused module=%s keys=%d status=%s", self.module,
-                           len(envs), status)
-            raise ConnectError(tr("I couldn't save the key: {0}", str(detail or status)[:160]))
-        for env, value in envs.items():         # the live re-read already ran; make sure this process sees it
-            if value:
-                os.environ[env] = value
-            else:
-                os.environ.pop(env, None)
-        logger.info("event=connection_secret_saved module=%s keys=%d", self.module, len(envs))
+        send_keys(self.module, envs, self.hub_api_url)
 
     def reload_keys(self) -> list[str]:
         """Re-read ``<MODULE>_KEY_*`` from the module's ``.env`` (empty line = removed) → the names that have a value."""
         from hestia_common import env_keys
-        prefix = f"{self.module.upper()}_KEY_"
-        found = env_keys.read(self.env_file, prefix) if self.env_file else {}
-        for name, value in found.items():
-            if value:
-                os.environ[name] = value
-            else:
-                os.environ.pop(name, None)
-        names = sorted(n for n, v in found.items() if v)
+        names = env_keys.reload(self.env_file, f"{self.module.upper()}_KEY_") if self.env_file else []
         for c in self._registry.values():
             try:
                 c.on_keys()
@@ -234,8 +258,7 @@ class Connections:
         except Exception as exc:  # noqa: BLE001 — the reason in words, never a stack trace
             logger.warning("[🔄] event=connection_%s_failed module=%s id=%s error=%s", what, self.module, c.id,
                            type(exc).__name__)
-            raise HTTPException(status_code=422, detail=tr("{0} did not answer ({1}): try again.", c.label,
-                                                           type(exc).__name__))
+            raise HTTPException(status_code=422, detail=tr("{0} did not answer: try again.", tr(c.label)))
         return {"status": "ok", **out, "item": c.item()}
 
     def _test(self, c: Connector) -> dict:
@@ -303,7 +326,8 @@ class AddressConnector(Connector):
         self.connections, self.settings, self.setting_key = connections, settings, setting_key
         self.probe, self._apply = probe, apply
         self.editing = False
-        self.last: dict | None = None            # the last «Test» (cached: the list never waits for the network)
+        self.last: dict | None = None            # the last «Test» (asked again when older than PROBE_FRESH_SECONDS)
+        self._probed = 0.0
         self._address: str | None = None          # what the card saved, before Themis pushes it back
         self._lock = threading.Lock()
         if hasattr(settings, "on_change"):
@@ -347,7 +371,7 @@ class AddressConnector(Connector):
             step["guide"] = [tr(g) for g in self.guide]
         return step
 
-    def _probe(self, timeout_note: bool = False) -> dict:
+    def _probe(self) -> dict:
         with self._lock:
             try:
                 out = self.probe(self.address(), self.key()) or {}
@@ -356,7 +380,19 @@ class AddressConnector(Connector):
                 out = {"ok": False, "detail": tr("{0} does not answer.", self.label)}
             self.last = {"ok": bool(out.get("ok")), "detail": str(out.get("detail") or ""),
                          "facts": list(out.get("facts") or []), "at": _now()}
+            self._probed = time.monotonic()
             return self.last
+
+    def _fresh(self) -> dict:
+        """The last answer, asked again when old (the program may have been off, or gone off, since): the list waits a
+        moment for it, never for the whole timeout of a service that is down."""
+        if self.last is None:
+            return self._probe()
+        if time.monotonic() - self._probed > PROBE_FRESH_SECONDS and not self._lock.locked():
+            t = threading.Thread(target=self._probe, daemon=True, name=f"probe-{self.id}")
+            t.start()
+            t.join(PROBE_WAIT_SECONDS)
+        return self.last or {"ok": False, "detail": "", "facts": []}
 
     def state(self) -> dict:
         addr = self.address()
@@ -365,7 +401,7 @@ class AddressConnector(Connector):
             return {"state": "not_connected", "detail": "", "step": self._form(), "actions": actions}
         if self.key_required and not self.connections.has_key(self.id):
             return {"state": "not_connected", "detail": tr("The key is missing."), "step": self._form(), "actions": []}
-        last = self.last or self._probe()
+        last = self._fresh()
         edit = {"id": "edit", "label": tr("Change"), "icon": "edit"}
         forget = {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}
         if last["ok"]:
@@ -374,7 +410,7 @@ class AddressConnector(Connector):
 
     def submit(self, values: dict) -> dict:
         addr = str(values.get("address") or "").strip().rstrip("/")
-        key = str(values.get("key") or "").strip()
+        key = clean_key(values.get("key"))
         if not addr:
             raise ConnectError(tr("Type the address."))
         if not _ADDRESS_RE.match(addr):

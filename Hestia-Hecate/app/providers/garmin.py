@@ -156,6 +156,11 @@ class GarminService:
         logger.info("event=garmin_connected step=code")
         return {"status": "connected"}
 
+    def cancel(self) -> None:
+        """The code never came: back to email and password."""
+        with self._lock:
+            self._pending = None
+
     def forget(self) -> dict:
         with self._lock:
             for f in self.dir.glob("*") if self.dir.is_dir() else []:

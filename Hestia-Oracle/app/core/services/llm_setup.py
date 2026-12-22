@@ -324,7 +324,7 @@ def test(provider: str, model: str = "") -> dict[str, Any]:
         return {"ok": False, "detail": tr("This service is not configured.")}
     ok, why = llm_providers.available(provider)
     if not ok:
-        return {"ok": False, "detail": tr("The key is missing.") if "not set" in why else why}
+        return {"ok": False, "detail": why}
     listed, error = _list_checked(provider)
     if error:
         return {"ok": False, "detail": error, "models": []}
