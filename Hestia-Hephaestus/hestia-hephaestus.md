@@ -445,7 +445,8 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   Echo's `/api/voice/setup/*`; `voice/apply` takes per direction a list of steps in order, and `brain/apply` takes
   `cloud_models {service: [models]}` in order, both passed on as they are),
   `HESTIA_BACKUP_PASSPHRASE` (→ root `.env`, archive). Values: one line of printable ASCII; ids numeric; bot token
-  in BotFather form. Written atomically (active line, else the commented `# KEY=` line, else appended); a value is
+  in BotFather form. Written atomically (active line, else the commented `# KEY=` line, else appended) and given to the owner of
+  the folder (this container is root: on Linux the installer run by the user must read them); a value is
   never logged or returned (`event=setup_secret_set key=… file=… services=…`).
 - Connection keys (dossier `docs/work/2026-11-19-unified-connections`): `POST /api/setup/connection-secret
   {module, values: {ENV: value}}` is what a connection card of `hestia_common.connections` calls through the Hub.

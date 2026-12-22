@@ -51,6 +51,17 @@ def test_write_env_replaces_active_then_commented_then_appends(tmp_path):
     assert secrets.is_set(repo, "TELEGRAM_BOT_TOKEN") and not secrets.is_set(repo, "ALLOWED_USER_ID")
 
 
+def test_a_new_key_file_belongs_to_the_owner_of_the_folder(tmp_path, monkeypatch):
+    """Linux, installer run again by a normal user: «Hestia-Hermes/src/.env: permission denied», the file was root's."""
+    repo = _repo(tmp_path)
+    given = []
+    monkeypatch.setattr(secrets.os, "chown", lambda path, uid, gid: given.append((uid, gid)))
+    secrets.set_connection_secret(repo, "hermes", "HERMES_KEY_VAPID_PRIVATE", "abc")
+    folder = (repo / "Hestia-Hermes/src").stat()
+    assert given == [(folder.st_uid, folder.st_gid)]
+    assert (repo / "Hestia-Hermes/src/.env").read_text() == "HERMES_KEY_VAPID_PRIVATE=abc\n"
+
+
 def test_merged_env_updates_and_adds():
     assert secrets.merged_env(["A=1", "B=2"], {"A": "9", "C": "3"}) == ["A=9", "B=2", "C=3"]
 

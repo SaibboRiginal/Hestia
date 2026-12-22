@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Linux: running the installer again to update no longer stops on a key file that Hestia had written as administrator → `docs/work/2026-10-30-one-click-setup/` [ai]
 - Characters drawn by ComfyUI are cartoons with big simple eyes, no longer half real dolls, and keep the same hair, colours and clothes in every pose → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Every button, widget and setting of the site pressed one by one, on computer and phone (80 pages, 37 widgets, 332 settings): the archive no longer stops when many calls arrive together, a house without an address no longer ends up near Turin, settings and pages open quickly, «what do I have to do today» counts the plan too, widgets can be moved on the phone, about forty smaller faults and texts → `docs/work/2026-12-22-every-button/` [ext-chat]
 - Gemini answers again on a freshly built image: Google's library had moved its default to a version without the «…-latest» models Hestia uses → `docs/work/2026-12-22-every-button/` [ext-chat]

@@ -28,6 +28,10 @@ on:
         description: "Also install the published release on Linux, like a new user (ready-made images, ~5 min)"
         type: boolean
         default: false
+      upgrade:
+        description: "Before a release: install the published one, fill it with data, move it to this branch built from scratch (~15 min)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -153,6 +157,74 @@ jobs:
           docker inspect -f '{{.Config.Image}}' hestia_webui hestia_oracle hestia_hub | tee images.txt
           test "$(grep -c -- "-${newest#v}\$" images.txt)" = 3
           curl -fsS http://localhost:19001/health && curl -fsS -o /dev/null http://localhost:19015
+      - name: Log on failure
+        if: failure()
+        run: tail -n 200 ~/.local/state/hestia-install/install.log || true
+
+  # The next version before its tag: libraries are not pinned, so images built today can behave differently from the
+  # published ones with the same code. Their versions are listed side by side.
+  upgrade-linux:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.upgrade }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      SQL: docker exec hestia_db psql -U hestia_admin -d hestia_memory -At -c
+      KEPT: hercules_records selfcare_records wardrobe_records people_records food_records deadlines_records setting_values
+    steps:
+      - name: Install the published release
+        run: |
+          curl -fsSL -o install.sh "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/install.sh"
+          bash install.sh --dir "$HOME/Hestia" --no-browser
+      - name: Fill it with data
+        run: |
+          cd "$HOME/Hestia"
+          python3 tools/cloud_test.py flows hercules hygieia wardrobe life > flows.txt || true   # chat steps need a model
+          tail -n 1 flows.txt
+          curl -fsS -X PUT http://localhost:19016/api/settings/key/themis.personal.assistant_name \
+            -H 'content-type: application/json' -d '{"value": "Teo", "actor": "user"}'
+          for t in $KEPT; do echo "$t $($SQL "select count(*) from $t")"; done | tee "$HOME/before.txt"
+          for c in $(docker ps --format '{{.Names}}' | grep '^hestia_' | sort); do
+            docker exec "$c" python -m pip list --format=freeze 2>/dev/null | sed "s/^/$c /" || true
+          done > "$HOME/libs-before.txt"
+      - name: Move it to this branch, images built from scratch
+        run: |
+          cd "$HOME/Hestia"
+          git fetch -q origin "${GITHUB_REF_NAME}"
+          git checkout -q -B "${GITHUB_REF_NAME}" "origin/${GITHUB_REF_NAME}"
+          bash install.sh --channel latest --no-browser
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+      - name: Fresh images, every module on, data kept
+        run: |
+          cd "$HOME/Hestia"
+          docker ps -a --format '{{.Names}} {{.Image}} {{.Status}}' | sort
+          if docker ps -a --format '{{.Image}}' | grep -q '^ghcr.io/'; then echo "::error::a published image is still in use"; exit 1; fi
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -v '^hestia_telegram ' | grep -v ' Up '; then exit 1; fi
+          sleep 30
+          for page in "" today chat settings connections setup; do
+            curl -fsS -o /dev/null -w "/$page %{http_code}\n" "http://localhost:19015/$page"
+          done
+          curl -fsS http://localhost:19016/api/settings/key/themis.personal.assistant_name | grep -q Teo
+          checked=0
+          while read -r t n; do
+            now="$($SQL "select count(*) from $t")"; echo "$t $n -> $now"
+            [ "$now" -ge "$n" ] || { echo "::error::rows lost in $t"; exit 1; }
+            checked=$((checked + 1))
+          done < "$HOME/before.txt"
+          test "$checked" = "$(echo $KEPT | wc -w)"
+      - name: Libraries that changed version
+        run: |
+          for c in $(docker ps --format '{{.Names}}' | grep '^hestia_' | sort); do
+            docker exec "$c" python -m pip list --format=freeze 2>/dev/null | sed "s/^/$c /" || true
+          done > "$HOME/libs-after.txt"
+          wc -l "$HOME/libs-before.txt" "$HOME/libs-after.txt"
+          test -s "$HOME/libs-before.txt" && test -s "$HOME/libs-after.txt"
+          diff "$HOME/libs-before.txt" "$HOME/libs-after.txt" | grep '^[<>]' || echo "no library changed version"
+      - name: Errors in the logs since the move
+        if: always()
+        run: |
+          for c in $(docker ps --format '{{.Names}}' | grep '^hestia_' | sort); do
+            docker logs "$c" 2>&1 | grep -E "Traceback|\| ERROR \|" | grep -v "11434" | cut -c1-240 | sort | uniq | head -n 5 | sed "s/^/$c: /" || true
+          done
       - name: Log on failure
         if: failure()
         run: tail -n 200 ~/.local/state/hestia-install/install.log || true
