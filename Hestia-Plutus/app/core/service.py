@@ -660,6 +660,12 @@ class Plutus:
         review = sum(1 for t in rows if t.get("status") == "to_review")
         if review:
             done.append({"text": (tr("1 transaction to review") if review == 1 else tr("{0} transactions to review", review)), "tone": "warning"})
+        found = [t for t in rows if t.get("source") in ("email", "phone") and t["amount"] < 0]
+        handled = []
+        if found:
+            total = money(sum(-t["amount"] for t in found))
+            handled.append({"text": tr("1 payment written down for you: {0}", total) if len(found) == 1
+                            else tr("{0} payments written down for you: {1} in all", len(found), total)})
         for r in self.recurring():
             if r.get("status") == "confirmed" and r.get("next") == nxt.isoformat():
                 upcoming.append({"text": f"{r['merchant']} {money(float(r.get('amount') or 0))}"})
@@ -672,7 +678,7 @@ class Plutus:
                 s = self.summary()
                 if s.get("budget"):
                     note = f"{s['label']}: {money(s['spent'])} su {money(s['budget'])}"
-        return {"done": done, "next": upcoming, "note": note}
+        return {"done": done, "next": upcoming, "handled": handled, "note": note}
 
     def context_text(self, budget: int = 400) -> str:
         s = self.summary()

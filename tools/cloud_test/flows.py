@@ -830,7 +830,7 @@ def flow_mcp(ctx: dict) -> None:
 
 # ── WebUI in Chromium: pages with data, Home, notifications, chat ────────────
 
-PAGES = ["/home", "/p/hercules/training", "/p/hercules/plans", "/p/hercules/history", "/p/hercules/progress",
+PAGES = ["/today", "/home", "/p/hercules/training", "/p/hercules/plans", "/p/hercules/history", "/p/hercules/progress",
          "/p/hercules/body", "/p/hygieia/today", "/p/hygieia/routine", "/p/hygieia/products", "/p/hygieia/stats",
          "/p/hygieia/groceries", "/p/wardrobe/pieces", "/p/wardrobe/outfit", "/p/wardrobe/what-to-wear",
          "/p/wardrobe/stats", "/p/wardrobe/lists", "/p/hermes/notifications", "/p/hermes/deliveries",

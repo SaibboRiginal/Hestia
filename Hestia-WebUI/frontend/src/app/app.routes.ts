@@ -34,7 +34,7 @@ export const routes: Routes = [
       { path: 'system', loadComponent: () => import('./features/system/system-page.component').then(m => m.SystemPageComponent), title: tr('System · {assistant}') },
       { path: 'd/:id', loadComponent: () => import('./features/plugins/dashboard-page.component').then(m => m.DashboardPageComponent), title: tr('Dashboard · {assistant}') },
       { matcher: pluginPageMatcher, loadComponent: () => import('./features/plugins/plugin-page.component').then(m => m.PluginPageComponent), title: assistantName() },
-      { path: '', pathMatch: 'full' as const, redirectTo: 'home' },
+      { path: '', pathMatch: 'full' as const, redirectTo: 'today' },
     ],
   },
   { path: '**', redirectTo: '' },

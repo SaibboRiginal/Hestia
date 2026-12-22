@@ -69,7 +69,7 @@ function store(key: string, value: string): void {
         </button>
       }
       <span class="sp"></span>
-      <a class="out" routerLink="/home" (click)="leave()">{{ "I finish after" | tr }}</a>
+      <a class="out" routerLink="/today" (click)="leave()">{{ "I finish after" | tr }}</a>
     </header>
     <div class="progress" aria-hidden="true"><span [style.width.%]="100 * (index() + 1) / screens().length"></span></div>
 
@@ -954,7 +954,7 @@ export class SetupPageComponent {
         await this.api.complete();
         try { localStorage.removeItem(SCREEN_KEY); } catch { /* ignore */ }
         this.leave();
-        void this.router.navigateByUrl('/home');
+        void this.router.navigateByUrl('/today');
         return;
       }
       this.forward();

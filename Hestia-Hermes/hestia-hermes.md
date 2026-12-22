@@ -210,6 +210,7 @@ are spread over `/api/notifications`, `/api/events`…, so the pages use small `
   page, `before` cursor). Items shown in a visible tab for 1.5 s are marked seen. While visible the page polls
   `/api/ui/inbox/counts` every 20 s and reloads when the counters move (no SignalR in plugins). Sidebar **badge**
   = page badge `{source: /api/ui/inbox/counts, field: unread}`. Deep link `?filter=unread|pending|all&source=`.
+  `filter=pending` reads up to 200 open notices and then applies `limit`: old ones still waiting are never hidden by newer ones.
   The live toasts stay in the WebUI shell (it is the client); the page's *Avvisi a comparsa* select writes the
   shell's own preference (`localStorage` `hestia_notification_prefs`, same origin) and fires the window event
   `hestia:notification-prefs` `{toast}`. «Reply»/«Open» on a toast opens `?focus=<id>`: filter «All», that

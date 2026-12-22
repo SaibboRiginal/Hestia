@@ -175,3 +175,42 @@ def test_standard_and_recap_endpoints(store):
     assert client.post("/api/agenda/standard/nope/restore").status_code == 404
     piece = client.get("/api/module/recap", params={"day": date(2020, 1, 1).isoformat()}).json()
     assert piece == {"module": "chronos", "empty": True}
+
+
+# ── the whole day on one line of time (docs/work/2026-12-22-today-page) ──────
+@pytest.mark.unit
+def test_day_puts_calendar_reminders_and_plan_in_order(store):
+    from services import coach, day_view
+    A, rows, calendar = store
+    today = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    calendar.append(_event("Ferie", today, today + timedelta(days=1), all_day=True))
+    calendar.append(_event("Cena con Luca", today.replace(hour=23, minute=58), today.replace(hour=23, minute=59)))
+    calendar.append(_event("Dentista", today, today.replace(minute=1)))
+    mine = _job("mine", owner="user", created_by="user", start=today.replace(hour=23, minute=57).isoformat())
+    rows["mine"] = {**mine, "title": "Chiamare Anna", "recurrence": None}
+    rows["mine"]["meta"]["type"] = "task"
+    rows["argus.check"] = {**_job("argus.check", owner="argus", created_by="argus",
+                                  start=today.replace(hour=12).isoformat()), "title": "Ricontrollo", "recurrence": None}
+    rows["argus.check"]["meta"]["type"] = "task"
+    plan = [{"key": "coach.x", "title": "Allenamento", "start_at": today.replace(minute=2).isoformat(), "end_at": None,
+             "reason": "2/3 questa settimana", "module": "hercules", "link": "today", "status": "done"}]
+    with patch.object(coach, "today_items", return_value=plan):
+        items = day_view.day(today.date())
+    titles = [i["title"] for i in items]
+    assert titles[0] == "Ferie" and "Ricontrollo" not in titles          # all-day first, no job of the assistant
+    assert [t for t in titles if t in ("Dentista", "Allenamento", "Chiamare Anna", "Cena con Luca")] == \
+        ["Dentista", "Allenamento", "Chiamare Anna", "Cena con Luca"]
+    by = {i["title"]: i for i in items}
+    assert by["Allenamento"]["state"] == "done" and by["Allenamento"]["page"] == "today"
+    if datetime.now(TZ) < today.replace(hour=23, minute=57):
+        assert by["Chiamare Anna"]["state"] == "next" and by["Cena con Luca"]["state"] == "later"
+
+
+@pytest.mark.unit
+def test_day_goes_on_without_a_source_that_fails(store):
+    from services import coach, day_view
+    _, _, calendar = store
+    today = datetime.now(TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    calendar.append(_event("Dentista", today.replace(hour=9), today.replace(hour=10)))
+    with patch.object(coach, "today_items", side_effect=RuntimeError("down")):
+        assert [i["title"] for i in day_view.day(today.date())] == ["Dentista"]

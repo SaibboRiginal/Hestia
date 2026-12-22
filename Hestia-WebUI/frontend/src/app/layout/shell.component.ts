@@ -43,7 +43,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
       <nav class="rail hx-glass" [attr.aria-label]="'Main menu' | tr">
-        <a class="logo" routerLink="/home" [title]="name" [attr.aria-label]="name"><hx-logo [size]="30" /></a>
+        <a class="logo" routerLink="/today" [title]="name" [attr.aria-label]="name"><hx-logo [size]="30" /></a>
         @for (b of railTop(); track b.g) {
           <a class="rb" [routerLink]="nav.linkOf(b.g)" [class.on]="nav.group() === b.g" [attr.aria-current]="nav.group() === b.g ? 'page' : null"
              (click)="openPanel()" [title]="b.label"><hx-icon [name]="b.icon" [size]="20" /><span>{{ b.label }}</span></a>
@@ -425,8 +425,9 @@ export class ShellComponent {
     const g = this.nav.group();
     return g === 'agenda' || g === 'assistant' || g === 'notifications' ? this.nav.byPlace()[g] : [];
   });
-  /** Today: Home, the owner's other dashboards, Discover. */
+  /** Today: the day, Home, the owner's other dashboards, Discover. */
   readonly todayLinks = computed<NavLink[]>(() => [
+    { id: 'app.today', label: tr('Your day'), icon: 'sun', link: '/today', online: true, badge: 0, color: '' },
     { id: 'app.home', label: tr('alt::Home'), icon: 'home', link: '/home', online: true, badge: 0, color: '' },
     ...this.plugins.dashboards().filter(d => d.id !== 'home' && d.id !== 'system')
       .map(d => ({ id: 'dash.' + d.id, label: d.title, icon: d.icon || 'grid', link: '/d/' + d.id, online: true, badge: 0, color: '' })),
