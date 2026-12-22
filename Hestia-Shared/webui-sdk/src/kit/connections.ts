@@ -167,7 +167,7 @@ export class HxkConnections extends LitElement {
       ${s.link ? html`<a href=${s.link.url} target="_blank" rel="noopener">${s.link.label}</a>` : nothing}
       ${s.kind === 'wait' && s.url ? html`<a href=${s.url} target="_blank" rel="noopener">${tr('Reopen the page')}</a>` : nothing}
       ${s.fields.map(f => html`<hxk-field label=${f.label} type=${f.type} placeholder=${f.placeholder || ''} .value=${v[f.name] || ''}
-          @change=${(e: CustomEvent) => { v[f.name] = String(e.detail); }}></hxk-field>`)}
+          @change=${(e: CustomEvent) => { v[f.name] = String(e.detail); this.requestUpdate(); }}></hxk-field>`)}
       ${s.submit ? html`<div class="row wrap"><hxk-button variant="primary" icon="link" ?loading=${this.busy === i.key}
           @click=${() => this.submit(i)}>${s.submit}</hxk-button></div>` : nothing}`;
   }

@@ -20,7 +20,8 @@ Garmin, phone, Gmail notices, external MCP, ComfyUI, Home Assistant), Hermes' VA
 3. **A program off at the first look stayed «not linked»** until «Test»: the answer is asked again after 60 s, waiting 2 s.
 4. **Outlook**: changing the app kept the old app's secret.
 5. **Google «Link again» while linked** did not show where to paste the code (from the phone it could not end).
-6. A refused form also erased what was typed; now only passwords and codes.
+6. A refused form forgot what was typed while still showing it: pressing again sent empty values. Now the texts stay
+   and only passwords and codes are emptied, on the screen too.
 
 ## Not uniform, now the same
 - Google had no «Unlink». «Change…» on Google/Outlook and Garmin's code had no «Cancel».
