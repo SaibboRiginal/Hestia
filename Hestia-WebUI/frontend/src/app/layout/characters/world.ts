@@ -105,6 +105,11 @@ export class World {
   find(where: string): Element | null {
     const [kind, ...rest] = where.split(':');
     const text = norm(rest.join(':'));
+    const hit = this.search(kind, text);
+    return hit ?? (kind === 'nav' ? this.search('block', text) : kind === 'block' ? this.search('nav', text) : null);
+  }
+
+  private search(kind: string, text: string): Element | null {
     if (kind === 'chat') return document.querySelector('hx-mascot-chat section, .composer, textarea');
     if (kind === 'notifications') return visible(document.querySelectorAll('a[href*="notifications"], a[href*="hermes"]')) ?? document.querySelector('.count, .dot');
     if (kind === 'nav') {

@@ -9,6 +9,12 @@ export interface ReactionAction { label: string; prompt?: string }
 
 export interface Reaction { id: number; kind: ReactionKind; text?: string; action?: ReactionAction; at: number }
 
+/** Who is on screen and the names of what is around them, as told to the assistant. */
+export interface Stage { who: ('assistant' | 'pet')[]; places: string[] }
+
+/** Something that deserves a little scene: the owner is back, the assistant wrote first. */
+export interface Moment { why: 'back' | 'wrote_first'; away_minutes?: number; text?: string }
+
 /** One order for the characters: who does what, where (docs/work/2026-12-22-mascot-game §3.3). */
 export interface StageOrder { who: 'assistant' | 'pet'; act: string; where?: string }
 
@@ -44,7 +50,8 @@ const QUIET_MS = 15_000;
  * - The mascot side reads `reaction()` and plays a pose for its `kind` (cheer · proud · comfort · nudge) with the
  *   optional text and action in a bubble; it never needs to know which page sent it, and the site never knows the
  *   sprites. `react()` is also the door for anything else that wants a reaction.
- * - `order()` is the door for orders (the assistant's, from the chat or on its own); the characters side sets `stage`.
+ * - `order()` is the door for orders (the assistant's, from the chat or on its own), `perform()` for a few in a row; the
+ *   characters side sets `stage`, `scene` (what the assistant is told) and `moment` (something worth a little scene).
  * - `chatOpen` is the mini chat next to the mascot (a click on it); `present` says a mascot is on screen, so the
  *   bottom-right bubble steps aside (one door to the assistant).
  */
@@ -61,7 +68,8 @@ export class MascotService {
   readonly size = signal(readSize());
   /** Set by `<hx-characters>` while they are on screen. */
   stage: ((o: StageOrder) => boolean) | null = null;
-  scene: (() => string[]) | null = null;
+  scene: (() => Stage) | null = null;
+  moment: ((m: Moment) => void) | null = null;
   private toasts = inject(ToastService);
   private seq = 0;
   private last = 0;
@@ -103,4 +111,18 @@ export class MascotService {
 
   /** False when nobody can do it here and now. */
   order(o: StageOrder): boolean { return this.stage?.(o) ?? false; }
+
+  /** Several orders are a small scene: each character does its own one after the other, with the time to be seen. */
+  perform(orders: StageOrder[]): void {
+    for (const o of orders) {
+      const list = this.queue.get(o.who);
+      if (list) list.push(o); else { this.queue.set(o.who, [o]); this.next(o.who); }
+    }
+  }
+  private readonly queue = new Map<string, StageOrder[]>();
+  private next(who: string): void {
+    const o = this.queue.get(who)?.shift();
+    if (!o) { this.queue.delete(who); return; }
+    setTimeout(() => this.next(who), this.order(o) ? 4500 : 0);
+  }
 }

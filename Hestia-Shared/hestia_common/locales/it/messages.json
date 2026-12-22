@@ -8501,5 +8501,11 @@
   "Black cat": "Gatto nero",
   "White cat": "Gatto bianco",
   "Holiday, season and special-day themes, who lives on the site.": "Temi per feste, stagioni e giorni speciali, e chi vive sul sito.",
-  "The site changes by itself with holidays, seasons and your special days: here you see what is on now and why, turn themes off, choose who lives on the site, edit the profiles.": "Il sito cambia da solo con feste, stagioni e i tuoi giorni speciali: qui vedi cosa c'è adesso e perché, spegni i temi, scegli chi vive sul sito, modifichi i profili."
+  "The site changes by itself with holidays, seasons and your special days: here you see what is on now and why, turn themes off, choose who lives on the site, edit the profiles.": "Il sito cambia da solo con feste, stagioni e i tuoi giorni speciali: qui vedi cosa c'è adesso e perché, spegni i temi, scegli chi vive sul sito, modifichi i profili.",
+  "Orders to the characters in a day": "Ordini ai personaggi in un giorno",
+  "How many times a day the assistant decides by itself what the characters on the site do. The rest of the time they move on their own, without using the model.": "Quante volte al giorno l'assistente decide da sé cosa fanno i personaggi sul sito. Il resto del tempo si muovono da soli, senza usare il modello.",
+  "Minutes between two of these orders": "Minuti tra due di questi ordini",
+  "At least this much time passes between one and the next.": "Tra uno e l'altro passa almeno questo tempo.",
+  "Characters · little orders": "Personaggi · piccoli ordini",
+  "A few times a day it decides what the characters on the site do.": "Poche volte al giorno decide cosa fanno i personaggi sul sito."
 }

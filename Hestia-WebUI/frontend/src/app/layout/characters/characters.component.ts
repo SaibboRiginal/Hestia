@@ -5,7 +5,7 @@ import { assistantName, TrPipe } from '../../core/i18n';
 import { AppearanceService } from '../../services/appearance.service';
 import { ChatService } from '../../services/chat.service';
 import { LiveVoiceService } from '../../services/live-voice.service';
-import { MascotService, StageOrder } from '../../services/mascot.service';
+import { MascotService, Moment, StageOrder } from '../../services/mascot.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { PresenceService } from '../../services/presence.service';
 import { VoiceService } from '../../services/voice.service';
@@ -16,6 +16,8 @@ import { Sprite } from './sprite';
 import { World, deepActive, deepHit } from './world';
 
 const HOME = 'hx.assistant.place';
+/** Away at least this long = a return worth a little scene (minutes). */
+const AWAY = 10;
 /** Where the owner put the assistant, as shares of the window (this browser). */
 function readHome(): { fx: number; fy: number } | null {
   try {
@@ -143,7 +145,7 @@ export class CharactersComponent {
   private scrolledAt = -9;
   private wantScan = true;
   private pageAt = 0;
-  private inputAt = 0;
+  private inputAt = performance.now() / 1000;
   private frameId = 0;
   private timerId: ReturnType<typeof setTimeout> | undefined;
   private stopped = false;
@@ -171,7 +173,8 @@ export class CharactersComponent {
       untracked(() => { if (this.badge >= 0 && n > this.badge) this.brain.notice(this.world.find('notifications'), 1, this.now()); this.badge = n; });
     });
     this.mascot.stage = o => this.order(o);
-    this.mascot.scene = () => this.world.labels();
+    this.mascot.scene = () => ({ who: [...(this.look.assistant() ? ['assistant' as const] : []), ...(this.look.pet() ? ['pet' as const] : [])], places: this.world.labels() });
+    this.mascot.moment = m => void this.littleScene(m);
     this.zone.runOutsideAngular(() => this.start());
     inject(DestroyRef).onDestroy(() => this.end());
   }
@@ -181,8 +184,9 @@ export class CharactersComponent {
 
   private start(): void {
     const on = (t: EventTarget, name: string, fn: (e: any) => void, capture = false) => t.addEventListener(name, fn, { passive: true, capture, signal: this.abort.signal });
-    on(window, 'pointermove', (e: PointerEvent) => { this.cursor = { x: e.clientX, y: e.clientY, at: this.now() }; this.inputAt = this.now(); }, true);
-    on(window, 'keydown', () => { this.inputAt = this.now(); }, true);
+    on(window, 'pointermove', (e: PointerEvent) => { this.cursor = { x: e.clientX, y: e.clientY, at: this.now() }; this.here(); }, true);
+    on(window, 'keydown', () => this.here(), true);
+    on(window, 'pointerdown', () => this.here(), true);
     on(window, 'scroll', () => { this.scrolledAt = this.now(); }, true);
     on(window, 'resize', () => { this.wantScan = true; this.goHome(true); });
     on(window, 'click', (e: MouseEvent) => this.used(e), true);
@@ -201,6 +205,7 @@ export class CharactersComponent {
     this.mascot.present.set(false);
     this.mascot.stage = null;
     this.mascot.scene = null;
+    this.mascot.moment = null;
   }
 
   private now(): number { return performance.now() / 1000; }
@@ -210,6 +215,21 @@ export class CharactersComponent {
     clearTimeout(this.timerId);
     this.last = this.now();
     this.frameId = requestAnimationFrame(() => this.frame());
+  }
+
+  /** The owner does something: after a while away it is a return. */
+  private here(): void {
+    const now = this.now(), away = (now - this.inputAt) / 60;
+    this.inputAt = now;
+    if (away >= AWAY) this.mascot.moment?.({ why: 'back', away_minutes: Math.round(away) });
+  }
+
+  /** The assistant decides what the two do now (few times a day); meanwhile and otherwise they live on by themselves. */
+  private async littleScene(m: Moment): Promise<void> {
+    if (this.still || document.hidden) return;
+    this.her.play('wave', 2.4, this.now());
+    const stage = this.mascot.scene?.();
+    if (stage?.who.length) this.mascot.perform(await this.look.direct(stage, m, document.title));
   }
 
   private get still(): boolean { return this.slow.matches || document.documentElement.dataset['motion'] === 'off'; }
@@ -424,7 +444,6 @@ export class CharactersComponent {
 
   /** The block the owner just used is worth a look. */
   private used(e: MouseEvent): void {
-    this.inputAt = this.now();
     const el = (e.composedPath()[0] as Element | undefined);
     if (el?.closest && !el.closest('hx-characters')) this.brain.notice(el.closest('button, a, .card, input') ?? el, .5, this.now());
   }

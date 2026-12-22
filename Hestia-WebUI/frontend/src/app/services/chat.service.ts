@@ -6,6 +6,7 @@ import { marked } from 'marked';
 import { SignalRService } from './signalr.service';
 import { ChatMessage, ChatNotice, ThinkingStep, ServerEvent, PendingQuestion } from '../models/chat.models';
 import { NoticePrefsService } from './notice-prefs.service';
+import { MascotService, StageOrder } from './mascot.service';
 import { ToastService } from '../ui';
 import { VoiceService } from './voice.service';
 import { tr } from '../core/i18n';
@@ -31,6 +32,7 @@ export class ChatService {
   private noticePrefs = inject(NoticePrefsService);
   private toast = inject(ToastService);
   private injector = inject(Injector);
+  private mascot = inject(MascotService);
   /** Last assistant message: notices (e.g. memory saved) can arrive after `final`. */
   private lastAssistantId: string | null = null;
 
@@ -66,6 +68,7 @@ export class ChatService {
       const text = String(push['message'] ?? '').trim();
       if (this.channel !== 'main' || push.kind !== 'notification' || !chat || !text || push['silent']) return;
       this.messages.update(msgs => [...msgs, { id: uid(), role: 'assistant', content: text, timestamp: new Date() }]);
+      this.mascot.moment?.({ why: 'wrote_first', text });
     });
     // The connection came back (network, phone back from another app): the server stopped READING the answer when
     // it dropped, Oracle kept writing it. The conversation is drawn again and the answer followed from its start.
@@ -122,6 +125,7 @@ export class ChatService {
     };
     this.messages.update(msgs => [...msgs, assistantMsg]);
 
+    const stage = this.mascot.scene?.();
     try {
       await this.signalR.send({
         type: 'chat',
@@ -132,6 +136,7 @@ export class ChatService {
         ...(context ? { context } : {}),
         // Live mode «Talk»: the assistant answers as speech, short (docs/work/2026-11-06-living-hestia F1).
         ...(spoken ? { spoken: true } : {}),
+        ...(stage?.who.length ? { stage } : {}),
       });
     } catch (err: any) {
       // Do not leave the placeholder "streaming" forever.
@@ -432,6 +437,8 @@ export class ChatService {
       case 'signal':
         // Machine events; the user-facing version arrives as a `notice` packet. «Add now» taken: its bubbles.
         if (event.event === 'chat.steer_taken') this.steered((event.data?.ids ?? []).map(String));
+        // An order of the assistant to the characters on screen (docs/work/2026-12-22-mascot-game).
+        if (event.event === 'mascot.stage' && event.data) this.mascot.perform([event.data as unknown as StageOrder]);
         break;
 
       case 'steer':

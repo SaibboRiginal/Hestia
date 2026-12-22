@@ -191,6 +191,8 @@ export interface ClientMessage {
   context?: string;
   /** Live mode «Talk»: the turn is heard and answered aloud (short, speakable). */
   spoken?: boolean;
+  /** Who is on screen and what is around: the assistant may give them orders (`mascot.stage` signals). */
+  stage?: { who: string[]; places: string[] };
 }
 
 // ── Session ───────────────────────────────────────────────────────────────

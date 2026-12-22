@@ -21,10 +21,13 @@ except ModuleNotFoundError:
 from hestia_common.display import action, display, file, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import Invalid, ModuleKit, NotFound
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
 from hestia_common.plugin_client import page
+from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
 
 from .core.characters import ANIMATIONS, MAX_SHEET, NONE, ROLES, builtin_sheet
+from .core.director import DAILY, GAP, USE_CASE, Director
 from .core.service import CLIENTS, EFFECTS, Appearance
 
 API = "/api/appearance"
@@ -33,13 +36,27 @@ kit = ModuleKit("aphrodite", port=19023, api=API, domain="appearance", title="Lo
                 manual="The look changes by itself (birthday, holidays, seasons): look_now says what is shown and why. look_choice turns themes off (back to standard) or picks who lives on the site: the assistant's figure and the pet. look_characters lists them; look_generate asks for a theme's background.")
 app = kit.app
 logger = logging.getLogger("hestia_aphrodite")
+kit.settings.declare([
+    setting(DAILY, "Orders to the characters in a day", "int", 12, group="Characters", order=0, min=1, max=60,
+            help="How many times a day the assistant decides by itself what the characters on the site do. The rest of the time they move on their own, without using the model."),
+    setting(GAP, "Minutes between two of these orders", "int", 20, group="Characters", order=1, min=1, max=240, unit="min",
+            help="At least this much time passes between one and the next."),
+])
 look = Appearance(kit.store, kit.hub, tz_name=kit.tz)
+director = Director(look, kit.hub, kit.settings.get)
 
 
 @app.get(f"{API}/now")
 def now(client: str = "webui"):
     """What a client shows now: the only call clients make."""
     return look.now(client)
+
+
+@app.post(f"{API}/direct")
+def direct(body: dict = Body(...)):
+    """A scene from a client: ``{client, why: back|wrote_first, stage: {who, places}, page?, away_minutes?, text?}`` →
+    ``{orders}`` for the characters (few a day, limits in the settings)."""
+    return director.direct(body)
 
 
 @app.get(f"{API}/profiles")
@@ -214,6 +231,8 @@ transfer = Transfer("aphrodite", kit.hub, sections=[
 app.include_router(transfer.router())
 kit.caps.update({"special_moment_endpoint": f"{API}/moment"})
 kit.capabilities(transfer.capabilities)
+kit.caps.update(llm_capabilities([usecase(USE_CASE, "Characters · little orders", chain="fast",
+                                          help="A few times a day it decides what the characters on the site do.")]))
 kit.webui(icon="palette", color="pink", description="Holiday, season and special-day themes, who lives on the site.",
           pages=[page("look", "Look", element="aphrodite-look", icon="palette", order=220, place="system",
                       help="The site changes by itself with holidays, seasons and your special days: here you see what is on now and why, turn themes off, choose who lives on the site, edit the profiles.")])

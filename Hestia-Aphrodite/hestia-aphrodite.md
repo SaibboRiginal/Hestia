@@ -29,12 +29,17 @@
   the client's job: here there is only how they look.
 - **Pictures** are asked to the image module (`POST /route/apollo/api/images/jobs` with a callback to
   `/api/appearance/images/done`): a profile background.
-- Archive `appearance-store` (`profile`, `character`, `choice`, `moment`); export/import section `look`.
+- **Little direction** (`app/core/director.py`): the characters live on their own; when the owner is back or the assistant
+  wrote first the client sends a scene to `POST /direct` and the model (`api/llm/generate`, use case `aphrodite.director`,
+  fast chain) answers with 1–3 orders (`hestia_common.stage`). Themis settings `aphrodite.director.daily` (12) and
+  `aphrodite.director.gap_minutes` (20); the count of the day is a row of kind `director`, written before asking. Limit
+  reached or no answer = no orders, nothing else changes.
+- Archive `appearance-store` (`profile`, `character`, `choice`, `moment`, `director`); export/import section `look`.
 
 ## API (`/api/appearance`)
 
 `GET /now?client=` · `GET/POST /profiles` · `PUT /profiles/{key}` · `GET/POST /characters` · `PUT/DELETE /characters/{id}` ·
-`GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
+`GET/PUT /choice/{client}` · `GET /upcoming?days=` · `POST /direct` (a scene → orders) · `POST /moment` (calendar push) · `POST /images/done` (image push). For the WebUI page:
 `GET /image/{id}` (a background or a sheet, `builtin:<key>` too; only pictures this module uses).
 
 ## Tools (Telegram area «Images and look»)

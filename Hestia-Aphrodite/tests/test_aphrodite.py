@@ -139,3 +139,31 @@ def test_endpoints_and_tools(monkeypatch):
     assert c.delete(f"/api/appearance/characters/{own['id']}").json() == {"deleted": True} and not hub.blobs
     assert c.get("/api/appearance/tools/characters").json()["display"]
     assert main.kit.registration()["capabilities"]["special_moment_endpoint"] == "/api/appearance/moment"
+
+
+def test_director_few_orders_a_day_only_known_ones(ap, monkeypatch):
+    from datetime import datetime, timedelta
+    from app.core.director import DAILY, GAP, Director
+    look, hub = ap
+    asked, limits = [], {DAILY: 2, GAP: 20}
+
+    def ok(service, method, path, **kw):
+        if service == "oracle":
+            asked.append(kw["body"])
+            return {"response": "- pet go nav:Expenses\n[[m:assistant judge pet]]\npet explode\nassistant wave\npet go nav:Expenses"}
+        return ApolloHub.ok(hub, service, method, path, **kw)
+    monkeypatch.setattr(hub, "ok", ok)
+    d = Director(look, hub, lambda k, default=None: limits.get(k, default))
+    clock = [datetime(2026, 12, 22, 10, 0, tzinfo=look.tz)]
+    monkeypatch.setattr(d, "now", lambda: clock[0])
+    scene = {"client": "webui", "why": "back", "away_minutes": 40, "stage": {"who": ["pet"], "places": ["Expenses"]}}
+    assert d.direct(scene)["orders"] == [{"who": "pet", "act": "go", "where": "nav:Expenses"}]      # nobody else is on screen
+    assert asked[0]["use_case"] == "aphrodite.director" and "assistant =" not in asked[0]["prompt"] and "Expenses" in asked[0]["prompt"]
+    clock[0] += timedelta(minutes=5)
+    assert d.direct(scene) == {"orders": [], "skipped": "too_soon"}
+    clock[0] += timedelta(minutes=20)
+    assert len(d.direct({**scene, "stage": {"who": ["pet", "assistant"]}})["orders"]) == 3
+    clock[0] += timedelta(hours=2)
+    assert d.direct(scene)["skipped"] == "daily_limit" and len(asked) == 2
+    clock[0] += timedelta(days=1)
+    assert d.direct(scene)["orders"] and d.direct({**scene, "stage": None})["skipped"] == "nobody_on_screen"

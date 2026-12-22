@@ -9,8 +9,9 @@
 - [ ] PR green and merged
 
 ## Phase 2 — orders from the model
-- [ ] Oracle marker → `mascot.stage` signal; WebUI executes
-- [ ] Director (Aphrodite + Themis limits)
+- [x] Oracle marker → `mascot.stage` signal; WebUI executes
+- [x] Director (Aphrodite + Themis limits)
+- [ ] PR green and merged
 
 ## Phase 3 — packs, editor, ComfyUI
 - [ ] Aphrodite packs + editor with previews

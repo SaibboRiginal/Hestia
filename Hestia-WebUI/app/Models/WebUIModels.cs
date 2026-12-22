@@ -1,5 +1,6 @@
 namespace Hestia.WebUI.Models;
 
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 // ── Auth ────────────────────────────────────────────────────────────────
@@ -104,6 +105,11 @@ public record ChatHubMessage
     /// Appended to the client instructions of this turn only.</summary>
     [JsonPropertyName("context")]
     public string? Context { get; init; }
+
+    /// <summary>Who is on screen ({who, places}): Oracle lets the assistant give them orders
+    /// (docs/work/2026-12-22-mascot-game).</summary>
+    [JsonPropertyName("stage")]
+    public JsonElement? Stage { get; init; }
 
     /// <summary>Live mode «Talk»: the turn was heard and is answered aloud (Oracle keeps it short and speakable,
     /// docs/work/2026-11-06-living-hestia F1).</summary>
