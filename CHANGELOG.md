@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- The snow of the holiday theme is made of real snowflakes: five crystals, far and near, that swing and turn as they fall, white on dark themes and ice blue on light ones; when a seasonal effect ends nothing of it keeps working → `docs/work/2026-12-22-real-snowflakes/` [ext-chat]
 - Linux: running the installer again to update no longer stops on a key file that Hestia had written as administrator → `docs/work/2026-10-30-one-click-setup/` [ai]
 - Characters drawn by ComfyUI are cartoons with big simple eyes, no longer half real dolls, and keep the same hair, colours and clothes in every pose → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - Every button, widget and setting of the site pressed one by one, on computer and phone (80 pages, 37 widgets, 332 settings): the archive no longer stops when many calls arrive together, a house without an address no longer ends up near Turin, settings and pages open quickly, «what do I have to do today» counts the plan too, widgets can be moved on the phone, about forty smaller faults and texts → `docs/work/2026-12-22-every-button/` [ext-chat]

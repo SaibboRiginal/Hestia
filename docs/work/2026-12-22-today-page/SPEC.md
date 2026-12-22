@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.0 |
 | **Source** | user via external chat (2026-12-22: evaluation of the interface, then ok to the drawn draft as «the hero piece of the site», as a new page that does not replace the Home he already has) |
-| **Status** | In progress |
+| **Status** | Done |
 
 ## 1. Today (verified in code)
 - The site opens on Home: quick actions and one widget per module. The owner puts the day together himself.

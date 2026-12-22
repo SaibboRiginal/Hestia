@@ -8,4 +8,4 @@
 - [x] WebUI page `/today`, start page, links, seat of the figure
 - [x] Telegram «Today»
 - [x] Tests, docs, catalog, bench screenshots (390, 820, 1366, 1680 px; a notice answered, a message sent, Home opened)
-- [ ] PR merged
+- [x] PR merged (#170)
