@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Gemini answers again on a freshly built image: Google's library had moved its default to a version without the «…-latest» models Hestia uses → `docs/work/2026-12-22-every-button/` [ext-chat]
 - The pet is calm: it rests most of the time, takes a walk now and then and stays still while you write; it looks at the pointer, gives it a paw, purrs when stroked and runs after it only when you shake it. It keeps its whole body on the blocks, does not stop in front of buttons and uses less CPU. Right click (hold on the phone): calm, lively or wild, change character, hide with undo → `docs/work/2026-12-22-mascot-game/` [ext-chat]
 - One-click setup checked again with real installs before version 1.0.1: after an update a choice that no longer exists goes back to its default, and Hestia says when the installer must be run to complete the update → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
 - On Telegram the assistant can answer with a sticker of itself or of the pet that lives on the site (one per answer, with a minimum time between two that you choose); own characters work too → `docs/work/2026-12-22-mascot-game/` [ext-chat]
