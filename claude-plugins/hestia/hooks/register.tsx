@@ -18,11 +18,11 @@ const voice = atom({ plugin: 'hestia', key: 'voice' } as const, null)
 const asking = atom({ plugin: 'hestia', key: 'asking' } as const, null)
 
 const PANE = 'hestia-pane'
-// Each label says who answers. «Hestia» is the app; the assistant is `{assistant}`, the name the owner chose.
+// One word each: off, or who answers. The assistant is `{assistant}`, the name the owner chose.
 const MODES: { id: HestiaMode; label: string }[] = [
-  { id: 'off', label: 'Claude only' },
-  { id: 'tools', label: 'Claude uses Hestia' },
-  { id: 'hestia', label: '{assistant} answers' },
+  { id: 'off', label: 'Off' },
+  { id: 'tools', label: 'Claude' },
+  { id: 'hestia', label: '{assistant}' },
 ]
 const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development', help: 'How it works' }
 const COMMANDS = 'on · tools · off · remember · memory · status · development · fix · import-memory · refresh · help'
@@ -82,13 +82,18 @@ export const nameOf = (out: Record<string, unknown>): string =>
 
 const PROFILE_TTL_MS = 10 * 60 * 1000
 const STATUS_TTL_MS = 60 * 1000
-const ACCENT = '#A8602A' // white text on it stays readable, light theme and dark
-const IDLE = '#6B7079'
+const ACCENT = '#C9793A'
 const GREY = '#8A8F98' // icons: one grey that reads on both themes
 // Hestia's mark, the same as the WebUI's <hx-logo>: the hearth seen from above.
 const logo = (ring: string, fire: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20">` +
   `<circle cx="16" cy="16" r="12.5" fill="none" stroke="${ring}" stroke-width="3"/><circle cx="16" cy="16" r="5.5" fill="${fire}"/></svg>`
+// The state's dot, drawn: the desktop app has shown a coloured text as nothing.
+const DOTS: Record<string, string> = Object.fromEntries(
+  Object.entries({ success: '#3FA66A', warning: '#D99A2B', error: '#D9534F' }).map(([tone, fill]) => [
+    tone, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8" width="8" height="8"><circle cx="4" cy="4" r="3.5" fill="${fill}"/></svg>`,
+  ]),
+)
 const LOGO = logo('#C9793A', '#E9A15B')
 const LOGO_OFF = logo(GREY, GREY)
 // The WebUI's stroke icons (icon.component.ts): bookmark, brain, pulse, code.
@@ -101,23 +106,6 @@ const ACTIONS: { id: HestiaAction; label: string; icon: string }[] = [
   { id: 'status', label: 'Status', icon: icon('M2 12h4l3-8 4 16 3-8h6') },
   { id: 'development', label: 'Development', icon: icon('M16 18l6-6-6-6M8 6l-6 6 6 6') },
 ]
-// One line each: shown in the band under the pointer.
-const HINTS: Record<HestiaMode | HestiaAction, string> = {
-  off: 'Plain Claude, without Hestia',
-  tools: "Claude talks, with Hestia's tools",
-  hestia: '{assistant} talks, and knows you',
-  remember: 'Saves what came up about you here',
-  memory: 'What {assistant} remembers about you',
-  status: 'Which parts of Hestia are on',
-  development: 'The latest work on Hestia',
-}
-// A button of the four asks first: a press by mistake does nothing.
-const QUESTIONS: Record<HestiaAction, string> = {
-  remember: 'Save what came up about you in this chat?',
-  memory: 'Open what {assistant} remembers about you?',
-  status: 'Open the state of the parts of Hestia?',
-  development: 'Open the latest work on Hestia?',
-}
 // What people call each part, as hestia_common.areas.MODULE_LABELS; a part with no name here keeps its own.
 const PARTS: Record<string, string> = {
   hub: 'System map', archive: 'Archive', argus: 'System health', athena: 'Thoughts', chronos: 'Agenda',
@@ -143,9 +131,9 @@ const summaryOf = (lang: HestiaVoice, st: HestiaStatus): string =>
 const DOUBLE_PRESS_MS = 700 // a double click on a button must not land on «Confirm»
 // The «?» pane: the same things in full.
 const HELP: { title: string; detail: string }[] = [
-  { title: 'Claude only', detail: 'Plain Claude: nothing of Hestia comes in and its tools are blocked.' },
-  { title: 'Claude uses Hestia', detail: 'Claude stays Claude, and can use Hestia: the memory, the state, the work on the code, the settings.' },
-  { title: '{assistant} answers', detail: 'You talk with {assistant}: personality, your instructions, the memories about you, and all the tools of Hestia.' },
+  { title: 'Off', detail: 'Plain Claude: nothing of Hestia comes in and its tools are blocked.' },
+  { title: 'Claude', detail: 'Claude stays Claude, and can use Hestia: the memory, the state, the work on the code, the settings.' },
+  { title: '{assistant}', detail: 'You talk with {assistant}: personality, your instructions, the memories about you, and all the tools of Hestia.' },
   { title: 'Remember', detail: 'Claude rereads this conversation and saves in the memory of {assistant} the lasting facts about you.' },
   { title: 'Memory', detail: 'What {assistant} remembers about you. You can also write a fact to save.' },
   { title: 'Status', detail: 'The parts of Hestia, and whether each one is on.' },
@@ -297,11 +285,7 @@ async function confirmAsked($: EngineInterface): Promise<void> {
 }
 
 const questionOf = (lang: HestiaVoice, id: HestiaAsk, st: HestiaStatus | null): string =>
-  id !== 'fix'
-    ? tr(lang, QUESTIONS[id])
-    : st?.online
-      ? tr(lang, 'Let Claude repair Hestia? To fix: {parts}', { parts: namesOf(lang, st, 3) })
-      : tr(lang, 'Let Claude start Hestia on this computer?')
+  tr(lang, id === 'fix' ? (st?.online ? 'Fix' : 'Start') : ACTIONS.find(a => a.id === id)!.label) + '?'
 
 async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<string> {
   await update($, mode, () => next)
@@ -331,10 +315,13 @@ async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promi
     } else if (kind === 'status') {
       await loadStatus($, true)
       const st = await read($, status)
+      const saved = await read($, notes)
       const lang = await langOf($)
       if (st) {
         rows = [{ title: summaryOf(lang, st), detail: '' },
-          ...st.bad.map(b => ({ title: partOf(lang, b.name), detail: stateOf(lang, b.state) }))]
+          ...st.bad.map(b => ({ title: partOf(lang, b.name), detail: stateOf(lang, b.state) })),
+          ...(st.queue ? [{ title: tr(lang, '{n} jobs queued', { n: st.queue }), detail: '' }] : []),
+          ...(saved ? [{ title: tr(lang, '{n} memories saved here', { n: saved }), detail: '' }] : [])]
       }
     } else {
       const out = (await call($, 'forge_tasks', { limit: 15 })) as Record<string, unknown>
@@ -485,7 +472,6 @@ export const register: Register = (on, options) => {
     const { Box, Text, Button } = t
     const m = await currentMode($, cfg)
     const st = await read($, status)
-    const count = await read($, notes)
     const wait = await read($, busy)
     const lang = await langOf($)
     const lit = m !== 'off'
@@ -497,124 +483,83 @@ export const register: Register = (on, options) => {
       await update($, busy, () => '')
       $.ui.toast(text)
     }
-    // Dot + words: what Hestia is doing now; off says what off means.
-    const [tone, line] = !lit
-      ? ['', tr(lang, HINTS.off)]
-      : !cfg.configured
-        ? ['warning', tr(lang, "Set Hestia's address in /config")]
-        : wait || st === null
-          ? ['warning', tr(lang, 'Connecting Hestia…')]
-          : !st.online
-            ? ['error', tr(lang, 'Unavailable')]
-            : [st.bad.length ? 'warning' : 'success', [
-                st.bad.length ? tr(lang, 'To fix: {parts}', { parts: namesOf(lang, st, 2) }) : tr(lang, 'All fine'),
-                st.queue ? tr(lang, '{n} jobs queued', { n: st.queue }) : '',
-                count ? tr(lang, '{n} memories saved here', { n: count }) : '']
-                .filter(Boolean)
-                .join(' · ')]
-
+    // Dot + a word or two: all fine, or only what is wrong. Pressing it opens the details.
     const known = lit && cfg.configured && !wait ? st : null
     const broken = known !== null && (!known.online || known.bad.length > 0)
+    const [tone, line] = !cfg.configured
+      ? ['warning', tr(lang, 'Address missing')]
+      : known === null
+        ? ['warning', tr(lang, 'Connecting…')]
+        : !known.online
+          ? ['error', tr(lang, 'Stopped')]
+          : known.bad.length
+            ? ['warning', namesOf(lang, known, 1)]
+            : ['success', tr(lang, 'All fine')]
 
-    // VS Code and the phone draw only a button's label: there, native buttons keep the chosen mode visible.
-    const canRich = e.surface === 'desktop' || e.surface === 'terminal'
-    const framed = e.surface === 'desktop'
-    const Svg = 'Svg' in t ? t.Svg : null
-    const mark = Svg ? (
-      <Svg source={lit ? LOGO : LOGO_OFF} alt="Hestia" width={20} height={20} />
-    ) : (
-      <Text color={lit ? ACCENT : undefined} dimColor={!lit}>◉</Text>
-    )
+    // Seen in the desktop app (2026-12-22): it already frames the band, paints a background as a hard square, and showed
+    // a white text on a filled box as nothing. So no frame, fill or coloured text of ours: its own buttons, and Svg.
+    const Svg = e.surface === 'desktop' && 'Svg' in t ? t.Svg : null
 
-    const draw = (rich: boolean) => {
-      const modes = MODES.map(o => {
-        const chosen = m === o.id
-        const label = tr(lang, o.label)
-        return (
-          <Box key={`tip-${o.id}`} hover={{ scope: `hestia-${o.id}` }}>
-            {rich ? (
-              <Button key={`mode-${o.id}`} label={label} plain onPress={pick(o.id)}>
-                <Box paddingX={1} backgroundColor={chosen ? (lit ? ACCENT : IDLE) : undefined}>
-                  <Text color={chosen ? '#FFFFFF' : undefined} weight={chosen ? 'semibold' : 'regular'}>{label}</Text>
-                </Box>
-              </Button>
-            ) : (
-              <Button key={`mode-${o.id}`} label={label} variant={chosen ? 'primary' : undefined} dimColor={!chosen} onPress={pick(o.id)} />
-            )}
-          </Box>
-        )
-      })
-      const actions = ACTIONS.map(a => (
-        <Box key={`tip-${a.id}`} hover={{ scope: `hestia-${a.id}` }}>
-          {rich && framed && Svg ? (
-            <Button key={a.id} label={tr(lang, a.label)} plain onPress={() => ask($, a.id)}>
-              <Box flexDirection="row" gap={1} alignItems="center">
-                <Svg source={a.icon} alt="" width={15} height={15} />
-                <Text dimColor size="footnote">{tr(lang, a.label)}</Text>
-              </Box>
-            </Button>
-          ) : (
-            <Button key={a.id} label={tr(lang, a.label)} plain dimColor onPress={() => ask($, a.id)} />
-          )}
-        </Box>
-      ))
-      const hints = [...MODES, ...(lit && !asked ? ACTIONS : [])].map(o => (
-        <Box key={`hint-${o.id}`} display="none" hover={{ scope: `hestia-${o.id}`, display: 'flex' }}>
-          <Text dimColor italic size="footnote" wrap="truncate-end">{tr(lang, HINTS[o.id])}</Text>
-        </Box>
-      ))
-
-      const question = asked && (
+    const draw = (rich: boolean) => (
+      <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap" flexGrow={1}>
+        {Svg ? (
+          <Svg source={lit ? LOGO : LOGO_OFF} alt="Hestia" width={20} height={20} />
+        ) : (
+          <Text color={lit ? ACCENT : undefined} dimColor={!lit}>◉</Text>
+        )}
         <Box flexDirection="row" gap={1} alignItems="center">
-          <Text size="footnote">{questionOf(lang, asked, st)}</Text>
-          {rich ? (
-            <Button key="confirm" label={tr(lang, 'Confirm')} plain onPress={() => confirmAsked($)}>
-              <Box paddingX={1} backgroundColor={ACCENT}>
-                <Text color="#FFFFFF" weight="semibold">{tr(lang, 'Confirm')}</Text>
-              </Box>
-            </Button>
-          ) : (
-            <Button key="confirm" label={tr(lang, 'Confirm')} variant="primary" onPress={() => confirmAsked($)} />
+          {MODES.map(o =>
+            m === o.id ? (
+              <Button key={`mode-${o.id}`} label={tr(lang, o.label)} variant={lit ? 'primary' : 'secondary'} onPress={pick(o.id)} />
+            ) : (
+              <Button key={`mode-${o.id}`} label={tr(lang, o.label)} plain dimColor onPress={pick(o.id)} />
+            ),
           )}
-          <Button key="cancel" label={tr(lang, 'Cancel')} plain dimColor onPress={() => update($, asking, () => null)} />
         </Box>
-      )
-
-      const row = (
-        <Box flexDirection="row" columnGap={2} alignItems="center" flexWrap="wrap" flexGrow={1}>
-          {mark}
-          <Box flexDirection="row" backgroundColor={framed ? 'promptBorder' : undefined}>{modes}</Box>
-          <Box key="tip-state" flexDirection="row" gap={1} alignItems="center" hover={{ scope: 'hestia-state' }}>
-            {tone !== '' && <Text color={tone}>●</Text>}
-            <Text dimColor size="footnote">{line}</Text>
-          </Box>
-          {broken && !asked && (
-            <Button key="fix" label={tr(lang, known.online ? 'Fix' : 'Start')} variant="primary" onPress={() => ask($, 'fix')} />
-          )}
-          <Box flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-            {hints}
-            {known && (
-              <Box key="hint-state" display="none" hover={{ scope: 'hestia-state', display: 'flex' }}>
-                <Text dimColor italic size="footnote" wrap="truncate-end">{summaryOf(lang, known)}</Text>
-              </Box>
+        {lit && (
+          <Box flexDirection="row" gap={1} alignItems="center">
+            {Svg ? <Svg source={DOTS[tone]!} alt="" width={8} height={8} /> : <Text color={tone}>●</Text>}
+            {known ? (
+              <Button key="status" label={line} plain dimColor onPress={() => ask($, 'status')} />
+            ) : (
+              <Text dimColor>{line}</Text>
+            )}
+            {broken && !asked && (
+              <Button key="fix" label={tr(lang, known.online ? 'Fix' : 'Start')} onPress={() => ask($, 'fix')} />
             )}
           </Box>
-          <Box flexDirection="row" gap={2} alignItems="center">
-            {question || (lit && actions)}
-            <Button key="help" label="?" plain dimColor onPress={() => openPane($, 'help')} />
+        )}
+        <Box flexGrow={1} />
+        {asked ? (
+          <Box flexDirection="row" gap={1} alignItems="center">
+            <Text>{questionOf(lang, asked, st)}</Text>
+            <Button key="confirm" label={tr(lang, 'Yes')} variant="primary" onPress={() => confirmAsked($)} />
+            <Button key="cancel" label={tr(lang, 'No')} plain dimColor onPress={() => update($, asking, () => null)} />
           </Box>
-        </Box>
-      )
-      return framed ? (
-        <Box borderStyle="round" borderColor="promptBorder" paddingX={1} paddingY={0.25}>{row}</Box>
-      ) : (
-        row
-      )
-    }
+        ) : (
+          lit && (
+            <Box flexDirection="row" gap={1} alignItems="center">
+              {ACTIONS.filter(a => a.id !== 'status').map(a =>
+                rich && Svg ? (
+                  <Button key={a.id} label={tr(lang, a.label)} plain onPress={() => ask($, a.id)}>
+                    <Box flexDirection="row" gap={1} alignItems="center">
+                      <Svg source={a.icon} alt="" width={15} height={15} />
+                      <Text dimColor size="footnote">{tr(lang, a.label)}</Text>
+                    </Box>
+                  </Button>
+                ) : (
+                  <Button key={a.id} label={tr(lang, a.label)} plain dimColor onPress={() => ask($, a.id)} />
+                ),
+              )}
+            </Box>
+          )
+        )}
+      </Box>
+    )
     // A Claude Code that refuses drawn buttons still gets the band, with native ones.
     let band
     try {
-      band = draw(canRich)
+      band = draw(true)
     } catch {
       band = draw(false)
     }
@@ -676,8 +621,8 @@ export const register: Register = (on, options) => {
         {askedFix && (
           <Box flexDirection="row" gap={1} alignItems="center">
             <Text>{questionOf(lang, 'fix', st)}</Text>
-            <Button key="confirm" label={tr(lang, 'Confirm')} variant="primary" onPress={() => confirmAsked($)} />
-            <Button key="cancel" label={tr(lang, 'Cancel')} plain dimColor onPress={() => update($, asking, () => null)} />
+            <Button key="confirm" label={tr(lang, 'Yes')} variant="primary" onPress={() => confirmAsked($)} />
+            <Button key="cancel" label={tr(lang, 'No')} plain dimColor onPress={() => update($, asking, () => null)} />
           </Box>
         )}
         <Box flexDirection="row" gap={1}>

@@ -16,23 +16,22 @@ live from your Hestia. What Claude learns about you goes back into Hestia's memo
 
 | Mode | What Claude gets |
 |---|---|
-| **Claude only** (`off`) | nothing: plain Claude, Hestia's tools refused |
-| **Claude uses Hestia** (`tools`) | Hestia's tools (development tasks, system health, settings proposals, memory), Claude's own voice |
-| **{your assistant} answers** (`on`) | the tools, plus the assistant's personality, your instructions and a short memory digest |
+| **Off** (`off`) | nothing: plain Claude, Hestia's tools refused |
+| **Claude** (`tools`) | Hestia's tools (development tasks, system health, settings proposals, memory), Claude's own voice |
+| **{your assistant}** (`on`) | the tools, plus the assistant's personality, your instructions and a short memory digest |
 
-The band is one framed row: the mark, the three modes, what Hestia is doing (green, amber or red dot), the buttons.
-Point at a mode or a button for one line on what it does; **?** opens the full explanation.
+The band is one row: the mark, who answers, the state (green, amber or red dot), the buttons. `/hestia help` explains each one.
 
 «Hestia» on the band is the app; your assistant is called by the name you gave it.
 
-The state is a summary: *All fine*, or only the parts to fix (point at it for one sentence more). When something is wrong
+The state is a summary: *All fine*, or only the parts to fix (press it for the details). When something is wrong
 **Fix** appears, or **Start** if Hestia does not answer: Claude looks for the fault on the computer it runs on and starts or
 restarts Hestia's containers. It asks before anything else (updates, settings, code) and never deletes data. Claude Code must run on
 Hestia's own computer for this.
 
 Every button asks for a confirmation first, so a press by mistake does nothing.
 
-Buttons: **Remember** (Claude saves the lasting facts of this chat into Hestia), **Memory**, **Status**, **Development**.
+Buttons: **Remember** (Claude saves the lasting facts of this chat into Hestia), **Memory**, **Development**.
 Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · fix [what is wrong] · import-memory · refresh · help`
 (the words of your language work too, e.g. `/hestia strumenti`). The band's texts follow Hestia's *Language* setting
 (read from Hestia the first time it is switched on; Italian until then).

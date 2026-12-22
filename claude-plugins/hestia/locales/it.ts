@@ -2,26 +2,18 @@
 // `{n}`-style holes are filled by `tr`. `words` = what the owner may type after /hestia in this language.
 
 export const messages: Record<string, string> = {
-  'Claude only': 'Solo Claude',
-  'Claude uses Hestia': 'Claude usa Hestia',
-  '{assistant} answers': 'Risponde {assistant}',
+  'Off': 'Spenta',
   'Confirm': 'Conferma',
-  'Cancel': 'Annulla',
-  'Save what came up about you in this chat?': 'Salvo ciò che è emerso su di te in questa chat?',
-  'Open what {assistant} remembers about you?': 'Apro ciò che {assistant} ricorda di te?',
-  'Open the state of the parts of Hestia?': 'Apro lo stato delle parti di Hestia?',
-  'Open the latest work on Hestia?': 'Apro gli ultimi lavori su Hestia?',
+  'Yes': 'Sì',
+  'No': 'No',
+  'Stopped': 'Ferma',
+  'Connecting…': 'Collego…',
+  'Address missing': 'Manca l’indirizzo',
   'The buttons always ask before doing anything: a press by mistake does nothing.':
     'I pulsanti chiedono sempre prima di fare qualcosa: un clic per errore non fa niente.',
   'How it works': 'Come funziona',
   'Hestia · How it works': 'Hestia · Come funziona',
-  'Plain Claude, without Hestia': 'Claude normale, senza Hestia',
-  "Claude talks, with Hestia's tools": 'Parla Claude, con gli strumenti di Hestia',
-  '{assistant} talks, and knows you': 'Parla {assistant}, e ti conosce',
-  'Saves what came up about you here': 'Salva ciò che è emerso qui su di te',
   'What {assistant} remembers about you': 'Cosa {assistant} ricorda di te',
-  'Which parts of Hestia are on': 'Quali parti di Hestia sono accese',
-  'The latest work on Hestia': 'Gli ultimi lavori su Hestia',
   'Plain Claude: nothing of Hestia comes in and its tools are blocked.':
     'Claude normale: di Hestia non entra niente e i suoi strumenti sono bloccati.',
   'Claude stays Claude, and can use Hestia: the memory, the state, the work on the code, the settings.':
@@ -68,8 +60,6 @@ export const messages: Record<string, string> = {
   'Hestia: {mode}. Commands: {commands}': 'Hestia: {mode}. Comandi: {commands}',
   'Hestia is off in this session: ask to switch it on with /hestia on.':
     'Hestia è spenta in questa sessione: chiedi di accenderla con /hestia on.',
-  "Set Hestia's address in /config": "Imposta l'indirizzo di Hestia in /config",
-  'Connecting Hestia…': 'Collego Hestia…',
   '{n} jobs queued': '{n} lavori in coda',
   '{n} memories saved here': '{n} ricordi salvati qui',
   'Nothing to show.': 'Niente da mostrare.',
@@ -84,8 +74,6 @@ export const messages: Record<string, string> = {
   'works badly': 'funziona male',
   'Fix': 'Ripara',
   'Start': 'Avvia',
-  'Let Claude repair Hestia? To fix: {parts}': 'Faccio riparare Hestia a Claude? Da sistemare: {parts}',
-  'Let Claude start Hestia on this computer?': 'Faccio avviare Hestia a Claude su questo computer?',
   'Claude is looking at what is wrong with Hestia.': 'Claude sta guardando cosa non va in Hestia.',
   'Appears when something is wrong, or as «Start» when Hestia is stopped: Claude finds the fault on this computer and repairs it.':
     'Compare quando qualcosa non va, o come «Avvia» quando Hestia è spenta: Claude trova il guasto su questo computer e lo ripara.',
