@@ -50,5 +50,6 @@
 - [x] Real Windows install of 1.0.2 from scratch on Marko's PC (2026-12-22; Docker, git and WSL were already there)
 - [x] Installer workflow «upgrade»: the published release filled with data moves to the branch with fresh images, to run before asking for a tag
 - [x] First «upgrade» run found: installer run again by a normal Linux user stopped on `Hestia-Hermes/src/.env` (root's); fixed in `secrets.write_env` and `install.sh` `own_files`
+- [x] «upgrade» looks at the characters and the consent page in a browser (`flows release`); against 1.0.2 it finds the broken consent page
 - [ ] «upgrade» run green, then v1.0.3 when Marko agrees
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build

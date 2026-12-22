@@ -49,7 +49,8 @@ same component («Chosen» on top in a free order with ↑ ↓, sent as `order`;
 `oracle.providers` + `oracle.chains`; model names always come from the program or service that serves them, never
 from a list kept by Hestia); the voice choice is Echo's (`/api/voice/setup/*` → Themis `echo.chains`, keys `ECHO_KEY_<NAME>` through Hephaestus); cloud services of both are added with the same screen cards: a key checked by reading the service's list, and several models or voices in order as fallbacks; «local» means in the house, not only this computer (a private address counts as local, and both catalogs also look on the other computers the user names); Telegram, while it has no owner, only forwards a 6-digit one-time code. Big downloads (models,
 voices) go through `hestia_common.downloads` in the module that owns them (capability `downloads`, page
-«Download»), never through ad-hoc `requests.get` of a whole file. Details:
+«Download»), never through ad-hoc `requests.get` of a whole file. Before a tag, Actions → Installer → «upgrade» moves
+the published release, filled with data, to the branch with fresh images and looks at it in a browser. Details:
 [docs/SETUP.md](SETUP.md#installer). By hand:
 
 ```bash

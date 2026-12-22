@@ -211,6 +211,20 @@ jobs:
             checked=$((checked + 1))
           done < "$HOME/before.txt"
           test "$checked" = "$(echo $KEPT | wc -w)"
+      - name: The characters and the page that lets an external AI in, in a browser
+        run: |
+          cd "$HOME/Hestia"
+          python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
+          "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
+          "$HOME/venv/bin/python" tools/cloud_test.py flows release
+      - name: Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-screenshots
+          path: ~/Hestia/.cloud-test/flows/
+          include-hidden-files: true
+          if-no-files-found: ignore
       - name: Libraries that changed version
         run: |
           for c in $(docker ps --format '{{.Names}}' | grep '^hestia_' | sort); do
