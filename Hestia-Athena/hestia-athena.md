@@ -454,3 +454,6 @@ The Thoughts, Signals, Learning and Recaps pages use the shared page header and 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
 
 **2026-12-14 settings cleanup step 3**: Presets on «Proactive thinking»: Discreet / Normal / Enterprising (cycle interval, relevance threshold, proposals and first messages per day, talkativeness).
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+Recaps, thinking and talk windows follow the local day and hours: `TZ` in the compose (default `Europe/Rome`).

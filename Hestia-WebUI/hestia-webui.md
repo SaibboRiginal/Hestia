@@ -783,3 +783,11 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 - The chat queued notice has no emoji and is translated also right after a restart (`Texts` waits up to 3 s for the catalog). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: `/setup?step=<screen>` opens the guided setup on one step (used by the backup page for the passphrase).
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+- **Settings**: a value changes on screen at once and a slower list that arrives later never puts the old one back
+  (`central-settings.store.ts`, `writes`): a quick second tap used to be lost. A link to a chapter stays on it while the
+  page above finishes loading.
+- **Toasts**: at most three, no duplicates, above the tab bar on the phone.
+- **Buttons with only an icon** get their name (tooltip and screen readers) from the icon (`kit/basics.ts`).
+- **Choices**: the site translates labels, never the codes it sends back.

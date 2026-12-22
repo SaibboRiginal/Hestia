@@ -185,3 +185,6 @@ Page review (2026-11-28): the groups of the Commands page are titled with `modul
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «Module list wait» (was «Hub registry wait»).
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: the developer knobs of this module (internal limits, caches, timeouts, log level) are `technical`: off the Settings page, in Settings › Technical settings.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+The commands page shows the choices of a field translated; the value sent stays the code.

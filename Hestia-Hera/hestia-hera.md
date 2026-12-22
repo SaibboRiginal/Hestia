@@ -61,3 +61,6 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Search everything (2026-11-28)
 
 Provider «People» for the WebUI «Search everything» box: `GET /api/people/search/items?q=` (name, relation, notes, tastes, gift ideas; opens the person). Dossier `docs/work/2026-11-27-webui-rethink` piece 3.
+
+### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
+Near dates are said as «today», «tomorrow», «in N days» in the cards.
