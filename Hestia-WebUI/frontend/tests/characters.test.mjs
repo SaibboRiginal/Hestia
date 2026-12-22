@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', write: false,
 });
 writeFileSync(out, outputFiles[0].text);
-const { AssistantBrain, Body, PetBrain, REACH, firstStep, pick } = await import(pathToFileURL(out).href);
+const { AssistantBrain, Body, freeSpot, PetBrain, REACH, firstStep, pick } = await import(pathToFileURL(out).href);
 
 const P = (id, x1, x2, y) => ({ id, x1, x2, y, el: {} });
 const bounds = { x1: 20, x2: 1180, floor: 798 };
@@ -125,6 +125,14 @@ test('it shows what the assistant is really doing before any gesture, and does n
   her.tick(1 / 60, 23, null, null);
   her.comment('chase', 24, false);
   assert.equal(her.anim('idle'), 'idle');
+});
+
+test('the assistant steps aside from a button and stays put when the place is free', () => {
+  const area = { left: 0, right: 1200, top: 0, bottom: 800 }, at = { x: 1100, y: 740 }, button = { left: 1060, right: 1140, top: 670, bottom: 700 };
+  assert.equal(freeSpot(at, 60, 100, [], area), at);
+  const spot = freeSpot(at, 60, 100, [button], area);
+  assert.ok(Math.hypot(spot.x - at.x, spot.y - at.y) < 100);
+  assert.ok(spot.x + 30 <= button.left || spot.x - 30 >= button.right || spot.y - 50 >= button.bottom || spot.y + 50 <= button.top);
 });
 
 test('a character with few poses still works', () => {

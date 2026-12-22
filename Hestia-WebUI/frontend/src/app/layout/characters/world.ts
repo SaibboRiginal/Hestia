@@ -5,6 +5,7 @@ export interface Box { left: number; right: number; top: number; bottom: number 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more. */
 const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-live-overlay, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
 const SOLID = new Set(['BUTTON', 'IMG', 'INPUT', 'SELECT', 'H1', 'H2', 'H3', 'VIDEO', 'CANVAS', 'TABLE']);
+const CONTROL = new Set(['BUTTON', 'A', 'INPUT', 'SELECT']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'SVG', 'svg', 'TEMPLATE', 'OPTION', 'PATH', 'BR']);
 const MAX_ELEMENTS = 2500;
 const MAX_PLATFORMS = 140;
@@ -22,6 +23,8 @@ export class World {
   platforms: Platform[] = [];
   /** Boxes where nobody stands or walks: where the owner writes. */
   zones: Box[] = [];
+  /** What can be pressed or written in: the assistant's figure never stays on top of it. */
+  controls: Box[] = [];
   floor = 0;
   width = 0;
   private ids = new WeakMap<Element, number>();
@@ -39,6 +42,7 @@ export class World {
     const barBox = bar?.getBoundingClientRect();
     this.floor = barBox && barBox.height > 0 ? barBox.top : vh - 2;
     this.zones = [];
+    this.controls = [];
     const raw: { el: Element; r: Box }[] = [];
     this.fresh = [];
     let left = MAX_ELEMENTS;
@@ -47,7 +51,8 @@ export class World {
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
-      if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { this.zones.push(this.writingBox(el, r)); return; }
+      if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); this.zones.push(z); this.controls.push(z); return; }
+      if (inView && r.width > 0 && CONTROL.has(el.tagName)) this.controls.push(r);
       if (inView && r.width >= MIN_W && r.height >= 14 && r.top > HEAD && r.top < this.floor - 14
           && !(r.width > this.width * .9 && r.height > vh * .8) && this.solid(el, r)) raw.push({ el, r });
       for (const c of (el as HTMLElement).shadowRoot?.children ?? []) visit(c);

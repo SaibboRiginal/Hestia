@@ -9,11 +9,11 @@ import { MascotService, StageOrder } from '../../services/mascot.service';
 import { NotificationsService } from '../../services/notifications.service';
 import { PresenceService } from '../../services/presence.service';
 import { VoiceService } from '../../services/voice.service';
-import { AssistantAct, AssistantBrain, Doing } from './assistant-brain';
+import { AssistantAct, AssistantBrain, Doing, freeSpot } from './assistant-brain';
 import { Body } from './body';
 import { PetAct, PetBrain } from './pet-brain';
 import { Sprite } from './sprite';
-import { World, deepActive } from './world';
+import { World, deepActive, deepHit } from './world';
 
 const HOME = 'hx.assistant.place';
 /** Where the owner put the assistant, as shares of the window (this browser). */
@@ -238,6 +238,7 @@ export class CharactersComponent {
       this.wantScan = false;
       this.scanAt = now;
       this.world.scan((this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8);
+      this.stepAside();
       if (now - this.pageAt > 2.5 && this.world.fresh.length && this.world.fresh.length <= 3) this.brain.notice(this.world.fresh[0], .6, now);
     }
     if (this.body.on) {
@@ -252,6 +253,15 @@ export class CharactersComponent {
     this.rideX = this.body.on?.x1 ?? null;
   }
   private rideX: number | null = null;
+
+  /** Never on top of something to press: it waits right next to it and goes back home when the place is free. */
+  private stepAside(): void {
+    const c = this.herSprite.char;
+    if (!c || this.her.held) return;
+    const k = this.scale('assistant'), { x, y } = this.her.home;
+    const spot = freeSpot({ x, y }, c.frame.w * k * .6, c.frame.h * k * .86, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight });
+    this.her.aside = spot.x === x && spot.y === y ? null : spot;
+  }
 
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
@@ -268,7 +278,7 @@ export class CharactersComponent {
       else for (let left = dt; left > 0; left -= 1 / 90) this.brain.tick(Math.min(left, 1 / 90), senses);
       for (const n of this.brain.news.splice(0)) this.her.comment(n, now, this.doing() !== 'idle' || !!this.mascot.reaction());
     }
-    if (this.still) { this.her.x = this.her.held ? this.her.x : this.her.home.x; this.her.y = this.her.held ? this.her.y : this.her.home.y; }
+    if (this.still) { const at = this.her.aside ?? this.her.home; if (!this.her.held) { this.her.x = at.x; this.her.y = at.y; } }
     else this.her.tick(dt, now, pet ? { x: this.body.x, y: this.body.y, lively: this.body.moving } : null, this.cursor);
   }
 
@@ -327,6 +337,7 @@ export class CharactersComponent {
     const x = clamp((h?.fx ?? 1 - (phone ? 44 : 62) / w) * w, 26, w - 26);
     const y = clamp((h?.fy ?? 1 - (tall / 2 + (phone ? 70 : 10)) / v) * v, 40, v - 30);
     if (keep && !this.still) this.her.home = { x, y }; else this.her.settle(x, y);
+    this.wantScan = true;
     this.tellPlace();
   }
 
@@ -365,7 +376,7 @@ export class CharactersComponent {
     clearTimeout(this.holdTimer);
     this.grab = null;
     if (g.held) return;
-    if (!g.moved) { if (g.who === 'pet') this.brain.poke(this.now()); else this.tap(); this.wake(); return; }
+    if (!g.moved) { if (g.who === 'pet') { this.brain.poke(this.now()); this.clickBelow(e); } else this.tap(); this.wake(); return; }
     if (g.who === 'pet') {
       const a = g.trail[0], b = g.trail[g.trail.length - 1], t = Math.max(.016, b.t - a.t);
       const calm = this.now() - b.t > .12;                            // it stopped before letting go: put down, not thrown
@@ -376,8 +387,16 @@ export class CharactersComponent {
     }
     this.her.held = false;
     this.her.settle(this.her.x, this.her.y);
+    this.wantScan = true;
     try { localStorage.setItem(HOME, JSON.stringify({ fx: this.her.x / window.innerWidth, fy: this.her.y / window.innerHeight })); } catch { /* kept for this visit only */ }
     this.tellPlace();
+  }
+
+  /** The pet was sitting on something to press: the owner's click was for that. */
+  private clickBelow(e: PointerEvent): void {
+    const el = deepHit(e.clientX, e.clientY)?.closest<HTMLElement>('button, a, input, select, textarea, [role=button]');
+    if (!el) return;
+    if (/^(TEXTAREA|SELECT)$/.test(el.tagName) || (el.tagName === 'INPUT' && !/^(checkbox|radio)$/.test((el as HTMLInputElement).type))) el.focus(); else el.click();
   }
 
   drop(): void {

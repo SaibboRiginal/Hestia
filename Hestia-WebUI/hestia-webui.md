@@ -182,9 +182,11 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     while the owner writes, asleep when the assistant's presence is asleep.
   - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
     (`localStorage` `hx.assistant.place`, shares of the window). It shows what the assistant is doing (thinking, talking,
-    listening, sleeping from presence), looks at the pet or the pointer and judges what the pet does (9 s between comments).
+    listening, sleeping from presence), never stays on top of
+    something to press (it steps aside and comes back), looks at the pet or the pointer and judges what the pet does (9 s between comments).
   - `characters.component.ts` (`<hx-characters>`): the loop (outside Angular, only with the tab visible, slower when
-    nothing moves), hands (tap, hold, drag, throw; only the body takes the pointer) and `MascotService.order({who, act,
+    nothing moves), hands (tap, hold, drag, throw; only the body takes the pointer, and a click on
+    the pet over a button is the button's) and `MascotService.order({who, act,
     where})`, false when nobody can do it. «Riduci movimento» = still poses, still draggable.
   - Tests of the engine without a browser: `npm test` in `Hestia-WebUI/frontend` (`tests/characters.test.mjs`, also in CI).
 - **Web Push** (`services/push.service.ts`, `public/sw.js`): Impostazioni → Personali → Messaggi → *Notifiche su
