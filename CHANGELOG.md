@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Google: no shared app inside the release, everyone uses their own Google app typed in the card → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
 - Google is linked only from its card: the old Google lines written by hand in .env (refresh token, token JSON, service account) move by themselves into Hestia's own storage once and are emptied → `docs/work/2026-12-22-google-env-leftovers/` [ext-chat]
 - Hestia inside Claude ready to test: the band and its commands are English in the code and shown in your language (taken from your Language setting), and the install lines are right everywhere (`/plugin marketplace add SaibboRiginal/Hestia`, then `/plugin install hestia@hestia`, or the Claude app's Plugins page) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 
