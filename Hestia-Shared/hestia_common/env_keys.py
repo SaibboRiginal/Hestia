@@ -37,12 +37,15 @@ def read(path: Path, prefix: str) -> dict[str, str]:
 
 
 def reload(path: Path, prefix: str) -> list[str]:
-    """Apply the ``prefix*`` keys of ``path`` to ``os.environ``; returns the names that now have a value."""
+    """Apply the ``prefix*`` keys of ``path`` to ``os.environ`` (an empty line = removed: the container keeps the value
+    it was created with, even after a restart); returns the names that now have a value."""
     found = read(path, prefix)
     changed = 0
     for name, value in found.items():
         if value and os.environ.get(name) != value:
             os.environ[name] = value
+            changed += 1
+        elif not value and os.environ.pop(name, None):
             changed += 1
     names = sorted(n for n, v in found.items() if v)
     logger.info("event=env_keys_reloaded prefix=%s keys=%s changed=%s", prefix, len(names), changed)

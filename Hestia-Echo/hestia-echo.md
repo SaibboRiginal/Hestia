@@ -132,6 +132,7 @@ never changes.
 | GET, POST, DELETE | `/voiceprint` | status · record `{audio_b64\|audio:{data_b64, mime}}` (≥ 6 s) · forget |
 | GET | `/standards`, `/providers`, `/providers/options`, `/chains`, `/usecases` | blocks and their state |
 | PUT | `/blocks/{providers\|chains\|usecases}` | the page's edit, stored through Themis |
+| POST | `/providers/{name}/key` | `{key}` typed on a provider's card (empty = removed): `ECHO_KEY_<NAME>` through Hephaestus, used at once, never returned |
 | POST | `/providers/{name}/retry` | forget the quota state |
 | GET | `/usage?days=`, `/recent` | use and cost |
 | GET | `/audio`, `/audio/{id}?format=`, `/audio-for?ref_id=` | kept audio (list with space, one, the one of a message) |
@@ -159,7 +160,7 @@ decoding calls PyAV with an argument PyAV ≥ 14 no longer has (every transcript
 
 ## Configuration (infrastructure only)
 
-`ECHO_KEY_<NAME>` (keys of cloud providers, `Hestia-Echo/app/.env`), `ECHO_MODELS_DIR` (`/models`, volume
+`ECHO_KEY_<NAME>` (keys of cloud providers, `Hestia-Echo/app/.env`; typed on the provider's card or in the guided setup, never by hand), `ECHO_MODELS_DIR` (`/models`, volume
 `hestia_echo_models`: Whisper, Piper and Kokoro files are downloaded on first use or by `/models/prefetch`), `HUB_API_URL`, `TZ`.
 
 ## Tests

@@ -459,3 +459,8 @@ linked only from its card or Telegram (an old `GARMIN_EMAIL/PASSWORD` pair is us
 **2026-12-22 (dossier `docs/work/2026-12-22-google-env-leftovers`)**: the old manual Google lines in `.env`
 (refresh token, token JSON, service account) are no longer read: moved once into the token file / the key
 `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT`, then emptied. Google is linked only from its card in Connections.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: Google has «Unlink» (token file and service account
+deleted, the typed client stays); every form opened by «Change…» and Garmin's code have «Cancel»; «Link again» while
+linked shows the paste field; errors of Google, Outlook, ComfyUI and Home Assistant are sentences, the technical reason
+goes to the log; a token that cannot be written to `data/` keeps its old `.env` line.

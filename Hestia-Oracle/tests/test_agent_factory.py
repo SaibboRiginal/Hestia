@@ -24,7 +24,7 @@ class TestUniversalAgentProviders:
     def test_gemini_without_key_is_unavailable(self, monkeypatch):
         monkeypatch.delenv("ORACLE_KEY_GEMINI", raising=False)
         agent = UniversalAgent(role_prompt="t", provider="gemini", model_name="gemini-2.5-flash", thinking=False)
-        assert agent.provider == "gemini" and agent.available() == (False, "ORACLE_KEY_GEMINI not set")
+        assert agent.provider == "gemini" and agent.available() == (False, "Manca la chiave.")
 
     def test_named_openai_provider_resolves_type(self, monkeypatch):
         from core.services import oracle_settings

@@ -443,6 +443,21 @@ def llm_setup_pulls():
     return {"status": "ok", "downloads": llm_setup.pulls()}
 
 
+@app.post("/api/ui/models/providers/{name}/key")
+def ui_models_provider_key(name: str, body: dict):
+    """The key of a provider typed on its card (empty = removed): ``ORACLE_KEY_<NAME>`` in Oracle's .env through
+    Hephaestus, used at once. Never logged nor returned."""
+    from core.services import llm_providers
+    from hestia_common.connections import ConnectError, clean_key, send_keys
+    if name not in llm_providers.providers():
+        raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
+    try:
+        send_keys("oracle", {llm_providers.key_env(name): clean_key(body.get("key"))})
+    except ConnectError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"status": "ok", "key_set": bool(llm_providers.api_key(name))}
+
+
 @app.post("/api/ui/models/quota/reset")
 def ui_models_quota_reset(provider: str = "", model: str = ""):
     """«Try again now»: forget a model's quota state (all when no provider)."""
