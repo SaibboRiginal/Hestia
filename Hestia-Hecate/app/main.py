@@ -1086,6 +1086,11 @@ def _parse_since(since: str | None) -> datetime | None:
         raise HTTPException(status_code=400, detail="since must be ISO date/datetime")
 
 
+def _mail_problem(exc: MailUnavailable) -> str:
+    """What the owner reads: how to get mail back, never the technical reason (it is in the log)."""
+    return tr("Google is not linked: link it from the Connections page of the site.") if exc.auth_required else str(exc)
+
+
 def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
     if exc.auth_required:
         # The technical reason stays in the log; the owner reads what to do.
@@ -1093,7 +1098,8 @@ def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
         _notify_action_required(
             "reauth_google_gmail", tr("I can't read your mail: Google is not connected. Sign in again with the button below."),
             actions=_REAUTH_ACTIONS, title=tr("Gmail not connected"))
-    return {"status": "error", "query": q, "count": 0, "messages": [], "error": str(exc),
+    return {"status": "error", "query": q, "count": 0, "messages": [],
+            "error": _mail_problem(exc),
             "action_required": "reauth_google" if exc.auth_required else None}
 
 
@@ -1137,7 +1143,8 @@ def gateway_email_send(req: MailSendRequest):
     try:
         sent, backend = mail_gateway.send(req.to, req.subject, req.body)
     except MailUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        logger.warning("[🔄] event=gateway_email_send_unavailable error=%s", exc)
+        raise HTTPException(status_code=503, detail=_mail_problem(exc))
     return {"status": "ok", "backend": backend, "sent": sent}
 
 

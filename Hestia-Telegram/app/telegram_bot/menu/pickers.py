@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from hestia_common.areas import module_label
 from hestia_common.i18n import t as tr
 
 
@@ -26,6 +27,8 @@ class Source:
     fill: dict = field(default_factory=dict)    # other argument → row field, set with the choice
     words: str = ""                             # rows that are plain values: the catalog tag of their names
     typed: bool = False                         # the owner may also write it (free words, not a code)
+    part: bool = False                          # the label is a module's id: shown with its people name
+    search: str = ""                            # the tool's argument that filters: the owner writes words, picks a result
 
 
 _AGENDA = Source(service="chronos", path="api/agenda/items", value=("key", "id"), typed=True,
@@ -33,10 +36,10 @@ _AGENDA = Source(service="chronos", path="api/agenda/items", value=("key", "id")
 _COACH = Source(tool="coach_week", at="days.*.items", value=("key", "id"), label=("title", "start_at"))
 _EVENT = Source(tool="agenda", args={"days": 30}, where={"kind": ("event",)}, label=("title", "start"),
                 fill={"provider": "provider", "calendar_id": "calendar_id"})
-_SERVICES = Source(service="hub", path="registry/services", at="services.*", value=("name",), label=("name",))
+_SERVICES = Source(service="themis", path="api/settings/modules", at="modules", value=("module",), label=("part",), part=True)
 _FORGE = Source(service="hephaestus", path="api/hephaestus/forge/tasks", at="tasks", value=("task_id", "id"),
-                label=("title", "request", "state"))
-_REPAIRS = Source(tool="hephaestus_tasks", at="tasks", value=("task_id",), label=("issue", "service"))
+                label=("title", "request"))
+_REPAIRS = Source(tool="hephaestus_tasks", at="tasks", value=("task_id",), label=("label",))
 _DEVICES = Source(tool="home_devices", value=("entity_id", "id", "name"), label=("name",), typed=True)
 _FAVORITES = Source(service="lares", path="api/home/favorites", label=("label", "name"))
 _PEOPLE = Source(tool="people_list", label=("name",), typed=True)
@@ -50,6 +53,8 @@ _OUTFIT = Source(tool="wardrobe_outfits", label=("name",), typed=True)
 _TRANSACTION = Source(tool="finance_search", args={"limit": 30}, label=("merchant", "amount", "date"))
 _DATASET = Source(tool="metis_dataset_status", at="datasets", value=("name",), label=("name",), typed=True)
 _PLAN = Source(tool="fitness_activities", at="intentions", value=("plan_id", "id"), label=("label", "kind"))
+
+_SETTING = Source(tool="settings_search", args={"limit": 48}, at="settings", value=("key",), label=("label",), search="query")
 
 
 def _meta(service: str, path: str, at: str, value: str = "value", label: str = "label", **kw) -> Source:
@@ -125,7 +130,10 @@ LISTS: dict[str, Source] = {
     "voice_word_remove.word": Source(tool="voice_dictionary", value=("word",), label=("word",), typed=True),
     "gateway_auth_poll.provider": Source(tool="gateway_auth_status", at="providers", value=("provider", "id"),
                                          label=("label", "provider")),
-    "settings_undo.key": Source(service="themis", path="api/settings/history", at="items", value=("key",), label=("label", "key")),
+    "settings_undo.key": Source(service="themis", path="api/settings/history", value=("key",), label=("label",),
+                                where={"undoable": (True,)}),
+    "settings_get.key": _SETTING, "settings_propose.key": _SETTING,
+    "image_status.job": Source(service="apollo", path="api/images/jobs", at="jobs", value=("id", "job"), label=("prompt",)),
 }
 
 CHOICES: dict[str, list[tuple[str, str]]] = {
@@ -255,6 +263,8 @@ def rows(payload, src: Source) -> list[dict]:
         nodes = [x for n in nodes if isinstance(n, list) for x in n]
     if src.words:
         nodes = [{src.value[0]: str(n), src.label[0]: tr(src.words + str(n))} for n in nodes if isinstance(n, str)]
+    if src.part:
+        nodes = [{**n, "part": tr(module_label(str(n.get("module") or "")))} for n in nodes if isinstance(n, dict)]
     return [r for r in nodes if isinstance(r, dict)
             and all(str(r.get(k)) in map(str, allowed) for k, allowed in src.where.items() if r.get(k) is not None)]
 
@@ -263,12 +273,12 @@ def first(row: dict, names: tuple[str, ...]) -> str:
     return next((str(row[n]) for n in names if str(row.get(n) if row.get(n) is not None else "").strip()), "")
 
 
-def load(src: Source, chat_id) -> tuple[bool, list[dict]]:
-    """``(reachable, rows)`` of a live list."""
+def load(src: Source, chat_id, words: str = "") -> tuple[bool, list[dict]]:
+    """``(reachable, rows)`` of a live list (``words``: only what matches them, for a list that can be searched)."""
     from telegram_bot import catalog
     if src.tool:
         tool = catalog.get(src.tool)
-        ok, payload = catalog.run(tool, chat_id, dict(src.args), timeout=15) if tool else (False, None)
+        ok, payload = catalog.run(tool, chat_id, {**src.args, **({src.search: words} if src.search and words else {})}, timeout=15) if tool else (False, None)
     else:
         ok, payload = catalog.route(src.service, src.path, query=dict(src.args), timeout=15)
     return ok, rows(payload, src) if ok else []

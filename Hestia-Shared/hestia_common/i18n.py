@@ -108,6 +108,18 @@ def bare(text: str) -> str:
     return _CTX.sub("", text, count=1)
 
 
+@lru_cache(maxsize=8)
+def _spoken(code: str) -> frozenset:
+    return frozenset(v for v in catalog("messages", code).values() if isinstance(v, str))
+
+
+def t_once(text: Any) -> str:
+    """``t`` for a text that may already be in the owner's language (a module's card): «Data» (Date) stays as it is
+    instead of being read as the English word «Data»."""
+    raw = "" if text is None else str(text)
+    return raw if not raw or raw in _spoken(current()[:2]) else t(raw)
+
+
 def t(text: Any, *args: Any, lang: str | None = None, **kwargs: Any) -> str:
     """``text`` (English source) in the owner's language; with arguments it is then ``str.format``-ed.
 

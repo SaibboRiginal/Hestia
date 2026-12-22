@@ -128,9 +128,9 @@ def image_done(body: dict = Body(...)):
 def _now(client: str = "webui") -> dict:
     n = look.now(client)
     p = n["profile"]
-    lines = [tr("Theme: {0}", p['name']) + ("" if n["auto"] else tr(" (themes off)")), tr("Why: {0}", n['why'])]
+    lines = [tr("Theme: {0}", tr(p['name'])) + ("" if n["auto"] else tr(" (themes off)")), tr("Why: {0}", tr(n['why']))]
     if n["pet"]:
-        lines.append(tr("Pet: {0}", n['pet']['name']))
+        lines.append(tr("Pet: {0}", tr(n['pet']['name'])))
     files = [file(p["background"], "background.png", "image/png")] if p.get("background") else []
     return {**n, "display": display(tr("Look now"), lines=lines, files=files, actions=[
         action(tr("Turn themes off") if n["auto"] else tr("Turn themes back on"), "look_choice",
@@ -144,11 +144,17 @@ def _choice(client: str = "webui", auto: bool | None = None, pet: str | None = N
     return {"saved": True, **out, "undo": undo("look_choice", client=client, auto=before["auto"], pet=before["pet"])}
 
 
+def species_name(p: dict) -> str:
+    """«cat» → «Cat» in the owner's language; a species in their own words stays as written."""
+    species = str(p.get("species") or "").strip()
+    return tr(species.capitalize()) if species else ""
+
+
 def _pet(name: str, species: str = "cat", look_: str = "") -> dict:
     p = look.save_pet({"name": name, "species": species, "look": look_})
     gen = look.generate("pet", p["id"])
     return {"saved": True, "id": p["id"], "name": p["name"], "images_asked": gen["asked"],
-            "display": display(p["name"], subtitle=p["species"], lines=[tr("I'm preparing its images: they arrive by themselves when ready.")],
+            "display": display(p["name"], subtitle=species_name(p), lines=[tr("I'm preparing its images: they arrive by themselves when ready.")],
                                actions=[action(tr("Use it on the site"), "look_choice", {"client": "webui", "pet": p["id"]},
                                                style="primary")])}
 
@@ -168,7 +174,7 @@ kit.tools([
     MCPTool(name="look_next", description="The themes of the next days (days, default 60).",
             parameters={"type": "object", "properties": {"days": {"type": "integer"}}},
             handler=lambda days=60: (lambda rows: {"items": rows, "display": display(tr("Upcoming themes"), items=[
-                item(r["why"], [r["date"][8:10] + "/" + r["date"][5:7]]) for r in rows[:15]])})(look.upcoming(days)),
+                item(tr(r["why"]), [r["date"][8:10] + "/" + r["date"][5:7]]) for r in rows[:15]])})(look.upcoming(days)),
             title="Upcoming themes", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Look"}),
     MCPTool(name="look_pet", description="Create a pet companion (name, species, look = what it looks like) and ask for its images.",
             parameters={"type": "object", "properties": {"name": S, "species": S, "look": S}, "required": ["name"]},
@@ -176,7 +182,7 @@ kit.tools([
             method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Look"}),
     MCPTool(name="look_pets", description="The pets created.", parameters={"type": "object", "properties": {}},
             handler=lambda: (lambda rows: {"items": rows, "display": display(tr("Pets"), items=[
-                item(p["name"], [p["species"], tr("{0}/3 images", len(p.get('images') or {}))]) for p in rows],
+                item(tr(p["name"]), [species_name(p), "" if p.get("builtin") else tr("{0}/3 images", len(p.get('images') or {}))]) for p in rows],
                 lines=[] if rows else [tr("No pet.")])})(look.pets()),
             title="Pets", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Look"}),
     MCPTool(name="look_generate", description=("Ask for the images again: target profile (background) or pet; ref = profile key or the pet's "

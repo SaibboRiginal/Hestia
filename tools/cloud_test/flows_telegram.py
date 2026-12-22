@@ -13,7 +13,9 @@ import time
 
 TG = "http://localhost:18081/_test"
 # Confirming these would restart, update or rewrite the bench itself, or start work outside it.
-NOT_CONFIRMED = re.compile(r"restart|update_hestia|rollback|restore|forge|dev_|backup_(run|now)|webui_revoke|shutdown|adapter|train|reindex",
+NOT_CONFIRMED = re.compile(r"restart|update_hestia|rollback|restore|forge|dev_|backup_(run|now)|webui_revoke|shutdown|adapter|train|reindex|"
+                           # the bench never opens itself to the internet, never installs or imports anything
+                           r"away_|fuori casa|installa|aggiorna hestia|importa|ripristin|scarica (un )?modell|collega un|scollega",
                            re.I)
 ENGLISH = re.compile(r"\b(the|your|with|this|what|when|from|which|and|not found|error|failed|unknown|none|null|true|false|"
                      r"undefined)\b", re.I)
@@ -108,7 +110,7 @@ def flow_telegram(ctx: dict) -> None:
         if "🔴" in text:
             problems.append({"where": where, "what": text[:300]})
         for line in [*text.splitlines(), *[t for t, _ in buttons(m)]]:
-            if INTERNAL.search(line):
+            if INTERNAL.search(line) and not line.lstrip().startswith("/"):       # /help lists the typed commands
                 problems.append({"where": where, "what": f"technical: {line[:200]}"})
 
     def save(**more) -> None:

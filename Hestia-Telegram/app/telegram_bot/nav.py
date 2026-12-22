@@ -153,7 +153,7 @@ def show_today(chat_id, message_id: int | None = None) -> None:
         ok, payload = catalog.run(tool, chat_id, {}, timeout=12)
         if not ok:
             continue
-        body = render(payload, "").html.strip()
+        body = render(payload, "", tool=tool.name).html.strip()
         if body:
             parts.append(body)
     if len(parts) == 1:
@@ -200,7 +200,7 @@ def area(chat_id, key: str, message_id: int | None = None) -> None:
     if a.header and (tool := catalog.get(a.header)):
         ok, payload = catalog.run(tool, chat_id, {}, timeout=12)
         if ok:
-            body = render(payload, "").html.strip()
+            body = render(payload, "", tool=tool.name).html.strip()
             if body:
                 lines.append(body)
     primary = [ui.button(menu.label(n), f"t:{store.sid(n)}", style="primary" if i == 0 else "")

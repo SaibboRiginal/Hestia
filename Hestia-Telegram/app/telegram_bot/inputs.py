@@ -379,6 +379,8 @@ def human_datetime(value: str, today: date | None = None) -> str:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
     except ValueError:
         return s
+    if dt.tzinfo is not None:
+        dt = dt.astimezone()     # written in UTC by some modules: the owner reads their own clock
     d = dt.date()
     if d == today:
         day = tr("today")

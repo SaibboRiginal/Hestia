@@ -16,7 +16,8 @@ VIEWS: dict[str, Callable[[dict], dict | None]] = {}
 
 _STATES = {"up": ("success", "Works"), "down": ("danger", "Doesn't answer"), "degraded": ("warning", "Works badly")}
 _JOB = {"proposed": ("info", "To approve"), "queued": ("info", "In the queue"), "running": ("info", "In progress"),
-        "testing": ("info", "Testing"), "awaiting_approval": ("warning", "To approve"), "merged": ("success", "Released"),
+        "testing": ("info", "Testing"), "awaiting_review": ("warning", "To check"),
+        "scheduled": ("info", "Waiting for its time"), "waiting_limit": ("info", "Waiting for its time"), "merged": ("success", "Released"),
         "done": ("success", "Done"), "deployed": ("success", "Released"), "failed": ("danger", "Failed"),
         "rejected": (None, "Rejected"), "no_changes": (None, "No changes needed"), "rolled_back": ("warning", "Taken back"),
         "pending_approval": ("warning", "To approve"), "completed": ("success", "Done"), "cancelled": (None, "Cancelled")}
@@ -245,15 +246,6 @@ def _forge(p: dict) -> dict:
                             action(tr("Resume") if p.get("paused") else tr("Pause"), "forge_pause", {"paused": not p.get("paused")})])
 
 
-@view("forge_tasks")
-def _forge_jobs(p: dict) -> dict | None:
-    rows = [t for t in p.get("items") or [] if isinstance(t, dict)]
-    if not rows and p.get("tasks"):
-        return None
-    return display(tr("Development jobs"), items=[_job(t) for t in rows[:15]], lines=[] if rows else [tr("No job.")],
-                   actions=[action(str(t.get("title") or "")[:40], "forge_task", {"task_id": t.get("id")}) for t in rows[:6]])
-
-
 @view("forge_task", "forge_approve", "forge_reject", "forge_develop", "forge_task_note", "forge_rollback", "forge_submit_branch")
 def _forge_job(p: dict) -> dict | None:
     t = p.get("task") if isinstance(p.get("task"), dict) else p
@@ -262,11 +254,11 @@ def _forge_job(p: dict) -> dict | None:
     tone, word = _JOB.get(str(t.get("state") or ""), (None, "In progress"))
     tid = {"task_id": t["id"]}
     acts = []
-    if t.get("state") in ("proposed", "awaiting_approval"):
+    if t.get("state") in ("proposed", "awaiting_review"):
         acts = [action(tr("Approve"), "forge_approve", tid, style="success"), action(tr("Reject"), "forge_reject", tid, style="danger")]
     acts.append(action(tr("Differences"), "forge_task_diff", tid))
     return display(str(t.get("title") or t.get("request") or "")[:120], tone=tone, subtitle=tr(word),
-                   lines=[str(t.get("summary") or "")[:600], str(t.get("error") or "")[:200]],
+                   lines=[str(t.get("summary") or "")[:600] if t.get("summary") != t.get("error") else ""],
                    footer=tr("Updated {0}", t["updated_at"]) if t.get("updated_at") else "", actions=acts)
 
 
@@ -391,7 +383,7 @@ def _setting(p: dict) -> dict | None:
         return None
     names = {str(o.get("value")): o.get("label") for o in p.get("options") or [] if isinstance(o, dict)}
     value = p.get("value")
-    shown = names.get(str(value)) or (tr("Yes") if value is True else tr("no").capitalize() if value is False else str(value if value not in (None, "") else "—"))
+    shown = names.get(str(value)) or (tr("Yes") if value is True else tr("No") if value is False else str(value if value not in (None, "") else "—"))
     unit = tr(str(p.get("unit") or ""))
     return display(p.get("label") or "", lines=[tr("Now: {0}", f"{shown} {unit}".strip()), p.get("help") or ""],
                    actions=[action(tr("Change"), "settings_propose", {"key": p["key"]}, style="primary")])
@@ -443,7 +435,7 @@ def alert_when(row: dict) -> list[str]:
             shown = _money(value).replace(",00", "") if "price" in key else ", ".join(map(str, value)) if isinstance(value, list) else str(value)
             out.append(words[key].format(shown))
     if row.get("is_active") is False:
-        out.append(tr("alt::Off"))
+        out.append(tr("Off"))
     return out
 
 
@@ -459,6 +451,29 @@ def _care_stats(p: dict) -> dict:
     w = p.get("week") or {}
     return display(tr("Self care, how it goes"), lines=[tr("Goals reached this week: {0} of {1}", w.get("goals_met") or 0, w.get("goals") or 0)],
                    items=[item(r.get("name") or "", [r.get("cadence") or "", tr("{0} times", r.get("total") or 0)]) for r in p.get("routines") or []])
+
+
+@view("selfcare_summary")
+def _care(p: dict) -> dict:
+    return display(tr("Self care"), tone="warning" if p.get("alerts") else "",
+                   lines=[*(p.get("alerts") or []), *[_first_up(x) for x in str(p.get("text") or "").split(" · ")]],
+                   actions=[action(tr("Today"), "selfcare_today", style="primary"), action(tr("Products"), "selfcare_products"),
+                            action(tr("Statistics"), "selfcare_stats")])
+
+
+def _first_up(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+@view("fitness_activities")
+def _outdoor(p: dict) -> dict:
+    plans, done = p.get("intentions") or [], p.get("done") or []
+    return display(tr("Activities of the week"),
+                   items=[*[item(i.get("label") or "", [f"{i.get('done') or 0}/{i.get('times') or 1}", i.get("hint") or ""]) for i in plans],
+                          *[item(d.get("label") or "", [d.get("date"), tr("{0} min", d["minutes"]) if d.get("minutes") else "",
+                                                        f"{d['km']:g} km".replace(".", ",") if d.get("km") else ""], tone="success") for d in done]],
+                   lines=[] if plans or done else [tr("Nothing planned.")],
+                   actions=[action(tr("I did one"), "fitness_log_activity", style="primary"), action(tr("Plan one"), "fitness_plan_activity")])
 
 
 @view("fitness_history")
@@ -542,4 +557,4 @@ def _pages(p: dict) -> dict:
 @view("sync_calendar", "chronos_reconcile", "iris_reconcile", "scout_reconcile", "archive_reconcile")
 def _maintenance(p: dict) -> dict:
     n = p.get("mutation_count") or p.get("total_archived") or 0
-    return display(tr("Checked"), tone="success", lines=[tr("{0} things put right.", n) if n else tr("Everything was already right.")])
+    return display(tr("alt::Checked"), tone="success", lines=[tr("{0} things put right.", n) if n else tr("Everything was already right.")])

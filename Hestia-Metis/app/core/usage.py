@@ -27,7 +27,7 @@ import requests
 
 from hestia_common.areas import area_of, for_people
 from hestia_common.module_kit import Invalid, new_id, now_iso, parse_dt
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_metis.usage")
 
@@ -145,7 +145,7 @@ class Usage:
             if score < 0.3:
                 break
             top = why[ref].most_common(1)[0][0]
-            reason = {"day": tr("Usually on {0} at this time", WEEKDAYS[now.weekday()]), "hour": tr("Usually at this time"),
+            reason = {"day": tr("Usually on {0} at this time", weekday_name(now.weekday())), "hour": tr("Usually at this time"),
                       "often": tr("You use it often")}[top]
             out.append((ref, score, reason))
         return out

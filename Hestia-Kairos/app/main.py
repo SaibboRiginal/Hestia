@@ -20,7 +20,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import AgendaClient, job_rule
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, money
 from hestia_common.mail_client import MailClient, mail_rule
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import page, widget
@@ -167,9 +167,9 @@ def _when(d: dict) -> str:
 
 
 def _card(d: dict) -> dict:
-    lines = [f"{d['category_label']} · {d['due'][8:10]}/{d['due'][5:7]}/{d['due'][:4]} ({_when(d)})"]
+    lines = [f"{tr(d['category_label'])} · {d['due'][8:10]}/{d['due'][5:7]}/{d['due'][:4]} ({_when(d)})"]
     if d.get("amount"):
-        lines.append(tr("Amount: {0:.2f} €", d['amount']))
+        lines.append(tr("Amount: {0}", money(d['amount'])))
     if d.get("recurrence") and d["recurrence"] != "none":
         lines.append(tr("Recurrence: {0}", d['recurrence']))
     if d.get("advice"):
@@ -184,7 +184,7 @@ def _list(days: int | None = None, category: str = "", status: str = "open") -> 
     items = deadlines.list(status, days, category)
     return {"count": len(items), "items": [{"id": d["id"], "title": d["title"], "due": d["due"], "in_days": d["in_days"],
                                             "amount": d.get("amount"), "status": d["status"]} for d in items],
-            "display": display(tr("Deadlines"), items=[item(d["title"], [_when(d)] + ([f"{d['amount']:.2f} €"]
+            "display": display(tr("Deadlines"), items=[item(d["title"], [_when(d)] + ([money(d['amount'])]
                                                                                if d.get("amount") else []))
                                                   for d in items[:30]],
                                lines=[] if items else [tr("No deadlines.")],

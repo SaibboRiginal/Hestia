@@ -185,7 +185,7 @@ class Themis:
              include_status: bool = True, translate: bool = True) -> dict:
         """Settings with their current value, where it comes from and its state. Labels, help, groups and option
         labels are in the owner's language (``translate``); keys and values never change."""
-        defs = self.registry.definitions(module, q)
+        defs = self.registry.definitions(module, q, self.owner_language() if q else "")
         system_rows = {r["key"]: r for r in self._stored(scope="system")}
         user_keys = {d["key"] for d in defs if d.get("scope") == "user"}
         layers = self._user_layers(user_keys, client, session) if user_keys else {}

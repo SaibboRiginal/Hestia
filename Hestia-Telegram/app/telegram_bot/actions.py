@@ -17,12 +17,14 @@ from typing import Any
 from telegram_bot import catalog, core, inputs, store, ui, usage
 from telegram_bot.menu import model, pickers
 from telegram_bot.render import Rendered, render
+from hestia_common import i18n
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.i18n import word_set
 
 logger = logging.getLogger("hestia_telegram.actions")
 
 _DELETE = re.compile(r"(delete|remove)", re.I)   # tool names (English)
+_ENGLISH = re.compile(r"\b(the|is|are|must|not|needs?|required|invalid|with|unknown|missing|cannot)\b", re.I)
 _TECH = re.compile(r"(error|exception|traceback|http|\{|\[|=|_id\b|errno|refused|timeout)", re.I)
 
 
@@ -92,7 +94,11 @@ def _human_problem(payload: Any) -> str:
     """A module's error detail only when it is already a sentence for a person."""
     detail = payload.get("detail") or payload.get("message") or payload.get("error") \
         if isinstance(payload, dict) else payload
-    text = str(detail or "").strip()
+    raw = str(detail or "").strip()
+    text = tr(raw)
+    if text == raw and i18n.current() != i18n.SOURCE and _ENGLISH.search(raw):   # written for the model
+        logger.info("event=telegram_problem_not_for_people detail=%s", raw[:200])
+        return tr("Try again shortly.")
     if 6 <= len(text) <= 140 and not _TECH.search(text):
         return text if text.endswith(".") else text + "."
     return tr("Try again shortly.")
@@ -161,10 +167,10 @@ def _human_part(value: Any) -> str:
         return inputs.human_datetime(text)
     if isinstance(value, float):
         return f"{value:.2f}".replace(".", ",")
-    return text
+    return tr(text) if text else ""
 
 
-def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field) -> tuple[pickers.Source | None, bool, list[tuple[str, str, dict]]]:
+def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field, words: str = "") -> tuple[pickers.Source | None, bool, list[tuple[str, str, dict]]]:
     """The owner's real things for this value: ``(source, reachable, [(label, value, other arguments it fills)])``."""
     src = pickers.source(tool, f.name)
     picker = tool.arg_picker or {}
@@ -175,7 +181,7 @@ def _live_choices(chat_id, tool: catalog.Tool, f: inputs.Field) -> tuple[pickers
                              label=tuple(str(x) for x in picker.get("label_fields") or []))
     if not src:
         return None, True, []
-    ok, rows = pickers.load(src, chat_id)
+    ok, rows = pickers.load(src, chat_id, words)
     out: list[tuple[str, str, dict]] = []
     seen: set[str] = set()
     for row in rows:
@@ -195,8 +201,8 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     total = len(flow["queue"])
     time_step = f.kind == "datetime" and bool(flow.get("date_part"))
     lines: list[str] = []
-    src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f)
-    if src and not live and not src.typed and f.required:
+    src, reachable, live = (None, True, []) if time_step else _live_choices(chat_id, tool, f, str(flow.get("find") or ""))
+    if src and not live and not src.typed and f.required and not flow.get("find"):
         return _nothing_to_choose(chat_id, flow, tool, reachable)
     question = f.label + ("?" if f.kind in ("bool",) else "")
     if time_step:
@@ -207,6 +213,8 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
     if f.kind == "file":
         lines.append(ui.note(tr("Send me a voice message here in the chat.") if f.media.startswith("audio")
                              else tr("Send me the photo or the file here in the chat.")))
+    elif src and src.search:
+        lines.append(ui.note(tr("Write a word to search, or choose one.") if live else tr("Nothing with these words: write others.")))
     elif live and not problem:
         lines.append(ui.note(tr("Tick the ones you want, then «Done».") if f.kind == "list"
                              else tr("Choose one or write its name.") if src and src.typed else tr("Choose one.")))
@@ -276,6 +284,7 @@ def _set_value(chat_id, flow: dict, f: inputs.Field, value: Any, problem: str = 
             _ask(chat_id, flow, tool, f)
             return
     flow["values"][f.name] = value
+    flow.pop("find", None)
     names, fills = flow.pop("names", None) or {}, flow.pop("fills", None) or {}
     chosen = [str(v) for v in value] if isinstance(value, list) else [str(value)]
     if any(v in names for v in chosen):
@@ -353,7 +362,8 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
         html = ui.error(tr("I couldn't do it: {0}", title), _human_problem(payload))
         rows.append([ui.button(tr("Try again"), "f:retry")])
     else:
-        result = payload if isinstance(payload, Rendered) else render(payload, title, marker)
+        result = payload if isinstance(payload, Rendered) else render(payload, title, marker, tool.name, tool.writes)
+        refused = isinstance(payload, dict) and isinstance(payload.get("error"), str) and not payload.get("display")
         html = result.html
         acts = [a for a in result.actions if catalog.get(a.tool)]
         rows += ui.grid([tool_button(menu, a.tool, args=a.args, text=a.label, style=a.style) for a in acts])
@@ -366,7 +376,7 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
     if area:
         back.append(ui.button(f"‹ {area.title}", f"n:a:{area.key}"))
     if ok and tool.writes:
-        back.append(ui.button(tr("Again"), f"t:{store.sid(tool.name)}"))
+        back.append(ui.button(tr("Try again") if refused else tr("Again"), f"t:{store.sid(tool.name)}"))
     rows.append(back)
     nav.place(chat_id, html, ui.keyboard(rows), flow.get("message_id"), live=False,
               preview=ok and html.count("<a href") == 1)
@@ -440,6 +450,11 @@ def on_text(chat_id, text: str) -> bool:
         if _looks_like_chat(text):
             return _offer_quit(chat_id, flow, tool, text)
         _ask(chat_id, flow, tool, f, tr("Waiting for a voice message.") if f.media.startswith("audio") else tr("Waiting for a photo or a file."))
+        return True
+    src = pickers.source(tool, f.name)
+    if src and src.search:          # words to search with: the list is drawn again with what matches
+        flow["find"], flow["page"] = text.strip()[:60], 0
+        _ask(chat_id, flow, tool, f)
         return True
     ok, value, problem = inputs.parse(f, text)
     if not ok:

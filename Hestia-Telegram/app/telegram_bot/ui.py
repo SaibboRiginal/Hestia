@@ -41,13 +41,13 @@ def _is_emoji_char(ch: str) -> bool:
         return True
     if 0x1F000 <= cp <= 0x1FAFF or 0x2600 <= cp <= 0x27BF or 0x2B00 <= cp <= 0x2BFF or 0x1F1E6 <= cp <= 0x1F1FF:
         return True
-    if 0x2190 <= cp <= 0x21FF or 0x2300 <= cp <= 0x23FF or 0x25A0 <= cp <= 0x25FF:
+    if 0x2300 <= cp <= 0x23FF or 0x25A0 <= cp <= 0x25FF:
         return ch not in "‹›•·—"
     return unicodedata.category(ch) == "So"
 
 
 def strip_emoji(text: Any) -> str:
-    """Leading/trailing emoji (and stray ones) out of a title or label: the safety net for module texts."""
+    """Emoji out of a title or label: the safety net for module texts."""
     raw = str(text or "")
     out = "".join(ch for ch in raw if not _is_emoji_char(ch))
     return re.sub(r"\s{2,}", " ", out).strip(" -·:")

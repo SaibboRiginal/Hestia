@@ -896,7 +896,7 @@ def _summary_display(s: dict) -> dict:
     acts = ([action(tr("Log set"), "fitness_log_sets", style="primary"), action(tr("Finish"), "fitness_finish_session")]
             if act else [action(tr("f::Start"), "fitness_start_session", style="primary"), action(tr("How I feel"), "fitness_checkin")])
     lines = s.get("lines") or [x for x in str(s.get("text") or "").split(" · ") if x]
-    return display(tr("Training"), subtitle=tr("In progress: {0}", act['name']) if act else "",
+    return display(tr("Training"), subtitle=tr("In progress: {0}", tr(str(act['name'] or "Training"))) if act else "",
                    lines=[x for x in lines if not (act and x.startswith(tr("In progress: {0}").split("{0}")[0]))],
                    actions=acts + [action(tr("History"), "fitness_history")],
                    tone="warning" if "deload_suggested" in (s.get("flags") or []) else "")

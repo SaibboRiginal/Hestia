@@ -406,7 +406,7 @@ class RemediationService:
                 row.get("state") or "") == state]
         rows.sort(key=lambda item: str(
             item.get("created_at") or ""), reverse=True)
-        return rows[: max(1, min(limit, 500))]
+        return [{**row, "label": _repair_label(row)} for row in rows[: max(1, min(limit, 500))]]
 
     def get_task(self, task_id: str) -> dict[str, Any] | None:
         with self._tasks_lock:

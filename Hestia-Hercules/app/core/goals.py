@@ -65,7 +65,7 @@ def progress(data: Data, goal: dict, tz, week_start: int = 0, today: date | None
     behind = remaining > 0 and (per == "day" or remaining * 2 - 1 >= days_left)
     return {"goal_id": goal.get("id"), "label": label(goal, data), "done": done, "times": times, "per": per,
             "met": done >= times, "remaining": remaining, "days_left": days_left, "behind": behind,
-            "streak": streak, "hint": f"{done}/{times} {PER_LABEL.get(per, '')}".strip(), "history": list(reversed(past))}
+            "streak": streak, "hint": f"{done}/{times} {tr(PER_LABEL[per]) if per in PER_LABEL else ''}".strip(), "history": list(reversed(past))}
 
 
 def label(goal: dict, data: Data | None = None, templates: dict | None = None) -> str:
