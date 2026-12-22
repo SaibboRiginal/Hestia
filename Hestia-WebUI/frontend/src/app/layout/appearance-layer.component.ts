@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { IconComponent } from '../ui';
 import { CharactersComponent } from './characters/characters.component';
+import { SnowComponent } from './snow.component';
 import { AppearanceService } from '../services/appearance.service';
 
 interface Bit { left: number; delay: number; dur: number; size: number; alt: boolean; }
@@ -21,26 +22,27 @@ const ICON_EFFECT: Record<string, string> = { hearts: 'heart', stars: 'star' };
  * confetti, hearts, stars, pumpkins, a warm sun) — only on Home, and the falling bits fade out after about ten
  * seconds so reading is never disturbed (dossier 2026-10-29-frontend-review-and-tests §6.4) — and the characters on every
  * page (`<hx-characters>`, dossier 2026-12-22-mascot-game).
- * With «reduce motion» or the «Animations: reduced» knob the effect is off.
+ * The snow is made of crystals (`<hx-snow>`). With «reduce motion» or the «Animations: reduced» knob the effect is off.
  */
 const first = (url: string) => url === '/' || url.startsWith('/today') || url.startsWith('/home');
 
 @Component({
   selector: 'hx-appearance-layer',
-  imports: [IconComponent, CharactersComponent],
+  imports: [IconComponent, CharactersComponent, SnowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (onHome()) {
       @if (effect() === 'sun') {
         <div class="sun" aria-hidden="true"></div>
-      } @else if (effect() !== 'none') {
-        <div class="fx" [attr.data-fx]="effect()" aria-hidden="true">
+      } @else if (effect() !== 'none' && !over()) {
+        <div class="fx" [attr.data-fx]="effect()" aria-hidden="true" (animationend)="ended($event)">
+          @if (effect() === 'snow') { <hx-snow /> } @else {
           @for (b of bits; track $index) {
             <span class="bit" [class.alt]="b.alt" [style.left.%]="b.left" [style.animation-delay.s]="b.delay"
                   [style.animation-duration.s]="b.dur" [style.width.px]="b.size" [style.height.px]="b.size">
               @if (icon()) { <hx-icon [name]="icon()" [size]="b.size + 6" /> }
             </span>
-          }
+          } }
         </div>
       }
     }
@@ -54,7 +56,6 @@ const first = (url: string) => url === '/' || url.startsWith('/today') || url.st
     .bit { position: absolute; top: -24px; display: block; opacity: .55; animation-name: hx-fall; animation-timing-function: linear;
            animation-iteration-count: infinite; color: var(--accent); }
     .bit.alt { color: var(--accent-2, var(--accent)); }
-    [data-fx=snow] .bit { border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(0,0,0,.25); opacity: .8; }
     [data-fx=leaves] .bit { border-radius: 0 70% 0 70%; background: currentColor; animation-name: hx-sway; }
     [data-fx=petals] .bit { border-radius: 70% 0 70% 0; background: currentColor; opacity: .45; animation-name: hx-sway; }
     [data-fx=confetti] .bit { border-radius: 1px; background: currentColor; height: 4px !important; animation-name: hx-spin-fall; }
@@ -75,5 +76,9 @@ export class AppearanceLayerComponent {
     map(() => first(this.router.url))), { initialValue: first(this.router.url) });
   readonly bits = BITS;
   readonly effect = this.look.lightEffect;
+  /** The effect has faded out: its elements leave the page, so nothing keeps moving unseen. A new visit starts it again. */
+  readonly over = linkedSignal({ source: () => [this.effect(), this.onHome()], computation: () => false });
   readonly icon = computed(() => ICON_EFFECT[this.effect()] || '');
+
+  ended(e: AnimationEvent): void { if (e.target === e.currentTarget) this.over.set(true); }
 }
