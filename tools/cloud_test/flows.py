@@ -407,6 +407,7 @@ def flow_hygieia(ctx: dict) -> None:
     def reminder_chain():
         code, _ = http("PUT", f"{THEMIS}/api/settings/key/hygieia.reminder.enabled", {"value": True, "actor": "banco"})
         need(code == 200, f"Themis does not accept hygieia.reminder.enabled → {code}")
+        time.sleep(2)                       # the module gets the new value right after
         r = api(M, "POST", f"{P}/routines", {"name": f"Banco Crema mani {RUN}", "areas": ["hands"], "slot": "anytime",
                                              "cadence": {"mode": "daily"}, "reminder": True,
                                              "steps": [{"label": "crema mani"}]})
@@ -660,6 +661,7 @@ def flow_settings(ctx: dict) -> None:
     def set_history_undo():
         key = "hygieia.default_pao_months"
         code, out = setting(key, 18)
+        time.sleep(1)
         need(code == 200, f"PUT → {code} {str(out)[:200]}")
         items = http("GET", f"{WEBUI}/api/webui/central-settings/items?module=hygieia")[1]["items"]
         val = next(i for i in items if i["key"] == key)
@@ -667,6 +669,7 @@ def flow_settings(ctx: dict) -> None:
         p18 = api("hygieia", "POST", "api/selfcare/products", {"name": f"Banco crema senza PAO {RUN}", "status": "in_use"})
         hist = http("GET", f"{WEBUI}/api/webui/central-settings/key/{key}/history")[1]
         code, _ = http("POST", f"{WEBUI}/api/webui/central-settings/key/{key}/undo", {})
+        time.sleep(1)                       # the module gets it a quarter of a second later
         items = http("GET", f"{WEBUI}/api/webui/central-settings/items?module=hygieia")[1]["items"]
         back = next(i for i in items if i["key"] == key)["value"]
         need(back == 12, f"after Undo the value is {back}")
@@ -737,7 +740,7 @@ def flow_plugins(ctx: dict) -> None:
     def bundles():
         c = (ctx.get("catalog") or {}).get("contributions", {}).get("webui", {})
         bad = []
-        for bnd in c.get("bundle") or []:
+        for bnd in [b for b in c.get("bundle") or [] if b.get("entry")]:        # a module may bring only cards, no page
             file = bnd["entry"].split("/ui/webui/", 1)[-1]
             code, body = http("GET", f"{WEBUI}/api/webui/plugins/{bnd['module']}/bundle/{file}")
             if code != 200 or len(str(body)) < 500:

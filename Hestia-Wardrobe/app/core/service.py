@@ -226,15 +226,23 @@ class Wardrobe:
         rows = [i for _, i in items][max(0, offset): max(0, offset) + max(1, min(limit, 2000))]
         return {"total": total, "items": rows}
 
+    def _words(self, vocabulary: str, keys: list | None) -> list[str]:
+        """The keys of a vocabulary with their labels, as written and in the owner's language."""
+        table = self.vocab_map(vocabulary)
+        labels = [str((table.get(k) or {}).get("label") or "") for k in keys or []]
+        return [x for x in (*(keys or []), *labels, *(tr(l) for l in labels if l)) if x]
+
     def _haystack(self, p: dict, cats: dict[str, dict]) -> str:
         colors = self.vocab_map("color")
         parts = [p.get("name"), p.get("brand"), p.get("model"), p.get("size"), p.get("notes"),
                  (cats.get(p.get("category") or "") or {}).get("label"), (cats.get(p.get("subcategory") or "") or {}).get("label"),
                  *[c.get("name") for c in p.get("colors") or []],
                  *[(colors.get(c.get("key") or "") or {}).get("label") for c in p.get("colors") or []],
-                 *[m.get("name") for m in p.get("materials") or []], *(p.get("styles") or []), *(p.get("occasions") or []),
+                 *[m.get("name") for m in p.get("materials") or []], *self._words("style", p.get("styles")), *self._words("occasion", p.get("occasions")),
                  *(p.get("tags") or []), *[domain.SEASONS.get(s, s) for s in p.get("seasons") or []],
                  domain.STATUSES.get(p.get("status") or ""), p.get("pattern")]
+        # Labels are stored in English: people look for «camicia azzurra» in their own words, the assistant for «light_blue».
+        parts += [tr(x) for x in parts if isinstance(x, str)] + [c.get("key") for c in p.get("colors") or []]
         return _norm(" ".join(str(x) for x in parts if x))
 
     def piece_detail(self, id: str) -> dict:
@@ -350,7 +358,7 @@ class Wardrobe:
             if favorite is not None and bool(o.get("favorite")) != favorite:
                 continue
             if terms:
-                hay = _norm(" ".join([o.get("name") or "", o.get("notes") or "", *(o.get("occasions") or []), *(o.get("styles") or []),
+                hay = _norm(" ".join([o.get("name") or "", o.get("notes") or "", *self._words("occasion", o.get("occasions")), *self._words("style", o.get("styles")),
                                       *[(pieces.get(s["piece_id"]) or {}).get("name", "") for s in o.get("slots") or []]]))
                 if not all(t in hay for t in terms):
                     continue

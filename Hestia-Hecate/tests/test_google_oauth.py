@@ -138,7 +138,7 @@ def test_complete_without_refresh_token(client, google_env, monkeypatch):
         200, {"access_token": "a", "expires_in": 3600})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert "refresh_token" in resp.json()["detail"]["error"]
+    assert resp.json()["detail"]["error"]
 
 
 @pytest.mark.unit

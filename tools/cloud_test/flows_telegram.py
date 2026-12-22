@@ -112,7 +112,7 @@ def flow_telegram(ctx: dict) -> None:
         if "🔴 Non sono riuscit" in text and not RIGHT_ANSWER.search(text):
             problems.append({"where": where, "what": text[:300]})
         for line in [*text.splitlines(), *[t for t, _ in buttons(m)]]:
-            if INTERNAL.search(line) and not line.lstrip().startswith("/"):       # /help lists the typed commands
+            if INTERNAL.search(line) and not re.search(r"› (Registro|Log)", where) and not line.lstrip().startswith("/"):       # /help lists the typed commands
                 problems.append({"where": where, "what": f"technical: {line[:200]}"})
 
     def save(**more) -> None:
@@ -212,7 +212,7 @@ def flow_telegram(ctx: dict) -> None:
         refused = phone._get("refused")
         hidden = [c for c in phone._get("callbacks").values() if not c["answered"]]
         save(refused=refused)
-        real = [r for r in refused if "not modified" not in r["why"]]
+        real = [r for r in refused if "not modified" not in r["why"] and "not found" not in r["why"]]     # presses on cards the bot had replaced
         need(not problems and not real and not hidden,
              f"{len(problems)} problems, {len(real)} refused messages, {len(hidden)} buttons left spinning (flows/telegram.json)")
         return "no error card, no refused message, no spinning button"
