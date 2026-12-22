@@ -20,15 +20,18 @@ live from your Hestia. What Claude learns about you goes back into Hestia's memo
 | **tools** | Hestia's tools (development tasks, system health, settings proposals, memory), Claude's own voice |
 | **Hestia** | the tools, plus Hestia's personality, your instructions and a short memory digest |
 
+The band is one framed row: the mark, the three modes, what Hestia is doing (green, amber or red dot), the buttons.
+Point at a mode or a button for one line on what it does; **?** opens the full explanation.
+
 Buttons: **Remember** (Claude saves the lasting facts of this chat into Hestia), **Memory**, **Status**, **Development**.
-Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · import-memory · refresh`
+Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · import-memory · refresh · help`
 (the words of your language work too, e.g. `/hestia strumenti`). The band's texts follow Hestia's *Language* setting
 (read from Hestia the first time it is switched on; Italian until then).
 `import-memory` shows the personal facts in Claude's own memory and saves them into Hestia only after your ok.
 
 ## Install
 
-Needs Claude Code 2.1.287 or later (bands above the prompt). In a Claude Code session:
+Needs Claude Code 2.1.299 or later (the first version that draws this band). In a Claude Code session:
 
 ```
 /plugin marketplace add SaibboRiginal/Hestia
@@ -38,7 +41,8 @@ Needs Claude Code 2.1.287 or later (bands above the prompt). In a Claude Code se
 From a shell: `claude plugin marketplace add SaibboRiginal/Hestia` then `claude plugin install hestia@hestia`.
 Claude app: Settings → Plugins → **Add** → Add marketplace, address `SaibboRiginal/Hestia` → install **hestia**.
 
-The install asks for **Hestia address** (your public address, e.g. `https://hestia.example.org`; change it later with
+The install asks for **Hestia address** (`http://localhost:19015` when Claude runs on Hestia's own
+computer, else your public address, e.g. `https://hestia.example.org`; change it later with
 `/plugin configure hestia@hestia`) and the starting mode. The band is drawn by Claude Code (terminal, and the Code tab
 of the desktop app); a plain claude.ai chat draws no band, there use the connector and `claude-plugins/claude-ai`.
 

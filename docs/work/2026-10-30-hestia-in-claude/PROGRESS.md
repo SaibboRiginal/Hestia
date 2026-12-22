@@ -15,6 +15,8 @@
 - [x] v2.2 (2026-12-22) ready to test: mod English + translated band (`claude-plugins/hestia/locales/it.ts`, language
       from `assistant_profile`), `claude plugin validate` clean (0 type warnings), `claude plugin test` 5/5, Oracle
       `test_assistant_profile.py` 8/8; install lines fixed in README, SETUP, readme, hestia-mcp, Accessi AI card
+- [x] v2.3 (2026-12-22) new band look + explanations (hover line, `?` pane, `/hestia help`), ring mark; `claude plugin test` 6/6 on
+      Claude Code 2.1.299, 2.1.300, 2.1.319, 2.1.355 (2.1.296 and older refuse the band's text sizes). Look in the real app: to be seen by Marko
 - [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 

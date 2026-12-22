@@ -380,6 +380,8 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   `assistant_profile` (persona, the user's instructions, memory digest, capped by `oracle.chat.profile_max_tokens`),
   so persona and memory have one source: Oracle. It reaches Hestia only through this MCP door with OAuth; what Claude
   learns goes back with `memory_note`. The mod holds no Hestia logic and never calls a model of its own.
+  The band explains itself (a line under the pointer, `?` pane) and falls back to native buttons where a surface or an
+  older Claude Code refuses drawn ones.
 
 ---
 
