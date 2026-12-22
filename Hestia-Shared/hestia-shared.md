@@ -657,3 +657,5 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 **2026-12-14 (settings cleanup step 3)**: Italian catalog for the System activity chapters («Cervello e modelli»…), the repair choice («Dimmelo e basta / Ripara chiedendomelo / Ripara da sola»), the presets (Discreta/Normale/Intraprendente, Tranquillo/Normale/Vigile, Risparmio/Equilibrato/Il meglio) and the Modules and Home counts.
 
 **2026-12-22 (Hestia inside Claude ready to test, dossier `docs/work/2026-10-30-hestia-in-claude` v2.2)**: Italian texts of the install lines on the *Accessi AI* card added to `locales/it/messages.json` (the old single «Install (Claude Code terminal)» line removed). No library change.
+
+**2026-12-22 (own Google app only, dossier `docs/work/2026-10-30-one-click-setup` v2.31)**: the two Italian texts of the built-in Google app removed from `locales/it/messages.json`. No library change.
