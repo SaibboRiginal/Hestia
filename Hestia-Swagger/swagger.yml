@@ -11475,7 +11475,7 @@ paths:
         "200": {description: OK}
     put:
       tags: [Plutus]
-      summary: "Update a transaction; learn=true → same category for that merchant from now on"
+      summary: "Update a transaction; learn=true → same category for that merchant from now on, and for its transactions still to review"
       servers:
         - url: http://localhost:19020
       parameters:
@@ -11495,7 +11495,7 @@ paths:
   /api/finance/summary:
     get:
       tags: [Plutus]
-      summary: "Month summary: spent, income, budget, left, pace, categories, top merchants, recurring next, to_review"
+      summary: "Month summary: spent, income, budget, left, coming (confirmed recurring payments still to leave), coming_total, free (left after them), per_day, days_left, pace, categories, top merchants, recurring next, to_review"
       servers:
         - url: http://localhost:19020
       parameters:

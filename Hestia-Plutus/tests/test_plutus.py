@@ -224,6 +224,31 @@ def test_budgets_and_alerts(pl):
         pl.set_budget("inesistente", 10)
 
 
+def test_what_is_still_to_come_is_taken_off(pl):
+    today = pl.today()
+    start, end = pl.month_range()
+    pl.set_budget("total", 500)
+    pl.add_tx({"amount": 100, "merchant": "Lidl"})
+    for name, period, days, status in (("Netflix", "monthly", 0, "confirmed"), ("Late", "monthly", -3, "confirmed"),
+                                       ("Stopped", "monthly", -20, "confirmed"), ("Guess", "monthly", 0, "suggested"),
+                                       ("Next month", "monthly", (end - today).days, "confirmed")):
+        pl.store.upsert("recurring", f"rec_{name}", {"merchant": name, "amount": 10.0, "period": period, "status": status,
+                                                     "next": (today + timedelta(days=days)).isoformat()})
+    s = pl.summary()
+    assert sorted(c["merchant"] for c in s["coming"]) == ["Late", "Netflix"] and s["coming_total"] == 20
+    assert s["free"] == 380 and s["days_left"] == (end - today).days and s["per_day"] == round(380 / s["days_left"], 2)
+    old = pl.summary((start - timedelta(days=3)).isoformat())
+    assert old["coming"] == [] and old["per_day"] is None
+
+
+def test_always_so_answers_the_others_of_the_same_merchant(pl):
+    ids = [pl.add_tx({"amount": -a, "merchant": "Bottega Xyz"}, source="statement")["id"] for a in (10, 20)]
+    other = pl.add_tx({"amount": -5, "merchant": "Altro Zzz"}, source="statement")["id"]
+    pl.update_tx(ids[0], {"category": "gifts"}, learn=True)
+    assert [(pl.get("tx", i)["category"], pl.get("tx", i)["status"]) for i in ids] == [("gifts", "confirmed")] * 2
+    assert pl.get("tx", other)["status"] == "to_review"
+
+
 def test_context_and_review(pl):
     pl.add_tx({"amount": 40, "merchant": "Pizzeria Esempio"})
     text = pl.context_text()

@@ -534,6 +534,22 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         view = {**detail_view(record), **store.view(key)}
         return _public({**view, **advice(view)})
 
+    @router.patch("/listings/{key}")
+    def patch_listing(key: str, body: ListingPatch):
+        fields: dict[str, Any] = {}
+        if body.flag is not None:
+            if body.flag not in (*USER_FLAGS, ""):
+                raise HTTPException(status_code=422, detail="flag: favorite | discarded | ''")
+            fields["user_flag"] = body.flag or "none"   # Archive keeps old values on "", so clear = "none"
+        if body.status is not None:
+            try:
+                fields["listing_status"] = ListingStatus(body.status).value
+            except ValueError:
+                raise HTTPException(status_code=422, detail=tr("invalid status"))
+        if not fields:
+            raise HTTPException(status_code=422, detail=tr("nothing to change"))
+        return _public(store.patch(key, fields))
+
     @router.get("/overview")
     def houses_overview():
         """Numbers of the side bar, the sentence on top, what the owner looks for, their places for the map."""

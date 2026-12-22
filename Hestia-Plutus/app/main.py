@@ -663,18 +663,14 @@ ui = PluginClient("plutus", title="Expenses", icon="wallet", color="green",
 ui.webui(
     entry="plutus.js", api_prefix=f"{API}/",
     searches=[search("transactions", "Expenses", f"{API}/search/transactions", icon="wallet", order=60)],
-    pages=[page("overview", "Expenses", element="plutus-overview", icon="wallet", order=60,
-                help="The current month: spent, budget, categories, latest transactions."),
-           page("transactions", "Transactions", element="plutus-transactions", icon="list", order=61, parent="overview",
-                badge={"source": f"{API}/summary", "field": "to_review"}),
-           page("transactions/:id", "Transaction", element="plutus-transaction", detail=True, parent="overview"),
-           page("budget", "Budget", element="plutus-budgets", icon="target", order=62, parent="overview"),
-           page("subscriptions", "Subscriptions", element="plutus-recurring", icon="repeat", order=63, parent="overview"),
-           page("import", "Import", element="plutus-import", icon="upload", order=64, parent="overview",
-                help="Upload the PDF of the bank transactions (e.g. Hype): see the preview and confirm. PayPal emails arrive by themselves."),
-           page("stats", "Statistics", element="plutus-stats", icon="chart", order=65, parent="overview"),
-           page("categories", "Categories and rules", element="plutus-categories", icon="tag", order=66,
-                parent="overview")],
+    pages=[page("overview", "Expenses", element="plutus-overview", icon="wallet", order=60, badge={"source": f"{API}/summary", "field": "to_review"},
+                help="How much you can still spend, what you spent day by day, one envelope per category."),
+           # every page below is in the side bar that the plugin draws (ui/src/side.ts), not in the site's list
+           *(page(id_, title, element=element, detail=True, parent="overview") for id_, title, element in (
+               ("transactions", "All the expenses", "plutus-transactions"), ("transactions/:id", "Transaction", "plutus-transaction"),
+               ("budget", "Envelopes", "plutus-budgets"), ("subscriptions", "Subscriptions", "plutus-recurring"),
+               ("stats", "Month by month", "plutus-stats"), ("import", "Bank statements", "plutus-import"),
+               ("categories", "What goes where", "plutus-categories")))],
     widgets=[widget("month", "This month's expenses", element="plutus-month-widget", sizes=["s", "m", "l"], auto=True,
                     open_page="overview", icon="wallet"),
              widget("latest", "Latest transactions", element="plutus-latest-widget", sizes=["m", "l"],
@@ -734,8 +730,10 @@ def _tx_item(t: dict) -> dict:
 
 
 def summary_display(s: dict) -> dict:
-    lines = [tr("Spent {0}", money(s.get('spent'))) + (f" su {money(s['budget'])}" if s.get("budget") else "")
+    lines = [tr("Spent {0}", money(s.get('spent'))) + (tr(" of {0}", money(s['budget'])) if s.get("budget") else "")
              + (tr(" · {0} left", money(s['left'])) if s.get("budget") and s.get("left") is not None else "")]
+    if s.get("per_day"):
+        lines.append(tr("You can still spend {0}, about {1} a day", money(s['free']), money(s['per_day'])))
     if s.get("income"):
         lines.append(tr("Income {0}", money(s['income'])))
     if s.get("pace") and s.get("budget") and s["pace"] > s["budget"]:
@@ -770,7 +768,7 @@ try:
 
     def _summary(month: str = "") -> dict:
         s = plutus.summary(month)
-        return {k: s[k] for k in ("label", "currency", "spent", "income", "budget", "left", "pace", "to_review")} | {
+        return {k: s[k] for k in ("label", "currency", "spent", "income", "budget", "left", "free", "per_day", "coming_total", "pace", "to_review")} | {
             "categories": [f"{c['label']} {c['spent']:.2f}" + (f"/{c['budget']:.0f} ({c['pct']}%)" if c.get("budget") else "")
                            for c in s["categories"]],
             "top_merchants": [f"{m['merchant']} {m['spent']:.2f}" for m in s["top_merchants"]],

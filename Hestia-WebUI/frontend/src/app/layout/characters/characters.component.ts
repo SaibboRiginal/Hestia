@@ -52,7 +52,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
       </div>
     }
     @if (look.assistant()) {
-      <div class="c" #assistant [class.left]="side() === 'left'">
+      <div class="c" #assistant [class.left]="side() === 'left'" [class.high]="high()">
         <canvas #assistantCanvas aria-hidden="true"></canvas>
         <button class="hit" [attr.aria-label]="name" (keydown.enter)="tap()" (keydown.space)="tap(); $event.preventDefault()"
                 (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('assistant', $event)"></button>
@@ -107,6 +107,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
            padding: 9px 30px 9px 12px; border-radius: 14px 14px 4px 14px; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
            border: 1px solid var(--border); box-shadow: var(--shadow-2); font-size: 13.5px; color: var(--text); }
     .left .say { right: auto; left: var(--say, 50px); border-radius: 14px 14px 14px 4px; }
+    .high .say { bottom: auto; top: 8px; right: -24px; border-radius: 14px 4px 14px 14px; } .high.left .say { right: auto; left: -24px; border-radius: 4px 14px 14px 14px; }
     .say button { align-self: flex-start; font-size: 13px; color: var(--accent); padding: 0; background: none; border: 0; cursor: pointer; }
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
@@ -137,6 +138,8 @@ export class CharactersComponent {
   readonly menu = signal<{ who: Character['role']; x: number; top: number | null; bottom: number | null } | null>(null);
   readonly paces = PACE_CHOICES;
   readonly side = signal<'left' | 'right'>('right');
+  /** At the top of the page (her seat next to the sentence): the balloon goes under her, or it would cover the sentence. */
+  readonly high = signal(false);
   readonly doing = computed<Doing>(() => {
     const live = this.live.state();
     if (live === 'listening' || live === 'hearing') return 'listen';
@@ -391,6 +394,8 @@ export class CharactersComponent {
       hb.style.transform = `translate3d(${Math.round(this.her.x)}px, ${Math.round(this.her.y + bob)}px, 0)`;
       const side = this.her.x < window.innerWidth / 2 ? 'left' : 'right';
       if (side !== this.side()) this.zone.run(() => this.side.set(side));
+      const high = this.her.y < 220;
+      if (high !== this.high()) this.zone.run(() => this.high.set(high));
     }
   }
 

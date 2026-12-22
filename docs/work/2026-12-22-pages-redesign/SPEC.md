@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -114,6 +114,17 @@ the home display.
 - Not done, on purpose: minutes of travel and shops nearby (they need an outside service that would get the owner's addresses). The map's
   pictures come from OpenStreetMap to the browser; no house data goes there.
 - Chat and Telegram: `scout_mark` (like, discard, visit) and `must` in `scout_search`.
+
+### 3.8 Expenses
+- **This month**: the sentence says how much can still be spent, after the confirmed recurring payments that still have to leave
+  (`summary.free`, `per_day`, `coming`); without amounts it says what was spent and where the pace leads. Diary by day on the left, one
+  envelope per category on the right (first on the phone): what remains, filled with its colour, amber when over. A touch on an envelope
+  leaves only its expenses in the diary.
+- «What was it?» on what could not be recognised: one touch on the category; «always so» teaches the merchant and answers the others of the
+  same merchant still waiting.
+- Side bar: this month, envelopes, subscriptions; to understand: month by month, search, bank statements, what goes where. Drawn by the
+  module on every page of it.
+- The hour is shown only for email and phone movements: the others know the day only.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

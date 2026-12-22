@@ -2,8 +2,8 @@
  * <plutus-import> — bank statement PDF (e.g. Hype «movement list»): upload → preview (new / already there / linked to a
  *                   PayPal payment) → confirm; past imports can be undone. PayPal mails need nothing: they arrive alone.
  */
-import { HestiaElement, html, nothing, plural, locale, tr } from '@hestia/webui-sdk';
-import { API, call, dayLabel, meta, money, plutusStyles } from './util';
+import { HestiaElement, html, nothing, plural, locale, talkStyles, tr } from '@hestia/webui-sdk';
+import { API, call, dayLabel, meta, money, moneySide, plutusStyles } from './util';
 
 const STATE: Record<string, { text: string; cls: string }> = {
   new: { text: tr('new'), cls: 'good' }, duplicate: { text: tr('already present'), cls: '' }, link: { text: tr('linked to PayPal'), cls: 'warn' },
@@ -19,10 +19,11 @@ export class PlutusImport extends HestiaElement {
   declare busy: string;
   declare account: string;
   declare m: any;
-  static styles = [...HestiaElement.styles, plutusStyles];
+  static styles = [...HestiaElement.styles, talkStyles, plutusStyles];
   constructor() { super(); this.list = undefined; this.mail = null; this.v = null; this.busy = ''; this.account = 'hype'; this.m = null; }
   connectedCallback() {
     super.connectedCallback();
+    moneySide(this.host, 'import');
     this.load();
     if (this.ctx?.query?.id) this.open(this.ctx.query.id);
     this.onHost('refresh', () => this.load());
@@ -84,7 +85,7 @@ export class PlutusImport extends HestiaElement {
   render() {
     const banks = (this.m?.accounts || []).filter((a: any) => a.kind === 'bank');
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Import")} ask=${tr("Import")}></hxk-page-head>
+      <hxk-hero kicker=${tr('Bank statements')} heading=${this.v?.status === 'preview' ? tr('Look at it before I write it down.') : tr('Give me the PDF of your bank and I write everything down.')} sub=${this.v ? '' : tr('The payments I already know from PayPal are counted only once.')}></hxk-hero>
       ${this.v ? this.preview() : html`<div class="card col">
         <h2>${tr("Bank statement (PDF)")}</h2>
         <div class="small muted">${tr("From the bank app download the transaction list as PDF (Hype: Transactions › Export) and upload it here, or send it in chat. You see the preview before confirming; uploading the same file twice adds nothing.")}</div>
@@ -103,6 +104,7 @@ export class PlutusImport extends HestiaElement {
         : !this.list.length ? html`<div class="empty">${tr("No statement yet.")}</div>` : html`<div class="card list">${this.list.map(i => html`<div class="li" @click=${() => this.open(i.id)}>
           <div class="grow"><div class="truncate"><b>${i.name}</b></div><div class="small muted">${i.period ? `${dayLabel(i.period[0])} → ${dayLabel(i.period[1])}` : ''} · ${i.source === 'chat' ? tr('from the chat') : tr('uploaded here')}${i.added !== undefined ? tr(' · {0} added', i.added) : ''}</div></div>
           <hxk-badge tone=${i.status === 'committed' ? 'success' : i.status === 'undone' ? 'neutral' : 'accent'}>${STATUS[i.status] || i.status}</hxk-badge></div>`)}</div>`}
+      <hxk-say placeholder=${tr('Did I already give you November?')} .hints=${{ page: 'bank statements' }}></hxk-say>
     </div>`;
   }
 }

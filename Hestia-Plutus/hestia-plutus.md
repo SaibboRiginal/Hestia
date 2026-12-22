@@ -180,3 +180,5 @@ The overview of the month in course tells the WebUI `host.event("budget_over", {
 The recap piece says when, why and where for the payments written down by itself (`handled`: `at`, `why`, `page`): the assistant's diary shows them.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the budget notices, the monthly summary and the statement reminder: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.8)**: pages redrawn. `summary` also gives `coming` (confirmed recurring payments still to leave this month; up to a week late still counts), `coming_total`, `free` (what is left after them), `per_day`, `days_left`. `learn` on a transaction also files the others of the same merchant still to review. The side bar of the space is drawn by `moneySide` (`ui/src/util.ts`); «What was it?» and the amount of an envelope are `ui/src/what.ts`.

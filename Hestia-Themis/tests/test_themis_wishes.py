@@ -10,6 +10,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 from app.core import wishes
+from hestia_common.i18n import tr
 
 pytestmark = pytest.mark.unit
 
@@ -34,7 +35,7 @@ class Brain:
 def test_words_become_old_and_new():
     brain = Brain('```json\n{"changes":[{"key":"athena.talk.max_per_day","value":"1"}]}\n```')
     got = wishes.understand(brain, ITEMS, "write to me less")
-    assert got == {"kind": "change", "changes": [{"key": "athena.talk.max_per_day", "label": "How many times a day", "before": 2, "value": 1}]}
+    assert got == {"kind": "change", "changes": [{"key": "athena.talk.max_per_day", "label": tr("How many times a day"), "before": 2, "value": 1}]}
     assert "oracle.providers" not in brain.prompt and "hub.timeout" not in brain.prompt
 
 

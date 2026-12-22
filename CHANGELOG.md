@@ -4,6 +4,8 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
+- Expenses redesigned: how much you can still spend once bills and subscriptions to come are taken off, a diary by day, one envelope per category that shows what remains, «What was it?» answered with one touch → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
+- What the assistant says from the top of a page no longer covers the page's sentence, and undoing is called «Annulla» everywhere → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - House hunting redesigned: you say what you look for and the right houses come first, as pictures or on a map, the others are left out with the reason; one house shows how it compares, the old price, what to ask, the message for the agency, and the visit goes in your calendar → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Settings: ten chapters in the side bar instead of three menus, the few things people change on the first page, and a box to ask for a change in words («write to me less in the evening») that shows old and new before saving → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - «Notices and planned things»: all the assistant tells you or does by herself in plain sentences; touch a coloured word to change hour, days or number, switch a line off, or write in words what you would like → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

@@ -1,6 +1,6 @@
 /** Plutus UI helpers: API calls, money and dates, category chips, shared styles of pages and widgets. */
 import { css, html, nothing, locale, tr } from '@hestia/webui-sdk';
-import type { ApiResult, HestiaHost, HttpMethod } from '@hestia/webui-sdk';
+import type { ApiResult, HestiaHost, HttpMethod, SideItem } from '@hestia/webui-sdk';
 
 export const API = '/api/finance';
 
@@ -30,6 +30,8 @@ export function money(x: number | null | undefined, currency = 'EUR', sign = fal
   const s = Number(x).toLocaleString(locale(), { style: 'currency', currency });
   return sign && x > 0 ? '+' + s : s;
 }
+/** Without cents, for the amounts read at a glance (envelopes, sentences). */
+export const about = (x: number, currency = 'EUR') => Number(x).toLocaleString(locale(), { style: 'currency', currency, maximumFractionDigits: 0 });
 export function localDay(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -55,27 +57,49 @@ export function dayLabel(iso: string | null | undefined): string {
 export const SOURCE: Record<string, string> = { manual: tr('by hand'), quick: tr('quick'), chat: 'chat', email: 'email', statement: tr('statement') };
 export const PERIOD: Record<string, string> = { weekly: tr('every week'), monthly: tr('every month'), yearly: tr("every year") };
 
-export const catDot = (t: any) => html`<span class="dot" style="background:var(--cal-${colorIndex(t.category_color || t.color)})"></span>`;
-const COLORS = ['green', 'blue', 'teal', 'orange', 'purple', 'red', 'pink', 'amber', 'indigo', 'cyan', 'rose', 'slate', 'gray'];
-export const colorIndex = (c: string | undefined) => (Math.max(0, COLORS.indexOf(c || 'gray')) % 8) + 1;
+/** Colour of a category → one of the eight colours that follow the theme. */
+const HUE: Record<string, number> = { blue: 2, indigo: 2, green: 3, purple: 4, orange: 5, amber: 5, teal: 6, cyan: 6, red: 7, pink: 7, rose: 7 };
+export const hue = (color: string | undefined) => `var(--cal-${HUE[color || ''] ?? 8})`;
+export const catIcon = (icon: string | undefined, color: string | undefined) => html`<span class="ic" style="--c:${hue(color)}"><hxk-icon name=${icon || 'dots'} size="18"></hxk-icon></span>`;
 
-/** One transaction row (list, widget, detail «similar»). */
-export function txRow(host: HestiaHost, t: any, cur: string) {
-  const sub = [t.category_label, t.account, SOURCE[t.source] || t.source].filter(Boolean).join(' · ');
-  return html`<div class="li" @click=${() => host.navigate('transactions/' + t.id)}>
-    ${catDot(t)}
-    <div class="grow"><div class="truncate"><b>${t.merchant || t.description || tr('Transaction')}</b></div>
-      <div class="small muted truncate">${dayLabel(t.date)} · ${sub}</div></div>
-    ${t.status === 'to_review' ? html`<span class="pill warn">${tr("to review")}</span>` : nothing}
-    ${!t.counted ? html`<span class="pill" title=${tr("Linked to another transaction or transfer: it doesn't count in the totals")}>${tr("doesn't count")}</span>` : nothing}
-    <span class="tnum amt ${t.amount > 0 ? 'in' : ''}">${money(t.amount, t.currency || cur, true)}</span></div>`;
+/** Email and phone movements arrive when the money moves: their hour is true. The others know only the day. */
+const hour = (t: any) => t.created_at && (t.source === 'email' || t.source === 'phone') && localDay(new Date(t.created_at)) === t.date
+  ? new Date(t.created_at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : '';
+
+/** One movement: icon of its category, where, how much. `what` = answers «What was it?»; `dated` = the list is not by day. */
+export function txRow(host: HestiaHost, t: any, cur: string, o: { what?: (t: any) => void; dated?: boolean } = {}) {
+  const asking = t.status === 'to_review', side = o.dated ? dayLabel(t.date) : hour(t);
+  return html`<div class="tx">${asking ? catIcon('dots', 'gray') : catIcon(t.category_icon, t.category_color)}
+    <div class="wh"><button class="nm" @click=${() => host.navigate('transactions/' + t.id)}>${t.merchant || t.description || tr('Transaction')}</button>
+      ${side ? html`<span class="sd">${side}</span>` : nothing}</div>
+    ${!t.counted ? html`<span class="tag" title=${tr("Linked to another transaction or transfer: it doesn't count in the totals")}>${tr("doesn't count")}</span>`
+      : asking ? html`<button class="tag ask" ?disabled=${!o.what} @click=${() => o.what?.(t)}>${tr('What was it?')}</button>` : html`<span class="tag">${t.category_label}</span>`}
+    <span class="amt ${t.amount > 0 ? 'in' : ''}">${t.amount > 0 ? money(t.amount, t.currency || cur, true) : money(-t.amount, t.currency || cur)}</span></div>`;
+}
+/** The movements day by day, with what each day cost. */
+export function diary(host: HestiaHost, items: any[], cur: string, what: (t: any) => void) {
+  const days = new Map<string, any[]>();
+  for (const t of items) days.set(t.date, [...(days.get(t.date) ?? []), t]);
+  return [...days].map(([d, list]) => {
+    const spent = -list.filter(t => t.counted && t.amount < 0).reduce((a, t) => a + t.amount, 0);
+    return html`<section class="day"><div class="dh"><h2>${dayLabel(d)}</h2><span>${spent ? money(spent, cur) : ''}</span></div>${list.map(t => txRow(host, t, cur, { what }))}</section>`;
+  });
+}
+
+let subscriptions: number | undefined;
+/** The one menu of the space, on every page of it. */
+export function moneySide(host: HestiaHost, here: string, count?: number) {
+  if (count !== undefined) subscriptions = count;
+  const item = (page: string, label: string, icon: string, n?: number): SideItem => ({ page, label, icon, count: n, active: here === page });
+  host.side?.([
+    { items: [item('overview', tr('This month'), 'wallet'), item('budget', tr('pl.f::Envelopes'), 'mail'), item('subscriptions', tr('Subscriptions'), 'repeat', subscriptions)] },
+    { label: tr('To understand'), items: [item('stats', tr('Month by month'), 'chart'), item('transactions', tr('Search the expenses'), 'search'), item('import', tr('Bank statements'), 'upload'),
+      item('categories', tr('What goes where'), 'tag')] }]);
+  if (subscriptions === undefined) { subscriptions = 0; void host.api('GET', `${API}/recurring`).then(r => { if (r.ok) moneySide(host, here, r.data.items.filter((x: any) => x.status === 'confirmed').length); }); }
 }
 
 /** Shared styles of Plutus pages (on top of the kit). */
 export const plutusStyles = css`
-  h1 { font-size: 22px; font-weight: 650; margin: 0; letter-spacing: -.01em; }
-  h2 { font-size: 15px; font-weight: 600; margin: 0; }
-  h3 { font-size: 12px; font-weight: 600; margin: 0; color: var(--text-2); text-transform: uppercase; letter-spacing: .05em; }
   .head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
   .tab { border: 1px solid var(--border); background: var(--surface); color: var(--text-2); border-radius: var(--radius-full);
@@ -94,7 +118,6 @@ export const plutusStyles = css`
   .pill { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--text-2); background: var(--surface-2);
     border-radius: var(--radius-full); padding: 2px 8px; white-space: nowrap; }
   .pill.warn { color: var(--warning); } .pill.bad { color: var(--danger); } .pill.good { color: var(--success); }
-  .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
   .between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .link { color: var(--accent); cursor: pointer; background: none; border: none; font: inherit; padding: 0; }
   .empty { color: var(--text-3); font-size: 13px; padding: 8px 0; }
@@ -112,13 +135,24 @@ export const plutusStyles = css`
   .bar > span { display: block; height: 100%; border-radius: 4px; background: var(--success); }
   .bar > span.warn { background: var(--warning); } .bar > span.bad { background: var(--danger); }
   .click { cursor: pointer; }
-  .sheet { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; }
-  .sheet > .card { background: var(--surface-float, var(--surface)); width: min(640px, 100%); max-height: 88vh; overflow: auto; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-  @media (min-width: 861px) { .sheet { align-items: center; } .sheet > .card { border-radius: var(--radius-lg); } }
-  @media (max-width: 860px) { .page { padding: 12px 12px 90px; } }
+  h2 { font: 600 15px/1.3 var(--font-sans); margin: 0; }
+  .card { border-radius: var(--radius-xl); padding: 18px 22px; }
+  .ic { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .day + .day { border-top: 1px solid var(--border); margin-top: 10px; padding-top: 14px; }
+  .dh { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; } .dh h2::first-letter { text-transform: uppercase; } .dh span { color: var(--text-2); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tx { position: relative; display: flex; align-items: center; gap: 12px; padding: 8px; margin: 0 -8px; border-radius: 14px; } .tx:hover { background: var(--surface-2); }
+  .wh { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+  .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; background: none; padding: 0; font: 500 15px/1.4 var(--font-sans); color: var(--text); text-align: left; cursor: pointer; }
+  .nm::after { content: ''; position: absolute; inset: 0; border-radius: 14px; } .nm:focus-visible { outline: none; } .nm:focus-visible::after { outline: 3px solid var(--focus-ring); }
+  .sd { color: var(--text-3); font-size: 13px; white-space: nowrap; flex: none; }
+  .tag { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 13px/1.4 var(--font-sans); color: var(--text-2); background: var(--surface-2); border: 0; border-radius: 9px; padding: 4px 10px; }
+  .tag.ask { position: relative; z-index: 1; color: var(--accent); background: var(--accent-soft); font-weight: 600; cursor: pointer; min-height: 30px; } .tag.ask:hover:enabled { box-shadow: 0 0 0 1.5px var(--accent); } .tag.ask:disabled { cursor: default; }
+  .tx .amt { font-size: 15px; min-width: 66px; text-align: right; font-variant-numeric: tabular-nums; }
+  button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+  @media (max-width: 480px) { .card { padding: 14px 14px; } .tx { gap: 9px; } .tx .amt { min-width: 0; } .tag { max-width: 34%; padding: 4px 8px; font-size: 12.5px; } }
 `;
 
-/** Budget bar: green under the alert threshold, amber over it, red over 100 %. */
+/** Bar of what was spent: green under the alert threshold, amber over it, red over 100 %. */
 export function budgetBar(pct: number | null | undefined) {
   if (pct === null || pct === undefined) return nothing;
   const cls = pct >= 100 ? 'bad' : pct >= 80 ? 'warn' : '';
