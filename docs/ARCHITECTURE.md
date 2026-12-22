@@ -367,6 +367,10 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
 - Old lines written by hand in a module's `.env` before its Connections card (MCP servers, Garmin pair, Google
   refresh token / token JSON / service account) are moved once into the card's place (setting, key or `data/` file)
   and then emptied through Hephaestus (`secrets.LEGACY_CLEARABLE`, `Connections.clear_legacy`); nothing reads them after.
+- Every key typed by a person goes the same way (`hestia_common.connections.send_keys` → Hephaestus): connection cards
+  and the provider cards of models (Oracle) and voice (Echo). At start the module's `.env` wins over the container's
+  variables (`Connections`, `env_keys.reload`): Docker reads `env_file` only when a container is created, so after a
+  restart a key saved later would be missing and a removed one would come back.
 - **Hestia inside another AI** (2026-10-30): the repo is also a Claude Code plugin marketplace
   (`.claude-plugin/marketplace.json` → `claude-plugins/hestia`, `claude-plugins/hestia-dev`). The `hestia` mod is a
   client like Telegram: a band above Claude's prompt with modes *off · tools · Hestia* (default off: no network,

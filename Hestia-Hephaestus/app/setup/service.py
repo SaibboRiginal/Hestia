@@ -26,9 +26,9 @@ STEPS = ("brain", "voice", "telegram", "backup", "external_ais", "away")
 CODE_TTL = 600
 CODE_TRIES = 5
 # Modules that re-read their provider keys from their own .env without a restart: (path, key prefix).
-LIVE = {"oracle": ("/api/llm/setup/reload-keys", "ORACLE_KEY_"),
-        "echo": ("/api/voice/setup/reload-keys", "ECHO_KEY_"),
-        **{m: ("/api/connections/reload-keys", f"{m.upper()}_KEY_") for m in secrets.CONNECTION_MODULES}}
+LIVE = {**{m: ("/api/connections/reload-keys", f"{m.upper()}_KEY_") for m in secrets.CONNECTION_MODULES},
+        "oracle": ("/api/llm/setup/reload-keys", "ORACLE_KEY_"),
+        "echo": ("/api/voice/setup/reload-keys", "ECHO_KEY_")}
 EMBEDDING_MODEL = "qwen3-embedding:0.6b"   # same as Oracle's llm_setup.EMBEDDING_MODEL
 
 

@@ -246,9 +246,7 @@ def start() -> dict:
     client_id, client_secret = client_credentials()
     if not client_id or not client_secret:
         raise GoogleOAuthError(
-            "HECATE_KEY_GOOGLE_CLIENT_ID and HECATE_KEY_GOOGLE_CLIENT_SECRET must be set to start OAuth flow",
-            hint="Create an OAuth client of type 'Desktop app' in Google Cloud Console "
-                 "and put its id/secret in Hestia-Hecate/app/.env.")
+            tr("Google's access is not set up yet: type the client ID and secret in Connections, Google."))
 
     state = secrets.token_urlsafe(24)
     verifier, challenge = _pkce_pair()
@@ -311,22 +309,18 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         with _LOCK:
             _clear_pending()
         raise GoogleOAuthError(
-            f"Google returned error: {error}",
-            hint="access_denied = consent refused, or your account is not in the "
-                 "test-users list of the OAuth consent screen.")
+            tr("Google did not give access ({0}).", error),
+            hint=tr("Access was refused, or your account is not among the test users of the Google Cloud project."))
     if not code:
-        raise GoogleOAuthError("Missing authorization code",
-                               hint="Send the code, or the full URL shown after granting access.")
+        raise GoogleOAuthError(tr("The code is missing: paste the address of the last page, or just the code."))
 
     with _LOCK:
         session = _load_pending()
     if not session:
-        raise GoogleOAuthError("No pending Google OAuth flow (expired or never started). "
-                               "Call initiate first.", status_code=404)
+        raise GoogleOAuthError(tr("This sign-in has expired: start again with «Link Google»."), status_code=404)
     if state and state != session.get("state"):
         raise GoogleOAuthError(
-            "OAuth state mismatch: this URL belongs to an older authorization attempt.",
-            hint="Use the link from the most recent initiate call.")
+            tr("This address belongs to an earlier attempt: use the last page that opened."))
 
     client_id, client_secret = client_credentials()
     try:
@@ -343,7 +337,8 @@ def complete(raw_code: str, state: str | None = None) -> dict:
             timeout=15,
         )
     except requests.RequestException as exc:
-        raise GoogleOAuthError(f"Token endpoint unreachable: {exc}", status_code=502)
+        logger.warning("event=google_oauth_exchange_unreachable error=%s", type(exc).__name__)
+        raise GoogleOAuthError(tr("Google does not answer: try again in a minute."), status_code=502)
 
     payload: dict[str, Any] = {}
     try:
@@ -354,13 +349,13 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         err = str(payload.get("error") or resp.status_code)
         desc = str(payload.get("error_description") or resp.text[:200])
         logger.warning("event=google_oauth_exchange_failed error=%s desc=%s", err, desc)
-        raise GoogleOAuthError(f"Token exchange failed: {err} — {desc}", hint=_hint_for(err))
+        raise GoogleOAuthError(tr("Google did not accept the sign-in ({0}).", err), hint=_hint_for(err))
 
     refresh_token = payload.get("refresh_token")
     if not refresh_token:
         raise GoogleOAuthError(
-            "Google did not return a refresh_token.",
-            hint="Remove Hestia from https://myaccount.google.com/permissions and run initiate again.")
+            tr("Google did not give a lasting access."),
+            hint=tr("Remove {assistant} from https://myaccount.google.com/permissions and link Google again."))
 
     expires_in = int(payload.get("expires_in") or 3600)
     expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=expires_in - 60)
@@ -381,13 +376,10 @@ def complete(raw_code: str, state: str | None = None) -> dict:
 
 def _hint_for(error: str) -> str:
     hints = {
-        "invalid_grant": "Code already used or expired (codes live ~10 min). Run initiate again.",
-        "redirect_uri_mismatch": (
-            f"Add '{redirect_uri()}' to the authorized redirect URIs of your OAuth client "
-            "('Web application'), or use a 'Desktop app' client for the localhost redirect. "
-            "The Cloudflare quick-tunnel URL changes at every restart: re-add it, or set a "
-            "fixed GOOGLE_OAUTH_REDIRECT_URI."),
-        "invalid_client": "HECATE_KEY_GOOGLE_CLIENT_ID / HECATE_KEY_GOOGLE_CLIENT_SECRET are wrong or the client was deleted.",
-        "unauthorized_client": "This OAuth client type cannot use this flow — create a 'Desktop app' client.",
+        "invalid_grant": tr("The code was already used or has expired: start again with «Link Google»."),
+        "redirect_uri_mismatch": tr("In Google Cloud add {0} to the authorized redirect addresses of your client, or "
+                                    "use a client of type Desktop app.", redirect_uri()),
+        "invalid_client": tr("The client ID or secret is wrong, or the client was deleted: type them again in Connections, Google."),
+        "unauthorized_client": tr("This type of client does not work here: create one of type Desktop app."),
     }
     return hints.get(error, "")

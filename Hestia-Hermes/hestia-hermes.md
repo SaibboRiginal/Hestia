@@ -126,7 +126,8 @@ deduped (core review 2026-11-27 §4.5).
   also pushed (title, plain text ≤ 300, link, id; never form values); 404/410 subscriptions are dropped. The VAPID pair is made by Hermes itself on the first start (`webpush.ensure_keys`, P-256), used at once and
   saved through Hephaestus as `HERMES_KEY_VAPID_PUBLIC` / `HERMES_KEY_VAPID_PRIVATE` in `src/.env` (retried in the
   background until saved; nothing to type, nothing to edit by hand). `POST /api/connections/reload-keys` re-reads
-  `HERMES_KEY_*` (names only in the answer).
+  `HERMES_KEY_*` (names only in the answer); they are also read at start, before `ensure_keys`: the container does not
+  have them after a restart, and a new pair would silence every browser already subscribed.
 
 ## Questions (dossier `docs/work/2026-10-30-questions-in-notifications`)
 

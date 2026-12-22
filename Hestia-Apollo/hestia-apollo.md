@@ -63,3 +63,5 @@ Pages **Immagini** (`apollo-images`: new image, grid of the jobs, refreshed ever
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «ComfyUI address» is now «Image server address» in Settings.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: the saved key is read from `.env` at start (before, a container restart lost it); a ComfyUI turned on later becomes «linked» by itself; `ComfyError.status` (0 = nobody answered) and errors in plain words, the technical reason in the log.

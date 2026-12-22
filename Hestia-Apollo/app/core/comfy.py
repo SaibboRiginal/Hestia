@@ -19,7 +19,11 @@ logger = logging.getLogger("hestia_apollo.comfy")
 
 
 class ComfyError(RuntimeError):
-    pass
+    """The reason in words; ``status`` = the HTTP answer, 0 when nobody answered (the technical detail is in the log)."""
+
+    def __init__(self, message: str, status: int = 0):
+        super().__init__(message)
+        self.status = status
 
 
 class ComfyUI:
@@ -46,7 +50,9 @@ class ComfyUI:
         try:
             stats = other._get("/system_stats", timeout=8).json() or {}
         except ComfyError as exc:
-            return {"ok": False, "detail": tr("ComfyUI does not answer: {0}", str(exc)[:160]), "facts": [
+            if exc.status in (401, 403):
+                return {"ok": False, "detail": tr("The key is refused."), "facts": []}
+            return {"ok": False, "detail": str(exc) if exc.status else tr("ComfyUI does not answer at this address."), "facts": [
                 tr("Start ComfyUI so it accepts the network: python main.py --listen 0.0.0.0 --port 8188"),
                 tr("On the same computer as Hestia use http://host.docker.internal:8188, otherwise the computer's address.")]}
         except ValueError:
@@ -89,9 +95,10 @@ class ComfyUI:
         try:
             resp = self.http.get(f"{self.url}{path}", params=params, headers=self._headers(), timeout=timeout)
         except requests.RequestException as exc:
-            raise ComfyError(tr("the image generator does not answer: {0}", exc)) from exc
+            logger.warning("event=comfy_unreachable error=%s", type(exc).__name__)
+            raise ComfyError(tr("the image generator does not answer.")) from exc
         if resp.status_code >= 400:
-            raise ComfyError(tr("the generator answered {0}", resp.status_code))
+            raise ComfyError(tr("the generator answered {0}", resp.status_code), resp.status_code)
         return resp
 
     def ping(self) -> bool:
@@ -106,7 +113,8 @@ class ComfyUI:
             resp = self.http.post(f"{self.url}/prompt", json={"prompt": graph, "client_id": client_id},
                                   headers=self._headers(), timeout=30)
         except requests.RequestException as exc:
-            raise ComfyError(tr("the image generator does not answer: {0}", exc)) from exc
+            logger.warning("event=comfy_unreachable error=%s", type(exc).__name__)
+            raise ComfyError(tr("the image generator does not answer.")) from exc
         if resp.status_code >= 400:
             raise ComfyError(tr("the workflow was rejected ({0}): {1}", resp.status_code, resp.text[:200]))
         pid = (resp.json() or {}).get("prompt_id")

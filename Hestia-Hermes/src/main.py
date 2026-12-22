@@ -196,7 +196,10 @@ def _save_hermes_keys(values: dict) -> bool:
 
 @app.on_event("startup")
 def start_webpush_keys():
-    """Web Push needs a VAPID pair: made here at the first start, nothing for the owner to do."""
+    """Web Push needs a VAPID pair: made here at the first start, nothing for the owner to do. The saved pair is read
+    from the file first: after a restart the container does not have it, and a new pair would silence every browser."""
+    from hestia_common import env_keys
+    env_keys.reload(_ENV_FILE, "HERMES_KEY_")
     webpush.ensure_keys(_save_hermes_keys)
 
 

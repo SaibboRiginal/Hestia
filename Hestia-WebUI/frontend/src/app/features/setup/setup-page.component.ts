@@ -717,7 +717,8 @@ export class SetupPageComponent {
       this.state.set(state);
       if (catalog) this.useCatalog(catalog, state, true);
       const saved = stored(SCREEN_KEY) as Screen;
-      this.screen.set(this.screens().includes(saved) ? saved : this.firstOpen(state));
+      const asked = this.router.parseUrl(this.router.url).queryParams['step'] as Screen;   // a link to one step (Backup → passphrase)
+      this.screen.set(this.screens().includes(asked) ? asked : this.screens().includes(saved) ? saved : this.firstOpen(state));
       this.reached.set(state.brain.recipe ? this.screens().length - 1 : this.index());
       if (this.screen() === 'listen' || this.screen() === 'voice') void this.loadVoice();
       if (this.screen() === 'brain') void this.sayHello();

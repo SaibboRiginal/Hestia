@@ -280,7 +280,7 @@ def test_connection_secret_only_for_its_module_and_empty_clears(tmp_path):
     with pytest.raises(secrets.SecretRefused):
         secrets.set_connection_secret(repo, "apollo", "LARES_KEY_HOME_ASSISTANT", "x")
     with pytest.raises(secrets.SecretRefused):
-        secrets.set_connection_secret(repo, "oracle", "ORACLE_KEY_GEMINI", "x")
+        secrets.set_connection_secret(repo, "themis", "THEMIS_KEY_X", "x")
     with pytest.raises(secrets.SecretRefused):
         secrets.set_connection_secret(repo, "apollo", "APOLLO_KEY_COMFYUI", "two words")
     secrets.set_connection_secret(repo, "apollo", "APOLLO_KEY_COMFYUI", "abc")
@@ -320,3 +320,16 @@ def test_old_hand_written_lines_can_only_be_emptied(tmp_path):
     with pytest.raises(secrets.SecretRefused):
         secrets.set_connection_secret(repo, "hecate", "GOOGLE_REFRESH_TOKEN", "new")
     assert (repo / "Hestia-Hecate/app/.env").read_text() == "HECATE_MCP_NOTION_URL=\nGARMIN_PASSWORD=\nGOOGLE_REFRESH_TOKEN=\n"
+
+
+def test_provider_keys_of_models_and_voice_are_saved_and_removed_from_their_page(tmp_path):
+    """2026-12-22: Oracle and Echo save the key typed on a provider's card; the live re-read is their own route."""
+    from app.setup import service as svc
+    repo = _repo(tmp_path)
+    assert svc.LIVE["oracle"][0] == "/api/llm/setup/reload-keys" and svc.LIVE["echo"][0] == "/api/voice/setup/reload-keys"
+    secrets.set_connection_secret(repo, "oracle", "ORACLE_KEY_GROQ", "k1")
+    assert secrets.is_set(repo, "ORACLE_KEY_GROQ")
+    secrets.set_connection_secret(repo, "oracle", "ORACLE_KEY_GROQ", "")
+    assert not secrets.is_set(repo, "ORACLE_KEY_GROQ")
+    with pytest.raises(secrets.SecretRefused):
+        secrets.set_connection_secret(repo, "echo", "ORACLE_KEY_GROQ", "k")
