@@ -324,4 +324,6 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ## Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 - A batch of houses whose price went down is titled «Price drop», not «New real estate listing»
   (`entity_batch_dispatcher._header`, from `previous_price`).
+- Every house of a batch is in the message: the ones the model did not link follow as a list (`_compact_lines`), prices in
+  figures. `oracle_client.message_html` turns page tags (`<p>`, lists, headings) into lines: Telegram refuses them.
 - Local times in notices follow `TZ` (compose, default `Europe/Rome`).

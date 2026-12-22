@@ -117,3 +117,28 @@ def test_a_cheaper_house_is_not_called_new(monkeypatch):
     assert "Price drop" in d._header([{"previous_price": 250000}])
     assert "New real estate listing<" in d._header([{"previous_price": None}])
     assert "New real estate listings" in d._header([{"previous_price": 250000}, {}])
+
+
+HOUSES = [{"url": "https://www.idealista.it/immobile/1", "address": "Via Roma, 1, Milano", "price": 285000, "specs": {}},
+          {"url": "https://www.idealista.it/immobile/2", "address": "Via Lecco, 9, Monza", "price": 259000, "specs": {}}]
+
+
+@pytest.mark.unit
+def test_a_house_the_model_forgets_is_listed_anyway(monkeypatch):
+    """Daily use 2026-12-22: the text about eight houses could leave one out, and nobody would have known."""
+    from modules import entity_batch_dispatcher as d
+    entry = MagicMock(entities=HOUSES, filters={})
+    monkeypatch.setattr(d, "narrate", lambda prompt: f'Look at <a href="{HOUSES[0]["url"]}">Via Roma</a>.')
+    text = d._narrate_entities(entry)
+    assert text.count(HOUSES[0]["url"]) == 1 and HOUSES[1]["url"] in text and "Via Lecco" in text
+    monkeypatch.setattr(d, "narrate", lambda prompt: "")
+    assert all(h["url"] in d._narrate_entities(entry) for h in HOUSES)
+
+
+@pytest.mark.unit
+def test_page_tags_of_the_model_become_lines():
+    """Telegram refuses <p> and lists; the site showed them as text."""
+    from modules.oracle_client import message_html
+    out = message_html('```html\n<h2>Houses</h2><p>One <a href="https://x.it/1">here</a>.</p><ul><li>A</li><li>B</li></ul>\n```')
+    assert out == '<b>Houses</b>\nOne <a href="https://x.it/1">here</a>.\n\n• A\n• B'
+    assert message_html("2 < 3 and <b>bold</b>") == "2 < 3 and <b>bold</b>"

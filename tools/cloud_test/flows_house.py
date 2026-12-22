@@ -149,6 +149,9 @@ def flow_house(ctx: dict) -> None:
     for key, value in settings.items():
         http("PUT", f"{themis}/{key}", {"value": value, "actor": "bench"})
 
+    # At night or in «Do not disturb» the new houses wait for the morning summary: the bench is awake.
+    hub("chronos", "POST", "api/presence/manual", {"state": "awake", "minutes": 60})
+
     def mail(tag: str, title: str, body: str, sender: str, ring: bool = True):
         ref = f"mail:real_estate:bench-{RUN}-{tag}"
         code, out = hub("archive", "POST", "api/archive", {
@@ -370,4 +373,5 @@ def flow_house(ctx: dict) -> None:
         return r["reply"][:250]
     if ctx.get("real_model"):
         step(A, "Asked in chat, in plain words")(talk)
+    hub("chronos", "DELETE", "api/presence/manual")
     portal.close()

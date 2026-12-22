@@ -356,5 +356,6 @@ The page is «House hunting» with the shared header; Statistics is a tab of the
 - **Known houses**: a new reading never erases what is known (`only_known`), and the maintenance writes only the keys it
   changed (`_save`), so a mark or a state given meanwhile stays. A favourite that is sold stays among the favourites and
   leaves counts and averages.
+- `scout_stats` counts like the page: a sold favourite is among the states, not in the total.
 - **An alert that arrives during a check** makes the cycle run once more at the end (`main._again`); it used to wait for the
   next alert.

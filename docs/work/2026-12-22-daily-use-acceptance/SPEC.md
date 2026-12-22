@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.0 |
 | **Source** | user via external chat (project thread «Collaudare Hestia per l'uso quotidiano», 2026-12-22) |
-| **Status** | In progress |
+| **Status** | Done |
 
 ## 1. Goal
 Marko starts using Hestia for real, the house hunt first. Every feature, API, page and button of every client is

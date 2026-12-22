@@ -447,7 +447,8 @@ if _HAS_MCP:
         """Return real_estate domain summary: counts, statuses, date ranges."""
         # Every active listing (it used to count at most the 100 newest), without the discarded ones.
         views = [v for v in ui_store.views() if v["flag"] != "discarded"]
-        total = len(views)
+        # A sold favourite stays among the states but is not a house to look at: same number as the page.
+        total = sum(1 for v in views if v["status"] != "sold")
         status_counts: dict[str, int] = {}
         for v in views:
             status_counts[v["status"]] = status_counts.get(v["status"], 0) + 1
