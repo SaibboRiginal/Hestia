@@ -49,7 +49,7 @@ LAST_SECTION = "Advanced"
 HIDDEN_SECTIONS = ["internal"]
 
 # What the «Today» card shows (tools rendered one under the other) and its buttons.
-TODAY = {"tools": ["agenda_today", "weather_now"], "actions": ["agenda", "create_event", "new_reminder"]}
+TODAY = {"tools": ["day_view"], "actions": ["agenda", "create_event", "new_reminder"]}
 
 # How many primary actions an area card shows before «All actions».
 PRIMARY_MAX = 6

@@ -299,9 +299,20 @@ export class CharactersComponent {
     const c = this.herSprite.char;
     if (!c || this.her.held) return;
     const k = this.scale('assistant'), { x, y } = this.her.home;
+    const seat = this.seat();
+    if (seat) { this.her.aside = seat; return; }
     const spot = freeSpot({ x, y }, c.frame.w * k * .6, c.frame.h * k * .86, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight });
     this.her.aside = spot.x === x && spot.y === y ? null : spot;
   }
+
+  /** «Today» keeps a seat for the assistant next to its sentence (`data-assistant-seat`), unless moved away from it. */
+  private seat(): { x: number; y: number } | null {
+    const el = document.querySelector('[data-assistant-seat]');
+    if (!el) { this.leftSeat = false; return null; }
+    const r = el.getBoundingClientRect();
+    return this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+  private leftSeat = false;
 
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
@@ -432,6 +443,7 @@ export class CharactersComponent {
       return;
     }
     this.her.held = false;
+    this.leftSeat = true;                                               // dragged off its seat on «Today»: it stays where it was put
     this.her.settle(this.her.x, this.her.y);
     this.wantScan = true;
     try { localStorage.setItem(HOME, JSON.stringify({ fx: this.her.x / window.innerWidth, fy: this.her.y / window.innerHeight })); } catch { /* kept for this visit only */ }
@@ -457,6 +469,7 @@ export class CharactersComponent {
   tap(): void {
     this.mascot.dismiss();
     if (this.router.url.startsWith('/chat')) { this.her.play('wave', 2.2, this.now()); return; }
+    this.zone.run(() => this.mascot.place.set({ x: this.her.x, y: this.her.y }));   // it may be on a seat, not at home
     this.mascot.chatOpen.update(v => !v);
   }
 

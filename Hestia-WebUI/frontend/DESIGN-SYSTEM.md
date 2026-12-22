@@ -145,6 +145,8 @@ export class NotesPageComponent {}
   panel under the tiles) or `open` (go to the page that lists them). A dead number is bad UX.
 - **Model lists** (brain chains, memory, voice engines): always the SDK `<hxk-chain>` (ordered list, chevrons to move,
   a picker that lists only the models that fit). Rarely needed choices sit behind «Show the advanced settings».
+- **A seat for the assistant's figure**: an element with `data-assistant-seat` (92×124) calls it there while it is in view;
+  one per page, only next to words that are the assistant's («Today»).
 - **Sub-pages are tabs**: a page with `parent` is drawn as a tab at the top of its family (`plugin-page.component.ts`
   from `NavService.family()`), never as a list entry of its own; a `detail` page is reached from its parent only.
 - **Chat box**: no instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates

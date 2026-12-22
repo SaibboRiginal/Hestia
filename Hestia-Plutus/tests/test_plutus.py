@@ -432,7 +432,17 @@ def test_recap_spent_today_by_category_and_budget(pl):
 
 def test_recap_quiet_day(pl):
     today = pl.today()
-    assert pl.recap(today, today + timedelta(days=1)) == {"done": [], "next": [], "note": ""}
+    assert pl.recap(today, today + timedelta(days=1)) == {"done": [], "next": [], "handled": [], "note": ""}
+
+
+def test_recap_payments_read_from_the_mail_are_the_assistants_work(pl):
+    """«I took care of it» on «Today» (docs/work/2026-12-22-today-page): what he wrote himself is not in it."""
+    pl.add_tx({"amount": -20, "merchant": "Netflix"}, source="email")
+    pl.add_tx({"amount": -11, "merchant": "Spotify"}, source="email")
+    pl.add_tx({"amount": -5, "merchant": "Bar"})
+    today = pl.today()
+    (line,) = pl.recap(today, today + timedelta(days=1))["handled"]
+    assert line["text"].startswith("Ho segnato 2 pagamenti: 31 ")
 
 
 @pytest.mark.api

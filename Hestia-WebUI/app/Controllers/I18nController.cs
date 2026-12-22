@@ -55,7 +55,7 @@ public class I18nController : ControllerBase
         var manifest = new Dictionary<string, object>
         {
             ["name"] = name, ["short_name"] = name, ["description"] = $"{name}, {description.ToLowerInvariant()}",
-            ["lang"] = lang, ["start_url"] = "/home", ["scope"] = "/", ["display"] = "standalone",
+            ["lang"] = lang, ["start_url"] = "/today", ["scope"] = "/", ["display"] = "standalone",
             ["background_color"] = "#121212", ["theme_color"] = "#121212",
             ["icons"] = new[] { new Dictionary<string, string> { ["src"] = "/icon.svg", ["sizes"] = "any", ["type"] = "image/svg+xml", ["purpose"] = "any maskable" } },
         };

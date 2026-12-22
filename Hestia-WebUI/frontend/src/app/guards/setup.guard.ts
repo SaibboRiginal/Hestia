@@ -9,7 +9,7 @@ export const setupGuard: CanActivateFn = async (_route, state) => {
   const router = inject(Router);
   const api = inject(SetupApi);
   const path = (state?.url || '/').split(/[?#]/)[0];
-  if (path !== '/' && path !== '/home') return true;
+  if (path !== '/' && path !== '/today' && path !== '/home') return true;
   try {
     if (sessionStorage.getItem('hestia_setup_seen')) return true;
     sessionStorage.setItem('hestia_setup_seen', '1');

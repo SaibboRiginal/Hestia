@@ -15,6 +15,11 @@ exposing the endpoint; nothing else changes.
     app.include_router(recap_router("hercules", _recap))
     caps.update(recap_capabilities())
 
+``handled`` = what the assistant did by itself in this area («2 payments registered from the mail»): the recap counts it
+as done, the «Today» page shows it under «I took care of it» (dossier ``2026-12-22-today-page``). ``done`` = what the owner did.
+
+``private`` = delicate facts (mood): shown on their own line, never put in the title sentence of «Today».
+
 ``title`` is a generic word for the area («Training», «Expenses»): user texts never name modules.
 ``actions`` (optional, max 2): buttons the recap message carries for this module, Hermes action shape
 (``{label, command}`` = a tool the client opens, or ``{label, service, path, method?, body?}``). They ride even on an
@@ -61,10 +66,11 @@ def _items(rows: Iterable[Any] | None) -> list[dict]:
 
 def piece(module: str, title: str, *, icon: str = "", emoji: str = "", order: int = 500,
           done: Iterable[Any] | None = None, missed: Iterable[Any] | None = None,
-          next: Iterable[Any] | None = None, note: str = "",
-          actions: Iterable[dict] | None = None) -> dict[str, Any]:
+          next: Iterable[Any] | None = None, handled: Iterable[Any] | None = None, note: str = "",
+          actions: Iterable[dict] | None = None, private: bool = False) -> dict[str, Any]:
     """A module's piece of the recap. No line at all → ``{module, empty: true}`` (plus its ``actions``)."""
-    lists = {"done": _items(done), "missed": _items(missed), "next": _items(next)}
+    lists = {"done": _items(done), "missed": _items(missed), "next": _items(next),
+             "handled": _items(handled)}
     note = str(note or "").strip()
     acts = _actions(actions)
     if not any(lists.values()) and not note:
@@ -75,6 +81,8 @@ def piece(module: str, title: str, *, icon: str = "", emoji: str = "", order: in
         out["note"] = note
     if acts:
         out["actions"] = acts
+    if private:
+        out["private"] = True
     return out
 
 
@@ -94,7 +102,7 @@ def empty(module: str) -> dict[str, Any]:
 def is_empty(p: Any) -> bool:
     if not isinstance(p, dict) or p.get("empty"):
         return True
-    return not (p.get("done") or p.get("missed") or p.get("next") or str(p.get("note") or "").strip())
+    return not (p.get("done") or p.get("missed") or p.get("next") or p.get("handled") or str(p.get("note") or "").strip())
 
 
 def parse_days(day: str | None = None, next: str | None = None, *, today: date | None = None) -> tuple[date, date]:

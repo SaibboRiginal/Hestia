@@ -11,6 +11,10 @@ from agents.providers import get_provider, is_provider_type
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
+# Said here, not left to the library: google-genai 3 moved its default to «v1», where the «…-latest» names of the
+# default chains do not exist (404 on every call, 2026-12-22). The model list is read from the same version.
+GEMINI_API_VERSION = "v1beta"
+
 
 def ollama_post(url: str, payload: dict, timeout: float) -> dict:
     """One Ollama call (``/api/generate`` or ``/api/chat``) that the owner's turn can stop (llm_bus ``Preempted``).
@@ -116,7 +120,7 @@ class UniversalAgent:
         elif self.provider == "gemini":
             api_key = llm_providers.api_key(self.provider_name)
             if api_key:
-                self.client = genai.Client(api_key=api_key)
+                self.client = genai.Client(api_key=api_key, http_options=types.HttpOptions(api_version=GEMINI_API_VERSION))
 
         elif self.provider == "ollama":
             self._init_ollama_defaults()

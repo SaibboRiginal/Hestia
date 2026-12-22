@@ -74,6 +74,7 @@ cancelled rule is a user decision: `is_open` → closed, `should_self_run` → F
 `retire(keys)` cancels only rules the module itself created (user items stay; marked `params.retired_by_module`).
 
 ## Daily recap piece (`hestia_common.recap`)
+  `handled` = what the assistant did by itself (recap and «Today»); `private` = never in the title sentence of «Today».
 
 A module with something to say about the user's day serves one piece (contract: `docs/work/2026-10-20-daily-recap/SPEC.md` §3.2):
 

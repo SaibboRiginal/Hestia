@@ -38,7 +38,8 @@ Three object settings (Themis, live; edited in WebUI → Oracle → **Cervello �
   model; rows stored before models were recorded belong to the first model; nothing is re-read when the list changes), `cloud` (Gemini only, for the
   Metis dataset review `metis.dataset.review`, 2026-10-30; an owner who saved his own chains adds it in Sistema). Gemini steps use the aliases
   `gemini-flash-latest` / `gemini-flash-lite-latest` (Google stops serving dated models to new keys: 2.0-flash and
-  2.5-flash-lite in 2026-10). Gemini native tools send each tool's JSON Schema as `parameters_json_schema` (the
+  2.5-flash-lite in 2026-10), served by the API version `v1beta`: Oracle asks for it by name (`GEMINI_API_VERSION`), because
+  google-genai 3 defaults to `v1`, where they are 404. Gemini native tools send each tool's JSON Schema as `parameters_json_schema` (the
   OpenAPI-subset `parameters` refused `contentMediaType` and arrays without `items`, failing the whole call).
   Code: `core/services/llm_chains.py`.
 - **Use cases** `oracle.usecases` = `{use case: {chain, mode, thinking}}` overrides. Oracle's own: `oracle.general`

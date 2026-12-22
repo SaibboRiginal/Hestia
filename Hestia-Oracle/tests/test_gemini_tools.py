@@ -66,3 +66,13 @@ def test_error_payload_is_not_a_success():
     assert _error_payload_fails((True, {"ok": True, "error": "parziale"}))[0] is True
     assert _error_payload_fails((True, ["a"])) == (True, ["a"])
     assert _error_payload_fails((False, "timeout")) == (False, "timeout")
+
+
+def test_gemini_is_called_on_the_version_that_knows_the_latest_names(monkeypatch):
+    """google-genai 3 moved its default to «v1»: every «…-latest» model of the default chains answered 404."""
+    from agents import universal_agent
+    seen = {}
+    monkeypatch.setattr(universal_agent.genai, "Client", lambda **kw: seen.update(kw))
+    monkeypatch.setattr("core.services.llm_providers.api_key", lambda name: "k")
+    UniversalAgent(provider="gemini", model_name="gemini-flash-lite-latest")
+    assert seen["http_options"].api_version == "v1beta"

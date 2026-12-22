@@ -28,7 +28,7 @@ quietly by the assistant when he says how he feels in chat; trend, insights and 
   3 weeks before), `low_streak` (3+ days mood ≤ 2), `energy_low` (3+ days energy ≤ 2), `good_streak` (5+ days ≥ 4,
   milestone); weekly metrics `mood.avg` «Average mood» and `mood.energy` «Average energy». Athena links them with the
   other domains' weekly series (sleep, training, spending…): Psyche never reads another module's data.
-- **Recap** piece «Mood» (order 28): today's mood and words; a gentle line when energy or mood has been low for 3+
+- **Recap** piece «Mood» (order 28, `private`: never in the title sentence of «Today»): today's mood and words; a gentle line when energy or mood has been low for 3+
   days; action «How are you?» (opens `mood_log`) while today has nothing.
 - **Check-in**: agenda job `psyche.checkin` (20:30, the owner moves or pauses it in the agenda) sends one Hermes
   question «How did today go?» with «Down / So so / Good» only when `psyche.reminder.enabled` (shared
