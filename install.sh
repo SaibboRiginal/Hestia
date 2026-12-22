@@ -602,6 +602,19 @@ role_services() {
   esac
 }
 
+# Hestia's containers work as root: on Linux the key files they wrote (versions up to 1.0.2) and the code they updated
+# belong to root, and git or compose run by this user stop on them. They go back to the user; the data folders stay.
+own_files() {
+  { [ "$OS" = linux ] && [ "$(id -u)" != 0 ] && [ -d "$HESTIA_DIR" ]; } || return 0
+  [ -n "$(find "$HESTIA_DIR" -name data -prune -o ! -user "$(id -u)" -print 2>/dev/null | sed -n 1p)" ] || return 0
+  log "[🔄] files_of_root dir=\"$HESTIA_DIR\" action=give_back"
+  local give=(find /w -name data -prune -o ! -user "$(id -u)" -exec chown -h "$(id -u):$(id -g)" '{}' +)
+  run "${DOCKER[@]}" run --rm -v "$HESTIA_DIR:/w" python:3.12-slim "${give[@]}" && return 0
+  give[1]="$HESTIA_DIR"
+  if [ -z "$SUDO" ] || ! run "$SUDO" "${give[@]}"; then log "[🔄] files_of_root_left"; fi
+  return 0
+}
+
 # ── 7. .env files with generated secrets (python runs in a throwaway container, none needed on the host) ────────
 ensure_env() {
   local args=(--generate-secrets)
@@ -840,6 +853,7 @@ main() {
   ensure_docker; state_mark docker
   ports_check
   ensure_ollama; state_mark ollama
+  own_files
   ensure_code;   state_mark code
   write_hardware
   ensure_env;    state_mark env

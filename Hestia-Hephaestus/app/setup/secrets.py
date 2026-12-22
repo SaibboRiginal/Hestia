@@ -112,7 +112,20 @@ def write_env(path: Path, key: str, value: str) -> None:
         handle.write("\n".join(lines) + "\n")
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o777)
+    _give_to_owner(tmp, path.parent)
     os.replace(tmp, path)
+
+
+def _give_to_owner(tmp: str, folder: Path) -> None:
+    """On Linux this container writes as root: a file left to root cannot be read by the person who installed Hestia,
+    and their next ``docker compose up`` (the installer) stops on it. It goes to whoever owns the folder."""
+    if not hasattr(os, "chown"):
+        return
+    try:
+        who = folder.stat()
+        os.chown(tmp, who.st_uid, who.st_gid)
+    except OSError as exc:
+        logger.warning("[🔄] event=setup_env_owner_failed folder=%s error=%s", folder.name, exc)
 
 
 def set_connection_secret(repo: Path, module: str, key: str, value: str) -> Target:

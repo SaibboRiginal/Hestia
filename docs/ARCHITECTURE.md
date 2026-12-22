@@ -612,6 +612,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    health check and an automatic way back («Aggiorna Hestia»); host software and satellites update by rerunning
    the installer.
    Container settings changed in the compose file are applied by the installer too: the final notice of the update says it.
+   Files Hestia writes in the repo folder (keys) belong to the owner of the folder, never to root: the installer run by a
+   normal Linux user must be able to read them.
    A stored choice that an update renamed or removed counts as not set (Themis gives the default).
    Outside home: only through a Cloudflare tunnel to the WebUI (never a router port). The quick tunnel container
    `hestia_tunnel` exists only when the user turns «From outside home» on (Hephaestus, Docker API); the WebUI requires the

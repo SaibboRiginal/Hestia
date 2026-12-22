@@ -49,4 +49,6 @@
 - [x] Release v1.0.2 (Marko, 2026-12-22) with the Gemini fix (PR #168): 30 images for amd64 and arm64, Oracle image asks for v1beta with google-genai 3.12, «published» install ok, v1.0.1 → v1.0.2 with the installer ok. A session cannot push tags (403): Marko publishes. Few releases (Marko): collect finished fixes in one, and try freshly built images before asking for the tag
 - [x] Real Windows install of 1.0.2 from scratch on Marko's PC (2026-12-22; Docker, git and WSL were already there)
 - [x] Installer workflow «upgrade»: the published release filled with data moves to the branch with fresh images, to run before asking for a tag
+- [x] First «upgrade» run found: installer run again by a normal Linux user stopped on `Hestia-Hermes/src/.env` (root's); fixed in `secrets.write_env` and `install.sh` `own_files`
+- [ ] «upgrade» run green, then v1.0.3 when Marko agrees
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
