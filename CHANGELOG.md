@@ -4,7 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-22
 
-- Allowing Claude, ChatGPT or another AI works again: the page with «Allow» opened on «Page not found» since 1.0.0 (its address had been renamed) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
+- Allowing Claude, ChatGPT or another AI works again: the page with «Allow» opened on «Page not found» since 1.0.1 (its address had been renamed) → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude: the first time, «Connect» opens Hestia's consent page by itself → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude redrawn with the desktop app's own buttons: one word per choice (Off, Claude, your assistant), no explaining sentences, a two-word confirmation, the state pressed for its details → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - Hestia's band in Claude: the three choices say who answers (Claude only, Claude uses Hestia, your assistant by the name you gave it), every button asks before acting, the state is one sentence with only what is wrong, and «Fix» or «Start» lets Claude repair or start Hestia on your computer → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
