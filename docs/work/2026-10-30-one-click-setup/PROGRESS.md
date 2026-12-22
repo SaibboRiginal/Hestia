@@ -46,5 +46,5 @@
 - [x] install.sh: five `cmd | grep -q` checks read from `< <(cmd)` (with pipefail an early grep exit could count as «not found»; found by shellcheck 0.12)
 - [x] v2.32 (Marko 2026-12-22): real install on Linux of main (Actions, real_run) and of v1.0.0 with its images (cloud session); v1.0.0 filled with data then moved to main: modules on, data kept; fixed: compose changes unsaid by the update, stored choices with an old name
 - [x] Release v1.0.1 (Marko, 2026-12-22): 30 images for amd64 and arm64; «published» install from an empty folder ok (Actions); v1.0.0 → v1.0.1 with the installer ok, data kept (cloud session)
-- [ ] Release v1.0.2 with the Gemini fix (PR #168): the 1.0.1 image of Oracle has google-genai 3.12 without it, so the default Gemini models answer 404; then the same two checks. A session cannot push tags (403): Marko publishes
+- [x] Release v1.0.2 (Marko, 2026-12-22) with the Gemini fix (PR #168): 30 images for amd64 and arm64, Oracle image asks for v1beta with google-genai 3.12, «published» install ok, v1.0.1 → v1.0.2 with the installer ok. A session cannot push tags (403): Marko publishes. Few releases (Marko): collect finished fixes in one, and try freshly built images before asking for the tag
 - Left to Marko: real Windows install, real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
