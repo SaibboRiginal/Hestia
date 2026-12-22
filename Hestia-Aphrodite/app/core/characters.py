@@ -1,7 +1,7 @@
 """The characters that live on the clients: the assistant made visible and a pet (dossier 2026-12-22-mascot-game).
 
-One format for all: a PNG sprite sheet (one row per animation, one column per frame) and its description. The built-in
-ones are pixel art files of this module (``assets/characters``, drawn by ``tools/mascot_art``); the owner's are rows of
+One format for all: a sprite sheet (one row per animation, one column per frame) and its description. The built-in
+ones are files of this module (``assets/characters``, made by ``tools/mascot_art``); the owner's are rows of
 kind ``character`` with the sheet in Archive blobs, made by ``studio.py`` from a sentence or from drawings (one without
 a sheet is still being drawn). Clients move them: here there is only how they look.
 """
@@ -26,9 +26,9 @@ ANIMATIONS: dict[str, tuple[str, ...]] = {
                   "sigh", "facepalm", "comfort", "held"),
     "pet": ("idle", "walk", "run", "jump", "fall", "land", "sit", "look", "sleep", "play", "groom", "happy", "held"),
 }
-NAMES = {"spirit_she": "Spirit with long hair", "spirit_he": "Spirit with short hair", "cat_tabby": "Tabby cat", "cat_grey": "Grey cat",
-         "cat_black": "Black cat", "cat_white": "White cat"}
-DEFAULT_PET = PREFIX + "cat_tabby"
+NAMES = {"woman": "Woman with white hair", "spirit_he": "Spirit with short hair", "moss": "Moss", "snow": "Snow", "drop": "Drop", "sprout": "Sprout",
+         "ember": "Ember", "fluff": "Fluff", "mochi": "Mochi", "soot": "Soot"}
+DEFAULT_PET = PREFIX + "moss"
 MAX_SHEET = 4_000_000        # bytes of a sheet
 MAX_SIDE = 640               # px of a frame
 
@@ -39,7 +39,9 @@ def _meta() -> dict[str, dict]:
 
 
 def builtin() -> list[dict]:
-    return [{"id": PREFIX + k, "name": tr(NAMES[k]), "builtin": True, "sheet": PREFIX + k, **m} for k, m in _meta().items()]
+    """Those to choose from; a ``guide`` is only what the studio starts from."""
+    return [{"id": PREFIX + k, "name": tr(NAMES[k]), "builtin": True, "sheet": PREFIX + k, **{f: v for f, v in m.items() if f != "file"}}
+            for k, m in _meta().items() if not m.get("guide")]
 
 
 def builtin_sheet(ref: str) -> dict | None:
@@ -47,12 +49,13 @@ def builtin_sheet(ref: str) -> dict | None:
     key = ref[len(PREFIX):] if ref.startswith(PREFIX) else ""
     if key not in _meta():
         return None
-    return {"mime": "image/png", "data_b64": base64.b64encode((ASSETS / f"{key}.png").read_bytes()).decode()}
+    path = ASSETS / _meta()[key]["file"]
+    return {"mime": f"image/{path.suffix[1:]}", "data_b64": base64.b64encode(path.read_bytes()).decode()}
 
 
 def default(role: str) -> str:
     """The built-in assistant follows the gender the owner chose for it."""
-    return f"{PREFIX}spirit_{'he' if identity_now().get('gender') == 'he' else 'she'}" if role == "assistant" else DEFAULT_PET
+    return PREFIX + ("spirit_he" if identity_now().get("gender") == "he" else "woman") if role == "assistant" else DEFAULT_PET
 
 
 def check_sheet(role: str, body: dict) -> dict:

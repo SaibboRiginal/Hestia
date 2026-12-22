@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
-| **Status** | Implemented (6 PRs); run with the real ComfyUI and the whole stack by the owner pending |
+| **Status** | Implemented (7 PRs); run with the real ComfyUI and the whole stack by the owner pending |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -103,3 +103,17 @@ One PR per phase: 1 = 3.1 + 3.2 · 2 = 3.3 · 3 = 3.4 · 4 = 3.5.
 - Calm pace: at rest for most of the time; a pointer that only passes is never chased; the loop costs little CPU at rest.
 - Hidden with two clicks from the pet itself, and back with one.
 - An order from the chat moves the right character to the right block; a wrong order is ignored.
+
+## 12. New ready-made characters (v1.6)
+The owner found the pixel art ones ugly and chose from numbered pictures:
+- **Assistant** = a grown woman of true proportions, always slim: white hair with a red streak and a side ponytail, red eyes, white
+  shirt, black suit. One full drawing and seven more faces put on the same head; breath, tilt of the head and hair are
+  motion made by `tools/mascot_art/woman.py`. The arms keep one posture: the gestures are
+  told by face, head and body. An assistant that is a «he» keeps the spirit with short hair.
+- **Pet** = invented creatures, not a normal animal: Moss (default), Snow, Drop, Sprout, Ember, Fluff, Mochi, Soot. One drawing each;
+  `tools/mascot_art/creature.py` bends it like jelly and redraws only eyes and mouth, so it is the same creature in every pose.
+- The cats and the spirit with long hair are no longer offered; who had chosen one gets the new default. One cat and the spirits stay
+  as `guide`: the studio starts the poses of the owner's own characters from them.
+- The drawings (`tools/mascot_art/drawings/`) come from a free image model run once; Hestia needs no model to show them.
+- **Window resized**: the ground and the blocks are updated at every step, whoever is on a block stays on it, nobody can be below the
+  ground; the page is read again only when the size stops changing, a few milliseconds a frame.

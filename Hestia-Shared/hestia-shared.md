@@ -673,3 +673,4 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 ### Characters on the site (2026-12-22)
 
 `locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). `STICKERS` + `stickers` = the same orders as a picture, for a client without a page (Telegram). Dossier `docs/work/2026-12-22-mascot-game`. The Italian of the pet's menu and pace and of the help of «Image model» is in `locales/it/messages.json`.
+The names of the ready-made characters are in `locales/it/messages.json` (woman with white hair, Moss, Snow, Drop, Sprout, Ember, Fluff, Mochi, Soot).

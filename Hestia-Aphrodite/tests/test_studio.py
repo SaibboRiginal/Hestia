@@ -230,7 +230,7 @@ def test_without_a_generator_the_reason_is_on_the_character(ap):
     look, hub = ap
     hub.off = True
     c = look.studio.create("Miele", "pet", "un gatto nero")
-    assert look.characters.get(c["id"])["failed"] == {"idle": "not_configured"} and look.now()["pet"]["id"] == "builtin:cat_tabby"
+    assert look.characters.get(c["id"])["failed"] == {"idle": "not_configured"} and look.now()["pet"]["id"] == "builtin:moss"
     with pytest.raises(Invalid):
         look.studio.create("miele", "pet", "altro")                       # same name
 
@@ -239,7 +239,7 @@ def test_own_drawings_mirror_style_and_no_files_left_behind(ap):
     look, hub = ap
     with pytest.raises(Invalid):
         look.studio.create("Foto", "pet", files=[b"no"])
-    assert len(look.characters.all("pet")) == 4                           # nothing saved with a bad file
+    assert len(look.characters.all("pet")) == 8                           # nothing saved with a bad file
     c = look.studio.create("Miele", "pet", files=[drawn()])
     assert c["sheet"] and not hub.jobs and c["frame"]["h"] < 80
     first = c["sheet"]

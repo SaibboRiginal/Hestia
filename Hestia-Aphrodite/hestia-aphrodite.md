@@ -22,8 +22,9 @@
   assistant made visible) and `pet`. One format: a PNG **sprite sheet** (one row per animation, one column per frame,
   looking right) plus `frame {w, h}`, `scale` (screen px per sheet px), `feet` (row of the feet) and `animations
   {name: {row, frames, fps, loop}}`; only `idle` is needed, clients fall back to the nearest one they find. Built-in ones
-  (`builtin:spirit_she`, `builtin:spirit_he`, `builtin:cat_tabby|grey|black|white`) are pixel art files in
-  `app/assets/characters`, drawn by `python -m tools.mascot_art.build`; they cannot be changed or deleted. Own ones keep
+  (assistant: `builtin:woman`, `builtin:spirit_he`; pets: `builtin:moss|snow|drop|sprout|ember|fluff|mochi|soot`) are files in
+  `app/assets/characters`, made from a few drawings by `python tools/mascot_art/build.py`; they cannot be changed or deleted. Those
+  marked `guide` in `characters.json` are not offered: the studio starts the poses of new characters from them. Own ones keep
   their sheet in Archive blobs (PNG, max 4 MB, frame max 640 px). A client that never chose gets the built-in ones (the
   figure follows the assistant's gender), `none` = nobody, a deleted one falls back to the built-in one. How they move is
   the client's job: here there is only how they look.
