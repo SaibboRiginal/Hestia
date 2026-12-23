@@ -5,7 +5,8 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 
 - [x] Common pieces: side bar of the space, head with figure, box
 - [x] Wardrobe (seen at 1366/820/390 on the bench with real photos)
-- [ ] Wardrobe: bring in the owner's outfits (private file, outside the repo)
+- [x] Wardrobe: import file with the owner's outfits ready and tried on the bench (private, outside the repo); its import on the owner's PC waits for the next version
+- [x] Size and page of a module's picture reach the module (`PluginsController.Image`), check added to `flows wardrobe`
 - [x] Documents
 - [x] Calendar (seen at 1366/390 on the bench: three views, drag and undo, add, change, remove; not tried with a real Google account)
 - [x] Assistant (seen at 1366/390 on the bench; answering, correcting, adding, forgetting tried)

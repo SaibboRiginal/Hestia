@@ -2,6 +2,7 @@ namespace Hestia.WebUI.Controllers;
 
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 using Hestia.WebUI.Services;
 
 /// <summary>
@@ -85,10 +86,14 @@ public class PluginsController : ControllerBase
     [HttpGet("{module}/image")]
     public async Task<IActionResult> Image(string module, [FromQuery] string path)
     {
-        var target = "/" + (path ?? "").TrimStart('/');
+        // Hub takes the query in the envelope: left inside the path, «?size=medium» or «&page=2» never reached the module.
+        var parts = ("/" + (path ?? "").TrimStart('/')).Split('?', 2);
+        var target = parts[0];
+        var query = parts.Length < 2 ? null
+            : QueryHelpers.ParseQuery(parts[1]).ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
         var prefix = await _catalog.PrefixAsync(module, HttpContext.RequestAborted);
         if (prefix is null || !PluginCatalog.Allowed(prefix, target)) return StatusCode(403);
-        var (status, payload) = await _hub.RouteRawAsync(module, target, HttpMethod.Get, timeoutSeconds: 20,
+        var (status, payload) = await _hub.RouteRawAsync(module, target, HttpMethod.Get, query: query, timeoutSeconds: 20,
             ct: HttpContext.RequestAborted);
         if (status >= 400 || payload.ValueKind != JsonValueKind.Object) return StatusCode(status >= 400 ? status : 502);
         var mime = payload.TryGetProperty("mime", out var m) ? m.GetString() ?? "image/jpeg" : "image/jpeg";
