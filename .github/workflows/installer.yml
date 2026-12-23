@@ -45,11 +45,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Intel Mac: GitHub often has no free Apple-silicon runner; after 15 minutes the run fails without having run.
+        os: [ubuntu-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: shellcheck
         run: |
           if ! command -v shellcheck >/dev/null; then
@@ -82,7 +83,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Parse with Windows PowerShell 5.1 (file, and as downloaded text for irm | iex)
         shell: powershell
         run: |
@@ -219,7 +220,7 @@ jobs:
           "$HOME/venv/bin/python" tools/cloud_test.py flows release
       - name: Screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: upgrade-screenshots
           path: ~/Hestia/.cloud-test/flows/

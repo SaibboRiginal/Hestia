@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-23
+
+- The installer check on a Mac runs on the Intel ones, because GitHub often had no other free and reported a failure; the automatic checks use current versions and a read-only token; all the unread GitHub notices were checked → `docs/work/2026-12-23-github-notices/` [ext-chat]
+
 ## 2026-12-22
 
 - The check before a release also opens the site in a browser: the characters are drawn and an external AI can be allowed → `docs/work/2026-10-30-one-click-setup/` [ai]
