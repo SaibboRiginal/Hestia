@@ -150,3 +150,16 @@ def test_a_service_that_is_off_is_said_once(monkeypatch, caplog):
         for _ in range(3):
             assert hub_client.fetch_service_log_events("atlas") == []
     assert len([r for r in caplog.records if "could_fetch_logs" in r.getMessage()]) == 1
+
+
+@pytest.mark.unit
+def test_a_module_that_moved_is_checked_at_its_new_address_only():
+    """The registry keeps the old address: checked last, it made Oracle «Not available» while it answered (2026-12-23)."""
+    from core import hub_client
+
+    rows = [{"name": "oracle", "base_url": "http://new:19004", "updated_at": 200.0},
+            {"name": "oracle", "base_url": "http://old:19004", "updated_at": 100.0},
+            {"name": "iris", "base_url": "http://iris:19012", "updated_at": 50.0}]
+    with patch("core.hub_client.requests.get") as get:
+        get.return_value.json.return_value = {"services": rows}
+        assert [s["base_url"] for s in hub_client.discover_services()] == ["http://new:19004", "http://iris:19012"]

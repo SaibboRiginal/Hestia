@@ -10282,5 +10282,7 @@
   "Automatic: only before deleting": "Automatica: solo prima di cancellare",
   "Manual: before every change": "Manuale: prima di ogni modifica",
   "Automatic: I add and change at once, before deleting I ask; you can answer «yes, for this chat» or write «do it without asking». Emails always ask, in both.": "Automatica: aggiungo e modifico subito, prima di cancellare te lo chiedo; puoi rispondere «sì, per questa chat» o scrivermi «fallo senza chiedere». Per le email chiedo sempre, in tutte e due.",
-  "alt::Done: {0}": "Fatto: {0}"
+  "alt::Done: {0}": "Fatto: {0}",
+  "The visit was on {0}.": "La visita era {0}.",
+  "No visit ahead.": "Nessuna visita in programma."
 }

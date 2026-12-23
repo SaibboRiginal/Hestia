@@ -173,6 +173,8 @@ SPEC `docs/work/2026-10-19-oracle-offline` (v2.0), code `app/services/oracle_wat
 - Oracle unhealthy or missing from the Hub registry for `argus.oracle.grace` s (60) → presence signal
   `oracle.offline = true` (meta `reason` unreachable/unhealthy/unregistered, `since`; refreshed every 10 min, TTL 30
   min) → Chronos overlay «⏳ Unavailable» (effect `chat.reply = queued`, proactive work deferred).
+- The first healthy check after a restart of Argus clears the signals of the run before. A module that moved is checked at
+  the address it registered last (Hub keeps the old one): until 2026-12-23 Oracle could stay «Unavailable» while it answered.
 - Same moment, one Hermes notice with fixed text (event `service.action_required`, the system subscription every
   client always has, unlike the opt-in `service.health` alerts; `replaces: "system.oracle"`, one live notice). Oracle back → signal
   cleared and the notice closed (`closes: "system.oracle"`) with «✅ Di nuovo disponibile dopo N min». Chronos then asks

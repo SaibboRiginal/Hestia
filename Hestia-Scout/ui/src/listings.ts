@@ -4,7 +4,7 @@
  * bar. The sentence says what they look for: a touch on a coloured word changes it.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { Listing, Overview, TONE, money, num, photo, visitDay, where } from './shared';
+import { Listing, Overview, TONE, money, num, past, photo, visitDay, where } from './shared';
 import { houseSide, isSet, overview, spoken } from './wish';
 
 const PAGE = 60, ON_MAP = 200;
@@ -110,7 +110,10 @@ export class ScoutListings extends HestiaElement {
   private heading(): string {
     const o = this.o!, n = (k: number) => plural(k, 'house', 'houses');
     if (this.flag === 'favorite') return o.favorite ? tr('You like {0}.', n(o.favorite)) : tr('No favourite house yet.');
-    if (this.flag === 'visit') return o.visit ? tr('You go and see {0}.', n(o.visit)) : tr('No visit arranged yet.');
+    if (this.flag === 'visit') {
+      const ahead = this.items.filter(l => l.visit_at && !past(l.visit_at)).length;
+      return ahead ? tr('You go and see {0}.', n(ahead)) : o.visit ? tr('No visit ahead.') : tr('No visit arranged yet.');
+    }
     if (this.flag === 'discarded') return o.discarded ? tr('You discarded {0}.', n(o.discarded)) : tr('You discarded none.');
     if (this.flag === 'outside') return o.outside ? tr('I kept {0} apart.', n(o.outside)) : tr('I kept none apart.');
     if (!o.todo) return tr('No house to evaluate now.');

@@ -7,6 +7,7 @@ pages with the structure of the two portals and can change a price or remove a l
 from __future__ import annotations
 
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -341,7 +342,7 @@ def flow_house(ctx: dict) -> None:
                 pick.select_option(before)
                 pg.wait_for_timeout(800)
                 need(pick.input_value() == before, f"{name}: the state did not come back")
-                pg.get_by_text("Chiedi una visita").first.click()
+                pg.get_by_text(re.compile("Chiedi una visita|Cambia la visita")).first.click()
                 pg.get_by_text("Quando ci vai?").first.wait_for(timeout=8000)
                 pg.screenshot(path=str(SHOTS / f"house-ask-{name}.png"))
                 pg.goto(f"{WEBUI}/p/scout/stats", wait_until="load")

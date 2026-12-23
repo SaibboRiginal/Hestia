@@ -291,6 +291,7 @@ Scope boundary:
 
 ### Hestia-Argus 👁️
 System health and log intelligence monitor.
+- Checks one address per module, the last registered on the Hub (the registry keeps the old ones).
 - Sole monitoring authority for health/log anomaly detection.
 - Aggregates service health and logs via Hub monitor APIs.
 - Emits remediation intents when auto-fix policy allows.

@@ -37,7 +37,8 @@ _SIGNAL_TTL = 1800         # a dead Argus does not leave the overlay on forever
 
 _lock = threading.Lock()
 _state: dict = {"failing_since": None, "offline": False, "offline_since": None, "signal_at": 0.0, "reason": "",
-               "limited_since": None, "limited": False, "limited_signal_at": 0.0}
+               "limited_since": None, "limited": False, "limited_signal_at": 0.0,
+               "fresh": True}    # just started: an earlier run may have left its signal on
 
 try:
     from hestia_common.presence_client import PresenceClient
@@ -106,6 +107,11 @@ def observe(status: str | None, error: str | None = None, *, now: float | None =
     elif transition == "online":
         _go_online(now - (since or now))
     if healthy:
+        with _lock:
+            fresh, _state["fresh"] = _state["fresh"], False
+        if fresh and _presence is not None:      # restarted while Oracle was away: nobody else switches it off
+            _presence.clear(SIGNAL)
+            _presence.clear(SIGNAL_LIMITED)
         limited = _observe_limited(models == "limited", now)
         transition = transition or limited
     return transition
@@ -196,4 +202,4 @@ def reset() -> None:
     """Tests only."""
     with _lock:
         _state.update(failing_since=None, offline=False, offline_since=None, signal_at=0.0, reason="",
-                      limited_since=None, limited=False, limited_signal_at=0.0)
+                      limited_since=None, limited=False, limited_signal_at=0.0, fresh=False)
