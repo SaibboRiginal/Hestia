@@ -83,7 +83,7 @@ Chronos no longer owns provider credentials/OAuth flows and no longer calls Goog
 |---|---|---|
 | `POST` | `/api/calendar/events` | Create event on one or more providers |
 | `POST` | `/api/calendar/events/list` | List events across providers |
-| `DELETE` | `/api/calendar/events/{event_id}` | Delete an event |
+| `DELETE` | `/api/calendar/events/{event_id}?provider=&calendar_id=` | Delete an event (`calendar_id` empty = the calendar kept in sync) |
 | `PATCH` | `/api/calendar/events/{event_id}` | Update an event |
 | `GET` | `/api/calendar/providers` | List available (configured) providers |
 | `POST` | `/api/calendar/sync` | Run a Hecate → Archive calendar sync now (background; agenda job `chronos.calendar_sync`) |

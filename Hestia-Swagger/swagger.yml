@@ -7782,19 +7782,8 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [provider]
-              properties:
-                provider:
-                  type: string
-                calendar_id:
-                  type: string
-                  default: primary
+        - {name: provider, in: query, required: true, schema: {type: string}, description: "local, google…"}
+        - {name: calendar_id, in: query, schema: {type: string}, description: "empty = the calendar kept in sync"}
       responses:
         "200":
           description: "{success: true}"
@@ -7824,7 +7813,7 @@ paths:
                   additionalProperties: true
                 calendar_id:
                   type: string
-                  default: primary
+                  description: empty = the calendar kept in sync
       responses:
         "200":
           description: "{success: true}"

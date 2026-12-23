@@ -27,7 +27,6 @@ from core.hub_client import register_on_hub
 from schemas.events import (
     CreateEventRequest,
     CreateEventResponse,
-    DeleteEventRequest,
     ListEventsRequest,
     ListEventsResponse,
     UpdateEventRequest,
@@ -827,24 +826,20 @@ def list_events(req: ListEventsRequest) -> ListEventsResponse:
     return ListEventsResponse.model_validate(payload)
 
 
-def _calendar_of(req: DeleteEventRequest | UpdateEventRequest) -> str:
-    """The calendar named in the request, else the one the owner keeps in sync (Settings)."""
-    return req.calendar_id if "calendar_id" in req.model_fields_set else my_calendar.synced_calendar()
-
-
 @app.delete("/api/calendar/events/{event_id}")
-def delete_event(event_id: str, req: DeleteEventRequest) -> JSONResponse:
-    if req.provider == my_calendar.LOCAL:
+def delete_event(event_id: str, provider: str = Query(..., min_length=1),
+                 calendar_id: str = Query("", description="empty = the calendar kept in sync (Settings)")) -> JSONResponse:
+    if provider == my_calendar.LOCAL:
         return JSONResponse({"success": True, **_calendar_guard(my_calendar.remove, f"{my_calendar.LOCAL}:{event_id}")})
     status_code, payload = _route_hecate(
         method="DELETE",
         path=f"/api/gateway/calendar/events/{event_id}",
-        query={"provider": req.provider, "calendar_id": _calendar_of(req)},
+        query={"provider": provider, "calendar_id": calendar_id or my_calendar.synced_calendar()},
         timeout_seconds=20,
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
-    archive_client.delete_calendar_item_by_external(req.provider, event_id)      # gone from the page too, at once
+    archive_client.delete_calendar_item_by_external(provider, event_id)      # gone from the page too, at once
     return JSONResponse(payload)
 
 
@@ -859,7 +854,7 @@ def update_event(event_id: str, req: UpdateEventRequest) -> JSONResponse:
     status_code, payload = _route_hecate(
         method="PUT",
         path=f"/api/gateway/calendar/events/{event_id}",
-        body={**req.model_dump(mode="json"), "calendar_id": _calendar_of(req)},
+        body={**req.model_dump(mode="json"), "calendar_id": req.calendar_id or my_calendar.synced_calendar()},
         timeout_seconds=20,
     )
     if status_code >= 400:
