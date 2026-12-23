@@ -324,3 +324,12 @@ def test_the_effort_can_have_the_comma(hc):
     out = hc.log_sets_text(hc.start_session(name="Training")["id"], "squat 80x8@8,5, 80x8@8,82,5x6@9")
     assert out["logged"] == 3 and out["unknown"] == []
     assert sorted((r["weight_kg"], r["rpe"]) for r in hc.store.items("set")) == [(80, 8), (80, 8.5), (82.5, 9)]
+
+
+def test_numbers_no_one_can_mean_are_told_back(hc):
+    import time
+    sid = hc.start_session(name="Training")["id"]
+    start = time.monotonic()
+    for text in ("80x8x9999", "0" * 60000, "0" * 60000 + "x" + "0" * 60000, "8x" * 30000, "0," * 20 + "0" * 60000 + "!"):
+        assert hc.log_sets_text(sid, f"squat {text}")["unknown"]
+    assert time.monotonic() - start < 2

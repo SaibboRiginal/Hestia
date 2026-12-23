@@ -24,9 +24,9 @@ logger = logging.getLogger("hestia_hercules.service")
 # What is written after the name of the exercise: «80x8, 82,5 kg x 7@8,5» · «8, 7, 6». A comma stuck between two
 # numbers is the decimal one when the second is the weight of a set («82,5x8»); any other comma goes to the next set.
 _LOGGED = re.compile(
-    r"(?:(?P<weight>\d+(?:\.\d+|,\d{1,2})?) ?(?:kg)? ?[x×*] ?(?P<reps>\d+)(?: ?[x×*] ?(?P<times>\d+))?"
-    r"(?: ?@ ?(?P<rpe>\d+(?:\.\d|,5(?![\d.]| ?(?:kg)? ?[x×*]))?))?"
-    r"|(?P<only>\d+))(?=[, ]|$)"
+    r"(?:(?P<weight>\d{1,4}(?:\.\d{1,3}|,\d{1,2})?) ?(?:kg)? ?[x×*] ?(?P<reps>\d{1,4})(?: ?[x×*] ?(?P<times>\d{1,2}))?"
+    r"(?: ?@ ?(?P<rpe>\d{1,2}(?:\.\d|,5(?![\d.]| ?(?:kg)? ?[x×*]))?))?"
+    r"|(?P<only>\d{1,4}))(?=[, ]|$)"
     r"|(?P<other>[^, ](?:[^, ]|[, ](?!\d))*)", re.I)
 
 WEEK_START_KEY = "themis.personal.week_start"   # personal setting shared by every module (owner Themis)
