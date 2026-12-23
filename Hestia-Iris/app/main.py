@@ -28,6 +28,7 @@ except ModuleNotFoundError:
     from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 
 from dispatch import Dispatcher
+from outbox import Outbox, OutboxError
 from hestia_common import search as finder
 from hestia_common.plugin_client import PluginClient, page, quick_action, search
 from hestia_common.settings_client import SettingsClient
@@ -65,7 +66,8 @@ try:
                 telegram={"section": "Messages", "primary": 1}),
         MCPTool(
             name="email_send",
-            description="Send an email",
+            description=("Prepare an email. It is NOT sent: the owner gets a card with the whole text and sends it "
+                         "with a tap. Never say it was sent."),
             parameters={
                 "type": "object",
                 "properties": {
@@ -332,15 +334,46 @@ def email_search_box(q: str = "", limit: int = Query(default=5, ge=1, le=20)) ->
 
 @app.post("/api/email/send")
 def email_send(req: EmailSendRequest) -> dict[str, Any]:
-    t0 = time.perf_counter()
+    """Prepare an email and ask the owner (``outbox.py``): this endpoint never sends."""
     subject = req.subject
     if req.thread_id and not subject.lower().startswith("re:"):
         subject = f"Re: {subject}"
-    sent = _hecate("POST", "api/gateway/email/send",
-                   body={"to": req.to, "subject": subject, "body": req.body}).get("sent") or {}
-    sent["thread_id"] = req.thread_id or subject.lower()
-    logger.info("event=email_send_done ms=%d", int((time.perf_counter() - t0) * 1000))
-    return {"status": "ok", "sent": sent}
+    try:
+        outbox.prepare(req.to, subject, req.body)
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
+    # ``confirm`` = «waiting for the owner» for the chat (no «Done»); the card itself is Hermes'.
+    return {"status": "waiting_confirmation", "sent": False, "confirm": {"by": "notification"},
+            "message": tr("The email is ready: read it in the notification and tap «Send». Until then it stays here.")}
+
+
+class OutboxAnswer(BaseModel):
+    code: str = ""
+    action: str = ""
+    client: str = ""
+
+
+class OutboxRelease(BaseModel):
+    code: str = ""
+
+
+@app.post("/api/email/outbox/{email_id}/answer")
+def email_outbox_answer(email_id: str, req: OutboxAnswer) -> dict[str, Any]:
+    """The owner's tap on the card (Hermes holds the code)."""
+    try:
+        return outbox.answer(email_id, req.code, req.action, lambda eid, code: _hecate(
+            "POST", "api/gateway/email/send", body={"id": eid, "code": code}))
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
+
+
+@app.post("/api/email/outbox/{email_id}/release")
+def email_outbox_release(email_id: str, req: OutboxRelease) -> dict[str, Any]:
+    """Hecate collects the approved text, once."""
+    try:
+        return outbox.release(email_id, req.code)
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -365,6 +398,7 @@ def _hub_call(service: str, method: str, path: str, *, body: Any = None, query: 
 
 
 dispatcher = Dispatcher(_hub_call)
+outbox = Outbox(_hub_call)
 
 
 class SubscriptionsRequest(BaseModel):

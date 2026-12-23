@@ -30,6 +30,8 @@ class FakeHecateMailbox:
         self.calls.append((method, path, query, body))
         query = query or {}
         if path.endswith("/send"):
+            import app.main as iris_main
+            body = iris_main.outbox.release(body["id"], body["code"])   # as Hecate does: only an approved text
             row = {"id": f"m{len(self.messages)}", "to": body["to"], "subject": body["subject"],
                    "body": body["body"], "from": "me@example.com",
                    "thread_id": body["subject"].lower().removeprefix("re: ").strip(),
@@ -53,3 +55,55 @@ def fake_hecate(monkeypatch):
     box = FakeHecateMailbox()
     monkeypatch.setattr(iris_main, "_hecate", box)
     return box
+
+
+class FakeHub:
+    """Archive's iris-store and Hermes, for the outbox. ``cards`` = what the owner sees, codes included."""
+
+    def __init__(self) -> None:
+        self.store: dict[str, dict] = {}
+        self.cards: list[dict] = []
+        self.down: set[str] = set()
+        self.on_card = None
+
+    def __call__(self, service, method, path, *, body=None, query=None, timeout=15):
+        if service in self.down:
+            return 0, "down"
+        if service == "archive" and method == "PUT":
+            for r in body["rows"]:
+                self.store[r["id"]] = {**r, "data": dict(r["data"])}
+            return 200, {"status": "ok"}
+        if service == "archive":
+            return 200, {"rows": list(self.store.values())}
+        if service == "hermes":
+            self.cards.append(body["payload"])
+            if self.on_card:
+                self.on_card(body["payload"])
+            return 200, {"result": {"deliveries": 1}}
+        return 404, None
+
+    @staticmethod
+    def tap(client, card: dict, action: str):
+        """The owner taps a button of the card: Hermes posts that button's own body."""
+        button = next(a for a in card["_actions"] if a["id"] == action)
+        return client.post(button["path"], json=button["body"])
+
+
+@pytest.fixture(autouse=True)
+def fake_hub(monkeypatch):
+    import app.main as iris_main
+
+    hub = FakeHub()
+    monkeypatch.setattr(iris_main.outbox, "hub", hub)
+    monkeypatch.setattr(iris_main.outbox, "rows", {})
+    return hub
+
+
+@pytest.fixture()
+def owner_sends_all(fake_hub):
+    """The owner taps «Send» on every card, so a test can fill the mailbox through the real path."""
+    from fastapi.testclient import TestClient
+    import app.main as iris_main
+
+    client = TestClient(iris_main.app)
+    fake_hub.on_card = lambda card: fake_hub.tap(client, card, "send")
