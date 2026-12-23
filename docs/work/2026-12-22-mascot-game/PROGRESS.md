@@ -49,4 +49,11 @@
 - [x] Aphrodite: list, names, defaults, guides of the studio
 - [x] Resize: never out of sight, reading of the page in small pieces, measured before and after
 - [x] Docs, tests, check on the page (computer, phone, page «Look»)
+- [x] PR green and merged (#180)
+
+## Phase 8 — one size, more interactions (SPEC v1.7)
+- [x] Size measured on the body: same height and same area to click as the first characters
+- [x] Pet: clicks, game after a click, hop, call, dizzy; assistant: wave, strokes, patience; scenes of the two; signs
+- [x] New animations for the ready-made ones and for the studio
+- [x] Docs, texts, engine tests, check on the page (computer, phone, page «Look»)
 - [ ] PR green and merged

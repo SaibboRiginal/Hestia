@@ -12,10 +12,13 @@ import { VoiceService } from '../../services/voice.service';
 import { AssistantAct, AssistantBrain, Doing, freeSpot } from './assistant-brain';
 import { Body } from './body';
 import { REACH } from './path';
-import { Pace, PetAct, PetBrain } from './pet-brain';
-import { Character, Sprite } from './sprite';
+import { Mark, PetAct, PetBrain, Senses } from './pet-brain';
+import { Character, PAGE, Sprite } from './sprite';
+import { Together } from './together';
 import { World, deepActive, deepHit } from './world';
 
+/** Changes of direction in one hand: from here on it was shaken. */
+const SHAKEN = 5;
 const HOME = 'hx.assistant.place';
 /** Away at least this long = a return worth a little scene (minutes). */
 const AWAY = 10;
@@ -27,9 +30,17 @@ function readHome(): { fx: number; fy: number } | null {
   } catch { return null; }
 }
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** What a click is for when it lands on one of these; anywhere else it is a call to the pet. */
+const PRESSED = 'button, a, input, select, textarea, label, summary, video, canvas, [role], [contenteditable], [tabindex], hx-characters';
+interface Sign { id: number; kind: Mark; icon: string; text: string; dx: number; wait: number }
+/** The signs over a head: hearts, notes and stars come in a few, one after the other. */
+const SIGNS: Record<Mark, { icon?: string; text?: string; at: number[] }> = {
+  heart: { icon: 'heart', at: [-9, 8, 0] }, note: { icon: 'music', at: [-7, 9] }, dizzy: { icon: 'sparkle', at: [-14, 0, 14] }, puff: { icon: 'wind', at: [6] },
+  surprise: { text: '!', at: [0] }, question: { text: '?', at: [0] },
+};
 const PET_ACTS: PetAct[] = ['go', 'sit', 'sleep', 'play', 'chase', 'look', 'cheer'];
 
-interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x0: number; y0: number; moved: boolean; held: boolean; trail: { x: number; y: number; t: number }[] }
+interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x0: number; y0: number; moved: boolean; held: boolean; way: number; turns: number; trail: { x: number; y: number; t: number }[] }
 
 /**
  * <hx-characters> — the assistant made visible and a pet, on every page (docs/work/2026-12-22-mascot-game). The pet uses
@@ -37,7 +48,8 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
  * assistant floats where the owner puts it, shows what it is doing and judges the pet (`assistant-brain`). No model
  * here: an order of the assistant (`MascotService.order`) only says who, what and where. One loop outside Angular:
  * stopped while the tab is hidden, at most 60 steps a second while somebody moves, a few while they rest or sleep. Click
- * on the assistant = mini chat, hold = «Talk»; right click (on touch: hold the pet) = pace, hide, change.
+ * on the assistant = mini chat, hold = «Talk»; right click (on touch: hold the pet) = pace, hide, change. Click, stroke,
+ * tease, shake the pet or leave it in the assistant's arms (`together`): each has its own answer.
  */
 @Component({
   selector: 'hx-characters',
@@ -45,17 +57,19 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (look.pet()) {
-      <div class="c" #pet>
+      <div class="c front" #pet>
         <canvas #petCanvas aria-hidden="true"></canvas>
         <div class="hit pet" (pointerdown)="down('pet', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('pet', $event)"></div>
+        @for (m of petSigns(); track m.id) { <span class="sign" [class]="m.kind" aria-hidden="true" [style.--dx.px]="m.dx" [style.animation-delay.ms]="m.wait">@if (m.icon) { <hx-icon [name]="m.icon" [size]="15" /> } @else { {{ m.text }} }</span> }
         <span class="zz" #petZ aria-hidden="true">z<small>z</small></span>
       </div>
     }
     @if (look.assistant()) {
       <div class="c" #assistant [class.left]="side() === 'left'">
         <canvas #assistantCanvas aria-hidden="true"></canvas>
-        <button class="hit" [attr.aria-label]="name" (keydown.enter)="tap()" (keydown.space)="tap(); $event.preventDefault()"
-                (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('assistant', $event)"></button>
+        <button class="hit" (keydown.enter)="tap()" (keydown.space)="tap(); $event.preventDefault()"
+                (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('assistant', $event)">{{ name }}</button>
+        @for (m of herSigns(); track m.id) { <span class="sign" [class]="m.kind" aria-hidden="true" [style.--dx.px]="m.dx" [style.animation-delay.ms]="m.wait">@if (m.icon) { <hx-icon [name]="m.icon" [size]="15" /> } @else { {{ m.text }} }</span> }
         @if (doing() === 'listen') { <span class="ring" aria-hidden="true"></span> }
         @if (doing() === 'think') { <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span> }
         @if (doing() === 'sleep') { <span class="zz on" aria-hidden="true">z<small>z</small></span> }
@@ -87,9 +101,15 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
     :host { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 690; }
     .c { position: fixed; left: 0; top: 0; width: 0; height: 0; will-change: transform; visibility: hidden; }
     .c.on { visibility: visible; }
+    .front { z-index: 1; }                                     /* in her arms it is in front of her */
+    .sign { position: absolute; left: calc(var(--dx, 0px) - 8px); top: calc(var(--head, -60px) - 20px); width: 16px; text-align: center; font: 800 17px/1 var(--font-sans, sans-serif); color: var(--text-2);
+            pointer-events: none; opacity: 0; filter: drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 0 1.5px var(--bg)); animation: hx-sign 1.3s ease-out both; }
+    .sign.heart { color: #e0445c; } .sign.heart hx-icon { --icon-fill: currentColor; } .sign.surprise { color: var(--warning); } .sign.dizzy { color: var(--warning); }
+    @keyframes hx-sign { 0% { opacity: 0; transform: translateY(8px) scale(.5); } 25% { opacity: 1; transform: translateY(0) scale(1.1); } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px) scale(.95); } }
     canvas { position: absolute; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.18)); }
     /* Only the body takes the pointer, not the empty corners of the frame. */
-    .hit { position: absolute; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 40%; }
+    .hit { position: absolute; padding: 0; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 40%;
+           font-size: 0; color: transparent; }                      /* its name is for who listens to the page: a tooltip would cover its face */
     .hit:active { cursor: grabbing; }
     .hit:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
     .zz { position: absolute; font: 700 13px var(--font-sans, sans-serif); color: var(--text-3); opacity: 0; left: var(--zx, 16px); top: var(--zy, -60px); }
@@ -111,8 +131,9 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
     .next:not(:first-child) { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 9px; }
+    :host-context([data-motion=off]) .sign { opacity: 1; }
     :host-context([data-motion=off]) *, :host-context([data-motion=off]) .zz { animation: none !important; }
-    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .sign { opacity: 1; } }
   `],
 })
 export class CharactersComponent {
@@ -149,10 +170,15 @@ export class CharactersComponent {
     return this.presence.tone() === 'sleep' ? 'sleep' : 'idle';
   });
 
+  readonly petSigns = signal<Sign[]>([]);
+  readonly herSigns = signal<Sign[]>([]);
+  private signs = 0;
+
   private world = new World();
   private body = new Body();
   private brain = new PetBrain(this.body);
   private her = new AssistantBrain();
+  private together = new Together(this.brain, this.her);
   private petSprite = new Sprite();
   private herSprite = new Sprite();
   private grab: Grab | null = null;
@@ -270,9 +296,15 @@ export class CharactersComponent {
     }
     // Nobody goes anywhere: only the picture changes, some steps a second are enough; fewer while they sleep.
     const wait = !pet && !her ? 1000 : this.grab || this.resizing || now - this.scrolledAt < .3 ? 0 : this.still ? 200
-      : this.her.flying || (pet && this.body.moving) ? 0 : pet && this.brain.task?.act === 'sleep' && now - this.inputAt > 2 && this.doing() !== 'talk' ? 200 : 80;
+      : this.her.flying || (pet && this.body.moving) ? 0 : pet && this.brain.task?.act === 'sleep' && now - this.inputAt > 2 && this.doing() !== 'talk' ? 200 : this.handNear(now) ? 25 : 80;
     if (wait && !this.reading) this.timerId = setTimeout(() => { this.frameId = requestAnimationFrame(() => this.frame()); }, wait);
     else this.frameId = requestAnimationFrame(() => this.frame());
+  }
+
+  /** The pointer moves next to one of the two: strokes and games are seen only with more steps. */
+  private handNear(now: number): boolean {
+    const c = this.cursor;
+    return !!c && now - c.at < .4 && Math.min(Math.hypot(c.x - this.body.x, c.y - this.body.y), Math.hypot(c.x - this.her.x, c.y - this.her.y)) < 240;
   }
 
   /** Reads the blocks again when something changed (never more than twice a second), follows them while scrolling. */
@@ -286,7 +318,7 @@ export class CharactersComponent {
     else if ((this.wantScan && now - this.scanAt > (this.body.moving ? .5 : 1.5)) || now - this.scanAt > 5 || this.scrolledAt > this.scanAt) {
       this.wantScan = false;
       this.scanAt = now;
-      this.reading = this.world.read((this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8);
+      this.reading = this.world.read(PAGE.pet.tall * this.unit * .9);
       this.readSome(now);
     }
     if (this.body.on) {
@@ -314,12 +346,11 @@ export class CharactersComponent {
 
   /** Never on top of something to press: it waits right next to it and goes back home when the place is free. */
   private stepAside(): void {
-    const c = this.herSprite.char;
-    if (!c || this.her.held) return;
-    const k = this.scale('assistant'), { x, y } = this.her.home;
+    if (!this.herSprite.char || this.her.held) return;
+    const { w, h } = PAGE.assistant.hit, u = this.unit, { x, y } = this.her.home;
     const seat = this.seat();
     if (seat) { this.her.aside = seat; return; }
-    const spot = freeSpot({ x, y }, c.frame.w * k * .6, c.frame.h * k * .86, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight });
+    const spot = freeSpot({ x, y }, w * u, h * u, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight });
     this.her.aside = spot.x === x && spot.y === y ? null : spot;
   }
 
@@ -332,27 +363,45 @@ export class CharactersComponent {
   }
   private leftSeat = false;
 
+  private senses: Senses | null = null;
+
   private moveAll(dt: number, now: number): void {
     if (!this.placed) { this.placed = true; this.goHome(false); this.body.place(this.world.width * .6, Math.max(80, this.world.floor - 220)); }
-    const c = this.petSprite.char, half = (c?.frame.w ?? 42) * this.scale('pet') * (c && c.scale < 1 ? .44 : .3);     // a drawn one fills more of its frame
-    REACH.margin = Math.max(10, half * .85);                           // the whole body on the block, not half of it in the air
-    this.world.narrowest = half * 1.4;
+    // The same body for every pet, whoever drew it; only at the sides of the window it counts how wide it is.
+    const u = this.unit, { w, h } = PAGE.pet.hit, half = Math.max(w / 2, this.petSprite.half) * u;
+    REACH.margin = Math.max(10, w * .4 * u);                           // the whole body on the block, not half of it in the air
+    this.world.narrowest = w * .68 * u;
     this.brain.pace = this.mascot.pace();
-    this.brain.hand.size = { w: half * 2.4, h: (this.petSprite.char?.frame.h ?? 34) * this.scale('pet') * .8 };
+    this.brain.hand.size = { w: w * 1.15 * u, h: h * 1.1 * u };
+    this.her.hand.size = { w: PAGE.assistant.hit.w * u, h: PAGE.assistant.hit.h * u };
     this.brain.bounds = { x1: half, x2: this.world.width - half, floor: this.world.floor };
     const pet = this.look.pet();
     const typing = deepActive();
-    const senses = {
+    const senses = this.senses = {
       now, platforms: this.world.platforms, controls: this.world.controls, cursor: this.cursor, assistant: this.look.assistant() ? this.her : null,
       calm: !!typing && /^(TEXTAREA|INPUT)$/.test(typing.tagName) && now - this.inputAt < 20 || now - this.typedAt < 6, night: this.presence.tone() === 'sleep' && now - this.inputAt > 60,
     };
     if (pet) {
       if (this.still) { if (!this.body.on && !this.body.held) this.fallAtOnce(); }
       else for (let left = dt; left > 0; left -= 1 / 90) this.brain.tick(Math.min(left, 1 / 90), senses);
-      for (const n of this.brain.news.splice(0)) this.her.comment(n, now, this.doing() !== 'idle' || !!this.mascot.reaction());
+      for (const n of this.brain.news.splice(0)) this.together.news(n, now, this.busy);
+      this.together.tick(now);
     }
     if (this.still) { const at = this.her.aside ?? this.her.home; if (!this.her.held) { this.her.x = at.x; this.her.y = at.y; } }
     else this.her.tick(Math.min(dt, .05), now, pet ? { x: this.body.x, y: this.body.y, lively: this.body.moving } : null, this.cursor);
+    if (this.brain.marks.length) this.sign(this.petSigns, this.brain.marks.splice(0));
+    if (this.her.marks.length) this.sign(this.herSigns, this.her.marks.splice(0));
+  }
+
+  /** The assistant has something to do: no time for games. */
+  private get busy(): boolean { return this.doing() !== 'idle' || !!this.mascot.reaction(); }
+
+  /** A sign over a head for a moment. */
+  private sign(where: typeof this.petSigns, marks: Mark[]): void {
+    const kind = marks[marks.length - 1], { icon = '', text = '', at } = SIGNS[kind];
+    const mine = at.map((dx, i) => ({ id: ++this.signs, kind, icon, text, dx, wait: i * 160 }));
+    this.zone.run(() => where.set(mine));
+    setTimeout(() => this.zone.run(() => where.update(list => list[0]?.id === mine[0].id ? [] : list)), 1900);
   }
 
   /** «Reduce motion»: it is simply there, on the block below. */
@@ -366,8 +415,8 @@ export class CharactersComponent {
     if (pc && pb && this.petSprite.ready) {
       const k = this.scale('pet'), c = this.petSprite.char!, anim = this.brain.anim(now);
       this.petSprite.draw(pc, anim, this.body.facing < 0, now, this.still);
-      const lift = this.body.held ? c.feet * k * .55 : 0;
-      this.shape(pb, pc, c.frame.w * k, c.frame.h * k, -c.feet * k + lift, .62, .72);
+      const lift = this.body.held && !this.brain.hug ? c.feet * k * .55 : 0;
+      this.shape(pb, pc, c.frame.w * k, c.frame.h * k, -c.feet * k + lift, lift, PAGE.pet);
       pb.style.transform = `translate3d(${Math.round(this.body.x)}px, ${Math.round(this.body.y)}px, 0)`;
       this.petZ()?.nativeElement.classList.toggle('on', anim === 'sleep');
     }
@@ -377,7 +426,7 @@ export class CharactersComponent {
       this.herSprite.draw(hc, this.her.anim(this.doing()), this.her.facing < 0, now, this.still);
       const bob = this.still || this.her.held || c.scale < 1 ? 0 :               // a drawn one has its own breath
          Math.sin(now * 1.9) * 3;
-      this.shape(hb, hc, c.frame.w * k, c.frame.h * k, -c.frame.h * k / 2, .6, .86);
+      this.shape(hb, hc, c.frame.w * k, c.frame.h * k, -c.frame.h * k / 2, c.frame.h * k / 2, PAGE.assistant);
       hb.style.transform = `translate3d(${Math.round(this.her.x)}px, ${Math.round(this.her.y + bob)}px, 0)`;
       const side = this.her.x < window.innerWidth / 2 ? 'left' : 'right';
       if (side !== this.side()) this.zone.run(() => this.side.set(side));
@@ -386,23 +435,25 @@ export class CharactersComponent {
 
   private shapes = new WeakMap<HTMLElement, string>();
   /** Sizes of the frame and of the part that takes the pointer; written only when they change. */
-  private shape(box: HTMLElement, canvas: HTMLElement, w: number, h: number, top: number, hw: number, hh: number): void {
-    const key = `${w}:${h}:${top}`;
+  private shape(box: HTMLElement, canvas: HTMLElement, w: number, h: number, top: number, foot: number, { tall, hit: area }: { tall: number; hit: { w: number; h: number } }): void {
+    const key = `${w}:${h}:${top}`, hw = area.w * this.unit, hh = area.h * this.unit;
     if (this.shapes.get(box) === key) return;
     this.shapes.set(box, key);
     box.classList.add('on');
     Object.assign(canvas.style, { width: `${w}px`, height: `${h}px`, left: `${-w / 2}px`, top: `${top}px` });
     const hit = box.querySelector<HTMLElement>('.hit')!;
-    Object.assign(hit.style, { width: `${w * hw}px`, height: `${h * hh}px`, left: `${-w * hw / 2}px`, top: `${top + h * (1 - hh)}px` });
-    box.style.setProperty('--zx', `${w * .22}px`);
-    box.style.setProperty('--zy', `${top - 4}px`);
-    box.style.setProperty('--say', `${w * .42}px`);
+    Object.assign(hit.style, { width: `${hw}px`, height: `${hh}px`, left: `${-hw / 2}px`, top: `${foot - hh}px` });
+    box.style.setProperty('--zx', `${hw * .36}px`);
+    box.style.setProperty('--zy', `${foot - tall * this.unit - 8}px`);
+    box.style.setProperty('--head', `${foot - tall * this.unit}px`);
+    box.style.setProperty('--say', `${hw / 2 + 11}px`);
   }
 
   private scale(who: 'assistant' | 'pet'): number {
-    const c = (who === 'pet' ? this.petSprite : this.herSprite).char;
-    return (c?.scale ?? 2) * this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1);
+    return (who === 'pet' ? this.petSprite : this.herSprite).fit * this.unit;
   }
+  /** The size chosen by the owner, smaller on the phone. */
+  private get unit(): number { return this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1); }
 
   // ── the assistant's place ─────────────────────────────────────────────────
   private homeNow(): { x: number; y: number } {
@@ -427,7 +478,7 @@ export class CharactersComponent {
     if (e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     const o = who === 'pet' ? this.body : this.her;
-    this.grab = { who, id: e.pointerId, dx: o.x - e.clientX, dy: o.y - e.clientY, x0: e.clientX, y0: e.clientY, moved: false, held: false, trail: [] };
+    this.grab = { who, id: e.pointerId, dx: o.x - e.clientX, dy: o.y - e.clientY, x0: e.clientX, y0: e.clientY, moved: false, held: false, way: 0, turns: 0, trail: [] };
     clearTimeout(this.holdTimer);
     // Hold (without moving) = «Talk», like a walkie-talkie button.
     if (who === 'assistant') this.holdTimer = setTimeout(() => { const g = this.grab; if (g && !g.moved) { g.held = true; this.talk(); } }, 550);
@@ -441,10 +492,13 @@ export class CharactersComponent {
       if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < 6) return;
       g.moved = true;
       clearTimeout(this.holdTimer);
-      if (g.who === 'pet') { this.body.grab(); g.dx = 0; g.dy = 10; } else this.her.held = true;
+      if (g.who === 'pet') { this.brain.hug = null; this.body.grab(); g.dx = 0; g.dy = 10; } else this.her.held = true;
       this.wake();
     }
     const x = clamp(e.clientX + g.dx, 10, window.innerWidth - 10), y = clamp(e.clientY + g.dy, 20, window.innerHeight - 6);
+    const from = g.trail[g.trail.length - 1]?.x ?? e.clientX, way = Math.abs(e.clientX - from) > 5 ? Math.sign(e.clientX - from) : g.way;
+    if (g.way && way !== g.way) g.turns++;
+    g.way = way;
     g.trail.push({ x: e.clientX, y: e.clientY, t: this.now() });
     if (g.trail.length > 6) g.trail.shift();
     if (g.who === 'pet') { this.body.facing = x < this.body.x - 1 ? -1 : x > this.body.x + 1 ? 1 : this.body.facing; this.body.x = x; this.body.y = y; }
@@ -463,10 +517,12 @@ export class CharactersComponent {
       const calm = this.now() - b.t > .12;                            // it stopped before letting go: put down, not thrown
       const vx = calm ? 0 : (b.x - a.x) / t, vy = calm ? 0 : (b.y - a.y) / t;
       this.body.release(vx, vy);
-      this.brain.thrown(Math.hypot(vx, vy));
+      if (calm && !this.still && this.look.assistant() && !this.busy && this.together.onHer) { this.together.hold(this.now()); return; }
+      this.brain.thrown(Math.hypot(vx, vy), g.turns >= SHAKEN);
       return;
     }
     this.her.held = false;
+    if (this.look.pet() && this.together.close && !this.body.held) this.together.cuddle(this.now()); else this.her.dropped(g.turns >= SHAKEN, this.now());
     this.leftSeat = true;                                               // dragged off its seat on «Today»: it stays where it was put
     this.her.settle(this.her.x, this.her.y);
     this.wantScan = true;
@@ -492,7 +548,8 @@ export class CharactersComponent {
   /** A click: the mini chat with the current or last conversation (on the Chat page the chat is already there). */
   tap(): void {
     this.mascot.dismiss();
-    if (this.router.url.startsWith('/chat')) { this.her.play('wave', 2.2, this.now()); return; }
+    const patient = this.her.tapped(this.now());
+    if (this.router.url.startsWith('/chat')) { if (patient) this.her.play('wave', 2.2, this.now()); return; }
     this.zone.run(() => this.mascot.place.set({ x: this.her.x, y: this.her.y }));   // it may be on a seat, not at home
     this.mascot.chatOpen.update(v => !v);
   }
@@ -532,10 +589,12 @@ export class CharactersComponent {
     });
   }
 
-  /** The block the owner just used is worth a look. */
+  /** The block the owner just used is worth a look; a click where there is nothing to press calls the pet. */
   private used(e: MouseEvent): void {
-    const el = (e.composedPath()[0] as Element | undefined);
-    if (el?.closest && !el.closest('hx-characters')) this.brain.notice(el.closest('button, a, .card, input') ?? el, .5, this.now());
+    const path = e.composedPath().filter((n): n is Element => n instanceof Element), el = path[0];
+    if (!el || el.closest('hx-characters')) return;
+    if (this.senses && this.look.pet() && !this.still && getSelection()?.isCollapsed !== false && !path.some(n => n.matches(PRESSED))) this.brain.call({ x: e.clientX, y: e.clientY }, this.senses);
+    this.brain.notice(el.closest('button, a, .card, input') ?? el, .5, this.now());
   }
 
   // ── orders of the assistant ───────────────────────────────────────────────

@@ -203,4 +203,6 @@ def animations(variant: str = "she") -> dict:
         "facepalm": {"fps": 3, "frames": [f(i, eyes="closed", mouth="flat", right=((30, 33), (36, 32), (27, 20)), over=True, nod=1 + i % 2, blush=False) for i in range(2)]},
         "comfort": {"fps": 3, "frames": [f(i, eyes="open" if i % 4 else "happy", mouth="smile", brow="worried", left=((17, 33), (17, 38), (22, 37)), right=((30, 33), (31, 38), (27, 37))) for i in range(4)]},
         "held": {"fps": 5, "frames": [f(i, eyes="wide", mouth="o", left=up_l, right=up_r, blush=True) for i in range(4)]},
+        "surprised": {"fps": 8, "loop": False, "frames": [f(0, eyes="wide", mouth="o", nod=1), f(1, eyes="wide", mouth="o", left=up_l, right=up_r, dy=-2, nod=-1), f(2, eyes="wide", mouth="o", left=up_l, right=up_r, dy=-1),
+                                                         f(3, eyes="wide", mouth="o")]},
     }

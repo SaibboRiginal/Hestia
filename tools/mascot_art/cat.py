@@ -178,4 +178,7 @@ def animations() -> dict:
         "happy": {"fps": 6, "frames": [sitting(eyes="happy", mouth="open"), sitting(eyes="happy", mouth="open", head=(0, 1), tail=-1),
                                        sitting(eyes="happy", head=(0, 0), tail=-2), sitting(eyes="happy", head=(0, 1), tail=-1)]},
         "held": {"fps": 4, "frames": [dangling(0), dangling(1), dangling(0), dangling(-1)]},
+        "surprised": {"fps": 8, "loop": False, "frames": [crouched(1), sitting(head=(0, -2), eyes="wide", mouth="open"), sitting(head=(0, -1), eyes="wide", mouth="open")]},
+        "dizzy": {"fps": 6, "frames": [sitting(head=(x, 1), eyes="closed", mouth="open") for x in (0, 1, 0, -1)]},
+        "sulk": {"fps": 2, "frames": [sitting(head=(-1, 1), eyes="closed"), sitting(head=(-1, 2), eyes="closed")]},
     }

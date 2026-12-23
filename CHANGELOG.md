@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-23
+
+- The characters on the site have one size again, that of the first ones, with the same area to click; the pet answers to clicks, strokes, shakes and calls, the assistant waves, smiles or loses patience, and the two play together → `docs/work/2026-12-22-mascot-game/` [ext-chat]
+
 ## 2026-12-22
 
 - The check before a release also opens the site in a browser: the characters are drawn and an external AI can be allowed → `docs/work/2026-10-30-one-click-setup/` [ai]
