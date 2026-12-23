@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.35 |
+| **Version** | 2.36 |
 | **Source** | user via Project thread (Marko 2026-10-30: «possiamo fare un setup in one click per windows e linux e mac os? che fa letteralmente tutto con fallback e no fail? magari si puo pensare che hestia si costruisce da sola? si mette su da sola ma essendo su docker magari non so se ha accesso al host?») |
 | **Status** | Approved by Marko 2026-10-30 («principale è Windows e linux. mac os solo se semplice. rendilo facile da configurare tutte le parti importanti e necessarie come oracle ovviamente») — implemented (all phases on main; Marko real run pending) |
 
@@ -254,7 +254,7 @@ and the setup's «Voce» screen (queues the voices); Telegram tools `modelli_dow
   (Themis gives the default). After every release: Actions → Installer → «published» installs it like a new user.
 - **As built (v2.33):** files Hestia writes in the repo folder belong to the owner of the folder; on Linux the installer gives
   back to the user what root left there (data folders excluded) before touching code and compose. Before a tag: Actions →
-  Installer → «upgrade» (published release with data → branch, images from scratch, then `flows release` in a browser: characters and consent page).
+  Installer → «upgrade» (published release with data → branch, images from scratch, then `flows release` in a browser: every page on computer and phone, characters, consent page).
 - **As built (v2.7, P6):** versions come from `git fetch --tags` (no GitHub API, no token); notes are the root
   CHANGELOG lines between the versions, rewritten in Italian by Oracle. No `:edge` images: channel `novità` builds
   the changed images locally. Satellites are not updated from the central (they run no Hephaestus): rerun the
