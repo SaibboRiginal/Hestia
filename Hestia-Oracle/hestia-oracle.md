@@ -632,8 +632,10 @@ Other services never hold LLM URLs/keys; they call Oracle via Hub.
 through Ollama's native `/api/chat` with the same window (`num_ctx` only when forced) + `keep_alive` as every other Oracle call (Ollama's `/v1`
 ignores `num_ctx`: long Forge prompts were cut silently); request/response are translated to the OpenAI shape
 (`reasoning_content`, `tool_calls`, `finish_reason=length` when the window is full). Other steps go to the provider's
-OpenAI-compatible endpoint (Gemini `…/v1beta/openai`, Anthropic `…/v1`, any `openai` provider) with its
-`ORACLE_KEY_<NAME>`. Timeout per call: setting `oracle.timeouts.gateway_chat` (600 s). Used by Forge engine `oracle`.
+OpenAI-compatible endpoint (Gemini `…/v1beta/openai`, Anthropic `…/v1`, any `openai` or `llamacpp` provider) with its
+`ORACLE_KEY_<NAME>`. Pictures (`image_url` data parts) become Ollama's `images`. A local step waits in the LLM bus like
+every other call, with the caller's priority and deadline (504 when it gave up). `cache_prompt` and
+`chat_template_kwargs` go only to the owner's own servers: cloud services refuse unknown fields. Timeout per call: setting `oracle.timeouts.gateway_chat` (600 s). Used by Forge engine `oracle`.
 
 ## Prompts (single source)
 
@@ -906,7 +908,7 @@ The setup's brain screen asks Oracle (through Hephaestus and the Hub), never a m
   mark where it changes (WebUI divider, Telegram line).
 - In the history the model reads, every message of the owner starts with when it was written:
   `User [Thu 6 Nov 21:14]: …` (`ContextBuilder.message_stamp`: owner's time zone, fixed English names). The answers
-  carry no time. History compaction writes the recent messages again with their own time and model.
+  carry no time. History compaction never rewrites a message (see «Compacting a chat»).
 - `DELETE /api/ui/chats/{id}`: the owner deletes a conversation (Archive `DELETE /chat/sessions/{id}`) and its saved
   training turns are dropped (`turn_trace.forget_session`).
 
@@ -941,6 +943,10 @@ With brain mode «External» and the agent logged in, `/api/chat` no longer answ
 
 ## Compacting a chat (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 `POST /api/chat/compact` takes `session_id` in the query or in the body (tools send the body).
+One path for the button and the automatic one (2026-12-23, dossier `docs/work/2026-12-23-full-review`,
+`ContextBuilder.run_background_compaction`): the model summarises everything but the last messages, Archive puts the
+summary in their place for the model only (`POST /chat/history/{id}/compact`), the reopened chat still shows them all.
+The summary stays on top of the context whatever `history_messages` says. No answer from the model = nothing changes.
 
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 

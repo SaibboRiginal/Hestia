@@ -71,7 +71,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 | GET · POST · GET · DELETE | `/api/webui/transfer/restore-points[/{id}]` | Restore points: WebUI Archive blobs (gzip JSON, meta `kind: transfer-restore`), newest `webui.transfer.restore_points` kept |
 | GET/POST | `/api/settings/effective` · `/api/settings/reload` | WebUI's own Themis settings (internal network only) |
 | GET | `/api/webui/sessions/current` | Current session ID |
-| POST | `/api/webui/sessions/clear` | Reset session |
+| POST | `/api/webui/sessions/clear` | New conversation (the one before stays in the history) |
+| POST | `/api/webui/sessions/open` | `{sessionId}`: a conversation of the history is on screen, from now on the current one (gauge, «Compact», reactions, reload) |
 | GET | `/api/webui/settings` | Get session settings |
 | PUT | `/api/webui/settings` | Update settings |
 | GET | `/api/webui/central-settings/{modules,items,revision,proposals}` | Impostazioni → Sistema: proxy to Themis (`items?module=&q=`). Below a module's settings the WebUI mounts that module's plugin `settings_panel` elements (catalog type `settings_panel`; e.g. Archivio → «Backup»), hidden while searching |
@@ -408,7 +409,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   conversation from Themis, a pick is saved with scope session and sent with every message; ChatHub passes
   `auto|quick|thinking|cot`, anything else as "" (= Oracle uses the setting; retry uses it too). Default in
   Personali → Assistente (generic Themis row). The drawer keeps `auto`.
-- Reasoning display (WebUI presentation, `thinking_display` in the WebUI session store): hidden · **compact** ·
+- Reasoning display (WebUI presentation, kept in this browser: `localStorage` `hestia_thinking_display`): hidden · **compact** ·
   detailed · live — default compact (was hidden, so nothing showed). `<chat-thinking [display]>`: compact closed,
   detailed open with full reasoning and tool results, live open while working and closed when the answer comes;
   a click wins. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
@@ -494,11 +495,13 @@ The page asks Hestia through the plugin host (`host.assistant(...)`), logs come 
   `attach {session_id}` answers `{type:"live", running, found, user_message, text, turn_id}` and, when running, the
   turn's frames from its start then `stream_done`. On page load the chat draws the current conversation again from
   Archive (each answer with its saved reasoning steps) and attaches; after a SignalR reconnect (or back on the page
-  after the connection gave up) during an answer it does the same. Oracle heartbeats are not forwarded; no 4-minute
+  after the connection gave up) during an answer it does the same. The reconnection never gives up (every 30 s), a
+  message is sent without waiting for the end of its answer (`SignalRService.post`), and a stream that ends frees only
+  itself (dossier `docs/work/2026-12-23-full-review`). The site starts without waiting for Oracle. Oracle heartbeats are not forwarded; no 4-minute
   cap on a stream any more.
 - **Upload**: 📎 next to the input (text in the box = instructions for the file).
 - **Feedback** 👍/👎 sends `interaction_id` + the prompt/answer pair (`payload.instruction/output`, used by Metis);
-  🔄 regenerates the last answer.
+  🔄 regenerates the last answer: the page sends the text and the conversation on screen (`retry {message, session_id, mode}`).
 - **Command palette**: arguments from the command's `arguments_schema`; `oracle_natural` results are formatted by
   Oracle `/api/format` (like Telegram) and appear in the chat.
 - **Answer format**: the WebUI sends its own format contract with every turn (`WebUI:OracleClientInstructions` in

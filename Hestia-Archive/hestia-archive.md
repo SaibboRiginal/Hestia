@@ -255,11 +255,14 @@ Tool titles are plain Italian without emoji; each tool says where it goes on Tel
 ## Delete a conversation, model and time of a message (dossier `docs/work/2026-11-13-sidebar-and-chat`)
 
 - `DELETE /api/chat/sessions/{id}` → `{status, session_id, deleted_messages}`: the whole conversation, messages and
-  what the owner set on it (title, tags, pin). `DELETE /api/chat/history/{id}` still clears the messages only: it is
-  what history compaction uses before writing them again.
+  what the owner set on it (title, tags, pin). `DELETE /api/chat/history/{id}` clears the messages only.
 - `chat_history.model` (additive column): the model that wrote an answer. `POST /api/chat/history` accepts `model` and,
-  for a message written again by compaction, `timestamp` (so it keeps the time it was first written); the history
-  rows return `model`.
+  for a message saved later than it was written, its own `timestamp`; the history rows return `model`.
+- `chat_history.compacted` (additive column, dossier `docs/work/2026-12-23-full-review`): the message is already in a
+  summary. `POST /api/chat/history/{id}/compact {ids, texts}` marks those messages and adds the summary (role `system`,
+  time of the last one) in one transaction; 409 when some are already summarised or gone, nothing changes.
+  `GET /api/chat/history/{id}` = what the model reads (summary in place of those messages); `full=true` = the
+  conversation as it was written, without summaries (reopened chat, Athena). Nothing is ever deleted.
 - `chat_history.steps` (additive JSONB column, dossier `docs/work/2026-11-27-chat-turn-survives`): the reasoning
   frames (`thinking` / `agent`) shown while an answer was written; `POST /api/chat/history` accepts it, the history
   rows return it, so a reopened chat shows the reasoning again.

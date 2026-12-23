@@ -2231,7 +2231,7 @@ paths:
   /api/chat/history:
     post:
       tags: [Archive — Chat]
-      summary: "Append a chat message (optional model = who wrote an answer; optional timestamp only for a message written again by compaction)"
+      summary: "Append a chat message (optional model = who wrote an answer; optional timestamp only for a message saved later than it was written)"
       servers:
         - url: http://localhost:19002
       requestBody:
@@ -2261,6 +2261,12 @@ paths:
           schema:
             type: integer
             default: 20
+        - name: full
+          in: query
+          description: "false = what the model reads (a summary in place of the messages it stands for); true = the conversation as it was written"
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: Messages
@@ -2278,6 +2284,33 @@ paths:
       responses:
         "200":
           description: Deleted
+
+  /api/chat/history/{session_id}/compact:
+    post:
+      tags: [Archive — Chat]
+      summary: Put a summary in place of some messages for the model; the conversation keeps them
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - name: session_id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, texts]
+              properties:
+                ids: {type: array, items: {type: integer}}
+                texts: {type: array, items: {type: string}}
+      responses:
+        "200": {description: "{status, session_id, compacted}"}
+        "409": {description: Some messages are already summarised or gone; nothing changes}
+        "422": {description: ids and texts required}
 
   /api/memory:
     post:
@@ -13919,6 +13952,25 @@ paths:
       responses:
         "200": {description: "NDJSON like the chat: token, final, error"}
         "400": {description: empty message}
+
+  /api/webui/sessions/open:
+    post:
+      tags: [WebUI]
+      summary: A conversation of the history is on screen, from now on the current one
+      servers:
+        - url: http://localhost:19015
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sessionId]
+              properties:
+                sessionId: {type: string}
+      responses:
+        "200": {description: "{sessionId}"}
+        "400": {description: sessionId required}
 
   /api/webui/chat/compact:
     post:

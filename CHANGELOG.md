@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- A new complete review of Hestia, more than fifty faults fixed: a long chat no longer loses its old messages, «New conversation» keeps the one before on the site and on Telegram, «Regenerate» and Stop answer in the right chat, two appointments with the same title on two days are both saved, a double tap on «Confirm» in Telegram counts once, the site opens also while the assistant is off, a satellite PC with Ollama already installed is reached by the central home → `docs/work/2026-12-23-full-review/` [ext-chat]
 - From Telegram and the chat an event can be changed and deleted again, and «Run routine» answers at once and writes when it is done, instead of an error after 45 seconds → `docs/work/2026-12-22-pages-redesign/` [ai]
 - On Telegram the mail to answer and the house to mark are chosen from a list; the names of the tools are checked for their translation; `TELEGRAM_ONLY=<words>` presses only some actions on the bench → `docs/work/2026-12-22-pages-redesign/` [ai]
 - Mood redesigned: five faces and one touch, what was written from the chat shown until you read it, «How I'm doing» with five weeks, your days of the week and what comes together with the heavy ones, the diary → `docs/work/2026-12-22-pages-redesign/` [ext-chat]

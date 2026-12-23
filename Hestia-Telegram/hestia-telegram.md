@@ -94,7 +94,7 @@ A tool result is drawn by Telegram, never sent to Oracle for formatting:
 ## Local actions (`local_actions.py`)
 
 Actions that belong to the client itself, declared like tools (`T(name, title, description, …)`, checked by
-`check_command_contracts`): `new` (new conversation: Oracle `DELETE /api/chat/{session}`), `voice` / `voice_on` /
+`check_command_contracts`): `new` (new conversation; the one before stays in the history), `voice` / `voice_on` /
 `voice_off`, `help`, `webui_token` / `webui_status` / `webui_revoke`, `documents` / `document_pin` /
 `document_created_delete`, `new_reminder` / `new_activity` (Archive calendar items), `new_alert` (Oracle
 subscription compile), `rating_paused`.
