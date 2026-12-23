@@ -507,6 +507,12 @@ def flow_wardrobe(ctx: dict) -> None:
         code = http("GET", f"{WEBUI}/api/webui/plugins/wardrobe/image?" + urllib.parse.urlencode(
             {"path": f"{P}/files/{pid}?size=thumb"}))[0]
         need(code == 200, f"the thumbnail through the WebUI answers {code}")
+        kinds = []                    # the size asked must reach the module: the original is a JPEG, the small ones WebP
+        for size in ("thumb", "original"):
+            url = f"{WEBUI}/api/webui/plugins/wardrobe/image?" + urllib.parse.urlencode({"path": f"{P}/files/{pid}?size={size}"})
+            with urllib.request.urlopen(url, timeout=30) as r:
+                kinds.append(r.headers.get_content_type())
+        need(kinds[0] != kinds[1], f"the WebUI ignores the size of the photo: {kinds}")
         return f"{len(made)} pieces in a few seconds, the shirt with photo (thumbnail served by the WebUI)"
     step(A, "Add pieces (one with photo) and see the thumbnail")(pieces)
     if "w" not in ctx:

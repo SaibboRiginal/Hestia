@@ -684,7 +684,7 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    module's own settings). Clients load what they support
    and own their configuration (visibility, dashboards) as their own Themis settings — no central UI module. A plugin
    calls only its own module, under its `api_prefix` (a route the page needs outside it is served by the
-   module under the prefix too, e.g. Chronos `/api/agenda/routines`; the proxy rule never widens; the prefix itself without its last `/`, the API root, is part of it). Contract: `docs/work/2026-10-17-client-plugins/SPEC.md` §4.
+   module under the prefix too, e.g. Chronos `/api/agenda/routines`; the proxy rule never widens; the prefix itself without its last `/`, the API root, is part of it). A query (`?size=`, `?page=`) travels in the Hub envelope, never inside the path: Hub drops it there (pictures too). Contract: `docs/work/2026-10-17-client-plugins/SPEC.md` §4.
    Bundles import `@hestia/webui-sdk` from the client's shared runtime (one URL, `/plugins/_sdk/sdk.js`): a client must
    always load the runtime of its current build (the WebUI service worker serves it network first, cache only offline),
    never a cached older one, or an updated bundle fails on a missing export.
