@@ -23,8 +23,9 @@ PREFIX = "builtin:"
 # What an animation is for, by role. Only ``idle`` is needed: a client falls back to the nearest one it finds.
 ANIMATIONS: dict[str, tuple[str, ...]] = {
     "assistant": ("idle", "look", "fly", "think", "talk", "listen", "sleep", "happy", "wave", "point", "judge", "eyeroll",
-                  "sigh", "facepalm", "comfort", "held"),
-    "pet": ("idle", "walk", "run", "jump", "fall", "land", "sit", "look", "sleep", "play", "groom", "happy", "held"),
+                  "sigh", "facepalm", "comfort", "held", "surprised"),
+    "pet": ("idle", "walk", "run", "jump", "fall", "land", "sit", "look", "sleep", "play", "groom", "happy", "held",
+            "surprised", "dizzy", "sulk"),
 }
 NAMES = {"woman": "Woman with white hair", "spirit_he": "Spirit with short hair", "moss": "Moss", "snow": "Snow", "drop": "Drop", "sprout": "Sprout",
          "ember": "Ember", "fluff": "Fluff", "mochi": "Mochi", "soot": "Soot"}

@@ -18,7 +18,7 @@ KEEP = 640                  # px, long side of a cut-out drawing kept in the arc
 WORK = 384                  # px, long side the background is searched at
 MAX_FRAMES = 12             # pictures of one pose
 TALL = {"pixel": {"pet": 34, "assistant": 56}, "drawn": {"pet": 104, "assistant": 176}}     # px of the still pose
-SCALE = {"pixel": 2.0, "drawn": .66}
+PAGE = {"pet": 60, "assistant": 116}                    # px of the still pose on the page: every character of a role is as tall
 COLOURS = 28
 
 
@@ -297,6 +297,9 @@ MOTION: dict[str, dict[str, tuple[tuple[str, ...], list[Step], float, bool]]] = 
         "groom": (("groom", "sit", "idle"), _wave(4, lambda t: {"a": 5 + 4 * math.sin(TURN * t)}), 6, True),
         "happy": (("happy", "play", "idle"), _hop(6, .13), 9, True),
         "held": (("held", "jump", "idle"), _swing(6, 9), 6, True),
+        "surprised": (("surprised", "look", "sit", "idle"), [{"sy": .9, "sx": 1.06}, {"y": -.09, "sy": 1.07}, {"y": -.04, "sy": 1.03}, {}], 9, False),
+        "dizzy": (("dizzy", "held", "idle"), _swing(6, 10), 8, True),
+        "sulk": (("sulk", "sit", "idle"), _breath(4, .02), 2, True),
     },
     "assistant": {
         "idle": (("idle",), _float(8), 5, True),
@@ -315,6 +318,7 @@ MOTION: dict[str, dict[str, tuple[tuple[str, ...], list[Step], float, bool]]] = 
         "facepalm": (("facepalm", "judge", "idle"), [{"a": 5}, {"a": 7}], 3, True),
         "comfort": (("comfort", "happy", "idle"), _float(4, .01, a=5), 3, True),
         "held": (("held", "happy", "idle"), _swing(6, 7), 6, True),
+        "surprised": (("surprised", "held", "idle"), [{"sy": .98}, {"y": -.04, "sy": 1.02}, {"y": -.02}, {}], 8, False),
     },
 }
 # Who sleeps or sits without a drawing of it: at least it is lower.
@@ -428,4 +432,4 @@ def sheet(role: str, style: str, poses: dict[str, list[Image.Image]]) -> tuple[I
         animations[name] = {"row": row, "frames": len(fs), "fps": fps, "loop": loop}
     # The outline is drawn under the feet too: they stand on it.
     feet = h if role == "assistant" else min(h, base - top + (1 if style == "pixel" else 0))
-    return out, {"frame": {"w": w, "h": h}, "scale": SCALE[style], "feet": feet, "animations": animations}
+    return out, {"frame": {"w": w, "h": h}, "scale": 2.0 if style == "pixel" else round(PAGE[role] / TALL[style][role], 4), "feet": feet, "animations": animations}

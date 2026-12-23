@@ -31,13 +31,17 @@ export class Hand {
     this.way = way;
   }
 
-  private get far(): number { return Math.hypot(this.dx, this.dy); }
+  get far(): number { return Math.hypot(this.dx, this.dy); }
   private get on(): boolean { return Math.abs(this.dx) < this.size.w / 2 && Math.abs(this.dy) < this.size.h / 2; }
 
   /** Moving, within `px`. */
   near(now: number, px = 200): boolean { return now - this.movedAt < 1.4 && this.far < px; }
   /** Still for a moment, right next to it. */
   stopped(now: number): boolean { const t = now - this.movedAt; return t > .35 && t < 3 && !this.on && this.far < this.size.w * 1.3; }
+  /** Still for a moment over its head, where a hop gets to it. */
+  overhead(now: number): boolean { const t = now - this.movedAt; return t > .35 && t < 3 && Math.abs(this.dx) < this.size.w * .6 && this.dy < -this.size.h * .8 && this.dy > -210; }
+  /** Seconds since it last moved. */
+  idle(now: number): number { return now - this.movedAt; }
   /** Shaken left and right in front of it. */
   teased(now: number, within = 1.3): boolean { return this.turns.filter(t => now - t < within).length >= 3; }
   /** Moved to and fro on its fur. */

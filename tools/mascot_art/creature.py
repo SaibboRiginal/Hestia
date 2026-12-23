@@ -17,7 +17,7 @@ from scipy import ndimage
 DRAWINGS = Path(__file__).parent / "drawings"
 N, PAD = 1024, 256                          # the drawing enlarged, and the room to move around it
 SIDE = N + 2 * PAD
-TALL, SCALE = 132, .62                      # px of the sheet, screen px per sheet px
+TALL, SCALE = 132, round(60 / 132, 4)       # px of the sheet; on the page every pet is 60 px tall
 MOUTH, TONGUE = (120, 34, 44), (232, 120, 128)
 TURN = 2 * math.pi
 
@@ -201,6 +201,11 @@ MOTION: dict[str, tuple[float, bool, list[dict]]] = {
                                             "eyes": "happy", "mouth": "laugh"})),
     "held": (7, True, _wave(8, lambda t: {"sy": 1.13, "sx": .92, "a": 9 * _s(t), "lean": 22 * _s(t - .15), "cap": 36 * _s(t - .25), "air": True,
                                           "feet": (-14, -22), "eyes": "wide", "mouth": "oh"})),
+    "surprised": (9, False, [{"sy": .86, "sx": 1.09, "eyes": "wide", "mouth": "oh"}, {"sy": 1.12, "sx": .93, "up": 70, "cap": 40, "eyes": "wide", "mouth": "oh"},
+                             {"sy": 1.06, "sx": .96, "up": 40, "cap": -30, "eyes": "wide", "mouth": "oh"}, {"cap": 16, "eyes": "wide", "mouth": "oh"},
+                             {"cap": -8, "eyes": "wide", "mouth": "oh"}]),
+    "dizzy": (8, True, _wave(8, lambda t: {"a": 10 * _s(t), "lean": 34 * _s(t - .12), "cap": 60 * _s(t - .25), "sy": .95, "eyes": "closed", "mouth": "oh"})),
+    "sulk": (3, True, _wave(6, lambda t: {"sy": .86 + .02 * _breath(t), "sx": 1.07, "spread": .08, "lean": -10, "cap": -26 + 4 * _s(t), "eyes": "closed", "mouth": "asleep"})),
 }
 
 

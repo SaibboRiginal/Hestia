@@ -20,7 +20,7 @@
   lives there (`assistant`, `pet`). Clients only call `GET /api/appearance/now?client=`.
 - **Characters** (`app/core/characters.py`, dossier `docs/work/2026-12-22-mascot-game`): two roles, `assistant` (the
   assistant made visible) and `pet`. One format: a PNG **sprite sheet** (one row per animation, one column per frame,
-  looking right) plus `frame {w, h}`, `scale` (screen px per sheet px), `feet` (row of the feet) and `animations
+  looking right) plus `frame {w, h}`, `scale` (screen px per sheet px; below 1 = a drawing, shown smooth; the site then brings every body of a role to one height), `feet` (row of the feet) and `animations
   {name: {row, frames, fps, loop}}`; only `idle` is needed, clients fall back to the nearest one they find. Built-in ones
   (assistant: `builtin:woman`, `builtin:spirit_he`; pets: `builtin:moss|snow|drop|sprout|ember|fluff|mochi|soot`) are files in
   `app/assets/characters`, made from a few drawings by `python tools/mascot_art/build.py`; they cannot be changed or deleted. Those

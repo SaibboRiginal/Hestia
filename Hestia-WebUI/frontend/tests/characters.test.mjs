@@ -13,11 +13,11 @@ import { build } from 'esbuild';
 const dir = fileURLToPath(new URL('../src/app/layout/characters/', import.meta.url));
 const out = join(mkdtempSync(join(tmpdir(), 'characters-')), 'engine.mjs');
 const { outputFiles } = await build({
-  stdin: { contents: ['path', 'body', 'pet-brain', 'assistant-brain', 'sprite'].map(f => `export * from './${f}';`).join('\n'), resolveDir: dir, loader: 'ts' },
+  stdin: { contents: ['path', 'body', 'pet-brain', 'assistant-brain', 'sprite', 'together'].map(f => `export * from './${f}';`).join('\n'), resolveDir: dir, loader: 'ts' },
   bundle: true, format: 'esm', write: false,
 });
 writeFileSync(out, outputFiles[0].text);
-const { AssistantBrain, Body, freeSpot, PetBrain, REACH, firstStep, pick } = await import(pathToFileURL(out).href);
+const { AssistantBrain, Body, freeSpot, PetBrain, REACH, Together, bodyBox, firstStep, pick } = await import(pathToFileURL(out).href);
 
 const P = (id, x1, x2, y) => ({ id, x1, x2, y, el: {} });
 const bounds = { x1: 20, x2: 1180, floor: 798 };
@@ -195,4 +195,99 @@ test('a character with few poses still works', () => {
   assert.equal(pick(few, 'run'), 'walk');
   assert.equal(pick(few, 'groom'), 'idle');
   assert.equal(pick(few, 'whatever'), 'idle');
+});
+
+/** A pet that stands on the ground, its head, and the time that goes by. */
+const petAt = (x = 700, over = {}) => { const b = standing(page, 1, x), brain = new PetBrain(b), s = senses(over); brain.bounds = bounds; live(brain, s, 1); return { b, brain, s }; };
+
+test('a click is a caress, more of them a game, too many and it sulks and goes away until it is stroked', () => {
+  const { b, brain, s } = petAt();
+  brain.poke(s.now);
+  assert.equal(brain.anim(s.now), 'happy');
+  assert.deepEqual(brain.marks.splice(0), ['heart']);
+  live(brain, s, .4);
+  brain.poke(s.now);
+  assert.ok(!b.on && b.vy < 0, 'a hop');
+  live(brain, s, 1);
+  assert.equal(brain.anim(s.now), 'play');
+  for (let i = 0; i < 4; i++) { brain.poke(s.now); live(brain, s, .3); }
+  live(brain, s, .6);
+  assert.equal(brain.anim(s.now), 'sulk');
+  assert.ok(brain.news.includes('teased') && brain.marks.includes('puff'));
+  const x = b.x;
+  live(brain, s, 6);
+  assert.ok(b.on?.id !== 1 || Math.abs(b.x - x) > 60, 'it goes elsewhere');
+});
+
+test('woken by a click it is startled; after a click it runs along with the pointer for a few seconds', () => {
+  const night = petAt(700, { night: true });
+  live(night.brain, night.s, 2);
+  assert.equal(night.brain.anim(night.s.now), 'sleep');
+  night.brain.poke(night.s.now);
+  assert.equal(night.brain.anim(night.s.now), 'surprised');
+  const { b, brain, s } = petAt();
+  brain.poke(s.now);
+  live(brain, s, 6, () => { s.cursor = { x: Math.min(1100, 700 + (s.now - 1) * 200), y: 780, at: Math.min(s.now, 4) }; });
+  assert.ok(b.x > 900, `x ${b.x}`);
+  live(brain, s, 10);
+  assert.notEqual(brain.task?.act, 'chase');
+});
+
+test('it hops to a pointer that stops over its head, once in a while', () => {
+  const { b, brain, s } = petAt();
+  let hops = 0, high = b.y, up = false;
+  live(brain, s, 8, () => { s.cursor = { x: 705, y: 660, at: s.now % 4 < 3 ? Math.floor(s.now / 4) * 4 : s.now }; if (!b.on && !up) hops++; up = !b.on; high = Math.min(high, b.y); });
+  assert.equal(hops, 1);
+  assert.ok(high < 798 - 40 && high > 640, `high ${high}`);
+});
+
+test('a click on an empty place calls it, not too often and never while the owner writes', () => {
+  const { b, brain, s } = petAt();
+  assert.ok(brain.call({ x: 1000, y: 700 }, s));
+  live(brain, s, 5);
+  assert.ok(Math.abs(b.x - 1000) < 40);
+  assert.ok(!brain.call({ x: 300, y: 700 }, s));
+  assert.ok(!petAt().brain.call({ x: 1000, y: 700 }, senses({ calm: true })));
+});
+
+test('shaken in the hand it is dizzy when it lands', () => {
+  const { b, brain, s } = petAt();
+  b.grab(); b.y = 700; b.release(0, 0); brain.thrown(0, true);
+  live(brain, s, 1.2);
+  assert.equal(brain.anim(s.now), 'dizzy');
+});
+
+test('left in her arms it stays there a while and comes down again; next to her they play', () => {
+  const { b, brain, s } = petAt(), her = new AssistantBrain(), two = new Together(brain, her);
+  her.settle(900, 740);
+  two.hold(s.now);
+  live(brain, s, 1, () => two.tick(s.now));
+  assert.equal(brain.anim(s.now), 'happy');
+  assert.equal(her.anim('idle'), 'comfort');
+  assert.ok(Math.abs(b.x - 900) < 20 && b.held);
+  live(brain, s, 4, () => two.tick(s.now));
+  assert.ok(b.on && !b.held);
+  const seen = new Set();
+  for (let i = 0; i < 3; i++) { two.news('beside', s.now, false); live(brain, s, 4, () => { two.tick(s.now); her.tick(1 / 90, s.now, null, null); seen.add(her.anim('idle')); }); }
+  for (const a of ['comfort', 'point', 'happy', 'surprised', 'eyeroll']) assert.ok(seen.has(a), a);
+});
+
+test('the assistant waves to who comes near after a while, likes to be stroked, not for ever', () => {
+  const her = new AssistantBrain(), seen = [];
+  her.settle(1000, 700);
+  her.hand.size = { w: 58, h: 103 };
+  let t = 0;
+  const go = (secs, at) => { for (const end = t + secs; t < end; t += 1 / 60) { her.tick(1 / 60, t, null, at(t)); const a = her.anim('idle'); if (seen.at(-1) !== a) seen.push(a); } };
+  go(.5, now => ({ x: 900, y: 700, at: now }));
+  assert.ok(seen.includes('wave'));
+  go(14, now => ({ x: 1000 + 16 * Math.sin(now * 12), y: 680, at: now }));
+  assert.ok(seen.indexOf('comfort') > 0 && seen.indexOf('judge') > seen.indexOf('comfort'), `${seen}`);
+  assert.ok([0, .3, .6].every(s => her.tapped(t + s)) && !her.tapped(t + .9));
+});
+
+test('the size of a character is that of its body, not of its frame', () => {
+  const w = 20, h = 30, px = new Uint8Array(w * h * 4);
+  for (let y = 10; y < 28; y++) for (let x = 7; x < 15; x++) px[(y * w + x) * 4 + 3] = 255;
+  assert.deepEqual(bodyBox(px, w, h), { tall: 18, reach: 5 });
+  assert.equal(bodyBox(new Uint8Array(w * h * 4), w, h), null);
 });
