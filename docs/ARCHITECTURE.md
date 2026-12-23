@@ -805,7 +805,7 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    **Characters move by themselves** (2026-12-22): how they look is Aphrodite's (`GET /now`), how they move is the client's
    (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
    grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
-   client does what it can and ignores the rest; the characters never press or move anything on the page. They are never in
+   client does what it can and ignores the rest; the characters never press or move anything on the page. All of a role have the same height and the same area to click, whoever drew them. They are never in
    the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. A client without a page (Telegram) gets
    the same orders as stickers (`GET /api/appearance/sticker`).
    The ready-made ones are drawings shipped with Aphrodite (a woman in a black suit, eight invented creatures) bent and redrawn by

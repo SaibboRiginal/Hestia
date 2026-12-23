@@ -4,7 +4,9 @@ import { Hand } from './hand';
 
 /** What the pet can be told to do (by the brain, or by an order of the assistant). */
 export type PetAct = 'go' | 'sit' | 'sleep' | 'play' | 'chase' | 'groom' | 'look' | 'cheer';
-export type PetNews = 'fell' | 'thrown' | 'chase' | 'poked' | 'asleep' | 'playing' | 'arrived';
+export type PetNews = 'fell' | 'thrown' | 'dizzy' | 'chase' | 'poked' | 'teased' | 'woken' | 'asleep' | 'playing' | 'beside' | 'arrived';
+/** The little sign over a head: what it feels at this moment. */
+export type Mark = 'heart' | 'surprise' | 'question' | 'note' | 'puff' | 'dizzy';
 
 /** How often it gets up (the owner's choice): seconds of rest, how fast it gets bored, seconds before the same game again. */
 export type Pace = 'calm' | 'lively' | 'wild';
@@ -32,7 +34,8 @@ interface Task { act: PetAct; until: number; goal?: Spot; anim: string; run?: bo
  * The pet's head: four needs (energy, boredom, curiosity, affection) give a score to each thing it could do, the best
  * one wins — the «utility AI» of videogames, no model and no dice: every choice has its `why`. It mostly rests; between
  * one trip and the next the time is the owner's choice (`pace`). The pointer is its toy (`hand`): it follows it with its
- * eyes, gives it a paw when it stops close, runs after it only when teased, purrs when stroked.
+ * eyes, gives it a paw when it stops close and hops to it when it stops overhead, runs after it only when teased or
+ * invited by a click, purrs when stroked. A click is a caress, more of them a game, too many and it sulks.
  */
 export class PetBrain {
   energy = .9;
@@ -42,13 +45,25 @@ export class PetBrain {
   pace: Pace = 'calm';
   readonly hand = new Hand();
   readonly news: PetNews[] = [];
+  readonly marks: Mark[] = [];
+  /** In the arms of the assistant: where, and until when. */
+  hug: { x: number; y: number; until: number } | null = null;
   private interests = new Map<Element, { until: number; strength: number }>();
   private visited = new WeakMap<Element, number>();
   /** Blocks with no way to them now: not tried again for a while. */
   private noWay = new Map<number, number>();
   private last: Partial<Record<PetAct, number>> = {};
   private landedAt = -9;
-  private happyUntil = 0;
+  /** What it shows now before anything else. */
+  private pose = { anim: 'happy', until: 0 };
+  /** What it shows as soon as it lands. */
+  private after: { anim: string; secs: number; mark?: Mark } | null = null;
+  private clicks: number[] = [];
+  private invitedUntil = 0;
+  private sulkUntil = 0;
+  private leaving = false;
+  private calledAt = -99;
+  private hopAt = -99;
   private tossed = false;
   private aimAt = 0;
   private pawUntil = 0;
@@ -62,20 +77,80 @@ export class PetBrain {
     if (el) this.interests.set(el, { until: now + 25, strength });
   }
 
-  /** The owner tapped it. */
+  /** Shows something for a while, standing where it is. */
+  show(anim: string, secs: number, now: number, mark?: Mark): void {
+    this.pose = { anim, until: now + secs };
+    if (mark) this.marks.push(mark);
+  }
+
+  /** A hop on the spot, and what it shows when it lands. */
+  hop(up: number, anim: string, secs: number, mark?: Mark): void {
+    if (!this.body.on) return;
+    this.after = { anim, secs, mark };
+    this.body.leap(up);
+  }
+
+  /** The owner clicked on it. */
   poke(now: number): void {
-    this.affection = Math.min(1, this.affection + .35);
-    this.energy = Math.min(1, this.energy + .15);
+    const asleep = this.task?.act === 'sleep' && !this.body.moving;
+    this.clicks = [...this.clicks.filter(t => now - t < 5), now];
+    const n = this.clicks.length;
     this.body.stop();
     this.task = null;
-    this.happyUntil = now + 2.4;
+    this.after = null;
+    this.pose.until = 0;
+    if (Math.abs(this.hand.dx) > 4) this.body.facing = this.hand.dx > 0 ? 1 : -1;
+    if (n >= 6 || now < this.sulkUntil) {                               // enough: it turns its back and then goes elsewhere
+      if (now >= this.sulkUntil) this.news.push('teased');
+      this.body.facing = this.body.facing === 1 ? -1 : 1;
+      this.sulkUntil = now + 10;
+      this.invitedUntil = 0;
+      this.leaving = true;
+      this.show('sulk', 3.5, now, 'puff');
+      return;
+    }
+    this.affection = Math.min(1, this.affection + .35);
+    this.energy = Math.min(1, this.energy + .15);
+    this.invitedUntil = now + 8;
+    if (asleep) { this.show('surprised', 1.1, now, 'surprise'); this.news.push('woken'); return; }
+    if (n % 3 === 2) this.hop(70, 'play', 1.6, 'note'); else this.show('happy', 2.2, now, 'heart');
     this.news.push('poked');
   }
 
-  thrown(speed: number): void { this.task = null; this.tossed = speed > 500; if (this.tossed) this.news.push('thrown'); }
+  /** The owner clicked on an empty place of the page: sometimes it goes and sees. */
+  call(at: { x: number; y: number }, s: Senses): boolean {
+    const t = this.task;
+    if (!this.body.on || this.body.goal || s.calm || s.night || t?.order || t?.act === 'sleep' || t?.act === 'chase' || s.now < this.sulkUntil || s.now < this.pose.until
+      || s.now - this.calledAt < PACES[this.pace].again / 2) return false;
+    const spot = this.near({ left: at.x, right: at.x, top: at.y + 20, bottom: at.y + 40 }, s.platforms);
+    if (!spot || (spot.platform === this.body.on.id && Math.abs(spot.x - this.body.x) < 60)) return false;
+    this.calledAt = s.now;
+    this.marks.push('question');
+    this.task = { act: 'look', goal: spot, until: s.now + 12, anim: 'look', run: true, why: 'the owner clicked there' };
+    return true;
+  }
+
+  /** Let go by the owner; `shaken` = to and fro before that. */
+  thrown(speed: number, shaken = false): void {
+    this.task = null;
+    this.tossed = speed > 500;
+    if (shaken) this.after = { anim: 'dizzy', secs: 2.8, mark: 'dizzy' };
+    if (shaken) this.news.push('dizzy'); else if (this.tossed) this.news.push('thrown');
+  }
+
+  /** In the assistant's arms for a while, then down again. */
+  snuggle(secs: number, now: number): void {
+    this.body.grab();
+    this.task = null;
+    this.sulkUntil = 0;
+    this.affection = 1;
+    this.hug = { x: this.body.x, y: this.body.y, until: now + secs };
+    this.marks.push('heart');
+  }
 
   order(act: PetAct, now: number, goal?: Spot): void {
-    this.happyUntil = 0;
+    this.pose.until = 0;
+    this.after = null;
     this.task = { act, goal, order: true, until: now + (act === 'sleep' ? 40 : act === 'cheer' ? 3 : goal ? 16 : 8), anim: ANIM[act], run: act !== 'sleep' && act !== 'sit', why: 'asked by the assistant' };
     if (act === 'chase') this.task.until = now + 7;
     this.body.stop();
@@ -83,16 +158,23 @@ export class PetBrain {
 
   tick(dt: number, s: Senses): void {
     const b = this.body;
+    if (this.hug) {
+      if (s.now < this.hug.until) { b.x = this.hug.x; b.y = this.hug.y; return; }
+      this.hug = null;
+      this.after = { anim: 'happy', secs: 1.6, mark: 'heart' };
+      b.release(b.facing * 90, -260);
+    }
     if (b.held) return;
     if (b.tick(dt, s.platforms, this.bounds)) {
       this.landedAt = s.now;
       if (b.fell > 230 || this.tossed) this.news.push('fell');
       this.tossed = false;
+      if (this.after) { this.show(this.after.anim, this.after.secs, s.now + .22, this.after.mark); this.after = null; }
     }
     this.needs(dt, s);
     this.hand.see(s.cursor, b, s.now);
-    if (!b.on || s.now < this.landedAt + .22 || s.now < this.happyUntil) return;
-    if (this.stroked(s)) return;
+    if (!b.on || s.now < this.landedAt + .22) return;
+    if (this.stroked(s) || s.now < this.pose.until) return;
     // Landed half out of the block: a step in.
     if (!b.goal && !this.task?.goal) {
       const [x1, x2] = inner(b.on);
@@ -119,8 +201,13 @@ export class PetBrain {
     if (s.now >= t.until) return true;
     if (t.order) return false;
     if (t.act === 'sleep') return !s.night && this.energy > .95;
+    if (t.act === 'chase' && t.why === INVITED) {                       // a short run together, and a caress when the pointer waits for it
+      if (!s.calm && this.hand.idle(s.now) < 1.2) return false;
+      if (!s.calm && this.hand.far < 170) { this.body.stop(); this.show('happy', 1.6, s.now, 'heart'); }
+      return true;
+    }
     if (t.act === 'chase') return s.calm || !this.hand.teased(s.now, 2.5);
-    if (this.wantsToy(s)) return true;
+    if (this.wantsToy(s) || this.invited(s) || (this.leaving && !s.calm)) return true;
     return !s.calm && this.bestInterest() > .85 && t.why !== 'something new';
   }
 
@@ -129,12 +216,18 @@ export class PetBrain {
   /** The pointer is shaken in front of it. */
   private wantsToy(s: Senses): boolean { return !s.calm && !s.night && this.energy > .25 && this.hand.teased(s.now) && this.since('chase', s.now) > 14; }
 
-  /** Stroked with the pointer: it stops and purrs. */
+  /** After a click on it the pointer goes away: it runs along for a few seconds. */
+  private invited(s: Senses): boolean { return s.now < this.invitedUntil && !s.calm && !s.night && this.hand.idle(s.now) < .5 && this.hand.far > 110 && this.hand.far < 900; }
+
+  /** Stroked with the pointer: it stops and purrs, and what made it sulk is forgotten. */
   private stroked(s: Senses): boolean {
     if (!this.hand.strokes(s.now) || this.body.goal || s.now - this.strokedAt < 3) return false;
     this.strokedAt = s.now;
     this.affection = Math.min(1, this.affection + .15);
-    this.happyUntil = s.now + 2;
+    this.sulkUntil = 0;
+    this.leaving = false;
+    this.clicks = [];
+    this.show('happy', 2, s.now, 'heart');
     return true;
   }
 
@@ -143,6 +236,11 @@ export class PetBrain {
     if (this.body.goal || t.act === 'sleep' || t.act === 'chase' || s.calm) return;
     const h = this.hand;
     if (h.near(s.now) && Math.abs(h.dx) > 12) this.body.facing = h.dx > 0 ? 1 : -1;
+    if (h.overhead(s.now)) {
+      // A hop to the pointer: often for who is fond of the owner, otherwise as often as it plays.
+      if (s.now - this.hopAt > (this.affection > .55 ? 9 : PACES[this.pace].again)) { this.hopAt = s.now; this.hop(Math.max(24, -h.dy - h.size.h * .4), 'happy', 1, 'note'); }
+      return;
+    }
     if (h.stopped(s.now) && s.now - this.pawAt > 9) { this.pawAt = s.now; this.pawUntil = s.now + 1.5; }
   }
 
@@ -156,6 +254,8 @@ export class PetBrain {
     const curious = this.bestInterest() > .85 || (w > .4 && this.since('look', s.now) > again * 2);
     const options: [number, () => Task | null][] = [
       [s.night ? 2 : (1 - e) ** 2 * 1.3, () => ({ act: 'sleep', until: s.now + 120, anim: 'sleep', why: s.night ? 'the assistant sleeps' : 'tired' })],
+      [this.leaving ? 4 * free : 0, () => { this.leaving = false; return this.explore(s); }],
+      [this.invited(s) ? 3.5 : 0, () => { this.invitedUntil = 0; return { act: 'chase', until: s.now + 6, anim: 'run', run: true, why: INVITED }; }],
       [this.wantsToy(s) ? 3 : 0, () => ({ act: 'chase', until: s.now + 7, anim: 'run', run: true, why: 'the pointer teases it' })],
       [curious ? this.bestInterest() * (.5 + e) * free : 0, () => this.inspect(s)],
       [s.assistant && this.since('play', s.now) > again * 3 ? w * e * .95 * free : 0, () => this.playWith(s)],
@@ -261,16 +361,18 @@ export class PetBrain {
       t.goal = undefined;
       t.until = s.now + (t.act === 'go' ? 2.5 : t.act === 'sleep' ? 40 : 4);
       if (t.order) this.news.push('arrived');
+      else if (t.act === 'play') this.news.push('beside');
     }
   }
 
   /** The animation that shows what it is doing. */
   anim(now: number): string {
     const b = this.body;
+    if (this.hug) return 'happy';
     if (b.held) return 'held';
     if (!b.on) return b.vy < 0 ? 'jump' : 'fall';
     if (now < this.landedAt + .22) return 'land';
-    if (now < this.happyUntil) return 'happy';
+    if (now < this.pose.until) return this.pose.anim;
     if (b.goal) return b.running ? 'run' : 'walk';
     if (now < this.pawUntil) return 'play';
     if (this.hand.near(now) && (this.task?.act === 'sit' || this.task?.act === 'go')) return 'look';
@@ -278,4 +380,5 @@ export class PetBrain {
   }
 }
 
+const INVITED = 'a click invited it';
 const ANIM: Record<PetAct, string> = { go: 'sit', sit: 'sit', sleep: 'sleep', play: 'play', chase: 'run', groom: 'groom', look: 'look', cheer: 'happy' };

@@ -37,6 +37,9 @@ export class Body {
     this.leave();
   }
 
+  /** A hop on the spot, `up` px high. */
+  leap(up: number): void { if (!this.on) return; this.stop(); this.vx = 0; this.vy = -Math.sqrt(2 * GRAVITY * up); this.leave(); }
+
   private leave(): void { this.on = null; this.top = this.y; }
 
   /** One step of time; true on the frame it lands. */

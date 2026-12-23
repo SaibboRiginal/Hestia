@@ -17,7 +17,7 @@ DRAWINGS = Path(__file__).parent / "drawings"
 W, H = 832, 1216
 FACE = (250, 30, 280)                       # where the square of a face is on the figure
 NECK, FOOT = (375, 226), 1196
-PAD, TALL, SCALE = 90, 340, .56             # room to move; px of the sheet, screen px per sheet px
+PAD, TALL, SCALE = 90, 340, round(116 / 340, 4)      # room to move; px of the sheet; on the page every assistant is 116 px tall
 TURN = 2 * math.pi
 
 
@@ -98,6 +98,8 @@ MOTION: dict[str, tuple[float, bool, list[dict]]] = {
     "facepalm": (3, True, _live(4, lambda t: {"face": "judge", "head": 7 + 3 * _s(t), "nod": 8})),
     "comfort": (3, True, _live(6, lambda t: {"face": "closed" if t < .5 else "rest", "head": 6 + 2 * _s(t), "sway": 6})),
     "held": (6, True, _live(6, lambda t: {"face": "wide", "a": 6 * _s(t), "tail": 16 * _s(t - .2), "head": -4 * _s(t)})),
+    "surprised": (8, False, [{"face": "wide", "nod": 6}, {"face": "wide", "up": 34, "nod": -5, "tail": 16}, {"face": "wide", "up": 18, "nod": -4, "tail": -10},
+                             {"face": "wide", "head": -3, "tail": 6}, {"face": "wide", "head": -4}]),
 }
 
 

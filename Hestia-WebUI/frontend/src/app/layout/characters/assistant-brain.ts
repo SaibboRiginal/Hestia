@@ -1,4 +1,5 @@
-import type { PetNews } from './pet-brain';
+import { Hand } from './hand';
+import type { Mark, PetNews } from './pet-brain';
 
 /** What the assistant is really doing, from the chat, the voice and its presence. */
 export type Doing = 'idle' | 'think' | 'talk' | 'listen' | 'sleep';
@@ -25,14 +26,16 @@ export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box,
 
 /** How she comments what the pet just did: the first line is the usual one, the next when it does it again. */
 const COMMENTS: Record<PetNews, string[]> = {
-  fell: ['facepalm', 'sigh'], thrown: ['judge', 'facepalm'], chase: ['judge', 'eyeroll', 'sigh'], playing: ['eyeroll', 'judge', 'sigh'],
-  poked: ['happy'], asleep: ['comfort'], arrived: ['happy'],
+  fell: ['facepalm', 'sigh'], thrown: ['judge', 'facepalm'], chase: ['judge', 'eyeroll', 'sigh'], playing: ['wave', 'eyeroll', 'point'],
+  poked: ['happy', 'look'], asleep: ['comfort'], arrived: ['happy'], dizzy: ['facepalm', 'comfort'], teased: ['judge', 'eyeroll'], woken: ['judge', 'sigh'],
+  beside: ['comfort'],
 };
 const QUIET = 9;             // seconds between two comments
 
 /**
  * The assistant's figure: it floats, so it can stay anywhere; it goes back to its `home` (where the owner put it)
  * after an errand. It shows what the assistant is doing, watches the pet or the pointer and judges what the pet does.
+ * The pointer is noticed too: a wave to who comes back after a while, a smile when stroked, less patience every time.
  */
 export class AssistantBrain {
   x = 0;
@@ -51,6 +54,13 @@ export class AssistantBrain {
   private lastComment = -99;
   private times: Partial<Record<PetNews, number>> = {};
   private watching = false;
+  readonly hand = new Hand();
+  readonly marks: Mark[] = [];
+  private nearAt = -999;
+  private strokedAt = -99;
+  private strokes = 0;
+  private teasedAt = -99;
+  private taps: number[] = [];
 
   settle(x: number, y: number): void { this.home = { x, y }; this.aside = null; this.x = x; this.y = y; this.target = null; }
 
@@ -69,6 +79,38 @@ export class AssistantBrain {
     this.backAt = now + 14;
   }
 
+  show(anim: string, secs: number, now: number, mark?: Mark): void { this.play(anim, secs, now); if (mark) this.marks.push(mark); }
+
+  /** A click on it (the page opens the chat): too many in a row and it loses its patience (false). */
+  tapped(now: number): boolean {
+    this.taps = [...this.taps.filter(t => now - t < 4), now];
+    const patient = this.taps.length < 4;
+    if (patient) this.show('happy', 1.2, now); else this.show('eyeroll', 1.8, now, 'puff');
+    return patient;
+  }
+
+  /** Put down somewhere by the owner. */
+  dropped(shaken: boolean, now: number): void {
+    if (shaken) this.show('facepalm', 2.6, now, 'dizzy'); else this.show('happy', 1.4, now);
+  }
+
+  /** What the pointer does to it. */
+  private touched(now: number): void {
+    const h = this.hand;
+    if (h.strokes(now) && now - this.strokedAt > 2.8) {
+      this.strokes = now - this.strokedAt > 25 ? 1 : this.strokes + 1;
+      this.strokedAt = this.nearAt = now;
+      const [anim, mark] = ([['comfort', 'heart'], ['happy', 'heart'], ['judge', undefined], ['eyeroll', 'puff']] as [string, Mark?][])[Math.min(this.strokes, 4) - 1];
+      this.show(anim, 2.4, now, mark);
+    } else if (h.teased(now) && now - this.teasedAt > 20) {
+      this.teasedAt = this.nearAt = now;
+      this.show('eyeroll', 1.6, now);
+    } else if (h.near(now, 130)) {
+      if (now - this.nearAt > 120 && !this.pose) this.play('wave', 1.8, now);
+      this.nearAt = now;
+    }
+  }
+
   comment(news: PetNews, now: number, busy: boolean): void {
     if (busy || this.held || this.target || now - this.lastComment < QUIET) return;
     const lines = COMMENTS[news], n = this.times[news] ?? 0;
@@ -79,6 +121,7 @@ export class AssistantBrain {
 
   tick(dt: number, now: number, pet: (Vec & { lively: boolean }) | null, cursor: (Vec & { at: number }) | null): void {
     if (this.held) return;
+    this.hand.see(cursor, { x: this.x, y: this.y + this.hand.size.h / 2 }, now);
     const to = this.target ?? this.aside ?? this.home;
     // A critically damped spring: it leaves and arrives softly.
     const k = 14, c = 2 * Math.sqrt(k);
@@ -98,6 +141,7 @@ export class AssistantBrain {
     if (this.pose && now >= this.pose.until) this.pose = null;
     if (this.flying || v > 120) { if (Math.abs(this.vx) > 30) this.facing = this.vx > 0 ? 1 : -1; return; }
     if (this.target) return;
+    this.touched(now);
     const eye = pet?.lively ? pet : cursor && now - cursor.at < 4 ? cursor : pet;
     this.watching = !!eye && eye !== null && (eye === pet ? !!pet?.lively : true);
     if (eye && Math.abs(eye.x - this.x) > 24) this.facing = eye.x > this.x ? 1 : -1;

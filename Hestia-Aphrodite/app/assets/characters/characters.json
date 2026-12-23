@@ -4,10 +4,10 @@
   "file": "woman.webp",
   "frame": {
    "w": 110,
-   "h": 349
+   "h": 352
   },
-  "scale": 0.56,
-  "feet": 349,
+  "scale": 0.3412,
+  "feet": 352,
   "animations": {
    "idle": {
     "row": 0,
@@ -104,6 +104,12 @@
     "frames": 6,
     "fps": 6,
     "loop": true
+   },
+   "surprised": {
+    "row": 16,
+    "frames": 5,
+    "fps": 8,
+    "loop": false
    }
   }
  },
@@ -114,7 +120,7 @@
    "w": 164,
    "h": 165
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 159,
   "animations": {
    "idle": {
@@ -194,6 +200,24 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -204,7 +228,7 @@
    "w": 158,
    "h": 163
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 158,
   "animations": {
    "idle": {
@@ -284,6 +308,24 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -294,7 +336,7 @@
    "w": 164,
    "h": 167
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 161,
   "animations": {
    "idle": {
@@ -374,6 +416,24 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -382,99 +442,9 @@
   "file": "sprout.webp",
   "frame": {
    "w": 164,
-   "h": 163
-  },
-  "scale": 0.62,
-  "feet": 157,
-  "animations": {
-   "idle": {
-    "row": 0,
-    "frames": 10,
-    "fps": 5,
-    "loop": true
-   },
-   "walk": {
-    "row": 1,
-    "frames": 8,
-    "fps": 10,
-    "loop": true
-   },
-   "run": {
-    "row": 2,
-    "frames": 6,
-    "fps": 14,
-    "loop": true
-   },
-   "jump": {
-    "row": 3,
-    "frames": 1,
-    "fps": 6,
-    "loop": true
-   },
-   "fall": {
-    "row": 4,
-    "frames": 1,
-    "fps": 6,
-    "loop": true
-   },
-   "land": {
-    "row": 5,
-    "frames": 3,
-    "fps": 9,
-    "loop": false
-   },
-   "sit": {
-    "row": 6,
-    "frames": 8,
-    "fps": 3,
-    "loop": true
-   },
-   "look": {
-    "row": 7,
-    "frames": 4,
-    "fps": 2,
-    "loop": true
-   },
-   "sleep": {
-    "row": 8,
-    "frames": 10,
-    "fps": 3,
-    "loop": true
-   },
-   "play": {
-    "row": 9,
-    "frames": 10,
-    "fps": 10,
-    "loop": true
-   },
-   "groom": {
-    "row": 10,
-    "frames": 6,
-    "fps": 7,
-    "loop": true
-   },
-   "happy": {
-    "row": 11,
-    "frames": 8,
-    "fps": 10,
-    "loop": true
-   },
-   "held": {
-    "row": 12,
-    "frames": 8,
-    "fps": 7,
-    "loop": true
-   }
-  }
- },
- "ember": {
-  "role": "pet",
-  "file": "ember.webp",
-  "frame": {
-   "w": 208,
    "h": 165
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 159,
   "animations": {
    "idle": {
@@ -554,6 +524,132 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
+   }
+  }
+ },
+ "ember": {
+  "role": "pet",
+  "file": "ember.webp",
+  "frame": {
+   "w": 208,
+   "h": 165
+  },
+  "scale": 0.4545,
+  "feet": 159,
+  "animations": {
+   "idle": {
+    "row": 0,
+    "frames": 10,
+    "fps": 5,
+    "loop": true
+   },
+   "walk": {
+    "row": 1,
+    "frames": 8,
+    "fps": 10,
+    "loop": true
+   },
+   "run": {
+    "row": 2,
+    "frames": 6,
+    "fps": 14,
+    "loop": true
+   },
+   "jump": {
+    "row": 3,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "fall": {
+    "row": 4,
+    "frames": 1,
+    "fps": 6,
+    "loop": true
+   },
+   "land": {
+    "row": 5,
+    "frames": 3,
+    "fps": 9,
+    "loop": false
+   },
+   "sit": {
+    "row": 6,
+    "frames": 8,
+    "fps": 3,
+    "loop": true
+   },
+   "look": {
+    "row": 7,
+    "frames": 4,
+    "fps": 2,
+    "loop": true
+   },
+   "sleep": {
+    "row": 8,
+    "frames": 10,
+    "fps": 3,
+    "loop": true
+   },
+   "play": {
+    "row": 9,
+    "frames": 10,
+    "fps": 10,
+    "loop": true
+   },
+   "groom": {
+    "row": 10,
+    "frames": 6,
+    "fps": 7,
+    "loop": true
+   },
+   "happy": {
+    "row": 11,
+    "frames": 8,
+    "fps": 10,
+    "loop": true
+   },
+   "held": {
+    "row": 12,
+    "frames": 8,
+    "fps": 7,
+    "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -562,9 +658,9 @@
   "file": "fluff.webp",
   "frame": {
    "w": 218,
-   "h": 170
+   "h": 173
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 162,
   "animations": {
    "idle": {
@@ -644,6 +740,24 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -654,7 +768,7 @@
    "w": 174,
    "h": 170
   },
-  "scale": 0.62,
+  "scale": 0.4545,
   "feet": 163,
   "animations": {
    "idle": {
@@ -734,6 +848,24 @@
     "frames": 8,
     "fps": 7,
     "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
+    "loop": true
    }
   }
  },
@@ -742,10 +874,10 @@
   "file": "soot.webp",
   "frame": {
    "w": 136,
-   "h": 163
+   "h": 165
   },
-  "scale": 0.62,
-  "feet": 157,
+  "scale": 0.4545,
+  "feet": 159,
   "animations": {
    "idle": {
     "row": 0,
@@ -823,6 +955,24 @@
     "row": 12,
     "frames": 8,
     "fps": 7,
+    "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 5,
+    "fps": 9,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 8,
+    "fps": 8,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 6,
+    "fps": 3,
     "loop": true
    }
   }
@@ -932,6 +1082,12 @@
     "frames": 4,
     "fps": 5,
     "loop": true
+   },
+   "surprised": {
+    "row": 16,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
    }
   }
  },
@@ -1041,6 +1197,12 @@
     "frames": 4,
     "fps": 5,
     "loop": true
+   },
+   "surprised": {
+    "row": 16,
+    "frames": 4,
+    "fps": 8,
+    "loop": false
    }
   }
  },
@@ -1131,6 +1293,24 @@
     "row": 12,
     "frames": 4,
     "fps": 4,
+    "loop": true
+   },
+   "surprised": {
+    "row": 13,
+    "frames": 3,
+    "fps": 8,
+    "loop": false
+   },
+   "dizzy": {
+    "row": 14,
+    "frames": 4,
+    "fps": 6,
+    "loop": true
+   },
+   "sulk": {
+    "row": 15,
+    "frames": 2,
+    "fps": 2,
     "loop": true
    }
   }

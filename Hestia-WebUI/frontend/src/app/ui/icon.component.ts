@@ -164,7 +164,7 @@ const TONES: Record<string, string> = {
          stroke="currentColor" [attr.stroke-width]="stroke()" stroke-linecap="round" stroke-linejoin="round">
       <path [attr.d]="path()" />
     </svg>`,
-  styles: [`:host { display: inline-flex; flex-shrink: 0; line-height: 0; }`],
+  styles: [`:host { display: inline-flex; flex-shrink: 0; line-height: 0; } svg { fill: var(--icon-fill, none); }`],
 })
 export class IconComponent {
   name = input.required<string>();

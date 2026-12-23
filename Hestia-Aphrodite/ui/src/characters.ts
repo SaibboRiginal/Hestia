@@ -20,6 +20,7 @@ export const ANIMATION: Record<string, string> = {
   happy: tr('pose::Happy'), wave: tr('Waves'), point: tr('Points'), judge: tr('Judges'), eyeroll: tr('Rolls the eyes'), sigh: tr('Sighs'),
   facepalm: tr('Facepalm'), comfort: tr('Comforts'), held: tr('In hand'), walk: tr('Walks'), run: tr('pose::Runs'), jump: tr('Jumps'),
   fall: tr('Falls'), land: tr('Lands'), sit: tr('Sits'), play: tr('Plays'), groom: tr('Washes'),
+  surprised: tr('Surprised'), dizzy: tr('Dizzy'), sulk: tr('Sulks'),
 };
 const STYLE: Record<string, string> = { pixel: tr('Pixel art'), drawn: tr('Drawn') };
 const WHY: Record<string, string> = { not_configured: tr('The image generator is not linked yet.'), unreachable: tr('The image generator is not ready'),
@@ -50,8 +51,8 @@ function pictures(many: boolean): Promise<string[]> {
 
 /** What a preview shows by itself, one after the other. */
 const SHOW: Record<Role, string[]> = {
-  assistant: ['idle', 'look', 'wave', 'talk', 'think', 'judge', 'happy', 'listen', 'sleep'],
-  pet: ['idle', 'walk', 'run', 'jump', 'sit', 'groom', 'play', 'sleep'],
+  assistant: ['idle', 'look', 'wave', 'talk', 'think', 'judge', 'happy', 'surprised', 'listen', 'sleep'],
+  pet: ['idle', 'walk', 'run', 'jump', 'sit', 'groom', 'play', 'dizzy', 'sulk', 'sleep'],
 };
 
 /** `<aphrodite-sprite>`: plays one animation of a sheet, or shows them in turn (`play` empty). */
@@ -241,7 +242,7 @@ export class AphroditeCast extends HestiaElement {
   }
   render() {
     return html`<div class="col">${this.choices('assistant', assistantName(), tr('Stays where you put it: it watches, thinks, talks, listens and has an opinion on what the pet does.'))}
-      ${this.choices('pet', tr('Pet'), tr('Lives on the blocks of the page: it explores, plays, follows the pointer, sleeps when it is tired.'))}</div>`;
+      ${this.choices('pet', tr('Pet'), tr("Lives on the blocks of the page: it explores, plays, sleeps when it is tired. Click it to play, stroke it with the pointer or leave it in {assistant}'s arms."))}</div>`;
   }
 }
 

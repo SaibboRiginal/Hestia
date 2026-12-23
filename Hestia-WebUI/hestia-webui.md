@@ -193,12 +193,18 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     sleep); the best wins and every choice has a reason, no dice. It rests most of the time: `Pace` (calm by default, lively, wild;
     `localStorage` `hx.characters.pace`) sets how long. No trips while the owner writes, never stops in front of
     something to press, asleep when the assistant's presence is asleep.
-  - `hand.ts`: the pointer as the pet sees it. Passing = it turns to look; stopped close = a paw (at most every 9 s);
-    stroked = it purrs; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
+  - `sprite.ts`: draws the sheets. Every assistant is 116 px tall and every pet 60 px (`PAGE`), measured on the still body, with
+    the same area for the pointer, whoever drew them.
+  - `hand.ts`: the pointer as a character sees it. Passing = the pet turns to look; stopped close = a paw (at most every 9 s); stopped
+    overhead = a hop; stroked = it purrs; a click = a caress, then a hop, then (6 in 5 s) it sulks and leaves; after a click it runs along with the
+    pointer for at most 6 s; a click on an empty place calls it; shaken in the hand it is dizzy; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
   - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
     (`localStorage` `hx.assistant.place`, shares of the window). It shows what the assistant is doing (thinking, talking,
     listening, sleeping from presence), never stays on top of
     something to press (it steps aside and comes back), looks at the pet or the pointer and judges what the pet does (9 s between comments).
+    It waves to a pointer that comes near after two minutes, likes to be stroked twice, loses its patience at the fourth click in a row.
+  - `together.ts`: the scenes of the two, always the same ones in turn: a caress, a trick, a fright, the pet in the assistant's arms
+    when the owner leaves it there. `Mark` = the sign over a head (heart, note, `!`, `?`, stars, puff).
   - `characters.component.ts` (`<hx-characters>`): the loop (outside Angular, only with the tab visible; at most about 70 steps
     a second, 12 when nobody moves, 5 when asleep, 1 when nobody is on screen), right click or hold on the pet = menu
     (pace, change the character, hide with undo), hands (tap, hold, drag, throw; only the body takes the pointer, and a click on
