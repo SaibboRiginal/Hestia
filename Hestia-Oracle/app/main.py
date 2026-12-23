@@ -190,7 +190,7 @@ _oracle_mcp_tools = [
         parameters={
             "type": "object",
             "properties": {
-                "level": {"type": "string", "description": "Log level filter (DEBUG, INFO, WARNING, ERROR, TRACE)"},
+                "level": {"type": "string", "description": "This level and above (TRACE, DEBUG, INFO, WARNING, ERROR)"},
                 "contains": {"type": "string", "description": "Text to search for in log messages"},
                 "limit": {"type": "integer", "description": "Max log lines (default 50, max 500)"},
             },
@@ -1143,7 +1143,9 @@ def chat_endpoint(req: ChatRequest, request: Request):
             if req.save_history is not False:
                 # The message she wrote first goes in this conversation, before his (docs/work/2026-11-16-name-everywhere).
                 from core.services import opener_history
-                opener_history.absorb(engine._hub, _chat_route, current_session)
+                if opener_history.absorb(engine._hub, _chat_route, current_session):
+                    from core.services import external_agent
+                    external_agent.note_internal_turn(current_session)
         mode = _oracle_settings.chat_mode(req.mode, client=req.client or "", session=current_session)
         message, instructions = req.message, quoted_context.with_instructions(req.client_instructions, req.quoted)
         if req.spoken:
@@ -1409,6 +1411,8 @@ def chat_reaction(req: ChatReactionRequest):
     except Exception as exc:
         logger.warning("[🔄] event=chat_reaction_not_saved session_id=%s error=%s", req.session_id, exc)
         raise HTTPException(status_code=502, detail=tr("reaction not saved, try again"))
+    from core.services import external_agent
+    external_agent.note_internal_turn(req.session_id)    # the external brain reads the history again: it is not in its session
     logger.info("event=chat_reaction_saved session_id=%s emoji=%s", req.session_id, emoji or "-")
     return {"ok": True, "line": line}
 
@@ -1810,9 +1814,8 @@ def get_context_stats(session_id: str):
 def compact_chat_context(session_id: str = "", body: dict | None = Body(None)):
     """Force-compact conversation history for *session_id* (in the query, or in the body when it comes from a tool).
 
-    Summarises older messages via the generic model, preserves recent messages
-    and protected content ([PREFERENCE], [SUBSCRIPTION], etc.), writes compacted
-    history back to Archive.
+    A summary takes the place of the older messages in what the model reads; recent messages and protected content
+    ([PREFERENCE], [SUBSCRIPTION]…) stay as they are, and the reopened chat still shows every message.
     """
     session_id = session_id or str((body or {}).get("session_id") or "")
     if not session_id:

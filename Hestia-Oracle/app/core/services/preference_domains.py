@@ -95,8 +95,9 @@ class PreferenceDomainClassifier:
                     "event=pref_domain_embedding_failed domain=%s error=%s",
                     key, exc,
                 )
-                # Use zero vector as fallback — domain won't match anything
+                # No vector: the domain matches nothing now, and the next classification makes the vectors again.
                 self._domain_embeddings[key] = []
+                self._warmed_for = {}
 
     def classify(self, text: str) -> list[str]:
         """Return 0→N domain keys matching *text* via embedding similarity."""

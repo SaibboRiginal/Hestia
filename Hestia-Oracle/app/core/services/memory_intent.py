@@ -104,9 +104,19 @@ def _fact_tokens(text: str) -> set[str]:
     return out
 
 
+_NEGATION = word_regex(r"\b(?:{0})\b", "mood.negation")
+
+
+def _negated(text: str) -> bool:
+    return bool(_NEGATION.search(str(text or "").lower()))
+
+
 def same_fact(new_fact: str, old_fact: str, threshold: float = 0.8) -> bool:
-    """True when *new_fact* adds (almost) nothing to *old_fact*: ≥ threshold of its words are already there."""
+    """True when *new_fact* adds (almost) nothing to *old_fact*: ≥ threshold of its words are already there. Another
+    number («3 times» → «4 times») or a «not» on one side only is a different fact, however alike the words."""
     new, old = _fact_tokens(new_fact), _fact_tokens(old_fact)
+    if any(t.isdigit() and t not in old for t in new) or _negated(new_fact) != _negated(old_fact):
+        return False
     return bool(new) and len(new & old) / len(new) >= threshold
 
 

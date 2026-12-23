@@ -196,10 +196,14 @@ class MemoryService:
 
     # ── LLM interaction helpers ───────────────────────────────────────────────
 
+    def ask_scribe(self, prompt: str) -> str:
+        """Query the scribe (its chain already falls back); raises when every step failed."""
+        return self.scribe.ask(prompt).strip()
+
     def _ask(self, prompt: str) -> str:
-        """Query the scribe (its chain already falls back); "NONE" when every step failed."""
+        """``ask_scribe``, "NONE" when every step failed."""
         try:
-            return self.scribe.ask(prompt).strip()
+            return self.ask_scribe(prompt)
         except Exception:
             return "NONE"
 
@@ -223,16 +227,18 @@ class MemoryService:
             history_text = "\n".join(
                 f"{'User' if m['role'] == 'user' else her}: "
                 f"{self.context_builder.truncate(m['content'], self.context_builder.max_history_chars)}"
-                for m in reversed(history_data)
+                for m in history_data       # Archive already gives them oldest first
             )
         return prefs, domains, history_text
 
     def _save_preferences(self, actions: list[dict], prefs_by_id: dict[int, dict]) -> list[dict]:
         """Persist validated preference actions; return emitted signals."""
         signals: list[dict] = []
+        # «4 times a week» replaces «3 times a week»: the memory on its way out does not count as already known
+        leaving = {str(a.get("id")) for a in actions if a.get("action") == "DEPRECATE"}
         for action in actions:
             if action.get("action") == "ADD" and action.get("fact"):
-                if self.find_same(action["fact"]):
+                if self.find_same(action["fact"], skip=leaving):
                     continue
                 saved = self._save_memory_fact(
                     fact=action["fact"],
@@ -423,10 +429,10 @@ class MemoryService:
 
     # ── Agent-loop tool handlers (public, callable from ToolDefinition) ───────
 
-    def find_same(self, fact: str) -> dict | None:
-        """The active memory that already says *fact* (other words count), or None."""
+    def find_same(self, fact: str, skip: set[str] | frozenset = frozenset()) -> dict | None:
+        """The active memory that already says *fact* (other words count), or None. *skip*: ids left out."""
         for row in self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or []:
-            if isinstance(row, dict) and same_fact(fact, str(row.get("fact") or "")):
+            if isinstance(row, dict) and str(row.get("id")) not in skip and same_fact(fact, str(row.get("fact") or "")):
                 return row
         return None
 
@@ -613,7 +619,9 @@ class MemoryService:
                                       extra_fields={"domains": domains, "extra_data": {**extra, "corrected": True}}):
             return False
         logger.info("event=memory_corrected id=%s", memory_id)
-        return self.forget(memory_id)
+        if not self.forget(memory_id):
+            logger.warning("[🔄] event=memory_corrected_old_kept id=%s fallback=both_active", memory_id)
+        return True
 
     def forget(self, memory_id: int) -> bool:
         """Deactivate one memory (Archive keeps the row, Oracle stops using it)."""

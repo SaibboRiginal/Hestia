@@ -25,6 +25,7 @@ ADDITIVE_COLUMNS = [
     ("mcp_accesses", "token_expires_at", "TIMESTAMPTZ"),
     ("chat_history", "model", "VARCHAR"),
     ("chat_history", "steps", "JSONB"),
+    ("chat_history", "compacted", "BOOLEAN"),
     ("entities", "embedding_model", "VARCHAR"),
     ("user_preferences", "embedding_model", "VARCHAR"),
     ("document_records", "embedding_model", "VARCHAR"),

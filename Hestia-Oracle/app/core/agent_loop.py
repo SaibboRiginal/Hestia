@@ -325,20 +325,38 @@ def _python_style_call(text: str) -> dict | None:
     return {"name": ".".join([func.id, *parts]), "params": params}
 
 
-ALREADY_DONE = "ALREADY DONE this turn (same title): don't repeat it, answer the user."
+ALREADY_DONE = "ALREADY DONE this turn (same thing, same details): don't repeat it, answer the user."
 _WRITE_KEY_PARAMS = ("title", "name", "text", "fact")
+_PROSE_PARAMS = frozenset({"description", "notes", "note", "details", "reason", "comment", "summary", "why"})
 
 
-def _write_key(tool: "ToolDefinition | None", call: dict) -> tuple[str, str] | None:
-    """(tool, normalized title) of a write call that names what it creates; None = no dedup."""
-    if tool is None or not getattr(tool, "writes", False):
+def _value_marks(value: Any) -> frozenset[str]:
+    """A value whatever its wording: «lun 9» and «lunedì 09:00» give the same marks, two dates or prices do not."""
+    words = re.findall(r"[^\W\d_]+|\d+", str(value).lower())
+    return frozenset(w[:3] if not w.isdigit() else w.lstrip("0") for w in words) - {""}
+
+
+def _write_id(tool: "ToolDefinition | None", call: dict) -> tuple[str, str, dict] | None:
+    """(tool, title, other params) of a write call that names what it creates; None = no dedup. Prose (notes,
+    descriptions) is left out: a model words it differently each time."""
+    params = call.get("params")
+    if tool is None or not getattr(tool, "writes", False) or not isinstance(params, dict):
         return None
-    params = call.get("params") or {}
     for key in _WRITE_KEY_PARAMS:
         value = params.get(key)
         if isinstance(value, str) and value.strip():
-            return tool.name, " ".join(value.lower().split())
+            rest = {k: _value_marks(v) for k, v in params.items()
+                    if k != key and k not in _PROSE_PARAMS and v not in (None, "", [], {})}
+            return tool.name, " ".join(value.lower().split()), rest
     return None
+
+
+def _same_write(a: tuple[str, str, dict] | None, b: tuple[str, str, dict] | None) -> bool:
+    """The same thing written twice: same tool and title, and no value (date, amount, id…) that differs. «Gym» on
+    Monday and «Gym» on Friday, or two coffees with two prices, are two things."""
+    if a is None or b is None or a[:2] != b[:2]:
+        return False
+    return all(b[2][k] == v for k, v in a[2].items() if k in b[2])
 
 
 def _tool_alias_key(name: str) -> str:
@@ -593,7 +611,7 @@ def _run_agent_loop(
     _guard = LoopGuard.from_settings(guard_checker)
     _force_final = False
     _failed_calls: set[tuple[str, str]] = set()   # (tool, params) of calls that failed in this loop
-    _done_writes: set[tuple[str, str]] = set()   # (tool, title) of writes that succeeded in this loop
+    _done_writes: list[tuple[str, str, dict]] = []   # writes that succeeded in this loop
     # Tool-call log for post-answer summary
     tool_log: list[dict] = []
     # Track consecutive turns without tool calls for early exit
@@ -850,7 +868,8 @@ def _run_agent_loop(
                     _force_final = _all_repeated = True
             # The same write again (same tool, same title): already done, not run twice (bench with a real model,
             # 2026-10-30: «remind me every Monday to weigh myself» created three identical routines).
-            _again = [tc for tc in tool_calls_list if _write_key(tool_map.get(tc.get("name", "")), tc) in _done_writes]
+            _again = [tc for tc in tool_calls_list
+                      if any(_same_write(_write_id(tool_map.get(tc.get("name", "")), tc), d) for d in _done_writes)]
             if _again:
                 for tc in _again:
                     scratchpad.append(ScratchMessage("tool", f"[{tc.get('name')}] → ✅ {ALREADY_DONE}", turn))
@@ -858,14 +877,16 @@ def _run_agent_loop(
                             turn, [tc.get("name") for tc in _again])
                 tool_calls_list = [tc for tc in tool_calls_list if tc not in _again]
                 _force_final = True
-            _seen_keys: set = set()
+            _seen: list[tuple[str, str, dict]] = []
             _unique: list[dict] = []
             for tc in tool_calls_list:
-                _k = _write_key(tool_map.get(tc.get("name", "")), tc)
-                if _k is None or _k not in _seen_keys:
-                    _unique.append(tc)
+                _k = _write_id(tool_map.get(tc.get("name", "")), tc)
+                if any(_same_write(_k, d) for d in _seen):
+                    logger.info("[🔄] event=agent_loop_twin_write_dropped turn=%d tool=%s", turn, tc.get("name"))
+                    continue
+                _unique.append(tc)
                 if _k is not None:
-                    _seen_keys.add(_k)
+                    _seen.append(_k)
             tool_calls_list = _unique
             _all_repeated = _all_repeated or not tool_calls_list
         if _all_repeated:
@@ -964,9 +985,9 @@ def _run_agent_loop(
                 if not ok:
                     _failed_calls.add(_call_key({"name": tn, "params": r.get("params") or {}}))
                 if ok:
-                    _k = _write_key(tool_map.get(tn), {"name": tn, "params": r.get("params") or {}})
+                    _k = _write_id(tool_map.get(tn), {"name": tn, "params": r.get("params") or {}})
                     if _k is not None:
-                        _done_writes.add(_k)
+                        _done_writes.append(_k)
 
                 # Format scratchpad entry
                 _tool_scratch = f"[{tn}] → {'✅' if ok else '❌'} {result_trunc}"

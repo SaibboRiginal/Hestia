@@ -25,7 +25,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Iterator, Optional
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -62,9 +62,13 @@ from core.agent_loop import run_agent_loop, ToolDefinition
 from hestia_common.mcp_client import MCPClient, as_command
 from hestia_common import origin as origin_mod
 from hestia_common import ui_blocks
+from hestia_common.typed_numbers import typed_number
 from core.services import conversation_goal
 from core.services import module_agents
 from core.services import loop_guard
+
+if TYPE_CHECKING:
+    from agents.universal_agent import UniversalAgent
 
 
 def _resolve_task_lifecycle_store() -> type:
@@ -132,18 +136,7 @@ def _parse_numeric_like(value: Any) -> int | float | None:
         multiplier = 1000 if unit == "k" else 1000000
         return base * multiplier
 
-    # Heuristic for separators:
-    # - If both ',' and '.' exist, treat ',' as thousands separators.
-    # - If only ',' exists, treat as decimal separator.
-    if "," in normalized and "." in normalized:
-        normalized = normalized.replace(",", "")
-    elif "," in normalized:
-        normalized = normalized.replace(",", ".")
-
-    try:
-        return float(normalized)
-    except Exception:
-        return None
+    return typed_number(normalized)      # «250.000», «1.200,50», «1,250.50»: one reading everywhere
 
 
 def _build_alert_payload_context(payload: Any) -> str:
@@ -316,7 +309,7 @@ class OracleEngine:
         )
 
         from core.services.mood_capture import MoodCapture
-        self._mood_capture = MoodCapture(self._hub, self._memory_service._ask)
+        self._mood_capture = MoodCapture(self._hub, self._memory_service.ask_scribe)
 
         self._control_service = UserControlService(
             hub_client=self._hub,
@@ -1271,7 +1264,7 @@ class OracleEngine:
 
         # Streaming callback for the final answer turn
         def _stream_final(prompt: str) -> Iterator[str]:
-            for tok in self._agents.generic.ask_stream(prompt):
+            for tok in agent.ask_stream(prompt):
                 yield tok
 
         yield stream_emitter.emit_status(tr("🔄 Agent loop running..."))
@@ -1329,14 +1322,16 @@ class OracleEngine:
                 answer, tool_log = external_agent.run_turn(
                     session_id=session_id, user_message=user_message,
                     system_prompt=external_agent_system_prompt(preference_facts, agent_loop_client_instructions),
-                    primer=history_text, tools=domain_tools, use_case=chat_use_case)
+                    primer=history_text, tools=domain_tools, use_case=chat_use_case,
+                    turn_notes=agent_loop_turn_notes)
                 tokens = [answer]
             except external_agent.AgentError as exc:
                 # Writes the agent already did must not run twice (Cindy 2): the internal loop continues from them.
-                _prior_actions = [e for e in (getattr(exc, "log", None) or []) if e.get("ok")]
+                _agent_did = list(getattr(exc, "log", None) or [])
+                _prior_actions = [e for e in _agent_did if e.get("ok")]
                 if external_agent.brain()["fallback"] != "internal":
                     answer, tokens, tool_log = (tr("⚠️ The external agent did not answer. Try again shortly."),
-                                                [tr("⚠️ The external agent did not answer. Try again shortly.")], [])
+                                                [tr("⚠️ The external agent did not answer. Try again shortly.")], _agent_did)
                 else:
                     logger.warning("[🔄] event=chat_external_agent_failed session_id=%s fallback=internal error=%s",
                                    session_id, str(exc)[:200])
@@ -1348,7 +1343,7 @@ class OracleEngine:
                 history_text=history_text,
                 preference_facts=preference_facts,
                 tools=domain_tools,
-                ask_fn=lambda p: self._ask_analyst(p, thinking=_think_level),
+                ask_fn=lambda p: self._ask_analyst(p, thinking=_think_level, agent=agent),
                 ask_tools_fn=_ask_tools_bound,
                 stream_fn=_stream_final,
                 client_instructions=agent_loop_client_instructions,
@@ -1360,7 +1355,7 @@ class OracleEngine:
                 guard_checker=loop_guard.llm_checker,
                 prior_actions=_prior_actions,
                 trace_out=_loop_trace,
-                context_window=self._chat_window(),
+                context_window=self._chat_window(agent),
             )
             if _live_q is not None:
                 # Agents mode: the loop runs in a worker thread and its frames reach the client while it works.
@@ -1379,11 +1374,14 @@ class OracleEngine:
         # ── Conversation goal rounds (Cindy 23): after the owner's message is answered ────────────
         if origin["level"] == "user" and not any(e.get("ask") for e in tool_log):
             _goal_answer, _goal_log, _goal_frames = self._goal_rounds(
-                session_id=session_id, history_text=history_text, preference_facts=preference_facts,
+                session_id=session_id, preference_facts=preference_facts,
+                history_text=(f"{history_text.rstrip()}\nUser: {user_message}\n"
+                              f"{prompt_config.assistant_label()}: {answer}\n\n"),   # what was just said
                 tools=domain_tools, ask_tools=_ask_tools_bound, think_level=_think_level,
-                instructions=agent_loop_client_instructions)
+                instructions=agent_loop_client_instructions, turn_notes=agent_loop_turn_notes, agent=agent)
             thinking_ndjson_lines.extend(_goal_frames)
             if _goal_answer:
+                external_agent.note_internal_turn(session_id)   # its own session did not see these rounds
                 answer = f"{answer}\n\n{_goal_answer}".strip()
                 tokens = [answer]
             tool_log = list(tool_log) + list(_goal_log)
@@ -1689,13 +1687,13 @@ class OracleEngine:
         turn_trace.forget_session(self._hub, session_id)
         return out
 
-    def _chat_window(self) -> int:
-        """Window of the model that answers the chat, read from its provider (cloud service or local program;
+    def _chat_window(self, agent=None) -> int:
+        """Window of the model that answers the chat (*agent*, by default the general one), read from its provider (cloud service or local program;
         never set in Hestia)."""
         try:
             from agents.providers import model_window
-            generic = self._agents.generic
-            return model_window(generic.provider, generic.model_name)
+            brain = agent or self._agents.generic
+            return model_window(brain.provider, brain.model_name)
         except Exception as exc:
             logger.debug("event=chat_window_unavailable error=%s", exc)
             return 0
@@ -2226,14 +2224,13 @@ class OracleEngine:
                 )
                 should_compact = self._context_builder.needs_compaction(
                     history_data)
-                compacted = bool(should_compact)
                 if should_compact:
                     self._task_store.mark_running(
                         compaction_task_id,
                         progress=0.75,
                         metadata={"phase": "compaction"},
                     )
-                    self._context_builder.run_background_compaction(
+                    compacted = self._context_builder.run_background_compaction(
                         session_id=session_id,
                         history_data=history_data,
                         scribe_agent=self._agents.generic,
@@ -2243,14 +2240,14 @@ class OracleEngine:
                     compaction_task_id,
                     progress=1.0,
                     result={
-                        "compacted": bool(should_compact),
+                        "compacted": compacted,
                         "history_messages": history_size,
                     },
                 )
                 compaction_ms = int((time.perf_counter() - t_compaction) * 1000)
                 logger.info(
                     "event=background_phase_timing_ms Background phase timing | session=%s phase=compaction_check ms=%s task_id=%s compacted=%s",
-                    session_id, compaction_ms, compaction_task_id, bool(should_compact),
+                    session_id, compaction_ms, compaction_task_id, compacted,
                 )
             except Exception as exc:
                 self._task_store.mark_failed(
@@ -2656,7 +2653,7 @@ class OracleEngine:
             parameters={
                 "type": "object",
                 "properties": {
-                    "level": {"type": "string", "description": "Log level filter (TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL). Default: INFO"},
+                    "level": {"type": "string", "description": "This level and above (TRACE, DEBUG, INFO, WARNING, ERROR, CRITICAL). Default: WARNING"},
                     "contains": {"type": "string", "description": "Filter logs containing this text"},
                     "limit": {"type": "integer", "description": "Max lines to return (default 10, max 500)"},
                 },
@@ -2795,8 +2792,8 @@ class OracleEngine:
         return bool(ptype) and ptype not in ("ollama", "llamacpp")
 
     def _goal_rounds(self, *, session_id: str, history_text: str, preference_facts: list[str],
-                     tools: list[ToolDefinition], ask_tools, think_level, instructions: str | None
-                     ) -> tuple[str, list[dict], list[str]]:
+                     tools: list[ToolDefinition], ask_tools, think_level, instructions: str | None,
+                     turn_notes: str = "", agent=None) -> tuple[str, list[dict], list[str]]:
         """Work on the conversation goal for a few rounds; returns (report, tool log, thinking frames)."""
         goal = conversation_goal.active(self._hub, session_id)
         if not goal:
@@ -2817,10 +2814,10 @@ class OracleEngine:
                 ans, _toks, round_log = run_agent_loop(
                     user_message=conversation_goal.continuation_message(goal), history_text=history_text,
                     preference_facts=preference_facts, tools=tools,
-                    ask_fn=lambda p: self._ask_analyst(p, thinking=think_level), ask_tools_fn=ask_tools,
-                    stream_fn=None, client_instructions=instructions,
+                    ask_fn=lambda p: self._ask_analyst(p, thinking=think_level, agent=agent), ask_tools_fn=ask_tools,
+                    stream_fn=None, client_instructions=instructions, turn_notes=turn_notes,
                     on_thinking=frames.append,
-                    guard_checker=loop_guard.llm_checker, context_window=self._chat_window())
+                    guard_checker=loop_guard.llm_checker, context_window=self._chat_window(agent))
             except Exception as exc:
                 logger.warning("[🔄] event=goal_round_failed session_id=%s error=%s", session_id, exc)
                 break
@@ -2840,112 +2837,27 @@ class OracleEngine:
     # ── Context compaction (REST + MCP) ──────────────────────────────────────
 
     def compact_context(self, session_id: str) -> dict:
-        """Force-compact *session_id* conversation history.
-
-        Sends older messages through the memory compactor LLM (generic model),
-        preserves recent messages and protected content, writes back to Archive.
-        """
+        """Summarise the old part of *session_id* now, whatever its length (the chat's «Compact» and the agent loop
+        when the window fills up). Same path as the background compaction: the messages stay in the reopened chat."""
         from core.agent_loop import TokenCounter
         counter = TokenCounter()
-
-        # Load full history
-        history_raw: list[dict] = []
-        try:
-            history_raw = self._hub.get(
-                f"/chat/history/{session_id}?limit=200",
-                timeout=self._policy_timeout("foreground_chat"),
-                headers=self._trace_headers(session_id, None),
-            ) or []
-        except Exception as exc:
-            logger.warning("event=compact_history_load_failed session_id=%s error=%s",
-                          session_id, exc)
-            return {"error": str(exc), "before_tokens": 0, "after_tokens": 0}
-
-        before_history = self._context_builder.compact_history(history_raw)
-        before_tokens = counter.estimate(before_history)
-        before_count = len(history_raw)
-
-        if before_count <= 6:
-            return {
-                "before_tokens": before_tokens,
-                "after_tokens": before_tokens,
-                "messages_before": before_count,
-                "messages_after": before_count,
-                "summary_chars": 0,
-                "note": "History too short to compact (≤6 messages).",
-            }
-
-        # Separate: keep last 6 messages, compact the rest
+        history = self._hub.get_history(session_id, timeout=self._policy_timeout("background_compaction"))
+        before = counter.estimate(self._context_builder.compact_history(history))
+        out = {"before_tokens": before, "after_tokens": before, "messages_before": len(history),
+               "messages_after": len(history), "summary_chars": 0}
         from core.services import oracle_settings as _os
-        keep_count = _os.get_int(_os.COMPACT_KEEP, 1)
-        to_compact = history_raw[:-keep_count] if len(history_raw) > keep_count else []
-        to_keep = history_raw[-keep_count:] if len(history_raw) > keep_count else history_raw
-
-        if not to_compact:
-            return {
-                "before_tokens": before_tokens,
-                "after_tokens": before_tokens,
-                "messages_before": before_count,
-                "messages_after": before_count,
-                "summary_chars": 0,
-                "note": "No messages to compact after keeping recent N.",
-            }
-
-        # Build compactable text
-        her = prompt_config.assistant_label()
-        compactable_text = "\n".join(
-            f"{'User' if m.get('role') == 'user' else her}: {str(m.get('content', ''))}"
-            for m in to_compact
-        )
-
-        # Compaction prompt
-        compact_prompt = prompt_config.prompt(
-            "memory_compactor",
-            history_block=compactable_text,
-        )
-
-        try:
-            summary = self._agents.generic.ask(compact_prompt)
-            summary = (summary or "").strip()
-        except Exception as exc:
-            logger.warning("event=compact_llm_failed session_id=%s error=%s", session_id, exc)
-            summary = f"[Compaction skipped — LLM unavailable: {exc}]"
-
-        # Write compacted history: summary block + kept messages
-        compacted_messages = [
-            {"role": "system",
-             "content": f"[CONVERSATION SUMMARY — older messages compacted]\n{summary}"}
-        ] + to_keep
-
-        try:
-            self._hub.put(
-                f"/chat/history/{session_id}",
-                json={"messages": compacted_messages},
-                timeout=self._policy_timeout("foreground_chat"),
-                headers=self._trace_headers(session_id, None),
-            )
-        except Exception as exc:
-            logger.warning("event=compact_write_failed session_id=%s error=%s", session_id, exc)
-            return {"error": f"Write failed: {exc}", "before_tokens": before_tokens,
-                    "after_tokens": before_tokens}
-
-        after_history = self._context_builder.compact_history(compacted_messages)
-        after_tokens = counter.estimate(after_history)
-
-        logger.info(
-            "event=context_compacted session_id=%s before_tokens=%d after_tokens=%d "
-            "messages_before=%d messages_after=%d summary_chars=%d",
-            session_id, before_tokens, after_tokens,
-            before_count, len(compacted_messages), len(summary),
-        )
-
-        return {
-            "before_tokens": before_tokens,
-            "after_tokens": after_tokens,
-            "messages_before": before_count,
-            "messages_after": len(compacted_messages),
-            "summary_chars": len(summary),
-        }
+        old = history[:-_os.get_int(_os.COMPACT_KEEP, 1)]
+        if all(self._context_builder.is_summary(m) for m in old):
+            return {**out, "note": "Nothing to compact: only recent messages."}
+        if not self._context_builder.run_background_compaction(
+                session_id=session_id, history_data=history, scribe_agent=self._agents.generic,
+                hub_client=self._hub, force=True):
+            return {**out, "error": "compaction failed, nothing changed"}
+        after = self._hub.get_history(session_id, timeout=self._policy_timeout("background_compaction"))
+        return {**out, "after_tokens": counter.estimate(self._context_builder.compact_history(after)),
+                "messages_after": len(after),
+                "summary_chars": sum(len(str(m.get("content") or "")) for m in after
+                                     if self._context_builder.is_summary(m))}
 
     # ── Oracle self-tools (MCP + REST) ──────────────────────────────────────
 
@@ -2982,27 +2894,12 @@ class OracleEngine:
     def query_logs(self, level: str | None = None, contains: str | None = None, limit: int = 50) -> list[str]:
         """Query Oracle's in-memory log buffer for the ``oracle.logs_query`` MCP tool.
 
-        Returns matching log lines, newest first, capped at *limit* (max 500).
+        Returns the lines at *level* or above, newest first, capped at *limit* (max 500).
         """
         from main import log_buffer
-        limit = max(1, min(int(limit), 500))
-        lines: list[str] = []
-        try:
-            records = log_buffer.get_all() if hasattr(log_buffer, 'get_all') else []
-        except Exception:
-            return []
-        for record in reversed(records):
-            if len(lines) >= limit:
-                break
-            msg = str(record) if not hasattr(record, 'getMessage') else record.getMessage()
-            if level:
-                lvl = getattr(record, 'levelname', '') if hasattr(record, 'levelname') else ''
-                if lvl.upper() != level.upper():
-                    continue
-            if contains and contains.lower() not in msg.lower():
-                continue
-            lines.append(msg)
-        return lines
+        rows = log_buffer.query(limit=2000, level=level, contains=contains)
+        return [str(r.get("formatted") or r.get("message") or "")
+                for r in reversed(rows)][:max(1, min(int(limit), 500))]
 
     # ── Skill system: session summaries + discovery ─────────────────────────
 
@@ -3311,10 +3208,10 @@ class OracleEngine:
             return self._agents.code
         return self._agents.generic
 
-    def _ask_analyst(self, prompt: str, thinking: bool = False) -> str:
-        """Ask the primary analyst.  Rulebook 1.6: WORKS or LOG AND FAIL."""
+    def _ask_analyst(self, prompt: str, thinking: bool = False, agent=None) -> str:
+        """Ask the primary analyst (*agent*: the brain of this turn).  Rulebook 1.6: WORKS or LOG AND FAIL."""
         try:
-            return self._agents.generic.ask(prompt, thinking=thinking)
+            return (agent or self._agents.generic).ask(prompt, thinking=thinking)
         except Exception:
             logger.error(
                 "event=primary_analyst_failed prompt_len=%d", len(prompt), exc_info=True)

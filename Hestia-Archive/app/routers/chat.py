@@ -35,6 +35,7 @@ def list_chat_sessions(since: Optional[str] = None, db: Session = Depends(databa
 
 TAG_COLORS = ("gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink")
 MAX_TAGS = 6
+SUMMARY_ROLE = "system"
 
 
 def _when(v: Optional[str]) -> Optional[datetime]:
@@ -71,10 +72,12 @@ def list_chat_sessions_rich(q: str = "", tag: str = "", since: Optional[str] = N
     message count, tags, pinned. ``q`` searches titles and messages, ``tag`` keeps one tag, ``since``/``until``
     bound the last message."""
     H = models.ChatHistory
-    rows = db.query(H.session_id, func.min(H.timestamp), func.max(H.timestamp), func.count(H.id)).group_by(H.session_id)
+    # role «system» = a summary written by the history compaction: the owner never sees it
+    rows = (db.query(H.session_id, func.min(H.timestamp), func.max(H.timestamp), func.count(H.id))
+            .filter(H.role != SUMMARY_ROLE).group_by(H.session_id))
     if q.strip():
         like = f"%{q.strip()}%"
-        ids = {r[0] for r in db.query(H.session_id).filter(H.content.ilike(like)).distinct().all()}
+        ids = {r[0] for r in db.query(H.session_id).filter(H.content.ilike(like), H.role != SUMMARY_ROLE).distinct().all()}
         ids |= {r[0] for r in db.query(models.ChatSessionMeta.session_id).filter(models.ChatSessionMeta.title.ilike(like)).all()}
         rows = rows.filter(H.session_id.in_(list(ids) or [""]))
     lo, hi = _when(since), _when(until)
@@ -101,7 +104,7 @@ def list_chat_sessions_rich(q: str = "", tag: str = "", since: Optional[str] = N
     if untitled:
         firsts = {}
         for sid, content in (db.query(H.session_id, H.content).filter(H.session_id.in_(untitled), H.role == "user")
-                             .order_by(H.timestamp.asc()).all()):
+                             .order_by(H.timestamp.asc(), H.id.asc()).all()):
             firsts.setdefault(sid, content)
         for i in page:
             if not i["title"]:
@@ -190,17 +193,37 @@ def save_chat_message(
 
 @router.get("/history/{session_id}", response_model=List[schemas.ChatMessageResponse])
 def get_chat_session(
-    session_id: str, limit: int = 20, db: Session = Depends(database.get_db)
+    session_id: str, limit: int = 20, full: bool = False, db: Session = Depends(database.get_db)
 ):
-    """Return the last *limit* messages for a session in chronological order."""
-    messages = (
-        db.query(models.ChatHistory)
-        .filter(models.ChatHistory.session_id == session_id)
-        .order_by(models.ChatHistory.timestamp.desc())
-        .limit(limit)
-        .all()
-    )
-    return list(reversed(messages))
+    """The last *limit* messages of a session in chronological order. By default what the model reads: a summary in
+    place of the messages it stands for. ``full`` = the conversation as it was written, without the summaries."""
+    H = models.ChatHistory
+    rows = db.query(H).filter(H.session_id == session_id)
+    rows = rows.filter(H.role != SUMMARY_ROLE) if full else rows.filter(H.compacted.isnot(True))
+    return list(reversed(rows.order_by(H.timestamp.desc(), H.id.desc()).limit(limit).all()))
+
+
+@router.post("/history/{session_id}/compact")
+def compact_chat_history(session_id: str, body: schemas.ChatCompactRequest, db: Session = Depends(database.get_db)):
+    """Put a summary in place of the messages *ids*, in one transaction: they leave the model's context but stay in the
+    conversation the owner reopens. The summary takes the time of the last one, so it comes before what follows.
+    409 when some are already summarised or gone (another compaction won): nothing changes."""
+    texts = [t.strip() for t in body.texts if str(t or "").strip()]
+    ids = set(body.ids)
+    if not ids or not texts:
+        raise HTTPException(status_code=422, detail="ids and texts required")
+    H = models.ChatHistory
+    rows = (db.query(H).filter(H.session_id == session_id, H.id.in_(ids), H.compacted.isnot(True))
+            .with_for_update().all())
+    if len(rows) != len(ids):
+        raise HTTPException(status_code=409, detail="messages already compacted or deleted")
+    at = max(r.timestamp for r in rows)
+    for r in rows:
+        r.compacted = True
+    for t in texts:
+        db.add(H(session_id=session_id, role=SUMMARY_ROLE, content=t, timestamp=at))
+    db.commit()
+    return {"status": "success", "session_id": session_id, "compacted": len(rows)}
 
 
 @router.delete("/history/{session_id}")
