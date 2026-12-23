@@ -230,3 +230,5 @@ every client. An exercise is found by name or by id.
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the workout reminder and the outdoor advice: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): sets written by hand and imported exercise names are read without patterns that slow down on long text; ids made by the page come from the browser's secure generator.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): in the sets written by hand a weight can have the comma: «squat 82,5x8, 80x8» or «82,5x8,80x8»; «8,7,6» is still three sets of repetitions, and «80 kg x 8» can have the spaces.

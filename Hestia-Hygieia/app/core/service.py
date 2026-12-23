@@ -20,6 +20,7 @@ from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_sta
 from .store import Store, now_iso, parse_dt
 from hestia_common import photos
 from hestia_common.display import number
+from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hygieia.service")
@@ -83,10 +84,10 @@ def _day(value: Any) -> str | None:
 def _num(value: Any) -> float | None:
     if value in (None, ""):
         return None
-    try:
-        return float(str(value).replace(",", "."))
-    except ValueError:
+    number = typed_number(value)
+    if number is None:
         raise Invalid(tr("invalid number: {0!r}", value))
+    return number
 
 
 def _list(value: Any) -> list:

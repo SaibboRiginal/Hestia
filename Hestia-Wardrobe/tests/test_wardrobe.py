@@ -563,3 +563,9 @@ def test_shop_photo_is_framed_and_a_real_photo_is_left_alone():
     assert out.width == out.height == int(400 * 1.14)
     real = pil.new("RGB", (400, 600), (120, 110, 100))
     assert photos.frame(real) is real
+
+
+@pytest.mark.parametrize("text, price", [("49,90", 49.9), ("1.250 €", 1250), ("1.250,50", 1250.5), (49.9, 49.9), ("", None)])
+def test_a_price_as_it_is_typed(text, price):
+    from app.core import domain
+    assert domain._float(text) == price

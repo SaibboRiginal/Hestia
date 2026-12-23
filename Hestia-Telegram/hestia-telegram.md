@@ -334,3 +334,5 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: a notification whose payload has `files` (Archive blobs) sends them as photos or documents under the message (`actions.send_files`, the same used for tool results).
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.3)**: «New reminder» and «New task» write in the owner's calendar through Chronos (`/api/agenda/calendar/reminder`), so they show on the site too and are told at their time.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): a number typed in a field is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.

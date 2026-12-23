@@ -195,3 +195,13 @@ class TestWebAppVerify:
                                        now=1000 + webapp.MAX_AGE_SECONDS + 5)["reason"] == "expired"
         assert webapp.verify_init_data(_signed("123:abc", {"auth_date": "1000", "user": '{"id":1}'}), now=1100)["reason"] == "user"
         assert webapp.verify_init_data("", now=1)["ok"] is False
+
+
+@pytest.mark.unit
+def test_a_typed_number_can_have_the_thousands():
+    from telegram_bot import inputs
+    amount = inputs.fields(_tool({"amount": {"type": "number"}}))[0]
+    assert inputs.parse(amount, "350.000 €")[:2] == (True, 350000)
+    assert inputs.parse(amount, "1.250,50")[:2] == (True, 1250.5)
+    assert inputs.parse(amount, "82,5")[:2] == (True, 82.5)
+    assert inputs.parse(amount, "ten")[0] is False

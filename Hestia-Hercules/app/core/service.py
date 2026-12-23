@@ -6,6 +6,7 @@ statistics (``records``). Engines (``progression``, ``adapt``, ``goals``) are pu
 from __future__ import annotations
 
 import logging
+import re
 import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -19,6 +20,14 @@ from hestia_common.errors import why
 from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hercules.service")
+
+# What is written after the name of the exercise: «80x8, 82,5 kg x 7@8,5» · «8, 7, 6». A comma stuck between two
+# numbers is the decimal one when the second is the weight of a set («82,5x8»); any other comma goes to the next set.
+_LOGGED = re.compile(
+    r"(?:(?P<weight>\d{1,4}(?:\.\d{1,3}|,\d{1,2})?) ?(?:kg)? ?[x×*] ?(?P<reps>\d{1,4})(?: ?[x×*] ?(?P<times>\d{1,2}))?"
+    r"(?: ?@ ?(?P<rpe>\d{1,2}(?:\.\d|,5(?![\d.]| ?(?:kg)? ?[x×*]))?))?"
+    r"|(?P<only>\d{1,4}))(?=[, ]|$)"
+    r"|(?P<other>[^, ](?:[^, ]|[, ](?!\d))*)", re.I)
 
 WEEK_START_KEY = "themis.personal.week_start"   # personal setting shared by every module (owner Themis)
 
@@ -517,7 +526,6 @@ class Hercules:
 
     def log_sets_text(self, session_id: str | None, text: str) -> dict:
         """Natural logging: 'bench 80x8, 80x8, 77.5x7; pull up 8, 7, 6' (into the active session, or a new one)."""
-        import re
         sess = self.get("session", session_id) if session_id else self.active_session()
         if not sess:
             sess = self.start_session(name="Training")
@@ -532,27 +540,21 @@ class Hercules:
             if not at or not part[at - 1].isspace():         # the name, a space, then the numbers
                 unknown.append(part)
                 continue
-            name, rest = part[:at].strip().strip(" :-"), re.sub(r"[,\s]+", lambda g: "," if "," in g[0] else " ", part[at:])
+            name, rest = part[:at].strip().strip(" :-"), re.sub(r"[,\s]+", lambda g: " " if "," not in g[0] else "," if len(g[0]) == 1 else ", ", part[at:])
             ex = self._find_exercise(name, exs)
             if not ex:
                 unknown.append(name)
                 continue
-            for chunk in re.split(r"[, ](?=\d)", rest):
-                chunk = chunk.strip(" ,")
-                if not chunk:
-                    continue
-                mm = re.match(r"^(\d+(?:[.,]\d+)?)(?:kg)?[x×*](\d+)(?:[x×*](\d+))?(?:@(\d+(?:[.,]\d)?))?$", chunk.replace(" ", ""))
-                if mm:
-                    w, reps, times, rpe = float(mm.group(1).replace(",", ".")), int(mm.group(2)), int(mm.group(3) or 1), mm.group(4)
-                    for _ in range(times):
-                        logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "weight_kg": w, "reps": reps,
+            for hit in _LOGGED.finditer(rest):
+                if hit["reps"]:
+                    w, rpe = float(hit["weight"].replace(",", ".")), hit["rpe"]
+                    for _ in range(int(hit["times"] or 1)):
+                        logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "weight_kg": w, "reps": int(hit["reps"]),
                                                                 "rpe": float(rpe.replace(",", ".")) if rpe else None}))
-                    continue
-                mr = re.match(r"^(\d+)$", chunk)
-                if mr:
-                    logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "reps": int(mr.group(1))}))
+                elif hit["only"]:
+                    logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "reps": int(hit["only"])}))
                 else:
-                    unknown.append(chunk)
+                    unknown.append(hit["other"].strip(" ,"))
         return {"session_id": sess["id"], "logged": len(logged), "unknown": unknown,
                 "session": self.session_detail(sess["id"])}
 

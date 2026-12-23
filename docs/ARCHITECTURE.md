@@ -887,6 +887,12 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
+## Numbers typed by a person
+
+A module reads a typed number with `hestia_common.typed_numbers.typed_number`: a dot followed by exactly three digits separates the
+thousands («350.000»), any other single dot or comma is the decimal one («82,5»). Values that come from the model or from another
+program keep the dot as decimal and do not pass through it (dossier `docs/work/2026-12-23-typed-numbers`).
+
 ## Dependency and Flow Map
 
 See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a concise dependency graph and end-to-end data flow map.

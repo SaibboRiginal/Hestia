@@ -181,3 +181,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «what are you wearing» and the monthly review: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
 
 **2026-12-23**: the treatment of photos (`photos.py`) moved to `hestia_common.photos`, shared with self care.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price of a garment is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.
