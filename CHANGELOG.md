@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-23
+
+- No email leaves without your tap: the assistant prepares it, a notification shows recipient, subject and the whole text with «Send» and «Don't send», and the mailbox refuses anything you did not approve, whoever asks → `docs/work/2026-12-23-nothing-leaves-without-ok/` [ext-chat]
+
 ## 2026-12-22
 
 - The check before a release also opens the site in a browser: the characters are drawn and an external AI can be allowed → `docs/work/2026-10-30-one-click-setup/` [ai]

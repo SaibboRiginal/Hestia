@@ -1,8 +1,10 @@
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 
+@pytest.mark.usefixtures("owner_sends_all")
 def test_email_search_delegates_to_hecate(fake_hecate):
     client = TestClient(app)
     client.post("/api/email/send", json={"to": "a@x.com", "subject": "Flight booking", "body": "Ticket"})

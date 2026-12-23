@@ -77,7 +77,7 @@ Adding a new data source = implementing this interface and registering the conne
 | `GET` | `/api/gateway/mail/status` | Gmail state (authorized, can_send, error) |
 | `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
 | `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID) |
-| `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send `{to, subject, body}` via Gmail API (`gmail.send`) |
+| `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send via Gmail API (`gmail.send`) an email the owner approved: `{id, code}` of Iris' outbox, never a text (403 when not approved, 503 when Google is not linked) |
 | `POST` | `/api/gateway/mail/watch/run` | One mail check (history API) → new headers pushed to Iris; body `{trigger}` (agenda job `hecate.mail_watch`) |
 | `GET` | `/api/gateway/mail/watch` | Watcher state: agenda job, interval, cursor/last check/last error/pending, Pub/Sub push status |
 | `POST` | `/api/gateway/mail/watch/renew` | Renew Gmail push (`users.watch` on the Pub/Sub topic); `inactive` when not configured |
