@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat («do a complete review of everything again, looking for bugs») |
 | **Status** | Done |
 
@@ -60,6 +60,7 @@ Method: reading flow by flow, static checks on all the Python and TypeScript, th
 | 35 | Site backend | Eight texts written by the .NET backend had no Italian (the message left in the queue, a failed connection…): the i18n gate did not read `.cs` files. | Translated; the gate reads them. |
 | 36 | Oracle | A turn that broke midway showed the technical error in the chat. | «I can't answer right now: try again later.» in the owner's language; the error stays in the log. |
 | 37 | Oracle | The small notices of an answer («Remembered», «Mood noted», «Document saved»…) reached the site and Telegram in English. | Translated where they are made (`stream_emitter.emit_notice`). |
+| 38 | Chronos | On the phone the bar of the assistant's agenda lay under the menu button and the settings gear: «Filters» and «Refresh» could not be touched (with the panel closed, «New» neither). | The page leaves the room the shell asks for (`--head-inset`, `--head-inset-end`). |
 
 Regression tests: `Hestia-Oracle/tests/test_full_review_2026_12_23.py`,
 `Hestia-Telegram/tests/test_full_review_2026_12_23.py`, and one or more in the suites of Archive, Chronos, Atlas,
