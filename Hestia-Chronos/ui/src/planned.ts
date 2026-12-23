@@ -34,6 +34,7 @@ export class ChronosPlanned extends HestiaElement {
   declare edit: { key: string; piece: Piece; at: DOMRect } | null; declare value: any;
 
   static styles = [...HestiaElement.styles, calStyles, talkStyles, css`
+    .page:has(> hxk-say) { padding-bottom: var(--foot-inset, 14px); }   /* here the box is at the top, the list ends the page */
     hxk-say { position: static; margin: 0; }
     .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; } .two > :only-child { grid-column: 1 / -1; }
     .g { padding: 18px 22px 8px; } .g h2, .asked h2 { font-size: 16.5px; margin: 0; }

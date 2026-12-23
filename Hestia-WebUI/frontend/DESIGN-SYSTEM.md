@@ -42,6 +42,8 @@ new control flow (`@if`, `@for`, `@switch`). Default look = theme **Aurora** (te
 | `--scroll-thumb`, `--scroll-track` | scrollbar colours (`scrollbar-color` on `<html>`, inherited by plugin shadow roots) |
 | `--tap` | 44px on touch screens (`pointer: coarse`), unset elsewhere: `min-height: var(--tap, 0px)` |
 | `--head-inset` | phone only: room for the shell's menu button on a plugin page's first line |
+| `--say-inset` | room at the right of a «write here» box at the bottom of the page, for the shell's round button (0 when the button is not there) |
+| `--foot-inset` | plugin pages: room under the last control for the shell's round button (`.page` applies it, except with a `hxk-say` at the bottom) |
 
 **New theme** = one `makeTheme(id, label, mode, pair, { bg, surface, text, accent })` line in `THEMES`
 (every other colour is derived with the same steps as the Aurora pair), or a full entry for hand-tuned colours.

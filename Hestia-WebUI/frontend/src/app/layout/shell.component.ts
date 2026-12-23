@@ -206,7 +206,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       </aside>
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
-      <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()">
+      <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()" [style.--say-inset.px]="mascot.present() || assistant.isOpen() ? 0 : 56">
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>

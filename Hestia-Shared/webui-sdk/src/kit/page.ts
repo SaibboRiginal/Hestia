@@ -125,7 +125,7 @@ export class HxkSay extends LitElement {
   declare hints: Record<string, string | number>;
   declare text: string;
   static styles = [tokens, kitStyles, css`
-    :host { display: block; position: sticky; bottom: 12px; z-index: 3; margin-top: auto; }
+    :host { display: block; position: sticky; bottom: 12px; z-index: 3; margin: auto var(--say-inset, 0px) 0 0; }   /* its send button clear of the shell's round button */
     form { display: flex; align-items: center; gap: 6px; padding: 5px 6px 5px 18px; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
       border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); }
     form:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
