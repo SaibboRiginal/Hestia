@@ -15,6 +15,7 @@ from . import adapt as adapt_engine
 from . import catalog, domain, goals as goals_engine, importer, progression, records
 from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hercules.service")
@@ -526,20 +527,21 @@ class Hercules:
             part = part.strip()
             if not part:
                 continue
-            m = re.match(r"^\s*([^\d]+?)\s+([\d].*)$", part)
-            if not m:
+            digit = re.search(r"\d", part)
+            at = digit.start() if digit else 0
+            if not at or not part[at - 1].isspace():         # the name, a space, then the numbers
                 unknown.append(part)
                 continue
-            name, rest = m.group(1).strip(" :-"), m.group(2)
+            name, rest = part[:at].strip().strip(" :-"), re.sub(r"[,\s]+", lambda g: "," if "," in g[0] else " ", part[at:])
             ex = self._find_exercise(name, exs)
             if not ex:
                 unknown.append(name)
                 continue
-            for chunk in re.split(r"[,\s]+(?=\d)", rest):
+            for chunk in re.split(r"[, ](?=\d)", rest):
                 chunk = chunk.strip(" ,")
                 if not chunk:
                     continue
-                mm = re.match(r"^(\d+(?:[.,]\d+)?)\s*(?:kg)?\s*[x×*]\s*(\d+)(?:\s*[x×*]\s*(\d+))?(?:\s*@\s*(\d+(?:[.,]\d)?))?$", chunk)
+                mm = re.match(r"^(\d+(?:[.,]\d+)?)(?:kg)?[x×*](\d+)(?:[x×*](\d+))?(?:@(\d+(?:[.,]\d)?))?$", chunk.replace(" ", ""))
                 if mm:
                     w, reps, times, rpe = float(mm.group(1).replace(",", ".")), int(mm.group(2)), int(mm.group(3) or 1), mm.group(4)
                     for _ in range(times):
@@ -1038,7 +1040,7 @@ class Hercules:
                 rows.append({"kind": kind, "id": rid, "data": data, "updated_at": updated,
                              **domain.index_columns(kind, data)})
             except domain.Invalid as exc:
-                rejected.append({"op_id": op.get("op_id"), "kind": kind, "id": rid, "error": str(exc)})
+                rejected.append({"op_id": op.get("op_id"), "kind": kind, "id": rid, "error": why(exc)})
         self.store.refresh(force=True)
         was_done = {r["id"] for r in rows if r["kind"] == "session"
                     and (self.store.data("session", r["id"]) or {}).get("status") == "done"}

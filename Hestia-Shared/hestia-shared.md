@@ -587,6 +587,9 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 - No runtime dependencies beyond Python stdlib + common third-party packages.
 
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
+- `hestia_common.errors.why(exc)`: what an answer may say about an exception. An error raised on purpose (our own classes,
+  `ValueError`, `RuntimeError`, `HTTPException`…, a wrong pydantic field) keeps its message; one of a library says only its
+  kind (`ConnectionError`), the whole text goes in the log. The MCP tools and `signals_client` already answer with it.
 - `hestia_common.redact` (Cindy 19): `redact(text)` / `redact_obj(obj)` replace secrets and personal data (keys,
   tokens, passwords in assignments and URLs, emails, phone numbers, IBAN, card numbers, chat ids, home paths, private
   IPs) with `[segreto]`, `[email]`, … before text leaves the house (Argus → Oracle, Forge task prompts).
@@ -695,3 +698,5 @@ the page in the side bar; an entry may be a tick with `checked`, `color`, `run`,
 `hestia_common.photos` (2026-12-23): photos given by the owner to a module: `decode(upload, max_mb)`, `process(raw, trim=)` → original, medium and
 thumb with orientation fixed and metadata stripped, `keep(hub, module, parts, owner)` → the three Archive blob ids. Needs Pillow in the
 module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as it came.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.

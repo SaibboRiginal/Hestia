@@ -21,6 +21,7 @@ from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from worker.runner import ScoutWorker
 from core import scout_settings
 from core.scout_settings import settings as scout_central_settings
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -173,9 +174,9 @@ def _run_one_cycle(trigger: str) -> dict:
         _plan_retry(waiting)
         return {"status": "ok", "trigger": trigger, "waiting": waiting}
     except Exception as error:
-        _cycle_state["last_error"] = str(error)[:300]
+        _cycle_state["last_error"] = why(error)[:300]
         logger.error("[🔄] event=scout_cycle_failed trigger=%s error=%s", trigger, error)
-        return {"status": "error", "trigger": trigger, "error": str(error)[:300]}
+        return {"status": "error", "trigger": trigger, "error": why(error)[:300]}
     finally:
         _cycle_state.update(running=False, last_finished=datetime.now(timezone.utc).isoformat())
 

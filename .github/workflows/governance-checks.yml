@@ -6,6 +6,9 @@ on:
       - "**"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: governance-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
@@ -17,12 +20,12 @@ jobs:
     # Every gate runs even when an earlier one failed: one push shows every missing doc or tag at once.
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip

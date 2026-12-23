@@ -319,6 +319,16 @@ def test_statement_pdf_preview_commit_undo(pl):
     assert st.undo(v["id"])["removed"] == 5 and pl.transactions(import_id=v["id"]) == []
 
 
+def test_statement_rows_imported_with_an_old_id_are_known(pl):
+    """2026-12-23: the ids of the rows changed; a statement imported before must not come in twice."""
+    st, text = Statements(pl), "01/10/2026 BAR ESEMPIO -1,20 €\n01/10/2026 BAR ESEMPIO -1,20 €\n02/10/2026 LIBRERIA -15,00 €"
+    first = st.preview(text=text)
+    for n, r in enumerate(first["rows"][:2]):
+        pl.add_tx({"date": r["date"], "amount": r["amount"], "merchant": r["merchant"], "description": r["description"],
+                   "account": first["account"], "external_ref": f"stmt:old{n}"}, source="statement", link=False)
+    assert [r["state"] for r in st.preview(text=text)["rows"]] == ["duplicate", "duplicate", "new"]
+
+
 def test_statement_from_blob_and_errors(pl):
     st = Statements(pl, pl.store.hub)
     pl.store.hub.blobs["chat1"] = base64.b64encode(_pdf(_STMT[:2])).decode()

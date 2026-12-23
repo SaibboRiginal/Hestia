@@ -51,7 +51,20 @@ def _last_user(messages: list) -> str:
     return ""
 
 
-_DIRECTIVE = re.compile(r"#tool\s+([a-z0-9_]+)\s*(\{.*?\})?(?=\s*(?:#tool|$|\n))", re.DOTALL)
+_DIRECTIVE = re.compile(r"#tool\s+([a-z0-9_]+)")
+
+
+def _directives(text: str) -> list[tuple[str, dict]]:
+    """Every scripted `#tool name {args}` of ``text``; arguments that are not JSON count as none."""
+    out = []
+    for m in _DIRECTIVE.finditer(text):
+        rest = text[m.end():m.end() + 20000].lstrip()
+        try:
+            args = json.JSONDecoder().raw_decode(rest)[0] if rest.startswith("{") else {}
+        except json.JSONDecodeError:
+            args = {}
+        out.append((m.group(1), args))
+    return out
 
 
 def _current_turn(text: str) -> str:
@@ -63,13 +76,9 @@ def _current_turn(text: str) -> str:
 def _pending_tool(text: str) -> dict | None:
     """First scripted `#tool name {args}` of this turn whose result is not yet in the prompt."""
     text = _current_turn(text)
-    for name, raw in _DIRECTIVE.findall(text):
+    for name, args in _directives(text):
         if f"[TOOL]: [{name}] →" in text:
             continue
-        try:
-            args = json.loads(raw) if raw else {}
-        except json.JSONDecodeError:
-            args = {}
         return {"name": name, "arguments": args}
     return None
 
@@ -79,8 +88,9 @@ def _scripted_answer(text: str) -> str | None:
     text = _current_turn(text)
     if not _DIRECTIVE.search(text):
         return None
-    results = re.findall(r"\[TOOL\]: (\[[a-z0-9_]+\] → .*?)(?=\n\[[A-Z]+\]:|\nNow provide|\nAnswer:|\Z)", text, re.DOTALL)
-    last = " ".join(results[-1].split())[:600] if results else "no result"
+    found = text.rpartition("[TOOL]: [")[2] if "[TOOL]: [" in text else ""
+    result = re.split(r"\n\[[A-Z]+\]:|\nNow provide|\nAnswer:", found, maxsplit=1)[0]
+    last = "[" + " ".join(result.split())[:599] if result else "no result"
     return f"[fake LLM] Tools run. Last result: {last}"
 
 

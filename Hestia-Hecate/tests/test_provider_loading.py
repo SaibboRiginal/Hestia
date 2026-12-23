@@ -102,3 +102,26 @@ def test_changes_between_a_timed_and_an_all_day_event():
     row = {"id": "1", "isAllDay": True, "start": {"dateTime": "2027-03-10T00:00:00.0000000", "timeZone": "UTC"}, "end": {}}
     assert _outlook_item_to_record(row).start_datetime == "2027-03-10"
     assert _outlook_item_to_record({**row, "isAllDay": False}).start_datetime.endswith("Z")
+
+
+def test_refreshed_token_is_stored_without_the_client_secret(monkeypatch, tmp_path):
+    """The secret has one place, the card's key; a token file that is the only one to hold it is left alone."""
+    import json as _json
+    import providers.google as gp
+
+    class Creds:
+        valid, expiry, token, refresh_token, client_id, token_uri, scopes = False, None, "new", "r", "cid", "https://t", ["s"]
+
+        def refresh(self, _request):
+            pass
+
+    monkeypatch.setattr(gp, "_TOKEN_FILE", tmp_path / "google_token.json")
+    monkeypatch.setattr(gp.Credentials, "from_authorized_user_info", lambda data, scopes: Creds())
+    for key, expected in (("card-secret", None), ("", "file-secret")):
+        monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "cid" if key else "")
+        monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", key)
+        (tmp_path / "google_token.json").write_text(
+            '{"refresh_token": "r", "client_id": "cid", "client_secret": "file-secret"}')
+        creds, error = gp.load_google_credentials()
+        stored = _json.loads((tmp_path / "google_token.json").read_text())
+        assert creds and not error and stored.get("token") == ("new" if key else None) and stored.get("client_secret") == expected

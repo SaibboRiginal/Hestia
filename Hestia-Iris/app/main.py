@@ -14,6 +14,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from uuid import uuid4
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -207,7 +208,7 @@ def _hecate(method: str, path: str, *, query: dict | None = None, body: dict | N
         routed = resp.json() or {}
     except Exception as exc:
         logger.warning("[🔄] event=iris_hecate_unreachable path=%s error=%s", path, exc)
-        raise HTTPException(status_code=503, detail=f"Hecate unreachable: {exc}")
+        raise HTTPException(status_code=503, detail=f"Hecate unreachable: {why(exc)}")
     status = int(routed.get("status_code", 500))
     payload = routed.get("payload") or {}
     if status >= 400:
@@ -465,7 +466,7 @@ def _hub_call(service: str, method: str, path: str, *, body: Any = None, query: 
         return int(routed.get("status_code", 500)), routed.get("payload")
     except Exception as exc:
         logger.warning("[🔄] event=iris_hub_call_failed service=%s path=%s error=%s", service, path, exc)
-        return 0, str(exc)
+        return 0, why(exc)
 
 
 dispatcher = Dispatcher(_hub_call)

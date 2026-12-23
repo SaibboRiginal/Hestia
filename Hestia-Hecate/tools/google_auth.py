@@ -67,8 +67,9 @@ def main():
     creds = None
     if TOKEN_FILE.exists() and not force:
         try:
-            creds = Credentials.from_authorized_user_file(
-                str(TOKEN_FILE), SCOPES)
+            stored = json.loads(TOKEN_FILE.read_text(encoding="utf-8"))      # without the client secret, which stays in .env
+            creds = Credentials.from_authorized_user_info(
+                {**stored, "client_id": client_id, "client_secret": client_secret}, SCOPES)
         except Exception:
             pass
 
@@ -138,7 +139,6 @@ def _persist(creds):
         "token_uri": getattr(creds, "token_uri",
                               "https://oauth2.googleapis.com/token"),
         "client_id": creds.client_id,
-        "client_secret": creds.client_secret,
         "scopes": list(creds.scopes or SCOPES),
         "expiry": (creds.expiry.isoformat() + "Z") if getattr(creds, "expiry", None) else None,
     }

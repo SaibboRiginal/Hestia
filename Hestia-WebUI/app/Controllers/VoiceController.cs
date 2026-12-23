@@ -119,8 +119,8 @@ public class VoiceController : ControllerBase
                 keep["message_id"] = MessageRef(sid, m);
             map["keep"] = keep;
         }
-        _logger.LogInformation("event=webui_voice_call path={Path} use_case={Use}", path,
-            map.TryGetValue("use_case", out var uc) ? uc : "-");
+        _logger.LogInformation("event=webui_voice_call path={Path} use_case={Use}", LogText.Line(path),
+            map.TryGetValue("use_case", out var uc) ? LogText.Line(uc?.ToString()) : "-");
         return Raw(HttpMethod.Post, path, map, null, timeout);
     }
 

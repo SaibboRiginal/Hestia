@@ -248,12 +248,11 @@ class TestPrettifyLinkLabel:
     def test_url_as_label_falls_back_to_domain(self):
         result = mf.prettify_link_label(
             "https://example.com/path", "https://example.com/path")
-        assert "example.com" in result
-        assert "https://" not in result
+        assert result == "example.com / path"
 
     def test_empty_label_uses_domain(self):
         result = mf.prettify_link_label("", "https://example.com/property/123")
-        assert "example.com" in result
+        assert result == "example.com / property / 123"
 
 
 @pytest.mark.format

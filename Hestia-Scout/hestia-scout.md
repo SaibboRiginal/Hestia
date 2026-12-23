@@ -384,3 +384,5 @@ adds the average €/m² of the town (three houses or more), the distance from t
 and the one line of the card. Price changes are kept in `payload.price_history` (`worker.runner.with_history`). Events to Hermes carry
 `wanted`; `core/alert.py` keeps the alert `scout-wish` (filter `wanted = true`) in step when the settings change, never at start.
 Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles), `listing.ts` (one house), `wish.ts` (sentence, window, side bar).
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a cycle that fails keeps in its state the message of an error raised on purpose, or only its kind; the whole text is in the log.

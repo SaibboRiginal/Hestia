@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.34 |
+| **Version** | 2.35 |
 | **Source** | user via Project thread (Marko 2026-10-30: «possiamo fare un setup in one click per windows e linux e mac os? che fa letteralmente tutto con fallback e no fail? magari si puo pensare che hestia si costruisce da sola? si mette su da sola ma essendo su docker magari non so se ha accesso al host?») |
 | **Status** | Approved by Marko 2026-10-30 («principale è Windows e linux. mac os solo se semplice. rendilo facile da configurare tutte le parti importanti e necessarie come oracle ovviamente») — implemented (all phases on main; Marko real run pending) |
 
@@ -264,7 +264,7 @@ and the setup's «Voce» screen (queues the voices); Telegram tools `modelli_dow
 ### 4.5 Tests
 
 - CI: `shellcheck install.sh`, PowerShell parse + `-DryRun` on `windows-latest`, `install.sh --dry-run` on
-  `ubuntu-latest` and `macos-latest`.
+  `ubuntu-latest` and `macos-26-intel` (Apple-silicon runners are often not available: the run failed after a 15-minute wait).
 - Real run of `install.sh` end to end on `ubuntu-latest` (Docker available) and in the cloud bench.
 - Unit/api tests for the Hephaestus setup endpoint (whitelist, no value in logs/responses, restart called) and the
   self-update (changed-folder → services map, rollback).

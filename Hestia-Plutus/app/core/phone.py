@@ -14,7 +14,7 @@ from hestia_common.i18n import word_regex
 
 from .catalog import find_currency, parse_amount
 
-_MONEY = re.compile(r"(?:€|EUR|USD|\$|£)\s?(-?\d[\d.,]*)|(-?\d[\d.,]*)\s?(?:€|EUR|euro|USD|\$|£)", re.I)
+_MONEY = re.compile(r"(?:€|EUR|USD|\$|£)\s?(-?\d[\d.,]{0,15})|(-?\d[\d.,]{0,15})\s?(?:€|EUR|euro|USD|\$|£)", re.I)
 _IN = word_regex("{0}", "plutus.phone.in")
 _OUT = word_regex("{0}", "plutus.phone.out")
 _MERCHANT = word_regex(r"\b(?:{0})\s+([A-Za-z0-9][\w&'.*\- ]{{1,40}}?)(?=\s+(?:{1})\b|[.,;:!]|$)",
@@ -44,4 +44,4 @@ def parse(app: str, title: str, text: str) -> dict[str, Any] | None:
 
 def ref(item: dict) -> str:
     raw = "|".join(str(item.get(k) or "") for k in ("app", "title", "text")) + "|" + str(item.get("at") or "")[:16]
-    return "phone:" + hashlib.sha1(raw.encode()).hexdigest()[:16]
+    return "phone:" + hashlib.sha1(raw.encode(), usedforsecurity=False).hexdigest()[:16]

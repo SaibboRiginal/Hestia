@@ -873,6 +873,20 @@ This creates:
   back after a Hub restart; the Hub shows a service offline after 180 s without a registration. Hermes and the WebUI
   missed this until 2026-10-19 (found by the cloud test bench, `docs/work/2026-10-19-cloud-test-bench/`).
 
+## Text from outside and secrets (GitHub security checks)
+
+GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `docs/work/2026-12-23-github-notices`):
+
+- a regular expression on text from outside (mail, statements, chat, notifications) must take linear time: no `\s*` or
+  `.*` next to something that matches the same characters; collapse the spaces first (`" ".join(text.split())`), exclude
+  the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
+- a file path is never built from a typed value: pick the entry from the folder's list;
+- a log line says how many secrets or fields, never which; a secret has one place;
+- an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
+  raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
+- in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
+- HTML becomes text with `DOMParser`, never with a `replace` of the tags.
+
 ## Dependency and Flow Map
 
 See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a concise dependency graph and end-to-end data flow map.

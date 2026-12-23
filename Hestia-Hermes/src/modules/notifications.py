@@ -686,7 +686,7 @@ class NotificationCenter:
 
     def submit_secret(self, notification_id: str, values: dict[str, Any], client: str) -> tuple[int, dict[str, Any]]:
         """Cindy 4: the owner's values go to the module that asked, through the Hub. Never stored, never logged
-        (only the field names are). First answer wins, like an action."""
+        (only how many fields). First answer wins, like an action."""
         row = self.archive.get_outbound_event(notification_id)
         if not row:
             return 404, {"status": "not_found"}
@@ -708,8 +708,8 @@ class NotificationCenter:
         code, payload = self._route(secret["service"], secret["path"], {"values": clean, "client": client},
                                     timeout=15, trace_id=notification_id)
         clean.clear()
-        logger.info("event=notification_secret_forwarded notification_id=%s service=%s fields=%s status=%s",
-                    notification_id, secret["service"], ",".join(names), code)
+        logger.info("event=notification_secret_forwarded notification_id=%s fields=%d status=%s",
+                    notification_id, len(names), code)
         if 200 <= code < 300:
             return self._finish(notification_id, answer, "done", _outcome_text(payload, tr("Received")))
         self.archive.patch_outbound_event(

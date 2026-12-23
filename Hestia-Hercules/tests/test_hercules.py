@@ -361,3 +361,17 @@ def test_the_suggested_repetitions_survive_saving(hc):
     hc.finish_session(s["id"])
     planned = hc.start_session(t["id"])["exercises"][0]["planned"][0]
     assert planned["weight_kg"] == 82.5 and planned["reps_target"] == 6
+
+
+def test_exercise_names_and_sets_written_by_hand(hc):
+    """The words read without patterns that slow down on long text (GitHub security notes 2026-12-23)."""
+    import time
+    assert importer._split("Bench Press (Barbell)") == ("bench press", "barbell")
+    assert importer._split("Row (old) (Cable)")[1] == "cable" and importer._split("Squat") == ("squat", None)
+    s = hc.start_session(name="Training")
+    out = hc.log_sets_text(s["id"], "squat  80 kgx8, 80x8x2@8.5; nothing")
+    assert out["logged"] == 3 and out["unknown"] == ["nothing"]
+    start = time.monotonic()
+    importer._split("(" + " " * 60000)
+    hc.log_sets_text(s["id"], "a" + " " * 60000 + "x; squat 8" + "\t" * 60000 + "x")
+    assert time.monotonic() - start < 2

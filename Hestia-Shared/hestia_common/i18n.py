@@ -28,7 +28,11 @@ _CTX = re.compile(r"^[a-z][a-z0-9.]*::")
 @lru_cache(maxsize=32)
 def catalog(name: str, lang: str = FALLBACK) -> dict:
     """One catalog of one language (``{}`` when missing)."""
-    path = LOCALES / str(lang or FALLBACK)[:2] / f"{name}.json"
+    code = str(lang or FALLBACK)[:2]
+    folder = next((d for d in LOCALES.iterdir() if d.name == code), None)   # only a language that exists, never a typed path
+    if folder is None:
+        return {}
+    path = folder / f"{name}.json"
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):

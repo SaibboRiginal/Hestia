@@ -37,7 +37,8 @@ the plugin or the chat, quick entry, categories that learn, budgets, recurring p
 
 Statement parser: a line with a date at the start and an amount at the end is a row, lines in between continue the
 description, saldo/totale lines are skipped, sign from `-`/`+` or income words. Every row has a stable
-`external_ref` (`stmt:` hash of account, date, amount, text, occurrence) so re-uploading adds nothing. No row
+`external_ref` (`stmt:` sha256 of account, date, amount, text, occurrence) so re-uploading adds nothing (rows imported
+before 2026-12-23 had another hash: they are recognised by what they say). No row
 recognised → Oracle extraction. PDFs are kept as Archive blobs (owner `plutus`, or `chat` when sent in chat).
 
 ## Storage

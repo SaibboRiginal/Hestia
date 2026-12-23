@@ -12,9 +12,9 @@ const PICTO = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{
 
 /** Telegram HTML (only <b>) → lit parts; any other tag is dropped, the text stays escaped by lit. */
 function richText(text: string) {
-  const clean = String(text || '').replace(PICTO, '').replace(/<(?!\/?b>)[^>]*>/g, '');
-  return clean.split(/(<b>[\s\S]*?<\/b>)/g).map(part =>
-    part.startsWith('<b>') ? html`<b>${part.slice(3, -4)}</b>` : part);
+  const parts = (n: Node): any[] => [...n.childNodes].flatMap(c =>
+    c.nodeName === 'B' ? [html`<b>${c.textContent}</b>`] : c.nodeType === Node.TEXT_NODE ? [c.textContent] : parts(c));
+  return parts(new DOMParser().parseFromString(String(text || '').replace(PICTO, ''), 'text/html').body);
 }
 
 const MOMENTS: Record<string, string> = { evening: tr('evening'), morning: tr('morning') };

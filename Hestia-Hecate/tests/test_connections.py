@@ -124,7 +124,7 @@ def test_google_client_then_page_then_pasted_code(world):
     assert bad.status_code == 422 and "ID client" in bad.json()["detail"]
     r = c.post("/api/gateway/connections/google", json={"values": {"client_id": "x.apps.googleusercontent.com",
                                                                     "client_secret": "s"}}).json()
-    assert r["open_url"].startswith("https://accounts.google.com") and r["item"]["state"] == "waiting"
+    assert r["open_url"].startswith("https://accounts.google.com/") and r["item"]["state"] == "waiting"
     assert r["item"]["step"]["kind"] == "wait" and r["item"]["step"]["fields"][0]["name"] == "code"
     wrong = c.post("/api/gateway/connections/google", json={"values": {"code": "no"}})
     assert wrong.status_code == 422 and "code" in wrong.json()["detail"]

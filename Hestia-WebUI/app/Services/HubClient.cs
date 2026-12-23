@@ -251,7 +251,8 @@ public class HubClient
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
-            _logger.LogWarning(ex, "event=hub_route_raw_failed service={Svc} path={Path}", service, path);
+            _logger.LogWarning(ex, "event=hub_route_raw_failed service={Svc} path={Path}",
+                LogText.Line(service), LogText.Line(path));
             return (502, JsonSerializer.SerializeToElement(new { detail = Texts.Tr("Not available right now") }));
         }
     }
@@ -296,7 +297,8 @@ public class HubClient
         {
             var detail = result.TryGetProperty("payload", out var errPayload) ? errPayload.ToString() : "";
             _logger.LogWarning("event=hub_route_target_error service={Svc} path={Path} status={Status} detail={Detail}",
-                service, cleanPath, sc.GetInt32(), detail.Length > 300 ? detail[..300] : detail);
+                LogText.Line(service), LogText.Line(cleanPath), sc.GetInt32(),
+                LogText.Line(detail.Length > 300 ? detail[..300] : detail));
             throw new HttpRequestException(
                 $"{service}/{cleanPath} returned {sc.GetInt32()}: {(detail.Length > 300 ? detail[..300] : detail)}",
                 null, (System.Net.HttpStatusCode)sc.GetInt32());

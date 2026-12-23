@@ -827,3 +827,8 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 **2026-12-22 (Calendar, dossier `docs/work/2026-12-22-pages-redesign` §3.3)**: `layout/side-sections.component.ts` draws what a page lists in the side bar (`host.side`), in Spaces and in Agenda: entries, ticks to show or hide (`checked`, `color`, `run`), a small month (`month`). Token `--surface-float` = the theme's surface without transparency, for dialogs, menus and tips.
 
 **2026-12-22 (Assistant, same dossier §3.4)**: a seat may ask for a bigger figure (`data-zoom`); a search hit `module:page` opens a page of another module.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the answer sent with a 👍/👎 is turned into plain words by the browser's parser (`textOnly`).
+
+**Log lines** (2026-12-23, `docs/work/2026-12-23-github-notices`): a value that came from a request is written in the log
+with `Services/LogText.Line`, which keeps it on one line.

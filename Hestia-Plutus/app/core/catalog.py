@@ -52,7 +52,7 @@ def norm_merchant(text: str | None) -> str:
     return t.strip(" .-,")
 
 
-_AMOUNT_RE = re.compile(r"[-+−]?\s*\d{1,3}(?:[.,\s'’]\d{3})*(?:[.,]\d{1,2})?(?!\d)|[-+−]?\s*\d+(?:[.,]\d{1,2})?")
+_AMOUNT_RE = re.compile(r"(?:[-+−]\s*)?(?:\d{1,3}(?:[.,\s'’]\d{3}){0,5}(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?)")
 
 
 def parse_amount(text: str | float | int | None) -> float | None:

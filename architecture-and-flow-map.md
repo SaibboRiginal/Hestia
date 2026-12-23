@@ -511,3 +511,7 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 
 4. Assistant's diary: page or tool `athena_diary` → Athena → Hermes (notices), every `recap_endpoint` (`handled`), Archive (learning, observations) → one
    line of time; an answer → Athena → Hermes → the module that asked. «What I know about you» → Athena → Oracle `/api/ui/memory` → Archive.
+
+### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
+Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
+when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library.

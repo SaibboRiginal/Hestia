@@ -27,10 +27,12 @@ def _norm(s: str) -> str:
 
 
 def _split(name: str) -> tuple[str, str | None]:
-    m = re.match(r"^(.*?)\s*\(([^)]*)\)\s*$", name or "")
-    if not m:
+    """«Bench press (barbell)» → the exercise and its equipment: the last pair of brackets, at the end."""
+    text = (name or "").strip()
+    start = text.find("(", text.rfind(")", 0, -1) + 1) if text.endswith(")") else -1
+    if start < 0:
         return _norm(name), None
-    return _norm(m.group(1)), _EQUIP_WORDS.get(m.group(2).strip().lower())
+    return _norm(text[:start]), _EQUIP_WORDS.get(text[start + 1:-1].strip().lower())
 
 
 def match_exercise(name: str, exercises: list[dict]) -> dict | None:

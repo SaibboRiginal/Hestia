@@ -30,7 +30,7 @@ def _month_abbr(name: str) -> int | None:
 
 
 _DATE_RE = re.compile(r"^\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[a-zA-Z]{3,9}\.?\s+\d{4})\b")
-_AMOUNT_END_RE = re.compile(r"([-+−]?\s*€?\s*\d{1,3}(?:[.\s]\d{3})*,\d{2}|[-+−]?\s*€?\s*\d+[.,]\d{2})\s*(?:€|EUR)?\s*$")
+_AMOUNT_END_RE = re.compile(r"([-+−]? ?€? ?(?<!\d)(?:\d{1,3}(?:[. ]\d{3}){0,5},\d{2}|\d+[.,]\d{2})) ?(?:€|EUR)?$")
 _INCOME_WORDS = word_regex("{0}", "plutus.statement.income")
 _SKIP_RE = word_regex("{0}", "plutus.statement.skip")
 
@@ -59,7 +59,7 @@ def parse_rows(text: str) -> list[dict]:
     start and an amount at the end is a row; lines in between continue the previous description."""
     rows: list[dict] = []
     for raw in (text or "").splitlines():
-        line = raw.replace(" ", " ").strip()
+        line = " ".join(raw.split())          # single spaces: the patterns stay simple and fast
         if not line or _SKIP_RE.search(line):
             continue
         dm = _DATE_RE.match(line)
@@ -72,8 +72,8 @@ def parse_rows(text: str) -> list[dict]:
             middle = line[dm.end():am.start()].strip()
             # a second date (value date) right after the first one is not part of the description
             middle = _DATE_RE.sub("", middle, count=1).strip(" -|·")
-            explicit = bool(re.match(r"\s*[-+−]", am.group(1)))
-            rows.append({"date": when.isoformat(), "description": re.sub(r"\s{2,}", " ", middle)[:200],
+            explicit = bool(re.match(r"[-+−]", am.group(1).strip()))
+            rows.append({"date": when.isoformat(), "description": middle[:200],
                          "amount": amount, "sign_guessed": not explicit})
         elif rows and not dm and len(line) < 120 and not _AMOUNT_END_RE.search(line):
             rows[-1]["description"] = f"{rows[-1]['description']} {line}".strip()[:200]
@@ -100,7 +100,7 @@ def _row_refs(account: str, rows: list[dict]) -> list[str]:
     for r in rows:
         base = f"{account}|{r['date']}|{r['amount']:.2f}|{catalog.slug(r['description'])[:60]}"
         seen[base] += 1
-        refs.append("stmt:" + hashlib.sha1(f"{base}|{seen[base]}".encode()).hexdigest()[:20])
+        refs.append("stmt:" + hashlib.sha256(f"{base}|{seen[base]}".encode()).hexdigest()[:20])
     return refs
 
 
@@ -150,7 +150,10 @@ class Statements:
             raise Invalid(tr("I found no transactions in this file"))
         account = self.p.resolve_account(account or "hype")
         refs = _row_refs(account, rows)
-        existing = {t.get("external_ref") for t in self.p._tx_rows()}
+        imported = [t for t in self.p._tx_rows() if str(t.get("external_ref") or "").startswith("stmt:")]
+        existing = {t["external_ref"] for t in imported}
+        # rows imported before 2026-12-23 have an id made another way: found again by what they say
+        existing |= set(_row_refs(account, [t for t in imported if t.get("account") == account]))
         paypal_rows = [t for t in self.p._tx_rows() if t.get("account") == "paypal"]
         out_rows = []
         for r, ref in zip(rows, refs):

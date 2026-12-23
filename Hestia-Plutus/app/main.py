@@ -19,6 +19,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from hestia_common.errors import why
 from hestia_common.i18n import is_yes, t as tr, words  # owner language; owner words per language
 
 try:
@@ -410,7 +411,7 @@ def attachment(body: dict = Body(...)):
                                account="hype", source="chat")
     except (Invalid, NotFound) as exc:
         logger.info("event=plutus_attachment_declined reason=%s", exc)
-        return {"handled": False, "reason": str(exc)}
+        return {"handled": False, "reason": why(exc)}
     c, cur = v["counts"], v["currency"]
     new, dup, link = c.get("new", 0), c.get("duplicate", 0), c.get("link", 0)
     period = " → ".join(_day(d) for d in v["period"])

@@ -144,7 +144,7 @@ public class AdminController : ControllerBase
             return BadRequest(new { error = "url is required" });
 
         _publicUrl.SetPublicUrl(req.Url.Trim());
-        _logger.LogInformation("event=public_url_manual_set url={Url}", req.Url);
+        _logger.LogInformation("event=public_url_manual_set url={Url}", LogText.Line(req.Url));
 
         return Ok(new { public_url = req.Url, detected = true });
     }

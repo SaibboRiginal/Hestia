@@ -117,7 +117,7 @@ class ExternalDoor:
             try:
                 access, why = await run_in_threadpool(store.verify, token)   # blocking Archive call off the loop
             except AccessError as exc:
-                return _rpc_error(None, -32603, str(exc), 503)
+                return _rpc_error(None, -32603, exc.message, 503)
             if access is None:
                 logger.info("event=mcp_external_denied reason=%s", why)
                 # resource_metadata: where an OAuth client (claude.ai, ChatGPT) starts the authorization (RFC 9728).
@@ -150,7 +150,7 @@ class ExternalDoor:
             try:
                 return fn(*args, **kwargs)
             except AccessError as exc:
-                return JSONResponse({"detail": str(exc)}, status_code=exc.status_code)
+                return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
 
         @router.get("/api/mcp/accesses")
         def accesses_list():

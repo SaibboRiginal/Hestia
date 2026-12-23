@@ -228,3 +228,5 @@ every client. An exercise is found by name or by id.
 - Names of the records are in the owner's language.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the workout reminder and the outdoor advice: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): sets written by hand and imported exercise names are read without patterns that slow down on long text; ids made by the page come from the browser's secure generator.

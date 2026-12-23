@@ -85,7 +85,7 @@ public class PublicUrlService
             if (_publicUrl != url)
             {
                 _publicUrl = url;
-                _logger.LogInformation("event=public_url_set url={Url}", url);
+                _logger.LogInformation("event=public_url_set url={Url}", LogText.Line(url));
             }
         }
     }

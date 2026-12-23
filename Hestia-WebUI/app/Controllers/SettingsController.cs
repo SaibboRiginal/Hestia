@@ -70,7 +70,7 @@ public class SettingsController : ControllerBase
             if (ValidModes.Contains(mode))
             {
                 _sessionManager.SetSetting("thinking_display", mode);
-                _logger.LogInformation("event=webui_thinking_display_updated mode={Mode}", mode);
+                _logger.LogInformation("event=webui_thinking_display_updated mode={Mode}", LogText.Line(mode));
             }
         }
 
