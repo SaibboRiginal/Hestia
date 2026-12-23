@@ -344,7 +344,7 @@
    "body": "Corpo del messaggio",
    "thread_id": "ID thread per rispondere in un thread esistente"
   },
-  "summary": "Invia una email."
+  "summary": "Prepara una email: parte solo quando la confermi tu."
  },
  "email_subscriptions": {
   "summary": "Mostra quali moduli ricevono quali email e le ultime consegne."

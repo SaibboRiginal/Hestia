@@ -14,7 +14,9 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 - GET /api/logs
 - GET /api/email/inbox
 - GET /api/email/messages
-- POST /api/email/send
+- POST /api/email/send — **prepares** an email and asks the owner; it never sends (see «Outbox»)
+- POST /api/email/outbox/{id}/answer — the owner's tap on the card `{code, action: send|cancel}`
+- POST /api/email/outbox/{id}/release — Hecate collects the approved text, once `{code}`
 - GET /api/email/threads/{thread_id}
 - POST /api/email/subscriptions — a module declares its full rule set `{owner, rules}` (idempotent; new/changed rules → backfill)
 - GET /api/email/subscriptions?owner= — list subscriptions
@@ -38,11 +40,25 @@ Iris owns email-domain business logic (search/send/thread abstractions). Provide
 
 Iris holds no mail and no credentials. Every endpoint calls Hecate through Hub:
 `/api/email/inbox` and `/api/email/messages` → `GET /api/gateway/email/messages` (`q` free text, Gmail
-syntax or IMAP criteria, `since` ISO date; Hecate uses the Gmail API with the OAuth token, no IMAP); `/api/email/send` →
-`POST /api/gateway/email/send` (adds `Re:` when `thread_id` is given); `/api/email/threads/{thread_id}` →
+syntax or IMAP criteria, `since` ISO date; Hecate uses the Gmail API with the OAuth token, no IMAP); an approved email →
+`POST /api/gateway/email/send` `{id, code}` (`Re:` is added when `thread_id` is given); `/api/email/threads/{thread_id}` →
 messages sharing the normalized subject. Search errors are soft
 (`status=error`, `error`, `action_required=reauth_google` when Google must be re-authorized: Hecate
 also pushes the Telegram re-auth button); send errors propagate Hecate's 503.
+
+## Outbox — no email leaves without the owner's tap (`app/outbox.py`)
+
+Rule R10, dossier `docs/work/2026-12-23-nothing-leaves-without-ok`. It holds for every caller: chat, the Telegram form,
+external AIs, routines, modules. There is no setting to turn it off.
+
+- `email_send` keeps the email (Archive `iris-store`, kind `outbox`) and publishes a Hermes card with recipient, subject
+  and the **whole** text, buttons «Send» / «Don't send». The caller reads `status: waiting_confirmation, sent: false`.
+- The buttons carry a one-time code that only the Hermes notification holds. No code → 403.
+- States: `waiting → approved → sending → sent`, or `cancelled`. What leaves is the stored text shown on the card.
+- Hecate accepts only `{id, code}` and collects the text here, once: calling Hecate directly sends nothing.
+- No card (Hermes down) → the email is dropped, 503. Mailbox not linked → the card can be tapped again. Error after the
+  text was collected → state `unknown`, never sent twice; the owner is told to look at the sent mail.
+- Logs: `event=outbox_waiting|outbox_sent|outbox_cancelled|outbox_refused`, `[🔄] event=outbox_send_failed`.
 
 ## Mail dispatch — push to modules (`app/dispatch.py`)
 
