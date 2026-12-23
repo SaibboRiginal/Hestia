@@ -51,5 +51,5 @@
 - [x] Installer workflow «upgrade»: the published release filled with data moves to the branch with fresh images, to run before asking for a tag
 - [x] First «upgrade» run found: installer run again by a normal Linux user stopped on `Hestia-Hermes/src/.env` (root's); fixed in `secrets.write_env` and `install.sh` `own_files`
 - [x] «upgrade» looks at the characters and the consent page in a browser (`flows release`); against 1.0.2 it finds the broken consent page
-- [ ] «upgrade» run green, then v1.0.3 when Marko agrees
+- [x] «upgrade» green on the 1.0.3 code (2026-12-22), v1.0.3 published by Marko (2026-12-23) and checked: 30 images for both architectures, 1.0.2 → 1.0.3 with data, characters and consent page in a browser
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
