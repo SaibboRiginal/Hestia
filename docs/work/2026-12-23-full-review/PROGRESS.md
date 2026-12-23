@@ -9,6 +9,6 @@
 - [x] Regression tests
 - [x] Docs, swagger
 - [x] Site chat tried on the bench (new chat, reopen, reload, regenerate, stop and send, network drop, upload with a queued text)
-- [ ] Bench scripts brought up to the new pages
-- [ ] Precheck, PR, CI green
-- [ ] PR merged
+- [x] Bench scripts brought up to the new pages (house 11 of 11, 152 settings, 37 widgets, every button)
+- [x] Precheck, PR, CI green
+- [x] PR merged (#189)
