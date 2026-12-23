@@ -89,6 +89,14 @@ class TestSpecial:
         assert {c.args[1] for c in pub.call_args_list} == {"special.today", "special.soon"}
         assert push.call_args.args[0]["kind"] == "anniversary"
 
+    def test_the_dates_of_people_are_announced_and_removed_too(self, store):
+        from services import special
+        special.add(title="Compleanno di Bea", day="1991-10-27", kind="birthday", person="Bea", person_id="p1", key="hera-p1-0", by="hera")
+        with patch.object(special.hermes_client, "publish_event") as pub, patch.object(special, "_push_moment", return_value=1) as push:
+            assert special.run_daily(date(2026, 10, 27))["today"] == ["hera-p1-0"]
+        assert pub.called and push.call_args.args[0]["person_id"] == "p1"
+        assert special.remove("hera-p1-0")["status"] == "cancelled"
+
     def test_module_source_does_not_override_owner_edit(self, store):
         from services import special
         A, rows = store

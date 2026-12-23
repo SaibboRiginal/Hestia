@@ -4,6 +4,9 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- People redesigned: one person at a time with tastes, things to remember, dates and gifts; an idea for the gift when a date is near, and a reminder to get it → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
+- The birthdays saved in People are now announced, listed among the special dates and removed with the person: until now nobody looked at them → `docs/work/2026-12-22-pages-redesign/` [ai]
+- A question («Delete…?») and a warning now stand over the window that opened them, instead of behind it → `docs/work/2026-12-22-pages-redesign/` [ai]
 - Self care redesigned: morning and evening with one tick per step and why a step is not for today, your products with their real photo and a bar that says how much is left, a photo of the pack fills in a new product, what works on you from your diary; retinol is no longer blocked in the evening by vitamin C in the morning → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - Food redesigned: «Today» with what is left for the next meal and an idea for it, the week at the table with the empty meals filled on request, the shopping list that comes out of the dishes, how the owner is eating; all of it from Telegram too → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.6 |
+| **Version** | 1.7 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -181,6 +181,17 @@ the home display.
 - **What works on me**: diary scores before a product was opened and after two weeks of use, at least three notes on each side. Products
   opened in the same days are named: the diary cannot tell them apart.
 - Vitamin C in the morning no longer keeps retinol off the evening: that pair clashes only at the same time of day.
+
+### 3.13 People
+- One person at a time: on a computer the people (family, friends, work, others) stay at the left and the chosen one at the right; on a phone
+  each has a page. Under a name the near date, else the last thing told, else a taste.
+- Only what the owner tells her: no messages, emails or calls are read, so nothing says «answer» or «call back». «Remind me to get in
+  touch every N days» exists only for who asks it, inside «Edit».
+- A person has tastes, things better avoided, things **to remember** (a new job, what to ask next time), dates, gifts. Every «remove» can be undone.
+- **A gift**: idea → to get (a reminder in the calendar about a week before the date) → given (stays, with the year). When a date is near and no
+  gift is set, the assistant thinks of one from tastes, things told and past gifts, and says from what; it stays a proposal until taken.
+- Special dates: all of them by month. Gift ideas: to get, ideas, already given.
+- Found and fixed: Chronos looked only at dates written in the calendar, so the ones of people were never listed, announced nor removed.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

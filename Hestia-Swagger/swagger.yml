@@ -15645,6 +15645,52 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/people/{pid}/gift/{gid}:
+    put:
+      tags: [Hera]
+      summary: "A gift is an idea, to get (planned: a reminder in the calendar) or given {state}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: gid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/fact:
+    post:
+      tags: [Hera]
+      summary: "Something to remember about the person {text}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/item/{kind}:
+    delete:
+      tags: [Hera]
+      summary: "Takes one thing off the card: kind = fact | like | dislike | gift | date"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: path, required: true, schema: {type: string}}
+        - {name: ref, in: query, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/suggest:
+    post:
+      tags: [Hera]
+      summary: "One gift thought of from what is known; again = another one {again?}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/suggest/take:
+    post:
+      tags: [Hera]
+      summary: "The proposed gift joins the gifts, with a reminder"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
   /api/people/moment:
     post:
       tags: [Hera]

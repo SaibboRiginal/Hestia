@@ -160,7 +160,7 @@ def day(d: date) -> list[dict]:
                                                                      or o.get("status") == "completed") else "")
                            for o in A.agenda(start, end, include_done=True)
                            if o["type"] in ("task", "event") and is_owners(o) and o.get("status") != "cancelled"
-                           and not str(o["key"]).startswith(special.PREFIX) and not str(o["key"]).startswith("coach.")])
+                           and not special.special_of(o) and not str(o["key"]).startswith("coach.")])
     add("plan", lambda: [_entry(i["start_at"], i["title"], "plan", end=i.get("end_at"), detail=i.get("reason") or "",
                                 module=i["module"], page=i.get("link") or "", ref=i["key"],
                                 state=i["status"] if i["status"] in ("done", "skipped") else "")

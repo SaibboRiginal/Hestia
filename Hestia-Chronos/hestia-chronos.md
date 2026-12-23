@@ -508,6 +508,7 @@ Code: `app/life_api.py` (endpoints, MCP tools, agenda rules), `app/services/rout
 - gallery: `GET /api/routines/templates` (radar notizie, case nuove, spese da rivedere, la settimana, mail da un
   mittente) → `POST /api/routines/from-template/{id}` with the template's fields.
 
+**Special events** (B6). An event is special by its `params.special`, whatever its key (People writes `hera-…`).
 **Special events** (B6). Agenda `event`s `special.<…>` with `params.special = {kind birthday|anniversary|custom,
 lead_days, person, person_id, note, source}`; birthdays/anniversaries are yearly. Sources: the personal setting
 `themis.personal.birth_date` (followed, synced at boot and on change; the owner's edits win), the owner (tool

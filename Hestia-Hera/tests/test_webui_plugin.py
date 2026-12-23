@@ -25,7 +25,7 @@ def test_manifest_elements_are_in_the_bundle():
     from app import main
     web = main.kit.ui.manifest()["clients"]["webui"]
     used = {p["element"] for p in web["page"]} | {w["element"] for w in web["widget"]}
-    assert used == _bundle_elements()
+    assert used <= _bundle_elements()                 # the bundle may also define its own windows
     assert web["entry"] == "/ui/webui/hera.js" and web["api_prefix"] == "/api/people/"
     assert main.kit.registration()["capabilities"]["ui_manifest"].endswith("/api/ui/manifest")
 

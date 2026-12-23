@@ -17,5 +17,5 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Training (seen at 1366/390 on the bench with an invented history: move, undo, adapt, sets, fewer, too heavy; not tried offline nor with a real watch)
 - [x] Food (seen at 1366/390 with invented meals and a stand-in model: idea, plan, eaten and undone, week filled, shopping; not tried with a real model)
 - [x] Self care (seen at 1366/390 with invented products, photos and diary: ticks, all done, undo, skip, skin, product, routine; the reading of a pack not tried with a real model)
-- [ ] People
+- [x] People (seen at 1366/390 with invented people and a stand-in model: ideas, reminder, undo, dates, add, edit, delete; not tried with a real model)
 - [ ] Mood

@@ -81,7 +81,7 @@ scrollbars per component.
 | `<hx-badge tone dot color>` | tones `neutral · accent · success · danger · warning · info` |
 | `<hx-spinner size>` / `<hx-empty icon title>` | loading / empty state |
 | `<hx-page-header title subtitle>` + projected actions | page top bar |
-| `<hx-modal [open] title size (closed)>` + `[footer]` slot | dialog (`sm·md·lg·xl`), ESC/backdrop close |
+| `<hx-modal [open] title size (closed)>` + `[footer]` slot | dialog (`sm·md·lg·xl`), ESC/backdrop close; native `<dialog>`: always over the windows of the pages, as toasts are |
 | `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel next to an element rect, auto-flip |
 | `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`) |
 | `<hx-diff [diff] [only] [truncated]>` | unified `git diff` viewer: per-file collapsible (big files start closed), *Unificato / Affiancato* (remembered), `parseDiff()` exported |

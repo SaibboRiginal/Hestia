@@ -30,7 +30,7 @@ export class HxkDialog extends LitElement {
     @media (max-width: 600px) { .bd { padding: 0; } .dlg { width: 100% !important; height: 100dvh; max-height: none; border-radius: 0; } }
   `];
   constructor() { super(); this.open = false; this.heading = ''; this.size = 'md'; }
-  private esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.open) { e.stopPropagation(); this.close(); } };
+  private esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.open && !document.querySelector('hx-modal dialog[open]')) { e.stopPropagation(); this.close(); } };
   connectedCallback() { super.connectedCallback(); document.addEventListener('keydown', this.esc, true); }
   disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener('keydown', this.esc, true); }
   private close() { this.dispatchEvent(new CustomEvent('close')); }

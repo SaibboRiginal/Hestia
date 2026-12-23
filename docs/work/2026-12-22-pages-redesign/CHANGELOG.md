@@ -7,3 +7,4 @@
 - v1.4 — 2026-12-22 — §3.10 training written in detail: moving onto a busy day swaps the two workouts — before, the other one disappeared — [ext-chat]
 - v1.5 — 2026-12-23 — §3.11 food written in detail: ideas are proposals, the shopping list is computed from the dishes — [ext-chat]
 - v1.6 — 2026-12-23 — §3.12 self care written in detail: single steps, how much is left with its source, before and after from the diary — the drafts showed figures nobody computed — [ext-chat]
+- v1.7 — 2026-12-23 — §3.13 people written in detail: things to remember, a gift with its three states, ideas from what the owner told — the draft had them, the module did not — [ext-chat]

@@ -91,7 +91,7 @@ def list_special(today: date | None = None) -> list[dict]:
     out = []
     for item in agenda.list_items(owner=OWNER):
         sp = special_of(item)
-        if not sp or not str(item.get("key") or "").startswith(PREFIX):
+        if not sp:                            # also those of a module, with a key of its own (People: «hera-…»)
             continue
         nxt = next_on(item, today)
         out.append({"key": item["key"], "title": item["title"], "kind": sp.get("kind") or "custom",
@@ -136,7 +136,7 @@ def add(*, title: str, day: str, kind: str = "custom", lead_days: int | None = N
 
 
 def remove(key: str) -> dict:
-    if not str(key).startswith(PREFIX):
+    if not special_of(agenda.get(key)):
         raise agenda.AgendaError(tr("This is not one of your special days."), 404)
     return agenda.cancel(key, by="user")
 

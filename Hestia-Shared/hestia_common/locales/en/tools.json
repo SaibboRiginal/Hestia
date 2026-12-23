@@ -867,6 +867,18 @@
  "people_upcoming": {
   "summary": "Birthdays and important dates of the next days with the gift ideas."
  },
+ "people_remember": {
+  "summary": "Saves something to remember about a person."
+ },
+ "people_forget": {
+  "summary": "Takes one thing off a person's card."
+ },
+ "people_gift_state": {
+  "summary": "Marks a gift as to get or given."
+ },
+ "people_gift_suggest": {
+  "summary": "Thinks of a gift from the person's tastes."
+ },
  "people_update": {
   "summary": "Changes a person; date_label + date_day add a date."
  },

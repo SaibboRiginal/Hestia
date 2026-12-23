@@ -21,15 +21,16 @@ from hestia_common.agenda_client import job_rule, tells
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
 from hestia_common.plugin_client import page, widget
 from hestia_common.transfer import StoreSection, Transfer
 
-from .core.service import People
+from .core.service import GIFT_USE, People
 
 API = "/api/people"
 kit = ModuleKit("hera", port=19025, api=API, domain="people", title="People", store="people-store",
                 when_to_use="important people: birthdays, anniversaries, tastes, gift ideas, when to reach out",
-                manual="People cards (people_list, people_get): relationship, important dates (go to the calendar with notice), likes and dislikes, gift ideas. When the user mentions a gift or a taste of a person save it (people_gift_idea, people_like). people_contact marks that they were in touch.")
+                manual="People cards (people_list, people_get): relationship, important dates (go to the calendar with notice), likes and dislikes, gift ideas. When the user mentions a gift or a taste of a person save it (people_gift_idea, people_like); anything else worth having at hand about them (new job, exam, trip, what to ask next time) with people_remember. The user writes and calls people on their own: you see none of it, know only what they tell you. people_contact marks that they were in touch.")
 app = kit.app
 people = People(kit.store, kit.settings.get, tz_name=kit.tz, hub=kit.hub)
 
@@ -85,6 +86,34 @@ def add_like(pid: str, body: dict = Body(...)):
     return people.like(pid, str(body.get("text") or ""), bool(body.get("dislike")))
 
 
+@app.put(f"{API}/{{pid}}/gift/{{gid}}")
+def gift_state(pid: str, gid: str, body: dict = Body(...)):
+    """{state: idea | planned | given}: planned = a reminder in the calendar to get it."""
+    return people.gift_state(pid, gid, str(body.get("state") or ""))
+
+
+@app.post(f"{API}/{{pid}}/fact")
+def add_fact(pid: str, body: dict = Body(...)):
+    return people.remember(pid, str(body.get("text") or ""))
+
+
+@app.delete(f"{API}/{{pid}}/item/{{kind}}")
+def drop_item(pid: str, kind: str, ref: str):
+    """kind: fact | like | dislike | gift | date; ref = its id or its text."""
+    return people.forget(pid, kind, ref)
+
+
+@app.post(f"{API}/{{pid}}/suggest")
+def suggest(pid: str, body: dict = Body(default={})):
+    """One gift thought of from what is known; again = another one. Only a proposal."""
+    return people.suggest_gift(pid, bool(body.get("again")))
+
+
+@app.post(f"{API}/{{pid}}/suggest/take")
+def suggest_take(pid: str):
+    return people.take_suggestion(pid)
+
+
 @app.post(f"{API}/moment")
 def special_moment(body: dict = Body(...)):
     """Chronos ``special_moment`` (capability ``special_moment_endpoint``)."""
@@ -115,10 +144,15 @@ def _card(p: dict) -> dict:
         lines.append(tr("Dislikes: ") + ", ".join(p["dislikes"][:8]))
     if p.get("gift_ideas"):
         lines.append(tr("Gift ideas: ") + "; ".join(g["text"] for g in p["gift_ideas"][:6]))
+    lines += [f"• {f['text']}" for f in p["facts"][:5]]
+    if p.get("suggestion"):
+        lines.append(tr("A gift I thought of: {0}", f"{p['suggestion']['idea']}. {p['suggestion']['why']}"))
     if p.get("last_contact"):
         lines.append(tr("Last talked: {0}", p['last_contact']))
-    return display(p["name"], subtitle=p.get("relation") or "", lines=lines,
-                   actions=[action(tr("Gift idea"), "people_gift_idea", {"person": p["id"]}),
+    return display(p["name"], subtitle=p.get("detail") or _relation(p.get("relation")), lines=lines,
+                   actions=[action(tr("Think of a gift"), "people_gift_suggest", {"person": p["id"]}),
+                            action(tr("Remember"), "people_remember", {"person": p["id"]}),
+                            action(tr("Gift idea"), "people_gift_idea", {"person": p["id"]}),
                             action(tr("I talked to them"), "people_contact", {"person": p["id"]}, style="primary")])
 
 
@@ -126,7 +160,7 @@ def _list(query: str = "") -> dict:
     items = people.list(query)
     return {"count": len(items), "items": [{"id": p["id"], "name": p["name"], "relation": p.get("relation")}
                                            for p in items],
-            "display": display(tr("People"), items=[item(p["name"], [p.get("relation") or ""]) for p in items[:30]],
+            "display": display(tr("People"), items=[item(p["name"], [p.get("detail") or _relation(p.get("relation"))]) for p in items[:30]],
                                lines=[] if items else [tr("No person saved.")],
                                actions=[action(tr("Add"), "people_add", style="primary")])}
 
@@ -136,23 +170,33 @@ def _get(person: str) -> dict:
     return {**p, "display": _card(p)}
 
 
-def _add(name: str, relation: str = "", birthday: str = "", likes: list | None = None, notes: str = "",
+def _add(name: str, relation: str = "", detail: str = "", birthday: str = "", likes: list | None = None, notes: str = "",
          contact_every_days: int | None = None) -> dict:
-    p = people.save({"name": name, "relation": relation or "other", "birthday": birthday, "likes": likes or [],
+    p = people.save({"name": name, "relation": relation or "other", "detail": detail, "birthday": birthday, "likes": likes or [],
                      "notes": notes, "contact_every_days": contact_every_days})
     return {"saved": True, "id": p["id"], "name": p["name"], "undo": undo("people_delete", person=p["id"]),
             "display": _card(p)}
 
 
-def _update(person: str, relation: str = "", birthday: str = "", notes: str = "", contact_every_days: int | None = None,
+def _update(person: str, relation: str = "", detail: str = "", birthday: str = "", notes: str = "", contact_every_days: int | None = None,
             date_label: str = "", date_day: str = "") -> dict:
-    body = {k: v for k, v in {"relation": relation, "birthday": birthday, "notes": notes,
+    body = {k: v for k, v in {"relation": relation, "detail": detail, "birthday": birthday, "notes": notes,
                               "contact_every_days": contact_every_days}.items() if v}
     if date_label and date_day:
         body["dates"] = [{"label": date_label, "day": date_day, "kind": "anniversary"
                           if "anniversary" in date_label.casefold() else "custom"}]
     p = people.save(body, people.find(person)["id"])
     return {"saved": True, "display": _card(p)}
+
+
+def _suggest(person: str, again: bool = False) -> dict:
+    p = people.suggest_gift(person, again)
+    s = p.get("suggestion")
+    if not s or p.get("failed"):
+        return {"idea": None, "display": display(p["name"], lines=[tr("Nothing comes to mind right now.")])}
+    return {"idea": s["idea"], "why": s["why"], "display": display(tr("A gift for {0}", p["name"]), subtitle=s["idea"], lines=[s["why"]] if s["why"] else [],
+            actions=[action(tr("Keep the idea"), "people_gift_idea", {"person": p["id"], "idea": s["idea"]}, style="primary"),
+                     action(tr("Another idea"), "people_gift_suggest", {"person": p["id"], "again": True})])}
 
 
 S, I, L = {"type": "string"}, {"type": "integer"}, {"type": "array", "items": {"type": "string"}}
@@ -168,12 +212,12 @@ kit.tools([
     MCPTool(name="people_add", description=("Add a person. relation: partner|family|friend|colleague|other; birthday DD/MM or YYYY-MM-DD "
                                             "(goes into the calendar with a reminder)."),
             parameters={"type": "object", "properties": {"name": S, "relation": {"type": "string", "enum": [
-                "partner", "family", "friend", "colleague", "other"]}, "birthday": S, "likes": L, "notes": S,
+                "partner", "family", "friend", "colleague", "other"]}, "detail": {"type": "string", "description": "who they are to the user: sister, neighbour, boss"}, "birthday": S, "likes": L, "notes": S,
                 "contact_every_days": I}, "required": ["name"]},
             handler=_add, title="Add person", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "People", "primary": 2}),
     MCPTool(name="people_update", description="Edit a person; date_label + date_day add a date (e.g. «Anniversary» 14/02).",
-            parameters={"type": "object", "properties": {"person": P, "relation": S, "birthday": S, "notes": S,
+            parameters={"type": "object", "properties": {"person": P, "relation": S, "detail": S, "birthday": S, "notes": S,
                                                          "contact_every_days": I, "date_label": S, "date_day": S},
                         "required": ["person"]},
             handler=_update, title="Edit person", method="POST", clients=["telegram", "ui"], telegram_group=G,
@@ -193,6 +237,23 @@ kit.tools([
             handler=lambda person, text, dislike=False: {"saved": True, **_short(people.like(person, text, dislike))},
             title="A person's taste", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "People"}),
+    MCPTool(name="people_remember", description="Save something about a person worth having at hand (a new job, an exam, what to ask them next time).",
+            parameters={"type": "object", "properties": {"person": P, "text": S}, "required": ["person", "text"]},
+            handler=lambda person, text: {"saved": True, **_short(people.remember(person, text))}, title="Something to remember",
+            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "People"}),
+    MCPTool(name="people_forget", description="Take one thing off a person's card: kind fact|like|dislike|gift|date, item = its text or label.",
+            parameters={"type": "object", "properties": {"person": P, "kind": {"type": "string", "enum": ["fact", "like", "dislike", "gift", "date"]},
+                                                         "item": S}, "required": ["person", "kind", "item"]},
+            handler=lambda person, kind, item: {"removed": True, **_short(people.forget(person, kind, item))}, title="Forget one thing",
+            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "People"}),
+    MCPTool(name="people_gift_state", description="A gift idea becomes planned (reminder in the calendar to get it), given (history) or idea again.",
+            parameters={"type": "object", "properties": {"person": P, "gift": S, "state": {"type": "string", "enum": ["idea", "planned", "given"]}},
+                        "required": ["person", "gift", "state"]},
+            handler=lambda person, gift, state: {"saved": True, "display": _card(people.gift_state(person, gift, state))}, title="Gift chosen or given",
+            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Gifts"}),
+    MCPTool(name="people_gift_suggest", description="Think of one gift from what is known about the person (again = another one). A proposal.",
+            parameters={"type": "object", "properties": {"person": P, "again": {"type": "boolean"}}, "required": ["person"]},
+            handler=_suggest, title="Think of a gift", method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Gifts"}),
     MCPTool(name="people_contact", description="Mark that the user heard from/saw a person (optional notes).",
             parameters={"type": "object", "properties": {"person": P, "note": S}, "required": ["person"]},
             handler=lambda person, note="": {"saved": True, **_short(people.contact(person, note))},
@@ -219,7 +280,8 @@ transfer = Transfer("hera", kit.hub, sections=[
     StoreSection("contacts", "Contacts", kit.store, ["interaction"], icon="list", depends_on=["people"]),
 ])
 app.include_router(transfer.router())
-kit.caps.update({"special_moment_endpoint": f"{API}/moment", **recap.capabilities()})
+kit.caps.update({"special_moment_endpoint": f"{API}/moment", **recap.capabilities(),
+                 **llm_capabilities([usecase(GIFT_USE, "People · ideas for a gift", chain="fast", help="Thinks of a gift from what you told about a person.")])})
 kit.capabilities(transfer.capabilities)
 kit.agenda_rules(lambda: [job_rule("hera.daily", tr("People: who to call"), service="hera", path=f"{API}/daily",
                                    recurrence="FREQ=DAILY", start_at="2026-01-01T18:00:00", tz=kit.tz,
@@ -234,11 +296,13 @@ def _relation(value: str | None) -> str:
 
 kit.search("People", rows=people.list, title=lambda p: p["name"], icon="user", order=30,
            hint=lambda p: _relation(p.get("relation")), link=lambda p: f"person/{p['id']}",
-           more=lambda p: [p.get("relation"), p.get("notes"), p.get("likes"), [g.get("text") for g in p.get("gift_ideas") or []]])
+           more=lambda p: [p.get("relation"), p.get("notes"), p.get("likes"), [g.get("text") for g in p.get("gift_ideas") or []], [f.get("text") for f in p.get("facts") or []]])
 kit.webui(icon="user", color="pink", description="The important people: dates in the calendar, tastes, gift ideas.",
-          pages=[page("people", "People", element="hera-people", icon="user", order=90,
-                      help="Who matters to you: birthdays and dates (they go in the calendar with a notice), tastes, gift ideas the assistant notes from the chat, when to hear from them."),
-                 page("person/:id", "Person", element="hera-person", detail=True, parent="people")],
+          pages=[page("people", "People", element="hera-people", icon="user", order=90, inside="Who I care about",
+                      help="Who matters to you: dates to remember, what they like, gifts, things you told me about them."),
+                 page("person/:id", "Person", element="hera-person", detail=True, parent="people"),
+                 page("dates", "Special dates", element="hera-dates", detail=True, parent="people"),
+                 page("gifts", "Gift ideas", element="hera-gifts", detail=True, parent="people")],
           widgets=[widget("upcoming", "Upcoming dates", element="hera-soon-widget", sizes=["s", "m", "l"], size="m",
                           auto=True, open_page="people", icon="heart")])
 kit.finish()

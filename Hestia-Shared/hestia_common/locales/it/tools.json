@@ -864,6 +864,18 @@
  "people_upcoming": {
   "summary": "Compleanni e date importanti dei prossimi giorni con le idee regalo."
  },
+ "people_remember": {
+  "summary": "Salva qualcosa da ricordare di una persona."
+ },
+ "people_forget": {
+  "summary": "Toglie una cosa dalla scheda di una persona."
+ },
+ "people_gift_state": {
+  "summary": "Segna un regalo come da prendere o già fatto."
+ },
+ "people_gift_suggest": {
+  "summary": "Pensa a un regalo dai gusti della persona."
+ },
  "people_update": {
   "summary": "Modifica una persona o aggiungi una sua data importante."
  },
