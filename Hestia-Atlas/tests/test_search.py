@@ -116,6 +116,12 @@ def test_a_result_never_leads_into_the_home_network(url):
     assert search.real_url(url) == ""
 
 
+def test_only_the_engine_itself_is_unwrapped():
+    lookalike = "https://notduckduckgo.com/l/?uddg=https%3A%2F%2Fother.example%2F"
+    assert search.real_url(lookalike) == lookalike
+    assert search.real_url("https://duckduckgo.com/y.js?ad_domain=shop.example") == ""
+
+
 def test_the_routes_say_when_the_search_does_not_work(monkeypatch):
     from fastapi.testclient import TestClient
     from app import main

@@ -48,6 +48,10 @@ def clean_text(text: Any, limit: int) -> str:
     return out if len(out) <= limit else out[:limit].rsplit(" ", 1)[0] + " […]"
 
 
+def _belongs(host: str, site: str) -> bool:
+    return host == site or host.endswith(f".{site}")
+
+
 def real_url(href: str | None) -> str:
     """The address of the page itself: the engines wrap it in one of theirs. Not a public web page -> ''."""
     url = str(href or "").strip()
@@ -56,14 +60,16 @@ def real_url(href: str | None) -> str:
     parts = urlsplit(url)
     host = (parts.hostname or "").lower()
     query = parse_qs(parts.query)
-    if host.endswith("duckduckgo.com") and query.get("uddg"):
+    if _belongs(host, "duckduckgo.com") and query.get("uddg"):
         url = query["uddg"][0]
-    elif host.endswith("bing.com") and parts.path.startswith("/ck/") and query.get("u"):
+    elif _belongs(host, "bing.com") and parts.path.startswith("/ck/") and query.get("u"):
         coded = query["u"][0][2:]          # «a1» + base64 without padding
         try:
             url = base64.urlsafe_b64decode(coded + "=" * (-len(coded) % 4)).decode("utf-8")
         except ValueError:
             return ""
+    if _belongs((urlsplit(url).hostname or "").lower(), "duckduckgo.com") and urlsplit(url).path == "/y.js":
+        return ""       # an advert
     return url if is_public(url) else ""
 
 
@@ -101,7 +107,7 @@ def tidy(rows: list[dict]) -> list[dict]:
     out, seen = [], set()
     for row in rows:
         url = real_url(row.get("url"))
-        if not url or url in seen or "duckduckgo.com/y.js" in url:      # y.js = an advert
+        if not url or url in seen:
             continue
         seen.add(url)
         out.append({"title": row["title"], "url": url, "snippet": row.get("snippet") or ""})
