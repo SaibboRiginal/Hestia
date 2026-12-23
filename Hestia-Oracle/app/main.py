@@ -949,13 +949,6 @@ class FeedbackResponse(BaseModel):
     feedback: dict[str, Any]
 
 
-class ActionApprovalResponseRequest(BaseModel):
-    approval_token: str
-    approve: bool
-    actor: Optional[str] = None
-    client_instructions: Optional[str] = None
-
-
 class AthenaHintIngestRequest(BaseModel):
     hint_id: Optional[str] = None
     source: str = "athena"
@@ -1509,32 +1502,6 @@ def stop_turn_endpoint(body: dict = Body(...)):
 def open_questions_endpoint(session_id: str):
     """Questions the assistant asked in this session still waiting for an answer (clients redraw them after a reload)."""
     return {"session_id": session_id, "questions": engine.open_questions(session_id)}
-
-
-@app.post("/api/actions/approval/respond")
-def action_approval_response_endpoint(req: ActionApprovalResponseRequest):
-    """Resolve a pending high-impact action approval token."""
-    try:
-        result = engine.respond_high_impact_action_approval(
-            approval_token=req.approval_token,
-            approve=req.approve,
-            actor=req.actor,
-            client_instructions=req.client_instructions,
-        )
-        status = str(result.get("status") or "")
-        if status == "not_found":
-            raise HTTPException(
-                status_code=404, detail="approval token not found or expired")
-        if status == "invalid":
-            raise HTTPException(status_code=400, detail=str(
-                result.get("error") or "invalid approval payload"))
-        return result
-    except HTTPException:
-        raise
-    except Exception as e:
-        logger.exception(
-            "event=unhandled_error_action_approval_response_endpoint Unhandled error in action approval response endpoint")
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.get("/api/user/controls")

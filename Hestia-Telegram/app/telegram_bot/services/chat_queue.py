@@ -152,7 +152,7 @@ def _answer(items: list[dict]) -> tuple[bool, str]:
     queued = [{"text": str(i["text"]), "written_at": i.get("created_at")} for i in items]
     try:
         result = ask_oracle(chat_id, str(last["session_id"]), "", status_msg.message_id, queued=queued)
-        send_oracle_questions(chat_id, str(last["session_id"]), result.signals, result.questions)
+        send_oracle_questions(chat_id, str(last["session_id"]), result.questions)
         return True, ""
     except OracleUnavailable as exc:
         core.bot.edit_message_text(tr("<i>I can't answer yet: it stays in the queue.</i>"),

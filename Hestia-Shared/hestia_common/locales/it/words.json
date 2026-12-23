@@ -1469,6 +1469,8 @@
   "(?<!non )\\b(?:ho|abbiamo)\\s+(?:gi[àa]\\s+)?(?:registrat|salvat|annotat|segnat|impostat|creat|aggiunt|rimoss|cancellat|eliminat|spostat|ridott|programmat|memorizzat|attivat|disattivat)\\w*",
   "\\b(?:registro|annoto|riduco|sposto|cancello|elimino|imposto|programmo|memorizzo)\\s+(?:la|il|lo|gli|le|i|per|tutt|ogni)\\b"
  ],
+ "oracle.no_confirm": ["(?<!non )fa(?:llo|i|re)?\\s+(?:tutto\\s+)?(?:in automatico|da sol[oa])", "senza chieder", "senza conferm", "non (?:mi )?chieder(?:mi)?(?: pi[uù])? (?:conferma|niente|nulla|ogni volta)", "non chiedermi pi[uù]", "modalit[aà] automatica"],
+ "oracle.ask_confirm": ["chiedimi (?:sempre|prima|ogni volta)", "chiedi(?:mi)? sempre conferma", "modalit[aà] manuale"],
  "oracle.delete_ask": [
   "cancell",
   "elimin",

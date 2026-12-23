@@ -10272,5 +10272,15 @@
   "Before the import": "Prima dell'importazione",
   "The answer did not arrive: try again from the notifications": "La risposta non è arrivata: riprova dalle notifiche",
   "I can't answer right now: message queued, I'll answer as soon as I can.": "Non posso rispondere adesso: messaggio in coda, ti rispondo appena posso.",
-  "In agenda": "In agenda"
+  "In agenda": "In agenda",
+  "Shall I go ahead?": "Procedo?",
+  "Yes, for this chat": "Sì, per questa chat",
+  "Too much time has passed: ask me again": "È passato troppo tempo: chiedimelo di nuovo",
+  "Not done, as you asked": "Va bene, non l'ho fatto",
+  "It did not work: {0}": "Non ha funzionato: {0}",
+  "When I ask before doing": "Quando ti chiedo conferma",
+  "Automatic: only before deleting": "Automatica: solo prima di cancellare",
+  "Manual: before every change": "Manuale: prima di ogni modifica",
+  "Automatic: I add and change at once, before deleting I ask; you can answer «yes, for this chat» or write «do it without asking». Emails always ask, in both.": "Automatica: aggiungo e modifico subito, prima di cancellare te lo chiedo; puoi rispondere «sì, per questa chat» o scrivermi «fallo senza chiedere». Per le email chiedo sempre, in tutte e due.",
+  "alt::Done: {0}": "Fatto: {0}"
 }

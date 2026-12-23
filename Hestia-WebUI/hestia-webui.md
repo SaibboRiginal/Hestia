@@ -141,6 +141,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - Dashboards from the chat: Hestia reads `webui_widgets` / `webui_dashboards` and proposes `webui.dashboards`
   (Themis, layer `client:webui`); the confirm card appears in the same chat (ChatHub sends the answer with
   `client: webui`, shows the outcome as a notice) and the WebUI reloads its config (also every 60 s).
+  The same card asks before a deletion (2026-12-23): one button per answer, «chat» counts as a yes, the notice shows
+  Oracle's `action.message`.
 - CSP: `script-src … blob:` (plugin modules), `img-src … https:` (module photos) and `media-src 'self' blob: data:`
   (every sound the site plays is a blob URL: without it «Ascolta», voice messages, Parla and the setup's voice try
   stayed silent, fixed 2026-11-07).

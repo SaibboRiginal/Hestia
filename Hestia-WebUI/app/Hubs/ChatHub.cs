@@ -314,7 +314,8 @@ public class ChatHub : Hub
                 && action.ValueKind == JsonValueKind.Object)
             {
                 var ok = action.TryGetProperty("ok", out var okEl) && okEl.ValueKind == JsonValueKind.True;
-                var approved = answer is "approve" or "yes";
+                var approved = answer is "approve" or "yes" or "chat";
+                var said = action.TryGetProperty("message", out var saidEl) ? saidEl.GetString() ?? "" : "";
                 await Clients.Caller.SendAsync("ReceiveEvent", new
                 {
                     type = "notice",
@@ -322,7 +323,7 @@ public class ChatHub : Hub
                     level = ok ? (approved ? "success" : "info") : "error",
                     icon = ok ? "check" : "alert",
                     title = ok ? (approved ? Texts.Tr("Approved") : Texts.Tr("Rejected")) : Texts.Tr("Failed"),
-                    detail = ok ? "" : Texts.Tr("The answer did not arrive: try again from the notifications"),
+                    detail = said.Length > 0 ? said : ok ? "" : Texts.Tr("The answer did not arrive: try again from the notifications"),
                     data = new { question_id = questionId, answer },
                 });
             }

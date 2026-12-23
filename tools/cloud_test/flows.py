@@ -1233,6 +1233,38 @@ def flow_shell(ctx: dict) -> None:
                 + ("; «Done» row with Undo" if undo_frame else "; no «Done» frame"))
     step(A, "Conversations: label from the chat, pin, title, open again")(chats)
 
+    def asks():
+        def mood() -> str:
+            return api("psyche", "POST", "api/mood", {"mood": 4, "note": f"bench {RUN}"})["id"]
+
+        def there(mid: str) -> bool:
+            return mid in json.dumps(api("psyche", "GET", "api/mood/history", query={"days": 2}))
+
+        def delete(mid: str, sid: str, words: str = "") -> dict | None:
+            r = chat('cancella questo umore%s #tool mood_delete {"id": "%s", "confirm_text": "umore di prova"}' % (words, mid), session=sid)
+            return next((e for e in r["events"] if e.get("type") == "question"), None)
+
+        def tap(q: dict, value: str) -> dict:
+            code, out = http("POST", f"{ORACLE}/api/chat/question-answer",
+                             {"session_id": "x", "question_id": q["question_id"], "answer": value, "client": "webui"})
+            need(code == 200, f"the answer to the card → {code} {str(out)[:200]}")
+            return out["action"]
+        one, two, sid = mood(), mood(), f"bench-ask-{RUN}"
+        q = delete(one, sid)
+        need(q and there(one), "deleted without asking")
+        need("umore di prova" in q["prompt"] and len(q["options"]) == 3, f"card: {str(q)[:300]}")
+        need(tap(q, "no")["approved"] is False and there(one), "«No» deleted it")
+        q = delete(one, sid)
+        reply = chat("sì", session=sid)["reply"]
+        need(not there(one), f"«sì» written in the chat did not delete it: {reply[:120]}")
+        q = delete(two, sid)
+        need(tap(q, "chat")["ok"] and not there(two), "«for this chat» did not delete it")
+        three, four = mood(), mood()
+        need(delete(three, sid) is None and not there(three), "it asked again in the same chat")
+        need(delete(four, sid + "b", ", fallo senza chiedere") is None and not there(four), "it asked although told not to")
+        return "asks before deleting, «No», «Yes», «sì» written, «for this chat» and «do it without asking» respected"
+    step(A, "Deleting from the chat asks first")(asks)
+
     def push_key():
         code, out = http("GET", f"{WEBUI}/api/webui/plugins/hermes/call/api/ui/push/key")
         need(code in (200, 503), f"push key → {code} {str(out)[:200]}")
