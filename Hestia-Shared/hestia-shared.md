@@ -707,3 +707,5 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23 (asking before deleting)**: `locales/*/words.json` has `oracle.no_confirm` («do it without asking») and
 `oracle.ask_confirm` («ask me first»), read by Oracle in the owner's own message.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.

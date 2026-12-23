@@ -241,7 +241,7 @@ def _build_geocoding_candidates(payload: dict) -> list[str]:
 
 PRICE_RANGE = (0.5, 2.0)        # a new price outside this ratio of the old one is some other amount
 AMOUNT_RE = re.compile(r"(?:€|\beuro?\b)\s*(\d{1,3}(?:[.\s]\d{3})+|\d{3,})(?!\d)"
-                        r"|(\d{1,3}(?:[.\s]\d{3})+|\d{3,})(?:,\d{2})?\s*(?:€|\beuro?\b)(?!\s*/?\s*(?:m\s*[²2q]|mq))",
+                        r"|(?<!\d)(\d{1,3}(?:[.\s]\d{3}){1,4}|\d{3,})(?:,\d{2})?\s*(?:€|\beuro?\b)(?!\s*/?\s*(?:m\s*[²2q]|mq))",
                         re.IGNORECASE)
 
 

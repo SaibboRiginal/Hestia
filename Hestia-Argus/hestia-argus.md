@@ -310,3 +310,5 @@ One proposal per event even when more services report it: the areas already cove
 fails. The title is written without the assistant's voice, in the owner's language.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): every time in the reports and alerts carries its zone (UTC): without it a page read it as local time.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

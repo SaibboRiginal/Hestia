@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat |
 | **Status** | Done |
 
@@ -54,6 +54,13 @@ Medium notes:
 |---|---|---|
 | Text of an exception in an answer | 29 | `hestia_common.errors.why`: message kept when raised on purpose, only the kind for library errors; the rest in the log |
 | Value of a request written in the WebUI log | 13 | `LogText.Line`: one line only |
+
+### Last note before 1.1.0 (#99, came in with PR #182)
+The path of a folder of the documents (`Calliope.folder_by_path`) is split on the separator alone, then the pieces are stripped.
+GitHub follows only some of the ways a text comes in, so every pattern of the Python code was also tried on long runs of the
+characters it mentions: the slow ones on text from outside (listing pages and mails in Scout, PayPal, documents, chat, voice, notices)
+start only at the beginning of the run (`(?<!\d)`, `(?<!\s)`) or have a bounded length. Same results as before on random texts,
+except a year next to a price («in 2024 350.000 €»), which was read as one number.
 
 No new setting or endpoint.
 

@@ -158,7 +158,7 @@ _URL = re.compile(r"https?://\S+")
 _HTML = re.compile(r"<[^<>]+>")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍⬀-⯿]")
 _MD_MARKS = re.compile(r"(^|\s)[#>]+\s|[*_~|]+")
-_BULLET = re.compile(r"^\s*[-•]\s+", re.MULTILINE)
+_BULLET = re.compile(r"^[^\S\n]*[-•]\s+", re.MULTILINE)
 
 
 def speakable(text: str) -> str:

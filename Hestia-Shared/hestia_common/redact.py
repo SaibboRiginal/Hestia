@@ -32,7 +32,7 @@ _RULES: list[tuple[str, re.Pattern, str]] = [
     ("telegram_bot", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{30,}\b"), "[token]"),
     ("google_oauth", re.compile(r"\b(?:ya29\.[A-Za-z0-9_-]{20,}|1//[A-Za-z0-9_-]{20,})"), "[token]"),
     ("chat_id", re.compile(r"(?i)\b(chat[_ ]?id|user[_ ]?id|owner|from_id)(\s*[=:]\s*)-?\d{5,}"), r"\1\2[id]"),
-    ("email", re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[email]"),
+    ("email", re.compile(r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"), "[email]"),
     ("iban", re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b"), "[iban]"),
     ("card", re.compile(r"\b(?:\d{4}[ -]?){3}\d{4}\b"), "[card]"),
     ("phone", re.compile(r"(?<![\w.])(?:\+\d{2,3}[ .-]?\d{2,4}[ .-]?\d{3,4}(?:[ .-]?\d{1,4})?|3\d{2}[ .-]?\d{3}[ .-]?\d{3,4})(?![\w.])"),

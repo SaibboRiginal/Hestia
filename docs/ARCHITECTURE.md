@@ -881,6 +881,7 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - a regular expression on text from outside (mail, statements, chat, notifications) must take linear time: no `\s*` or
   `.*` next to something that matches the same characters; collapse the spaces first (`" ".join(text.split())`), exclude
   the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
+  a run read from its middle too (`\d+\s*m`, `\s*,`) starts only at its beginning: `(?<!\d)\d+`, `(?<!\s)\s*`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error

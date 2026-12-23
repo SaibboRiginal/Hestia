@@ -177,3 +177,23 @@ def test_a_wrong_position_is_put_right_when_the_address_is_known():
     out = enrich_payload_geolocation({"url": A, "address": "via Lecco 9, Monza", "location": wrong}, _Map())
     assert out["location"]["lat"] == 45.59
     assert "location" not in enrich_payload_geolocation({"url": A, "address": None, "location": wrong}, _Map())
+
+
+def test_a_year_before_the_price_is_not_part_of_it():
+    from worker.extractor import amounts_in
+    assert amounts_in("built in 2024 350.000 €") == [350000]
+
+
+def test_a_long_page_does_not_stop_the_reading():
+    """GitHub notes 2026-12-23: patterns that read a long run of digits or spaces again from each of its characters."""
+    import time
+    from worker.extractor import amounts_in
+    from worker.sites.idealista import IdealistaSiteHandler
+    from worker.sites.immobiliare import ImmobiliareSiteHandler
+    start = time.monotonic()
+    for text in ("0" * 40000, "1.000." * 8000, " \n" * 20000, "0 " * 20000):
+        amounts_in(text)
+        IdealistaSiteHandler._extract_money_int(text)
+        ImmobiliareSiteHandler._extract_money_int(text)
+    assert time.monotonic() - start < 3
+    assert IdealistaSiteHandler._extract_money_int("125.000 €") == ImmobiliareSiteHandler._extract_money_int("da 125.000 €") == 125000
