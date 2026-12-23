@@ -266,7 +266,7 @@ class Documents:
         if self.store.data("folder", str(path or "")):
             return self._live_folder(path)
         fid = ""
-        for part in [x for x in re.split(r"\s*[/›>]\s*", str(path or "").strip()) if x]:
+        for part in [x.strip() for x in re.split(r"[/›>]", str(path or "")) if x.strip()]:
             fid = self.new_folder(part, fid)["id"]
         return fid
 

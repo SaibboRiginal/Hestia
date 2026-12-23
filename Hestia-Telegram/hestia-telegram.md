@@ -341,3 +341,5 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 finds nothing to run, and a result closes only its own action. A final answer Telegram refuses to put in its message waits
 the time Telegram asks, else arrives as a new one. `<br>` becomes a new line, code is left as written. A question asked
 while reading a file arrives like in any other turn. `session_store` writes whole files, one thread at a time.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

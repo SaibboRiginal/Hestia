@@ -32,7 +32,7 @@ FACTS_SECONDS = 15        # the page asks the facts, then the sentence: the modu
 RETRY_SECONDS = 600       # the model did not answer: the fixed sentence stays this long before trying again
 EVENING_HOUR = 17         # offers like «How are you?» belong to the evening
 OWN_PLACE = ("chronos", "hermes")   # the times come from the day, the notices have their own list: not from the pieces
-_NAMES = re.compile(r"\s*(?:,|;)\s*")
+_NAMES = re.compile(r"[,;]")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u20E3]")
 
 
@@ -49,7 +49,7 @@ def _names(text: str) -> tuple[str, list[str]]:
     head, sep, tail = text.partition(": ")
     if not sep:
         return "", [text]
-    return head + sep, [n for n in _NAMES.split(tail) if n]
+    return head + sep, [n.strip() for n in _NAMES.split(tail) if n.strip()]
 
 
 def assemble(day_items: list[dict], pieces: list[dict], *, hour: int) -> dict[str, Any]:

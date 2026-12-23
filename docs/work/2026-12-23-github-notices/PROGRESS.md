@@ -7,3 +7,4 @@
 - [x] `python tools/governance/precheck.py`
 - [x] The 29 high security notes: fixes, regression tests, same analysis run again: 0 high
 - [x] The 42 medium notes (same PR): `hestia_common.errors.why`, WebUI `LogText.Line`; same analysis run again
+- [x] Note #99 (folder path) and the other slow patterns that GitHub does not list; analysis of the whole main again

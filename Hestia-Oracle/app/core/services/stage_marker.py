@@ -15,8 +15,8 @@ from typing import Iterator
 
 from hestia_common.stage import EVENT, MAX_ORDERS, grammar, parse
 
-_MARKER = re.compile(r"[ \t]*\[\[\s*m\s*:\s*([^\]\n]{1,90})\]\]")
-_OPEN = re.compile(r"[ \t]*(?:\[(?:\[\s*(?:m\s*(?::[^\]\n]*\]?)?)?)?)?$")
+_MARKER = re.compile(r"(?<![ \t])[ \t]*\[\[\s*m\s*:\s*([^\]\n]{1,90})\]\]")
+_OPEN = re.compile(r"(?<![ \t])[ \t]*(?:\[(?:\[\s*(?:m\s*(?::[^\]\n]*\]?)?)?)?)?$")
 _MAX_HELD = 100           # longer than any marker: past this it is normal text
 DONE = "\N{OK HAND SIGN}"  # the whole answer was an order: something is still written
 

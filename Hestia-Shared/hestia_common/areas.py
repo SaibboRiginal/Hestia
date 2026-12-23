@@ -98,7 +98,7 @@ def area_of(tool: dict, module: str = "") -> dict:
     return _BY_KEY[SERVICE_AREAS.get(str(module or tool.get("module") or "").lower(), "other")]
 
 
-_PARENS = re.compile(r"\s*\([^()]*\)")
+_PARENS = re.compile(r"(?<!\s)\s*\([^()]*\)")
 _CAPS = re.compile(r"\b([A-ZÀ-Ý]{2,})\b")
 _KEEP_CAPS = {"AI", "PDF", "MCP", "ICS", "CSV", "JSON", "OK", "IVA", "PIN", "TV", "UV", "WC", "PC", "RCA", "F24",
               "IMU", "TARI", "GPS", "SMS", "LLM", "URL", "ID", "HA"}
@@ -132,7 +132,7 @@ def for_people(tool: dict | str, limit: int = 160, lang: str | None = None) -> s
         head, _, _tail = first.partition(sep)
         if _tail and len(first) > limit:
             first = head
-    first = re.sub(r"\s+([,.;:])", r"\1", first).strip(" ,;:—-")
+    first = re.sub(r"(?<!\s)\s+([,.;:])", r"\1", first).strip(" ,;:—-")
     if len(first) > limit:
         first = first[:limit - 1].rsplit(" ", 1)[0] + "…"
     if first and not first.endswith((".", "!", "?", "…")):

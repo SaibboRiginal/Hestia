@@ -250,3 +250,5 @@ The export honours «masked» and «include what is not reviewed» as the caller
 
 «Download redacted» and «Download in clear» of the page build the file again (`POST /api/metis/export` passed the choices by position and always
 failed; the tool used by the assistant worked).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

@@ -234,3 +234,5 @@ every client. An exercise is found by name or by id.
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): in the sets written by hand a weight can have the comma: «squat 82,5x8, 80x8» or «82,5x8,80x8»; «8,7,6» is still three sets of repetitions, and «80 kg x 8» can have the spaces.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): in the running workout a weight typed but not confirmed follows its set when warm-ups are added or removed, and is dropped when the exercise is replaced; weights are written with the language's decimal separator.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

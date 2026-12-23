@@ -386,3 +386,5 @@ and the one line of the card. Price changes are kept in `payload.price_history` 
 Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles), `listing.ts` (one house), `wish.ts` (sentence, window, side bar).
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a cycle that fails keeps in its state the message of an error raised on purpose, or only its kind; the whole text is in the log.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

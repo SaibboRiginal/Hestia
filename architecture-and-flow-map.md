@@ -523,3 +523,6 @@ when it was raised on purpose, only the kind (`ConnectionError`) when it comes f
 2. «New conversation» (site `sessions/clear`, Telegram `/new`) → new id, the one before stays in the history. A chat opened
    from the history → `POST /api/webui/sessions/open` → gauge, «Compact», reactions and reload are about it.
 3. Forge or a module → Oracle `/api/llm/chat` → LLM bus (local models) → model.
+
+### Patterns on long texts 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
+No flow changes: the texts from mail, pages, chat and notices pass through the same steps, read in linear time.

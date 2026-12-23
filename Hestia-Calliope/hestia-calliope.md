@@ -70,3 +70,5 @@ Provider «Documents» for the WebUI «Search everything» box: `GET /api/office
   `POST /{id}/send` (Hermes event with `files`, `_origin` telegram: Telegram sends the file under the message).
 - Tools: `document_create` takes `folder` and `document` (new content, same place and id); new `document_read`, `document_move`, `document_rename`;
   `document_created_delete` puts in the trash. Every tool finds a document by id or title.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
