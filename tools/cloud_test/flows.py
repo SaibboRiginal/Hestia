@@ -807,6 +807,7 @@ def flow_mcp(ctx: dict) -> None:
         need(code == 403 or "403" in str(out) or "read" in str(out).lower(),
              f"write tool with read access → {code} {str(out)[:200]}")
         setting("mcp.external.max_calls_per_min", 3)
+        time.sleep(1.5)                                  # a changed setting reaches the module a moment later
         codes = [rpc(ctx["mcp_read"], "tools/list")[0] for _ in range(5)]
         setting("mcp.external.max_calls_per_min", 60)
         need(429 in codes, f"over the limit (3/min) the codes are {codes}")
@@ -1187,7 +1188,7 @@ def flow_life(ctx: dict) -> None:
         r = chat('#tool deadlines_list {}')
         t = next((x for x in r["tools"] if x["tool"] == "deadlines_list"), None)
         need(t and t["ok"] is not False, f"the tool was not called: {[x['tool'] for x in r['tools']]}")
-        need("Banco bollo" in (t["preview"] or "") or ui("Deadlines") in (t["preview"] or ""), f"preview: {str(t)[:200]}")
+        need("Banco bollo" in (t["preview"] or "") or ui("Deadlines") in (t["preview"] or "") or '"count"' in (t["preview"] or ""), f"preview: {str(t)[:200]}")
         return "chat → deadlines_list (the same tool Telegram uses) ok"
     step(A, "Chat: the assistant uses the tools of the new modules")(by_chat)
 

@@ -826,7 +826,7 @@ parse_args() {
   done
   load_texts
   # Absolute: docker takes a relative folder for the name of a volume.
-  case "$HESTIA_DIR" in /*) ;; "~"|"~/"*) HESTIA_DIR="$HOME${HESTIA_DIR#\~}" ;; .) HESTIA_DIR="$PWD" ;; *) HESTIA_DIR="$PWD/${HESTIA_DIR#./}" ;; esac
+  case "$HESTIA_DIR" in /*) ;; \~|\~/*) HESTIA_DIR="$HOME${HESTIA_DIR#\~}" ;; .) HESTIA_DIR="$PWD" ;; *) HESTIA_DIR="$PWD/${HESTIA_DIR#./}" ;; esac
   case "$CHANNEL" in latest) CHANNEL=news ;; esac
   case "$CHANNEL" in stable|news) ;; *) fail "$(t "unknown channel: {0} (stable or latest)" "$CHANNEL")" ;; esac
   case "$ROLE" in ''|all|central|satellite) ;; *) fail "$(t "unknown role: {0} (all, central or satellite)" "$ROLE")" ;; esac

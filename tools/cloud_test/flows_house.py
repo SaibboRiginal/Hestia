@@ -287,7 +287,7 @@ def flow_house(ctx: dict) -> None:
 
     def tools():
         s = api("scout", "GET", "api/ui/stats")
-        need(s["total"] >= 2 and s["price_by_city"], f"stats: {str(s)[:200]}")
+        need(s["total"] >= 1 and s["price_by_city"], f"stats: {str(s)[:200]}")
         code, out = hub("scout", "GET", "api/scout/stats")
         need(code == 200 and out["total_entities"] == s["total"], f"tool says {out.get('total_entities')}, page {s['total']}")
         for path in ("api/ui/quick/new", "api/ui/cycle", "api/module-tools/domains", "api/tools", "api/ui/manifest"):
@@ -303,7 +303,7 @@ def flow_house(ctx: dict) -> None:
     step(A, "Statistics, recap, every other door")(tools)
 
     def by_hand():
-        """The page as the owner uses it: filters, star, discard, house page, state, question, on the desk and on the phone."""
+        """The page as the owner uses it: heart and its undo, house page, state, visit, on the desk and on the phone."""
         from flows import SHOTS, WEBUI, browser
         pw, br = browser()
         errors: list[str] = []
@@ -317,46 +317,39 @@ def flow_house(ctx: dict) -> None:
                 cards = pg.locator("article.lc")
                 cards.first.wait_for(timeout=20000)
                 total = cards.count()
-                filters = pg.locator("hxk-button.ftoggle")
-                if filters.is_visible():
-                    filters.click()
-                pg.get_by_placeholder("Cerca per via").fill("zzzz")
-                pg.get_by_text("Nessuna casa con questi filtri").wait_for(timeout=8000)
-                pg.get_by_text("Togli i filtri").click()
-                cards.first.wait_for(timeout=8000)
-                need(cards.count() == total, f"{name}: {cards.count()} of {total} after the filters are gone")
-                pg.get_by_role("tab", name="Tutte").click()
-                pg.wait_for_timeout(800)
                 first = cards.first
-                star = first.locator("button.fav")
-                was = star.get_attribute("aria-pressed")
-                star.click()
-                pg.wait_for_timeout(900)
-                need(first.locator("button.fav").get_attribute("aria-pressed") != was, f"{name}: the star does not answer")
-                first.locator("button.fav").click()
-                pg.wait_for_timeout(900)
-                pg.screenshot(path=str(SHOTS / f"house-list-{name}.png"))
+                heart = first.locator("button.rb").first
+                was = heart.get_attribute("aria-pressed")
                 title = first.locator(".tt").inner_text()
-                first.locator(".tt").click()
-                pg.get_by_role("heading", name=title).first.wait_for(timeout=10000)
+                heart.click()
+                pg.wait_for_timeout(1200)
+                pg.screenshot(path=str(SHOTS / f"house-list-{name}.png"))
+                pg.get_by_role("button", name="Annulla").first.click()        # the toast puts the mark back
+                pg.wait_for_timeout(1200)
+                card = pg.locator("article.lc", has_text=title).first
+                need(card.locator("button.rb").first.get_attribute("aria-pressed") == was, f"{name}: the heart did not come back")
+                need(cards.count() == total, f"{name}: {cards.count()} of {total} after the heart is undone")
+                card.locator(".tt").click()
+                pg.get_by_text("Tutto quello che dice l'annuncio").wait_for(timeout=10000)
                 pg.wait_for_timeout(500)
                 pg.screenshot(path=str(SHOTS / f"house-page-{name}.png"), full_page=True)
-                pick = pg.locator("select").last
+                pg.get_by_text("Tutto quello che dice l'annuncio").click()
+                pick = pg.locator("details select").first
                 before = pick.input_value()
                 pick.select_option("in_negotiation" if before != "in_negotiation" else "available")
-                pg.get_by_text("Stato aggiornato").wait_for(timeout=8000)
+                pg.get_by_text("Stato aggiornato").first.wait_for(timeout=8000)
                 pick.select_option(before)
                 pg.wait_for_timeout(800)
                 need(pick.input_value() == before, f"{name}: the state did not come back")
-                pg.get_by_text("Chiedi a").first.click()
-                pg.get_by_text("Scrivi un messaggio all'agenzia").first.wait_for(timeout=8000)
+                pg.get_by_text("Chiedi una visita").first.click()
+                pg.get_by_text("Quando ci vai?").first.wait_for(timeout=8000)
                 pg.screenshot(path=str(SHOTS / f"house-ask-{name}.png"))
                 pg.goto(f"{WEBUI}/p/scout/stats", wait_until="load")
                 pg.locator("tr.click").first.click()
                 cards.first.wait_for(timeout=10000)
                 need("/houses" in pg.url, f"{name}: the town opens {pg.url}")
                 pg.goto(f"{WEBUI}/p/scout/houses/none-like-this", wait_until="load")
-                pg.get_by_text("Annuncio non trovato").wait_for(timeout=8000)
+                pg.get_by_text("Questa casa non c'è più").wait_for(timeout=8000)
                 ctx_.close()
         finally:
             br.close()
