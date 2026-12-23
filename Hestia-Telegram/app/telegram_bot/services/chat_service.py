@@ -316,7 +316,7 @@ def _one_turn(message, chat_id, user_text: str, *, status_msg=None, spoken: bool
         except Exception as exc:              # the text reply is already there: voice is an addition
             logger.warning("[🔄] event=voice_after_reply_failed chat_id=%s error=%s", chat_id, exc)
         stickers.send(chat_id, result.signals)
-        send_oracle_questions(chat_id, session_id, result.signals, result.questions)
+        send_oracle_questions(chat_id, session_id, result.questions)
         return result.signals
     except Exception as error:
         if isinstance(error, OracleUnavailable):
@@ -352,55 +352,38 @@ def handle_chat_message(message) -> None:
 
 # ── confirm cards Oracle asks for ────────────────────────────────────────────
 
-def _confirm_keyboard(token: str, confirm_label: str = "Confirm", cancel_label: str = "Cancel",
-                      danger: bool = False):
-    return ui.keyboard([[ui.button(ui.strip_emoji(confirm_label) or tr("Confirm"), f"confirm:{token}",
-                                   style="danger" if danger else "success"),
-                         ui.button(ui.strip_emoji(cancel_label) or tr("Cancel"), f"cancel:{token}")]])
+def _question_keyboard(token: str, labels: list[str]):
+    """One button per answer: the first says yes, the last says no, the ones between have a row of their own."""
+    first = ui.button(labels[0], f"confirm:{token}", style="success")
+    last = ui.button(labels[-1], f"cancel:{token}")
+    between = [[ui.button(label, f"confirm:{token}:{i}")] for i, label in enumerate(labels[1:-1], 1)]
+    return ui.keyboard([[first], *between, [last]] if between else [[first, last]])
 
 
-def send_oracle_questions(chat_id, session_id: str, streamed_signals: list, streamed_questions: list) -> None:
+def send_oracle_questions(chat_id, session_id: str, streamed_questions: list) -> None:
     """Confirm cards Oracle asked for during the turn."""
     for question in streamed_questions:
         if str(question.get("question_id") or "").startswith("ask_"):
             assistant_questions.send(chat_id, session_id, question)   # the assistant itself asks (v3 A)
-            continue
-        if not question.get("id") and question.get("question_id"):
+        elif question.get("question_id"):
             _send_module_question(chat_id, session_id, question)
-            continue
-        token = str(question.get("id") or "").strip()
-        if not token:
-            continue
-        options = question.get("options") if isinstance(question.get("options"), list) else []
-        confirm_label = str(options[0]).strip() if len(options) >= 1 and str(options[0]).strip() else tr("Confirm")
-        cancel_label = str(options[1]).strip() if len(options) >= 2 and str(options[1]).strip() else tr("Cancel")
-        signal_match = next((sig for sig in streamed_signals
-                             if str(sig.get("event") or "") == "action.approval.required"
-                             and str((sig.get("data") or {}).get("approval_token") or "") == token), {})
-        trace_id = str(signal_match.get("trace_id") or question.get("trace_id") or "").strip()
-        store.put_pending(token, {"action": "oracle_high_impact_approval", "chat_id": str(chat_id),
-                                  "trace_id": trace_id or None})
-        header = ui.strip_emoji(question.get("header") or tr("Confirm?"))
-        prompt = str(question.get("prompt") or "").strip()
-        core.bot.send_message(chat_id, ui.card(header, [escape(prompt)] if prompt else [], tone="warning"),
-                              parse_mode="HTML", reply_markup=_confirm_keyboard(token, confirm_label, cancel_label))
 
 
 def _send_module_question(chat_id, session_id: str, question: dict) -> None:
-    """A confirm card a module asked for in this chat (e.g. a settings proposal): two buttons; the answer goes back
-    to Oracle, which routes the module's action."""
+    """A confirm card of this chat (a settings proposal, something to delete): one button per answer; the answer goes
+    back to Oracle, which does what it stands for."""
     options = [o for o in (question.get("options") or []) if isinstance(o, dict) and o.get("value")]
     if len(options) < 2:
         options = [{"label": tr("Yes"), "value": "yes"}, {"label": tr("No"), "value": "no"}]
     token = uuid.uuid4().hex[:16]
-    labels = [ui.strip_emoji(options[0].get("label") or tr("Yes")), ui.strip_emoji(options[1].get("label") or tr("No"))]
+    labels = [ui.strip_emoji(o.get("label") or o["value"]) for o in options]
     store.put_pending(token, {"action": "oracle_question", "chat_id": str(chat_id), "session_id": session_id,
-                              "question_id": str(question.get("question_id")), "confirm": str(options[0]["value"]),
-                              "cancel": str(options[1]["value"]), "labels": labels})
+                              "question_id": str(question.get("question_id")),
+                              "values": [str(o["value"]) for o in options], "labels": labels})
     header = ui.strip_emoji(question.get("header") or tr("Confirm?"))
     lines = [escape(str(question["prompt"]))] if question.get("prompt") else []
     core.bot.send_message(chat_id, ui.card(header, lines), parse_mode="HTML",
-                          reply_markup=_confirm_keyboard(token, labels[0], labels[1]))
+                          reply_markup=_question_keyboard(token, labels))
 
 
 def _done(call, line: str, note: str) -> None:
@@ -419,6 +402,7 @@ def _done(call, line: str, note: str) -> None:
 def handle_confirmation(call) -> None:
     """``confirm:<token>`` / ``cancel:<token>`` (also ``confirm_cmd``/``cancel_cmd`` on older messages)."""
     action, _, token = str(call.data or "").partition(":")
+    token, _, between = token.partition(":")
     cancel = action in ("cancel", "cancel_cmd")
     payload = store.pop_pending(token)
     if not payload:
@@ -429,12 +413,17 @@ def handle_confirmation(call) -> None:
         core.bot.answer_callback_query(call.id, tr("This request is already closed"))
         return
     if payload.get("action") == "oracle_question":
-        answer = payload["cancel"] if cancel else payload["confirm"]
-        label = payload["labels"][1] if cancel else payload["labels"][0]
+        values = payload.get("values") or [payload["confirm"], payload["cancel"]]     # a card of an older version has two
+        choice = -1 if cancel else int(between) if between.isdigit() and int(between) < len(values) else 0
+        answer, label = values[choice], payload["labels"][choice]
         status, result = core.oracle_post("api/chat/question-answer", {
             "session_id": payload["session_id"], "question_id": payload["question_id"], "answer": answer,
-            "client": "telegram"}, timeout=20)
-        ok = 0 < status < 400 and (result.get("action") or {}).get("ok", True)
+            "client": "telegram"}, timeout=60)
+        outcome = result.get("action") if isinstance(result, dict) and isinstance(result.get("action"), dict) else {}
+        if 0 < status < 400 and outcome.get("message"):      # said by Oracle: done, not done, too late
+            _done(call, f"<i>{escape(outcome['message'])}</i>", label)
+            return
+        ok = 0 < status < 400 and outcome.get("ok", True)
         if not ok:
             logger.warning("[🔄] event=oracle_question_answer_failed question_id=%s status=%s",
                            payload["question_id"], status)
@@ -442,28 +431,6 @@ def handle_confirmation(call) -> None:
             core.bot.answer_callback_query(call.id, tr("Failed, try again"))
             return
         _done(call, f"<i>{escape(label)}</i>", label)
-        return
-    if payload.get("action") == "oracle_high_impact_approval":
-        status, result = core.oracle_post("api/actions/approval/respond", {
-            "approval_token": token, "approve": not cancel, "actor": str(call.from_user.id),
-            "client_instructions": core.build_client_instructions_for_chat(str(call.message.chat.id))},
-            timeout=35, trace_id=payload.get("trace_id"))
-        if status == 404:
-            _done(call, tr("<i>Expired</i>"), tr("Expired"))
-            return
-        if not 0 < status < 400:
-            logger.warning("event=oracle_action_approval_failed status=%s", status)
-            store.put_pending(token, payload)
-            core.bot.answer_callback_query(call.id, tr("Failed, try again"))
-            return
-        if cancel or str(result.get("status") or "") == "canceled":
-            _done(call, tr("<i>Cancelled</i>"), tr("Cancelled"))
-            return
-        text = str((result.get("result") or {}).get("text") or "").strip() if isinstance(result.get("result"),
-                                                                                       dict) else ""
-        _done(call, tr("🟢 <i>Done</i>"), tr("Done"))
-        if text:
-            core.send_user_message(call.message.chat.id, core.format_for_telegram(text))
         return
     core.bot.answer_callback_query(call.id, tr("Done"))
 
@@ -594,7 +561,7 @@ def handle_file_as_document(message) -> None:
             consume_oracle_stream(res, renderer, signals, questions)
         renderer.finish()
         voice_service.after_reply(chat_id, renderer, spoken=False)
-        send_oracle_questions(chat_id, session_id, signals, questions)
+        send_oracle_questions(chat_id, session_id, questions)
     except Exception as error:
         down = isinstance(error, (requests.ConnectionError, requests.Timeout)) or (
             isinstance(error, requests.HTTPError) and getattr(error.response, "status_code", 0) in _DOWN_STATUSES)

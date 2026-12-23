@@ -556,7 +556,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    whoever starts an assistant turn says so in `X-Hestia-Origin: <kind>[:<ref>]`, set by the caller's code, never by
    the model. `user` (the owner's client, or `external` = an external AI through Hestia-MCP) may do anything;
    `routine` (a Chronos rule) may write but not delete; `autonomous` (a module on its own) may only propose, notify
-   and ask. No header from a non-user client = `autonomous`. Write tools return `undo`
+   and ask. In a turn written by the owner a deletion waits for their yes, in manual mode every change does (setting
+   `oracle.approval.mode`, `Hestia-Oracle/app/core/services/confirmations.py`). No header from a non-user client = `autonomous`. Write tools return `undo`
    (`hestia_common.mcp_helpers.undo`) when they can be undone; text sent outside the house (cloud model analysis,
    Forge prompts) passes through `hestia_common.redact`. Dated rules from Marko: `docs/MARKO-RULES.md`.
    A tool call never runs on a service's event loop (`hestia_common.mcp_helpers`, Hestia-MCP: worker thread), and a

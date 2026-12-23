@@ -35,11 +35,8 @@ EXPECTED = {
     "ORACLE_MEMORY_NOTICE_WAIT_SECONDS": ("oracle.memory.notice_wait", 8.0),
     "ORACLE_PREF_DOMAIN_SIM_THRESHOLD": ("oracle.memory.domain_threshold", 0.55),
     "ORACLE_FORCE_TELEGRAM_TARGET": ("oracle.memory.force_owner_target", True),
-    "ORACLE_HIGH_IMPACT_APPROVAL_ENABLED": ("oracle.approval.enabled", True),
-    "ORACLE_HIGH_IMPACT_APPROVAL_TTL_SECONDS": ("oracle.approval.ttl", 600),
-    "ORACLE_HIGH_IMPACT_APPROVAL_BULK_MIN_COUNT": ("oracle.approval.bulk_min_count", 2),
-    "ORACLE_HIGH_IMPACT_APPROVAL_METHODS": ("oracle.approval.methods", ["DELETE", "PUT", "PATCH"]),
-    "ORACLE_HIGH_IMPACT_APPROVAL_COMMANDS": ("oracle.approval.commands", []),
+    "ORACLE_HIGH_IMPACT_APPROVAL_ENABLED": ("oracle.approval.mode", "auto"),
+    "ORACLE_HIGH_IMPACT_APPROVAL_TTL_SECONDS": ("oracle.approval.ttl", 3600),
     "ORACLE_ATHENA_HINTS_ENABLED": ("oracle.hints.enabled", True),
     "ORACLE_ATHENA_HINTS_TTL_SECONDS": ("oracle.hints.ttl", 7200),
     "ORACLE_ATHENA_HINTS_MAX": ("oracle.hints.max", 300),
@@ -75,7 +72,7 @@ class TestDeclaredSettings:
         assert {"general", "food", "finance"} <= set(o.settings._defs[o.PREFERENCE_DOMAINS]["default"])
 
     def test_approval_gate_is_read_only_for_the_assistant(self):
-        for k in (o.APPROVAL_ENABLED, o.APPROVAL_TTL, o.APPROVAL_BULK_MIN, o.APPROVAL_METHODS, o.APPROVAL_COMMANDS):
+        for k in (o.APPROVAL_MODE, o.APPROVAL_TTL):
             assert o.settings._defs[k]["oracle"] == "read"
 
     def test_removed_env_vars_are_no_longer_read(self):
@@ -93,8 +90,8 @@ class TestLiveReads:
     def test_typed_readers_fall_back_on_bad_values(self, monkeypatch):
         monkeypatch.setitem(o.settings._effective, o.MAX_TURNS, "nope")
         assert o.get_int(o.MAX_TURNS) == 25
-        monkeypatch.setitem(o.settings._effective, o.APPROVAL_METHODS, "delete, put")
-        assert o.get_list(o.APPROVAL_METHODS, upper=True) == ["DELETE", "PUT"]
+        monkeypatch.setitem(o.settings._effective, o.AUDIO_MODELS, "delete, put")
+        assert o.get_list(o.AUDIO_MODELS, upper=True) == ["DELETE", "PUT"]
 
     def test_timeout_by_source(self, monkeypatch):
         monkeypatch.setitem(o.settings._effective, "oracle.timeouts.action_selection", 40)

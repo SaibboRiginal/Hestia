@@ -37,7 +37,9 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
 - Changes the assistant decides by itself (settings, agenda, memory clean-up, calendar moves, Forge tasks, new
   quick actions) are proposals delivered by Hermes; the owner confirms.
 - The owner's edits always win; a paused or cancelled item stays so (no fallback that re-creates it).
-- Turn authority (2026-10-24): a turn written by the owner can act (with the usual confirmation gate); a routine the
+- What the owner asks in chat (2026-12-23): two modes. Automatic: little things at once, a deletion asks, «for this whole
+  chat» or «do it without asking» stop the questions there. Manual: every change asks. In code: Oracle's `confirmations.py`.
+- Turn authority (2026-10-24): a turn written by the owner can act (with the confirmation gate above); a routine the
   owner wrote acts only inside its instruction; an autonomous turn only reads, proposes and notifies.
 
 ## R5 — Clients (2026-10-20, 2026-10-24)

@@ -1433,6 +1433,8 @@
   "i(?:'ve| have)\\s+(?:already\\s+)?(?:logged|saved|noted|marked|set|created|added|removed|cancelled|canceled|deleted|moved|reduced|scheduled|stored|enabled|disabled)\\b",
   "i(?:'ll| will)\\s+(?:log|note|reduce|move|cancel|delete|set|schedule|store)\\s+(?:the|it|your|all|every)\\b"
  ],
+ "oracle.no_confirm": ["(?<!not )(?<!n't )do (?:it|them|that|everything) (?:automatically|by yourself|on your own)", "without (?:asking|confirm)", "don'?t ask (?:me )?(?:again|every time|for confirmation)", "stop asking", "automatic mode", "auto mode"],
+ "oracle.ask_confirm": ["ask me (?:first|before|every time|always)", "always ask", "manual mode"],
  "oracle.delete_ask": [
   "delete",
   "remove",

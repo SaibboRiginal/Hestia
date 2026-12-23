@@ -180,11 +180,8 @@ DOMAIN_THRESHOLD = "oracle.memory.domain_threshold"
 PREFERENCE_DOMAINS = "oracle.memory.preference_domains"
 FORCE_OWNER_TARGET = "oracle.memory.force_owner_target"
 # High-impact approval gate (safety: the assistant may only read these)
-APPROVAL_ENABLED = "oracle.approval.enabled"
+APPROVAL_MODE = "oracle.approval.mode"
 APPROVAL_TTL = "oracle.approval.ttl"
-APPROVAL_BULK_MIN = "oracle.approval.bulk_min_count"
-APPROVAL_METHODS = "oracle.approval.methods"
-APPROVAL_COMMANDS = "oracle.approval.commands"
 # Athena hints, caches, background tasks
 HINTS_ENABLED = "oracle.hints.enabled"
 HINTS_TTL = "oracle.hints.ttl"
@@ -314,24 +311,13 @@ _MEMORY = [
             help="The alerts you ask for in chat («tell me when…») always come to you, ignoring other destinations the model proposes."),
 ]
 _APPROVAL = [
-    setting(APPROVAL_ENABLED, "Ask confirmation for important actions", "bool", True, group="Confirmations",
-            oracle="read", order=0,
-            help="Before deleting, changing or acting on several items the assistant asks you to confirm."),
-    setting(APPROVAL_TTL, "Validity of a confirmation request", "int", 600, group="Confirmations", min=30,
+    setting(APPROVAL_MODE, "When I ask before doing", "enum", "auto", group="Confirmations", oracle="read", order=0,
+            options=[("auto", "Automatic: only before deleting"), ("manual", "Manual: before every change")],
+            help=("Automatic: I add and change at once, before deleting I ask; you can answer «yes, for this chat» or write "
+                  "«do it without asking». Emails always ask, in both.")),
+    setting(APPROVAL_TTL, "Validity of a confirmation request", "int", 3600, group="Confirmations", min=30,
             max=86400, unit="s", oracle="read", order=1, advanced=True,
-            depends_on={"key": APPROVAL_ENABLED, "equals": True},
             help="After this time a confirmation request with no answer expires.", technical=True),
-    setting(APPROVAL_BULK_MIN, "Confirm if the action touches at least", "int", 2, group="Confirmations", min=1, max=100,
-            unit="items", oracle="read", order=2, advanced=True,
-            depends_on={"key": APPROVAL_ENABLED, "equals": True},
-            help="An action repeated on at least these items asks for confirmation."),
-    setting(APPROVAL_METHODS, "Request types to confirm", "list", ["DELETE", "PUT", "PATCH"],
-            group="Confirmations", oracle="read", order=3, advanced=True,
-            depends_on={"key": APPROVAL_ENABLED, "equals": True},
-            help="HTTP methods that always ask confirmation (DELETE = delete, PUT/PATCH = change).", technical=True),
-    setting(APPROVAL_COMMANDS, "Commands to always confirm", "list", [], group="Confirmations", oracle="read",
-            order=4, advanced=True, depends_on={"key": APPROVAL_ENABLED, "equals": True},
-            help="Names of commands that always ask confirmation, whatever their type."),
 ]
 _RUNTIME = [
     setting(HINTS_ENABLED, "Use the ideas of its thoughts", "bool", True, group="Memory", order=9,

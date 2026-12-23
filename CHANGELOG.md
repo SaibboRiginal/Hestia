@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- Before deleting something you ask for in chat the assistant now asks: Yes, Yes for this chat, or No; or tell it to do it without asking. A manual mode asks before every change. The old setting was on and did nothing → `docs/work/2026-12-23-ask-before-deleting/` [ext-chat]
 - Large photos on the site are sharp again (outfits, clothes, products) and the preview of a document shows every page, not only the first: the size and the page asked were lost on the way → `docs/work/2026-12-22-pages-redesign/` [ai]
 - The check before a release opens every page of the updated Hestia, on computer and phone → `docs/work/2026-10-30-one-click-setup/` [ai]
 - A new complete review of Hestia, more than fifty faults fixed: a long chat no longer loses its old messages, «New conversation» keeps the one before on the site and on Telegram, «Regenerate» and Stop answer in the right chat, two appointments with the same title on two days are both saved, a double tap on «Confirm» in Telegram counts once, the site opens also while the assistant is off, the round button no longer covers «Send» or the last command of a page, a satellite PC with Ollama already installed is reached by the central home → `docs/work/2026-12-23-full-review/` [ext-chat]

@@ -157,8 +157,9 @@ together, in order. «Aggiungi ora» → Oracle `POST /api/chat/steer`: the runn
 (signal `chat.steer_taken`); a text it did not take still goes next. Dossier `docs/work/2026-11-18-real-test-problems` B.
 
 ### Confirm cards and assistant questions
-- An Oracle `question` with `question_id` (e.g. a Themis proposal made in this chat) becomes a card with two
-  buttons; the answer goes to `POST /api/chat/question-answer` (`client: telegram`).
+- An Oracle `question` with `question_id` (a Themis proposal made in this chat, something to delete) becomes a card with
+  one button per answer; the answer goes to `POST /api/chat/question-answer` (`client: telegram`) and what Oracle says of it
+  (`action.message`: done, not done, too late) is written under the card.
 - `ask_user` questions (`services/assistant_questions.py`): Sì/No, single choice, multiple choice (toggles +
   «Send»), «Other…» / free text; a question no longer open answers «this question is no longer open».
 

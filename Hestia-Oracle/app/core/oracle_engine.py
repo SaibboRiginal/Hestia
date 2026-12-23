@@ -51,6 +51,7 @@ from core.services.memory_intent import (
     has_write_intent,
 )
 from core.services.memory_service import MemoryService
+from core.services import confirmations
 from core.services.turn_guards import TurnGuards
 from core.services.user_control_service import UserControlService
 from core.services.module_registry import ModuleToolRegistry
@@ -229,11 +230,6 @@ def external_agent_system_prompt(preference_facts: list[str], client_instruction
     return "\n\n".join(p.strip() for p in parts if p and p.strip())
 
 
-def _approval_ttl() -> int:
-    from core.services import oracle_settings as _os
-    return _os.get_int(_os.APPROVAL_TTL, 30)
-
-
 def _error_payload_fails(outcome: tuple[bool, Any]) -> tuple[bool, Any]:
     """A module answering 200 with ``{"error": …}`` (e.g. «nothing to move») did not do it: not ok, so the
     chat never shows «Done» nor lists it under «I did» (bench with a real model, 2026-10-30)."""
@@ -364,8 +360,6 @@ class OracleEngine:
         self._oracle_timezone = str(os.getenv("TZ", "Europe/Rome")).strip() or "Europe/Rome"
 
         # ── High-impact action approval gate (settings oracle.approval.*, read at use time) ──
-        self._pending_action_approvals: dict[str, dict[str, Any]] = {}
-        self._approval_lock = threading.Lock()
 
         # ── Athena advisory hints (Hub-routed ingest; TTL/max: oracle.hints.*) ──
         self._athena_hints: list[dict[str, Any]] = []
@@ -480,80 +474,6 @@ class OracleEngine:
         rows.sort(key=lambda item: float(
             item.get("created_at") or 0.0), reverse=True)
         return rows[: max(1, min(int(limit), 200))]
-
-    def respond_high_impact_action_approval(
-        self,
-        approval_token: str,
-        approve: bool,
-        actor: str | None = None,
-        client_instructions: str | None = None,
-    ) -> dict[str, Any]:
-        """Resolve a pending high-impact action approval token."""
-        token = str(approval_token or "").strip()
-        if not token:
-            return {
-                "status": "invalid",
-                "approved": bool(approve),
-                "error": "approval_token missing",
-            }
-
-        self._cleanup_expired_action_approvals()
-        with self._approval_lock:
-            pending = self._pending_action_approvals.pop(token, None)
-
-        with self._questions_lock:
-            self._pending_questions.pop(token, None)
-
-        if not pending:
-            return {
-                "status": "not_found",
-                "approved": bool(approve),
-                "error": "approval token not found or expired",
-            }
-
-        if not approve:
-            logger.info(
-                "event=high_impact_approval_rejected token=%s command=%s actor=%s",
-                token,
-                pending.get("action_name"),
-                str(actor or "system"),
-            )
-            return {
-                "status": "canceled",
-                "approved": False,
-                "approval_token": token,
-                "command": pending.get("action_name"),
-                "title": pending.get("title"),
-            }
-
-        resolved_client_instructions = str(client_instructions or "").strip() or str(
-            pending.get("client_instructions") or "").strip() or None
-        result = self._execute_selected_action(
-            matched=pending.get("matched") or {},
-            action_name=str(pending.get("action_name") or ""),
-            param_sets=pending.get("param_sets") if isinstance(
-                pending.get("param_sets"), list) else [],
-            session_id=str(pending.get("session_id") or ""),
-            notify_target=str(pending.get("notify_target")
-                              or "").strip() or None,
-            trace_id=str(pending.get("trace_id") or "").strip() or None,
-            client_instructions=resolved_client_instructions,
-        )
-        status = "approved_executed" if bool(
-            result.get("executed")) else "approved_failed"
-        logger.info(
-            "event=high_impact_approval_resolved token=%s command=%s actor=%s status=%s",
-            token,
-            pending.get("action_name"),
-            str(actor or "system"),
-            status,
-        )
-        return {
-            "status": status,
-            "approved": True,
-            "approval_token": token,
-            "result": result,
-        }
 
     def ask_question(
         self,
@@ -752,6 +672,16 @@ class OracleEngine:
     def run_question_action(self, question_id: str, answer: str, client: str = "") -> dict | None:
         """Route the action bound to the chosen answer (module-made confirm cards, e.g. Themis proposals).
         None when the question has no actions (a plain question the agent reads back)."""
+        if str(question_id).startswith("confirm:"):
+            with self._questions_lock:
+                session_id = str((self._pending_questions.get(question_id) or {}).get("session_id") or "")
+            out = confirmations.answer(question_id, str(answer or "").strip())
+            try:                 # the conversation knows how it ended, for the reader and for the model
+                self._hub.post("/chat/history", {"session_id": session_id, "role": "assistant", "content": out["message"]},
+                               headers=self._trace_headers(session_id))
+            except Exception as exc:
+                logger.warning("[🔄] event=confirm_history_failed question_id=%s error=%s", question_id, exc)
+            return out
         with self._questions_lock:
             entry = self._pending_questions.get(question_id) or {}
             action = (entry.get("actions") or {}).get(str(answer or "").strip())
@@ -966,6 +896,17 @@ class OracleEngine:
         # His message is saved now, not with the answer: if he leaves or the turn fails half way it is still in the
         # conversation (docs/work/2026-11-27-chat-turn-survives). After the history load: never twice in the prompt.
         user_saved = bool(save_history) and self._save_user_message(session_id, user_message, trace_id=trace_id)
+
+        # «Yes» or «no» written to a question about something waiting (docs/work/2026-12-23-ask-before-deleting).
+        if origin["level"] == "user":
+            settled = confirmations.typed(session_id, user_message)
+            if settled:
+                if save_history:
+                    self._save_history(session_id, user_message, settled["message"], trace_id=trace_id, user_saved=user_saved)
+                _record_turn("confirm", answer=settled["message"])
+                yield stream_emitter.emit_final(settled["message"], "general", trace_id=trace_id)
+                return
+            confirmations.note_words(session_id, user_message)
 
         # Quick is not a poorer path (Marko 2026-11-12): same persona, memories, tools and routing as every
         # mode; the only difference is that the model does not think (``_think_level`` below stays off).
@@ -1200,6 +1141,7 @@ class OracleEngine:
 
         domain_tools += self._turn_tools(session_id, origin)
         self._apply_origin_gate(domain_tools, origin)
+        confirmations.gate(domain_tools, session_id, origin)   # deleting (or every change) waits for the owner's tap
         TurnGuards(user_message).wrap(domain_tools)   # fixed rules on writes, whatever the model decides
 
         # ── Module agents: module tools go to their agents, the main brain keeps Oracle's own + one per agent ──
@@ -1485,8 +1427,17 @@ class OracleEngine:
                 yield stream_emitter.emit_notice(kind, detail=detail, data={"tool": entry.get("tool")})
             # Module-made confirmations (e.g. Themis proposal from this chat): a question card here, the
             # answer routes the module's own action (client plugins SPEC §4.6) — no Hermes round trip.
+            asked: set[str] = set()
             for entry in tool_log:
                 card = entry.get("confirm")
+                if isinstance(card, dict) and str(card.get("question_id") or "").startswith("confirm:"):
+                    qid = str(card["question_id"])     # kept calls of this turn: one card lists them all
+                    card = None if qid in asked else confirmations.card(qid)
+                    asked.add(qid)
+                    if card:
+                        yield self.ask_question(session_id, qid, card["header"], card["prompt"], kind="confirm",
+                                                options=card["options"])
+                    continue
                 if isinstance(card, dict) and card.get("question_id"):
                     yield self.ask_question(
                         session_id, str(card["question_id"]), str(card.get("header") or tr("Confirm?")),
@@ -2499,7 +2450,7 @@ class OracleEngine:
                 parameters=schema,
                 handler=make_handler(cmd),
                 writes=bool(cmd.get("writes")),
-                title=str(cmd.get("title") or cmd_name),
+                title=tr(str(cmd.get("title") or cmd_name)),    # people read it: what I did, what waits
                 method=str(cmd.get("method") or "GET").upper(),
                 service=cmd_service.lower(),
             ))
@@ -3014,164 +2965,6 @@ class OracleEngine:
                 session_id, exc,
             )
             return []
-
-    def _cleanup_expired_action_approvals(self) -> None:
-        now = time.time()
-        expired_tokens: list[str] = []
-        with self._approval_lock:
-            for token, row in list(self._pending_action_approvals.items()):
-                try:
-                    expires_at = float(row.get("expires_at") or 0)
-                except Exception:
-                    expires_at = 0
-                if expires_at and expires_at <= now:
-                    expired_tokens.append(token)
-            for token in expired_tokens:
-                self._pending_action_approvals.pop(token, None)
-
-    def _requires_high_impact_approval(
-        self,
-        matched: dict,
-        action_name: str,
-        param_sets: list[dict],
-    ) -> bool:
-        from core.services import oracle_settings as _os
-        if not _os.get_bool(_os.APPROVAL_ENABLED):
-            return False
-
-        method = str(matched.get("method", "POST")).upper().strip()
-        if method in set(_os.get_list(_os.APPROVAL_METHODS, upper=True)):
-            return True
-
-        commands = set(_os.get_list(_os.APPROVAL_COMMANDS, lower=True))
-        if commands and action_name.strip().lower() in commands:
-            return True
-
-        return len(param_sets) >= _os.get_int(_os.APPROVAL_BULK_MIN, 1)
-
-    def _queue_high_impact_approval(
-        self,
-        *,
-        matched: dict,
-        action_name: str,
-        title: str,
-        param_sets: list[dict],
-        session_id: str,
-        notify_target: str | None,
-        trace_id: str | None,
-        client_instructions: str | None,
-    ) -> str:
-        self._cleanup_expired_action_approvals()
-        token = uuid.uuid4().hex[:16]
-        with self._approval_lock:
-            self._pending_action_approvals[token] = {
-                "matched": dict(matched or {}),
-                "action_name": str(action_name or ""),
-                "title": str(title or action_name or ""),
-                "param_sets": [dict(p) for p in (param_sets or []) if isinstance(p, dict)],
-                "session_id": str(session_id or ""),
-                "notify_target": str(notify_target or "").strip() or None,
-                "trace_id": str(trace_id or "").strip() or None,
-                "client_instructions": str(client_instructions or "").strip() or None,
-                "created_at": time.time(),
-                "expires_at": time.time() + _approval_ttl(),
-            }
-        return token
-
-    def _execute_selected_action(
-        self,
-        *,
-        matched: dict,
-        action_name: str,
-        param_sets: list[dict],
-        session_id: str,
-        notify_target: str | None,
-        trace_id: str | None,
-        client_instructions: str | None,
-    ) -> dict[str, Any]:
-        if not param_sets:
-            return {
-                "executed": False,
-                "command": action_name,
-                "title": matched.get("title") or action_name,
-                "service": matched.get("service") or "",
-                "path": str(matched.get("path") or ""),
-                "text": tr("⚠️ Invalid or incomplete action parameters."),
-            }
-
-        route_results: list[dict] = []
-        all_ok = True
-
-        for params in param_sets:
-            path = str(matched.get("path") or "")
-            logger.info(
-                "event=tool_call_cmd_service_path Tool call | cmd=%s service=%s path=%s",
-                action_name,
-                matched.get("service", ""),
-                path,
-            )
-            ok, result = self._mcp.call(
-                action_name, params, session_id=session_id, notify_target=str(notify_target or ""),
-                trace_id=str(trace_id or ""), service=str(matched.get("service", "")),
-                origin_client=self._session_clients.get(session_id) or "",
-                origin=self._origin_header(session_id),
-                timeout=self._policy_timeout("action_service_route"))
-            route_results.append({
-                "ok": ok,
-                "result": result,
-                "params": params,
-                "path": str(path or ""),
-            })
-            if not ok:
-                all_ok = False
-
-        if not all_ok:
-            logger.warning(
-                "event=tool_call_failed_cmd_result Tool call failed | cmd=%s | route_results=%s",
-                action_name,
-                route_results,
-            )
-            return {
-                "executed": False,
-                "command": action_name,
-                "title": matched.get("title") or action_name,
-                "service": matched.get("service") or "",
-                "path": str(matched.get("path") or ""),
-                "text": tr("⚠️ The action could not be completed. One or more targets were not updated."),
-            }
-
-        payload_for_format: Any
-        if len(route_results) == 1:
-            payload_for_format = route_results[0].get("result")
-        else:
-            payload_for_format = {
-                "action": action_name,
-                "executions": [
-                    {
-                        "path": row.get("path"),
-                        "params": row.get("params"),
-                        "result": row.get("result"),
-                    }
-                    for row in route_results
-                ],
-                "count": len(route_results),
-            }
-
-        answer = self.format_payload(
-            command=action_name,
-            payload=payload_for_format,
-            response_prompt=matched.get("response_prompt", ""),
-            client_instructions=client_instructions,
-            variant_seed=str(trace_id or session_id or action_name),
-        )
-        return {
-            "executed": True,
-            "command": action_name,
-            "title": matched.get("title") or action_name,
-            "service": matched.get("service") or "",
-            "path": str(matched.get("path") or ""),
-            "text": answer,
-        }
 
     def _embed(self, text: str) -> list[float]:
         """Embed *text* along the embedding chain.  Rulebook 1.6: WORKS or LOG AND FAIL.
