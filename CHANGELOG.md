@@ -5,6 +5,7 @@ One line per finished task (details in `docs/work/<task>/`).
 ## 2026-12-23
 
 - The characters on the site have one size again, that of the first ones, with the same area to click; the pet answers to clicks, strokes, shakes and calls, the assistant waves, smiles or loses patience, and the two play together → `docs/work/2026-12-22-mascot-game/` [ext-chat]
+- Hestia in Claude switches on by itself when a new chat starts by calling the assistant («Ciao Hestia, …»); `/hestia` alone switches it on and off, and typing it lists every choice with what it does → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
 - No email leaves without your tap: the assistant prepares it, a notification shows recipient, subject and the whole text with «Send» and «Don't send», and the mailbox refuses anything you did not approve, whoever asks → `docs/work/2026-12-23-nothing-leaves-without-ok/` [ext-chat]
 
 ## 2026-12-22

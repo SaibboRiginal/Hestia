@@ -56,16 +56,28 @@ export const messages: Record<string, string> = {
   'Saved in the memory of {assistant} ({n}).': 'Salvato nella memoria di {assistant} ({n}).',
   '{assistant} already knew it.': '{assistant} lo sapeva già.',
   'Not saved: {error}': 'Non salvato: {error}',
-  'Hestia is off: switch it on with /hestia on or /hestia tools.':
-    'Hestia è spenta: accendila con /hestia on o /hestia strumenti.',
+  'Hestia is off: switch it on with /hestia.': 'Hestia è spenta: accendila con /hestia.',
+  'Switches Hestia on or off in this chat': 'Accende o spegne Hestia in questa chat',
+  'Saves in the memory of {assistant} the lasting facts of this chat, or the one you write':
+    'Salva nella memoria di {assistant} i fatti duraturi di questa chat, o quello che scrivi',
+  'Says whether all of Hestia works': 'Dice se Hestia funziona tutta',
+  'The latest changes to Hestia that were asked for': 'Le ultime modifiche a Hestia che sono state chieste',
+  'Claude finds what is wrong with Hestia and repairs it': 'Claude trova cosa non va in Hestia e lo ripara',
+  'Claude keeps answering, and can use Hestia': 'Risponde sempre Claude, ma può usare Hestia',
+  '[fact]': '[fatto]',
+  '[words]': '[parole]',
+  '[what is wrong]': '[cosa non va]',
+  'In a new chat': 'In una chat nuova',
+  'Start the message with «Hi {assistant}» and it switches on by itself. Or send /hestia: on, and off again.':
+    'Inizia il messaggio con «Ciao {assistant}» e si accende da sola. Oppure invia /hestia: accesa, e poi spenta.',
   '{pane} pane open.': 'Pannello {pane} aperto.',
   'Preparing the preview of Claude’s memory: nothing is saved without your ok.':
     'Preparo l’anteprima della memoria di Claude: niente viene salvato senza il tuo ok.',
   'Profile refreshed ({revision}).': 'Profilo aggiornato ({revision}).',
   'Hestia does not answer.': 'Hestia non risponde.',
   'Hestia: {mode}. Commands: {commands}': 'Hestia: {mode}. Comandi: {commands}',
-  'Hestia is off in this session: ask to switch it on with /hestia on.':
-    'Hestia è spenta in questa sessione: chiedi di accenderla con /hestia on.',
+  'Hestia is off in this session: ask to switch it on with /hestia.':
+    'Hestia è spenta in questa sessione: chiedi di accenderla con /hestia.',
   '{n} jobs queued': '{n} lavori in coda',
   '{n} memories saved here': '{n} ricordi salvati qui',
   'Nothing to show.': 'Niente da mostrare.',
@@ -123,3 +135,6 @@ export const words: Record<string, string[]> = {
   fix: ['ripara', 'sistema', 'avvia'],
   help: ['aiuto'],
 }
+
+// How a message may greet the assistant: it switches her on in a new chat.
+export const greetings: string[] = ['ciao', 'ehi', 'ehilà', 'salve', 'buongiorno', 'buonasera', 'buon pomeriggio']
