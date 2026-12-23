@@ -297,3 +297,39 @@ def test_exercise_names_and_sets_written_by_hand(hc):
     importer._split("(" + " " * 60000)
     hc.log_sets_text(s["id"], "a" + " " * 60000 + "x; squat 8" + "\t" * 60000 + "x")
     assert time.monotonic() - start < 2
+
+
+@pytest.mark.parametrize("text, sets", [
+    ("82,5x8", [(82.5, 8)]),
+    ("80x8,82,5x7,85x6", [(80, 8), (82.5, 7), (85, 6)]),
+    ("80x8, 82,5x7, 77.5x6", [(80, 8), (82.5, 7), (77.5, 6)]),
+    ("80x8,80x8", [(80, 8), (80, 8)]),
+    ("100x5,5x5", [(100, 5), (5, 5)]),
+    ("82,5 kg x 8", [(82.5, 8)]),
+    ("80 x 8 82,5 x 6", [(80, 8), (82.5, 6)]),
+    ("8, 7, 6", [(None, 8), (None, 7), (None, 6)]),
+    ("8,7,6", [(None, 8), (None, 7), (None, 6)]),
+    ("8, 20x5", [(None, 8), (20, 5)]),
+    ("8,100x5", [(None, 8), (100, 5)]),
+    ("82,5x5x2", [(82.5, 5), (82.5, 5)]),
+])
+def test_a_weight_with_the_comma_is_one_weight(hc, text, sets):
+    out = hc.log_sets_text(hc.start_session(name="Training")["id"], f"squat {text}")
+    assert out["unknown"] == []
+    logged = [r for r in hc.store.items("set")]
+    assert sorted((r.get("weight_kg") or 0, r["reps"]) for r in logged) == sorted((w or 0, n) for w, n in sets)
+
+
+def test_the_effort_can_have_the_comma(hc):
+    out = hc.log_sets_text(hc.start_session(name="Training")["id"], "squat 80x8@8,5, 80x8@8,82,5x6@9")
+    assert out["logged"] == 3 and out["unknown"] == []
+    assert sorted((r["weight_kg"], r["rpe"]) for r in hc.store.items("set")) == [(80, 8), (80, 8.5), (82.5, 9)]
+
+
+def test_numbers_no_one_can_mean_are_told_back(hc):
+    import time
+    sid = hc.start_session(name="Training")["id"]
+    start = time.monotonic()
+    for text in ("80x8x9999", "0" * 60000, "0" * 60000 + "x" + "0" * 60000, "8x" * 30000, "0," * 20 + "0" * 60000 + "!"):
+        assert hc.log_sets_text(sid, f"squat {text}")["unknown"]
+    assert time.monotonic() - start < 2

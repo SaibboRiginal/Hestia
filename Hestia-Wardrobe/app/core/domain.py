@@ -8,6 +8,7 @@ import re
 import uuid
 from datetime import date, datetime
 from typing import Any
+from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 
@@ -145,10 +146,10 @@ def _int(value: Any, lo: int, hi: int, default: int | None = None) -> int | None
 def _float(value: Any) -> float | None:
     if value in (None, ""):
         return None
-    try:
-        return round(float(str(value).replace(",", ".").replace("€", "").strip()), 2)
-    except ValueError:
+    number = typed_number(value)
+    if number is None:
         raise Invalid(tr("invalid number: {0!r}", value))
+    return round(number, 2)
 
 
 def iso_date(value: Any, *, required: bool = False) -> str | None:

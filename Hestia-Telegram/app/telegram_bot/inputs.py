@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 from telegram_bot.menu import pickers
+from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import is_yes, month_name, t as tr, weekday_name, word_regex, word_set  # owner language
 
 LABELS = {
@@ -320,10 +321,9 @@ def parse(f: Field, text: str) -> tuple[bool, Any, str]:
             return True, False, ""
         return False, None, tr("Answer yes or no.")
     if f.kind in ("int", "number"):
-        m = re.fullmatch(r"[-+]?\d+(?:[.,]\d+)?", s.replace("€", "").replace(" ", ""))
-        if not m:
+        num = typed_number(s)
+        if num is None:
             return False, None, tr("Write a number.")
-        num = float(m[0].replace(",", "."))
         if f.minimum is not None and num < f.minimum or f.maximum is not None and num > f.maximum:
             return False, None, tr("A number between {0:g} and {1:g}.", f.minimum, f.maximum) if f.minimum is not None \
                 and f.maximum is not None else tr("Number out of range.")

@@ -330,3 +330,5 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 - **Whole-bot test**: `tools/cloud_test/fake_telegram.py` is a Bot API with Telegram's own limits (HTML, 4096 characters,
   64 bytes per button, «not modified»); `python tools/cloud_test.py flows telegram` opens every door, area and action
   (TESTING.md).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): a number typed in a field is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.

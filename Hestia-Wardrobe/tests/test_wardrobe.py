@@ -523,3 +523,9 @@ def test_search_in_the_owners_words(wd, monkeypatch):
     wd.save_piece({"name": "Oxford 12", "category": "shirt", "colors": ["light_blue"], "seasons": ["autumn"]})
     for words in ("camicia azzurro", "autunno oxford", "light_blue"):
         assert [p["name"] for p in wd.pieces(q=words)["items"]] == ["Oxford 12"], words
+
+
+@pytest.mark.parametrize("text, price", [("49,90", 49.9), ("1.250 €", 1250), ("1.250,50", 1250.5), (49.9, 49.9), ("", None)])
+def test_a_price_as_it_is_typed(text, price):
+    from app.core import domain
+    assert domain._float(text) == price
