@@ -24,6 +24,9 @@ quietly by the assistant when he says how he feels in chat; trend, insights and 
   wins, plus min/max and every label), history, insights in plain sentences (30 days vs the 30 before, energy, best
   and worst weekday over 90 days, frequent words, causes that come back on bad and good days — «sembra», never a
   cause; fewer than `psyche.insights.min_days`, default 7, days → it says how many are missing).
+- **Patterns** (`Psyche.patterns`): a cause marked at least 3 times in 60 days, on days that are heavy (≤ 2) or good (≥ 4) at least 60% of the
+  times and 25 points more than the days without it. «It is not so» (`PUT /patterns/{key}`, tool `mood_not_so`, kind `refused`) hides it for good.
+- A chat capture keeps `seen: false` until the owner reads it on the page (`captured` in `GET /today`).
 - **Reflection** (`signals_client`, module `psyche`, domain `mood`): signals `mood_drop` (7-day mean ≥ 1 under the
   3 weeks before), `low_streak` (3+ days mood ≤ 2), `energy_low` (3+ days energy ≤ 2), `good_streak` (5+ days ≥ 4,
   milestone); weekly metrics `mood.avg` «Average mood» and `mood.energy` «Average energy». Athena links them with the
@@ -44,20 +47,19 @@ quietly by the assistant when he says how he feels in chat; trend, insights and 
 
 ## API (`/api/mood`)
 
-`GET/POST /api/mood` (`days`) · `POST /tap` · `GET /today` · `GET /history` · `GET /insights` · `GET /options` ·
+`GET/POST /api/mood` (`days`) · `POST /tap` · `GET /today` (`date`) · `GET /trend` · `PUT /patterns/{key}` · `GET /history` · `GET /insights` · `GET /options` ·
 `POST /capture` · `POST /capture/undo` · `POST /signals/run` (agenda) · `POST /checkin` (agenda) ·
 `PUT/DELETE /{id}` · `GET /api/module/context` · `GET /api/module/recap`.
 
 ## Tools (Telegram area «Mood»)
 
 `mood_log` (only when the owner asks; chat phrases are captured on their own), `mood_today`, `mood_history`,
-`mood_insights`, `mood_delete` (`id` or `last=true`). Clients `telegram`, `ui`, `external`.
+`mood_insights`, `mood_not_so`, `mood_delete` (`id` or `last=true`). Clients `telegram`, `ui`, `external`.
 
 ## WebUI plugin
 
-Page **Umore** (`psyche-mood`): five faces (one tap saves; «Details» adds energy, stress, words, causes and a
-note), the last 5 weeks as coloured cells, the trend chart with the insights, every entry with its source (chat
-shows the quote) and «Togli». Widget «Mood» (`psyche-widget`, s/m): today's face or three one-tap faces, the last
+Pages **Mood** (`psyche-mood`, «Today»: five faces, one touch writes; words, causes, two lines, energy and stress; `?data=` = a day of the past),
+**How I'm doing** (`trend`: five weeks, days of the week, one pattern) and **My diary** (`diary`), with one side bar (`moodSide`). Widget «Mood» (`psyche-widget`, s/m): today's face or the five one-tap faces, the last
 7 days. Quick action «How are you?» (`POST /api/mood/tap`). Icons `frown`, `meh`, `smile`, `laugh` (no emoji).
 
 ## Tests

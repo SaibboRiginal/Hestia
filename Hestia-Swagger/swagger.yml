@@ -16409,6 +16409,21 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/mood/trend:
+    get:
+      tags: [Psyche]
+      summary: "How I'm doing: five weeks by day, the days of the week, one thing that comes together with heavy or good days"
+      responses: {"200": {description: OK}}
+
+  /api/mood/patterns/{key}:
+    put:
+      tags: [Psyche]
+      summary: "It is not so: that observation (sleep.bad, people.good) is not shown again {refused: true|false}"
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "422": {description: Not a known observation}}
+
   /api/mood/insights:
     get:
       tags: [Psyche]

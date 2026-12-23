@@ -1275,6 +1275,9 @@
  "mood_log": {
   "summary": "Notes how you feel."
  },
+ "mood_not_so": {
+  "summary": "Does not show that observation about your mood again."
+ },
  "mood_today": {
   "summary": "Today's mood."
  },

@@ -1272,6 +1272,9 @@
  "mood_log": {
   "summary": "Segna come stai."
  },
+ "mood_not_so": {
+  "summary": "Non mostra più quell'osservazione sul tuo umore."
+ },
  "mood_today": {
   "summary": "L'umore di oggi."
  },

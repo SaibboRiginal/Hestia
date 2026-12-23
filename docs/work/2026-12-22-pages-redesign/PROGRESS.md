@@ -18,4 +18,4 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Food (seen at 1366/390 with invented meals and a stand-in model: idea, plan, eaten and undone, week filled, shopping; not tried with a real model)
 - [x] Self care (seen at 1366/390 with invented products, photos and diary: ticks, all done, undo, skip, skin, product, routine; the reading of a pack not tried with a real model)
 - [x] People (seen at 1366/390 with invented people and a stand-in model: ideas, reminder, undo, dates, add, edit, delete; not tried with a real model)
-- [ ] Mood
+- [x] Mood (seen at 1366/390 with an invented diary: faces, words, two lines, second moment, past days, trend, refusal, diary)

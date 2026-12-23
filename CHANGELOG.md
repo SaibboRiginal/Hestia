@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- Mood redesigned: five faces and one touch, what was written from the chat shown until you read it, «How I'm doing» with five weeks, your days of the week and what comes together with the heavy ones, the diary → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - People redesigned: one person at a time with tastes, things to remember, dates and gifts; an idea for the gift when a date is near, and a reminder to get it → `docs/work/2026-12-22-pages-redesign/` [ext-chat]
 - The birthdays saved in People are now announced, listed among the special dates and removed with the person: until now nobody looked at them → `docs/work/2026-12-22-pages-redesign/` [ai]
 - A question («Delete…?») and a warning now stand over the window that opened them, instead of behind it → `docs/work/2026-12-22-pages-redesign/` [ai]

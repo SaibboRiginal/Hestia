@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.7 |
+| **Version** | 1.8 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -192,6 +192,15 @@ the home display.
   gift is set, the assistant thinks of one from tastes, things told and past gifts, and says from what; it stays a proposal until taken.
 - Special dates: all of them by month. Gift ideas: to get, ideas, already given.
 - Found and fixed: Chronos looked only at dates written in the calendar, so the ones of people were never listed, announced nor removed.
+
+### 3.14 Mood
+- **Today**: five faces with their colours; one touch writes the day, another one corrects it, words and causes are added as they are touched,
+  «I write two lines» holds a note, energy and stress. «Now it goes differently» writes a second moment. The arrows open the days of the past.
+- What was written from the chat is said («you told me «…»: I wrote it down») until the owner says «All right» or «Take it away».
+- **How I'm doing**: five weeks from Monday to Sunday with a face per day, the seven days of the week, and one thing that comes together with
+  heavy or good days, from the causes the owner marked: at least three times and clearly more often than on the other days. The draft spoke
+  of hours slept: that figure belongs to another space, and is compared by the weekly reflection. «It is not so» and it is not said again.
+- **My diary**: every entry by month with the owner's words, searchable, removable with «Undo».
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: decide what to wear, find a document, see the week… without reading a list.

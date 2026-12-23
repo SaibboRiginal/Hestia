@@ -172,3 +172,54 @@ def test_endpoints_capture_and_tools():
     piece = c.get("/api/module/recap").json()
     assert piece["module"] == "psyche"
     assert main.kit.registration()["capabilities"]["mood_capture_endpoint"] == "/api/mood/capture"
+
+
+# ── «Today» and «How I'm doing» (docs/work/2026-12-22-pages-redesign §3.14) ──
+def test_what_came_from_chat_waits_until_it_is_read(ps):
+    p, _ = ps
+    made = p.capture({"mood": 2, "quote": "sono distrutto"})
+    assert p.today_view()["captured"]["id"] == made["id"]
+    p.update(made["id"], {"seen": True})
+    assert p.today_view()["captured"] is None
+    p.capture({"mood": 1, "quote": "peggio"})                       # said again soon after: merged, to be read again
+    assert p.today_view()["captured"]["id"] == made["id"]
+
+
+def test_an_entry_put_back_keeps_its_hour_and_words(ps):
+    p, _ = ps
+    old = p.log({"mood": 2, "date": _day(p, 3), "quote": "stanco morto", "source": "chat"})
+    p.delete(old["id"])
+    back = p.log({**old, "seen": True})
+    assert (back["at"], back["quote"], back["source"], back["date"]) == (old["at"], old["quote"], "chat", old["date"])
+
+
+def test_a_past_day_has_its_own_view(ps):
+    p, _ = ps
+    p.log({"mood": 4, "date": _day(p, 2)})
+    p.log({"mood": 2, "date": _day(p, 5), "note": "pioggia"})
+    v = p.today_view(_day(p, 2))
+    assert v["summary"]["mood"] == 4 and [d["said"] for d in v["recent"]] == ["pioggia"] and v["entries"] == 2
+
+
+def test_a_pattern_needs_a_clear_difference_and_can_be_refused(ps):
+    p, _ = ps
+    for n in range(1, 5):
+        p.log({"mood": 2, "causes": ["sleep"], "date": _day(p, n)})
+    assert p.patterns() == []                                       # nothing to compare with
+    for n in range(5, 15):
+        p.log({"mood": 4, "causes": ["work"], "date": _day(p, n)})
+    keys = [x["key"] for x in p.patterns()]
+    assert "sleep.bad" in keys and p.trend()["pattern"] is not None
+    p.refuse("sleep.bad")
+    assert "sleep.bad" not in [x["key"] for x in p.patterns()] and not any("sonno" in s for s in p.insights()["sentences"])
+    p.refuse("sleep.bad", back=True)
+    assert "sleep.bad" in [x["key"] for x in p.patterns()]
+    with pytest.raises(Invalid):
+        p.refuse("moon.bad")
+
+
+def test_the_five_weeks_begin_on_a_monday(ps):
+    p, _ = ps
+    p.log({"mood": 5})
+    t = p.trend()
+    assert date.fromisoformat(t["from"]).weekday() == 0 and p.today().isoformat() in t["days"] and len(t["weekdays"]) == 7
