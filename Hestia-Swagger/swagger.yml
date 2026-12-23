@@ -6363,6 +6363,18 @@ paths:
       responses:
         "200": {description: "{ok, ran, delivered?, reason?, text?}"}
 
+  /api/routines/{key}/start:
+    post:
+      tags: [Chronos — Life]
+      summary: "«Run now» of the owner (tool routine_run): answers at once, the result arrives as a message"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{ok, started, key, display}"}
+        "404": {description: Not a routine}
+
   /api/routines/{key}/answer:
     post:
       tags: [Chronos — Life]

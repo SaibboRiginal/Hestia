@@ -37,6 +37,7 @@ import requests
 
 from core import hermes_client, life_store
 from services import agenda
+from hestia_common.display import display
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_chronos.routines")
@@ -243,7 +244,7 @@ def run(key: str, *, by: str = "agenda", context: str = "") -> dict:
     r = routine_of(item)
     if not r:
         raise agenda.AgendaError(tr("This is not a routine."), 404)
-    if item["status"] in ("paused", "cancelled"):
+    if item["status"] == "cancelled" or (item["status"] == "paused" and by != "user"):
         logger.info("event=routine_skipped key=%s reason=%s", key, item["status"])
         return {"ok": True, "ran": False, "reason": item["status"]}
     pre_text = ""
@@ -304,6 +305,32 @@ def on_signal(name: str, data: dict | None = None) -> list[str]:
                              + json.dumps(data or {}, ensure_ascii=False, default=str)[:2000]), daemon=True).start()
             ran.append(r["key"])
     return ran
+
+
+def start(key: str) -> dict:
+    """«Run now» of the owner: a model may take minutes, so the answer comes as a message, whatever it is."""
+    item = agenda.get(key)
+    if not routine_of(item):
+        raise agenda.AgendaError(tr("This is not a routine."), 404)
+    threading.Thread(target=_run_for_owner, args=(key, item["title"]), daemon=True).start()
+    return {"ok": True, "started": True, "key": key,
+            "display": display(item["title"], lines=[tr("I'm on it: I write to you as soon as it is done.")])}
+
+
+def _run_for_owner(key: str, title: str) -> None:
+    try:
+        out = run(key, by="user")
+        if out.get("deliver") in ("hermes", "question"):
+            return
+        said = (tr("Done: you find it in the summary of the day.") if out.get("delivered")
+                else tr("I looked: there is nothing new to tell you."))
+        level = "info"
+    except Exception as exc:  # noqa: BLE001 — told to the owner, who pressed the button
+        logger.warning("[🔄] event=routine_run_failed key=%s by=user error=%s", key, str(exc)[:200])
+        said, level = tr("I could not run it this time. Try again in a while."), "warning"
+    hermes_client.publish_event("assistant", "routine.result", key, {
+        "_title": title, "_message": said, "_source": tr("Routine"), "_level": level, "replaces": f"routine.{key}",
+        "dedupe_key": f"routine:{key}:{_now().isoformat()[:19]}", "_link": {"module": "chronos", "page": "planned"}})
 
 
 def _safe_run(key: str, context: str) -> None:

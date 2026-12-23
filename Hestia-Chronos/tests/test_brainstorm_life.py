@@ -174,6 +174,21 @@ class TestRoutines:
         assert out["delivered"] and ask.call_args.args[0] == item["key"]
         assert pub.call_args.args[1] == "routine.result" and pub.call_args.args[3]["_message"] == "Martedì dentista"
 
+    def test_run_now_always_tells_the_owner(self, store):
+        """Bench 2026-12-23: «Run routine» held the chat until a timeout; now the answer is a message, whatever it is."""
+        from services import routines
+        item = routines.create(title="Radar", instruction="Notizie", recurrence="FREQ=DAILY")
+        for turn, level in ({"return_value": {"reply": "NOTHING", "changes": []}}, "info"), \
+                ({"side_effect": RuntimeError("assistant 503")}, "warning"):
+            with patch.object(routines, "_ask_oracle", **turn), \
+                    patch.object(routines.hermes_client, "publish_event") as pub:
+                routines._run_for_owner(item["key"], "Radar")
+            assert pub.call_count == 1 and pub.call_args.args[3]["_level"] == level
+            assert "503" not in pub.call_args.args[3]["_message"]
+        with patch.object(routines.threading, "Thread") as thread:
+            assert routines.start(item["key"])["started"]
+        thread.return_value.start.assert_called_once()
+
     def test_recap_delivery_is_kept_for_the_evening(self, store):
         from services import routines
         item = routines.create(title="Radar", instruction="Notizie", recurrence="FREQ=DAILY", deliver="recap")

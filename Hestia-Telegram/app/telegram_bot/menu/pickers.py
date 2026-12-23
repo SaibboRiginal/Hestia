@@ -36,8 +36,8 @@ class Source:
 _AGENDA = Source(service="chronos", path="api/agenda/items", value=("key", "id"), typed=True,
                  where={"status": ("confirmed", "paused")})
 _COACH = Source(tool="coach_week", at="days.*.items", value=("key", "id"), label=("title", "start_at"))
-_EVENT = Source(tool="agenda", args={"days": 30}, where={"kind": ("event",)}, label=("title", "start"),
-                fill={"provider": "provider", "calendar_id": "calendar_id"})
+_EVENT = Source(tool="agenda", args={"days": 30}, where={"kind": ("event",)}, value=("external_id",),
+                label=("title", "start_at"), fill={"provider": "source"})
 _SERVICES = Source(service="themis", path="api/settings/modules", at="modules", value=("module",), label=("part",), part=True)
 _FORGE = Source(service="hephaestus", path="api/hephaestus/forge/tasks", at="tasks", value=("task_id", "id"),
                 label=("title", "request"))

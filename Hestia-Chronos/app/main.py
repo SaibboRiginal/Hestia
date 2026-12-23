@@ -827,6 +827,11 @@ def list_events(req: ListEventsRequest) -> ListEventsResponse:
     return ListEventsResponse.model_validate(payload)
 
 
+def _calendar_of(req: DeleteEventRequest | UpdateEventRequest) -> str:
+    """The calendar named in the request, else the one the owner keeps in sync (Settings)."""
+    return req.calendar_id if "calendar_id" in req.model_fields_set else my_calendar.synced_calendar()
+
+
 @app.delete("/api/calendar/events/{event_id}")
 def delete_event(event_id: str, req: DeleteEventRequest) -> JSONResponse:
     if req.provider == my_calendar.LOCAL:
@@ -834,7 +839,7 @@ def delete_event(event_id: str, req: DeleteEventRequest) -> JSONResponse:
     status_code, payload = _route_hecate(
         method="DELETE",
         path=f"/api/gateway/calendar/events/{event_id}",
-        query={"provider": req.provider, "calendar_id": req.calendar_id},
+        query={"provider": req.provider, "calendar_id": _calendar_of(req)},
         timeout_seconds=20,
     )
     if status_code >= 400:
@@ -854,7 +859,7 @@ def update_event(event_id: str, req: UpdateEventRequest) -> JSONResponse:
     status_code, payload = _route_hecate(
         method="PUT",
         path=f"/api/gateway/calendar/events/{event_id}",
-        body=req.model_dump(mode="json"),
+        body={**req.model_dump(mode="json"), "calendar_id": _calendar_of(req)},
         timeout_seconds=20,
     )
     if status_code >= 400:

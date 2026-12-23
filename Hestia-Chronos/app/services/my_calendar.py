@@ -336,7 +336,7 @@ def linked() -> str:
     return next((p for p in PROVIDERS if p in active), "")
 
 
-def _calendar_id() -> str:
+def synced_calendar() -> str:
     return str(CS.settings.get(CS.SYNC_CALENDAR_ID) or "primary").strip() or "primary"
 
 
@@ -412,7 +412,7 @@ def create(body: dict) -> dict:
         when["end"] = when["end"] or (_when(when["start"]) + timedelta(hours=1)).isoformat()
         event = {"title": title, "location": location or None, "description": note or None, **_provider_times(when)}
         status, payload = _hecate("POST", "api/gateway/calendar/events", timeout=25,
-                                  body={"event": event, "target_providers": [where], "calendar_id": _calendar_id()})
+                                  body={"event": event, "target_providers": [where], "calendar_id": synced_calendar()})
         made = next((r for r in (payload or {}).get("results") or [] if r.get("success")), None) if status < 400 and isinstance(payload, dict) else None
         if not made:
             logger.warning("event=calendar_create_failed provider=%s status=%s", where, status)
@@ -474,7 +474,7 @@ def change(ref: str, body: dict) -> dict:
         if any(k in body for k in ("start", "end", "all_day")):
             updates.update(_provider_times(when))
         status, _ = _hecate("PUT", f"api/gateway/calendar/events/{rest}", timeout=25,
-                            body={"provider": kind, "updates": updates, "calendar_id": _calendar_id()})
+                            body={"provider": kind, "updates": updates, "calendar_id": synced_calendar()})
         if status >= 400:
             logger.warning("event=calendar_change_failed provider=%s status=%s", kind, status)
             raise CalendarError(tr("Your calendar did not take the change: try again shortly."), 502)
@@ -497,7 +497,7 @@ def remove(ref: str, occurrence: str = "") -> dict:
     else:
         if kind != LOCAL:
             status, _ = _hecate("DELETE", f"api/gateway/calendar/events/{rest}", timeout=25,
-                                query={"provider": kind, "calendar_id": _calendar_id()})
+                                query={"provider": kind, "calendar_id": synced_calendar()})
             if status >= 400 and status not in (404, 410):
                 logger.warning("event=calendar_remove_failed provider=%s status=%s", kind, status)
                 raise CalendarError(tr("Your calendar did not take the change: try again shortly."), 502)

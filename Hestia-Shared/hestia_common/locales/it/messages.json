@@ -10234,5 +10234,9 @@
   "Your days": "I tuoi giorni",
   "too few notes": "ancora poche note",
   "In short": "In breve",
-  "Why does {0} always go badly?": "Perché va sempre male di {0}?"
+  "Why does {0} always go badly?": "Perché va sempre male di {0}?",
+  "Done: you find it in the summary of the day.": "Fatto: lo trovi nel riepilogo della giornata.",
+  "I looked: there is nothing new to tell you.": "Ho guardato: non c'è niente di nuovo da dirti.",
+  "I could not run it this time. Try again in a while.": "Stavolta non ci sono riuscita. Riprova tra un po'.",
+  "I'm on it: I write to you as soon as it is done.": "Ci lavoro: ti scrivo appena ho finito."
 }

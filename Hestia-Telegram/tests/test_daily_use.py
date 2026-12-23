@@ -130,3 +130,17 @@ def test_a_choice_brings_its_module_and_never_itself():
     rows = [{"key": "a", "action": None}, {"key": "b", "action": {"path": "x"}}]
     src = pickers.source(NS(name="agenda_assistant_run", service="chronos"), "ref")
     assert [r["key"] for r in pickers.rows({"items": rows}, src)] == ["b"]
+
+
+def test_an_event_is_chosen_with_what_the_calendar_needs():
+    """Bench 2026-12-23: the agenda gives ``external_id`` and ``source``, so «Delete event» left without its provider."""
+    from types import SimpleNamespace as NS
+
+    from telegram_bot.menu import pickers
+    row = {"kind": "event", "id": 7, "external_id": "ab12", "source": "local", "title": "Dinner",
+           "start_at": "2026-12-24T19:00:00Z"}
+    for name in ("calendar_delete_event", "calendar_update_event"):
+        src = pickers.source(NS(name=name, service="chronos"), "event_id")
+        assert pickers.first(row, src.value) == "ab12"
+        assert {arg: row[key] for arg, key in src.fill.items()} == {"provider": "local"}
+        assert all(row.get(x) for x in src.label)

@@ -1,6 +1,6 @@
 # PROGRESS
 
-Branch `claude/project-thread-avbwku`. New pages go into the version after 1.0.3: do not merge to main until 1.0.3 is published.
+Branch `claude/project-thread-avbwku`. New pages go into the version after 1.0.3 (published 2026-12-23: the merge is free).
 Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`.
 
 - [x] Common pieces: side bar of the space, head with figure, box
@@ -19,3 +19,4 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Self care (seen at 1366/390 with invented products, photos and diary: ticks, all done, undo, skip, skin, product, routine; the reading of a pack not tried with a real model)
 - [x] People (seen at 1366/390 with invented people and a stand-in model: ideas, reminder, undo, dates, add, edit, delete; not tried with a real model)
 - [x] Mood (seen at 1366/390 with an invented diary: faces, words, two lines, second moment, past days, trend, refusal, diary)
+- [ ] Telegram: every button pressed against the stand-in (`tools/cloud_test.py flows telegram`)

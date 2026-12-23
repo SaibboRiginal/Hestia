@@ -495,6 +495,8 @@ Code: `app/life_api.py` (endpoints, MCP tools, agenda rules), `app/services/rout
 - by time → a `job` (RRULE) whose action is `POST /api/routines/{key}/run`; by event → an `event` with `on`
   `{"mail": {senders, subject_contains}}` (Chronos subscribes to Iris, push, domain `routine_mail`) or
   `{"signal": "<name>"}` (a module calls `POST /api/routines/signal`; Chronos itself sends `special_moment`).
+- «Run now» (tool `routine_run`) → `POST /api/routines/{key}/start`: answers at once, runs in the background, and the owner
+  always gets a message (the result, «nothing new» or that it did not work); it also runs a paused routine.
 - run: optional pre-check tool first (an empty answer stops the run, no model call), then one assistant turn with
   origin `routine:<key>` (writes allowed, no deletes), then the answer goes to Hermes (`routine.result`) or is kept
   for the evening recap (`deliver: recap`, also stored in `chronos-store` kind `routine_result`). The assistant

@@ -104,8 +104,14 @@ def routines_answer(key: str, req: AnswerIn) -> dict:
 
 @router.post("/api/routines/{key}/run")
 def routines_run(key: str) -> dict:
-    """Agenda action and «Run now»."""
+    """Agenda action."""
     return _guard(routines.run, key, by="agenda")
+
+
+@router.post("/api/routines/{key}/start")
+def routines_start(key: str) -> dict:
+    """«Run now» pressed by the owner: answers at once, the result arrives as a message."""
+    return _guard(routines.start, key)
 
 
 # ── notices and planned things: every line as a sentence to touch (2026-12-22-pages-redesign §3.5) ────────────
@@ -347,7 +353,8 @@ def mcp_tools() -> list:
              "POST", "/api/routines/from-template/{template_id}", "Routine from a template", required=["template_id"],
              params={"template_id": s, "values": {"type": "object"}, "recurrence": s, "title": s},
              section="Routine"),
-        tool("routine_run", "Run a routine now (key from routine_list).", "POST", "/api/routines/{key}/run",
+        tool("routine_run", "Run a routine now (key from routine_list). It works in the background: "
+             "the result reaches the user as a message.", "POST", "/api/routines/{key}/start",
              "Run routine", required=["key"], params={"key": s}, section="Routine"),
         tool("special_list", "Birthdays, anniversaries and important dates, with how many days are left.",
              "GET", "/api/special", "Special events", section="Special events", label="Special events",
