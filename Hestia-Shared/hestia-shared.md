@@ -709,3 +709,5 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 `oracle.ask_confirm` («ask me first»), read by Oracle in the owner's own message.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
