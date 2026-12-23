@@ -1,17 +1,22 @@
 """What a new version must show to the person who installs it, looked at in the browser (area `release` of flows.py).
 
 - the two characters of the site: every ready one has its picture, and the chosen ones are really drawn on the page;
+- every page opens, on the computer and on the phone, without an error and without scrolling sideways;
+- the characters do not stand on «Send» of the writing boxes;
 - an external AI asks for access: the consent page opens, «Allow» sends the person back to the AI and its token works.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
+import re
 import secrets
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
-from flows import SHOTS, WEBUI, api, browser, http, need, step, ui
+from flows import SHOTS, WEBUI, _errors_on, api, browser, http, need, step, ui
+from flows_buttons import pages
 
 BACK = "http://127.0.0.1:47811/callback"      # nobody listens there: the answer is read from the browser's request
 INK = """() => [...document.querySelectorAll('hx-characters canvas')].map(c => {
@@ -50,6 +55,75 @@ def flow_release(_ctx: dict) -> None:
         return f"assistant and pet drawn on the page ({ink} points): " + ", ".join(
             str((now.get(r) or {}).get("id")) for r in ("assistant", "pet"))
     step(A, "The two characters are drawn on the page")(drawn)
+
+    def look(job: tuple[str, dict, list[str]]) -> list[str]:
+        """The pages of one browser: what is wrong on each."""
+        label, viewport, paths = job
+        bad: list[str] = []
+        js: list[str] = []
+        pw, br = browser()
+        try:
+            pg = br.new_page(viewport=viewport)
+            pg.on("pageerror", lambda e: js.append(str(e)[:160]))
+            for path in paths:
+                js.clear()
+                pg.goto(WEBUI + path, wait_until="networkidle", timeout=60000)
+                pg.wait_for_timeout(700)
+                wide = pg.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+                wrong = _errors_on(pg) + js + ([f"scrolls sideways by {wide}px"] if wide > 4 else [])
+                if pg.locator("hx-empty").filter(has_text=ui("Page not found")).count():
+                    wrong.append("page not found")
+                pg.screenshot(path=str(SHOTS / f"release_{label}_{re.sub(r'[^a-z0-9-]+', '_', path.strip('/'))}.png"))
+                bad += [f"{label} {path}: {w}" for w in wrong[:2]]
+        finally:
+            br.close()
+            pw.stop()
+        return bad
+
+    def tour():
+        paths, half = pages(http, WEBUI), 2
+        ui("Page not found")                       # the texts are read once, before the browsers start
+        jobs = [(label, {"width": w, "height": h}, paths[i::half]) for i in range(half)
+                for label, w, h in (("desk", 1366, 860), ("phone", 390, 844))]
+        with ThreadPoolExecutor(len(jobs)) as pool:
+            bad = [b for found in pool.map(look, jobs) for b in found]
+        need(not bad, f"{len(bad)} problems: {bad[:12]}")
+        return f"{len(paths)} pages opened on computer and phone"
+    step(A, "Every page opens on computer and phone")(tour)
+
+    def send(job: tuple[str, dict]) -> tuple[int, list[str]]:
+        label, viewport = job
+        seen, bad = 0, []
+        pw, br = browser()
+        try:
+            pg = br.new_page(viewport=viewport)
+            for path in [p for p in pages(http, WEBUI) if p == "/today" or p.startswith("/p/")]:
+                pg.goto(WEBUI + path, wait_until="networkidle", timeout=60000)
+                form = pg.locator("form").filter(has=pg.get_by_role("button", name=ui("Send"), exact=True)).last
+                if not form.count():
+                    continue
+                form.locator("input, textarea").first.fill("prova")
+                pg.wait_for_timeout(3000)                      # time to step aside
+                seen += 1
+                try:
+                    form.get_by_role("button", name=ui("Send"), exact=True).click(trial=True, timeout=2500)
+                except Exception as exc:  # noqa: BLE001
+                    over = re.search(r"(<[^>]+>)[^\n]*intercepts pointer events", str(exc))
+                    bad.append(f"{label} {path}: {over[1][:120] if over else str(exc).splitlines()[0][:120]}")
+                    pg.screenshot(path=str(SHOTS / f"release_send_{label}_{re.sub(r'[^a-z0-9-]+', '_', path.strip('/'))}.png"))
+        finally:
+            br.close()
+            pw.stop()
+        return seen, bad
+
+    def sending():
+        ui("Send")
+        with ThreadPoolExecutor(2) as pool:
+            out = list(pool.map(send, [("desk", {"width": 1366, "height": 860}), ("phone", {"width": 390, "height": 844})]))
+        seen, bad = sum(n for n, _ in out), [b for _, some in out for b in some]
+        need(seen and not bad, f"{len(bad)} of {seen} boxes: {bad[:8]}")
+        return f"{seen} writing boxes: nobody stands on «Send»"
+    step(A, "The characters leave «Send» free")(sending)
 
     def consent():
         code, reg = http("POST", f"{WEBUI}/oauth/register", {"client_name": "Banco AI", "redirect_uris": [BACK],
