@@ -45,4 +45,4 @@ def test_gift_and_like_endpoints(monkeypatch):
     c.post(f"/api/people/{pid}/like", json={"text": "caffè", "dislike": True})
     p = main.people.find(pid)
     assert p["likes"] == ["tè"] and p["dislikes"] == ["caffè"]
-    assert all(g.get("done") for g in p["gift_ideas"])
+    assert [g["state"] for g in p["gift_ideas"]] == ["given"]

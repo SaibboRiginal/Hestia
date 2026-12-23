@@ -1,6 +1,6 @@
 """Psyche («Umore»): check-ins, chat capture merge/undo, summaries, insights, signals, recap, endpoints. Markers: unit"""
 import sys
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest

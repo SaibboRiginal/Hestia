@@ -93,7 +93,7 @@ def test_a_date_keeps_its_place_in_the_calendar(hp):
 def test_older_dates_keep_the_key_they_had(hp):
     people, _ = hp
     p = people.save({"name": "Bea"})
-    people.store.upsert("person", p["id"], {**people.store.get("person", p["id"]), "dates": [{"kind": "event", "label": "x", "day": "03-04", "lead_days": 7}]}, ref_id="bea")
+    people.store.upsert("person", p["id"], {**people.store.data("person", p["id"]), "dates": [{"kind": "event", "label": "x", "day": "03-04", "lead_days": 7}]}, ref_id="bea")
     assert people.view(people.find("Bea"))["dates"][0]["id"] == "0"
 
 
