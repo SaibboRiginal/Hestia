@@ -118,20 +118,10 @@ app.Use(async (context, next) =>
 // ── Startup: Discover Oracle & Register on Hub ─────────────────────────────
 using (var scope = app.Services.CreateScope())
 {
-    var hubClient = scope.ServiceProvider.GetRequiredService<HubClient>();
-    var oracleStream = scope.ServiceProvider.GetRequiredService<OracleStreamService>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-    // Retry Oracle discovery — Oracle must be registered in Hub before chat works
-    var oracleTimeout = TimeSpan.FromSeconds(120);
-    var oracleStart = DateTime.UtcNow;
-    while (DateTime.UtcNow - oracleStart < oracleTimeout)
-    {
-        if (await oracleStream.DiscoverAsync(hubClient)) break;
-        await Task.Delay(2000);
-    }
-    if (!oracleStream.IsReady)
-        logger.LogWarning("event=oracle_discovery_timeout via=Hub");
+    // The site never waits for the assistant's brain: without it the pages work and the chat queues the messages
+    // (before, it stayed closed for up to two minutes at every start with Oracle down).
 
     // Token state is restored by TokenManager from /app/data (volume), not from Archive.
 

@@ -538,7 +538,7 @@ export class ShellComponent {
   /** «New conversation» in the Chat panel: a fresh session (the memories stay). */
   async newChat(): Promise<void> {
     this.mobileOpen.set(false);
-    await this.session.clear();
+    try { await this.session.clear(); } catch { this.toasts.error(tr('Did not work, try again')); return; }
     this.chat.clearMessages();
   }
 

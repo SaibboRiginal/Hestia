@@ -122,7 +122,7 @@ public class ChatHub : Hub
                 await HandleSteer(message);
                 break;
             case "retry":
-                await HandleRetry();
+                await HandleRetry(message);
                 break;
             case "question_answer":
                 await HandleQuestionAnswer(message);
@@ -168,7 +168,10 @@ public class ChatHub : Hub
 
         var pageContext = message.Context?.Trim() ?? "";
         if (pageContext.Length == 0)
+        {
             _sessionManager.SetLastMessage(userMessage);   // "Regenerate" belongs to the Chat page only
+            _sessionManager.SelectSession(sessionId);
+        }
         var clientInstructions = _sessionManager.BuildClientInstructions();
         if (pageContext.Length > 0)
         {
@@ -182,13 +185,14 @@ public class ChatHub : Hub
         }
 
         var cts = new CancellationTokenSource();
+        var ct = cts.Token;   // read once: a newer message disposes the source while this one still ends
         _activeStreams[Context.ConnectionId] = cts;
         _activeSessions[Context.ConnectionId] = sessionId;
 
         try
         {
             await foreach (var evt in _oracleStream.StreamChatAsync(
-                userMessage, sessionId, mode, model, clientInstructions, cts.Token,
+                userMessage, sessionId, mode, model, clientInstructions, ct,
                 spoken: message.Spoken == true, stage: message.Stage))
             {
                 if (evt.Type == OracleStreamService.UnavailableType && pageContext.Length == 0)
@@ -203,29 +207,34 @@ public class ChatHub : Hub
                             type = "queued", queue_id = q.TryGetProperty("id", out var qid) ? qid.GetInt32() : 0,
                             position = q.TryGetProperty("position", out var p) ? p.GetInt32() : 1,
                             session_id = sessionId, content = ChatQueueService.QueuedText,
-                        }, cts.Token);
+                        }, ct);
                         break;
                     }
                     await Clients.Caller.SendAsync("ReceiveEvent",
-                        new { type = "error", content = evt.Content }, cts.Token);
+                        new { type = "error", content = evt.Content }, ct);
                     break;
                 }
                 if (evt.Type == OracleStreamService.UnavailableType)
                 {
                     await Clients.Caller.SendAsync("ReceiveEvent",
-                        new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") }, cts.Token);
+                        new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") }, ct);
                     break;
                 }
-                await Clients.Caller.SendAsync("ReceiveEvent", evt, cts.Token);
+                await Clients.Caller.SendAsync("ReceiveEvent", evt, ct);
             }
 
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "stream_done" }, cts.Token);
+                new { type = "stream_done" }, ct);
         }
         catch (OperationCanceledException)
         {
             await Clients.Caller.SendAsync("ReceiveEvent",
                 new { type = "status", content = "Stream cancelled" });
+        }
+        catch (Exception ex) when (ct.IsCancellationRequested)
+        {
+            // A newer message (or Stop) took this connection: an error now would close the newer answer.
+            _logger.LogInformation("event=chat_stream_superseded connection={Conn} error={Err}", Context.ConnectionId, ex.Message);
         }
         catch (Exception ex)
         {
@@ -235,7 +244,7 @@ public class ChatHub : Hub
         }
         finally
         {
-            _activeStreams.TryRemove(Context.ConnectionId, out _);
+            Release(cts);
         }
     }
 
@@ -264,46 +273,19 @@ public class ChatHub : Hub
         await Clients.Caller.SendAsync("ReceiveEvent", new { type = "steer", id = message.Id ?? "", accepted });
     }
 
-    private async Task HandleRetry()
+    /// <summary>«Regenerate»: the page says which text of which conversation (another conversation may be open, or this
+    /// server restarted since); without them, the last text written. Same path as a new message.</summary>
+    private async Task HandleRetry(ChatHubMessage message)
     {
-        var lastMessage = _sessionManager.GetLastMessage();
-        if (string.IsNullOrEmpty(lastMessage))
+        var text = message.Message?.Trim() ?? "";
+        if (text.Length == 0) text = _sessionManager.GetLastMessage();
+        if (string.IsNullOrEmpty(text))
         {
             await Clients.Caller.SendAsync("ReceiveEvent",
                 new { type = "error", content = Texts.Tr("Something went wrong, try again") });
             return;
         }
-
-        CancelStream(Context.ConnectionId);
-        var sessionId = _sessionManager.GetSession();
-        var clientInstructions = _sessionManager.BuildClientInstructions();
-
-        var cts = new CancellationTokenSource();
-        _activeStreams[Context.ConnectionId] = cts;
-        _activeSessions[Context.ConnectionId] = sessionId;
-
-        try
-        {
-            await foreach (var evt in _oracleStream.StreamChatAsync(
-                lastMessage, sessionId, "", "generic", clientInstructions, cts.Token))   // mode: this chat's setting
-            {
-                await Clients.Caller.SendAsync("ReceiveEvent", evt, cts.Token);
-            }
-
-            await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "stream_done" }, cts.Token);
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "event=chat_regenerate_error connection={Conn}", Context.ConnectionId);
-            await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") });
-        }
-        finally
-        {
-            _activeStreams.TryRemove(Context.ConnectionId, out _);
-        }
+        await HandleChat(message with { Message = text });
     }
 
     private async Task HandleQuestionAnswer(ChatHubMessage message)
@@ -434,15 +416,16 @@ public class ChatHub : Hub
 
         CancelStream(Context.ConnectionId);
         var cts = new CancellationTokenSource();
+        var ct = cts.Token;
         _activeStreams[Context.ConnectionId] = cts;
         _activeSessions[Context.ConnectionId] = sessionId;
         _logger.LogInformation("event=chat_attach connection={Conn} session={S} turn={T}",
             Context.ConnectionId, sessionId, turnId);
         try
         {
-            await foreach (var evt in _oracleStream.StreamLiveAsync(sessionId, 0, turnId, cts.Token))
-                await Clients.Caller.SendAsync("ReceiveEvent", evt, cts.Token);
-            await Clients.Caller.SendAsync("ReceiveEvent", new { type = "stream_done" }, cts.Token);
+            await foreach (var evt in _oracleStream.StreamLiveAsync(sessionId, 0, turnId, ct))
+                await Clients.Caller.SendAsync("ReceiveEvent", evt, ct);
+            await Clients.Caller.SendAsync("ReceiveEvent", new { type = "stream_done" }, ct);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -451,10 +434,14 @@ public class ChatHub : Hub
         }
         finally
         {
-            if (_activeStreams.TryGetValue(Context.ConnectionId, out var cur) && cur == cts)
-                _activeStreams.TryRemove(Context.ConnectionId, out _);
+            Release(cts);
         }
     }
+
+    /// <summary>The stream ended: forget it, unless a newer one already took its place on this connection.</summary>
+    private void Release(CancellationTokenSource cts) =>
+        ((ICollection<KeyValuePair<string, CancellationTokenSource>>)_activeStreams)
+            .Remove(new KeyValuePair<string, CancellationTokenSource>(Context.ConnectionId, cts));
 
     private static void CancelStream(string connectionId)
     {

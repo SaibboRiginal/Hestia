@@ -113,3 +113,13 @@ def test_a_listing_with_the_antibot_script_is_not_a_blocked_page():
     script = "<script src='https://geo.captcha-delivery.com/captcha/x.js'></script>"
     assert _is_blocked(f"<html>{script}<p>Please enable JS</p></html>")
     assert not _is_blocked(f"<html>{script}<p>{'casa luminosa ' * 200}</p></html>")
+
+
+@pytest.mark.unit
+def test_the_page_reading_tool_works_outside_the_endpoint(monkeypatch):
+    """Called as a function, the endpoint got FastAPI's ``Query`` objects as defaults: every page failed."""
+    from app import main
+    seen = {}
+    monkeypatch.setattr(main, "fetch_html", lambda **kw: seen.update(kw) or {"status": "ok"})
+    assert main._fetch_mcp_handler("https://example.com", 600) == (True, {"status": "ok"})
+    assert seen["timeout_seconds"] == 120 and isinstance(seen["wait_ms"], int) and isinstance(seen["strategy"], str)

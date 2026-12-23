@@ -106,6 +106,7 @@ export class HerculesLive extends LocalPage {
 
 
   private draftKey(block: any, i: number) { return `${block.id}:${i}`; }
+  private clearDrafts(block: any) { for (const k of [...this.drafts.keys()]) if (k.startsWith(`${block.id}:`)) this.drafts.delete(k); }
 
   private value(sess: any, block: any, i: number, field: 'weight_kg' | 'reps' | 'rpe' | 'duration_s'): number | null {
     const d = this.drafts.get(this.draftKey(block, i));
@@ -160,11 +161,12 @@ export class HerculesLive extends LocalPage {
     if (!n) return;
     const s = this.setAt(sess, block, n - 1);
     if (s) this.L.remove('set', s.id);
+    this.drafts.delete(this.draftKey(block, n - 1));
     this.updateBlock(sess, block.id, { planned: block.planned.slice(0, -1) });
   }
   private addWarmups(sess: any, block: any, ex: any) {
     const work = (block.planned || []).find((p: any) => p.type !== 'warmup');
-    const w = work?.weight_kg ?? this.value(sess, block, (block.planned || []).findIndex((p: any) => p.type !== 'warmup'), 'weight_kg');
+    const w = work ? this.value(sess, block, block.planned.indexOf(work), 'weight_kg') : null;      // the weight typed now, else the planned one
     const inc = this.L.settings.increments[ex?.equipment] || 2.5;
     const ws = warmups(w, this.L.settings.warmup, inc, ex?.equipment === 'barbell' ? this.L.settings.bar_weight : 0);
     if (!ws.length) { this.host.toast(tr('A working weight is needed to compute the warm-up'), 'info'); return; }
@@ -173,6 +175,9 @@ export class HerculesLive extends LocalPage {
     const sets = this.L.setsOf(sess.id).filter(s => s.session_exercise_id === block.id);
     const oldWarm = (block.planned || []).filter((p: any) => p.type === 'warmup').length;
     for (const s of sets) this.L.put('set', s.id, { ...s, position: (s.position ?? 0) - oldWarm + ws.length });
+    const typed = (block.planned || []).map((_: any, i: number) => this.drafts.get(this.draftKey(block, i)));
+    this.clearDrafts(block);                                     // what was typed follows its set too
+    typed.forEach((d: any, i: number) => { if (d && i >= oldWarm) this.drafts.set(this.draftKey(block, i - oldWarm + ws.length), d); });
     this.updateBlock(sess, block.id, { planned: [...ws.map(x => ({ type: 'warmup', reps_min: x.reps, reps_max: x.reps, reps_target: x.reps, weight_kg: x.weight_kg })), ...kept] });
     this.more = false;
   }
@@ -208,6 +213,7 @@ export class HerculesLive extends LocalPage {
       const blk = (sess.exercises || []).find((b: any) => b.id === this.picker!.block);
       if (blk) {
         for (const s of this.L.setsOf(sess.id).filter(s => s.session_exercise_id === blk.id)) this.L.remove('set', s.id);
+        this.clearDrafts(blk);                                   // the weight typed was for the other exercise
         this.updateBlock(sess, blk.id, { exercise_id: ex.id, replaced_from: blk.exercise_id,
           planned: (blk.planned || []).map((p: any) => ({ ...p, weight_kg: p.type === 'warmup' ? null : w })) });
       }

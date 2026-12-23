@@ -136,7 +136,7 @@ export class ArgusHealth extends HestiaElement {
           <hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.busy === n} @click=${() => this.recheck(n, s.status !== 'up')}>${tr("Recheck")}</hxk-button></div>
       </div>`;
     })}
-      <div class="axis"><span>${label} fa</span><span>${tr("now")}</span></div></div>`;
+      <div class="axis"><span>${tr("{0} ago", label)}</span><span>${tr("now")}</span></div></div>`;
   }
 
   private renderLogs() {
@@ -149,7 +149,7 @@ export class ArgusHealth extends HestiaElement {
         <select aria-label=${tr("Service")} .value=${this.lf.service} @change=${(e: any) => this.setLf('service', e.target.value)}>
           <option value="">${tr("All services")}</option>${services.map(s => html`<option value=${s} ?selected=${this.lf.service === s}>${s}</option>`)}</select>
         <select aria-label=${tr("Minimum level")} @change=${(e: any) => this.setLf('level', e.target.value)}>
-          ${LEVELS.map(l => html`<option value=${l} ?selected=${this.lf.level === l}>da ${l}</option>`)}</select>
+          ${LEVELS.map(l => html`<option value=${l} ?selected=${this.lf.level === l}>${tr("from {0}", l)}</option>`)}</select>
         <select aria-label=${tr("Period")} @change=${(e: any) => this.setLf('since', e.target.value)}>
           ${SINCE.map(s => html`<option value=${s.value} ?selected=${this.lf.since === s.value}>${tr("latest")} ${s.label}</option>`)}</select>
         <input type="search" placeholder=${tr("Search in the text")} .value=${this.text} @input=${(e: any) => (this.text = e.target.value)}>

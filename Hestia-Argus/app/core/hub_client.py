@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime
+from datetime import datetime, timezone
 
 import requests
 
@@ -145,7 +145,7 @@ def fetch_service_log_events(
             events.append(
                 LogEvent(
                     timestamp=str(
-                        row.get("ts") or datetime.utcnow().isoformat()),
+                        row.get("ts") or datetime.now(timezone.utc).isoformat()),
                     service=service_name,
                     container=f"hestia_{service_name}",
                     level=str(row.get("level") or "INFO").upper(),

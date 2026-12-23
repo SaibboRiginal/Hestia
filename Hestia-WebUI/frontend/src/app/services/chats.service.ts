@@ -98,7 +98,7 @@ export class ChatsService {
     const r = await this.plugins.call<{ items?: Array<{ role: string; content: string; at?: string; model?: string }> }>(
       'oracle', 'GET', `/api/ui/chats/${encodeURIComponent(sessionId)}/messages`, { query: { limit: 200 } });
     if (!r.ok) return false;
-    this.session.sessionId.set(sessionId);
+    await this.session.open(sessionId);
     this.chat.showHistory(r.data?.items ?? [], sessionId);
     if (!stay && !this.router.url.startsWith('/chat')) void this.router.navigateByUrl('/chat');
     return true;

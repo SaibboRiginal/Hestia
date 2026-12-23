@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from typing import Any
 from telegram_bot.menu import pickers
+from hestia_common.display import number
 from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import is_yes, month_name, t as tr, weekday_name, word_regex, word_set  # owner language
 
@@ -36,7 +37,7 @@ LABELS = {
     "paused": "Paused", "dry_run": "Test only", "minutes_dnd": "Minutes", "code": "Code", "type": "Type",
     "recurrence": "Repetition", "favorite": "Favourite", "rating": "Rating", "areas": "Zones", "actives": "pl::Active",
     "temp_c": "Temperature", "rain": "Rain", "styles": "Styles", "count": "How many", "hourly": "Hour by hour",
-    "owner": "For whom", "template_id": "Model", "parent": "Linked to", "engine": "Engine", "now": "Right away",
+    "owner": "For whom", "template_id": "Model", "now": "Right away",
     "weight": "Weight", "measurement": "Measure", "goal": "Goal", "target": "Goal", "scope": "Scope",
     "pain_areas": "Where it hurts", "free_text": "Something else to say", "intent": "What do you want to do", "week": "Week",
     "slots": "When", "outcome": "How it went", "plan_id": "Plan", "slot_id": "Which time",
@@ -369,7 +370,7 @@ def shown_value(f: Field, value: Any) -> str:
     if f.kind == "list" and isinstance(value, list):
         return ", ".join(dict(f.options).get(str(v), str(v)) for v in value)
     if f.kind == "number" and isinstance(value, float):
-        return f"{value:.2f}".replace(".", ",").rstrip("0").rstrip(",")
+        return number(value, 2)
     if f.kind == "file":
         return tr("file received")
     return str(value)

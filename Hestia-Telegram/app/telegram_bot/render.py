@@ -15,6 +15,7 @@ from typing import Any
 
 from telegram_bot import ui
 from telegram_bot.inputs import human_datetime
+from hestia_common.display import localized
 from hestia_common.i18n import t as tr, t_once  # fixed texts in the owner's language
 
 logger = logging.getLogger(__name__)
@@ -111,11 +112,10 @@ def value_text(value: Any, key: str = "") -> str:
     if isinstance(value, bool):
         return tr("Yes") if value else tr("No")
     if isinstance(value, float):
-        text = f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
-        text = text.rstrip("0").rstrip(",")
+        text = localized(f"{value:,.2f}".rstrip("0").rstrip("."))
         return f"{text} €" if key in ("amount", "price", "total", "spent", "budget", "remaining") else text
     if isinstance(value, int):
-        return f"{value:,}".replace(",", ".") if abs(value) >= 10000 else str(value)
+        return localized(f"{value:,}") if abs(value) >= 10000 else str(value)
     if isinstance(value, str):
         s = value.strip()
         if _ISO.match(s):

@@ -17,13 +17,14 @@ export function num(n: number | null | undefined): string {
 export function cost(usd: number | null | undefined): string {
   const v = Number(usd || 0);
   if (!v) return '0 $';
-  return `${v < 0.01 ? v.toFixed(4) : v.toFixed(2)} $`.replace('.', ',');
+  const d = v < 0.01 ? 4 : 2;
+  return `${v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d })} $`;
 }
 
 export function ms(n: number | null | undefined): string {
   const v = Number(n || 0);
   if (v < 1000) return `${v} ms`;
-  if (v < 60000) return `${(v / 1000).toFixed(1).replace('.', ',')} s`;
+  if (v < 60000) return `${(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
   return `${Math.floor(v / 60000)} min ${Math.round((v % 60000) / 1000)} s`;
 }
 

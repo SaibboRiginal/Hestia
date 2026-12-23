@@ -30,7 +30,7 @@ const QUESTION_WAIT_MS = 400;
 export function spokenOptions(q: PendingQuestion | null): string {
   const labels = (q?.options || []).map(o => o.label).filter(Boolean);
   if (!q || q.kind === 'confirm' || labels.length < 2) return '';
-  const list = `${labels.slice(0, -1).join(', ')} o ${labels[labels.length - 1]}`;
+  const list = tr('{0} or {1}', labels.slice(0, -1).join(', '), labels[labels.length - 1]);
   return q.kind === 'multi_choice' ? tr("You can choose more than one: {0}.", list) : tr("You can say: {0}.", list);
 }
 

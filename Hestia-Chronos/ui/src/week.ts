@@ -215,7 +215,7 @@ export class ChronosWeek extends HestiaElement {
     if (!rows.length) return nothing;
     return html`<hxk-card heading=${tr("Does not fit")} subtitle=${tr("What I found no room for in the free time")}>
       ${rows.map(u => html`<div class="r"><hxk-icon name=${areaIcon(u.domain)} size="16"></hxk-icon><div class="grow">
-        <b>${u.title}</b> <span class="small muted">${u.missing} su ${u.of}</span><div class="small muted">${u.reason}</div></div>
+        <b>${u.title}</b> <span class="small muted">${tr("{0} of {1}", u.missing, u.of)}</span><div class="small muted">${u.reason}</div></div>
         ${u.link ? html`<hxk-button size="sm" variant="ghost" icon="external" @click=${() => this.open(u.link, u.module)}>${tr("Open")}</hxk-button>` : nothing}</div>`)}
     </hxk-card>`;
   }

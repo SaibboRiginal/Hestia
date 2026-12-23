@@ -193,3 +193,40 @@ def test_the_chosen_brain_writes_the_answer():
     chosen.ask.return_value = "from the chosen one"
     assert eng._ask_analyst("p", agent=chosen) == "from the chosen one"
     eng._agents.generic.ask.assert_not_called()
+
+
+# ── gateway of the modules and providers ─────────────────────────────────────
+def test_pictures_reach_a_local_model_through_the_gateway():
+    from core.services.llm_gateway import _ollama_messages
+    rows = _ollama_messages([{"role": "user", "content": [
+        {"type": "text", "text": "what is it"}, {"type": "image_url", "image_url": {"url": "data:image/png;base64,QUJD"}}]}])
+    assert rows == [{"role": "user", "content": "what is it", "images": ["QUJD"]}]
+
+
+def test_gateway_calls_wait_in_line_and_stop_when_the_caller_gave_up():
+    from core.services import llm_bus, llm_gateway
+    with patch.object(llm_gateway.llm_chains, "_in_line", side_effect=llm_bus.Expired("late")) as line, \
+            patch.object(llm_gateway.llm_chains, "usecase_config", return_value={"chain": "local"}), \
+            patch.object(llm_gateway, "_chat_steps", return_value=[(0, {"provider": "ollama", "model": "m"})]), \
+            pytest.raises(llm_gateway.LLMGatewayError) as err:
+        llm_gateway.chat({"messages": [{"role": "user", "content": "hi"}]})
+    assert line.called and err.value.status_code == 504
+
+
+def test_llama_server_has_an_openai_address():
+    from core.services import llm_gateway
+    with patch.object(llm_gateway.llm_providers, "type_of", return_value="llamacpp"), \
+            patch.object(llm_gateway.llm_providers, "url", return_value="http://pc:8080/v1/"):
+        assert llm_gateway._openai_base("pc") == "http://pc:8080/v1"
+
+
+def test_cloud_services_never_get_the_local_only_fields():
+    from agents.providers.openai_compat import OpenAICompatProvider
+    from core.services import llm_providers
+    prov = OpenAICompatProvider({"name": "groq", "base_url": "https://api.groq.com/openai/v1", "cache_prompt": True})
+    with patch.object(llm_providers, "get", return_value={"type": "openai"}), \
+            patch.object(llm_providers, "is_local", return_value=False):
+        assert set(prov._body("m", [], False)) == {"model", "messages"}
+    with patch.object(llm_providers, "get", return_value={"type": "openai"}), \
+            patch.object(llm_providers, "is_local", return_value=True):
+        assert prov._body("m", [], False)["cache_prompt"] is True

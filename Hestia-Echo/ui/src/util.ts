@@ -24,8 +24,8 @@ export function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v ?? {})); 
 export function bytes(n: number | null | undefined): string {
   const v = Number(n || 0);
   if (v < 1024 * 1024) return `${Math.round(v / 1024)} KB`;
-  if (v < 1024 ** 3) return `${(v / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
-  return `${(v / 1024 ** 3).toFixed(2).replace('.', ',')} GB`;
+  if (v < 1024 ** 3) return `${(v / 1024 / 1024).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
+  return `${(v / 1024 ** 3).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB`;
 }
 
 export function secs(n: number | null | undefined): string {
@@ -43,7 +43,8 @@ export function when(iso: string | null | undefined): string {
 
 export function money(eur: number | null | undefined): string {
   const v = Number(eur || 0);
-  return v ? `${v < 0.01 ? v.toFixed(4) : v.toFixed(2)} €`.replace('.', ',') : '0 €';
+  const d = v < 0.01 ? 4 : 2;
+  return v ? `${v.toLocaleString(locale(), { minimumFractionDigits: d, maximumFractionDigits: d })} €` : '0 €';
 }
 
 /** Plays base64 audio; returns the element so the caller can stop it. */

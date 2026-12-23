@@ -77,7 +77,7 @@ export class OracleUsage extends HestiaElement {
       <div class="kv"><span class="muted">${tr("Calls")}</span><span>${num(r.calls)} · ${num(r.calls / hours)}/ora</span></div>
       <div class="kv"><span class="muted">${tr("Tokens in / out")}</span><span>${num(r.input_tokens)} / ${num(r.output_tokens)}</span></div>
       <div class="kv"><span class="muted">${tr("From the cache")}</span><span>${pct(r.cached_tokens, r.input_tokens)}</span></div>
-      <div class="kv"><span class="muted">${tr("Largest prompt")}</span><span>${num(r.max_input_tokens)}${r.context_window ? ` su ${num(r.context_window)}` : ''}</span></div>
+      <div class="kv"><span class="muted">${tr("Largest prompt")}</span><span>${num(r.max_input_tokens)}${r.context_window ? tr(" of {0}", num(r.context_window)) : ''}</span></div>
       <div class="kv"><span class="muted">${tr("Average time")}</span><span>${ms(r.avg_duration_ms)}</span></div>
       <div class="kv"><span class="muted">${tr("Cost")}</span><span>${cost(r.cost_usd)}</span></div>
       ${r.fallbacks || r.errors ? html`<div class="kv"><span class="muted">${tr("Fallbacks · errors · quota")}</span>

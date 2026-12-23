@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from hestia_common.areas import area, module_label
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, localized
 from hestia_common.i18n import t as tr
 
 VIEWS: dict[str, Callable[[dict], dict | None]] = {}
@@ -31,7 +31,7 @@ def view(*names: str):
 
 
 def _money(value: Any, currency: str = "EUR") -> str:
-    text = f"{float(value or 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    text = localized(f"{float(value or 0):,.2f}")
     return f"{text} {'€' if currency == 'EUR' else currency}"
 
 
@@ -201,7 +201,7 @@ def _speed(p: dict) -> dict:
     rows = [(n, s) for n, s in (p.get("services") or {}).items() if isinstance(s, dict) and s.get("status") == "up"]
     slow = sorted(rows, key=lambda x: -(x[1].get("ms") or 0))[:5]
     memory = sum(s.get("mem_mb") or 0 for _, s in rows)
-    return display(tr("How fast it is"), lines=[tr("Memory in use: {0} GB", f"{memory / 1024:.1f}".replace(".", ",")), tr("The slowest to answer:")],
+    return display(tr("How fast it is"), lines=[tr("Memory in use: {0} GB", localized(f"{memory / 1024:.1f}")), tr("The slowest to answer:")],
                    items=[item(_part(n), [f"{s.get('ms') or 0} ms"]) for n, s in slow], footer=tr("Measured {0}", p.get("at") or ""))
 
 
@@ -471,7 +471,7 @@ def _outdoor(p: dict) -> dict:
     return display(tr("Activities of the week"),
                    items=[*[item(i.get("label") or "", [f"{i.get('done') or 0}/{i.get('times') or 1}", i.get("hint") or ""]) for i in plans],
                           *[item(d.get("label") or "", [d.get("date"), tr("{0} min", d["minutes"]) if d.get("minutes") else "",
-                                                        f"{d['km']:g} km".replace(".", ",") if d.get("km") else ""], tone="success") for d in done]],
+                                                        localized(f"{d['km']:g} km") if d.get("km") else ""], tone="success") for d in done]],
                    lines=[] if plans or done else [tr("Nothing planned.")],
                    actions=[action(tr("I did one"), "fitness_log_activity", style="primary"), action(tr("Plan one"), "fitness_plan_activity")])
 
@@ -515,7 +515,7 @@ def _exercise(p: dict) -> dict:
 
     def value(v: Any) -> str:
         v = v.get("value") if isinstance(v, dict) else v
-        return f"{v:g}".replace(".", ",") if isinstance(v, (int, float)) else str(v or "")
+        return localized(f"{v:g}") if isinstance(v, (int, float)) else str(v or "")
     items = [item(name, [value(r[k])]) for k, name in best.items() if r.get(k)]
     return display(str(p.get("exercise") or tr("Exercise")), items=items, lines=[] if items else [tr("No sets logged for this exercise yet.")])
 
@@ -525,7 +525,7 @@ def _finished(p: dict) -> dict:
     s = p.get("summary") if isinstance(p.get("summary"), dict) else p
     records = p.get("records") or s.get("records") or []
     return display(tr("Workout finished"), tone="success", items=[item(f"{r.get('exercise') or ''}".strip() or str(r.get("label") or ""), [
-        str(r.get("label") or "") if r.get("exercise") else "", str(r.get("value") or "").replace(".", ",")]) for r in records if isinstance(r, dict)][:8],
+        str(r.get("label") or "") if r.get("exercise") else "", localized(str(r.get("value") or ""))]) for r in records if isinstance(r, dict)][:8],
         lines=[tr("New records:")] if records else [], actions=[action(tr("Workouts done"), "fitness_history")])
 
 

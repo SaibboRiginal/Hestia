@@ -177,9 +177,20 @@ class AnthropicProvider(LLMProvider):
 
     def ask_stream(self, model: str, system: str, prompt: str, thinking: Any = None) -> Iterator[str]:
         params = self._params(model, system, self._prompt_content(prompt), thinking)
-        with self.client.messages.stream(**params) as stream:
-            yield from stream.text_stream
-            self._log_usage(model, stream.get_final_message())
+        import anthropic
+
+        try:
+            with self.client.messages.stream(**params) as stream:
+                yield from stream.text_stream
+                self._log_usage(model, stream.get_final_message())
+        except anthropic.BadRequestError as exc:     # refused before the first word, like in ``_create``
+            if params["thinking"].get("type") != "disabled" or "thinking" not in str(exc).lower():
+                raise
+            logger.warning("[🔄] event=anthropic_thinking_disabled_rejected model=%s retry=adaptive_low", model)
+            with self.client.messages.stream(**{**params, "thinking": {"type": "adaptive", "display": "summarized"},
+                                                "output_config": {"effort": "low"}}) as stream:
+                yield from stream.text_stream
+                self._log_usage(model, stream.get_final_message())
 
     def ask_with_attachment(self, model: str, system: str, file_bytes: bytes, mime_type: str,
                             prompt: str, thinking: Any = None) -> str:

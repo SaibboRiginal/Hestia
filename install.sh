@@ -787,7 +787,9 @@ uninstall() {
     [ -r /dev/tty ] && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     run_quiet_compose down -v --remove-orphans || true
-    run rm -rf "$HESTIA_DIR"
+    # The data folders were written by the containers, as root: without sudo they would stay there.
+    run rm -rf "$HESTIA_DIR" || run $SUDO rm -rf "$HESTIA_DIR" \
+      || fail "$(t "I cannot delete the folder {0}: delete it by hand." "$HESTIA_DIR")"
     run rm -rf "$STATE_DIR"
     ok "$(t "Hestia and its data have been deleted.")"
   else
@@ -823,6 +825,8 @@ parse_args() {
     shift
   done
   load_texts
+  # Absolute: docker takes a relative folder for the name of a volume.
+  case "$HESTIA_DIR" in /*) ;; "~"|"~/"*) HESTIA_DIR="$HOME${HESTIA_DIR#\~}" ;; .) HESTIA_DIR="$PWD" ;; *) HESTIA_DIR="$PWD/${HESTIA_DIR#./}" ;; esac
   case "$CHANNEL" in latest) CHANNEL=news ;; esac
   case "$CHANNEL" in stable|news) ;; *) fail "$(t "unknown channel: {0} (stable or latest)" "$CHANNEL")" ;; esac
   case "$ROLE" in ''|all|central|satellite) ;; *) fail "$(t "unknown role: {0} (all, central or satellite)" "$ROLE")" ;; esac

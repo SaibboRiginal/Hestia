@@ -73,6 +73,8 @@ if (-not $Dir) {
     elseif (($system | Where-Object { $here -like "$_*" }) -or ($here -match '^[A-Za-z]:\\?$')) { $Dir = Join-Path $env:USERPROFILE 'Hestia' }
     else { $Dir = Join-Path $here 'Hestia' }
 }
+# Absolute: docker takes a relative folder for the name of a volume.
+$Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
 # 'latest' is the name people type for the news channel.
 $Channel = switch ($Channel) { 'stable' { 'stable' } 'latest' { 'news' } default { $Channel } }
 if (@('stable', 'news') -notcontains $Channel) { Write-Host (T 'Unknown channel: {0}. Use stable or latest.' $Channel); return }
@@ -389,7 +391,11 @@ function Test-Ollama { try { return ((Invoke-WebRequest -ErrorAction Stop 'http:
 
 function Install-OllamaIfMissing {
     Update-PathFromRegistry
-    if ((Test-Command 'ollama') -or (Test-Ollama)) { if (-not (Test-Ollama)) { Start-OllamaApp }; return }
+    if ((Test-Command 'ollama') -or (Test-Ollama)) {
+        if (-not (Test-Ollama)) { Start-OllamaApp }
+        if ($script:Role -eq 'satellite') { Set-OllamaOnLan }   # also when Ollama was here before Hestia
+        return
+    }
     Say (T 'Installing Ollama (the models on your computer)...')
     $ok = Invoke-Retry (T 'Installing Ollama') { Install-Winget 'Ollama.Ollama' }
     if (-not $ok) {
@@ -680,7 +686,7 @@ function Wait-Healthy {
 function Complete-Install {
     if ($script:Role -eq 'satellite') {
         Write-Host ''
-        Ok (T 'This PC is a satellite of {0}: voice and training run here.' (Get-CentralUrl))
+        Ok (T 'This PC is a satellite of {0}: voice and training run here.' $(if ($Central) { Get-CentralUrl } else { T 'the central home' }))
         Write-Host (Expand-Text (T '         You manage it from the central home: System -> Machines (also <<Use its graphics card>>).'))
         foreach ($n in $script:Notes) { Write-Host (Expand-Text "         - $n") }
         Write-Log "install_done role=satellite notes=$($script:Notes.Count)"
@@ -708,6 +714,8 @@ function Remove-Hestia {
         $typed = if (Test-Interactive) { Read-Host (T '[Hestia] Type {0} to confirm' $word) } else { '' }
         if ($typed -cne $word) { Stop-Install (T 'I deleted nothing (no confirmation).') }
         Invoke-Compose down -v --remove-orphans | Out-Null
+        # Windows does not delete the folder a program stands in (the installer is usually launched from there).
+        if (-not $DryRun) { Set-Location $env:USERPROFILE; [Environment]::CurrentDirectory = $env:USERPROFILE }
         if (-not $DryRun) { Remove-Item $Dir -Recurse -Force; Remove-Item $StateDir -Recurse -Force -ErrorAction SilentlyContinue }
         Ok (T 'Hestia and its data have been deleted.')
     } else {

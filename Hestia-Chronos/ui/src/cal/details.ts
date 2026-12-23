@@ -105,7 +105,7 @@ export class ChronosCalDetails extends LitElement {
       <dl>
         ${e.occ.recurring ? html`<dt>${ic('repeat', 14)}</dt><dd>${rule}</dd>` : nothing}
         ${e.item?.description ? html`<dt>${ic('list', 14)}</dt><dd class="desc">${e.item.description}</dd>` : nothing}
-        ${flex ? html`<dt>${ic('clock', 14)}</dt><dd>${tr("Flexible time between")} ${flex.earliest || '…'} e ${flex.latest || '…'}${tr(": it starts before or after your appointments")}${e.occ.run?.flex ? html`<span class="detail">${tr("This time at")}
+        ${flex ? html`<dt>${ic('clock', 14)}</dt><dd>${tr("Flexible time between")} ${tr("{0} and {1}", flex.earliest || '…', flex.latest || '…')}${tr(": it starts before or after your appointments")}${e.occ.run?.flex ? html`<span class="detail">${tr("This time at")}
           ${fmt.time(new Date(e.occ.run.flex.at))}, ${e.occ.run.flex.reason}</span>` : nothing}</dd>` : nothing}
         ${e.item?.action ? html`<dt>${ic('zap', 14)}</dt><dd>${moduleLabel(e.item.action.service)}</dd>` : nothing}
         ${e.occ.run ? html`<dt>${ic(e.occ.run.ok ? 'check' : 'alert', 14)}</dt>

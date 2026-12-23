@@ -1696,12 +1696,16 @@ def documents_search_endpoint(query: str):
 
 
 @app.post("/api/llm/chat")
-def llm_chat_endpoint(req: dict):
+def llm_chat_endpoint(req: dict, request: Request):
     """OpenAI-compatible chat (messages + tools) along a use case's chain (Forge engine ``oracle``).
     Body: {use_case?: forge.codice, messages, tools?, temperature?, max_tokens?}"""
     from core.services.llm_gateway import LLMGatewayError, chat
+    from hestia_common import origin as _origin
+    headers = dict(request.headers)
     try:
-        return chat(req or {})
+        with llm_bus.priority(llm_bus.module_priority(_origin.parse(headers))), \
+                llm_bus.deadline(llm_bus.deadline_from_headers(headers)):
+            return chat(req or {})
     except LLMGatewayError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc))
 

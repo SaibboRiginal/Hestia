@@ -13,7 +13,8 @@ export const register: Register = on => {
     if (!FILE_TOOLS.has(String(e.tool))) return next(e)
     const path = String((e as { file_path?: string; notebook_path?: string }).file_path ?? (e as { notebook_path?: string }).notebook_path ?? '')
     if (PROTECTED.test(path)) return { deny: `hestia-dev: ${path} is a secret or data path; CLAUDE.md says never touch it.` }
-    const text = String((e as { content?: string; new_string?: string }).content ?? (e as { new_string?: string }).new_string ?? '')
+    const w = e as { content?: string; new_string?: string; new_source?: string; edits?: { new_string?: string }[] }
+    const text = [w.content, w.new_string, w.new_source, ...(Array.isArray(w.edits) ? w.edits.map(x => x?.new_string) : [])].filter(Boolean).join('\n')
     if (TOKEN_LIKE.test(text)) return { deny: 'hestia-dev: this text looks like a token or key; secrets go in .env only.' }
     return next(e)
   }).catch(($, e, next) => (next.called ? next(e) : { deny: 'hestia-dev: its guard failed.' }))

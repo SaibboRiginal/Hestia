@@ -21,6 +21,7 @@ from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
 from . import catalog, paypal, phone
 from .store import Store, now_iso
+from hestia_common.display import localized
 from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_plutus.service")
@@ -673,7 +674,7 @@ class Plutus:
         cats, cur = self.category_map(), self.currency()
 
         def money(v: float) -> str:
-            return (f"{v:.0f}" if abs(v - round(v)) < 0.005 else f"{v:.2f}").replace(".", ",") + f" {cur}"
+            return localized(f"{v:.0f}" if abs(v - round(v)) < 0.005 else f"{v:.2f}") + f" {cur}"
 
         rows = [t for t in self._tx_rows() if t["date"] == day.isoformat()]
         counted = [t for t in rows if self.counted(t, cats)]

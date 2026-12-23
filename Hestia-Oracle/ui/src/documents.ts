@@ -18,7 +18,7 @@ function size(n?: number | null): string {
   if (!v) return '';
   if (v < 1024) return `${v} B`;
   if (v < 1024 * 1024) return `${Math.round(v / 1024)} KB`;
-  return `${(v / 1024 / 1024).toFixed(1).replace('.', ',')} MB`;
+  return `${(v / 1024 / 1024).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
 }
 
 export class OracleDocuments extends HestiaElement {
@@ -122,7 +122,7 @@ export class OracleDocuments extends HestiaElement {
     return html`<hxk-card heading=${tr("Results for «{0}»", this.q.trim())} subtitle=${tr("Passages closest to the question, as the chat sees them")}>
       ${this.hits.length ? this.hits.map(h => html`<div class="hit">
           <div class="row"><b class="grow truncate">${h.title || tr('Document')}</b>
-            <span class="small muted">${tr("distance")} ${Number(h.distance ?? 0).toFixed(2).replace('.', ',')}</span></div>
+            <span class="small muted">${tr("distance")} ${Number(h.distance ?? 0).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
           <p class="passage">${h.chunk_text}</p></div>`)
         : html`<hxk-state kind="empty" text=${tr("No transit close enough")}></hxk-state>`}
       <hxk-button slot="actions" size="sm" variant="ghost" icon="x" @click=${() => { this.hits = null; this.q = ''; }}>${tr("Close")}</hxk-button>

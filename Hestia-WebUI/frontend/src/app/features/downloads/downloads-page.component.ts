@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UI, DialogService, ToastService } from '../../ui';
-import { tr, TrPipe } from '../../core/i18n';
+import { locale, tr, TrPipe } from '../../core/i18n';
 
 export interface DownloadRow {
   module: string; id: string; what: string; source: string; size: number; done: number;
@@ -22,7 +22,7 @@ const ORDER: DownloadRow['state'][] = ['running', 'queued', 'paused', 'error', '
 
 /** Bytes in Italian: «3,1 GB», «420 MB». */
 export function bytes(n: number): string {
-  if (n >= 1e9) return (n / 1e9).toFixed(1).replace('.', ',') + ' GB';
+  if (n >= 1e9) return (n / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' GB';
   if (n >= 1e6) return Math.round(n / 1e6) + ' MB';
   return Math.max(1, Math.round(n / 1e3)) + ' kB';
 }

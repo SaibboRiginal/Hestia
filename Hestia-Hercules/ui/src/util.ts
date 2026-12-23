@@ -45,8 +45,7 @@ export const usesTime = (kind?: string) => kind === 'duration' || kind === 'dist
 
 export function kg(x: number | null | undefined): string {
   if (x === null || x === undefined || isNaN(x as number)) return '–';
-  const v = Math.round(Number(x) * 100) / 100;
-  return (Number.isInteger(v) ? String(v) : v.toFixed(2).replace(/0$/, '')).replace('.', ',');
+  return Number(x).toLocaleString(locale(), { maximumFractionDigits: 2, useGrouping: false });
 }
 export function num(x: number | null | undefined, digits = 0): string {
   if (x === null || x === undefined || isNaN(x as number)) return '–';

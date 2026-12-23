@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 
 import requests
 
@@ -38,28 +38,28 @@ def _poll(name: str, health_url: str) -> HealthReport:
                 service=name,
                 status="up",
                 details=details,
-                checked_at=datetime.utcnow(),
+                checked_at=datetime.now(timezone.utc),
             )
         else:
             return HealthReport(
                 service=name,
                 status="degraded",
                 error=tr("HTTP {0}", resp.status_code),
-                checked_at=datetime.utcnow(),
+                checked_at=datetime.now(timezone.utc),
             )
     except requests.exceptions.ConnectionError:
         return HealthReport(
             service=name,
             status="down",
             error="Connection refused",
-            checked_at=datetime.utcnow(),
+            checked_at=datetime.now(timezone.utc),
         )
     except Exception as exc:
         return HealthReport(
             service=name,
             status="down",
             error=str(exc),
-            checked_at=datetime.utcnow(),
+            checked_at=datetime.now(timezone.utc),
         )
 
 

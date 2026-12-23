@@ -12,12 +12,14 @@ import base64
 import json
 import logging
 import re
+import uuid
 from typing import Any
 
 from telegram_bot import catalog, core, inputs, store, ui, usage
 from telegram_bot.menu import model, pickers
 from telegram_bot.render import Rendered, render
 from hestia_common import i18n
+from hestia_common.display import localized
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.i18n import word_set
 
@@ -125,7 +127,7 @@ def start(chat_id, name: str, message_id: int | None = None, preset: dict | None
     queue = [f.name for f in fields.values() if (f.required or f.name in asked) and f.name not in skip]
     if extra:
         queue += [f.name for f in fields.values() if not f.required and f.name not in skip and f.name not in queue]
-    flow = {"kind": "action", "tool": tool.name, "values": values, "queue": queue, "pos": 0,
+    flow = {"kind": "action", "id": uuid.uuid4().hex[:12], "tool": tool.name, "values": values, "queue": queue, "pos": 0,
             "mode": "ask", "message_id": message_id, "extra": extra, "asked": []}
     store.count_use(tool.name)
     usage.tap(tool.name)
@@ -169,7 +171,7 @@ def _human_part(value: Any) -> str:
     if re.match(r"\d{4}-\d{2}-\d{2}", text):
         return inputs.human_datetime(text)
     if isinstance(value, float):
-        return f"{value:.2f}".replace(".", ",")
+        return localized(f"{value:.2f}")
     return tr(text) if text else ""
 
 
@@ -212,6 +214,7 @@ def _ask(chat_id, flow: dict, tool: catalog.Tool, f: inputs.Field, problem: str 
         if f.required:
             return _nothing_to_choose(chat_id, flow, tool, reachable)
         if reachable and not src.search:
+            flow["empty"] = [*flow.get("empty", []), f.name]       # «Back» goes past it too
             flow["pos"] += 1
             return _advance(chat_id, flow)
     question = f.label + ("?" if f.kind in ("bool",) else "")
@@ -371,6 +374,10 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
     area = _area(menu, tool)
     title = _title(menu, tool)
     marker = area.emoji if area else ""
+    # From here the action is no longer waiting: a second tap on «Confirm» (or a second «yes») finds nothing to run.
+    if not store.take_flow(chat_id, flow):
+        logger.info("event=telegram_action_already_running action=%s", tool.name)
+        return
     if flow.get("message_id"):
         nav.place(chat_id, ui.card(title, [ui.note(tr("One moment…"))], marker=marker), None, flow["message_id"])
     try:
@@ -402,7 +409,8 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
     rows.append(back)
     nav.place(chat_id, html, ui.keyboard(rows), flow.get("message_id"), live=False,
               preview=ok and html.count("<a href") == 1)
-    store.set_flow(chat_id, {**flow, "mode": "done"})
+    if (store.get_flow(chat_id) or {}).get("id") == flow.get("id"):      # else another action was opened meanwhile: it stays
+        store.set_flow(chat_id, {**flow, "mode": "done"})
 
 
 def _media(chat_id, result: Rendered) -> None:
@@ -639,6 +647,8 @@ def handle_flow(call) -> None:
             from telegram_bot.services import chat_service
             chat_service.chat_from_text(chat_id, text)
         return
+    if flow["mode"] == "running" or (op == "ok" and flow["mode"] == "done"):
+        return                      # a second tap on «Confirm»: the first one is doing it, or has done it
     flow["message_id"] = mid
     if op == "cancel":
         cancel(chat_id, mid)
@@ -678,16 +688,19 @@ def handle_flow(call) -> None:
         flow["pos"] += 1
         flow.pop("picked", None)
         flow.pop("page", None)
+        flow.pop("find", None)
         flow.pop("date_part", None)
         _advance(chat_id, flow)
     elif op == "back":
         flow.pop("date_part", None)
         flow.pop("picked", None)
         flow.pop("page", None)
-        if flow["mode"] == "confirm" and flow["queue"]:
-            flow["pos"] = len(flow["queue"]) - 1
-        elif flow["pos"] > 0:
-            flow["pos"] -= 1
+        flow.pop("find", None)
+        before = len(flow["queue"]) if flow["mode"] == "confirm" else flow["pos"]
+        asked = [i for i, n in enumerate(flow["queue"][:before]) if n not in flow.get("empty", [])]
+        if asked:
+            flow["pos"] = asked[-1]
+            flow.pop("empty", None)
         else:
             store.clear_flow(chat_id)
             from telegram_bot import nav

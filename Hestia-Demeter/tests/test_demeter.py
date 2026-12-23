@@ -219,3 +219,10 @@ def test_how_it_is_going_counts_only_whole_days(tb):
             table.food.add_meal("Riso", slot=slot, day=day, kcal=kcal)
     h = table.history()
     assert h["whole"] == 1 and h["kcal"] == 1800 and len(h["days"]) == 30 and h["often"][0] == {"text": "Riso", "times": 7}
+
+
+def test_dish_numbers_written_as_text_are_read(tb):
+    table, hub = tb
+    hub.llm = lambda prompt, **kw: json.dumps({"meals": [{"n": "2", "text": "Risotto"}, {"n": "9", "text": "Fuori"}, {"n": None, "text": "No"}]})
+    day = table.food.today()
+    assert [(i, d["text"]) for i, d in table._ask([(day, "lunch"), (day, "dinner")])] == [(1, "Risotto")]
