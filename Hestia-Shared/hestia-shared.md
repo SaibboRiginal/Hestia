@@ -704,3 +704,6 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): `display.localized(text)`: a number written the English way («1,234.50») with the owner's separators; `number`, `money`, download sizes and chart values use it. No fixed decimal comma anywhere else.
+
+**2026-12-23 (asking before deleting)**: `locales/*/words.json` has `oracle.no_confirm` («do it without asking») and
+`oracle.ask_confirm` («ask me first»), read by Oracle in the owner's own message.
