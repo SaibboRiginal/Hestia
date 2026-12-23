@@ -83,14 +83,21 @@ def strip(payload: Any) -> Any:
     return payload
 
 
+def localized(text: str, lang: str | None = None) -> str:
+    """A number already written the English way («1,234.50») with the owner's separators («1.234,50» in Italian)."""
+    from . import i18n
+    if str(lang or i18n.current())[:2] == "en":
+        return text
+    return text.translate(str.maketrans(",.", ".,"))
+
+
 def number(value: Any, digits: int = 1, lang: str | None = None) -> str:
     """``4.0`` → «4» · ``4.25`` → «4,3» (Italian) · «4.3» (English)."""
-    from . import i18n
     try:
         text = f"{float(value):.{digits}f}".rstrip("0").rstrip(".") if digits else f"{float(value):.0f}"
     except (TypeError, ValueError):
         return ""
-    return text if str(lang or i18n.current())[:2] == "en" else text.replace(".", ",")
+    return localized(text, lang)
 
 
 def money(value: Any, lang: str | None = None) -> str:
@@ -102,4 +109,4 @@ def money(value: Any, lang: str | None = None) -> str:
         return ""
     if str(lang or i18n.current())[:2] == "en":
         return f"-€{abs(n):,.2f}" if n < 0 else f"€{n:,.2f}"
-    return f"{n:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
+    return localized(f"{n:,.2f}", lang) + " €"

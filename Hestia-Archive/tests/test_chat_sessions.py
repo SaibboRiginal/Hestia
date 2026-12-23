@@ -111,3 +111,32 @@ def test_a_message_written_again_keeps_its_time(ctx):
     assert sent["timestamp"].startswith("2026-10-01T08:30")
     now = ctx.post("/api/chat/history", json={"session_id": "z", "role": "user", "content": "di adesso"}).json()
     assert now["timestamp"] and not now["timestamp"].startswith("2026-10-01")
+
+
+@pytest.mark.api
+def test_compaction_hides_old_messages_from_the_model_only(ctx):
+    """Regression (review 2026-12-23): compaction deleted the conversation and wrote it again, so the reopened chat
+    lost his old messages and whatever he wrote meanwhile, and the summary came after the recent messages."""
+    rows = [ctx.post("/api/chat/history", json={"session_id": "k", "role": "user" if i % 2 == 0 else "assistant",
+                                                "content": f"m{i}", "timestamp": f"2026-11-01T10:0{i}:00+00:00"}).json()
+            for i in range(6)]
+    late = ctx.post("/api/chat/history", json={"session_id": "k", "role": "user", "content": "nel frattempo"}).json()
+    ids = [r["id"] for r in rows[:4]]
+    assert ctx.post("/api/chat/history/k/compact", json={"ids": ids, "texts": ["riassunto"]}).json()["compacted"] == 4
+
+    model = [m["content"] for m in ctx.get("/api/chat/history/k").json()]
+    assert model == ["riassunto", "m4", "m5", "nel frattempo"]
+    full = [m["content"] for m in ctx.get("/api/chat/history/k", params={"full": "true"}).json()]
+    assert full == ["m0", "m1", "m2", "m3", "m4", "m5", "nel frattempo"] and late["id"]
+    item = next(i for i in ctx.get("/api/chat/sessions/list").json()["items"] if i["session_id"] == "k")
+    assert item["messages"] == 7 and item["title"] == "m0"
+    assert ctx.get("/api/chat/sessions/list", params={"q": "riassunto"}).json()["items"] == []
+
+
+@pytest.mark.api
+def test_a_second_compaction_of_the_same_messages_changes_nothing(ctx):
+    ids = [m["id"] for m in ctx.get("/api/chat/history/a").json()]
+    assert ctx.post("/api/chat/history/a/compact", json={"ids": ids, "texts": ["uno"]}).status_code == 200
+    assert ctx.post("/api/chat/history/a/compact", json={"ids": ids, "texts": ["due"]}).status_code == 409
+    assert ctx.post("/api/chat/history/a/compact", json={"ids": ids, "texts": [" "]}).status_code == 422
+    assert [m["content"] for m in ctx.get("/api/chat/history/a").json()] == ["uno"]

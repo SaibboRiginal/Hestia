@@ -168,8 +168,9 @@ def forget(session_id: str) -> None:
 # ── turns ────────────────────────────────────────────────────────────────────
 
 def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: str, tools: list,
-             use_case: str = "oracle.general") -> tuple[str, list[dict]]:
-    """One chat turn by the external agent with Hestia's tools. Returns (answer, tool log)."""
+             use_case: str = "oracle.general", turn_notes: str = "") -> tuple[str, list[dict]]:
+    """One chat turn by the external agent with Hestia's tools. Returns (answer, tool log). *turn_notes*: what holds
+    for this message only (time, presence, quoted message, voice…), so it goes with the message, resumed or not."""
     cfg = brain()
     adapter = _ADAPTERS.get(cfg["agent"])
     if adapter is None:
@@ -178,7 +179,8 @@ def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: 
     if not ok:
         raise AgentError(detail)
     resume = _cached(session_id, cfg["agent"], cfg["model"])
-    prompt = user_message if resume else (f"{primer.strip()}\n\nUSER: {user_message}" if primer.strip() else user_message)
+    before = [p for p in ("" if resume else primer.strip(), turn_notes.strip()) if p]
+    prompt = "\n\n".join([*before, f"USER: {user_message}"]) if before else user_message
     token = open_run(tools)
     try:
         result = _timed(adapter, use_case, cfg, system_prompt, prompt, resume, token)

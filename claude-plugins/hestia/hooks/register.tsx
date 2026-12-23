@@ -343,7 +343,7 @@ async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<
 }
 
 async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promise<void> {
-  await update($, pane, () => ({ kind, rows: [], error: '' }))
+  await update($, pane, () => ({ kind, rows: [], error: '', loading: kind !== 'help' }))
   void $.ui.open({ id: PANE, title: tr(await langOf($), `Hestia · ${PANES[kind]}`) })
   if (kind === 'help') return
   try {
@@ -674,7 +674,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="column" gap={0}>
         {input}
         {view.error !== '' && <Text color="red">{tr(lang, 'Unavailable: {error}', { error: view.error })}</Text>}
-        {view.error === '' && view.rows.length === 0 && <Text dimColor>{tr(lang, 'Loading…')}</Text>}
+        {view.error === '' && view.rows.length === 0 && <Text dimColor>{tr(lang, view.loading ? 'Loading…' : 'Nothing to show.')}</Text>}
         {view.rows.slice(0, room).map((r, i) => (
           <Box key={`row-${i}`} flexDirection="row" gap={1}>
             <Text>{r.title}</Text>

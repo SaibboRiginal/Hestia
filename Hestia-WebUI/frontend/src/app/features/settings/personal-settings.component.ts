@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ThemeService } from '../../core/theme/theme.service';
 import { KNOB_OPTIONS, LookKnobs } from '../../core/theme/looks';
 import { NoticeGroup, NoticeMode, NoticePrefsService, NoticeStyle } from '../../services/notice-prefs.service';
+import { ChatService } from '../../services/chat.service';
 import { SessionService } from '../../services/session.service';
 import { PushService } from '../../services/push.service';
 import { AppearanceService } from '../../services/appearance.service';
@@ -243,6 +244,7 @@ export class PersonalSettingsComponent implements OnInit {
     return cur && !list.some(p => p.id === cur.id) ? [cur, ...list] : list;
   }
   private session = inject(SessionService);
+  private chat = inject(ChatService);
   private toast = inject(ToastService);
   private dialogs = inject(DialogService);
   custom = this.settings.settings().customPrompt ?? '';
@@ -327,7 +329,11 @@ export class PersonalSettingsComponent implements OnInit {
     try { await this.settings.update(p); this.toast.success(tr('Saved')); } catch { this.toast.error(tr('Saving failed')); }
   }
   async newSession() {
-    if (await this.dialogs.confirm(tr('New session?'))) { await this.session.clear(); this.toast.success(tr('New session')); }
+    if (await this.dialogs.confirm(tr('New session?'))) {
+      try { await this.session.clear(); } catch { this.toast.error(tr('Did not work, try again')); return; }
+      this.chat.clearMessages();
+      this.toast.success(tr('New session'));
+    }
   }
   async reset() {
     if (!await this.dialogs.confirm(tr('Restore the personal settings?'))) return;

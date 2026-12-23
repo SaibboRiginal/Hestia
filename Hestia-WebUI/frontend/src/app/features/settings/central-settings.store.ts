@@ -275,7 +275,7 @@ export class CentralSettingsStore {
       if (item.key.startsWith('oracle.chat.')) void this.personal.load();      // tone and instructions have a row of their own
       const restart = item.apply === 'restart';
       this.toast.show(restart ? tr("{0}: saved, {1} needs a restart", item.label, moduleLabel(item.module)) : tr("{0}: saved", item.label),
-        restart ? 'warning' : 'success', { label: tr('Cancel'), run: () => void this.set({ ...item, value }, before) });
+        restart ? 'warning' : 'success', { label: tr('Undo'), run: () => void this.set({ ...item, value }, before) });
     } catch (e) {
       this.toast.error(apiError(e, tr('Saving failed')));
       await this.loadItems();

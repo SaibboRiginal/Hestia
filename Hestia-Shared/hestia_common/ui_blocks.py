@@ -94,7 +94,8 @@ def has_blocks(answer: str) -> bool:
 
 
 def _num(v: float) -> str:
-    return f"{v:.0f}" if float(v).is_integer() else f"{v:.2f}".replace(".", ",")
+    from .display import localized
+    return f"{v:.0f}" if float(v).is_integer() else localized(f"{v:.2f}")
 
 
 def component_text(c: dict) -> str:

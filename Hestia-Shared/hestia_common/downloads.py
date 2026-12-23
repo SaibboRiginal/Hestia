@@ -25,6 +25,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
+from hestia_common.display import localized
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_common.downloads")
@@ -49,7 +50,7 @@ class DownloadError(RuntimeError):
 
 
 def gb(n: float) -> str:
-    return f"{n / GB:.1f}".replace(".", ",")
+    return localized(f"{n / GB:.1f}")
 
 
 class Job:

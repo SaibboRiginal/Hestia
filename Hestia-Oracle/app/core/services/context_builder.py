@@ -23,7 +23,12 @@ _PROTECTED_PREFIXES = (
     "[QUESTION]",
     "[CORRECTION]",
     "[PINNED]",
+    "[PROTECTED_FACTS]",
 )
+# Rows written by the compaction (role «system»): they stand for the older part of the conversation.
+SUMMARY_MARK = "[COMPACTED_MEMORY]"
+PROTECTED_MARK = "[PROTECTED_FACTS]"
+SUMMARY_CHARS = 4000    # a summary is short already: never cut like an old message
 
 
 class ContextBuilder:
@@ -106,9 +111,13 @@ class ContextBuilder:
         if not history_data:
             return ""
 
+        # The summary of the older part stays on top whatever the window: outside of it nothing else remembers them.
+        summaries = [m for m in history_data if self.is_summary(m)]
+        history_data = [m for m in history_data if not self.is_summary(m)]
         trimmed = (self.stable_window(history_data, session_id) if session_id
                    else history_data[-self.max_history_messages:])
-        lines = []
+        lines = [f"(Earlier in this conversation) {self.truncate(m.get('content', ''), SUMMARY_CHARS)}"
+                 for m in summaries]
         her = prompt_config.assistant_label()
         for message in trimmed:
             is_user = message.get("role") == "user"
@@ -121,6 +130,10 @@ class ContextBuilder:
             lines.append(f"{role}{' ' + stamp if stamp else ''}: {content}")
 
         return "--- PREVIOUS CONVERSATION ---\n" + "\n".join(lines) + "\n\n"
+
+    @staticmethod
+    def is_summary(message) -> bool:
+        return isinstance(message, dict) and message.get("role") == "system"
 
     @staticmethod
     def message_stamp(timestamp) -> str:
@@ -136,7 +149,7 @@ class ContextBuilder:
                 at = at.replace(tzinfo=timezone.utc)
             at = at.astimezone(_tz())
             days = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-            months = ("Jan", "Feb", "Tue", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+            months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
             return f"[{days[at.weekday()]} {at.day} {months[at.month - 1]} {at:%H:%M}]"
         except Exception:
             return ""
@@ -271,7 +284,7 @@ class ContextBuilder:
         lines = []
         her = prompt_config.assistant_label()
         for msg in history_to_compact:
-            role = "User" if msg.get("role") == "user" else her
+            role = "User" if msg.get("role") == "user" else "Earlier" if self.is_summary(msg) else her
             lines.append(f"{role}: {msg.get('content', '')}")
         history_text = "\n".join(lines)
 
@@ -286,86 +299,46 @@ class ContextBuilder:
         history_data: list,
         scribe_agent,
         hub_client,
+        force: bool = False,
     ) -> bool:
-        """Summarise old history and persist the snapshot via Hub/Archive.
+        """Put a summary in place of the old part of the conversation. True when done, False when skipped.
 
-        Designed to run in a daemon thread (non-blocking for the chat path).
-        Returns True if compaction was performed, False if skipped.
-
-        Steps:
-        1. Split history into: old segment (to compact) + recent (to keep as-is).
-        2. Extract protected messages from old segment and keep verbatim.
-        3. Run scribe LLM to summarise the non-protected old messages.
-        4. Build a snapshot = [protected messages] + [summary message].
-        5. Delete old history turns and replace with snapshot via Hub.
+        The scribe model summarises everything but the last messages (protected ones are copied as they are), then
+        Archive swaps them in one step: they leave the model's context but stay in the chat the owner reopens. When the
+        model or Archive fails nothing changes, and the next turn tries again. ``force`` skips the length check.
         """
-        if not self.needs_compaction(history_data):
+        if not force and not self.needs_compaction(history_data):
             return False
-
-        # Partition history
         keep = _settings().get_int(_settings().COMPACT_KEEP, 1)
-        old_segment = history_data[:-keep]
-        recent_segment = history_data[-keep:]
-
-        if not old_segment:
+        old_segment = [m for m in history_data[:-keep] if isinstance(m, dict) and m.get("id") is not None]
+        if all(self.is_summary(m) for m in old_segment):   # nothing new to summarise
             return False
 
-        # Extract protected messages (reproduced verbatim in snapshot)
         protected = self.extract_protected_messages(old_segment)
         compactable = [m for m in old_segment if m not in protected]
-
-        # Build summary via scribe
-        summary_text = ""
+        texts = []
+        if protected:
+            texts.append(PROTECTED_MARK + "\n" + "\n".join(
+                str(m.get("content", "")).removeprefix(PROTECTED_MARK).strip() if self.is_summary(m)
+                else f"{m.get('role', '?')}: {m.get('content', '')}" for m in protected))
         if compactable:
-            compaction_prompt = self.build_compaction_prompt(compactable)
             try:
-                summary_text = scribe_agent.ask(compaction_prompt).strip()
+                summary = str(scribe_agent.ask(self.build_compaction_prompt(compactable)) or "").strip()
             except Exception as exc:
-                logger.warning(
-                    "event=compaction_scribe_call_failed Compaction scribe call failed: %s", exc)
+                logger.warning("[🔄] event=compaction_scribe_call_failed session=%s error=%s fallback=unchanged",
+                               session_id, exc)
                 return False
-
-        # Persist snapshot via Hub (replaces old turns with summary)
+            if not summary:
+                logger.warning("[🔄] event=compaction_empty_summary session=%s fallback=unchanged", session_id)
+                return False
+            texts.append(f"{SUMMARY_MARK}\n{summary}")
         try:
-            # Clear full history for this session
-            hub_client.delete(f"/chat/history/{session_id}")
-
-            # Re-write: snapshot (protected + summary) + recent
-            if protected:
-                protected_text = "\n".join(
-                    f"{m.get('role', '?')}: {m.get('content', '')}" for m in protected
-                )
-                hub_client.post("/chat/history", {
-                    "session_id": session_id,
-                    "role": "system",
-                    "content": f"[PROTECTED_FACTS]\n{protected_text}",
-                })
-
-            if summary_text:
-                hub_client.post("/chat/history", {
-                    "session_id": session_id,
-                    "role": "system",
-                    "content": f"[COMPACTED_MEMORY]\n{summary_text}",
-                })
-
-            for msg in recent_segment:
-                hub_client.post("/chat/history", {
-                    "session_id": session_id,
-                    "role": msg.get("role", "user"),
-                    "content": msg.get("content", ""),
-                    # written again, not said again: the message keeps its own time
-                    **({"timestamp": msg["timestamp"]} if msg.get("timestamp") else {}),
-                    **({"model": msg["model"]} if msg.get("model") else {}),
-                })
-
-            logger.info(
-                "event=context_compacted_session_old_protected Context compacted | session=%s old=%d protected=%d summary_len=%d recent=%d",
-                session_id, len(old_segment), len(protected), len(
-                    summary_text), len(recent_segment),
-            )
-            return True
-
+            hub_client.post(f"/chat/history/{session_id}/compact",
+                            {"ids": [m["id"] for m in old_segment], "texts": texts})
         except Exception as exc:
-            logger.warning(
-                "event=compaction_persistence_failed Compaction persistence failed: %s", exc)
+            logger.warning("[🔄] event=compaction_persistence_failed session=%s error=%s fallback=unchanged",
+                           session_id, exc)
             return False
+        logger.info("event=context_compacted session=%s old=%d protected=%d summary_len=%d recent=%d", session_id,
+                    len(old_segment), len(protected), sum(map(len, texts)), len(history_data) - len(old_segment))
+        return True

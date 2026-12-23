@@ -65,11 +65,14 @@ def active(hub, session_id: str) -> dict | None:
     try:
         ok, res = hub.route_to_service("archive", _STORE, "GET", query={"kind": "goal", "ref_id": session_id},
                                        timeout=6)
-        rows = (res or {}).get("rows") if ok and isinstance(res, dict) else []
+        if not ok:      # not «no goal»: ask again at the next turn
+            raise RuntimeError(str(res)[:160])
+        rows = (res or {}).get("rows") if isinstance(res, dict) else []
         live = [dict(r.get("data") or {}) for r in rows or [] if (r.get("data") or {}).get("state") == "active"]
         goal = live[-1] if live else None
     except Exception as exc:
-        logger.warning("[🔄] event=goal_load_failed session_id=%s error=%s", session_id, exc)
+        logger.warning("[🔄] event=goal_load_failed session_id=%s error=%s fallback=retry_next_turn", session_id, exc)
+        return None
     _cache[session_id] = goal
     return goal
 

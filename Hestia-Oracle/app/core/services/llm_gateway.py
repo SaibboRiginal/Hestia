@@ -15,7 +15,7 @@ from typing import Any
 
 import requests
 
-from core.services import llm_chains, llm_providers, llm_stats, llm_usage
+from core.services import llm_bus, llm_chains, llm_providers, llm_stats, llm_usage
 
 logger = logging.getLogger("hestia_oracle.llm_gateway")
 
@@ -31,7 +31,7 @@ def _chat_timeout() -> float:
 def _openai_base(provider: str) -> str:
     """OpenAI-compatible base (…/v1) of a named provider, or "" when its standard has none."""
     ptype = llm_providers.type_of(provider)
-    if ptype == "openai":
+    if ptype in ("openai", "llamacpp"):
         return llm_providers.url(provider).rstrip("/")
     if ptype == "gemini":
         return f"{llm_providers.url(provider).rstrip('/')}/v1beta/openai"
@@ -105,11 +105,12 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
         provider, model = step["provider"], step["model"]
         with llm_usage.step(use_case, chain_name, index, provider, model) as usage:
             try:
-                if llm_providers.type_of(provider) == "ollama":
-                    data = _chat_ollama(provider, model, body)
-                else:
-                    data = _chat_openai(provider, model, body)
+                call = _chat_ollama if llm_providers.type_of(provider) == "ollama" else _chat_openai
+                # A local model serves one call at a time: in line with the chat and everything else (llm_bus).
+                data = llm_chains._in_line(provider, use_case, lambda: call(provider, model, body))
                 llm_stats.record_openai(use_case, model, data)
+            except llm_bus.Expired as exc:      # the caller gave up while in line: no other step either
+                raise LLMGatewayError(str(exc), 504)
             except _StepError as exc:
                 quota = llm_chains.is_quota_error(exc)
                 llm_usage.finish(usage, "quota" if quota else "error", str(exc)[:300])
@@ -160,10 +161,28 @@ def _chat_openai(provider: str, model: str, body: dict[str, Any]) -> dict[str, A
 # Oracle call (no reload). Request and response are translated to the OpenAI shape.
 
 
+def _ollama_content(content: Any) -> tuple[str, list[str]]:
+    """OpenAI content (a text, or parts with pictures) → Ollama's: one text + the pictures in base64."""
+    if not isinstance(content, list):
+        return content or "", []
+    texts, images = [], []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text":
+            texts.append(str(part.get("text") or ""))
+        elif part.get("type") == "image_url":
+            url = str((part.get("image_url") or {}).get("url") or "")
+            if url.startswith("data:") and "," in url:
+                images.append(url.split(",", 1)[1])
+    return "\n".join(texts), images
+
+
 def _ollama_messages(messages: list[dict]) -> list[dict]:
     out = []
     for msg in messages:
-        row = {"role": msg.get("role") or "user", "content": msg.get("content") or ""}
+        text, images = _ollama_content(msg.get("content"))
+        row = {"role": msg.get("role") or "user", "content": text, **({"images": images} if images else {})}
         calls = []
         for call in msg.get("tool_calls") or []:
             fn = dict(call.get("function") or {})

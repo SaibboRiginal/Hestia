@@ -559,10 +559,12 @@ class ChainAgent:
             return self._call("ask_with_attachment", file_bytes, mime_type, user_message, *args, **kwargs)
         from core.document import capabilities
         from core.services import llm_usage
+        from core.services.llm_providers import type_of
         errors: list[str] = []
         description: str | None = None
         for index, step, agent in self.steps():
-            sees = capabilities.model_supports_vision(step["model"])
+            # the CLI takes only text: whatever the model sees, the picture would never reach it
+            sees = capabilities.model_supports_vision(step["model"]) and type_of(step["provider"]) != "claude_cli"
             if not sees and description is None and self.use_case != DESCRIBE_USECASE:
                 try:
                     description = agent_for(DESCRIBE_USECASE).ask_with_attachment(

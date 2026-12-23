@@ -137,7 +137,7 @@ carries the marker `external-name` in its comment, so the gate below leaves it o
 ## Check before pushing
 
 ```
-python tools/governance/check_i18n.py                     # lists every text without its Italian (precheck and CI run it)
+python tools/governance/check_i18n.py                     # lists every text without its Italian: Python, site, plugins, .NET backend (precheck and CI)
 python tools/governance/check_i18n.py --todo todo.json    # writes {"Text": ""} for what is missing
 python tools/governance/check_i18n.py --merge todo.json   # after filling it in: adds them to the Italian catalog
 python tools/governance/check_english.py                  # no Italian in the code (precheck and CI run it)

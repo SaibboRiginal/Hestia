@@ -37,24 +37,21 @@ public class SessionManager
 
     public string GetSession(string userId = WebUIUserId) => GetOrCreateSession(userId);
 
-    public async Task<string> ResetSessionAsync(HubClient? hub, string userId = WebUIUserId)
+    /// <summary>The conversation on screen (one opened again from the history, or the one a message was sent in): the
+    /// context gauge, «Compact», the reactions and the page after a reload are about this one.</summary>
+    public void SelectSession(string sessionId, string userId = WebUIUserId)
+    {
+        if (string.IsNullOrWhiteSpace(sessionId) || (_sessions.TryGetValue(userId, out var now) && now == sessionId)) return;
+        _sessions[userId] = sessionId;
+        _logger.LogInformation("event=webui_session_selected session={Session}", LogText.Line(sessionId));
+    }
+
+    /// <summary>A new conversation. The one before stays in the history: only «Delete» deletes it.</summary>
+    public string ResetSession(string userId = WebUIUserId)
     {
         _sessions.TryRemove(userId, out var oldSession);
         var newSession = Guid.NewGuid().ToString();
         _sessions[userId] = newSession;
-
-        if (oldSession is not null && hub is not null)
-        {
-            try
-            {
-                await hub.RouteDeleteAsync("oracle", $"/api/chat/{oldSession}");
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex,
-                    "event=webui_session_oracle_purge_failed session={Session}", oldSession);
-            }
-        }
 
         _logger.LogInformation(
             "event=webui_session_reset user={User} old={Old} new={New}",

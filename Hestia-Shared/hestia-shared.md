@@ -702,3 +702,5 @@ thumb with orientation fixed and metadata stripped, `keep(hub, module, parts, ow
 module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as it came.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-full-review`): `display.localized(text)`: a number written the English way («1,234.50») with the owner's separators; `number`, `money`, download sizes and chart values use it. No fixed decimal comma anywhere else.

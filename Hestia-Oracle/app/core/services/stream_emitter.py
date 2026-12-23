@@ -210,7 +210,7 @@ def emit_notice(kind: str, title: str = "", detail: str = "", data: dict | None 
     lvl, icon, emoji, default_title = NOTICE_KINDS.get(kind, NOTICE_KINDS["info"])
     return json.dumps({
         "type": "notice", "kind": kind, "level": level or lvl, "icon": icon, "emoji": emoji,
-        "title": title or default_title, "detail": detail, "data": data or {},
+        "title": title or tr(default_title), "detail": detail, "data": data or {},
     }, ensure_ascii=False) + "\n"
 
 

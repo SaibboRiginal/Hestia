@@ -31,7 +31,7 @@ except ModuleNotFoundError:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
 from hestia_common import recap
-from hestia_common.display import action, display, item, money
+from hestia_common.display import action, display, item, localized, money
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.mail_client import MailClient, mail_rule
@@ -388,7 +388,7 @@ def _day(iso: str) -> str:
 
 
 def _money(v: float, cur: str) -> str:
-    return f"{v:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + (" €" if cur == "EUR" else f" {cur}")
+    return localized(f"{v:,.2f}") + (" €" if cur == "EUR" else f" {cur}")
 
 
 @app.get(f"{API}/search/transactions")

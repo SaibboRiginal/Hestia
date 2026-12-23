@@ -32,7 +32,7 @@ import { TrPipe } from '../../core/i18n';
     }`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; position: relative;
-            --head-inset-end: 34px; }   /* the SDK keeps the title line clear of the gear */
+            --head-inset-end: 34px; --foot-inset: 80px; }   /* the SDK keeps the title line clear of the gear, the last control clear of the round button */
     .gear { position: absolute; top: 18px; right: 14px; z-index: 5; }
     @media (max-width: 860px) { .gear { top: 14px; right: 6px; } }
     .center { flex: 1; display: grid; place-items: center; padding: 24px; }

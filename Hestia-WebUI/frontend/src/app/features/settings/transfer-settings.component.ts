@@ -379,8 +379,11 @@ export class TransferSettingsComponent implements OnInit {
     const p = this.picker();
     if (!p) return;
     try {
+      this.picker.set({ ...p, q });
       const r = await this.api.items(p.sec.owner, p.sec.sid, q);
-      this.picker.set({ ...p, q, items: r.items });
+      // Typed or ticked meanwhile: an older list must not come back, nor a tick be lost.
+      const now = this.picker();
+      if (now?.sec === p.sec && now.q === q) this.picker.set({ ...now, items: r.items });
     } catch (e) { this.toast.error(apiError(e)); }
   }
   pickItem(key: string, on: boolean) {

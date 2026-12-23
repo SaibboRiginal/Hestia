@@ -14,7 +14,7 @@ export function when(iso?: string | null): string {
 
 export function ms(v?: number | null): string {
   if (v === null || v === undefined) return '';
-  return v < 1000 ? `${v} ms` : v < 60000 ? `${(v / 1000).toFixed(1).replace('.', ',')} s` : `${Math.round(v / 60000)} min`;
+  return v < 1000 ? `${v} ms` : v < 60000 ? `${(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : `${Math.round(v / 60000)} min`;
 }
 
 export const STATUS: Record<string, { text: string; tone: string }> = {

@@ -29,7 +29,7 @@ export const kitStyles = css`
   .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; }
   .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(var(--min, 220px), 1fr)); }
-  .page { display: flex; flex-direction: column; gap: 16px; padding: 18px 24px; max-width: 1200px; margin: 0 auto; width: 100%; }
+  .page { display: flex; flex-direction: column; gap: 16px; padding: 18px 24px var(--foot-inset, 18px); max-width: 1200px; margin: 0 auto; width: 100%; }
   h1, h2, h3 { font-family: var(--font-serif); font-weight: 500; margin: 0; color: var(--text); }
   h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }
   a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
@@ -40,7 +40,8 @@ export const kitStyles = css`
   input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
   /* Touch screens: at least --tap high (44px, WebUI styles.scss); data-dense opts out. Only there: elsewhere the min-height of a page counts. */
   @media (pointer: coarse) { button:not([data-dense]), select, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) { min-height: var(--tap, 44px); } }
-  @media (max-width: 860px) { .page { padding: 14px 12px; } }
+  @media (max-width: 860px) { .page { padding: 14px 12px var(--foot-inset, 14px); } }
+  /* --foot-inset: room under the last control for the shell's round button. */
   /* Phone: the WebUI shell's menu button is on the first line (its height, 44px, set as --head-inset). */
   .page > :first-child { margin-left: var(--head-inset, 0px); min-height: min(var(--head-inset, 0px), 40px);
     padding-right: var(--head-inset-end, 0px); }   /* room for the shell's settings gear, top right */
@@ -50,6 +51,7 @@ export const kitStyles = css`
 export const talkStyles = css`
   :host { display: flex; flex-direction: column; flex: 1 0 auto; }
   .page { flex: 1 0 auto; }
+  .page:has(> hxk-say) { padding-bottom: 14px; }   /* the box itself is clear of the round button */
 `;
 
 export const toneColor = (tone?: string) => {

@@ -11,7 +11,7 @@ import { AssistantTextComponent } from '../chat/assistant-text.component';
 import { MicRecorder, VoiceService, b64ToBlob, blobToB64 } from '../../services/voice.service';
 import { DEFAULT_ASSISTANT, IdentityService } from '../../services/identity.service';
 import { BrainCatalog, BrainChoice, CloudProvider, Download, LocalModel, Runtime, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
-import { tr, TrPipe } from '../../core/i18n';
+import { locale, tr, TrPipe } from '../../core/i18n';
 
 type Screen = 'welcome' | 'who' | 'models' | 'memory' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
 /** What the server stores, derived from the choices: something at home, something in the cloud, or both. «claude»
@@ -972,10 +972,10 @@ export class SetupPageComponent {
   }
 
   // ── Model on the computer ──
-  gb(n: number): string { return String(n).replace('.', ','); }
+  gb(n: number): string { return n.toLocaleString(locale()); }
   found = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => r.found));
   missing = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => !r.found && !r.host));
-  foundNames(): string { const l = this.found().map(r => r.label); return l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0] || ''; }
+  foundNames(): string { const l = this.found().map(r => r.label); return l.length > 1 ? tr('{0} and {1}', l.slice(0, -1).join(', '), l[l.length - 1]) : l[0] || ''; }
   hasOllama = computed(() => this.found().some(r => r.name === 'ollama'));
   /** The programs to install when none is found at home (the same list for Models and Memory). */
   programs = computed<HomeProgram[]>(() => this.missing().map(r => ({ name: r.name, label: r.label, site: r.site, note: this.runtimeText(r) })));
@@ -1278,7 +1278,7 @@ export class SetupPageComponent {
     if (d.state === 'error') return d.error || tr('I couldn\'t download it: I\'ll retry from the Downloads page.');
     if (d.state === 'queued') return tr('Queued.');
     if (d.state === 'paused') return tr('Paused.');
-    const gb = (n: number) => (n / 1e9).toFixed(1).replace('.', ',');
+    const gb = (n: number) => (n / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     const left = d.eta_s ? tr(" · {0} more", d.eta_s >= 60 ? Math.round(d.eta_s / 60) + ' min' : Math.round(d.eta_s) + ' s') : '';
     return d.size ? tr("{0} of {1} GB{2}", gb(d.done), gb(d.size), left) : tr('In progress…');
   }

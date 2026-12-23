@@ -321,14 +321,9 @@ class UniversalAgent:
         # Native function call path
         fn_calls = getattr(response, "function_calls", None) or []
         if fn_calls:
-            call = fn_calls[0]
-            return {
-                "tool_call": {
-                    "name": str(getattr(call, "name", "") or ""),
-                    "params": dict(getattr(call, "args", {}) or {}),
-                },
-                "text": "",
-            }
+            calls = [{"name": str(getattr(c, "name", "") or ""), "params": dict(getattr(c, "args", {}) or {})}
+                     for c in fn_calls]      # Gemini may ask for several at once: all of them run
+            return {"tool_call": calls[0], "tool_calls": calls, "text": ""}
 
         # Candidate parts fallback path
         try:

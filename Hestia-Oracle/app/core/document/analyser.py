@@ -16,7 +16,7 @@ import time
 import uuid
 from typing import Generator, Callable
 
-from core.services import stream_emitter
+from core.services import external_agent, stream_emitter
 from core.document import capabilities, local_models, transcription
 from core.document.archiver import DocumentArchiver
 from core.document.extractor import extract_text
@@ -231,6 +231,7 @@ class DocumentAnalyser:
 
     def _save_history(self, session_id: str, file_label: str, user_message: str, answer: str,
                       user_saved: bool = False) -> None:
+        external_agent.note_internal_turn(session_id)    # the external brain's own session did not see this turn
         try:
             if not user_saved:
                 self._hub.post("/chat/history", {

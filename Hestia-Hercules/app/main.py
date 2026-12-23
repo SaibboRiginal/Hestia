@@ -28,7 +28,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, localized
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common import search as finder
 from hestia_common.plugin_client import PluginClient, page, quick_action, search, widget
@@ -945,7 +945,7 @@ def _next_display(n: dict) -> dict:
 
 def _kg(value) -> str:
     try:
-        return f"{float(value):g} kg".replace(".", ",")
+        return localized(f"{float(value):g} kg")
     except (TypeError, ValueError):
         return ""
 

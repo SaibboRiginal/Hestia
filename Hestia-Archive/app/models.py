@@ -58,6 +58,8 @@ class ChatHistory(Base):
     model = Column(String, nullable=True)
     # The reasoning frames (thinking / agent) shown while it answered: the chat shows them again when reopened.
     steps = Column(JSONB, nullable=True)
+    # Already summarised (history compaction): out of the model's context, still in the chat the owner reopens.
+    compacted = Column(Boolean, nullable=True)
 
 
 class ChatSessionMeta(Base):

@@ -20,6 +20,13 @@ export class SessionService {
     }
   }
 
+  /** A conversation of the history is on screen: context gauge, «Compact», reactions and a reload follow it. */
+  async open(sessionId: string): Promise<void> {
+    this.sessionId.set(sessionId);
+    // Not reached: the next message says it again.
+    try { await firstValueFrom(this.http.post(`${this.apiBase}/open`, { sessionId })); } catch { /* */ }
+  }
+
   async clear(): Promise<string> {
     const resp = await firstValueFrom(
       this.http.post<{ newSessionId: string }>(`${this.apiBase}/clear`, {})

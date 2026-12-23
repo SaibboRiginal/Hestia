@@ -9,6 +9,7 @@ import math
 from typing import Any
 
 from .records import Data, e1rm, exposures, is_working
+from hestia_common.display import number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 DEFAULT_INCREMENTS = {"barbell": 2.5, "dumbbell": 2.0, "machine": 5.0, "cable": 2.5, "smith": 2.5,
@@ -36,7 +37,7 @@ def round_to(weight: float | None, inc: float) -> float | None:
 def fmt_kg(x: float | None) -> str:
     if x is None:
         return "—"
-    return (f"{x:.2f}".rstrip("0").rstrip(".")).replace(".", ",")
+    return number(x, 2)
 
 
 def _rpe_weight(e1: float, reps: int, rpe: float) -> float:

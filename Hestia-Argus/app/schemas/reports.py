@@ -1,7 +1,7 @@
 # --- Argus schemas ---
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 class HealthReport(BaseModel):
     service: str
     status: str                    # "up" | "down" | "degraded"
-    checked_at: datetime = Field(default_factory=datetime.utcnow)
+    checked_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     details: dict[str, Any] = {}
     error: str | None = None
     ms: int | None = None          # /health response time (performance page, Cindy D16)
@@ -25,7 +25,7 @@ class LogEvent(BaseModel):
 
 
 class ServiceAlert(BaseModel):
-    triggered_at: datetime = Field(default_factory=datetime.utcnow)
+    triggered_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     service: str
     kind: str                      # "health" | "log" | "performance"
     level: str                     # WARNING | ERROR | CRITICAL | DOWN
@@ -34,7 +34,7 @@ class ServiceAlert(BaseModel):
 
 
 class SystemReport(BaseModel):
-    timestamp: datetime = Field(default_factory=datetime.utcnow)
+    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     health_snapshot: dict[str, HealthReport] = {}
     healthy_count: int = 0
     unhealthy_count: int = 0

@@ -45,7 +45,7 @@ export class ChronosAgenda extends HestiaElement {
   static styles = [...HestiaElement.styles, calStyles, css`
     :host { display: flex; flex: 1; min-height: 0; height: 100%; }
     .cal { container: agenda / inline-size; display: flex; flex: 1; min-height: 0; width: 100%; }
-    .side { width: var(--side-w, 256px); flex-shrink: 0; border-right: 1px solid var(--border); padding: 14px 12px; overflow-y: auto;
+    .side { width: var(--side-w, 256px); flex-shrink: 0; border-right: 1px solid var(--border); padding: calc(14px + var(--head-inset, 0px)) 12px 14px; overflow-y: auto;
       display: flex; flex-direction: column; gap: 16px; background: var(--bg); box-sizing: border-box; }
     .new-wrap { display: flex; align-self: flex-start; }
     .new { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 18px; background: var(--accent); color: var(--accent-contrast);
@@ -67,7 +67,7 @@ export class ChronosAgenda extends HestiaElement {
     .hint { font-size: 12px; color: var(--text-3); padding: 2px 6px; margin: 0; }
     .opts { display: flex; flex-direction: column; gap: 10px; padding: 0 4px; }
     .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-    .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .bar { display: flex; align-items: center; gap: 8px; padding: 12px calc(16px + var(--head-inset-end, 0px)) 12px 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }   /* clear of the shell's gear */
     .bar h2 { font-family: var(--font-serif); font-weight: 500; font-size: 20px; white-space: nowrap; margin: 0; }
     .ib { padding: 6px; border-radius: var(--radius-sm); color: var(--text-2); line-height: 0; }
     .ib:hover { background: var(--surface-2); color: var(--text); }
@@ -106,12 +106,13 @@ export class ChronosAgenda extends HestiaElement {
     /* The side list folds by the room the page really has (shell panel open or not), not by the screen
        (2026-11-28 page review: three columns of lists on a laptop). */
     @container agenda (max-width: 1200px) {
-      .side { position: fixed; z-index: 700; inset: 0 auto 0 0; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; box-shadow: var(--shadow-3); }
+      .side { position: fixed; padding-top: 14px; z-index: 700; inset: 0 auto 0 0; transform: translateX(-100%); visibility: hidden; transition: transform .2s, visibility .2s; box-shadow: var(--shadow-3); }
       .side.open { transform: none; visibility: visible; }
       .side.open + .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 690; }
       .side-btn { display: inline-flex; } .search { width: 140px; }
+      .bar { padding-left: calc(10px + var(--head-inset, 0px)); }   /* clear of the shell's menu button */
     }
-    @media (max-width: 720px) { .bar { padding: 10px; } .bar h2 { font-size: 16px; } .search { display: none; } }
+    @media (max-width: 720px) { .bar { padding-block: 10px; } .bar h2 { font-size: 16px; } .search { display: none; } }
   `];
 
   constructor() {
@@ -410,7 +411,7 @@ export class ChronosAgenda extends HestiaElement {
           <span class="grow"></span>
           <div class="search">${ic('search', 15)}<input placeholder=${tr("Search…")} .value=${s.search} @input=${(e: any) => s.setSearch(e.target.value)}></div>
           <button class="ib" aria-label=${tr("Refresh")} title=${tr("Refresh")} @click=${() => void s.load()}>${ic('refresh', 16)}</button>
-          <button class="ib" aria-label=${tr("Seen")} title=${tr("View: windows, recurrences, what to show")}
+          <button class="ib" aria-label=${tr("View")} title=${tr("View: windows, recurrences, what to show")}
             @click=${(e: Event) => (this.viewRect = this.viewRect ? null : (e.currentTarget as HTMLElement).getBoundingClientRect())}>${ic('settings', 16)}</button>
           ${segmented(VIEWS, s.view, v => s.setView(v))}
         </header>

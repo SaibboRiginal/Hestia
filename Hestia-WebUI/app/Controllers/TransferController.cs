@@ -18,6 +18,8 @@ using Hestia.WebUI.Services;
 [Route("api/webui/transfer")]
 public class TransferController : ControllerBase
 {
+    /// <summary>A section with years of data, or a photo in base64, is larger than the server's usual 30 MB.</summary>
+    private const long MaxFileBytes = 512L * 1024 * 1024;
     private const string RestoreKind = "transfer-restore";
     private static readonly HashSet<string> Actions = new() { "items", "export", "import", "files" };
 
@@ -96,6 +98,7 @@ public class TransferController : ControllerBase
     /// <summary>items · export · import · files (upload): JSON body forwarded, the module's status kept.</summary>
     /// (The segment is <c>op</c>, not <c>action</c>: <c>{action}</c> is reserved by MVC routing and never matches.)
     [HttpPost("{module}/{op}")]
+    [RequestSizeLimit(MaxFileBytes)]
     public async Task<IActionResult> Forward(string module, string op, [FromBody] JsonElement body)
     {
         if (!Actions.Contains(op)) return NotFound();
@@ -144,6 +147,7 @@ public class TransferController : ControllerBase
 
     /// <summary>Save a restore point: body = <c>{label, modules, file}</c> (file = the .hestia JSON object).</summary>
     [HttpPost("restore-points")]
+    [RequestSizeLimit(MaxFileBytes)]
     public async Task<IActionResult> SaveRestorePoint([FromBody] JsonElement body)
     {
         if (body.ValueKind != JsonValueKind.Object || !body.TryGetProperty("file", out var file))

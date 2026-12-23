@@ -61,7 +61,7 @@ export function hours(seconds: number): string {
 
 export function secs(ms?: number): string {
   const v = Number(ms || 0);
-  return v < 1000 ? `${v} ms` : `${(v / 1000).toFixed(1).replace('.', ',')} s`;
+  return v < 1000 ? `${v} ms` : `${(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
 }
 
 export const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, Number(v) || 0)) * 100)}%`;
@@ -89,5 +89,5 @@ export const SEVERITY: Record<string, { label: string; tone: string; icon: strin
 export function linkText(l: any): string {
   const when = l.lag ? tr('the week after') : tr('same week');
   const dir = l.r > 0 ? tr('they rise together') : tr('one rises, the other falls');
-  return tr("{0} → {1} ({2}): {3}, r {4}{5} over {6} weeks", l.a_label, l.b_label, when, dir, l.r > 0 ? '+' : '', Number(l.r).toFixed(2).replace('.', ','), l.weeks);
+  return tr("{0} → {1} ({2}): {3}, r {4}{5} over {6} weeks", l.a_label, l.b_label, when, dir, l.r > 0 ? '+' : '', Number(l.r).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }), l.weeks);
 }

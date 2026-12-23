@@ -242,9 +242,9 @@ class Table:
         got = _json(raw).get("meals")
         out = []
         for m in got if isinstance(got, list) else []:
-            dish, n = _dish(m), m.get("n") if isinstance(m, dict) else None
-            if dish["text"] and isinstance(n, int) and 1 <= n <= len(wanted):
-                out.append((n - 1, dish))
+            dish, n = _dish(m), str(m.get("n") if isinstance(m, dict) else "").strip()      # "1" is as good as 1
+            if dish["text"] and n.isdigit() and 1 <= int(n) <= len(wanted):
+                out.append((int(n) - 1, dish))
         if not out:
             logger.warning("[🔄] event=menu_ideas_empty meals=%d fallback=owner_writes", len(wanted))
         return out

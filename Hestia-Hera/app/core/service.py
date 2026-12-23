@@ -169,6 +169,9 @@ class People:
         self.store.delete("person", p["id"])
         for d in self._dates(p):
             self._hub("DELETE", f"api/special/hera-{p['id']}-{d['id']}")
+        for g in p.get("gift_ideas") or []:
+            if g.get("reminder"):
+                self._hub("DELETE", "api/agenda/calendar", query={"id": g["reminder"]})
         return {"deleted": True, "name": p["name"]}
 
     # ── what the assistant learns in conversations ──────────────────────────

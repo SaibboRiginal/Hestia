@@ -111,6 +111,17 @@ def set_flow(chat_id, flow: dict) -> None:
         _save()
 
 
+def take_flow(chat_id, flow: dict) -> bool:
+    """Mark the action as running, once: False when it already is (two taps on «Confirm» arrive together)."""
+    with _lock:
+        now = _load()["flows"].get(str(chat_id)) or {}
+        if now.get("mode") == "running" and now.get("id") and now.get("id") == flow.get("id"):
+            return False
+        _load()["flows"][str(chat_id)] = {**flow, "mode": "running", "at": time.time()}
+        _save()
+        return True
+
+
 def clear_flow(chat_id) -> dict | None:
     with _lock:
         flow = _load()["flows"].pop(str(chat_id), None)

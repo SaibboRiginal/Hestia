@@ -482,6 +482,12 @@ def retire_rules(owner: str, keys: list[str]) -> list[str]:
     return retired
 
 
+def _open_again(item: dict, start: datetime) -> None:
+    """A one-off already done (or failed) and moved to a time still to come is to be done again."""
+    if not item.get("recurrence") and item["status"] in ("completed", "failed") and start > datetime.now(timezone.utc):
+        item["status"], item["last_fired"], item["attempts"] = "confirmed", None, 0
+
+
 def update(ref: str | int, changes: dict, by: str = "user") -> dict:
     with _lock:
         item = get(ref)
@@ -496,6 +502,8 @@ def update(ref: str | int, changes: dict, by: str = "user") -> dict:
                 item["end_at"] = (_parse(item["end_at"], item["tz"]) + (new_start - old_start)).isoformat()
             item["start_at"] = new_start.isoformat()
             item["attempts"] = 0
+            if "status" not in changes:
+                _open_again(item, new_start)
         if changes.get("end_at"):
             item["end_at"] = _parse(changes["end_at"], item["tz"]).isoformat()
         item["recurrence"] = _norm_rrule(item.get("recurrence"))
@@ -648,6 +656,7 @@ def move_occurrence(ref: str | int, occurrence: str, start_at: str | None = None
                 item["end_at"] = (_parse(start_at, item["tz"]) + duration).isoformat()
             item["attempts"] = 0
             item["last_fired"] = None if item["type"] == "task" else item.get("last_fired")
+            _open_again(item, _parse(start_at, item["tz"]))
         if by == "user":
             item["user_modified"] = True
         return _save(item)

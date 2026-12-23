@@ -50,6 +50,8 @@ export class ChatService {
   private running: { sessionId: string; mode: string; model: string; context?: string } | null = null;
   /** Where the answer to the assistant's own question goes on (same chat, mode and page context). */
   private resumeTarget: { sessionId: string; mode: string; context?: string } | null = null;
+  /** The answer being written comes from a file upload (its own request, no `stream_done` frame). */
+  private uploading = false;
   private restored = false;
   /** An `attach` was sent: its `live` answer says whether an answer of this conversation is still running. */
   private attachPending = false;
@@ -77,11 +79,16 @@ export class ChatService {
     this.signalR.reconnected$.subscribe(() => {
       const target = this.running?.sessionId;
       if (this.channel !== 'main' || !this.currentStreamingId() || !target || this.running?.context) return;
+      if (this.uploading) return;   // a file is analysed over its own request, not over this connection
       const id = this.currentStreamingId()!;
+      const waiting = this.waiting().map(w => ({ ...w, sent: false }));
       this.messages.update(msgs => msgs.filter(m => m.id !== id));
       this.currentStreamingId.set(null);
       this.isStreaming.set(false);
-      void this.resumeConversation(target);
+      void this.resumeConversation(target).then(() => {
+        // What he wrote meanwhile still waits for this answer (drawing the conversation again emptied the list).
+        if (waiting.length && !this.waiting().length) this.waiting.set(waiting);
+      });
     });
     // Another chat took the connection: the server cancelled our stream.
     this.signalR.claims$.subscribe(ch => {
@@ -96,6 +103,7 @@ export class ChatService {
     this.isStreaming.set(true);
     this.running = { sessionId, mode, model, context };
     this.stopped = false;
+    this.uploading = false;
     this.thinkingBuffer = [];
     this.stepCounter = 0;
 
@@ -129,7 +137,7 @@ export class ChatService {
 
     const stage = this.mascot.scene?.();
     try {
-      await this.signalR.send({
+      await this.signalR.post({
         type: 'chat',
         message: text,
         session_id: sessionId,
@@ -141,7 +149,7 @@ export class ChatService {
         ...(stage?.who.length ? { stage } : {}),
       });
     } catch (err: any) {
-      // Do not leave the placeholder "streaming" forever.
+      // Not sent: do not leave the placeholder "streaming" forever.
       this.messages.update(msgs => msgs.map(m => m.id === streamId
         ? { ...m, isStreaming: false, error: true, content: err?.message || tr('Sending failed') } : m));
       this.currentStreamingId.set(null);
@@ -173,9 +181,14 @@ export class ChatService {
   }
 
   /** Upload a file for analysis: POST /api/webui/chat/document, NDJSON streamed back. */
-  async sendDocument(file: File, text: string, sessionId: string): Promise<void> {
+  async sendDocument(file: File, text: string, sessionId: string, mode = 'auto'): Promise<void> {
     if (this.isStreaming()) return;
+    this.signalR.claim(this.channel);
+    this.signalR.send({ type: 'detach' }).catch(() => {});   // late frames of the answer before are not this one's
     this.isStreaming.set(true);
+    this.running = { sessionId, mode, model: 'generic' };
+    this.stopped = false;
+    this.uploading = true;
     this.thinkingBuffer = [];
     this.stepCounter = 0;
     const streamId = uid();
@@ -196,8 +209,10 @@ export class ChatService {
         body: form,
       });
       if (!resp.ok || !resp.body) {
-        const detail = await resp.text().catch(() => '');
-        throw new Error(tr("Upload failed ({0}) {1}", resp.status, detail.slice(0, 200)));
+        const body = await resp.text().catch(() => '');
+        let detail = '';
+        try { detail = String(JSON.parse(body).detail || ''); } catch { /* not ours: only the number */ }
+        throw new Error(detail || tr('Upload failed ({0}) {1}', resp.status, '').trim());
       }
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
@@ -205,6 +220,8 @@ export class ChatService {
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
+        // Stopped and something new asked, or another conversation opened: these frames have no place any more.
+        if (this.lastAssistantId !== streamId) { void reader.cancel().catch(() => {}); return; }
         buf += decoder.decode(value, { stream: true });
         let nl: number;
         while ((nl = buf.indexOf('\n')) >= 0) {
@@ -216,7 +233,13 @@ export class ChatService {
       }
       if (this.currentStreamingId() === streamId) this.finalizeStreaming(streamId, null);
     } catch (err: any) {
-      this.finalizeStreaming(streamId, err?.message || tr('Upload failed'), undefined, undefined, true);
+      if (this.currentStreamingId() === streamId)
+        this.finalizeStreaming(streamId, err?.message || tr('Upload failed'), undefined, undefined, true);
+    } finally {
+      if (this.lastAssistantId === streamId) {
+        this.uploading = false;
+        if (!this.stopped && !this.isStreaming()) this.flushWaiting();
+      }
     }
   }
 
@@ -273,8 +296,13 @@ export class ChatService {
     if (id) this.finalizeStreaming(id, null, undefined, undefined, false, true);
   }
 
-  retry(): void {
+  retry(sessionId = '', mode = 'auto'): void {
     if (this.isStreaming()) return;
+    // The text on screen, not the server's last one: another conversation may be open.
+    const asked = [...this.messages()].reverse().find(m => m.role === 'user' && m.icon !== 'zap' && m.content.trim())?.content ?? '';
+    this.running = { sessionId, mode, model: 'generic' };
+    this.stopped = false;
+    this.uploading = false;
     // New placeholder for the regenerated answer (events need a streaming target).
     this.signalR.claim(this.channel);
     this.isStreaming.set(true);
@@ -285,7 +313,7 @@ export class ChatService {
     this.lastAssistantId = streamId;
     this.messages.update(msgs => [...msgs,
       { id: streamId, role: 'assistant', content: '', timestamp: new Date(), isStreaming: true, thinkingSteps: [] }]);
-    this.signalR.send({ type: 'retry' }).catch((err: any) =>
+    this.signalR.post({ type: 'retry', message: asked, session_id: sessionId, mode }).catch((err: any) =>
       this.finalizeStreaming(streamId, err?.message || tr('Sending failed'), undefined, undefined, true));
   }
 
@@ -343,6 +371,7 @@ export class ChatService {
     }
     this.messages.set([]);
     this.waiting.set([]);
+    this.uploading = false;
     this.thinkingBuffer = [];
     this.lastAssistantId = null;
   }
@@ -642,7 +671,9 @@ export class ChatService {
   private onLive(event: ServerEvent): void {
     if (!this.attachPending) return;
     this.attachPending = false;
-    if (!event.found || this.isStreaming()) return;
+    if (this.isStreaming()) return;
+    if (!event.running) queueMicrotask(() => { if (!this.isStreaming()) this.flushWaiting(); });
+    if (!event.found) return;
     const asked = (event.user_message || '').trim();
     const msgs = this.messages();
     const last = msgs[msgs.length - 1];
@@ -655,7 +686,8 @@ export class ChatService {
     }
     if (asked && !hisIsLast)
       this.messages.update(list => [...list, { id: uid(), role: 'user', content: asked, timestamp: new Date() }]);
-    this.running = { sessionId: event.session_id || '', mode: '', model: 'generic' };
+    const same = this.running?.sessionId === event.session_id ? this.running : null;
+    this.running = { sessionId: event.session_id || '', mode: same?.mode ?? '', model: same?.model ?? 'generic' };
     this.stopped = false;
     this.thinkingBuffer = [];
     this.stepCounter = 0;

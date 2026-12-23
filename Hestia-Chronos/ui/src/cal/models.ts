@@ -1,4 +1,4 @@
-import { tr, moduleLabel } from '@hestia/webui-sdk';
+import { locale, tr, moduleLabel } from '@hestia/webui-sdk';
 /** Assistant agenda (Chronos /api/agenda/*) types and labels used by the calendar page. Ported from the WebUI calendar. */
 
 export type AgendaType = 'event' | 'task' | 'job' | 'window';
@@ -165,7 +165,7 @@ export interface MoveRequest { ev: CalEvent; start: Date; end: Date | null; }
 export interface SelectRequest { ev: CalEvent; rect: DOMRect; }
 
 export function dur(ms: number): string {
-  return ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1).replace('.', ',')} s` : `${Math.round(ms / 60_000)} min`;
+  return ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s` : `${Math.round(ms / 60_000)} min`;
 }
 
 /** Bubbling + composed custom event (views → page). */

@@ -101,7 +101,7 @@ def build_raw_report() -> SystemReport:
             )
 
     return SystemReport(
-        timestamp=datetime.utcnow(),
+        timestamp=datetime.now(timezone.utc),
         health_snapshot=health_snapshot,
         healthy_count=healthy,
         unhealthy_count=unhealthy,

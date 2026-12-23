@@ -9,16 +9,13 @@ using Hestia.WebUI.Services;
 public class SessionController : ControllerBase
 {
     private readonly SessionManager _sessionManager;
-    private readonly HubClient _hubClient;
     private readonly ILogger<SessionController> _logger;
 
     public SessionController(
         SessionManager sessionManager,
-        HubClient hubClient,
         ILogger<SessionController> logger)
     {
         _sessionManager = sessionManager;
-        _hubClient = hubClient;
         _logger = logger;
     }
 
@@ -28,10 +25,22 @@ public class SessionController : ControllerBase
         return Ok(new SessionInfo(_sessionManager.GetSession()));
     }
 
-    [HttpPost("clear")]
-    public async Task<IActionResult> Clear()
+    public record OpenBody(string? SessionId);
+
+    /// <summary>A conversation of the history is on screen: from now on it is the current one.</summary>
+    [HttpPost("open")]
+    public IActionResult Open([FromBody] OpenBody body)
     {
-        var newId = await _sessionManager.ResetSessionAsync(_hubClient);
+        var id = body.SessionId?.Trim() ?? "";
+        if (id.Length is 0 or > 200) return BadRequest(new { detail = "sessionId required" });
+        _sessionManager.SelectSession(id);
+        return Ok(new SessionInfo(id));
+    }
+
+    [HttpPost("clear")]
+    public IActionResult Clear()
+    {
+        var newId = _sessionManager.ResetSession();
         _logger.LogInformation("event=webui_session_cleared");
         return Ok(new SessionCleared("ok", newId));
     }

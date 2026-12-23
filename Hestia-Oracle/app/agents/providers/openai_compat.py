@@ -66,8 +66,16 @@ class OpenAICompatProvider(LLMProvider):
                          else (dynamic or prompt or "(empty)")})
         return messages
 
+    def _home(self) -> bool:
+        """A server of the user (llama-server, vLLM, LM Studio…), which knows the extensions below."""
+        from core.services import llm_providers
+        name = str(self.config.get("name") or "")
+        return llm_providers.is_local(name) if llm_providers.get(name) else True
+
     def _body(self, model: str, messages: list[dict], thinking: Any, **extra) -> dict:
         body: dict[str, Any] = {"model": model, "messages": messages, **extra}
+        if not self._home():
+            return body     # cloud services (OpenAI, Groq…) refuse the fields they do not know: 400 at every call
         if self.config.get("cache_prompt"):
             body["cache_prompt"] = True  # llama-server extension; ignored by most other servers
         if think_level(thinking) == "fast":

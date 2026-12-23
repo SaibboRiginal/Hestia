@@ -445,7 +445,7 @@ export class HermesInbox extends HestiaElement {
     const a = n.answer || {};
     if (n.state === 'expired' || a.status === 'expired') return tr('Expired');
     const parts = [noEmoji(a.outcome_text || a.label) || tr('Handled')];
-    if (a.by && a.by !== 'webui' && CLIENT_LABELS[a.by]) parts.push(`da ${clientLabel(a.by)}`);
+    if (a.by && a.by !== 'webui' && CLIENT_LABELS[a.by]) parts.push(tr('from {0}', clientLabel(a.by)));
     if (a.at) parts.push(time(a.at));
     return parts.join(' · ');
   }
@@ -460,7 +460,7 @@ export class HermesInbox extends HestiaElement {
         <div class="meta">
           <span class="src">${sourceLabel(n.source)}</span>
           ${n.repeat ? html`<hxk-badge tone="warning" title=${tr("The same reminder, sent again")}>↻ ${n.repeat.text}</hxk-badge>` : nothing}
-          ${n.other_client && n.origin ? html`<hxk-badge tone="neutral">da ${clientLabel(n.origin.client)}</hxk-badge>` : nothing}
+          ${n.other_client && n.origin ? html`<hxk-badge tone="neutral">${tr('from {0}', clientLabel(n.origin.client))}</hxk-badge>` : nothing}
           <span class="time tnum">${time(n.created_at)}</span>
           ${!n.read ? html`<span class="dot" title=${tr("To read")}></span>` : nothing}
         </div>

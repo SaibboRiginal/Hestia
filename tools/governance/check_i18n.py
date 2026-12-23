@@ -28,6 +28,8 @@ _WORDS = re.compile(r"[A-Za-z]{2,}")
 # A quoted TS literal; `\\'` is an Angular template quote escaped inside a TS string.
 _Q = r"""'(?:\\\\.|[^'\\\n]|\\.)*'""" + r'''|"(?:\\\\.|[^"\\\n]|\\.)*"'''
 _TS_TR = re.compile(rf"""\btr\(\s*({_Q})\s*[,)]|({_Q})\s*\|\s*tr\b""")
+# The site backend: `Texts.Tr("…")` or the injected `_texts.T("…")`.
+_CS_TR = re.compile(r'\b(?:Texts\.Tr|\w*[Tt]exts\.T)\(\s*("(?:[^"\\\n]|\\.)*")')
 _ESC = {"n": "\n", "t": "\t", "\\": "\\", "'": "'", '"': '"', "`": "`", "$": "$"}
 
 
@@ -85,11 +87,22 @@ def web_texts():
                 yield path, text
 
 
+def backend_texts():
+    """(path, text) of every literal the .NET backend translates."""
+    for path in sorted(ROOT.glob("Hestia-WebUI/app/**/*.cs")):
+        if {"bin", "obj"} & set(path.parts):
+            continue
+        for m in _CS_TR.finditer(path.read_text(encoding="utf-8")):
+            text = _ts_unquote(m.group(1))
+            if text and _WORDS.search(re.sub(r"\{[^{}]*\}", "", text)):
+                yield path, text
+
+
 def missing() -> dict[str, str]:
     """English source text → first file that uses it, for every text without an Italian entry."""
     en = json.loads(CATALOG.read_text(encoding="utf-8"))
     out: dict[str, str] = {}
-    for path, text in [*python_texts(), *web_texts()]:
+    for path, text in [*python_texts(), *web_texts(), *backend_texts()]:
         if text not in en:
             out.setdefault(text, path.relative_to(ROOT).as_posix())
     return out

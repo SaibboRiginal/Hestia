@@ -74,7 +74,7 @@ def absorb(hub, route: Route, session_id: str, now: datetime | None = None) -> b
             return False
         if written_after(sessions, opener["at"]):
             return False
-        history = route("GET", f"/chat/history/{session_id}", query={"limit": 20}) or []
+        history = route("GET", f"/chat/history/{session_id}", query={"limit": 20, "full": "true"}) or []
         if any(str((m or {}).get("content") or "").strip() == opener["text"] for m in history):
             return False
         saved = route("POST", "/chat/history", body={"session_id": session_id, "role": "assistant",

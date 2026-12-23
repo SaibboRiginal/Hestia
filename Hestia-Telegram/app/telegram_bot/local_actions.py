@@ -33,11 +33,7 @@ def _schema(props: dict | None = None, required: list | None = None) -> dict:
 # ── chat ─────────────────────────────────────────────────────────────────────
 
 def _new_chat(chat_id, args):
-    old = core.get_session(str(chat_id))
-    ok, _ = catalog.route("oracle", f"api/chat/{old}", "DELETE", timeout=8)
-    if not ok:
-        logger.info("[🔄] event=chat_history_purge_failed session=%s fallback=new_session_only", old)
-    core.reset_session(str(chat_id))
+    core.reset_session(str(chat_id))   # the chat before stays in the history: only «Delete» deletes it
     return Rendered(ui.outcome(tr("New conversation")) + "\n" + ui.note(tr("Let's start from scratch: write to me.")))
 
 
@@ -211,7 +207,7 @@ def tools() -> list[catalog.Tool]:
     T = catalog.Tool
     dt = {"type": "string", "format": "date-time", "title": "When"}
     return [
-        T("new", "New conversation", "Starts from scratch: the previous chat is forgotten", group="system",
+        T("new", "New conversation", "Starts from scratch: the previous chat stays in the history", group="system",
           hints={"section": "Chat"}, writes=True, handler=_new_chat),
         T("voice", "Voice replies", "Turns voice replies to voice messages on or off", group="system",
           hints={"section": "Chat"}, handler=_voice),

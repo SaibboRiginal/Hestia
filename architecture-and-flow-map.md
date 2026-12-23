@@ -515,3 +515,11 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 ### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
 when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library.
+
+### Long and new conversations 2026-12-23 (dossier `docs/work/2026-12-23-full-review`)
+1. Chat grown past `oracle.context.compact_trigger_messages` (or «Compact») → Oracle summarises the old part → Archive
+   `POST /api/chat/history/<id>/compact` (one transaction) → model reads summary + last messages, reopened chat and Athena
+   read everything (`full=true`).
+2. «New conversation» (site `sessions/clear`, Telegram `/new`) → new id, the one before stays in the history. A chat opened
+   from the history → `POST /api/webui/sessions/open` → gauge, «Compact», reactions and reload are about it.
+3. Forge or a module → Oracle `/api/llm/chat` → LLM bus (local models) → model.

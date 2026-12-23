@@ -55,7 +55,8 @@ export class SignalRService {
 
     this.hub = new signalR.HubConnectionBuilder()
       .withUrl(`/hubs/chat?access_token=${encodeURIComponent(token ?? '')}`)   // home network: empty is fine
-      .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+      // never gives up: an update or a night without network must not leave a dead page
+      .withAutomaticReconnect({ nextRetryDelayInMilliseconds: c => [0, 2000, 5000, 10000][c.previousRetryCount] ?? 30000 })
       .configureLogging(signalR.LogLevel.Warning)
       .build();
 
@@ -80,7 +81,20 @@ export class SignalRService {
     }
   }
 
+  /** Send and wait until the server has handled it (short actions). */
   async send(message: ClientMessage): Promise<void> {
+    await this.ready();
+    await this.hub!.invoke('SendMessage', message);
+  }
+
+  /** Send a message whose answer streams for a while: done as soon as it is sent. Waiting for the end (`invoke`)
+   *  would fail when the connection drops, and an answer that goes on would look like a failed message. */
+  async post(message: ClientMessage): Promise<void> {
+    await this.ready();
+    await this.hub!.send('SendMessage', message);
+  }
+
+  private async ready(): Promise<void> {
     if (this.hub?.state !== signalR.HubConnectionState.Connected) {
       if (!this.hub || this.hub.state === signalR.HubConnectionState.Disconnected) {
         await this.connect();
@@ -90,7 +104,6 @@ export class SignalRService {
       // Never drop silently: the caller marks the message as failed.
       throw new Error(tr('Connection to the server not available'));
     }
-    await this.hub.invoke('SendMessage', message);
   }
 
   async disconnect(): Promise<void> {

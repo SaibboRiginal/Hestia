@@ -117,3 +117,5 @@ Tool titles are plain Italian without emoji; each tool says where it goes on Tel
 The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's operating mode `agents` they are this module's agent (job area, rules, label in the clients), which works only with this module's tools. Dossier `docs/work/2026-11-06-modules-as-agents`.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a recipe asked with wrong parameters answers with the message of the check; the text of a library error stays in the log.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-full-review`): the tool that reads a page uses the endpoint's real defaults (wait, strategy, browser address): called as a function it failed on every page.

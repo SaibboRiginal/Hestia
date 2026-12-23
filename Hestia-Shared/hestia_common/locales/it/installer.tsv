@@ -173,3 +173,4 @@ stop the other Hestia first (docker stop on its containers), then run again.	pri
 Other Hestia stopped: its data stays where it was.	Altra Hestia fermata: i suoi dati restano dove erano.
 ready	pronto
 not downloaded	non scaricato
+I cannot delete the folder {0}: delete it by hand.	Non riesco a cancellare la cartella {0}: cancellala a mano.

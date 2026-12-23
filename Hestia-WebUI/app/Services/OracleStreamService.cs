@@ -15,7 +15,6 @@ public class OracleStreamService
     private readonly HttpClient _http;
     private readonly string _hubUrl;
     private readonly ILogger<OracleStreamService> _logger;
-    private volatile bool _oracleReady;
 
     public static readonly HashSet<string> AcceptedMimes = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -47,32 +46,11 @@ public class OracleStreamService
         _logger = logger;
     }
 
-    public bool IsReady => _oracleReady;
-
     /// <summary>Oracle's keep-alive frame while a turn is silent; never forwarded.</summary>
     public const string HeartbeatType = "heartbeat";
 
     /// <summary>Event type yielded when Oracle never accepted the request (Oracle offline).</summary>
     public const string UnavailableType = "oracle_unavailable";
-
-    public async Task<bool> DiscoverAsync(HubClient hub)
-    {
-        try
-        {
-            var svc = await hub.GetServiceAsync("oracle");
-            _oracleReady = svc is not null;
-            if (_oracleReady)
-                _logger.LogInformation("event=oracle_ready_via_hub");
-            else
-                _logger.LogWarning("event=oracle_not_found_in_hub");
-            return _oracleReady;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(ex, "event=oracle_discovery_failed");
-            return false;
-        }
-    }
 
     public IAsyncEnumerable<OracleEvent> StreamChatAsync(
         string message, string sessionId,
@@ -233,9 +211,9 @@ public class OracleStreamService
         using var r = new StreamReader(s);
 
         var lineCount = 0;
-        while (!r.EndOfStream && !ct.IsCancellationRequested)
+        // Never EndOfStream here: it waits for data without listening to the cancel.
+        while (await r.ReadLineAsync(ct) is { } line)
         {
-            var line = await r.ReadLineAsync(ct);
             if (string.IsNullOrWhiteSpace(line)) continue;
 
             OracleEvent? evt = null;

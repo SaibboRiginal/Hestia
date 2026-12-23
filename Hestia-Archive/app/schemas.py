@@ -133,7 +133,7 @@ class ChatMessageCreate(BaseModel):
     session_id: str
     role: str
     content: str
-    # Only for a message written again (history compaction): it keeps the time it was first written.
+    # Only for a message saved later than it was written (she wrote first, Hermes delivered it): its own time.
     timestamp: Optional[datetime] = None
     # The model that wrote an answer.
     model: Optional[str] = None
@@ -152,6 +152,12 @@ class ChatMessageResponse(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class ChatCompactRequest(BaseModel):
+    # The messages the summary stands for, and the text(s) the model reads in their place.
+    ids: list[int]
+    texts: list[str]
 
 # --- USER PREFERENCE SCHEMAS ---
 

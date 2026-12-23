@@ -75,8 +75,9 @@ public class PluginsController : ControllerBase
         }
         var query = Request.Query.Where(kv => kv.Key != "token")
             .ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
+        // An action may ask the model (a week of meals, a gift, a letter): the modules wait up to two minutes for it.
         var (status, payload) = await _hub.RouteRawAsync(module, target, new HttpMethod(Request.Method), body,
-            query, timeoutSeconds: 30, ct: HttpContext.RequestAborted);
+            query, timeoutSeconds: HttpMethods.IsGet(Request.Method) ? 30 : 130, ct: HttpContext.RequestAborted);
         return StatusCode(status, payload);
     }
 

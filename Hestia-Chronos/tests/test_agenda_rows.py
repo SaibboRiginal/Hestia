@@ -61,3 +61,16 @@ def test_unchanged_rule_is_not_rewritten(store):
     A.register_rules("scout", [rule])
     assert not [c for c in calls if c[0] == "POST"]
     assert rows["scout.cycle"]["meta"]["last_fired"] == "2026-11-27T10:00:00+00:00"
+
+
+@pytest.mark.unit
+def test_a_finished_one_off_moved_ahead_is_to_be_done_again(store):
+    from datetime import datetime, timedelta, timezone
+    A, rows, _calls = store
+    rows["once"] = {**_row("once", status="completed", last_fired="2026-01-01T00:00:00+00:00"), "recurrence": None}
+    later = (datetime.now(timezone.utc) + timedelta(days=2)).isoformat()
+    item = A.update("once", {"start_at": later})
+    assert item["status"] == "confirmed" and not item["last_fired"]
+    rows["once"]["status"] = "completed"
+    past = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()
+    assert A.update("once", {"start_at": past})["status"] == "completed"      # corrected in the past: stays done

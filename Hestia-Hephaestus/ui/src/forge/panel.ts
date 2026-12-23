@@ -94,7 +94,7 @@ export class HephaestusTaskPanel extends LitElement {
         ${tot ? html`<dt>${tr("Changes")}</dt><dd><button class="lnk" @click=${() => s.setPanel('files')}>${tot.files} ${tr("file")}</button> · <b class="a">+${tot.added}</b> <b class="d">−${tot.deleted}</b></dd>` : nothing}
         ${t.tests ? html`<dt>${tr("Test")}</dt><dd><button class="lnk" @click=${() => s.setPanel('tests')}>${t.tests.ok === true ? html`<hxk-icon name="check" size=${14} tone="success"></hxk-icon> ${tr("past")}` : t.tests.ok === false ? html`<hxk-icon name="x" size=${14} tone="danger"></hxk-icon> ${tr("alt2::failed")}` : html`<hxk-icon name="minus" size=${14} tone="muted"></hxk-icon> ${tr("no tests")}`}</button></dd>` : nothing}
         ${t.branch ? html`<dt>${tr("Branch")}</dt><dd><button class="lnk mono" @click=${() => s.setPanel('branch')}>${t.branch}</button></dd>` : nothing}
-        ${t.external?.branch ? html`<dt>${tr("Delivered")}</dt><dd><span class="mono">${t.external.branch}</span> <span class="muted">da ${t.external.by || '?'}</span></dd>` : nothing}
+        ${t.external?.branch ? html`<dt>${tr("Delivered")}</dt><dd><span class="mono">${t.external.branch}</span> <span class="muted">${tr('from {0}', t.external.by || '?')}</span></dd>` : nothing}
         ${t.merge_sha ? html`<dt>${tr("Merge")}</dt><dd><button class="lnk mono" @click=${() => this.openRepo({ view: 'commit', sha: t.merge_sha! })}>${t.merge_sha.slice(0, 8)}</button></dd>` : nothing}
         <dt>${tr("Created")}</dt><dd>${shortDate(t.created_at)}</dd>
       </dl>

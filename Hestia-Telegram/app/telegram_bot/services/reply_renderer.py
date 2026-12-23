@@ -154,8 +154,12 @@ class ReplyRenderer:
                 parts[0] = f"{head}\n{parts[0]}"
             else:
                 parts.insert(0, head)
-        self._edit(parts[0], parse_mode="HTML", throttle=False, force=True)
-        self.answer_ids = [self.msg_id]
+        first = self.msg_id
+        if not self._edit(parts[0], parse_mode="HTML", throttle=False, force=True):
+            # The «Thinking…» message is gone or Telegram refused the edit: the answer arrives as a new one.
+            logger.warning("[🔄] event=answer_edit_failed chat_id=%s fallback=new_message", self.chat_id)
+            first = self._send(parts[0]) or first
+        self.answer_ids = [first]
         for part in parts[1:]:
             mid = self._send(part)
             if mid:
@@ -227,13 +231,15 @@ class ReplyRenderer:
         return message_format.split_long_message(html, TG_LIMIT) or [html]
 
     def _edit(self, text: str, parse_mode: str = "HTML", throttle: bool = True, force: bool = False,
-              message_id: int | None = None) -> None:
+              message_id: int | None = None) -> bool:
+        """False only when the text is not on the screen (Telegram refused it, or the message is gone)."""
         now = time.monotonic()
         if throttle and not force and now - self._last_edit < EDIT_INTERVAL:
-            return
+            return True
         target = message_id or self.msg_id
         if text == self._last_sent and target == self.msg_id:
-            return                       # Telegram rejects identical edits
+            return True                  # Telegram rejects identical edits
+        shown = True
         try:
             core.bot.edit_message_text(text, chat_id=self.chat_id, message_id=target,
                                        parse_mode=parse_mode, disable_web_page_preview=True)
@@ -246,21 +252,27 @@ class ReplyRenderer:
                     core.bot.edit_message_text(_strip_tags(text), chat_id=self.chat_id, message_id=target,
                                                disable_web_page_preview=True)
                 except Exception as exc2:
+                    shown = False
                     logger.debug("event=reply_edit_plain_failed error=%s", exc2)
             elif "too many requests" in err or "429" in err:
                 logger.debug("event=reply_edit_rate_limited")
+                shown = False
                 if force:
-                    time.sleep(1.5)
+                    wait = re.search(r"retry after (\d+)", err)       # Telegram says how long
+                    time.sleep(min(int(wait.group(1)) + 0.5, 30) if wait else 1.5)
                     try:
                         core.bot.edit_message_text(text, chat_id=self.chat_id, message_id=target,
                                                    parse_mode=parse_mode, disable_web_page_preview=True)
+                        shown = True
                     except Exception:
                         pass
             else:
+                shown = False
                 logger.debug("event=reply_edit_failed error=%s", exc)
         self._last_edit = time.monotonic()
-        if target == self.msg_id:
+        if target == self.msg_id and shown:
             self._last_sent = text
+        return shown
 
     def _send(self, text: str) -> int | None:
         try:

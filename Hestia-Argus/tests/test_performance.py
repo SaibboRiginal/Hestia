@@ -99,3 +99,11 @@ def test_performance_routes_exist():
     import main as argus_main
     paths = argus_main.app.openapi()["paths"]
     assert "/api/argus/performance" in paths and "/api/argus/performance/history" in paths
+
+
+def test_times_say_their_zone():
+    """Without the zone the site read them as local time: «checked an hour ago» right after a check."""
+    from schemas.reports import ServiceAlert, SystemReport
+    for at in (HealthReport(service="hub", status="up").checked_at, SystemReport().timestamp,
+               ServiceAlert(service="hub", kind="health", level="DOWN", summary="x", message="x").triggered_at):
+        assert at.utcoffset() is not None

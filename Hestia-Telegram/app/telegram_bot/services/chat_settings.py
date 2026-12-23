@@ -90,7 +90,7 @@ def panel(chat_id, message_id=None) -> None:
     st = core.get_session_settings(str(chat_id))
     lines = [f"{ui.esc(tr(s.label))}: <b>{ui.esc(tr(label_of(s.key, value(st, s.key))).split(' · ')[0])}</b>"
              for s in SETTINGS]
-    lines.append(tr("Spoken answers: <b>{0}</b>", tr('yes') if voice_service.is_live(chat_id) else 'no'))
+    lines.append(tr("Spoken answers: <b>{0}</b>", tr('yes') if voice_service.is_live(chat_id) else tr('no')))
     custom = str(st.get("custom_prompt") or "").strip()
     lines.append(tr("Personal instructions: ") + (f"<i>{ui.esc(custom[:120])}{'…' if len(custom) > 120 else ''}</i>"
                                             if custom else tr("<i>none</i>")))
@@ -159,7 +159,7 @@ def handle(call) -> None:
             note = tr("Instructions removed")
         elif key in BY_KEY and val in dict(BY_KEY[key].options):
             core.set_session_setting(str(chat_id), key, val)
-            note = label_of(key, val).split(" · ")[0]
+            note = tr(label_of(key, val)).split(" · ")[0]
         panel(chat_id, mid)
     elif action == "voice":
         from telegram_bot.services import voice_service

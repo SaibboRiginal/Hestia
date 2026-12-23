@@ -152,7 +152,7 @@ export function dayLabel(d: Date, now = new Date()): string {
                           [attr.aria-label]="voice.loading() === m.id ? ('Preparing the voice' | tr) : voice.playing() === m.id ? ('alt::Stop' | tr) : ('Listen' | tr)">
                     @if (voice.loading() === m.id) { <hx-spinner [size]="14" /> }
                     @else { <hx-icon [name]="voice.playing() === m.id ? 'stop' : 'volume'" [size]="15" /> }</button>
-                  @if ($last) { <button class="fb" (click)="chat.retry()" [disabled]="chat.isStreaming()"  [title]="'Regenerate' | tr"><hx-icon name="refresh" [size]="15" /></button> }
+                  @if ($last) { <button class="fb" (click)="chat.retry(session.sessionId() || '', mode())" [disabled]="chat.isStreaming()"  [title]="'Regenerate' | tr"><hx-icon name="refresh" [size]="15" /></button> }
                 </div>
               }
             </div>
@@ -341,7 +341,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   dictBusy = signal(false);
   private dict = new MicRecorder();
   signalR = inject(SignalRService);
-  private session = inject(SessionService);
+  session = inject(SessionService);
   private settings = inject(SettingsService);
   notices = inject(NoticePrefsService);
   presence = inject(PresenceService);
@@ -565,7 +565,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     if (!f) return;
     const t = this.text.trim();
     this.text = '';
-    void this.chat.sendDocument(f, t, this.session.sessionId() || '');
+    void this.chat.sendDocument(f, t, this.session.sessionId() || '', this.mode());
   }
 
   duration(seconds: number): string {
@@ -660,7 +660,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   async onMenu(id: string) {
     if (id === 'clear') this.chat.clearMessages();
     if (id === 'new' && await this.dialogs.confirm(tr('New conversation?'), tr('{assistant} forgets the context of this chat (the memories stay).'))) {
-      await this.session.clear();
+      try { await this.session.clear(); } catch { this.toast.error(tr('Did not work, try again')); return; }
       this.chat.clearMessages();
     }
   }

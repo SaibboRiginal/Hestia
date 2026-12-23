@@ -162,7 +162,7 @@ class MemoryConsolidator:
         try:
             resp = requests.get(
                 f"{self._archive_route}/chat/history/{session_id}",
-                params={"limit": 200},
+                params={"limit": 200, "full": "true"},   # the owner's own words, not a summary of them
                 timeout=10,
             )
             if resp.status_code == 200:

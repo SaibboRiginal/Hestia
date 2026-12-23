@@ -391,9 +391,9 @@ def _send_module_question(chat_id, session_id: str, question: dict) -> None:
     to Oracle, which routes the module's action."""
     options = [o for o in (question.get("options") or []) if isinstance(o, dict) and o.get("value")]
     if len(options) < 2:
-        options = [{"label": tr("Yes"), "value": "yes"}, {"label": "No", "value": "no"}]
+        options = [{"label": tr("Yes"), "value": "yes"}, {"label": tr("No"), "value": "no"}]
     token = uuid.uuid4().hex[:16]
-    labels = [ui.strip_emoji(options[0].get("label") or tr("Yes")), ui.strip_emoji(options[1].get("label") or "No")]
+    labels = [ui.strip_emoji(options[0].get("label") or tr("Yes")), ui.strip_emoji(options[1].get("label") or tr("No"))]
     store.put_pending(token, {"action": "oracle_question", "chat_id": str(chat_id), "session_id": session_id,
                               "question_id": str(question.get("question_id")), "confirm": str(options[0]["value"]),
                               "cancel": str(options[1]["value"]), "labels": labels})
@@ -575,6 +575,8 @@ def handle_file_as_document(message) -> None:
     status_msg = core.bot.reply_to(message, tr("<i>Reading the file…</i>"), parse_mode="HTML")
     stop_typing = _typing(chat_id)
     accepted = False
+    signals: list[dict[str, Any]] = []
+    questions: list[dict[str, Any]] = []
     try:
         file_bytes = _download_telegram_file(file_id)
         renderer = ReplyRenderer(chat_id, status_msg.message_id, core.get_session_settings(str(chat_id)))
@@ -589,9 +591,10 @@ def handle_file_as_document(message) -> None:
         ) as res:
             res.raise_for_status()
             accepted = True
-            consume_oracle_stream(res, renderer, [], [])
+            consume_oracle_stream(res, renderer, signals, questions)
         renderer.finish()
         voice_service.after_reply(chat_id, renderer, spoken=False)
+        send_oracle_questions(chat_id, session_id, signals, questions)
     except Exception as error:
         down = isinstance(error, (requests.ConnectionError, requests.Timeout)) or (
             isinstance(error, requests.HTTPError) and getattr(error.response, "status_code", 0) in _DOWN_STATUSES)

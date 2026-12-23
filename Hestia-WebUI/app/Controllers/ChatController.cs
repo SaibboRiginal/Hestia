@@ -108,11 +108,13 @@ public class ChatController : ControllerBase
         var mimeType = (file.ContentType ?? "application/octet-stream")
             .Split(';')[0].Trim().ToLowerInvariant();
 
+        if (mimeType == "application/octet-stream") mimeType = MimeByName(file.FileName) ?? mimeType;
+
         var isTextLike = mimeType.StartsWith("text/") || mimeType is
             "application/json" or "application/xml" or "application/yaml" or "application/x-yaml";
 
         if (!OracleStreamService.AcceptedMimes.Contains(mimeType) && !isTextLike)
-            return BadRequest(new { detail = $"Unsupported file type: {mimeType}" });
+            return BadRequest(new { detail = Texts.Tr("I can't read this kind of file.") });
 
         var sid = string.IsNullOrWhiteSpace(sessionId)
             ? _sessionManager.GetOrCreateSession()
@@ -131,10 +133,13 @@ public class ChatController : ControllerBase
         Response.Headers["Cache-Control"] = "no-cache";
         Response.Headers["X-Content-Type-Options"] = "nosniff";
 
-        await foreach (var evt in _oracleStream.StreamDocumentAsync(
+        await foreach (var raw in _oracleStream.StreamDocumentAsync(
             bytes, file.FileName ?? "document", mimeType,
             message, sid, clientInstructions))
         {
+            var evt = raw.Type == OracleStreamService.UnavailableType
+                ? new OracleEvent("error", Content: Texts.Tr("I can't answer right now: try again later."))
+                : raw;
             var json = JsonSerializer.Serialize(evt,
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
             await Response.WriteAsync(json + "\n");
@@ -143,6 +148,23 @@ public class ChatController : ControllerBase
 
         return new EmptyResult();
     }
+
+    /// <summary>The type from the file name, when the browser does not know it (notes, code, photos of a phone).</summary>
+    public static string? MimeByName(string? name) => Path.GetExtension(name ?? "").ToLowerInvariant() switch
+    {
+        ".md" or ".markdown" => "text/markdown",
+        ".yml" or ".yaml" => "application/yaml",
+        ".csv" => "text/csv",
+        ".txt" or ".log" or ".ini" or ".toml" or ".py" or ".ts" or ".cs" or ".sql" or ".sh" or ".srt" or ".ics" => "text/plain",
+        ".json" => "application/json",
+        ".xml" => "application/xml",
+        ".heic" => "image/heic",
+        ".heif" => "image/heif",
+        ".opus" or ".oga" => "audio/ogg",
+        ".flac" => "audio/flac",
+        ".m4a" => "audio/m4a",
+        _ => null,
+    };
 
     public record QuickAsk(string? Message, string? SessionId);
 

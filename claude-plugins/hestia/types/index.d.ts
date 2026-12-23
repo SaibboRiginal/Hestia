@@ -41,7 +41,7 @@ declare module 'claude-code' {
       profile: HestiaProfile | null
       status: HestiaStatus | null
       notes: number
-      pane: { kind: HestiaPane; rows: HestiaRow[]; error: string } | null
+      pane: { kind: HestiaPane; rows: HestiaRow[]; error: string; loading?: boolean } | null
       busy: string
       voice: HestiaVoice | null
       asking: { id: HestiaAsk; at: number } | null

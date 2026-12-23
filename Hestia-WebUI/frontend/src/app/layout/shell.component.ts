@@ -206,7 +206,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       </aside>
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
-      <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()">
+      <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()" [style.--say-inset.px]="mascot.present() || assistant.isOpen() ? 0 : 56">
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>
@@ -538,7 +538,7 @@ export class ShellComponent {
   /** «New conversation» in the Chat panel: a fresh session (the memories stay). */
   async newChat(): Promise<void> {
     this.mobileOpen.set(false);
-    await this.session.clear();
+    try { await this.session.clear(); } catch { this.toasts.error(tr('Did not work, try again')); return; }
     this.chat.clearMessages();
   }
 

@@ -134,3 +134,14 @@ def test_a_gift_is_thought_of_only_from_what_is_known(hp):
     assert v["suggestion"] is None and v["gifts"][0]["state"] == "planned"
     hub.llm = lambda prompt, **kw: None
     assert people.suggest_gift(p["id"])["failed"] is True
+
+
+def test_deleting_a_person_takes_the_gift_reminder_off_the_calendar(hp):
+    people, _hub = hp
+    asked = []
+    people._hub = lambda method, path, body=None, query=None: asked.append((method, path, query)) or {"id": "cal-7"}
+    p = people.save({"name": "Anna", "birthday": "14/02"})
+    people.gift_idea("Anna", "Acquerelli")
+    people.gift_state("Anna", "acquerelli", "planned")
+    people.delete(p["id"])
+    assert ("DELETE", "api/agenda/calendar", {"id": "cal-7"}) in asked

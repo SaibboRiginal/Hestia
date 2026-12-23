@@ -893,6 +893,11 @@ A module reads a typed number with `hestia_common.typed_numbers.typed_number`: a
 thousands («350.000»), any other single dot or comma is the decimal one («82,5»). Values that come from the model or from another
 program keep the dot as decimal and do not pass through it (dossier `docs/work/2026-12-23-typed-numbers`).
 
+A conversation is never deleted by the system: history compaction adds a summary for the model and the owner still
+reads every message; «New conversation» only starts another one, and «Delete» is the only door that deletes
+(dossier `docs/work/2026-12-23-full-review`). Numbers for people are written with `hestia_common.display` (`number`, `money`, `localized`) and
+`toLocaleString(locale())` in the pages, never with a fixed comma.
+
 ## Dependency and Flow Map
 
 See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a concise dependency graph and end-to-end data flow map.

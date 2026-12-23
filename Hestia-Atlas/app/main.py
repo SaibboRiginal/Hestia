@@ -324,7 +324,10 @@ def _recipe_mcp_handler(name: str, params: dict) -> tuple[bool, dict]:
 
 def _fetch_mcp_handler(url: str, timeout: int = 15) -> tuple[bool, dict]:
     try:
-        result = fetch_html(url=url, timeout_seconds=timeout)
+        # Same defaults as the endpoint; the page is opened in the owner's browser.
+        req = FetchHtmlRequest(url=url, timeout_seconds=max(3, min(120, int(timeout or 30))))
+        result = fetch_html(url=req.url, timeout_seconds=req.timeout_seconds, wait_ms=req.wait_ms,
+                            strategy=req.strategy, cdp_endpoint=req.cdp_endpoint)
         return (True, result)
     except Exception as exc:
         return (False, {"error": str(exc)})

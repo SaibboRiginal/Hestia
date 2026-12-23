@@ -163,7 +163,7 @@ const SHOWN = 4;
     .offers { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; margin-top: 8px; border-top: 1px solid var(--border); }
     .did li { padding: 5px 0; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; } .did a { color: var(--text); text-decoration: none; } .did a:hover { text-decoration: underline; }
     .none { margin: 0; color: var(--text-3); font-size: 14px; } .center { display: grid; place-items: center; padding: 28px; }
-    .box { position: sticky; bottom: 0; z-index: 2; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 18px; background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); }
+    .box { position: sticky; bottom: 0; margin-right: var(--say-inset, 0px); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 18px; background: linear-gradient(var(--surface), var(--surface)), var(--bg); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-2); }
     .box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--focus-ring); }
     .box input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; font: inherit; font-size: 15px; color: var(--text); outline: none; }
     .ib { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; color: var(--text-3); flex: none; } .ib:hover { background: var(--surface-2); color: var(--text); }
