@@ -40,6 +40,7 @@ from .shared_imports import import_shared_symbol
 from .strategist import Strategist
 from .recap import EVENING_AT, EVENING_FLEX, JOB_EVENING, RecapComposer
 from .today import TodayView
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 TaskLifecycleStore = import_shared_symbol(
@@ -1496,13 +1497,15 @@ class AthenaRuntime:
                     }
                 )
             except Exception as error:
+                reason = why(error)
+                logger.warning("event=manual_brief_failed trace_id=%s error=%s", trace_id, error)
                 with self._lock:
-                    self._last_error = str(error)
-                thinking_record.error = str(error)
+                    self._last_error = reason
+                thinking_record.error = reason
                 self._task_store.mark_failed(
                     task_id,
                     error={
-                        "message": str(error),
+                        "message": reason,
                         "brief_id": brief.get("brief_id"),
                         "reason": "manual_trigger",
                         "trace_id": trace_id,
@@ -1517,7 +1520,7 @@ class AthenaRuntime:
                         "accepted": False,
                         "outcome": "manual_failed",
                         "score": score,
-                        "error": str(error),
+                        "error": reason,
                     }
                 )
                 self._store_thinking_record(thinking_record)
@@ -1526,7 +1529,7 @@ class AthenaRuntime:
                     "accepted": accepted,
                     "score": score,
                     "threshold": self.emit_threshold,
-                    "error": str(error),
+                    "error": reason,
                 }
         else:
             self._task_store.mark_succeeded(

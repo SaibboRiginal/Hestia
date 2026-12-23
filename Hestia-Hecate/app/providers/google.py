@@ -255,7 +255,13 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
         with _TOKEN_FILE_LOCK:
             try:
                 _TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-                _TOKEN_FILE.write_text(serialized, encoding="utf-8")
+                tmp = _TOKEN_FILE.with_suffix(".tmp")
+                tmp.write_text(serialized, encoding="utf-8")
+                try:
+                    os.chmod(tmp, 0o600)            # readable only by the account Hestia runs with
+                except OSError:
+                    pass
+                tmp.replace(_TOKEN_FILE)
                 logger.info(
                     "event=google_token_persisted path=%s", _TOKEN_FILE)
             except Exception as exc:
@@ -338,6 +344,7 @@ def load_google_credentials():
             logger.warning("event=google_service_account_parse_failed %s", error)
             return None, error
 
+    from core import google_oauth
     candidates = GoogleCalendarProvider._candidate_tokens()
     if not candidates:
         error = ("Google not authorized yet: no refresh token found. Run the OAuth flow "
@@ -379,7 +386,9 @@ def load_google_credentials():
 
         logger.info("event=google_token_refreshed source=%s new_expiry=%s scopes=%s",
                     source, getattr(creds, "expiry", None), list(creds.scopes or []))
-        GoogleCalendarProvider.persist_token(_credentials_to_json_dict(creds))
+        if google_oauth.client_credentials()[1]:
+            GoogleCalendarProvider.persist_token(_credentials_to_json_dict(creds))
+        # else: an old token file is the only place that holds its client: it stays as it is
         return creds, None
 
     return None, "OAuth token refresh error: " + " | ".join(errors)
@@ -401,6 +410,7 @@ def _credentials_to_json_dict(creds) -> dict:
 
     ``expiry`` must be stored: without it google-auth treats any cached access
     token as valid forever and the first call after a restart gets a 401.
+    The client secret is not in it: it has one place, the key saved by the card.
     """
     expiry = getattr(creds, "expiry", None)
     return {
@@ -409,7 +419,6 @@ def _credentials_to_json_dict(creds) -> dict:
         "token_uri": getattr(creds, "token_uri",
                               "https://oauth2.googleapis.com/token"),
         "client_id": creds.client_id,
-        "client_secret": creds.client_secret,
         "scopes": list(creds.scopes or _SCOPES),
         "expiry": (expiry.isoformat() + "Z") if expiry else None,
     }

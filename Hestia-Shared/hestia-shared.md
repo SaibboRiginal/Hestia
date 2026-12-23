@@ -580,6 +580,9 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 - No runtime dependencies beyond Python stdlib + common third-party packages.
 
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
+- `hestia_common.errors.why(exc)`: what an answer may say about an exception. An error raised on purpose (our own classes,
+  `ValueError`, `RuntimeError`, `HTTPException`…, a wrong pydantic field) keeps its message; one of a library says only its
+  kind (`ConnectionError`), the whole text goes in the log. The MCP tools and `signals_client` already answer with it.
 - `hestia_common.redact` (Cindy 19): `redact(text)` / `redact_obj(obj)` replace secrets and personal data (keys,
   tokens, passwords in assignments and URLs, emails, phone numbers, IBAN, card numbers, chat ids, home paths, private
   IPs) with `[segreto]`, `[email]`, … before text leaves the house (Argus → Oracle, Forge task prompts).
@@ -677,3 +680,5 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 
 `locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). `STICKERS` + `stickers` = the same orders as a picture, for a client without a page (Telegram). Dossier `docs/work/2026-12-22-mascot-game`. The Italian of the pet's menu and pace and of the help of «Image model» is in `locales/it/messages.json`.
 The names of the ready-made characters are in `locales/it/messages.json` (woman with white hair, Moss, Snow, Drop, Sprout, Ember, Fluff, Mochi, Soot), like those of the animations (surprised, dizzy, sulks…).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.

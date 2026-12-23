@@ -26,7 +26,7 @@ const DEFAULTS: ClientSettings = {
 export function uuid(): string {
   if (typeof crypto !== 'undefined' && typeof (crypto as any).randomUUID === 'function') return crypto.randomUUID();   // http on LAN: not a secure context
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
-    const r = (Math.random() * 16) | 0;
+    const r = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
     return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
   });
 }

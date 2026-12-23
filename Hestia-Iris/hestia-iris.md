@@ -121,3 +121,5 @@ Provider «Email» for the WebUI «Search everything» box: `GET /api/email/sear
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 Going over the last days again without a mailbox that answers says what to check (`error` of the backfill), not only that it failed.
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Hub or the mail gateway cannot be reached, the answer says only the kind of error; the whole text is in the log.

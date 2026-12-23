@@ -321,7 +321,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
 
     # ── Update Hestia (setup/updater.py) ──
     def refused_update(exc: UpdateRefused):
-        raise HTTPException(status_code=409, detail=str(exc))
+        raise HTTPException(status_code=409, detail=exc.message)
 
     @router.get("/update")
     def update_status():
@@ -362,7 +362,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         try:
             updater.apply()
         except UpdateRefused as exc:
-            return {"status": "ok", "message": str(exc)}
+            return {"status": "ok", "message": exc.message}
         return {"status": "ok", "message": tr("I'm installing the update: I'll write when I'm done.")}
 
     # ── Away from home (Cloudflare quick tunnel, setup/tunnel.py) ──

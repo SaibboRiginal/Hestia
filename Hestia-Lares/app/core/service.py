@@ -14,6 +14,7 @@ from typing import Any, Callable
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 
 from .ha import HAError
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_lares.service")
@@ -108,7 +109,7 @@ class Home:
         try:
             self._ensure()
         except Invalid as exc:
-            return {"configured": True, "connected": False, "error": str(exc)}
+            return {"configured": True, "connected": False, "error": why(exc)}
         ents = list(self.entities.values())
         lights_on = [e["name"] for e in ents if e["domain"] == "light" and e["state"] == "on"]
         temps = [f"{e['name']} {e['state']}{e['unit']}" for e in ents

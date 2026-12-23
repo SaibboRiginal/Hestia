@@ -43,7 +43,7 @@ public class FeedbackController : ControllerBase
                 payload = new { instruction = req.Prompt ?? "", output = req.Response ?? "" }
             });
             _logger.LogInformation("event=webui_feedback_submitted label={Label} score={Score}",
-                label, qualityScore);
+                LogText.Line(label), qualityScore);
             return Ok(new FeedbackResponse(true));
         }
         catch (Exception ex)

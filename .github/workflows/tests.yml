@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# The repository token only reads; the job that publishes the test report asks for more on its own.
+permissions:
+  contents: read
+
 # A new push to the same PR cancels the run still going on the old commit (its result no longer matters).
 # Runs on main are never cancelled: each merge keeps its own result.
 concurrency:
@@ -15,6 +19,10 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      checks: write   # the test report is a check run
     # A hung test or install stops here instead of holding the run for GitHub's 6-hour default.
     timeout-minutes: 20
     strategy:
@@ -54,9 +62,9 @@ jobs:
           - MCP
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           # Cache the downloaded wheels: fewer trips to PyPI, fewer network failures.
@@ -92,7 +100,7 @@ jobs:
             -v --tb=short
 
       - name: Publish test results
-        uses: dorny/test-reporter@v1
+        uses: dorny/test-reporter@v3
         if: always()
         with:
           name: ${{ matrix.service }}
@@ -106,8 +114,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm

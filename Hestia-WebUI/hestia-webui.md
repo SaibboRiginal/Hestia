@@ -825,3 +825,8 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 - The menu closed on the phone is out of the reach of the keyboard and of screen readers; the names under the icons of the bar are never cut.
 - An answer that fails on the road (module restarting, Hub not reachable) is said in words («Not available right now»): `CentralSettingsController`,
   `HubClient.RouteRawAsync`, `ChatHub` and the calendar export used to pass the English message of the HTTP library.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the answer sent with a 👍/👎 is turned into plain words by the browser's parser (`textOnly`).
+
+**Log lines** (2026-12-23, `docs/work/2026-12-23-github-notices`): a value that came from a request is written in the log
+with `Services/LogText.Line`, which keeps it on one line.

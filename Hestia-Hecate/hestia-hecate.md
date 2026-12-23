@@ -227,7 +227,8 @@ Hecate re-checks provider auth status every `hecate.auth.recheck_interval` secon
 
 **Token persistence (Google):** After every successful credential refresh or OAuth completion, the refreshed token (access + refresh) is automatically serialized to:
 the volume-mounted file at `GOOGLE_TOKEN_FILE` (default `/code/data/google_token.json`), the only place the
-token lives. An old `GOOGLE_REFRESH_TOKEN` / `GOOGLE_TOKEN_JSON` written by hand in `.env` is moved into that file at
+token lives, readable only by the account Hestia runs with. The client secret is not in it: its one place is the key saved by the card
+(an old file that is the only one to hold its client is left as it is). An old `GOOGLE_REFRESH_TOKEN` / `GOOGLE_TOKEN_JSON` written by hand in `.env` is moved into that file at
 start (`providers.google.adopt_env_token`, only when there is no file yet), and an old `GOOGLE_CREDENTIALS_JSON` /
 `GOOGLE_SERVICE_ACCOUNT_JSON` into the key `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT` (base64); then those lines are emptied
 through Hephaestus (`[🔄] event=google_env_lines_adopted`). The token's own granted scopes are used (asking for scopes
@@ -462,4 +463,4 @@ goes to the log; a token that cannot be written to `data/` keeps its old `.env` 
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 What a client reads when mail, calendar or Drive is not linked is how to link it (`_mail_problem`); the technical reason stays
-in the log.
+in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»

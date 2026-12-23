@@ -368,7 +368,6 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         "refresh_token": refresh_token,
         "token_uri": TOKEN_ENDPOINT,
         "client_id": client_id,
-        "client_secret": client_secret,
         "scopes": granted,
         "expiry": expiry.isoformat() + "Z",
     }

@@ -16,6 +16,7 @@ from __future__ import annotations
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.forge.deployer")
@@ -77,7 +78,8 @@ def restart_containers(services: list[str], timeout: int = 30) -> tuple[bool, st
         import docker  # type: ignore
         client = docker.from_env()
     except Exception as exc:
-        return False, f"docker unavailable (mount /var/run/docker.sock): {exc}"
+        logger.warning("[🔄] event=forge_restart_no_docker error=%s fallback=none", exc)
+        return False, "docker unavailable (mount /var/run/docker.sock)"
     ok, lines = True, []
     for name in services:
         try:
@@ -85,6 +87,6 @@ def restart_containers(services: list[str], timeout: int = 30) -> tuple[bool, st
             lines.append(f"restarted hestia_{name}")
         except Exception as exc:
             ok = False
-            lines.append(f"hestia_{name}: {exc}")
+            lines.append(f"hestia_{name}: {why(exc)}")
             logger.warning("[🔄] event=forge_restart_failed service=%s error=%s", name, exc)
     return ok, "\n".join(lines)

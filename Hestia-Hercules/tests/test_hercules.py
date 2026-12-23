@@ -283,3 +283,17 @@ def test_coach_weekly_program_needs_and_short_fit(hc):
     assert coach.next_planned()["label"].startswith("domani")
     review = coach.review(today - timedelta(days=7), today)
     assert review["done"] == 0
+
+
+def test_exercise_names_and_sets_written_by_hand(hc):
+    """The words read without patterns that slow down on long text (GitHub security notes 2026-12-23)."""
+    import time
+    assert importer._split("Bench Press (Barbell)") == ("bench press", "barbell")
+    assert importer._split("Row (old) (Cable)")[1] == "cable" and importer._split("Squat") == ("squat", None)
+    s = hc.start_session(name="Training")
+    out = hc.log_sets_text(s["id"], "squat  80 kgx8, 80x8x2@8.5; nothing")
+    assert out["logged"] == 3 and out["unknown"] == ["nothing"]
+    start = time.monotonic()
+    importer._split("(" + " " * 60000)
+    hc.log_sets_text(s["id"], "a" + " " * 60000 + "x; squat 8" + "\t" * 60000 + "x")
+    assert time.monotonic() - start < 2

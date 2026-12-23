@@ -21,6 +21,7 @@ from typing import Any, Callable
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from hestia_common.errors import why
 
 logger = logging.getLogger("hestia_common.mcp")
 
@@ -156,7 +157,7 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
                 return JSONResponse({
                     "jsonrpc": "2.0",
                     "id": msg_id,
-                    "error": {"code": -32000, "message": str(exc)},
+                    "error": {"code": -32000, "message": why(exc)},
                 })
 
         return JSONResponse({

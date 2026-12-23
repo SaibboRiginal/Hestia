@@ -22,7 +22,7 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 logger = logging.getLogger("hestia_mcp.access")
 
 TOKEN_PREFIX = "hst_"          # access of kind token (made on the Access page)
-OAUTH_TOKEN_PREFIX = "hso_"    # short-lived access token of an access of kind oauth (core/oauth.py)
+SHORT_TOKEN_PREFIX = "hso_"    # short-lived access token of an access of kind oauth (core/oauth.py)
 SCOPES = ("read", "write")
 _STORE = "api/mcp-access-store/accesses"
 
@@ -30,10 +30,12 @@ _STORE = "api/mcp-access-store/accesses"
 class AccessError(Exception):
     def __init__(self, message: str, status_code: int = 400):
         super().__init__(message)
+        self.message = message          # written for who asked; the technical cause goes to the log
         self.status_code = status_code
 
 
 def hash_token(token: str) -> str:
+    """One fast sha256 is right here: a token is 256 random bits made by us, never a password someone chose."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
@@ -86,7 +88,8 @@ class AccessStore:
                                  json={"method": method, "headers": {}, "query": {}, "body": body,
                                        "timeout_seconds": self.timeout}, timeout=self.timeout + 3)
         except Exception as exc:  # noqa: BLE001
-            raise AccessError(f"Archive unreachable: {exc}", 503)
+            logger.warning("event=mcp_access_archive_unreachable error=%s", exc)
+            raise AccessError("Archive unreachable", 503) from exc
         if resp.status_code != 200:
             raise AccessError(f"Hub returned {resp.status_code}", 503)
         routed = resp.json() or {}
@@ -205,7 +208,7 @@ class AccessStore:
     def verify(self, token: str) -> tuple[dict | None, str]:
         """``(access, "")`` for a usable token, ``(None, why)`` otherwise (unknown | revoked | expired)."""
         token = str(token or "").strip()
-        if not token.startswith((TOKEN_PREFIX, OAUTH_TOKEN_PREFIX)) or len(token) < 20:
+        if not token.startswith((TOKEN_PREFIX, SHORT_TOKEN_PREFIX)) or len(token) < 20:
             return None, "unknown"
         digest = hash_token(token)
         now = time.time()

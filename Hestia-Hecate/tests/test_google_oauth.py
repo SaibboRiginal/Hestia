@@ -107,6 +107,8 @@ def test_complete_with_pasted_url_persists_token(client, google_env, monkeypatch
     stored = json.loads(open(os.environ["GOOGLE_TOKEN_FILE"]).read())
     assert stored["refresh_token"] == "1//refresh"
     assert stored["expiry"].endswith("Z")
+    # The client secret stays in one place, the key saved by the card (GitHub security notes 2026-12-23).
+    assert "client_secret" not in stored and os.stat(os.environ["GOOGLE_TOKEN_FILE"]).st_mode & 0o077 == 0
     # pending flow consumed
     assert google_oauth.pending() is None
 

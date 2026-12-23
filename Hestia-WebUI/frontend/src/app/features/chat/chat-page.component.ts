@@ -24,6 +24,7 @@ import { PresenceService } from '../../services/presence.service';
 import { MicRecorder, VoiceService } from '../../services/voice.service';
 import { LiveVoiceService } from '../../services/live-voice.service';
 import { REACTION_EMOJI } from './reaction-emoji';
+import { textOnly } from '../../services/notifications.service';
 import { IdentityService } from '../../services/identity.service';
 import { locale, tr, TrPipe } from '../../core/i18n';
 
@@ -644,7 +645,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     const msgs = this.chat.messages();
     const idx = msgs.findIndex(x => x.id === m.id);
     const prompt = msgs.slice(0, Math.max(0, idx)).reverse().find(x => x.role === 'user')?.content || '';
-    if (await this.fb.submit(label, '', { interactionId: m.traceId || m.id, prompt, response: m.content.replace(/<[^>]+>/g, '') })) {
+    if (await this.fb.submit(label, '', { interactionId: m.traceId || m.id, prompt, response: textOnly(m.content) })) {
       this.rated.update(r => ({ ...r, [m.id]: label }));
       this.toast.success(tr('Thanks for the feedback'));
     }

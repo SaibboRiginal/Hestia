@@ -34,6 +34,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterable
 
 import requests
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_common.signals")
@@ -162,7 +163,7 @@ class Signals:
             existing = {(r["kind"], r["id"]): r for r in self._own_rows() if not r.get("deleted")}
         except Exception as exc:
             logger.warning("[🔄] event=signals_sync_read_failed module=%s error=%s fallback=next_run", self.module, exc)
-            return {"written": 0, "retracted": 0, "error": str(exc)}
+            return {"written": 0, "retracted": 0, "error": why(exc)}
         rows, seen = [], set()
         for s in signals or []:
             row = self._signal_row(s, now)
@@ -193,7 +194,7 @@ class Signals:
         except Exception as exc:
             logger.warning("[🔄] event=signals_sync_write_failed module=%s rows=%d error=%s fallback=next_run",
                            self.module, len(rows), exc)
-            return {"written": 0, "retracted": 0, "error": str(exc)}
+            return {"written": 0, "retracted": 0, "error": why(exc)}
         logger.info("event=signals_synced module=%s written=%d retracted=%d", self.module, len(rows) - retracted,
                     retracted)
         return {"written": len(rows) - retracted, "retracted": retracted}
@@ -206,7 +207,7 @@ class Signals:
             sigs, mets = self._evaluate()
         except Exception as exc:
             logger.warning("[🔄] event=signals_evaluate_failed module=%s error=%s fallback=next_run", self.module, exc)
-            return {"written": 0, "retracted": 0, "error": str(exc)}
+            return {"written": 0, "retracted": 0, "error": why(exc)}
         out = self.sync(sigs, mets)
         return {**out, "signals": len(sigs or []), "metrics": len(mets or [])}
 

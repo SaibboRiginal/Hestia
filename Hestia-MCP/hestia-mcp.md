@@ -43,7 +43,7 @@ the WebUI uses `HubClient.McpListToolsAsync` / `McpCallToolAsync`.
 - **Door**: WebUI `POST /mcp` (the only service behind the tunnel; no WebUI login there) forwards body +
   `Authorization: Bearer <token>` through Hub to `POST /mcp/external` here. The internal `/mcp` is never exposed.
 - **Access** = name, scope `read` | `write`, tools (`[]` = every tool opened to external AIs), expiry, last use, calls
-  today. Stored in Archive (`/api/mcp-access-store`); the token (`hst_…`) is shown once and stored only as sha256.
+  today. Stored in Archive (`/api/mcp-access-store`); the token (`hst_…`) is shown once and stored only as sha256 (enough for 256 random bits; a slow password hash is for words people choose).
   Lookups are cached 30 s; revoke / renew / delete here drop the cache, so they take effect at once.
 - **Answers**: wrong, revoked or expired token → 401 (`WWW-Authenticate: Bearer error="invalid_token",
   resource_metadata="<base>/.well-known/oauth-protected-resource/mcp"`, the start of OAuth for claude.ai / ChatGPT); more than
@@ -195,3 +195,5 @@ The commands page shows the choices of a field translated; the value sent stays 
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 The token just created is wrapped inside its card on the phone; its title is in the owner's language.
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the answer to an external AI when the archive cannot be reached no longer contains the internal address.

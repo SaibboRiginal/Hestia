@@ -28,6 +28,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable
 from urllib.parse import quote
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_atlas.recipes")
@@ -163,7 +164,7 @@ def run(name: str, params: dict[str, Any], runner: Callable[..., Any], *, recipe
     try:
         values = bind(recipe, params or {})
     except RecipeError as exc:
-        return 400, {"status": "error", "error": str(exc)}
+        return 400, {"status": "error", "error": why(exc)}
     result = runner(lambda page: execute(page, recipe, values, timeout_seconds * 1000), timeout_seconds)
     if result is None:
         logger.warning("[🔄] event=atlas_recipe_browser_unavailable recipe=%s fallback=none", name)
