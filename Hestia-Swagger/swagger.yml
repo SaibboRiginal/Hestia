@@ -3441,7 +3441,7 @@ paths:
   /api/gateway/mail/send:
     post:
       tags: [Hecate]
-      summary: Send an email (SMTP)
+      summary: Send an email the owner approved (text collected from Iris' outbox, never from the caller)
       servers:
         - url: http://localhost:19003
       requestBody:
@@ -3450,16 +3450,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [to, subject, body]
+              required: [id, code]
               properties:
-                to: {type: string}
-                subject: {type: string}
-                body: {type: string}
-                thread_id: {type: string, description: the conversation of a reply}
-                in_reply_to: {type: string, description: Message-ID answered}
+                id: {type: string, description: email id in Iris' outbox}
+                code: {type: string, description: one-time code of the owner's card}
       responses:
         "200": {description: "{status, sent}"}
-        "503": {description: Provider not configured or SMTP error}
+        "403": {description: Not approved by the owner}
+        "503": {description: Google not linked or Gmail error}
 
   /api/gateway/mail/watch/run:
     post:
@@ -3937,57 +3935,25 @@ paths:
         "200": {description: "the letter"}
         "404": {description: Unknown mail}
 
-  /api/email/drafts:
+  /api/email/answer:
     post:
       tags: [Iris]
-      summary: "A new email to confirm (MCP tool email_send): nothing leaves"
+      summary: "Prepare an answer (tool email_answer); without text one is written. The owner sends it from the card"
       servers:
         - url: http://localhost:19012
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [to, body], properties: {to: {type: string}, subject: {type: string}, body: {type: string}}}
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string, description: Mail id}
+                text: {type: string}
       responses:
-        "200": {description: "{status: waiting, confirm?}: confirm when X-Session-Id is there, otherwise a notice with buttons"}
-
-  /api/email/drafts/answer:
-    post:
-      tags: [Iris]
-      summary: "An answer to confirm (MCP tool email_answer): nothing leaves"
-      servers:
-        - url: http://localhost:19012
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, required: [id], properties: {id: {type: string}, text: {type: string, description: Empty = one is prepared}}}
-      responses:
-        "200": {description: "{status: waiting, confirm?}"}
-
-  /api/email/drafts/{id}/send:
-    post:
-      tags: [Iris]
-      summary: "The owner confirmed: the email leaves, once"
-      servers:
-        - url: http://localhost:19012
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: "{status, message}"}
-        "409": {description: Already handled}
-
-  /api/email/drafts/{id}/drop:
-    post:
-      tags: [Iris]
-      summary: "The owner does not want it sent"
-      servers:
-        - url: http://localhost:19012
-      parameters:
-        - {name: id, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: "{status, message}"}
-        "409": {description: Already handled}
+        "200": {description: "{status: waiting_confirmation, sent: false, message}"}
+        "503": {description: No answer prepared}
 
   /api/email/box:
     get:
@@ -4005,7 +3971,7 @@ paths:
   /api/email/send:
     post:
       tags: [Iris]
-      summary: Send an email via Iris domain service
+      summary: Prepare an email and ask the owner to send it (never sends)
       servers:
         - url: http://localhost:19012
       requestBody:
@@ -4029,7 +3995,55 @@ paths:
                   description: Id of the mail answered (address, subject and conversation come from it)
       responses:
         "200":
-          description: "{status, sent}"
+          description: "{status: waiting_confirmation, sent: false, message}"
+
+  /api/email/outbox/{email_id}/answer:
+    post:
+      tags: [Iris]
+      summary: "The owner's tap on the card (called by Hermes)"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: email_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+                action: {type: string, enum: [send, cancel]}
+                client: {type: string}
+      responses:
+        "200":
+          description: "{status, message}"
+        "403": {description: Wrong or missing code}
+        "409": {description: Not waiting any more}
+
+  /api/email/outbox/{email_id}/release:
+    post:
+      tags: [Iris]
+      summary: "The mailbox owner (Hecate) collects the approved text, once"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: email_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200":
+          description: "{to, subject, body, thread_id, in_reply_to}"
+        "403": {description: Wrong or missing code}
+        "409": {description: Not waiting any more}
 
   /api/email/subscriptions:
     post:

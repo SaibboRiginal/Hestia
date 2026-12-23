@@ -318,6 +318,9 @@ Question: `reminder_event(..., question={kind, options, allow_other, service, pa
 `_question`: the notification asks like the chat card (confirm, single/multiple choice, free text, «Other…») on every
 client and the answer reaches `path` as `{...body, answer, answers, client, notification_id}` (dossier `docs/work/2026-10-30-questions-in-notifications`).
 
+Anything written to other people waits for the owner's tap (`docs/MARKO-RULES.md` R10): its `actions` carry a one-time
+code in `body`, which clients never see. Example: `Hestia-Iris/app/outbox.py`.
+
 ## Plugin client (`hestia_common.plugin_client`) + WebUI SDK (`webui-sdk/`)
 
 `<hxk-icon name size tone>`: same icon names and paths as the WebUI `hx-icon` (checked by `tools/governance/check_icons.py`); `tone` = success · warning · danger · info · accent · muted. Plugins draw no emoji. Added 2026-10-20: `bookmark` (Oracle Memoria page).

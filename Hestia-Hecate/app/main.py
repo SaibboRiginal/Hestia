@@ -5,6 +5,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from urllib.parse import quote
 import sys
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -1076,11 +1077,9 @@ _REAUTH_ACTIONS = [{"text": "🔑 Sign in to Google again", "command": "gateway_
 
 
 class MailSendRequest(BaseModel):
-    to: str
-    subject: str
-    body: str
-    thread_id: str = ""      # the provider's conversation, for a reply
-    in_reply_to: str = ""    # Message-ID of the mail answered
+    """An email the owner approved in Iris' outbox: never a text, so no caller can send one of its own."""
+    id: str
+    code: str
 
 
 def _parse_since(since: str | None) -> datetime | None:
@@ -1143,12 +1142,39 @@ def gateway_email_message(message_id: str):
     return {"status": "ok", "message": row}
 
 
+def _approved_email(email_id: str, code: str) -> dict:
+    """``{to, subject, body}`` from Iris' outbox, or an error: nothing approved, nothing sent."""
+    hub = os.getenv("HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
+    try:
+        resp = requests.post(f"{hub}/route/iris/api/email/outbox/{quote(email_id, safe='')}/release",
+                             json={"method": "POST", "headers": {}, "query": {}, "body": {"code": code},
+                                   "timeout_seconds": 15}, timeout=20)
+        resp.raise_for_status()
+        routed = resp.json() or {}
+    except Exception as exc:
+        logger.warning("[🔄] event=gateway_email_release_failed error=%s", exc)
+        raise HTTPException(status_code=503, detail="outbox unreachable: nothing sent")
+    mail = routed.get("payload")
+    if int(routed.get("status_code", 500)) != 200 or not isinstance(mail, dict) or not mail.get("to"):
+        logger.warning("event=gateway_email_refused status=%s", routed.get("status_code"))
+        raise HTTPException(status_code=403, detail="email not approved by the owner: nothing sent")
+    return mail
+
+
 @app.post("/api/gateway/email/send")
 @app.post("/api/gateway/mail/send")
 def gateway_email_send(req: MailSendRequest):
-    """Send mail via Gmail API (scope gmail.send)."""
+    """Send, via Gmail API (scope gmail.send), an email the owner approved on its card. The text is collected from
+    Iris' outbox with the one-time code of the card (dossier docs/work/2026-12-23-nothing-leaves-without-ok)."""
+    state = mail_gateway.status()
+    if not state.get("can_send"):    # before collecting it: the card stays valid
+        logger.warning("[🔄] event=gateway_email_send_not_authorized")
+        raise HTTPException(status_code=503, detail=tr(
+            "Google is not linked: link it from the Connections page of the site."))
+    mail = _approved_email(req.id, req.code)
     try:
-        sent, backend = mail_gateway.send(req.to, req.subject, req.body, req.thread_id, req.in_reply_to)
+        sent, backend = mail_gateway.send(mail["to"], mail["subject"], mail["body"], mail.get("thread_id") or "",
+                                          mail.get("in_reply_to") or "")
     except MailUnavailable as exc:
         logger.warning("[🔄] event=gateway_email_send_unavailable error=%s", exc)
         raise HTTPException(status_code=503, detail=_mail_problem(exc))

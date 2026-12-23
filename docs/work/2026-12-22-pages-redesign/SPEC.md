@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.8 |
+| **Version** | 1.9 |
 | **Source** | user via external chat (2026-12-22: chose the drawn draft of every page one at a time, then «you can start doing everything») |
 | **Status** | In progress |
 
@@ -136,8 +136,8 @@ the home display.
   «I took care of these» leads to the page where the result is. An address is a stronger sign than a word in the subject.
 - **The answer** is prepared when the mail is opened: what they want in one sentence, two answers that differ in substance; or the owner
   says in the box what to answer. It leaves only with «Send», inside its conversation.
-- **From chat and Telegram** nothing leaves by itself: `email_send` and `email_answer` write a draft that the owner confirms with a button
-  (in the chat that wrote it, or as a notice). Pressed twice, sent once.
+- **Nothing leaves without the owner's tap**, not even from the page: every email and every answer is prepared in Iris' outbox and leaves
+  from the card that shows it whole (rule R10, `docs/work/2026-12-23-nothing-leaves-without-ok/`). Pressed twice, sent once.
 - The body of a mail is never copied: Iris keeps headers, first words and its own notes for 30 days, the rest is read when opened. The model
   that reads a stranger's mail has no tools.
 - Side bar: today, all, sent; rules: what I check for you.

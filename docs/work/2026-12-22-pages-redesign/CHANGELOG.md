@@ -9,3 +9,4 @@
 - v1.6 — 2026-12-23 — §3.12 self care written in detail: single steps, how much is left with its source, before and after from the diary — the drafts showed figures nobody computed — [ext-chat]
 - v1.7 — 2026-12-23 — §3.13 people written in detail: things to remember, a gift with its three states, ideas from what the owner told — the draft had them, the module did not — [ext-chat]
 - v1.8 — 2026-12-23 — §3.14 mood written in detail: one touch writes at once, what comes together with heavy days is computed from the marked causes instead of the hours slept — [ext-chat]
+- v1.9 — 2026-12-23 — §3.9 the page's «Send» and the answers go through the outbox and its card, the drafts of this work are gone — rule R10 came to main — [ext-chat]

@@ -50,9 +50,9 @@ export class IrisMail extends HestiaElement {
     this.sending = true;
     const r = await this.host.api('POST', `${API}/send`, { body: { reply_to: this.d.id, body: this.text.trim() } });
     this.sending = false;
-    if (!r.ok) { this.host.toast(r.error || tr('I couldn\'t send it, try again'), 'danger'); return; }
-    this.host.toast(tr('Sent to {0}.', this.d.who), 'success');
-    this.d = { ...this.d, waits: false, answered: true }; this.writing = false; this.tell();
+    if (!r.ok) { this.host.toast(r.error || tr('I couldn\'t prepare it, try again'), 'danger'); return; }
+    this.host.toast(r.data.message, 'success');
+    this.writing = false;                                // the text stays here until the card is tapped
   }
   private async settle(done: boolean) {
     const r = await this.host.api('POST', `${API}/letters/done`, { body: { id: this.d.id, done } });
@@ -93,8 +93,8 @@ export class IrisWrite extends HestiaElement {
     this.busy = true;
     const r = await this.host.api('POST', `${API}/send`, { body: this.f });
     this.busy = false;
-    if (!r.ok) { this.host.toast(r.error || tr('I couldn\'t send it, try again'), 'danger'); return; }
-    this.host.toast(tr('Sent to {0}.', this.f.to), 'success'); this.close(true);
+    if (!r.ok) { this.host.toast(r.error || tr('I couldn\'t prepare it, try again'), 'danger'); return; }
+    this.host.toast(r.data.message, 'success'); this.close(true);
   }
   render() {
     const f = this.f, set = (k: string) => (e: any) => (this.f = { ...this.f, [k]: e.target.value });

@@ -29,6 +29,7 @@ except ModuleNotFoundError:
 
 from dispatch import Dispatcher
 from letters import REPLY, SORT, Letters, StoreUnavailable, person
+from outbox import Outbox, OutboxError
 from hestia_common import search as finder
 from hestia_common.display import action, display, item
 from hestia_common.module_kit import Hub, HubError, Store
@@ -79,7 +80,7 @@ try:
         MCPTool(
             name="email_answer",
             description="Answer a mail (id from email_waiting or email_search). text = the whole answer; without it one is prepared. "
-                        "It does NOT leave: the owner sees it and confirms",
+                        "It is NOT sent: the owner gets a card with the whole text and sends it with a tap. Never say it was sent",
             parameters={
                 "type": "object",
                 "properties": {
@@ -89,7 +90,7 @@ try:
                 "required": ["id"],
             },
             handler=lambda **kw: {"status": "ok", "tool": "email_answer", "params": kw},
-            title="Answer an email", method="POST", path="/api/email/drafts/answer",
+            title="Answer an email", method="POST", path="/api/email/answer",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             telegram_visible=True, telegram_group="mail",
                 telegram={"section": "Messages"}),
@@ -111,7 +112,8 @@ try:
                 telegram={"section": "Messages"}),
         MCPTool(
             name="email_send",
-            description="Write a new email. It does NOT leave: the owner sees it and confirms. To answer one use email_answer",
+            description=("Prepare a new email (to answer one use email_answer). It is NOT sent: the owner gets a card with the "
+                         "whole text and sends it with a tap. Never say it was sent."),
             parameters={
                 "type": "object",
                 "properties": {
@@ -122,7 +124,7 @@ try:
                 "required": ["to", "subject", "body"],
             },
             handler=lambda **kw: {"status": "ok", "tool": "email_send", "params": kw},
-            title="Write a message", method="POST", path="/api/email/drafts",
+            title="Write a message", method="POST", path="/api/email/send",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             telegram_visible=True, telegram_group="mail",
                 telegram={"section": "Messages", "primary": 2, "label": "Write"}),
@@ -388,27 +390,61 @@ def email_search_box(q: str = "", limit: int = Query(default=5, ge=1, le=20)) ->
                       for m in (data.get("messages") or [])[:limit]]}
 
 
-def _send(req: EmailSendRequest) -> dict[str, Any]:
-    t0 = time.perf_counter()
-    body: dict[str, Any] = {"to": req.to, "subject": req.subject, "body": req.body}
+def _prepare(req: EmailSendRequest) -> dict[str, Any]:
+    """Every email of Hestia goes through here: kept in the outbox, the owner is asked (``outbox.py``)."""
+    to, subject, more = req.to, req.subject, {}
     if req.reply_to:
-        body = {**letters.target(req.reply_to), "body": req.body}
-    elif req.thread_id and not req.subject.lower().startswith("re:"):
-        body["subject"] = f"Re: {req.subject}"
-    if "@" not in body["to"]:
-        raise HTTPException(status_code=422, detail=tr("Who is it for? I need an email address."))
-    sent = _hecate("POST", "api/gateway/email/send", body=body).get("sent") or {}
-    sent["thread_id"] = body.get("thread_id") or req.thread_id or body["subject"].lower()
-    if req.reply_to:
-        letters.answered(req.reply_to)
-    logger.info("event=email_send_done ms=%d reply=%s", int((time.perf_counter() - t0) * 1000), bool(req.reply_to))
-    return {"status": "ok", "sent": sent}
+        where = letters.target(req.reply_to)
+        to, subject = where["to"], where["subject"]
+        more = {"thread_id": where["thread_id"], "in_reply_to": where["in_reply_to"], "reply_to": req.reply_to}
+    elif req.thread_id and not subject.lower().startswith("re:"):
+        subject = f"Re: {subject}"
+    try:
+        outbox.prepare(to, subject, req.body, **more)
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
+    # ``confirm`` = «waiting for the owner» for the chat (no «Done»); the card itself is Hermes'.
+    return {"status": "waiting_confirmation", "sent": False, "confirm": {"by": "notification"},
+            "message": tr("The email is ready: read it in the notification and tap «Send». Until then it stays here.")}
 
 
 @app.post("/api/email/send")
 def email_send(req: EmailSendRequest) -> dict[str, Any]:
-    """The owner pressed «Send» on the page. The assistant never comes here: its mails are drafts to confirm."""
-    return _send(req)
+    """Prepare an email and ask the owner: this endpoint never sends, not even for the page."""
+    return _prepare(req)
+
+
+class OutboxAnswer(BaseModel):
+    code: str = ""
+    action: str = ""
+    client: str = ""
+
+
+class OutboxRelease(BaseModel):
+    code: str = ""
+
+
+@app.post("/api/email/outbox/{email_id}/answer")
+def email_outbox_answer(email_id: str, req: OutboxAnswer) -> dict[str, Any]:
+    """The owner's tap on the card (Hermes holds the code)."""
+    try:
+        done = outbox.answer(email_id, req.code, req.action, lambda eid, code: _hecate(
+            "POST", "api/gateway/email/send", body={"id": eid, "code": code}))
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
+    mail = done.pop("reply_to", "")
+    if mail and req.action == "send":
+        letters.answered(mail)       # it no longer waits for an answer
+    return done
+
+
+@app.post("/api/email/outbox/{email_id}/release")
+def email_outbox_release(email_id: str, req: OutboxRelease) -> dict[str, Any]:
+    """Hecate collects the approved text, once."""
+    try:
+        return outbox.release(email_id, req.code)
+    except OutboxError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -434,6 +470,7 @@ def _hub_call(service: str, method: str, path: str, *, body: Any = None, query: 
 
 dispatcher = Dispatcher(_hub_call)
 letters = Letters(Store(Hub(HUB_API_URL), "iris-store", name="iris"), Hub(HUB_API_URL), dispatcher.list)
+outbox = Outbox(_hub_call)
 
 
 class SubscriptionsRequest(BaseModel):
@@ -586,76 +623,18 @@ def email_letter_done(req: DoneRequest) -> dict[str, Any]:
         raise HTTPException(status_code=404, detail=tr("I don't find this email"))
 
 
-class DraftRequest(BaseModel):
-    to: str
-    subject: str = ""
-    body: str
-
-
 class AnswerRequest(BaseModel):
     id: str
     text: str = ""
 
 
-def _to_confirm(d: dict, in_chat: bool) -> dict[str, Any]:
-    """The owner reads the mail and presses Send: in the chat that wrote it, or with a notice (Telegram's own menu)."""
-    actions = [{"id": "send", "label": tr("Send"), "text": "✅ " + tr("Send"), "style": "primary", "service": "iris", "method": "POST",
-                "path": f"/api/email/drafts/{d['id']}/send", "body": {}},
-               {"id": "drop", "label": tr("Leave it"), "text": "❌ " + tr("Leave it"), "style": "danger", "service": "iris", "method": "POST",
-                "path": f"/api/email/drafts/{d['id']}/drop", "body": {}}]
-    text = tr("To: {0}\nSubject: {1}\n\n{2}", d["to"], d["subject"], d["body"])
-    out = {"status": "waiting", "note": "Not sent: the owner confirms with a button.", "to": d["to"], "subject": d["subject"]}
-    if in_chat:
-        return out | {"confirm": {"question_id": f"iris:{d['id']}", "header": tr("Shall I send it?"), "prompt": text,
-                                  "options": [{"label": a["label"], "value": a["id"]} for a in actions],
-                                  "actions": {a["id"]: {k: a[k] for k in ("service", "method", "path", "body")} for a in actions}}}
-    letters.hub.notify({"event_type": "service.action_required", "domain": "email", "entity_id": f"iris.draft:{d['id']}",
-                        "payload": {"kind": "email.draft", "service": "iris", "source": "iris", "_source": "iris", "domain": "email",
-                                    "_title": tr("Shall I send it?"), "_message": text, "_actions": actions, "target": "owner",
-                                    "dedupe_key": f"iris.draft:{d['id']}"}})
-    return out
-
-
-@app.post("/api/email/drafts")
-def email_draft(req: DraftRequest, x_session_id: str = Header(default="")) -> dict[str, Any]:
-    if "@" not in req.to:
-        raise HTTPException(status_code=422, detail=tr("Who is it for? I need an email address."))
-    return _to_confirm(letters.draft(req.to.strip(), req.subject.strip(), req.body.strip()), bool(x_session_id))
-
-
-@app.post("/api/email/drafts/answer")
-def email_draft_answer(req: AnswerRequest, x_session_id: str = Header(default="")) -> dict[str, Any]:
-    text = req.text.strip()
+@app.post("/api/email/answer")
+def email_answer(req: AnswerRequest) -> dict[str, Any]:
+    """An answer from the chat or Telegram; without ``text`` one is prepared. The owner reads it on the card."""
+    text = req.text.strip() or next((r["text"] for r in email_letter_help(req.id)["replies"]), "")
     if not text:
-        text = next((r["text"] for r in email_letter_help(req.id)["replies"]), "")
-        if not text:
-            raise HTTPException(status_code=503, detail=tr("I couldn't prepare an answer, write it yourself"))
-    to = letters.target(req.id)
-    return _to_confirm(letters.draft(to["to"], to["subject"], text, req.id), bool(x_session_id))
-
-
-@app.post("/api/email/drafts/{id}/send")
-def email_draft_send(id: str) -> dict[str, Any]:
-    """«Send» on a confirmation. Closed before leaving: pressing twice never sends twice."""
-    try:
-        d = letters.close_draft(id, "sent")
-    except KeyError:
-        raise HTTPException(status_code=409, detail=tr("This email was already handled"))
-    try:
-        _send(EmailSendRequest(to=d["to"], subject=d["subject"], body=d["body"], reply_to=d.get("reply_to") or ""))
-    except Exception:
-        letters.store.upsert("draft", id, {**{k: v for k, v in d.items() if k != "id"}, "status": "waiting"})
-        raise
-    return {"status": "ok", "message": tr("Sent to {0}.", d["to"])}
-
-
-@app.post("/api/email/drafts/{id}/drop")
-def email_draft_drop(id: str) -> dict[str, Any]:
-    try:
-        letters.close_draft(id, "dropped")
-    except KeyError:
-        raise HTTPException(status_code=409, detail=tr("This email was already handled"))
-    return {"status": "ok", "message": tr("All right, I don't send it.")}
+        raise HTTPException(status_code=503, detail=tr("I couldn't prepare an answer, write it yourself"))
+    return _prepare(EmailSendRequest(reply_to=req.id, body=text))
 
 
 @app.get("/api/email/box")

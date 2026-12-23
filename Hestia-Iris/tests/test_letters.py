@@ -1,4 +1,4 @@
-"""The owner's mail as a person reads it (docs/work/2026-12-22-pages-redesign §3.9): who waits, groups, answers, drafts."""
+"""The owner's mail as a person reads it (docs/work/2026-12-22-pages-redesign §3.9): who waits, groups, answers."""
 from __future__ import annotations
 
 import json
@@ -141,47 +141,33 @@ class TestAnswers:
 
 
 @pytest.mark.api
-class TestDrafts:
-    """What the assistant writes never leaves by itself."""
+class TestAnswers:
+    """An answer leaves only from the card that shows it whole, whoever wrote it (docs/work/2026-12-23-nothing-leaves-without-ok)."""
 
     @pytest.fixture()
     def client(self, letters, hub, monkeypatch):
         from fastapi.testclient import TestClient
         monkeypatch.setattr(iris_main, "letters", letters)
         hub.inbox = [mail("a", "Anna <anna@example.it>", "One")]
+        hub.answers[SORT] = sorted_as((1, "person", True, "one"))
         letters.sync(force=True)
         return TestClient(iris_main.app)
 
-    def test_no_tool_sends(self):
-        assert all(t.path != "/api/email/send" for t in iris_main._iris_mcp_tools)
+    @pytest.mark.parametrize("path,body", [("/api/email/answer", {"id": "a", "text": "Yes."}),
+                                           ("/api/email/send", {"reply_to": "a", "body": "Yes."})])
+    def test_an_answer_waits_for_the_tap_and_keeps_its_conversation(self, client, letters, fake_hub, fake_hecate, monkeypatch, path, body):
+        released = []
+        release = iris_main.outbox.release
+        monkeypatch.setattr(iris_main.outbox, "release", lambda *a: released.append(release(*a)) or released[-1])
+        out = client.post(path, json=body).json()
+        assert out["sent"] is False and not fake_hecate.messages and len(letters.waiting()) == 1
+        assert "Yes." in fake_hub.cards[0]["_message"]
+        assert fake_hub.tap(client, fake_hub.cards[0], "send").status_code == 200
+        assert fake_hub.tap(client, fake_hub.cards[0], "send").status_code == 409                 # pressed twice, sent once
+        assert released == [{"to": "anna@example.it", "subject": "Re: One", "body": "Yes.", "thread_id": "ta", "in_reply_to": "<a@x>"}]
+        assert len(fake_hecate.messages) == 1 and letters.waiting() == []
 
-    def test_in_chat_the_answer_carries_the_confirmation(self, client, hub, fake_hecate):
-        out = client.post("/api/email/drafts/answer", json={"id": "a", "text": "Yes."}, headers={"X-Session-Id": "s1"}).json()
-        assert set(out["confirm"]["actions"]) == {"send", "drop"} and not hub.events and not fake_hecate.messages
-        path = out["confirm"]["actions"]["send"]["path"]
-        assert client.post(path).status_code == 200
-        assert client.post(path).status_code == 409                       # pressed twice, sent once
-        sent = [c for c in fake_hecate.calls if c[1].endswith("/send")]
-        assert len(sent) == 1 and sent[0][3] == {"to": "anna@example.it", "subject": "Re: One", "thread_id": "ta", "in_reply_to": "<a@x>", "body": "Yes."}
-
-    def test_elsewhere_a_notice_asks(self, client, hub, fake_hecate):
-        client.post("/api/email/drafts", json={"to": "b@example.it", "subject": "Hi", "body": "Text"})
-        assert [a["id"] for a in hub.events[0]["payload"]["_actions"]] == ["send", "drop"] and not fake_hecate.messages
-        assert client.post(hub.events[0]["payload"]["_actions"][1]["path"]).status_code == 200
-        assert not fake_hecate.messages
-
-    def test_a_failed_send_can_be_pressed_again(self, client, hub, monkeypatch):
-        client.post("/api/email/drafts", json={"to": "b@example.it", "body": "Text"})
-        path = hub.events[0]["payload"]["_actions"][0]["path"]
-        good = iris_main._hecate
-
-        def broken(*a, **k):
-            raise iris_main.HTTPException(status_code=503, detail="down")
-        monkeypatch.setattr(iris_main, "_hecate", broken)
-        assert client.post(path).status_code == 503
-        monkeypatch.setattr(iris_main, "_hecate", good)
-        assert client.post(path).status_code == 200
-
-    def test_an_address_is_needed(self, client):
-        got = client.post("/api/email/drafts", json={"to": "Mario", "body": "x"})
-        assert got.status_code == 422 and got.json()["detail"] == tr("Who is it for? I need an email address.")
+    def test_dont_send_leaves_it_waiting(self, client, letters, fake_hub, fake_hecate):
+        client.post("/api/email/answer", json={"id": "a", "text": "Yes."})
+        assert fake_hub.tap(client, fake_hub.cards[0], "cancel").status_code == 200
+        assert not fake_hecate.messages and len(letters.waiting()) == 1

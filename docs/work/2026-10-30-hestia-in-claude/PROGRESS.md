@@ -22,10 +22,14 @@
       question → cancel, `/hestia fix` starts Claude's check. Found and fixed on the way: a command could not hand a prompt to Claude
       (`remember` with no fact and `import-memory`, refused by the engine). Not tried: a real repair on Marko's PC, the desktop app's look
 - [x] v2.5 (2026-12-22) band with native buttons and short words (mod 0.5.0); `claude plugin test` 10/10 on 2.1.299, 2.1.319, 2.1.355
-- [ ] v2.5: Marko's yes on the image before merging, then a screenshot of the real app (it cannot be captured from here)
+- [x] v2.5: Marko's yes on the image, merged (#178)
+- [ ] v2.5: a screenshot of the real app (it cannot be captured from here)
 - [x] v2.6 code and tests (mod 0.5.1)
-- [ ] v2.6: check on Marko's PC that `claude mcp login` works from the band, then PR
+- [x] v2.6 merged (#179); `claude mcp login` works on Marko's PC when run by hand
+- [ ] v2.6: the Connect button pressed from the band
 - [x] Found on Marko's PC: `/oauth/authorize` sent to `/p/mcp/access`, the page is `accesses` since the English rename (#126) → fixed, test in `Hestia-MCP/tests/test_oauth.py`; reaches installed copies with the next release
+- [x] v2.7 (2026-12-23, mod 0.6.0) name call, `/hestia` toggle, one command per choice; `claude plugin test` 14/14 on 2.1.299, 2.1.319, 2.1.357; tried
+      live in a terminal with a stand-in MCP (menu, «Ciao Hestia…» answered as the assistant, off, on). Not seen: the desktop app's menu
 - [ ] Marko real run: `/plugin marketplace add SaibboRiginal/Hestia` + `/plugin install hestia@hestia`, set the address, `/hestia on`, consent on Accessi AI,
       «chi sei?», change tone in Impostazioni → next turn, «ricordati che…» → Memoria
 

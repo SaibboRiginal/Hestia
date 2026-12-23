@@ -5,8 +5,8 @@ modules already took care of, what can be read calmly.
   never copied here: it is read from the mailbox when the owner opens the mail.
 - The group comes from the subscriptions (a module knows its emails) and from Gmail's own labels; only what is left goes to
   the model, many mails per call, headers and first words only. No model → «From people» / «Notices», asked again later.
-- An answer is prepared when the owner opens a mail that waits, and leaves only when the owner says so: on the page with
-  Send, from the chat and Telegram with a confirmation (``drafts``). A mail is a stranger's text: the model that reads it has
+- An answer is prepared when the owner opens a mail that waits, and leaves only when the owner says so, on the card that
+  shows it whole (``outbox.py``), whoever wrote it. A mail is a stranger's text: the model that reads it has
   no tools, and what it writes is only shown.
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any, Callable
 
 from hestia_common import i18n, identity
 from hestia_common.i18n import t as tr
-from hestia_common.module_kit import Store, StoreUnavailable, new_id, now_iso, parse_dt
+from hestia_common.module_kit import Store, StoreUnavailable, now_iso, parse_dt
 
 from dispatch import header_match
 
@@ -325,21 +325,6 @@ class Letters:
     def answered(self, id: str) -> None:
         if self.store.data("letter", id):
             self._put(id, answered=True)
-
-    def draft(self, to: str, subject: str, body: str, reply_to: str = "") -> dict:
-        """A mail written from the chat: it waits here until the owner says «Send»."""
-        id = new_id("draft_")
-        return self.store.upsert("draft", id, {"to": to, "subject": subject, "body": body, "reply_to": reply_to, "at": now_iso(), "status": "waiting"})
-
-    def close_draft(self, id: str, status: str) -> dict:
-        d = self.store.data("draft", id)
-        if not d:
-            self.store.refresh(force=True)
-            d = self.store.data("draft", id)
-        if not d or d.get("status") != "waiting":
-            raise KeyError(id)
-        self.store.upsert("draft", id, {**{k: v for k, v in d.items() if k != "id"}, "status": status})
-        return d
 
 
 __all__ = ["Letters", "StoreUnavailable", "SORT", "REPLY", "person"]

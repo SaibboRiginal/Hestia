@@ -278,6 +278,8 @@ Scope boundary:
 Email domain module.
 - Provides inbox/message/thread domain APIs.
 - Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
+  Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module
   subscriptions (`/api/email/subscriptions`, declared with `hestia_common.mail_client`), stores the full mail in
   Archive as a raw record under the subscriber's domain (durable, deduped), then rings the module
@@ -387,6 +389,8 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   fix) and *Fix* / *Start* hands the repair to Claude, who acts with its own tools on the computer where Hestia runs
   (start and restart of Hestia's containers only; anything else waits for the owner), so it works also when Hestia is down.
   Not allowed yet is not a fault: *Connect* opens the consent page (`claude mcp login`).
+  In a chat where nobody chose a mode yet, a first message that calls the assistant by name switches it on before Claude reads
+  it (`callsHer`, a local rule, no model); `/hestia` alone toggles, and each choice is also a command of its own in the menu.
 
 ---
 
