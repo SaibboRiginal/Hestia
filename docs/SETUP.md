@@ -123,7 +123,7 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 | Forge behaviour | `HEPHAESTUS_FORGE_*` in `Hestia-Hephaestus/app/.env` | Engine order, auto-rollback, deploy command. |
 | WebUI hardening | `WEBUI_ADMIN_SECRET`, `WEBUI_SECRET_KEY`, `WEBUI_ICS_KEY` in the root `.env` | See [`Hestia-WebUI/hestia-webui.md`](../Hestia-WebUI/hestia-webui.md). |
 | Remote WebUI access | `cloudflare-tunnel.bat` | Cloudflare tunnel to port 19015: quick (random URL) or named (`CLOUDFLARE_TUNNEL_NAME` + `CLOUDFLARE_TUNNEL_HOSTNAME`). |
-| Resilient web fetching | Run Atlas on the host: `Hestia-Atlas/run_host.bat` / `run_host.sh` | Browser-assisted page fetching for modules. |
+| Web search and listings (Atlas) | Windows: nothing, the installer starts it with the computer (it adds Python 3.12 if missing). Linux: `Hestia-Atlas/run_host.sh`, with Microsoft Edge | Pages opened in your own Edge, no account or key. Log: `Hestia-Atlas/data/atlas.log`. |
 | Raspberry Pi core | `ARCHIVE_DATABASE_URL` in the root `.env`, then `docker compose -f docker-compose.rpi.yml up -d --build` | Always-on services only, external Postgres. |
 
 ## Self-development (Forge)

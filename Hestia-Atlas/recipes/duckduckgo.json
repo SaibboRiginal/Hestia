@@ -1,16 +1,22 @@
 {
   "name": "duckduckgo",
-  "title": "Cerca sul web (risultati completi)",
+  "title": "Search the web (DuckDuckGo)",
   "site": "html.duckduckgo.com",
-  "description": "Risultati di una ricerca: titoli, link e anteprime, senza far leggere la pagina a un modello.",
-  "params": {"q": {"description": "Cosa cercare", "required": true}},
+  "description": "Results of a search: title, link and snippet, without a model reading the page.",
+  "params": {"q": {"description": "What to search for", "required": true}},
   "steps": [
     {"op": "goto", "url": "https://html.duckduckgo.com/html/?q={q}"},
-    {"op": "wait", "selector": ".result"}
+    {"op": "wait", "selector": ".result, .no-results", "ms": 5000}
   ],
   "extract": {
-    "titles": {"selector": ".result__a", "all": true, "limit": 10, "required": true},
-    "links": {"selector": ".result__a", "attr": "href", "all": true, "limit": 10},
-    "snippets": {"selector": ".result__snippet", "all": true, "limit": 10}
+    "results": {
+      "selector": ".result:not(.result--ad):not(.result--no-result)", "all": true, "limit": 10,
+      "fields": {
+        "title": {"selector": ".result__a", "required": true},
+        "url": {"selector": ".result__a", "attr": "href", "required": true},
+        "snippet": {"selector": ".result__snippet"}
+      }
+    },
+    "none": {"selector": ".no-results"}
   }
 }

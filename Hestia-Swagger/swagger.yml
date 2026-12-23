@@ -12209,6 +12209,32 @@ paths:
         "200": {description: "{reused, access_id, client_id, redirect_uri, code_challenge, scope, tools, name, expires_days, resource, expires_at}"}
         "404": {description: Unknown code}
 
+  /api/web/search:
+    get:
+      tags: [Atlas]
+      summary: "Search the web in the owner's Edge and read the first pages: {status: ok|empty, query, engine, results: [{title, url, snippet}], pages: [{title, url, text}]}"
+      servers:
+        - url: http://localhost:19014
+          description: Atlas (on the host PC)
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+        - {name: read, in: query, schema: {type: integer, minimum: 0, maximum: 5, default: 3}}
+      responses:
+        "200": {description: Results and pages}
+        "503": {description: No search engine could be read}
+
+  /api/web/read:
+    post:
+      tags: [Atlas]
+      summary: "The words of one page: {url, timeout_seconds} → {title, url, text}"
+      servers:
+        - url: http://localhost:19014
+          description: Atlas (on the host PC)
+      responses:
+        "200": {description: Title, address and text}
+        "502": {description: The page did not open}
+        "503": {description: The browser did not start}
+
   /api/recipes:
     get:
       tags: [Atlas]

@@ -7,15 +7,27 @@ Named after Atlas, conveying strength and support for shared fetching.
 
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
 Primary use case: bypass bot protection by delegating to a real host Edge browser session.
-Policy: Atlas is restricted to Edge CDP attach only (no plain requests, no headless fallback).
+Policy: only the owner's real Edge (no plain requests, no headless browser), with its window outside the screen.
 
 ## Endpoints
 
 - GET `/health`
-- POST `/api/fetch/html`
+- GET `/api/web/search?q=&read=3` (below)
+- POST `/api/web/read` `{url, timeout_seconds}` → `{title, url, text}`: the words of one page
+- POST `/api/fetch/html` (the HTML, for modules)
 - GET `/api/recipes` · POST `/api/recipes/{name}/run` (site recipes, below)
 
-Request body:
+## Web search (`app/search.py`, dossier `docs/work/2026-12-23-web-search-own-browser`)
+
+- Tool `web_search(q, read?)`: the engines are recipes (`duckduckgo`, then `bing`) opened in Edge; the first `read` pages
+  (default 3, max 5) are read together as text. No account, key or service in the middle.
+- `status`: `ok`; `empty` = the engine says nothing was found; `unavailable` (HTTP 503) = nobody could search. The next
+  engine is tried when one is blocked, too slow, unreadable (`event=atlas_recipe_broken`) or off topic
+  (`event=web_search_off_topic`: results without a word of the question).
+- Everything fits in 26 s, because the assistant waits 30 for a tool. Own profile `data/search_profile`: a search never waits
+  for listings being read. Addresses of the home network are never opened from a result.
+
+`/api/fetch/html` request body:
 
 ```json
 {
@@ -44,39 +56,24 @@ Response body:
 
 ## Strategy
 
-- `edge_cdp` (default): attach to host Edge with remote debugging.
-- `cdp`: alias accepted for compatibility.
-
+- `edge_cdp` (default) and `cdp` mean the same: the owner's Edge.
 - The page counts as open when its document is there; «networkidle» is waited for a few seconds only (portals with
   adverts never reach it). `http_status` is the real one: 404/410 = the listing is gone.
 - `blocked` = an anti-bot marker **and** almost no words to read (`BLOCKED_MAX_WORDS`): the portals load that script on
-  every page. One browser at a time (`_edge_lock`), the profile folder is locked by the running one (dossier `docs/work/2026-12-22-daily-use-acceptance`).
+  every page. One browser at a time per profile (`_edge_locks`), the profile folder is locked by the running one (dossier `docs/work/2026-12-22-daily-use-acceptance`).
 
 ## Hub registration
 
 Registers as service `atlas` in Hub with capability `fetch_html_endpoint=/api/fetch/html`.
 Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 
-## Host startup
+## Host startup (`host.py`)
 
-Windows:
-
-```bat
-cd Hestia-Atlas
-run_host.bat
-```
-
-The script auto-creates and uses: `Hestia-Atlas/data/edge_profile`
-
-Linux/Raspberry:
-
-```bash
-cd Hestia-Atlas
-chmod +x run_host.sh
-./run_host.sh
-```
-
-The script auto-creates and uses: `Hestia-Atlas/data/edge_profile`
+- Windows: the installer prepares it and adds it to the programs that open with Windows (`Run` entry `HestiaAtlas` of the
+  user, no window). By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
+- Linux: `./run_host.sh` (Microsoft Edge needed).
+- `host.py` makes `.venv` (again when `requirements.txt` changes), starts Atlas, restarts it if it stops, one at a time.
+  `python host.py --stop` ends it. Log: `data/atlas.log`.
 
 ## Notes for Docker callers
 
@@ -103,7 +100,8 @@ Tool titles are plain Italian without emoji; each tool says where it goes on Tel
   `{"params": {...}, "timeout_seconds": 30}`.
 - A step that fails or a required field that comes back empty → answer `status: broken` and the log
   `event=atlas_recipe_broken` (WARNING): Argus alerts on it and, when it repeats, proposes the fix to Forge.
-- Shipped: `duckduckgo` (q → titles, links, snippets), `page` (url → title, description, headings, text).
+- An extracted field with `fields` gives one record per node (title, url and snippet of a result stay together).
+- Shipped: `duckduckgo` and `bing` (q → results: title, url, snippet), `page` (url → title, description, headings, text).
 
 
 

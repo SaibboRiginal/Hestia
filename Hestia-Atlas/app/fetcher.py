@@ -4,8 +4,6 @@ import re
 import threading
 from typing import Any, Awaitable, Callable, Optional
 
-import requests
-
 try:
     from playwright.async_api import async_playwright
     PLAYWRIGHT_AVAILABLE = True
@@ -37,30 +35,6 @@ def _is_blocked(html: str) -> bool:
     return any(marker in text for marker in blocked_markers) and _visible_words(html) < BLOCKED_MAX_WORDS
 
 
-def _cdp_endpoints(default_port: int) -> list[str]:
-    configured = [
-        item.strip()
-        for item in os.getenv("FETCH_CDP_ENDPOINTS", "").split(",")
-        if item.strip()
-    ]
-    if configured:
-        return configured
-    return [f"http://localhost:{default_port}"]
-
-
-def _is_edge_cdp(endpoint: str, timeout_seconds: int = 2) -> bool:
-    try:
-        response = requests.get(
-            f"{endpoint}/json/version", timeout=timeout_seconds)
-        if response.status_code >= 400:
-            return False
-        payload = response.json() if response.content else {}
-        browser_name = str(payload.get("Browser") or "").lower()
-        return "microsoft edge" in browser_name or "edg/" in browser_name
-    except Exception:
-        return False
-
-
 def _edge_bin() -> str:
     edge_bin = os.getenv("EDGE_BIN")
     if not edge_bin:
@@ -73,16 +47,23 @@ def _edge_bin() -> str:
     return edge_bin
 
 
-_edge_lock = threading.Lock()
+# One browser at a time per profile: the profile folder is locked by the running one, a second launch failed. The web
+# search has a profile of its own, so a question in chat never waits for a long round of house listings.
+_edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Lock()}
+
+# Edge is the owner's real browser, not a headless one (search engines and portals answer those with nothing or with
+# nonsense), but its window opens outside the screen: nothing pops up in front of what they are doing.
+_WINDOW = ["--window-position=-32000,-32000", "--window-size=1280,900", "--no-first-run"]
 
 
-def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int) -> Any:
-    """Open the persistent Edge profile, give ``work`` a fresh page, close everything. Shared by plain fetches
-    and site recipes (``recipes.py``). Returns None when Playwright is not installed."""
+def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:
+    """Open a persistent Edge profile, give ``work`` a fresh page, close everything. Shared by plain fetches,
+    site recipes (``recipes.py``) and the web search (``search.py``). Returns None when Playwright is not installed."""
     if not PLAYWRIGHT_AVAILABLE:
         return None
-    edge_data_dir = os.getenv("EDGE_DATA_DIR", os.path.abspath(
-        os.path.join(os.path.dirname(__file__), "..", "data", "edge_profile")))
+    edge_data_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "data", profile))
+    if profile == "edge_profile":
+        edge_data_dir = os.getenv("EDGE_DATA_DIR", edge_data_dir)
     if not os.path.exists(edge_data_dir):
         os.makedirs(edge_data_dir, exist_ok=True)
 
@@ -92,9 +73,8 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int) -> 
             context = await p.chromium.launch_persistent_context(
                 user_data_dir=edge_data_dir,
                 executable_path=_edge_bin(),
-                headless=False,  # We want it visible if needed, like the original bat script
-                # Keep the port for compatibility if needed
-                args=["--remote-debugging-port=9222"]
+                headless=False,
+                args=_WINDOW,
             )
             try:
                 # Close all pre-existing pages that are opened on launch (e.g. startup page)
@@ -106,8 +86,7 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int) -> 
             finally:
                 await context.close()
 
-    # One browser at a time: the profile folder is locked by the running one, a second launch failed.
-    with _edge_lock:
+    with _edge_locks[profile]:
         loop = asyncio.new_event_loop()
         asyncio.set_event_loop(loop)
         try:
@@ -151,7 +130,7 @@ def fetch_html(url: str, timeout_seconds: int, wait_ms: int, strategy: str, cdp_
         url, timeout_seconds, wait_ms, endpoint_override=cdp_endpoint)
     if not result:
         raise RuntimeError(
-            "Edge CDP is not reachable or returned no content. Start Edge with --remote-debugging-port=9222 and project-local user-data-dir.")
+            "Edge did not open: Playwright or Microsoft Edge is missing on this computer.")
 
     # Return HTML even when blocked markers are present so callers can inspect/debug.
     # Strict failure can be re-enabled by setting FETCH_FAIL_ON_BLOCKED=true.

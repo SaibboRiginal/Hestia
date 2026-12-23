@@ -18,7 +18,8 @@ Shape::
 
 Ops: ``goto`` (url) · ``fill`` (selector, value) · ``click`` (selector) · ``press`` (selector, key) ·
 ``wait`` (selector or ms). ``{param}`` placeholders are replaced in url/value. Extract fields: selector, ``attr``
-(default: text), ``all`` (list), ``required``, ``limit``.
+(default: text), ``all`` (list), ``required``, ``limit``. A field with ``fields`` gives one record per node (title, link
+and snippet of the same search result stay together); a record without one of its ``required`` fields is left out.
 """
 from __future__ import annotations
 
@@ -72,6 +73,9 @@ def validate(recipe: dict) -> dict:
     for field, spec in extract.items():
         if not isinstance(spec, dict) or not spec.get("selector"):
             raise RecipeError(f"extract.{field}: selector required")
+        for sub, sub_spec in (spec.get("fields") or {}).items():
+            if not isinstance(sub_spec, dict) or not sub_spec.get("selector"):
+                raise RecipeError(f"extract.{field}.{sub}: selector required")
     return recipe
 
 
@@ -89,8 +93,8 @@ def load_all(directory: Path = RECIPES_DIR) -> dict[str, dict]:
 
 
 def describe(recipe: dict) -> dict:
-    return {"name": recipe["name"], "title": recipe.get("title") or recipe["name"],
-            "description": recipe.get("description") or "", "site": recipe.get("site") or "",
+    return {"name": recipe["name"], "title": tr(recipe.get("title") or recipe["name"]),
+            "description": tr(recipe.get("description") or ""), "site": recipe.get("site") or "",
             "params": recipe.get("params") or {}, "fields": sorted(recipe["extract"])}
 
 
@@ -110,6 +114,22 @@ def bind(recipe: dict, params: dict[str, Any]) -> dict[str, str]:
 def _fill(template: str, values: dict[str, str], *, url: bool) -> str:
     return re.sub(r"\{(\w+)\}", lambda m: quote(values.get(m.group(1), ""), safe="") if url
                   else values.get(m.group(1), ""), template)
+
+
+async def _value(node: Any, spec: dict) -> str | None:
+    raw = await (node.get_attribute(spec["attr"]) if spec.get("attr") else node.inner_text())
+    text = re.sub(r"\s+", " ", str(raw or "")).strip()
+    return text[:_MAX_TEXT] or None
+
+
+async def _record(node: Any, fields: dict[str, dict]) -> dict | None:
+    record = {}
+    for name, spec in fields.items():
+        inner = await node.query_selector(spec["selector"])
+        record[name] = await _value(inner, spec) if inner else None
+        if spec.get("required") and not record[name]:
+            return None
+    return record
 
 
 async def execute(page: Any, recipe: dict, values: dict[str, str], timeout_ms: int = 20000) -> dict:
@@ -140,9 +160,9 @@ async def execute(page: Any, recipe: dict, values: dict[str, str], timeout_ms: i
             nodes = await page.query_selector_all(spec["selector"])
             values_out = []
             for node in nodes[: int(spec.get("limit") or (50 if spec.get("all") else 1))]:
-                raw = await (node.get_attribute(spec["attr"]) if spec.get("attr") else node.inner_text())
-                if raw is not None and str(raw).strip():
-                    values_out.append(re.sub(r"\s+", " ", str(raw)).strip()[:_MAX_TEXT])
+                value = await (_record(node, spec["fields"]) if spec.get("fields") else _value(node, spec))
+                if value:
+                    values_out.append(value)
         except Exception as exc:  # noqa: BLE001
             return {"status": "broken", "step": "extract", "field": field, "error": str(exc)[:300], "fields": fields}
         fields[field] = values_out if spec.get("all") else (values_out[0] if values_out else None)

@@ -21,3 +21,8 @@ class FetchHtmlResponse(BaseModel):
     content_length: int = 0
     html: str = ""
     error: Optional[str] = None
+
+
+class ReadPageRequest(BaseModel):
+    url: str = Field(min_length=4, max_length=2000)
+    timeout_seconds: int = Field(default=15, ge=5, le=25)

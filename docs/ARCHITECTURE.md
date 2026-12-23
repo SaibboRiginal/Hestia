@@ -203,7 +203,8 @@ Provider access model (single entry point):
 ### Hestia-Atlas 🌐
 Host-side shared web fetch gateway.
 - Runs directly on host OS (not in Docker) for browser-assisted retrieval.
-- Provides `/api/fetch/html` for modules that need resilient page fetching.
+- Provides `/api/fetch/html` for modules that need resilient page fetching, and the web search of the assistant
+  (`/api/web/search`, `/api/web/read`) in the owner's Edge. The Windows installer starts it with the computer.
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
 
 ### Hestia-Telegram 💬
