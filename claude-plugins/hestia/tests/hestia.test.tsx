@@ -1,4 +1,5 @@
 import { expect, test } from 'claude-code/testing'
+import { callsHer } from '../hooks/register'
 
 // The engine beneath the mod: Hestia's MCP answers like Hestia-MCP does (text block + structuredContent).
 const answers: Record<string, unknown> = {
@@ -15,8 +16,9 @@ let ran: string[][] = []
 let clock = 1_000
 let opened: string[] = []
 let sent: string[] = []
+let listed: string[] = []
 const engine = (on: any) => {
-  on('command.register', (_: unknown, e: { name: string }) => ({ value: { command: e.name } }))
+  on('command.register', (_: unknown, e: any) => (listed.push(`${e.name}: ${e.description}`), { value: { command: e.name } }))
   on('session.start', (_: unknown, e: { cwd: string }) => ({ cwd: e.cwd }))
   on('mcp.connect', () => ({ value: connected ? { isConnected: true, server: 'plugin:hestia:hestia' } : { isConnected: false, reason: refusal, message: '' } }))
   on('mcp.call', (_: unknown, e: { tool: string }) => {
@@ -250,4 +252,39 @@ test('Hestia on but not allowed yet: «Connect» starts the sign-in, never a rep
   await ui.unmount()
   connected = true
   refusal = 'failed'
+})
+
+test('/hestia alone switches on and off; every choice is a command with its own line', OPTIONS, async ($, on) => {
+  listed = []
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(listed.map(l => l.split(':')[0])).toEqual(['hestia', ...['remember', 'memory', 'status', 'development', 'fix', 'tools', 'help'].map(v => `hestia-${v}`)])
+  for (const line of listed) expect(line).not.toContain('{')
+  expect((await $.command.run({ command: 'hestia-remember', args: 'Likes coffee' } as any)).text).toContain('/hestia')
+  expect((await $.command.run({ command: 'hestia', args: '' } as any)).text).toContain("I'm Hestia")
+  expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('allow')
+  expect((await $.command.run({ command: 'hestia-remember', args: 'Likes coffee' } as any)).text).toContain('(1)')
+  await $.command.run({ command: 'hestia', args: '' } as any)
+  expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('deny')
+})
+
+test('only a message that calls her by name counts', async () => {
+  for (const said of ['Ciao Hestia come stai', 'ciao estia', 'Hestia, cosa faccio oggi?', 'HESTIA', 'Hey Nova!', 'Nova: che tempo fa', 'Buongiorno, Nova']) {
+    expect([said, callsHer(said, 'Nova')]).toEqual([said, true])
+  }
+  for (const said of ['Hestia non parte', 'ciao', 'Ciao Hestiana', 'apri Hestia', 'Hestia.sln non compila', 'novanta', 'Ciao Claude, guarda Hestia', '/hestia', 'Hestia-WebUI: errore']) {
+    expect([said, callsHer(said, 'Nova')]).toEqual([said, false])
+  }
+})
+
+test('called by name in a new chat she is on for that very message; never after an off by hand', OPTIONS, async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.prompt.submit({ text: 'Fix the login page', origin: { kind: 'composer' } } as any)
+  expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('deny')
+  await $.prompt.submit({ text: 'Ciao Hestia, come va?', origin: { kind: 'composer' } } as any)
+  expect((await $.prompt.compose(compose as any)).sections.at(-1)?.id).toBe('hestia:persona')
+  await $.command.run({ command: 'hestia', args: '' } as any)
+  await $.prompt.submit({ text: 'Ciao Hestia', origin: { kind: 'composer' } } as any)
+  expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('deny')
 })

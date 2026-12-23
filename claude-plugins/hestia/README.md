@@ -32,7 +32,15 @@ Hestia's own computer for this.
 Every button asks for a confirmation first, so a press by mistake does nothing.
 
 Buttons: **Remember** (Claude saves the lasting facts of this chat into Hestia), **Memory**, **Development**.
-Command: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · fix [what is wrong] · import-memory · refresh · help`
+**Switch it on in a new chat**, without touching the others:
+
+- start the message by calling your assistant: «Hi Nova, …», «Ciao Hestia, …» or just «Hestia, …». It is on before Claude reads the
+  message. It happens only in a chat where you have not chosen yet, and «Hestia does not start» does not count: that talks about the app.
+- or send `/hestia`: on; again: off.
+
+Type `/hes` and Claude lists every choice with what it does: `/hestia-remember`, `-memory`, `-status`, `-development`, `-fix`, `-tools`, `-help`.
+
+The long form still works: `/hestia on · tools · off · remember [fact] · memory [words] · status · development · fix [what is wrong] · import-memory · refresh · help`
 (the words of your language work too, e.g. `/hestia strumenti`). The band's texts follow Hestia's *Language* setting
 (read from Hestia the first time it is switched on; Italian until then).
 `import-memory` shows the personal facts in Claude's own memory and saves them into Hestia only after your ok.

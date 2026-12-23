@@ -6,4 +6,4 @@
 - [x] Docs (TESTING.md, one-click setup SPEC §4.5, root CHANGELOG)
 - [x] `python tools/governance/precheck.py`
 - [x] The 29 high security notes: fixes, regression tests, same analysis run again: 0 high
-- [x] The 42 medium notes (own PR): `hestia_common.errors.why`, WebUI `LogText.Line`; same analysis run again
+- [x] The 42 medium notes (same PR): `hestia_common.errors.why`, WebUI `LogText.Line`; same analysis run again
