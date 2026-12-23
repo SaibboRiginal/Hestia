@@ -144,3 +144,20 @@ def test_an_event_is_chosen_with_what_the_calendar_needs():
         assert pickers.first(row, src.value) == "ab12"
         assert {arg: row[key] for arg, key in src.fill.items()} == {"provider": "local"}
         assert all(row.get(x) for x in src.label)
+        assert "local" in dict(pickers.choices(NS(name=name, service="chronos"), "provider"))     # said in words, never «local»
+
+
+def test_mails_and_houses_are_chosen_from_a_list():
+    """Bench 2026-12-23: «Answer an email» and «Mark a house» asked «Which one» with no choices, only for a typed id."""
+    from types import SimpleNamespace as NS
+
+    from telegram_bot.menu import pickers
+    mails = {"waiting": [{"id": "m1", "who": "Anna", "address": "a@example.org", "subject": "Lunch", "line": ""}]}
+    for name in ("email_answer", "email_done"):
+        src = pickers.source(NS(name=name, service="iris"), "id")
+        assert [pickers.first(r, src.value) for r in pickers.rows(mails, src)] == ["m1"]
+    houses = {"items": [{"id": "h1", "title": "Three rooms", "address": "Street 1"}]}
+    mark = NS(name="scout_mark", service="scout")
+    src = pickers.source(mark, "house")
+    assert [pickers.first(r, src.value) for r in pickers.rows(houses, src)] == ["h1"]
+    assert pickers.kind(mark, "visit_at") == "datetime"

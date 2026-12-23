@@ -225,7 +225,7 @@ try:
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok"}, title="Back to the previous version", method="POST",
             path="/api/setup/update/back", clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Updates", "label": "Back"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Updates", "label": "Previous version"}),
         MCPTool(
             name="hephaestus_status",
             description="Show the state of the remediation engine",

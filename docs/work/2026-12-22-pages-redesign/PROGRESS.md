@@ -19,4 +19,4 @@ Drafts (private, not in the repo): project files `webui-ripensata/bozze-pagine/`
 - [x] Self care (seen at 1366/390 with invented products, photos and diary: ticks, all done, undo, skip, skin, product, routine; the reading of a pack not tried with a real model)
 - [x] People (seen at 1366/390 with invented people and a stand-in model: ideas, reminder, undo, dates, add, edit, delete; not tried with a real model)
 - [x] Mood (seen at 1366/390 with an invented diary: faces, words, two lines, second moment, past days, trend, refusal, diary)
-- [ ] Telegram: every button pressed against the stand-in (`tools/cloud_test.py flows telegram`)
+- [x] Telegram: every button (307 actions) pressed against the stand-in (`tools/cloud_test.py flows telegram`), what was broken fixed and pressed again; not tried with real Telegram

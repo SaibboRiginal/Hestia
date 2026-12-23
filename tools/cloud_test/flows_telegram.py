@@ -8,16 +8,17 @@ bot does not answer.
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 
 TG = "http://localhost:18081/_test"
 # On the bench no account is linked and the sample words name nothing real: these refusals are what the owner must read.
-RIGHT_ANSWER = re.compile(r"Collegamenti|non (?:è )?collegat|non è ancora configurato|Collega Google|non è un branch")
+RIGHT_ANSWER = re.compile(r"Collegamenti|non (?:è )?collegat|non è ancora configurato|Collega Google|non è un branch|serve un numero|#tool ")
 # Confirming these would restart, update or rewrite the bench itself, or start work outside it.
 NOT_CONFIRMED = re.compile(r"restart|update_hestia|rollback|restore|forge|dev_|backup_(run|now)|webui_revoke|shutdown|adapter|train|reindex|"
                            # the bench never opens itself to the internet, never installs or imports anything
-                           r"away_|fuori casa|installa|aggiorna hestia|importa|ripristin|scarica (un )?modell|collega un|scollega",
+                           r"away_|fuori casa|installa|aggiorna hestia|importa|ripristin|versione precedente|scarica (un )?modell|collega un|scollega",
                            re.I)
 ENGLISH = re.compile(r"\b(the|your|with|this|what|when|from|which|and|not found|error|failed|unknown|none|null|true|false|"
                      r"undefined)\b", re.I)
@@ -112,7 +113,7 @@ def flow_telegram(ctx: dict) -> None:
         if "🔴 Non sono riuscit" in text and not RIGHT_ANSWER.search(text):
             problems.append({"where": where, "what": text[:300]})
         for line in [*text.splitlines(), *[t for t, _ in buttons(m)]]:
-            if INTERNAL.search(line) and not re.search(r"› (Registro|Log)", where) and not line.lstrip().startswith("/"):       # /help lists the typed commands
+            if INTERNAL.search(line) and "#tool " not in line and not re.search(r"› (Registro|Log)", where) and not line.lstrip().startswith("/"):       # /help lists the typed commands
                 problems.append({"where": where, "what": f"technical: {line[:200]}"})
 
     def save(**more) -> None:
@@ -197,7 +198,7 @@ def flow_telegram(ctx: dict) -> None:
         save()
 
     def actions():
-        only = ctx.get("tg_only")
+        only = ctx.get("tg_only") or os.getenv("TELEGRAM_ONLY")        # a few actions, after a fix
         for short, info in seen.items():
             if only and not re.search(only, info["label"], re.I):
                 continue

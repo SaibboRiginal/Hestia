@@ -125,6 +125,9 @@ LISTS: dict[str, Source] = {
     "calliope:document": Source(tool="document_created_list"),
     "document_pin.document_id": Source(service="archive", path="api/documents", at="", value=("id",),
                                        label=("filename", "title", "name")),
+    "email_answer.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
+    "email_done.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
+    "scout_mark.house": Source(service="scout", path="api/ui/listings", args={"limit": 60}, label=("title", "address")),
     "email_thread.id": Source(tool="email_search", at="messages", value=("thread_id", "id"), label=("subject", "from")),
     # development and system
     "forge_approve.task_id": replace(_FORGE, where={"state": ("proposed", "awaiting_review")}),
@@ -162,6 +165,8 @@ CHOICES: dict[str, list[tuple[str, str]]] = {
     "agenda.kind": [("event", "Event"), ("task", "alt::Task"), ("reminder", "Reminder")],
     "agenda.source": [("google", "Google"), ("outlook", "Outlook"), ("hestia", "{assistant}")],
     "chronos:provider": [("google", "Google"), ("outlook", "Outlook")],
+    **{f"calendar_{x}_event.provider": [("local", "{assistant}"), ("google", "Google"), ("outlook", "Outlook")]
+       for x in ("update", "delete")},
     "deadlines_list.status": [("open", "f.pl::Open"), ("done", "f.pl::Done"), ("all", "All")],
     "deadlines_add.recurrence": [("none", "Never"), ("monthly", "Every month"), ("bimonthly", "Every 2 months"),
                                  ("quarterly", "Every 3 months"), ("semiannual", "Every 6 months"), ("yearly", "Every year")],
@@ -204,6 +209,7 @@ HIDDEN: dict[str, tuple[str, ...]] = {
 
 # Optional arguments asked anyway (they can be skipped): without them the action has nothing to do.
 ASK: dict[str, tuple[str, ...]] = {
+    "scout_mark": ("mark", "visit_at"),
     "calendar_update_event": ("updates.title", "updates.start_datetime", "updates.end_datetime"),
     "agenda_assistant_move": ("start_at",), "agenda_assistant_move_occurrence": ("start_at",),
     "agenda_assistant_link": ("parent",), "create_event": ("end_datetime",),
@@ -231,7 +237,7 @@ KINDS: dict[str, str] = {
     "chronos:occurrence": "datetime", "special_propose.day": "date", "presence_dnd_on.until": "datetime",
     "kairos:due": "date", "hera:birthday": "date", "hera:date_day": "date", "new_activity.due": "date",
     "fitness_postpone.to": "date", "fitness_activity_outcome.to": "datetime", "system_log.since": "text",
-    "forge_set_claude_schedule.night": "text",
+    "forge_set_claude_schedule.night": "text", "scout_mark.visit_at": "datetime",
 }
 
 # An object argument asked piece by piece: (name inside the object, argument name whose label and shape it takes).
