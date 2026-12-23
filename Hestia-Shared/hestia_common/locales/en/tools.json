@@ -341,7 +341,7 @@
   }
  },
  "email_send": {
-  "summary": "Sends an email.",
+  "summary": "Prepares an email: it leaves only when you confirm it.",
   "params": {
    "to": "Recipient",
    "subject": "Subject",

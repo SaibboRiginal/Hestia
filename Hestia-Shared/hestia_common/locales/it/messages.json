@@ -8958,5 +8958,19 @@
   "Your day is not available right now.": "La tua giornata non è disponibile adesso.",
   "See all": "Vedi tutte",
   "Athena · sentence of the day": "Athena · frase del giorno",
-  "Writes the sentence at the top of «Today» from the facts of the day; only when the day changes.": "Scrive la frase in cima a «Oggi» dai fatti della giornata, solo quando la giornata cambia."
+  "Writes the sentence at the top of «Today» from the facts of the day; only when the day changes.": "Scrive la frase in cima a «Oggi» dai fatti della giornata, solo quando la giornata cambia.",
+  "To: <b>{0}</b>\nSubject: <b>{1}</b>": "A: <b>{0}</b>\nOggetto: <b>{1}</b>",
+  "Do I send this email?": "Invio questa email?",
+  "Don't send": "Non inviare",
+  "Not sent.": "Non inviata.",
+  "Email sent.": "Email inviata.",
+  "Already sent.": "Già inviata.",
+  "This email is no longer waiting.": "Questa email non è più in attesa.",
+  "I can't check this email right now: try again in a moment.": "Ora non riesco a controllare questa email: riprova tra poco.",
+  "Only you can send an email, from the card that shows it.": "Solo tu puoi inviare un'email, dalla notifica che la mostra.",
+  "The recipient's address is missing.": "Manca l'indirizzo del destinatario.",
+  "I couldn't prepare the email: nothing was sent.": "Non è stato possibile preparare l'email: non è partito niente.",
+  "I couldn't ask you to confirm the email: nothing was sent.": "Non ho potuto chiederti la conferma dell'email: non è partito niente.",
+  "The mailbox gave an error: check the sent mail before writing it again.": "La posta ha dato un errore: controlla tra le inviate prima di riscriverla.",
+  "The email is ready: read it in the notification and tap «Send». Until then it stays here.": "L'email è pronta: leggila nella notifica e premi «Invia». Fino ad allora resta qui."
 }

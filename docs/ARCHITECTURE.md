@@ -278,6 +278,8 @@ Scope boundary:
 Email domain module.
 - Provides inbox/message/thread domain APIs.
 - Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
+  Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module
   subscriptions (`/api/email/subscriptions`, declared with `hestia_common.mail_client`), stores the full mail in
   Archive as a raw record under the subscriber's domain (durable, deduped), then rings the module
