@@ -82,7 +82,7 @@ scrollbars per component.
 | `<hx-segmented [options] [(value)] (changed)>` | segmented control (`{value,label,icon,title}`) |
 | `<hx-badge tone dot color>` | tones `neutral · accent · success · danger · warning · info` |
 | `<hx-spinner size>` / `<hx-empty icon title>` | loading / empty state |
-| `<hx-page-header title subtitle>` + projected actions | page top bar |
+| `<hx-page-header title subtitle>` + projected actions | page top bar; below 860 px it leaves room for the menu button by itself |
 | `<hx-modal [open] title size (closed)>` + `[footer]` slot | dialog (`sm·md·lg·xl`), ESC/backdrop close; native `<dialog>`: always over the windows of the pages, as toasts are |
 | `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel next to an element rect, auto-flip |
 | `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`) |

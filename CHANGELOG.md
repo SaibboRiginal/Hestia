@@ -4,7 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
-- «Not available» no longer stays written while the assistant answers, and the visit to a house already past is told as past → `docs/work/2026-12-23-clients-final-check/` [ext-chat]
+- «Not available» no longer stays written while the assistant answers, and the visit to a house already past is told as past, the menu button no longer covers the title of «Spaces» on phone and tablet → `docs/work/2026-12-23-clients-final-check/` [ext-chat]
 - Before deleting something you ask for in chat the assistant now asks: Yes, Yes for this chat, or No; or tell it to do it without asking. A manual mode asks before every change. The old setting was on and did nothing → `docs/work/2026-12-23-ask-before-deleting/` [ext-chat]
 - The last security note of GitHub is solved, and a very long page, mail or message no longer slows down Scout, the expenses, the documents and the chat; a year next to a price is no longer read as part of the price → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - Large photos on the site are sharp again (outfits, clothes, products) and the preview of a document shows every page, not only the first: the size and the page asked were lost on the way → `docs/work/2026-12-22-pages-redesign/` [ai]

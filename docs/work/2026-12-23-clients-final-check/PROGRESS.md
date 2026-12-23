@@ -6,4 +6,4 @@
 - [x] A visit in the past was told as still to come («You go and see it on…»)
 - [ ] Every button, widget, setting
 - [ ] Telegram with a full mailbox
-- [ ] Pages at tablet width
+- [x] 65 pages at tablet width: the menu button covered the title of «Spaces»
