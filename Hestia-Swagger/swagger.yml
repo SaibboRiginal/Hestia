@@ -10153,6 +10153,7 @@ paths:
     post:
       tags: [Hercules]
       summary: "Log sets from text: \"bench 80x8, 80x8; pull-ups 8, 7\""
+      description: "A weight can have the comma: `squat 82,5x8, 80x8`; `8,7,6` is three sets of repetitions."
       servers:
         - url: http://localhost:19019
       responses:
