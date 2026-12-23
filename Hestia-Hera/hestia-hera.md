@@ -70,3 +70,5 @@ Provider «People» for the WebUI «Search everything» box: `GET /api/people/se
 Near dates are said as «today», «tomorrow», «in N days» in the cards.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «who you have not heard from»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-full-review`): deleting a person also removes from the calendar the reminders of the gifts planned for them.

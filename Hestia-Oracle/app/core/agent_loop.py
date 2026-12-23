@@ -331,7 +331,7 @@ _PROSE_PARAMS = frozenset({"description", "notes", "note", "details", "reason", 
 
 
 def _value_marks(value: Any) -> frozenset[str]:
-    """A value whatever its wording: «lun 9» and «lunedì 09:00» give the same marks, two dates or prices do not."""
+    """A value whatever its wording: «mon 9» and «Monday 09:00» give the same marks, two dates or prices do not."""
     words = re.findall(r"[^\W\d_]+|\d+", str(value).lower())
     return frozenset(w[:3] if not w.isdigit() else w.lstrip("0") for w in words) - {""}
 

@@ -332,3 +332,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 - Local times in notices follow `TZ` (compose, default `Europe/Rome`).
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the reminder of what waits for an answer: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-full-review`): last words of the notifications page left in Italian now go through `tr`.

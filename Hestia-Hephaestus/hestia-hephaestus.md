@@ -559,3 +559,5 @@ On the phone the lists of the Development page stay inside the screen and their 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the question about a new version: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Docker does not answer or a container does not restart, the answer says only the kind of error; the whole text is in the log (`forge_restart_no_docker`, `forge_restart_failed`).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-full-review`): last words of the Development page left in Italian now go through `tr`.
