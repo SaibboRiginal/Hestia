@@ -128,7 +128,7 @@ export class WardrobePieceForm extends HestiaElement {
       <div class="form">
         <label class="f">${tr("Brand")}<input class="in" .value=${d.brand} @input=${(e: any) => this.set('brand', e.target.value)}></label>
         <label class="f">${tr("Size")}<input class="in" .value=${d.size} @input=${(e: any) => this.set('size', e.target.value)}></label>
-        <label class="f">${tr("Price (")}${m.currency})<input class="in" inputmode="decimal" .value=${d.price ?? ''} @input=${(e: any) => this.set('price', e.target.value === '' ? null : Number(String(e.target.value).replace(',', '.')))}></label>
+        <label class="f">${tr("Price (")}${m.currency})<input class="in" inputmode="decimal" .value=${d.price ?? ''} @input=${(e: any) => this.set('price', e.target.value.trim() || null)}></label>
         <label class="f">${tr("Status")}<select class="in" @change=${(e: any) => this.set('status', e.target.value)}>${Object.entries(m.statuses).map(([k, v]) => html`<option value=${k} ?selected=${d.status === k}>${v}</option>`)}</select></label>
       </div>
       <div class="col" style="gap:4px"><span class="small muted">${tr("Style")}</span>

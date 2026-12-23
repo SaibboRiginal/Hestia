@@ -167,3 +167,5 @@ The search text of a garment and of an outfit holds the codes, the English label
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 Seasons are shown in the owner's language in statistics and suggestions, and the same colour said in two ways (`COLOR_ALIASES`) is counted once.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price of a garment is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.

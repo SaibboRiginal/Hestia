@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- Numbers are read as you type them: «squat 82,5x8» is one set of 82.5 kg and no longer two, «350.000» in Telegram is no longer 350, and a price like «1.250,50» is accepted → `docs/work/2026-12-23-typed-numbers/` [ai]
 - The installer check on a Mac runs on the Intel ones, because GitHub often had no other free and reported a failure; the automatic checks use current versions and a read-only token; all the unread GitHub notices were checked → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - The 29 serious security notes of GitHub are solved: very long texts no longer slow a module down, the secret of the Google app is kept in one place only, a log line no longer names what you typed in a private form → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - The 42 medium security notes of GitHub are solved: when something fails the answer says what went wrong without internal addresses or paths, which stay in the log, and nobody can add a false line to the WebUI log → `docs/work/2026-12-23-github-notices/` [ext-chat]
