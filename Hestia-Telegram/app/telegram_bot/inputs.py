@@ -289,7 +289,7 @@ def parse_datetime(text: str, today: date | None = None) -> tuple[str | None, bo
     m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})(?::\d{2})?.*", s)
     if m:
         return f"{m[1]}T{parse_time(m[2])}:00", True
-    parts = word_regex(r"\s+(?:(?:{0})\s+)?(?=\d{{1,2}}(?:[:.]\d{{2}})?$)", "date.time_prefix").split(s.lower(), maxsplit=1)
+    parts = word_regex(r" (?:(?:{0}) )?(?=\d{{1,2}}(?:[:.]\d{{2}})?$)", "date.time_prefix").split(" ".join(s.lower().split()), maxsplit=1)
     d = parse_date(parts[0], today)
     if d and len(parts) == 2:
         t = parse_time(parts[1])

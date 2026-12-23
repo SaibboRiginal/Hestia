@@ -204,3 +204,5 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): making a text speakable takes the same short time on endless brackets.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): sizes and costs on the page follow the language's decimal separator.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

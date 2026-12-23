@@ -24,7 +24,7 @@ _MERCHANT_RES = [re.compile(p, re.I) for p in words("plutus.paypal.merchant")]
 _AMOUNT_RES = [
     word_regex(r"(?:{0})[^\d€$£\n-]{{0,30}}(-?\s*[€$£]?\s*\d[\d.,']*\s*(?:€|EUR|USD|GBP|\$|£)?)",
                "plutus.paypal.amount_label"),
-    re.compile(r"([€$£]\s*\d[\d.,']*\s*(?:EUR|USD|GBP)?|\d[\d.,']*\s*(?:€|EUR|USD|GBP))", re.I),
+    re.compile(r"([€$£]\s*\d[\d.,']*\s*(?:EUR|USD|GBP)?|(?<!\d)\d[\d.,']{0,20}\s*(?:€|EUR|USD|GBP))", re.I),
 ]
 _TXN_RE = word_regex(r"(?:{0})\s*[:\n#]?\s*([A-Z0-9]{{10,20}})", "plutus.paypal.transaction_id")
 

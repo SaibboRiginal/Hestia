@@ -425,7 +425,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         if nav_count:
             text = nav_count.get_text(" ", strip=True)
             listing["nav_position"] = text
-            m = word_regex(r"(\d+)\s+(?:{0})\s+(\d+)", "scout.label.of").search(text.lower())
+            m = word_regex(r"(?<!\d)(\d+)\s+(?:{0})\s+(\d+)", "scout.label.of").search(text.lower())
             if m:
                 listing["position"] = int(m.group(1))
                 listing["total_results"] = int(m.group(2))
@@ -499,7 +499,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
             return None
         match = re.search(r"€\s*([\d\.\s,]{2,})", str(text))
         if not match:
-            match = re.search(r"([\d\.\s,]{2,})\s*€", str(text))
+            match = re.search(r"(?<![\d.\s,])([\d.\s,]{2,})€", str(text))
         if not match:
             return None
         try:

@@ -148,8 +148,8 @@ def sanitize_telegram_html(text: str) -> str:
     Everything else (style attrs, self-closing tags, <br/>, <div>, etc.) is stripped.
     """
     # Remove inline style attributes (Telegram ignores them and they break parsing)
-    text = re.sub(r'\s*style\s*=\s*"[^"]*"', '', text)
-    text = re.sub(r"\s*style\s*=\s*'[^']*'", '', text)
+    text = re.sub(r'(?<!\s)\s*style\s*=\s*"[^"]*"', '', text)
+    text = re.sub(r"(?<!\s)\s*style\s*=\s*'[^']*'", '', text)
     # Fix self-closing tags: <b/> → remove, <i/> → remove, etc.
     text = re.sub(r'<(b|i|u|s|code|pre)\s*/>', '', text, flags=re.IGNORECASE)
     # <br/> and <br> are not valid in Telegram: a new line is
@@ -182,7 +182,7 @@ def format_for_telegram(text: str) -> str:
     text = re.sub(r'`([^`\n]+)`', keep("code"), text)
     # Bullets first: the * that opens a line is not the start of an italic.
     text = re.sub(r'^[*\-]\s+', '• ', text, flags=re.MULTILINE)
-    text = re.sub(r'\[([^\]]+)\]\((https?://[^\)]+)\)',
+    text = re.sub(r'\[([^\[\]]+)\]\((https?://[^\)]+)\)',
                   convert_markdown_link, text)
     text = re.sub(r'^#+\s+(.*)', r'<b>\1</b>', text, flags=re.MULTILINE)
     text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)
@@ -319,7 +319,7 @@ def build_chat_messages(raw_markdown: str) -> list[str]:
 
     text_safe = _fence_re.sub(_protect, text)
 
-    link_pattern = re.compile(r'\[([^\]]+)\]\((https?://[^\)]+)\)')
+    link_pattern = re.compile(r'\[([^\[\]]+)\]\((https?://[^\)]+)\)')
     paragraphs = [
         part.strip()
         for part in re.split(r'\n\s*\n+', text_safe)
