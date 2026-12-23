@@ -230,3 +230,25 @@ def test_cloud_services_never_get_the_local_only_fields():
     with patch.object(llm_providers, "get", return_value={"type": "openai"}), \
             patch.object(llm_providers, "is_local", return_value=True):
         assert prov._body("m", [], False)["cache_prompt"] is True
+
+
+@pytest.mark.unit
+def test_the_title_of_a_notice_is_in_the_owners_language(monkeypatch):
+    import json as _json
+
+    from core.services import stream_emitter
+    monkeypatch.setattr(stream_emitter, "tr", lambda text, *a: f"it:{text}")
+    packet = _json.loads(stream_emitter.emit_notice("memory.saved", detail="x"))
+    assert packet["title"] == "it:Remembered"
+    assert _json.loads(stream_emitter.emit_notice("info", title="Già pronto"))["title"] == "Già pronto"
+
+
+@pytest.mark.unit
+def test_every_notice_title_has_its_translation():
+    import json as _json
+    from pathlib import Path
+
+    from core.services.stream_emitter import NOTICE_KINDS
+    import hestia_common
+    messages = _json.loads((Path(hestia_common.__file__).parent / "locales/it/messages.json").read_text(encoding="utf-8"))
+    assert [t for *_, t in NOTICE_KINDS.values() if t not in messages] == []

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat («do a complete review of everything again, looking for bugs») |
 | **Status** | Done |
 
@@ -57,6 +57,9 @@ Method: reading flow by flow, static checks on all the Python and TypeScript, th
 | 32 | Installer | Windows satellite with Ollama already installed never opened it to the central home; a relative folder broke Docker; uninstall with `--purge` stopped at the files written by the containers (Linux) or at the folder it was run from (Windows). | Fixed in both installers. |
 | 33 | Claude plugins | An empty memory or development list said «Loading…» forever; the guard for secrets did not look at notebook cells and multiple edits. | «Nothing to show.»; every kind of edit is read. |
 | 34 | Everywhere | Leftover Italian words and decimal comma fixed in the code, wrong for another language. | `tr`; one number writer (`hestia_common.display.localized`, `toLocaleString(locale())`). |
+| 35 | Site backend | Eight texts written by the .NET backend had no Italian (the message left in the queue, a failed connection…): the i18n gate did not read `.cs` files. | Translated; the gate reads them. |
+| 36 | Oracle | A turn that broke midway showed the technical error in the chat. | «I can't answer right now: try again later.» in the owner's language; the error stays in the log. |
+| 37 | Oracle | The small notices of an answer («Remembered», «Mood noted», «Document saved»…) reached the site and Telegram in English. | Translated where they are made (`stream_emitter.emit_notice`). |
 
 Regression tests: `Hestia-Oracle/tests/test_full_review_2026_12_23.py`,
 `Hestia-Telegram/tests/test_full_review_2026_12_23.py`, and one or more in the suites of Archive, Chronos, Atlas,

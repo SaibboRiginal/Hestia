@@ -8,7 +8,7 @@
 - [x] What was merged on 22 and 23 December
 - [x] Regression tests
 - [x] Docs, swagger
-- [ ] Site chat tried on the bench
+- [x] Site chat tried on the bench (new chat, reopen, reload, regenerate, stop and send, network drop, upload with a queued text)
 - [ ] Bench scripts brought up to the new pages
 - [ ] Precheck, PR, CI green
 - [ ] PR merged

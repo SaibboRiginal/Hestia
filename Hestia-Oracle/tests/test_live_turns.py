@@ -118,6 +118,7 @@ def test_a_crash_of_the_stream_ends_the_turn_with_an_error_frame():
     t = live_turns.start("s1", turn())
     frames = [json.loads(x) for x in live_turns.follow(t, heartbeat_s=0.05)]
     assert frames[-1]["type"] == "error" and t.done
+    assert "boom" not in frames[-1]["content"]  # the owner reads a sentence, the log keeps the error (2026-12-23)
 
 
 @pytest.mark.api

@@ -26,6 +26,8 @@ import time
 import uuid
 from typing import Iterator
 
+from hestia_common.i18n import t as tr
+
 logger = logging.getLogger("hestia_oracle.live_turns")
 
 HEARTBEAT_S = 15.0          # silence after which a follower gets a heartbeat line
@@ -130,7 +132,7 @@ def _run(turn: Turn, stream: Iterator[str]) -> None:
     except Exception as exc:  # the turn's own errors are already frames; this is a crash of the stream itself
         logger.exception("[🔄] event=live_turn_failed turn_id=%s session_id=%s error=%s fallback=error_frame",
                          turn.id, turn.session_id, exc)
-        turn.push(json.dumps({"type": "error", "content": str(exc)[:300]}) + "\n")
+        turn.push(json.dumps({"type": "error", "content": tr("I can't answer right now: try again later.")}) + "\n")
     finally:
         close = getattr(stream, "close", None)
         if callable(close):
