@@ -225,3 +225,5 @@ every client. An exercise is found by name or by id.
 
 - The live workout does not stop on a warm-up set without a load; a plan still being written no longer asks for a workout that does not exist.
 - Names of the records are in the owner's language.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): sets written by hand and imported exercise names are read without patterns that slow down on long text; ids made by the page come from the browser's secure generator.

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
-| **Status** | Implemented |
+| **Status** | In progress (medium notes) |
 
 ## 1. Today (verified in code and on GitHub)
 
@@ -28,12 +28,29 @@ No notice left open, and no more failure mails when nothing is broken.
 ## 3. Scope and design
 
 - `installer.yml`: the Mac check runs on `macos-26-intel`. Same checks (bash 3.2, BSD tools); the script does not
-  depend on the processor. Not `continue-on-error`: it would hide a real failure.
+  depend on the processor. shellcheck runs only on Linux, version fixed (Homebrew builds it from source on Intel: over 10 minutes). Not `continue-on-error`: it would hide a real failure.
 - All workflows: actions on their current major version (Node 24).
 - `tests.yml`, `governance-checks.yml`: token read-only; only the test job may write check runs (its report).
 - `images.yml` runs only on a tag: its new action versions are tried at the next release.
 
-No change to the product: no module, setting, text or endpoint.
+### Security notes on main (71: 29 high, 42 medium)
+
+The list on GitHub is not readable by the assistant (403): the same analysis (CodeQL 2.27.7, `code-scanning` suites) run on
+a copy of the repository gives the same notes at the same lines.
+
+| High | How many | What was done |
+|---|---|---|
+| Slow regular expressions | 14 | linear patterns or plain string reading (Plutus, Hercules, Echo, the fake model of the test bench) |
+| Clear-text logging | 3 | Hermes logs how many fields; the one in the test bench was a false alarm on a name, renamed |
+| Clear-text storage | 1 | the client secret no longer goes into the Google token file, which only Hestia's account can read |
+| Weak hashing | 2 | statement rows sha256 (old rows still recognised); MCP tokens are random, false alarm on a name, renamed |
+| Path from a typed value | 1 | a catalog opens only an existing language |
+| URL checks in tests | 4 | exact comparisons |
+| Browser: tags removed by pattern, weak random ids | 4 | `DOMParser`, `crypto.getRandomValues` |
+
+Medium notes (exceptions shown in answers: 29; log lines with typed values: 13): next step.
+
+No new setting or endpoint.
 
 ## 4. Acceptance criteria
 

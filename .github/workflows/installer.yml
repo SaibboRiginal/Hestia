@@ -52,11 +52,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: shellcheck
+        if: runner.os == 'Linux'   # it reads the scripts, the system does not matter
+        env:
+          VERSION: v0.12.0         # fixed: a new version with new rules must not turn an unchanged script red
         run: |
-          if ! command -v shellcheck >/dev/null; then
-            if command -v brew >/dev/null; then brew install shellcheck; else sudo apt-get install -y -qq shellcheck; fi
-          fi
-          shellcheck -S warning install.sh up-all.sh
+          curl -fsSL --retry 5 "https://github.com/koalaman/shellcheck/releases/download/${VERSION}/shellcheck-${VERSION}.linux.x86_64.tar.xz" | tar -xJ
+          "shellcheck-${VERSION}/shellcheck" -S warning install.sh up-all.sh
       - name: bash 3.2 syntax (macOS default bash)
         if: runner.os == 'macOS'
         run: /bin/bash -n install.sh && /bin/bash -n up-all.sh

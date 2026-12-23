@@ -77,7 +77,7 @@ Adding a new data source = implementing this interface and registering the conne
 | `GET` | `/api/gateway/mail/status` | Gmail state (authorized, can_send, error) |
 | `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
 | `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID) |
-| `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send `{to, subject, body}` via Gmail API (`gmail.send`) |
+| `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send via Gmail API (`gmail.send`) an email the owner approved: `{id, code}` of Iris' outbox, never a text (403 when not approved, 503 when Google is not linked) |
 | `POST` | `/api/gateway/mail/watch/run` | One mail check (history API) → new headers pushed to Iris; body `{trigger}` (agenda job `hecate.mail_watch`) |
 | `GET` | `/api/gateway/mail/watch` | Watcher state: agenda job, interval, cursor/last check/last error/pending, Pub/Sub push status |
 | `POST` | `/api/gateway/mail/watch/renew` | Renew Gmail push (`users.watch` on the Pub/Sub topic); `inactive` when not configured |
@@ -227,7 +227,8 @@ Hecate re-checks provider auth status every `hecate.auth.recheck_interval` secon
 
 **Token persistence (Google):** After every successful credential refresh or OAuth completion, the refreshed token (access + refresh) is automatically serialized to:
 the volume-mounted file at `GOOGLE_TOKEN_FILE` (default `/code/data/google_token.json`), the only place the
-token lives. An old `GOOGLE_REFRESH_TOKEN` / `GOOGLE_TOKEN_JSON` written by hand in `.env` is moved into that file at
+token lives, readable only by the account Hestia runs with. The client secret is not in it: its one place is the key saved by the card
+(an old file that is the only one to hold its client is left as it is). An old `GOOGLE_REFRESH_TOKEN` / `GOOGLE_TOKEN_JSON` written by hand in `.env` is moved into that file at
 start (`providers.google.adopt_env_token`, only when there is no file yet), and an old `GOOGLE_CREDENTIALS_JSON` /
 `GOOGLE_SERVICE_ACCOUNT_JSON` into the key `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT` (base64); then those lines are emptied
 through Hephaestus (`[🔄] event=google_env_lines_adopted`). The token's own granted scopes are used (asking for scopes

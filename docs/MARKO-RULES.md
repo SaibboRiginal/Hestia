@@ -93,6 +93,15 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
   language. Nothing in the code may name a language.
 - How, for every module: `docs/LANGUAGES.md`. Check: `python tools/governance/check_i18n.py` (precheck and CI).
 
+## R10 — Nothing leaves without the owner's explicit yes (2026-12-23)
+- «Non può succedere in automatico per nulla al mondo»: an email, or anything else written to other people or services in
+  his name, always waits for his tap on a card that shows all of it. Every time, for every caller: chat, routine,
+  external AI, module. No setting, no «from now on», no exception.
+- In code: the way out itself refuses (one-time code of the card), not the prompt and not the caller. Example: Iris'
+  outbox (`Hestia-Iris/app/outbox.py`) and Hecate's send. A new way out (messages, forms, purchases, invitations)
+  must be built the same way.
+- Not «leaving»: notifications to the owner and the backup on his own Drive, which he set up himself.
+
 ## R7 — Working style (2026-10-22, 2026-10-24)
 - Threads merge their own PR once CI is green, unless they need an answer from the owner; main must always be ready
   for a `git pull` and a test.

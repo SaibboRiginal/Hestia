@@ -278,6 +278,8 @@ Scope boundary:
 Email domain module.
 - Provides inbox/message/thread domain APIs.
 - Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
+  Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module
   subscriptions (`/api/email/subscriptions`, declared with `hestia_common.mail_client`), stores the full mail in
   Archive as a raw record under the subscriber's domain (durable, deduped), then rings the module
@@ -866,6 +868,17 @@ This creates:
 - Hub registry is in memory: every service (Python ones, Hermes, the .NET WebUI) re-registers every 60 s, so it comes
   back after a Hub restart; the Hub shows a service offline after 180 s without a registration. Hermes and the WebUI
   missed this until 2026-10-19 (found by the cloud test bench, `docs/work/2026-10-19-cloud-test-bench/`).
+
+## Text from outside and secrets (GitHub security checks)
+
+GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `docs/work/2026-12-23-github-notices`):
+
+- a regular expression on text from outside (mail, statements, chat, notifications) must take linear time: no `\s*` or
+  `.*` next to something that matches the same characters; collapse the spaces first (`" ".join(text.split())`), exclude
+  the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
+- a file path is never built from a typed value: pick the entry from the folder's list;
+- a log line says how many secrets or fields, never which; a secret has one place;
+- HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
 ## Dependency and Flow Map
 

@@ -816,7 +816,7 @@ def flow_mcp(ctx: dict) -> None:
         return f"wrong 401 · write with read-only refused · limit {codes} · revoked 401"
     step(A, "401 wrong/revoked token, 403 write with read-only, 429 over the limit")(refusals)
 
-    def oauth_meta():
+    def discovery_page():
         code, meta = http("GET", f"{WEBUI}/.well-known/oauth-authorization-server")
         need(code == 200 and "authorization_endpoint" in str(meta), f"metadati OAuth → {code} {str(meta)[:200]}")
         code, prm = http("GET", f"{WEBUI}/.well-known/oauth-protected-resource")
@@ -825,7 +825,7 @@ def flow_mcp(ctx: dict) -> None:
                                                             "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"]})
         need(code in (200, 201) and reg.get("client_id"), f"client registration → {code} {str(reg)[:200]}")
         return f"OAuth metadata, protected resource and dynamic registration ok (client {reg['client_id'][:8]}…)"
-    step(A, "claude.ai connector: OAuth 2.1 metadata and client registration")(oauth_meta)
+    step(A, "claude.ai connector: OAuth 2.1 metadata and client registration")(discovery_page)
 
 
 # ── WebUI in Chromium: pages with data, Home, notifications, chat ────────────

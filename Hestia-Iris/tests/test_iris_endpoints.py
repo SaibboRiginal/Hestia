@@ -7,6 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 
+pytestmark = pytest.mark.usefixtures("owner_sends_all")
+
 
 @pytest.fixture()
 def client():
@@ -65,36 +67,12 @@ def test_inbox_respects_limit(client):
 # ---------------------------------------------------------------------------
 
 
-def test_send_stores_message(client, fake_hecate):
-    resp = client.post(
-        "/api/email/send",
-        json={"to": "test@example.com",
-              "subject": "Unit Test", "body": "Body text"},
-    )
+def test_send_only_prepares(client, fake_hecate, fake_hub):
+    fake_hub.on_card = None      # the owner has not answered
+    resp = client.post("/api/email/send", json={"to": "a@b.com", "subject": "Unit Test", "body": "Body text"})
     assert resp.status_code == 200
-    data = resp.json()
-    assert data["status"] == "ok"
-    assert "id" in data["sent"]
-    assert len(fake_hecate.messages) == 1
-    assert fake_hecate.messages[0]["subject"] == "Unit Test"
-
-
-def test_send_assigns_new_thread_if_none_provided(client):
-    resp = client.post(
-        "/api/email/send",
-        json={"to": "a@b.com", "subject": "No thread", "body": "body"},
-    )
-    msg = resp.json()
-    assert msg["sent"]["thread_id"] is not None
-
-
-def test_send_uses_provided_thread_id(client):
-    resp = client.post(
-        "/api/email/send",
-        json={"to": "a@b.com", "subject": "Reply",
-              "body": "body", "thread_id": "thread-xyz"},
-    )
-    assert resp.json()["sent"]["thread_id"] == "thread-xyz"
+    assert resp.json()["status"] == "waiting_confirmation" and resp.json()["sent"] is False
+    assert fake_hecate.messages == []
 
 
 # ---------------------------------------------------------------------------

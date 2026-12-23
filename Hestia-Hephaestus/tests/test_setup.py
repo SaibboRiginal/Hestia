@@ -227,7 +227,7 @@ def test_tunnel_first_start_downloads_the_image_as_a_tracked_job(monkeypatch, tm
     tunnel.init(tmp_path)
     tunnel.downloads()._sources["docker"] = pull
     out = tunnel.start(dock, wait=10)
-    assert out["phase"] == "ready" and out["url"].endswith("trycloudflare.com")
+    assert out["phase"] == "ready" and out["url"].endswith(".trycloudflare.com")
     job = next(j for j in tunnel.downloads().list() if j["source"] == "docker")
     assert job["state"] == "done" and job["module"] == "hephaestus"
     tunnel.stop(dock)

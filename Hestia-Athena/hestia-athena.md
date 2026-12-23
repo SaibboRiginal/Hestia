@@ -475,3 +475,5 @@ Recaps, thinking and talk windows follow the local day and hours: `TZ` in the co
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 Times («3 min ago») and the mood label of the plugin are in the owner's language.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the page of the recaps reads their HTML with the browser's parser and draws only words and bold.

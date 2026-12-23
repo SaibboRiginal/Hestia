@@ -200,3 +200,5 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: help on «External engine», «If the external engine does not answer» and «Language»; mode options without the module name; «How much it must resemble your voice» is a slider «Tolerant ↔ Strict».
 
 **2026-12-14 settings cleanup step 2 (`docs/work/2026-12-14-settings-cleanup`)**: `GET /api/voice/usecases/options` (listening uses) feeds «Where I recognise only your voice», shown as checkboxes. The engine cooldown and prices are `technical`.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): making a text speakable takes the same short time on endless brackets.

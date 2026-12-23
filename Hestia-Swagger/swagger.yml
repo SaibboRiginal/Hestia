@@ -3435,7 +3435,7 @@ paths:
   /api/gateway/mail/send:
     post:
       tags: [Hecate]
-      summary: Send an email (SMTP)
+      summary: Send an email the owner approved (text collected from Iris' outbox, never from the caller)
       servers:
         - url: http://localhost:19003
       requestBody:
@@ -3444,14 +3444,14 @@ paths:
           application/json:
             schema:
               type: object
-              required: [to, subject, body]
+              required: [id, code]
               properties:
-                to: {type: string}
-                subject: {type: string}
-                body: {type: string}
+                id: {type: string, description: email id in Iris' outbox}
+                code: {type: string, description: one-time code of the owner's card}
       responses:
         "200": {description: "{status, sent}"}
-        "503": {description: Provider not configured or SMTP error}
+        "403": {description: Not approved by the owner}
+        "503": {description: Google not linked or Gmail error}
 
   /api/gateway/mail/watch/run:
     post:
@@ -3862,7 +3862,7 @@ paths:
   /api/email/send:
     post:
       tags: [Iris]
-      summary: Send an email via Iris domain service
+      summary: Prepare an email and ask the owner to send it (never sends)
       servers:
         - url: http://localhost:19012
       requestBody:
@@ -3883,7 +3883,55 @@ paths:
                   type: string
       responses:
         "200":
-          description: "{status, sent}"
+          description: "{status: waiting_confirmation, sent: false, message}"
+
+  /api/email/outbox/{email_id}/answer:
+    post:
+      tags: [Iris]
+      summary: "The owner's tap on the card (called by Hermes)"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: email_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+                action: {type: string, enum: [send, cancel]}
+                client: {type: string}
+      responses:
+        "200":
+          description: "{status, message}"
+        "403": {description: Wrong or missing code}
+        "409": {description: Not waiting any more}
+
+  /api/email/outbox/{email_id}/release:
+    post:
+      tags: [Iris]
+      summary: "The mailbox owner (Hecate) collects the approved text, once"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: email_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200":
+          description: "{to, subject, body}"
+        "403": {description: Wrong or missing code}
+        "409": {description: Not waiting any more}
 
   /api/email/subscriptions:
     post:
@@ -9455,7 +9503,7 @@ paths:
       summary: Fixed texts for the WebUI and plugins in a language (English source → translation)
       description: >-
         messages = locales/<lang>/messages.json (English source text → that language, today only it); English and a
-        language without a catalog return an empty map (the source texts are English). No lang = the personal
+        language without a catalog return an empty map (the source texts are English); only existing languages are opened. No lang = the personal
         setting themis.personal.language.
       servers:
         - url: http://localhost:19016

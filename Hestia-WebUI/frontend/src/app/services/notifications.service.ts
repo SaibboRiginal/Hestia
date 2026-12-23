@@ -256,6 +256,12 @@ function toneOf(level: NotificationLevel): 'info' | 'success' | 'danger' | 'warn
   return level === 'error' ? 'danger' : level === 'warning' ? 'warning' : level === 'success' ? 'success' : 'info';
 }
 
+/** The words of a text with HTML in it, line breaks kept. */
+export function textOnly(html: string): string {
+  // DOMParser runs no scripts/handlers (unlike innerHTML on a detached element).
+  return new DOMParser().parseFromString(html, 'text/html').body.textContent || '';
+}
+
 /** Hermes messages are Telegram-style HTML: plain text for toasts. */
 export function plain(html: string): string {
   if (typeof DOMParser === 'undefined') return html;

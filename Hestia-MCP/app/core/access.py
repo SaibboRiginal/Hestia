@@ -22,7 +22,7 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 logger = logging.getLogger("hestia_mcp.access")
 
 TOKEN_PREFIX = "hst_"          # access of kind token (made on the Access page)
-OAUTH_TOKEN_PREFIX = "hso_"    # short-lived access token of an access of kind oauth (core/oauth.py)
+SHORT_TOKEN_PREFIX = "hso_"    # short-lived access token of an access of kind oauth (core/oauth.py)
 SCOPES = ("read", "write")
 _STORE = "api/mcp-access-store/accesses"
 
@@ -34,6 +34,7 @@ class AccessError(Exception):
 
 
 def hash_token(token: str) -> str:
+    """One fast sha256 is right here: a token is 256 random bits made by us, never a password someone chose."""
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
@@ -205,7 +206,7 @@ class AccessStore:
     def verify(self, token: str) -> tuple[dict | None, str]:
         """``(access, "")`` for a usable token, ``(None, why)`` otherwise (unknown | revoked | expired)."""
         token = str(token or "").strip()
-        if not token.startswith((TOKEN_PREFIX, OAUTH_TOKEN_PREFIX)) or len(token) < 20:
+        if not token.startswith((TOKEN_PREFIX, SHORT_TOKEN_PREFIX)) or len(token) < 20:
             return None, "unknown"
         digest = hash_token(token)
         now = time.time()

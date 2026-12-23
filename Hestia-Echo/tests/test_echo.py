@@ -7,6 +7,7 @@ Markers: unit, api
 import base64
 import math
 import struct
+import time
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -143,6 +144,14 @@ def test_speakable_drops_markdown_links_code_and_emoji():
     t = audio.speakable("**Ciao** Marko! 🎉 Vedi [qui](https://x.y) e `codice`.\n```py\nprint(1)\n```\n- punto uno")
     assert "**" not in t and "🎉" not in t and "https" not in t and "print" not in t
     assert "Ciao Marko!" in t and "Vedi qui" in t and "punto uno." in t
+
+
+def test_speakable_is_quick_on_endless_brackets():
+    start = time.monotonic()
+    audio.speakable("[" * 60000)
+    audio.speakable("<" * 60000)
+    audio.speakable("[a](" * 20000)
+    assert time.monotonic() - start < 2
 
 
 def test_shorten_cuts_at_sentence():

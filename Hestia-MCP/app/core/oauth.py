@@ -39,7 +39,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from core.access import (OAUTH_TOKEN_PREFIX, SCOPES, AccessError, AccessStore, RateLimiter, hash_token, usable)
+from core.access import (SCOPES, SHORT_TOKEN_PREFIX, AccessError, AccessStore, RateLimiter, hash_token, usable)
 from core.catalog import EXTERNAL
 from core.mcp_settings import OAUTH_TOKEN_MINUTES, settings
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -325,7 +325,7 @@ class OAuthServer:
     def _tokens(self) -> tuple[str, str, str, int]:
         minutes = int(settings.get(OAUTH_TOKEN_MINUTES))
         expires = (_now() + timedelta(minutes=minutes)).isoformat()
-        return (OAUTH_TOKEN_PREFIX + secrets.token_urlsafe(32), REFRESH_PREFIX + secrets.token_urlsafe(32), expires,
+        return (SHORT_TOKEN_PREFIX + secrets.token_urlsafe(32), REFRESH_PREFIX + secrets.token_urlsafe(32), expires,
                 minutes * 60)
 
     def _revoke_quietly(self, access_id: str | None, why: str) -> None:
@@ -415,7 +415,7 @@ class OAuthServer:
         access = None
         if token.startswith(REFRESH_PREFIX):
             access = self.store.by_refresh(hash_token(token))
-        elif token.startswith(OAUTH_TOKEN_PREFIX):
+        elif token.startswith(SHORT_TOKEN_PREFIX):
             status, payload = self.store._archive("GET", f"{_STORE}/accesses/by-hash/{hash_token(token)}")
             access = payload if status < 400 and isinstance(payload, dict) else None
         if access and access.get("kind") == "oauth" and (

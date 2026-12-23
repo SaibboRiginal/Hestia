@@ -311,6 +311,9 @@ Question: `reminder_event(..., question={kind, options, allow_other, service, pa
 `_question`: the notification asks like the chat card (confirm, single/multiple choice, free text, «Other…») on every
 client and the answer reaches `path` as `{...body, answer, answers, client, notification_id}` (dossier `docs/work/2026-10-30-questions-in-notifications`).
 
+Anything written to other people waits for the owner's tap (`docs/MARKO-RULES.md` R10): its `actions` carry a one-time
+code in `body`, which clients never see. Example: `Hestia-Iris/app/outbox.py`.
+
 ## Plugin client (`hestia_common.plugin_client`) + WebUI SDK (`webui-sdk/`)
 
 `<hxk-icon name size tone>`: same icon names and paths as the WebUI `hx-icon` (checked by `tools/governance/check_icons.py`); `tone` = success · warning · danger · info · accent · muted. Plugins draw no emoji. Added 2026-10-20: `bookmark` (Oracle Memoria page).
@@ -674,3 +677,5 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 
 `locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). `STICKERS` + `stickers` = the same orders as a picture, for a client without a page (Telegram). Dossier `docs/work/2026-12-22-mascot-game`. The Italian of the pet's menu and pace and of the help of «Image model» is in `locales/it/messages.json`.
 The names of the ready-made characters are in `locales/it/messages.json` (woman with white hair, Moss, Snow, Drop, Sprout, Ember, Fluff, Mochi, Soot).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.

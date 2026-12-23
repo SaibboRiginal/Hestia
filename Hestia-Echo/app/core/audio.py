@@ -153,9 +153,9 @@ def trailing_silence_ms(wav16k: bytes, threshold: float = 0.012) -> int:
 # ── text made speakable ──────────────────────────────────────────────────────
 _CODE_BLOCK = re.compile(r"```.*?(```|$)", re.DOTALL)
 _INLINE_CODE = re.compile(r"`([^`]*)`")
-_MD_LINK = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+_MD_LINK = re.compile(r"\[([^\[\]]+)\]\([^)\[]+\)")
 _URL = re.compile(r"https?://\S+")
-_HTML = re.compile(r"<[^>]+>")
+_HTML = re.compile(r"<[^<>]+>")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF☀-➿️‍⬀-⯿]")
 _MD_MARKS = re.compile(r"(^|\s)[#>]+\s|[*_~|]+")
 _BULLET = re.compile(r"^\s*[-•]\s+", re.MULTILINE)
