@@ -25,11 +25,21 @@ const MODES: { id: HestiaMode; label: string }[] = [
   { id: 'hestia', label: '{assistant}' },
 ]
 const PANES: Record<HestiaPane, string> = { memory: 'Memory', status: 'Status', development: 'Development', help: 'How it works' }
+// Each choice is also a command of its own, so typing «/hes» lists them all with what they do.
+const SHORTCUTS: { verb: string; does: string; hint?: string }[] = [
+  { verb: 'remember', does: 'Saves in the memory of {assistant} the lasting facts of this chat, or the one you write', hint: '[fact]' },
+  { verb: 'memory', does: 'What {assistant} remembers about you', hint: '[words]' },
+  { verb: 'status', does: 'Says whether all of Hestia works' },
+  { verb: 'development', does: 'The latest changes to Hestia that were asked for' },
+  { verb: 'fix', does: 'Claude finds what is wrong with Hestia and repairs it', hint: '[what is wrong]' },
+  { verb: 'tools', does: 'Claude keeps answering, and can use Hestia' },
+  { verb: 'help', does: 'How it works' },
+]
 const COMMANDS = 'on · tools · off · remember · memory · status · development · fix · import-memory · refresh · help'
 
 // Texts people read: English here, translated by the owner's language (Hestia's «Language» setting, carried by
 // `assistant_profile`); Italian until Hestia has answered once, like hestia_common.i18n.
-const CATALOGS: Record<string, { messages: Record<string, string>; words: Record<string, string[]> }> = { it }
+const CATALOGS: Record<string, { messages: Record<string, string>; words: Record<string, string[]>; greetings: string[] }> = { it }
 const FALLBACK: HestiaVoice = { language: 'it', name: 'Hestia' }
 
 // `{assistant}` is always filled; the other holes come from the caller.
@@ -46,6 +56,17 @@ export const verbOf = (typed: string): string => {
     for (const [verb, said] of Object.entries(cat.words)) if (said.includes(w)) return verb
   }
   return w
+}
+
+// The first message that calls the assistant by name switches her on: «Hestia, …», «Ciao Hestia …». Without a greeting the
+// name must be set apart («Hestia non parte» talks about the app, not to it).
+const GREETINGS = ['hi', 'hello', 'hey', 'ok', 'good morning', 'good evening']
+const HUMAN = ['composer', 'bridge', 'sdk', 'unclassified']
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export const callsHer = (text: string, name: string): boolean => {
+  const hello = [...GREETINGS, ...Object.values(CATALOGS).flatMap(c => c.greetings)].map(literal).join('|')
+  const who = `(?:${literal(name)}|h?estia)`
+  return new RegExp(`^\\s*(?:(?:${hello})[\\s,!]+${who}(?![\\p{L}\\p{N}_-])|${who}\\s*(?:[,;:!?…]|\\.(?!\\S)|$))`, 'iu').test(text)
 }
 
 // The language and the assistant's name, kept across sessions so the band is right also before Hestia is on.
@@ -136,6 +157,7 @@ const HELP: { title: string; detail: string }[] = [
   { title: 'Off', detail: 'Plain Claude: nothing of Hestia comes in and its tools are blocked.' },
   { title: 'Claude', detail: 'Claude stays Claude, and can use Hestia: the memory, the state, the work on the code, the settings.' },
   { title: '{assistant}', detail: 'You talk with {assistant}: personality, your instructions, the memories about you, and all the tools of Hestia.' },
+  { title: 'In a new chat', detail: 'Start the message with «Hi {assistant}» and it switches on by itself. Or send /hestia: on, and off again.' },
   { title: 'Remember', detail: 'Claude rereads this conversation and saves in the memory of {assistant} the lasting facts about you.' },
   { title: 'Memory', detail: 'What {assistant} remembers about you. You can also write a fact to save.' },
   { title: 'Status', detail: 'The parts of Hestia, and whether each one is on.' },
@@ -372,6 +394,56 @@ async function remember($: EngineInterface, text: string): Promise<string> {
   }
 }
 
+async function runVerb($: EngineInterface, cfg: Cfg, verb: string, arg: string): Promise<{ text: string }> {
+  const off = async () => (await currentMode($, cfg)) === 'off'
+  const offText = async () => ({ text: tr(await langOf($), 'Hestia is off: switch it on with /hestia.') })
+  switch (verb) {
+    // Alone it is a switch: on, or off again.
+    case '':
+      return { text: await setMode($, cfg, (await off()) ? 'hestia' : 'off') }
+    case 'on':
+    case 'hestia':
+      return { text: await setMode($, cfg, 'hestia') }
+    case 'tools':
+      return { text: await setMode($, cfg, 'tools') }
+    case 'off':
+      return { text: await setMode($, cfg, 'off') }
+    case 'remember':
+      if (await off()) return offText()
+      return { text: await remember($, arg) }
+    case 'memory':
+    case 'status':
+    case 'development': {
+      if (await off()) return offText()
+      await openPane($, verb, arg)
+      const lang = await langOf($)
+      return { text: tr(lang, '{pane} pane open.', { pane: tr(lang, PANES[verb]).toLowerCase() }) }
+    }
+    // Works while off too: a stopped Hestia is started from here.
+    case 'fix':
+    case 'start':
+      return { text: await fix($, arg) }
+    case 'import-memory':
+      if (await off()) return offText()
+      handToClaude($, IMPORT_PROMPT)
+      return { text: tr(await langOf($), 'Preparing the preview of Claude’s memory: nothing is saved without your ok.') }
+    case 'help':
+      await openPane($, 'help')
+      return { text: tr(await langOf($), '{pane} pane open.', { pane: `«${tr(await langOf($), PANES.help)}»` }) }
+    case 'refresh': {
+      const got = await loadProfile($, true)
+      await loadStatus($, true)
+      const lang = await langOf($)
+      return { text: got ? tr(lang, 'Profile refreshed ({revision}).', { revision: got.revision }) : tr(lang, 'Hestia does not answer.') }
+    }
+    default: {
+      const m = await currentMode($, cfg)
+      const lang = await langOf($)
+      return { text: tr(lang, 'Hestia: {mode}. Commands: {commands}', { mode: tr(lang, MODES.find(o => o.id === m)!.label), commands: COMMANDS }) }
+    }
+  }
+}
+
 export const register: Register = (on, options) => {
   const cfg: Cfg = {
     start: (['off', 'tools', 'hestia'] as const).find(m => m === options.default_mode) ?? 'off',
@@ -380,11 +452,14 @@ export const register: Register = (on, options) => {
 
   on('session.start', async ($, e, next) => {
     await recallVoice($)
+    const lang = await langOf($)
     await $.command.register({
       name: 'hestia',
-      description: `Hestia: ${COMMANDS}`,
-      argumentHint: '[on|tools|off|remember|memory|status|development|fix|import-memory|refresh|help]',
+      description: tr(lang, 'Switches Hestia on or off in this chat'),
     })
+    for (const s of SHORTCUTS) {
+      await $.command.register({ name: `hestia-${s.verb}`, description: tr(lang, s.does), ...(s.hint ? { argumentHint: tr(lang, s.hint) } : {}) })
+    }
     // Nothing reaches Hestia while off: no network, no consent prompt in sessions that never use her.
     if ((await currentMode($, cfg)) !== 'off' && cfg.configured) void loadProfile($)
     // A fault shows up by itself. Only while Hestia answers: a stopped or not yet allowed one is not called over and over.
@@ -396,58 +471,23 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'hestia' }, async ($, e) => {
     const [typed = '', ...rest] = e.args.trim().split(/\s+/)
-    const arg = rest.join(' ')
-    const verb = verbOf(typed)
-    const off = async () => (await currentMode($, cfg)) === 'off'
-    const offText = async () => ({ text: tr(await langOf($), 'Hestia is off: switch it on with /hestia on or /hestia tools.') })
-    switch (verb) {
-      case 'on':
-      case 'hestia':
-        return { text: await setMode($, cfg, 'hestia') }
-      case 'tools':
-        return { text: await setMode($, cfg, 'tools') }
-      case 'off':
-        return { text: await setMode($, cfg, 'off') }
-      case 'remember':
-        if (await off()) return offText()
-        return { text: await remember($, arg) }
-      case 'memory':
-      case 'status':
-      case 'development': {
-        if (await off()) return offText()
-        await openPane($, verb, arg)
-        const lang = await langOf($)
-        return { text: tr(lang, '{pane} pane open.', { pane: tr(lang, PANES[verb]).toLowerCase() }) }
-      }
-      // Works while off too: a stopped Hestia is started from here.
-      case 'fix':
-      case 'start':
-        return { text: await fix($, arg) }
-      case 'import-memory':
-        if (await off()) return offText()
-        handToClaude($, IMPORT_PROMPT)
-        return { text: tr(await langOf($), 'Preparing the preview of Claude’s memory: nothing is saved without your ok.') }
-      case 'help':
-        await openPane($, 'help')
-        return { text: tr(await langOf($), '{pane} pane open.', { pane: `«${tr(await langOf($), PANES.help)}»` }) }
-      case 'refresh': {
-        const got = await loadProfile($, true)
-        await loadStatus($, true)
-        const lang = await langOf($)
-        return { text: got ? tr(lang, 'Profile refreshed ({revision}).', { revision: got.revision }) : tr(lang, 'Hestia does not answer.') }
-      }
-      default: {
-        const m = await currentMode($, cfg)
-        const lang = await langOf($)
-        return { text: tr(lang, 'Hestia: {mode}. Commands: {commands}', { mode: tr(lang, MODES.find(o => o.id === m)!.label), commands: COMMANDS }) }
-      }
+    return runVerb($, cfg, verbOf(typed), rest.join(' '))
+  })
+  for (const { verb } of SHORTCUTS) on('command.run', { command: `hestia-${verb}` }, ($, e) => runVerb($, cfg, verb, e.args.trim()))
+
+  // Called by name in a chat where nobody chose yet: she is on before Claude reads the message. An «off» pressed by hand stays.
+  on('prompt.submit', async ($, e, next) => {
+    if (cfg.configured && !e.command && !e.isMeta && HUMAN.includes(e.origin.kind) && (await read($, mode)) === null
+      && cfg.start !== 'hestia' && callsHer(e.text, (await langOf($)).name)) {
+      $.ui.toast(await setMode($, cfg, 'hestia'))
     }
+    return next(e)
   })
 
   // Off: Hestia's tools stay behind ToolSearch (the engine's own rule for MCP) and their calls are refused.
   on('tool.check', async ($, e, next) => {
     if (isHestiaTool(e.tool) && (await currentMode($, cfg)) === 'off') {
-      return { decision: 'deny', reason: 'Hestia is off in this session: ask to switch it on with /hestia on.' }
+      return { decision: 'deny', reason: 'Hestia is off in this session: ask to switch it on with /hestia.' }
     }
     return next(e)
   }).catch(($, e, next) => (next.called ? next(e) : { decision: 'deny' as const }))
