@@ -171,7 +171,7 @@ jobs:
     timeout-minutes: 75
     env:
       SQL: docker exec hestia_db psql -U hestia_admin -d hestia_memory -At -c
-      KEPT: hercules_records selfcare_records wardrobe_records people_records food_records deadlines_records setting_values
+      KEPT: hercules_records selfcare_records wardrobe_records people_records food_records deadlines_records setting_values chat_history
     steps:
       - name: Install the published release
         run: |
@@ -213,7 +213,7 @@ jobs:
             checked=$((checked + 1))
           done < "$HOME/before.txt"
           test "$checked" = "$(echo $KEPT | wc -w)"
-      - name: The characters and the page that lets an external AI in, in a browser
+      - name: Every page, the characters and the page that lets an external AI in, in a browser
         run: |
           cd "$HOME/Hestia"
           python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
