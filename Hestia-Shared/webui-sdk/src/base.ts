@@ -30,6 +30,14 @@ export class HestiaElement extends LitElement {
       this.host?.assistant({ label: d.label || this.ctx?.title || this.ctx?.id || '', prompt: d.prompt,
                              suggestions: d.suggestions?.length ? d.suggestions : undefined, hints: { page: this.ctx?.id ?? '' } });
     });
+    // The box of the page (hxk-say) and the figure's seat (hxk-hero).
+    this.addEventListener('hxk-say', (e: Event) => {
+      const d = (e as CustomEvent).detail ?? {};
+      e.stopPropagation();
+      this.host?.say?.(d.text, { page: this.ctx?.id ?? '', ...(this.ctx?.params ?? {}), ...(d.hints ?? {}) });
+    });
+    this.addEventListener('hxk-box', (e: Event) => { e.stopPropagation(); this.host?.box?.(); });
+    this.addEventListener('hxk-seat', (e: Event) => { e.stopPropagation(); this.host?.seat?.((e as CustomEvent).detail); });
   }
 
   /** Subscribe to a host event for the element's lifetime. */

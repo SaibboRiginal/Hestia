@@ -36,8 +36,8 @@ class Source:
 _AGENDA = Source(service="chronos", path="api/agenda/items", value=("key", "id"), typed=True,
                  where={"status": ("confirmed", "paused")})
 _COACH = Source(tool="coach_week", at="days.*.items", value=("key", "id"), label=("title", "start_at"))
-_EVENT = Source(tool="agenda", args={"days": 30}, where={"kind": ("event",)}, label=("title", "start"),
-                fill={"provider": "provider", "calendar_id": "calendar_id"})
+_EVENT = Source(tool="agenda", args={"days": 30}, where={"kind": ("event",)}, value=("external_id",),
+                label=("title", "start_at"), fill={"provider": "source"})
 _SERVICES = Source(service="themis", path="api/settings/modules", at="modules", value=("module",), label=("part",), part=True)
 _FORGE = Source(service="hephaestus", path="api/hephaestus/forge/tasks", at="tasks", value=("task_id", "id"),
                 label=("title", "request"))
@@ -73,6 +73,7 @@ LISTS: dict[str, Source] = {
     "agenda_assistant_run.ref": replace(_AGENDA, having="action"), "chronos:ref": _AGENDA, "chronos:parent": replace(_AGENDA, other_than="ref"), "coach_move.ref": _COACH, "coach_skip.ref": _COACH,
     "calendar_delete_event.event_id": _EVENT, "calendar_update_event.event_id": _EVENT,
     "special_remove.key": Source(tool="special_list", value=("key",), label=("title", "next")),
+    "planned_change.key": Source(tool="planned_list", value=("key",), label=("text",)),
     "routine_run.key": Source(tool="routine_list", value=("key", "id")),
     "routine_from_template.template_id": Source(tool="routine_templates", at="templates", label=("label",)),
     "agenda_assistant_from_template.template_id": Source(tool="agenda_assistant_templates", at="templates",
@@ -124,6 +125,9 @@ LISTS: dict[str, Source] = {
     "calliope:document": Source(tool="document_created_list"),
     "document_pin.document_id": Source(service="archive", path="api/documents", at="", value=("id",),
                                        label=("filename", "title", "name")),
+    "email_answer.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
+    "email_done.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
+    "scout_mark.house": Source(service="scout", path="api/ui/listings", args={"limit": 60}, label=("title", "address")),
     "email_thread.id": Source(tool="email_search", at="messages", value=("thread_id", "id"), label=("subject", "from")),
     # development and system
     "forge_approve.task_id": replace(_FORGE, where={"state": ("proposed", "awaiting_review")}),
@@ -161,6 +165,8 @@ CHOICES: dict[str, list[tuple[str, str]]] = {
     "agenda.kind": [("event", "Event"), ("task", "alt::Task"), ("reminder", "Reminder")],
     "agenda.source": [("google", "Google"), ("outlook", "Outlook"), ("hestia", "{assistant}")],
     "chronos:provider": [("google", "Google"), ("outlook", "Outlook")],
+    **{f"calendar_{x}_event.provider": [("local", "{assistant}"), ("google", "Google"), ("outlook", "Outlook")]
+       for x in ("update", "delete")},
     "deadlines_list.status": [("open", "f.pl::Open"), ("done", "f.pl::Done"), ("all", "All")],
     "deadlines_add.recurrence": [("none", "Never"), ("monthly", "Every month"), ("bimonthly", "Every 2 months"),
                                  ("quarterly", "Every 3 months"), ("semiannual", "Every 6 months"), ("yearly", "Every year")],
@@ -203,6 +209,7 @@ HIDDEN: dict[str, tuple[str, ...]] = {
 
 # Optional arguments asked anyway (they can be skipped): without them the action has nothing to do.
 ASK: dict[str, tuple[str, ...]] = {
+    "scout_mark": ("mark", "visit_at"),
     "calendar_update_event": ("updates.title", "updates.start_datetime", "updates.end_datetime"),
     "agenda_assistant_move": ("start_at",), "agenda_assistant_move_occurrence": ("start_at",),
     "agenda_assistant_link": ("parent",), "create_event": ("end_datetime",),
@@ -230,7 +237,7 @@ KINDS: dict[str, str] = {
     "chronos:occurrence": "datetime", "special_propose.day": "date", "presence_dnd_on.until": "datetime",
     "kairos:due": "date", "hera:birthday": "date", "hera:date_day": "date", "new_activity.due": "date",
     "fitness_postpone.to": "date", "fitness_activity_outcome.to": "datetime", "system_log.since": "text",
-    "forge_set_claude_schedule.night": "text",
+    "forge_set_claude_schedule.night": "text", "scout_mark.visit_at": "datetime",
 }
 
 # An object argument asked piece by piece: (name inside the object, argument name whose label and shape it takes).

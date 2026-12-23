@@ -75,7 +75,7 @@ Adding a new data source = implementing this interface and registering the conne
 | `PUT` | `/api/gateway/calendar/events/{id}` | Update event on target provider |
 | `DELETE` | `/api/gateway/calendar/events/{id}` | Delete event on target provider |
 | `GET` | `/api/gateway/mail/status` | Gmail state (authorized, can_send, error) |
-| `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
+| `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`; `light=true` = headers and first words only. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
 | `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID) |
 | `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send via Gmail API (`gmail.send`) an email the owner approved: `{id, code}` of Iris' outbox, never a text (403 when not approved, 503 when Google is not linked) |
 | `POST` | `/api/gateway/mail/watch/run` | One mail check (history API) → new headers pushed to Iris; body `{trigger}` (agenda job `hecate.mail_watch`) |
@@ -463,4 +463,11 @@ goes to the log; a token that cannot be written to `data/` keeps its old `.env` 
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 What a client reads when mail, calendar or Drive is not linked is how to link it (`_mail_problem`); the technical reason stays
+in the log.
+
+### All-day events (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.3)
+
+`PUT /api/gateway/calendar/events/{id}`: `updates.all_day` true sends whole days (Google `date`, Outlook `isAllDay`), false a time; a change between the two works.
+Outlook's all-day events are created and read as bare dates like Google's, and its times say they are UTC.
+
 in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»

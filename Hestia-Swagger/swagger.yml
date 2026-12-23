@@ -2890,6 +2890,11 @@ paths:
           description: Comma list of statuses to leave out (the assistant agenda reads its live rules with cancelled,completed).
           schema:
             type: string
+        - name: exclude_source
+          in: query
+          description: One origin to leave out (hestia = only the calendar of the owner).
+          schema:
+            type: string
         - name: external_ids
           in: query
           description: Comma list of external ids (only those items, whatever their status).
@@ -3421,13 +3426,14 @@ paths:
   /api/gateway/mail/messages:
     get:
       tags: [Hecate]
-      summary: Search the mailbox (IMAP)
+      summary: Search the mailbox (Gmail API)
       servers:
         - url: http://localhost:19003
       parameters:
         - {name: q, in: query, schema: {type: string}, description: "free text or raw IMAP criteria, e.g. FROM \"x\""}
         - {name: since, in: query, schema: {type: string}, description: ISO date}
         - {name: limit, in: query, schema: {type: integer, default: 50}}
+        - {name: light, in: query, schema: {type: boolean, default: false}, description: headers and first words only}
       responses:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
@@ -3859,6 +3865,109 @@ paths:
         "200":
           description: "{status, query, count, messages[]}"
 
+  /api/email/today:
+    get:
+      tags: [Iris]
+      summary: "The «Email» page: who waits, the mail since yesterday by group (looks at the mailbox in the background)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{waiting[], groups[{id, label, icon, color, done, page, items[]}], arrived, unsorted, problem, synced_at, looking}"}
+
+  /api/email/count:
+    get:
+      tags: [Iris]
+      summary: "How many mails wait for an answer (badge)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{waiting}"}
+
+  /api/email/waiting:
+    get:
+      tags: [Iris]
+      summary: "Who waits for an answer, short (MCP tool email_waiting)"
+      servers:
+        - url: http://localhost:19012
+      responses:
+        "200": {description: "{status, waiting[], since_yesterday[], display}"}
+
+  /api/email/letters/{id}:
+    get:
+      tags: [Iris]
+      summary: "One mail with its body and what was prepared for it"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{id, who, address, subject, body, waits, answered, brief, replies[]}"}
+
+  /api/email/letters/{id}/help:
+    post:
+      tags: [Iris]
+      summary: "What they want in one sentence and up to two answers"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {wish: {type: string, description: What the owner wants to answer}}}
+      responses:
+        "200": {description: "{brief, replies[{label, text}]}"}
+        "503": {description: No answer could be prepared}
+
+  /api/email/letters/done:
+    post:
+      tags: [Iris]
+      summary: "No answer needed, or it waits again (MCP tool email_done)"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}, done: {type: boolean, default: true}}}
+      responses:
+        "200": {description: "the letter"}
+        "404": {description: Unknown mail}
+
+  /api/email/answer:
+    post:
+      tags: [Iris]
+      summary: "Prepare an answer (tool email_answer); without text one is written. The owner sends it from the card"
+      servers:
+        - url: http://localhost:19012
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string, description: Mail id}
+                text: {type: string}
+      responses:
+        "200": {description: "{status: waiting_confirmation, sent: false, message}"}
+        "503": {description: No answer prepared}
+
+  /api/email/box:
+    get:
+      tags: [Iris]
+      summary: "The whole mailbox or the sent mail, newest first, headers only"
+      servers:
+        - url: http://localhost:19012
+      parameters:
+        - {name: box, in: query, schema: {type: string, enum: [all, sent], default: all}}
+        - {name: q, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 40, maximum: 120}}
+      responses:
+        "200": {description: "{items[], problem, more}"}
+
   /api/email/send:
     post:
       tags: [Iris]
@@ -3871,7 +3980,7 @@ paths:
           application/json:
             schema:
               type: object
-              required: [to, subject, body]
+              required: [body]
               properties:
                 to:
                   type: string
@@ -3881,6 +3990,9 @@ paths:
                   type: string
                 thread_id:
                   type: string
+                reply_to:
+                  type: string
+                  description: Id of the mail answered (address, subject and conversation come from it)
       responses:
         "200":
           description: "{status: waiting_confirmation, sent: false, message}"
@@ -3929,7 +4041,7 @@ paths:
                 code: {type: string}
       responses:
         "200":
-          description: "{to, subject, body}"
+          description: "{to, subject, body, thread_id, in_reply_to}"
         "403": {description: Wrong or missing code}
         "409": {description: Not waiting any more}
 
@@ -5119,7 +5231,28 @@ paths:
       responses:
         "200": {description: "{memories: [{id, fact, domains, source: chat|external, access, topic, created_at}]}"}
 
+    post:
+      tags: [Oracle]
+      summary: Add one thing the owner wrote (page «What I know about you»)
+      servers:
+        - url: http://localhost:19004
+      requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
+      responses:
+        "200": {description: "{status: ok, saved, skipped}"}
+        "422": {description: empty or too long}
+
   /oracle/api/ui/memory/{memory_id}:
+    patch:
+      tags: [Oracle]
+      summary: Correct a memory (a new row with the owner's words, the old one retired)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
+      responses:
+        "200": {description: "{status: ok, id}"}
+        "502": {description: not found or Archive refused}
     delete:
       tags: [Oracle]
       summary: Forget a memory (Archive is_active=false)
@@ -5988,6 +6121,59 @@ paths:
         "200": {description: "{date, items[{ref, at, end, all_day, title, detail, kind: event|reminder|plan|special, module, page, state: done|skipped|past|next|later}]}"}
         "422": {description: "date must be YYYY-MM-DD"}
 
+  /api/agenda/calendar:
+    get:
+      tags: [Chronos]
+      summary: "The owner's calendar: everything with a date, in layers, with the free time of each day"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: start, in: query, required: true, schema: {type: string, format: date}}
+        - {name: end, in: query, schema: {type: string, format: date}, description: "Last day included (default start, at most 63 days)"}
+        - {name: own, in: query, schema: {type: boolean}, description: "Also what the assistant does by herself"}
+      responses:
+        "200": {description: "{first, last, today, items[{id, layer, title, detail, note, all_day, start, end, first, last, state, can[edit|move|remove], module, page, link, occurrence, source}], free{day: text}, layers[{id, label}], headline{text, sub}}"}
+        "422": {description: "wrong or too long period"}
+    post:
+      tags: [Chronos]
+      summary: "New commitment (linked calendar, or kept here) or reminder"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [title, start], properties: {title: {type: string}, start: {type: string}, end: {type: string}, all_day: {type: boolean}, location: {type: string}, note: {type: string}, kind: {type: string, enum: [commitment, reminder]}}}}}}
+      responses:
+        "200": {description: "{status, id, source, title, start, end, all_day}"}
+        "422": {description: "no title or wrong dates"}
+        "502": {description: "the linked calendar refused it"}
+    patch:
+      tags: [Chronos]
+      summary: "Change or move one thing (only the fields sent)"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [id], properties: {id: {type: string}, occurrence: {type: string}, title: {type: string}, start: {type: string}, end: {type: string}, all_day: {type: boolean}, location: {type: string}, note: {type: string}}}}}}
+      responses:
+        "200": {description: "{status, id}"}
+        "404": {description: "gone, or not something to change here"}
+    delete:
+      tags: [Chronos]
+      summary: "Remove one thing (a plan item is skipped)"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: id, in: query, required: true, schema: {type: string}}
+        - {name: occurrence, in: query, schema: {type: string}}
+      responses:
+        "200": {description: "{status, id}"}
+
+  /api/agenda/calendar/reminder:
+    post:
+      tags: [Chronos]
+      summary: "New reminder: a message at that time (tool reminder_add)"
+      servers:
+        - url: http://localhost:19007
+      requestBody: {content: {application/json: {schema: {type: object, required: [title, start], properties: {title: {type: string}, start: {type: string}, all_day: {type: boolean}, note: {type: string}}}}}}
+      responses:
+        "200": {description: "{status, id, source, title, start, end, all_day}"}
+
   /api/agenda/windows/{key}:
     get:
       tags: [Chronos]
@@ -6191,6 +6377,18 @@ paths:
       responses:
         "200": {description: "{ok, ran, delivered?, reason?, text?}"}
 
+  /api/routines/{key}/start:
+    post:
+      tags: [Chronos — Life]
+      summary: "«Run now» of the owner (tool routine_run): answers at once, the result arrives as a message"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{ok, started, key, display}"}
+        "404": {description: Not a routine}
+
   /api/routines/{key}/answer:
     post:
       tags: [Chronos — Life]
@@ -6270,6 +6468,94 @@ paths:
         - {name: key, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: "OK"}
+
+  /api/agenda/planned:
+    get:
+      tags: [Chronos — Life]
+      summary: "Notices and planned things: every line as a sentence with the parts the owner can change, and the ready ideas"
+      servers:
+        - url: http://localhost:19007
+      responses:
+        "200": {description: "{items: [{key, pieces, text, on, group, page, mine, next, last}], count, on, ideas}"}
+    post:
+      tags: [Chronos — Life]
+      summary: "Add a proposed line: {draft} as given by understand, draft or ideas"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "the new line"}
+        "422": {description: "a needed field is missing"}
+
+  /api/agenda/planned/short:
+    get:
+      tags: [Chronos — Life]
+      summary: "The lines for a chat: key, sentence, on"
+      servers:
+        - url: http://localhost:19007
+      responses:
+        "200": {description: "{items}"}
+
+  /api/agenda/planned/understand:
+    post:
+      tags: [Chronos — Life]
+      summary: "The owner's words {text} → a new line or the change of one, to confirm. Nothing is saved"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind: new | change | once, pieces, draft? | key, changes}"}
+        "503": {description: "the model is not available"}
+
+  /api/agenda/planned/draft:
+    post:
+      tags: [Chronos — Life]
+      summary: "Change one part of a proposal before adding it: {draft, part, value}"
+      servers:
+        - url: http://localhost:19007
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind, draft, pieces}"}
+
+  /api/agenda/planned/ideas/{template_id}:
+    post:
+      tags: [Chronos — Life]
+      summary: "A ready idea as a proposal: {values, draft?}"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: template_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{kind, draft, pieces, fields}"}
+
+  /api/agenda/planned/{key}:
+    patch:
+      tags: [Chronos — Life]
+      summary: "Change words of a line or its switch: {changes: {part: value, on?}}, or flat on, time, every, days, month_days"
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "the line"}
+        "404": {description: "no such line, or not a part of it"}
 
   /api/agenda/routines:
     get:
@@ -7249,6 +7535,76 @@ paths:
       responses:
         "200": {description: "{status: started, trigger: user}"}
 
+  /api/scout/mark:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_mark: the owner likes or discards a house, or goes and sees it (also in the calendar)"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [house]
+              properties:
+                house: {type: string, description: link of the listing}
+                mark: {type: string, enum: [favorite, discarded, none]}
+                visit_at: {type: string, description: "ISO 8601, or none"}
+      responses:
+        "200": {description: "{status, house, mark, visit_at}"}
+
+  /api/ui/overview:
+    get:
+      tags: [Scout]
+      summary: Numbers of the house hunt, what the owner looks for, their places
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{todo, just_right, favorite, visit, outside, discarded, today, today_kept, wish, places}"}
+
+  /api/ui/wish:
+    put:
+      tags: [Scout]
+      summary: What the owner looks for (saved in the settings scout.wish.*)
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                towns: {type: array, items: {type: string}}
+                price_max: {type: integer}
+                rooms_min: {type: integer}
+                surface_min: {type: integer}
+                must: {type: array, items: {type: string, enum: [balcony, lift, parking, upstairs]}}
+      responses:
+        "200": {description: The overview with the new values}
+
+  /api/ui/listings/{key}/visit:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    post:
+      tags: [Scout]
+      summary: The day of the visit, on the house and in the calendar
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [at], properties: {at: {type: string, format: date-time}}}
+      responses:
+        "200": {description: The listing}
+    delete:
+      tags: [Scout]
+      summary: Removes the visit from the house and from the calendar
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: The listing}
+
   /api/ui/listings:
     get:
       tags: [Scout]
@@ -7259,7 +7615,7 @@ paths:
         - {name: q, in: query, schema: {type: string}}
         - {name: city, in: query, schema: {type: string}}
         - {name: status, in: query, schema: {type: string, enum: [available, in_negotiation, investment_occupied, sold, unknown]}}
-        - {name: flag, in: query, schema: {type: string, enum: ["", favorite, discarded, all]}, description: "'' = not discarded"}
+        - {name: flag, in: query, schema: {type: string, enum: ["", favorite, visit, outside, discarded, all]}, description: "'' = to evaluate (not discarded, not sold, like what the owner looks for); outside = left out"}
         - {name: price_min, in: query, schema: {type: number}}
         - {name: price_max, in: query, schema: {type: number}}
         - {name: rooms_min, in: query, schema: {type: number}}
@@ -7440,19 +7796,8 @@ paths:
           required: true
           schema:
             type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [provider]
-              properties:
-                provider:
-                  type: string
-                calendar_id:
-                  type: string
-                  default: primary
+        - {name: provider, in: query, required: true, schema: {type: string}, description: "local, google…"}
+        - {name: calendar_id, in: query, schema: {type: string}, description: "empty = the calendar kept in sync"}
       responses:
         "200":
           description: "{success: true}"
@@ -7482,7 +7827,7 @@ paths:
                   additionalProperties: true
                 calendar_id:
                   type: string
-                  default: primary
+                  description: empty = the calendar kept in sync
       responses:
         "200":
           description: "{success: true}"
@@ -9549,6 +9894,27 @@ paths:
       responses:
         "200": {description: "{count, settings[{key, label, module, group, value, default, help, assistant}]}"}
 
+  /api/settings/understand:
+    post:
+      tags: [Themis]
+      summary: The owner's words → which settings would change, old and new value (nothing is saved)
+      servers:
+        - url: http://localhost:19016
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: {type: string}
+                client: {type: string}
+                local: {type: array, items: {type: object}, description: "choices that live in the client: {key, label, value, options|type}"}
+      responses:
+        "200": {description: "{kind: change, changes[{key, label, before, value}]} | {kind: agenda} | {kind: none}"}
+        "422": {description: no words}
+        "503": {description: the model does not answer}
+
   /api/settings/key/{key}:
     get:
       tags: [Themis]
@@ -10252,6 +10618,17 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/hercules/week:
+    get:
+      tags: [Hercules]
+      summary: "The «Training» page: seven days (status done | planned | missed | skipped | rest, workout, outdoor activities) and how the main loads go"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: start, in: query, schema: {type: string}, description: Any day of the week wanted (empty = this one)}
+      responses:
+        "200": {description: "{from, today, fixed, done, left, goal, next, days[{date, status, name, template_id, minutes, at, sessions[], activities[]}], loads[{exercise_id, name, points[], value, gain, since}]}"}
+
   /api/hercules/days/skip:
     post:
       tags: [Hercules]
@@ -10271,7 +10648,7 @@ paths:
   /api/hercules/days/postpone:
     post:
       tags: [Hercules]
-      summary: "Move a workout to another day"
+      summary: "Move a workout to another day {to, from?, template_id?}; a day with its own workout changes place with it (swapped_with)"
       servers:
         - url: http://localhost:19019
       responses:
@@ -10767,14 +11144,14 @@ paths:
   /api/wardrobe/outfits:
     get:
       tags: [Wardrobe]
-      summary: "Outfits with filters q, season, occasion, style, favorite; sort recent|name|worn|least_recent|rating|favorites"
+      summary: "Outfits with filters q, season, occasion, style, favorite, piece (id: only the outfits that use that item); sort recent|name|worn|least_recent|rating|favorites"
       servers:
         - url: http://localhost:19017
       responses:
         "200": {description: OK}
     post:
       tags: [Wardrobe]
-      summary: "Create {name?, slots[{slot,piece_id}] or piece_ids, occasions, styles, seasons, favorite}"
+      summary: "Create {name?, slots[{slot,piece_id}] or piece_ids, occasions, styles, seasons, favorite, look{elegance,comfort,impact 1-5}, weather{min_c,max_c,rain_ok}}"
       servers:
         - url: http://localhost:19017
       responses:
@@ -10783,7 +11160,7 @@ paths:
   /api/wardrobe/outfits/{id}:
     get:
       tags: [Wardrobe]
-      summary: "Outfit with pieces by slot, availability, last worn, marks"
+      summary: "Outfit with pieces by slot, availability, last worn, marks, look, weather and near (outfits that differ by one or two items: id, name, cover, changes[])"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11266,7 +11643,7 @@ paths:
         "200": {description: OK}
     put:
       tags: [Plutus]
-      summary: "Update a transaction; learn=true → same category for that merchant from now on"
+      summary: "Update a transaction; learn=true → same category for that merchant from now on, and for its transactions still to review"
       servers:
         - url: http://localhost:19020
       parameters:
@@ -11286,7 +11663,7 @@ paths:
   /api/finance/summary:
     get:
       tags: [Plutus]
-      summary: "Month summary: spent, income, budget, left, pace, categories, top merchants, recurring next, to_review"
+      summary: "Month summary: spent, income, budget, left, coming (confirmed recurring payments still to leave), coming_total, free (left after them), per_day, days_left, pace, categories, top merchants, recurring next, to_review"
       servers:
         - url: http://localhost:19020
       parameters:
@@ -11974,6 +12351,49 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/products/{id}/photo:
+    post:
+      tags: [Hygieia]
+      summary: "{photo: {mime, data_b64}} the real picture of the product"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+    get:
+      tags: [Hygieia]
+      summary: "size=thumb|medium|original → {mime, data_b64}"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+    delete:
+      tags: [Hygieia]
+      summary: "Remove the picture"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/read-photo:
+    post:
+      tags: [Hygieia]
+      summary: "{photo: {mime, data_b64}} what can be read on the pack: proposed fields, nothing saved"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/attachments:
+    post:
+      tags: [Hygieia]
+      summary: "{blob_id, message} photo of a product sent in chat (hand-off from Oracle)"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/products/{id}/status:
     post:
       tags: [Hygieia]
@@ -12090,6 +12510,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/routines/{id}/tick:
+    post:
+      tags: [Hygieia]
+      summary: "{step_id|*, done, date?} one step of the day → the routine of the day"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/routines/{id}/skip:
     post:
       tags: [Hygieia]
@@ -12151,6 +12580,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/skin:
+    put:
+      tags: [Hygieia]
+      summary: "{feel: good|dry|irritated|null, date?} how the skin is, one a day"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
   /api/selfcare/journal/voice:
     post:
       tags: [Hygieia]
@@ -12182,6 +12620,15 @@ paths:
     get:
       tags: [Hygieia]
       summary: "Heatmap, per-routine adherence/streak/history, top products, spend per month, products by status, week (?days)"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: OK}
+
+  /api/selfcare/works:
+    get:
+      tags: [Hygieia]
+      summary: "Diary scores before and after each product, products to buy again or never again"
       servers:
         - url: http://localhost:19018
       responses:
@@ -13028,6 +13475,80 @@ paths:
         - url: http://localhost:19009
       responses:
         "200": {description: "{status: ok|empty, moment, day, text}"}
+
+  /api/athena/diary:
+    get:
+      tags: [Athena]
+      summary: "One day of the assistant: what it did by itself and why, told, learned, noticed, wrote; today also the questions waiting"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
+      responses:
+        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, me: {line, limits, done, days, known}}"}
+        "422": {description: day must be YYYY-MM-DD}
+
+  /api/athena/diary/answer/{notice_id}:
+    post:
+      tags: [Athena]
+      summary: Answer a question of the diary (Hermes passes it to the module that asked)
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: notice_id, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object, properties: {action_id: {type: string}, answer: {type: string}}}}}}
+      responses:
+        "200": {description: "Hermes' answer"}
+        "409": {description: already handled}
+
+  /api/athena/known:
+    get:
+      tags: [Athena]
+      summary: "What the assistant knows about the owner, with the words it comes from, and what waits for a yes"
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{items: [{id, fact, domains, source, access, quote, created_at}], confirm: [{id, fact, quote, memory_id}], confirm_total, cleanups}"}
+        "502": {description: memory not reachable}
+    post:
+      tags: [Athena]
+      summary: Add one thing ({fact})
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{status: ok}"}
+
+  /api/athena/known/{memory_id}:
+    patch:
+      tags: [Athena]
+      summary: "Correct one thing ({fact, entry?}; entry = the learning entry it answers to)"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: "{status: ok}"}
+    delete:
+      tags: [Athena]
+      summary: Forget one thing
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: memory_id, in: path, required: true, schema: {type: integer}}
+      responses:
+        "200": {description: "{status: forgotten}"}
+
+  /api/athena/learning/{entry_id}/confirm:
+    post:
+      tags: [Athena]
+      summary: The owner says a learned fact is right (it is not asked again)
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: entry_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status: ok}"}
+        "404": {description: Not found}
 
   /api/athena/learning:
     get:
@@ -15140,6 +15661,52 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/people/{pid}/gift/{gid}:
+    put:
+      tags: [Hera]
+      summary: "A gift is an idea, to get (planned: a reminder in the calendar) or given {state}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: gid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/fact:
+    post:
+      tags: [Hera]
+      summary: "Something to remember about the person {text}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/item/{kind}:
+    delete:
+      tags: [Hera]
+      summary: "Takes one thing off the card: kind = fact | like | dislike | gift | date"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+        - {name: kind, in: path, required: true, schema: {type: string}}
+        - {name: ref, in: query, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/suggest:
+    post:
+      tags: [Hera]
+      summary: "One gift thought of from what is known; again = another one {again?}"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
+  /api/people/{pid}/suggest/take:
+    post:
+      tags: [Hera]
+      summary: "The proposed gift joins the gifts, with a reminder"
+      parameters:
+        - {name: pid, in: path, required: true, schema: {type: string}}
+      responses: {"200": {description: OK}, "404": {description: Not found}}
+
   /api/people/moment:
     post:
       tags: [Hera]
@@ -15172,9 +15739,150 @@ paths:
   /api/food/today:
     get:
       tags: [Demeter]
-      summary: "Today"
+      summary: "The day: meals, what is left, the meal that comes with its dish or idea, supplements"
       servers:
         - url: http://localhost:19026
+      responses:
+        "200": {description: OK}
+
+  /api/food/history:
+    get:
+      tags: [Demeter]
+      summary: "How it is going: day by day, averages over the days written in full, most frequent dishes"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: days, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week:
+    get:
+      tags: [Demeter]
+      summary: "The week at the table: cells {eaten, plan, idea} by day, holes to fill"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: start, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week/ideas:
+    post:
+      tags: [Demeter]
+      summary: "Dishes for the empty lunches and dinners {start, wish}: a proposal"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/week/answer:
+    post:
+      tags: [Demeter]
+      summary: "Keep or drop the proposed dishes {start, yes}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/plan:
+    put:
+      tags: [Demeter]
+      summary: "Plan a dish {date, slot, text | out, people, kcal, protein, buy}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "Empty a meal"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: date, in: query, schema: {type: string}}
+        - {name: slot, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/food/plan/eaten:
+    post:
+      tags: [Demeter]
+      summary: "The planned dish was eaten {date, slot}: it becomes a meal"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/ideas:
+    post:
+      tags: [Demeter]
+      summary: "Up to three ideas for a meal {date, slot, wish, again}"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/shopping:
+    get:
+      tags: [Demeter]
+      summary: "The food shopping list {items, left, until}"
+      servers:
+        - url: http://localhost:19026
+      responses:
+        "200": {description: OK}
+    post:
+      tags: [Demeter]
+      summary: "Add things {text}, several separated by commas"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/food/shopping/{iid}:
+    put:
+      tags: [Demeter]
+      summary: "Bought or not {done}"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: iid, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: OK}
+    delete:
+      tags: [Demeter]
+      summary: "Off the list"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: iid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
@@ -15287,6 +15995,16 @@ paths:
         "200": {description: OK}
 
   /api/food/supplements/{sid}/take:
+    delete:
+      tags: [Demeter]
+      summary: "It was not taken after all"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: sid, in: path, required: true, schema: {type: string}}
+        - {name: date, in: query, schema: {type: string}}
+      responses:
+        "200": {description: OK}
     post:
       tags: [Demeter]
       summary: "Take"
@@ -15319,20 +16037,129 @@ paths:
   /api/office:
     get:
       tags: [Calliope]
-      summary: "List documents"
+      summary: "Documents and files (newest first), folders with their path; query limit, trash=true adds the trash"
       servers:
         - url: http://localhost:19027
       responses:
         "200": {description: OK}
     post:
       tags: [Calliope]
-      summary: "Create document"
+      summary: "Create a document {title, html, format, theme, must_contain[], folder (path)}, or a new content for document (id or title)"
       servers:
         - url: http://localhost:19027
       requestBody:
         content:
           application/json:
             schema: {type: object}
+      responses:
+        "200": {description: OK}
+
+  /api/office/upload:
+    post:
+      tags: [Calliope]
+      summary: "Keep one of the owner's files {name, data_b64 (15 MB), folder}"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/folders:
+    post:
+      tags: [Calliope]
+      summary: "New folder {name, parent}; the same name in the same place gives the one that exists"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/move:
+    post:
+      tags: [Calliope]
+      summary: "{ids (documents and folders), folder}: move them"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/trash:
+    post:
+      tags: [Calliope]
+      summary: "{ids}: put them in the trash"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/restore:
+    post:
+      tags: [Calliope]
+      summary: "{ids}: back where they were, or at the top when that folder is gone"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/entries/{eid}:
+    patch:
+      tags: [Calliope]
+      summary: "{name}: rename a document or a folder"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: eid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/trash:
+    delete:
+      tags: [Calliope]
+      summary: "Empty the trash, for good"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/pages:
+    get:
+      tags: [Calliope]
+      summary: "{pages}: how many can be looked at in the site, 0 = only download"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/picture:
+    get:
+      tags: [Calliope]
+      summary: "One page as a JPEG {mime, data_b64}; query page, width (120-1600)"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/copy:
+    post:
+      tags: [Calliope]
+      summary: "A copy next to it"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/office/{did}/send:
+    post:
+      tags: [Calliope]
+      summary: "Send the file to the owner on Telegram, through Hermes"
+      servers:
+        - url: http://localhost:19027
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
@@ -15348,7 +16175,7 @@ paths:
         "200": {description: OK}
     delete:
       tags: [Calliope]
-      summary: "Delete document"
+      summary: "Delete for good a document, or a folder with its content"
       servers:
         - url: http://localhost:19027
       parameters:
@@ -15597,6 +16424,21 @@ paths:
         - {name: days, in: query, required: false, schema: {type: integer, default: 30}}
       responses:
         "200": {description: OK}
+
+  /api/mood/trend:
+    get:
+      tags: [Psyche]
+      summary: "How I'm doing: five weeks by day, the days of the week, one thing that comes together with heavy or good days"
+      responses: {"200": {description: OK}}
+
+  /api/mood/patterns/{key}:
+    put:
+      tags: [Psyche]
+      summary: "It is not so: that observation (sleep.bad, people.good) is not shown again {refused: true|false}"
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+      requestBody: {content: {application/json: {schema: {type: object}}}}
+      responses: {"200": {description: OK}, "422": {description: Not a known observation}}
 
   /api/mood/insights:
     get:

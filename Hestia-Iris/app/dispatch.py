@@ -165,7 +165,7 @@ class Dispatcher:
                 keep.add(sid)
                 current = self.subs.get(sid)
                 fp = fingerprint(rule)
-                data = {k: rule.get(k) for k in ("key", "title", "path", "domain", "description")}
+                data = {k: rule.get(k) for k in ("key", "title", "path", "domain", "description", "group", "icon", "color", "done", "page")}
                 data.update({f: _queries(rule) if f == "queries" else _list(rule.get(f)) for f in MATCH_FIELDS})
                 data.update(owner=owner, fingerprint=fp,
                             backfill_days=int(rule.get("backfill_days", DEFAULT_BACKFILL_DAYS)),
@@ -231,6 +231,7 @@ class Dispatcher:
                           incoming_messages=self.stats["incoming_messages"] + len(headers),
                           last_incoming_at=_now().isoformat(), last_source=source)
         matched_any: set[str] = set()
+        by_mail: dict[str, str] = {}
         ok, delivered = True, []
         for sub in self.list():
             ids = [mid for mid, h in headers.items() if header_match(sub, h)]
@@ -246,6 +247,9 @@ class Dispatcher:
             if not ids:
                 continue
             matched_any.update(ids)
+            for mid in ids:
+                if sub.get("senders") or queries or mid not in by_mail:      # words in the subject are the weakest sign
+                    by_mail[mid] = sub["id"]
             result = self.deliver(sub, ids, source=source)
             ok = ok and result["stored"] == len(ids)
             delivered.append({"owner": sub["owner"], "key": sub["key"], "count": result["stored"]})
@@ -255,7 +259,7 @@ class Dispatcher:
             logger.info("event=mail_incoming count=%d delivered=%d unmatched=%d source=%s", len(headers),
                         sum(d["count"] for d in delivered), unmatched, source)
         return {"status": "ok" if ok else "partial", "ok": ok, "received": len(headers), "delivered": delivered,
-                "unmatched": unmatched}
+                "unmatched": unmatched, "matched": by_mail}
 
     def deliver(self, sub: dict, gmail_ids: list[str], *, rows: dict[str, dict] | None = None,
                 source: str = "watch") -> dict:

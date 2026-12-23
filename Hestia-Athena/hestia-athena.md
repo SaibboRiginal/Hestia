@@ -476,6 +476,17 @@ Recaps, thinking and talk windows follow the local day and hours: `TZ` in the co
 
 Times («3 min ago») and the mood label of the plugin are in the owner's language.
 
+### Diary, What I know about you, What I noticed (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.4)
+
+- `app/core/diary.py`: `GET /api/athena/diary?day=` puts one day on a line of time from what is already written: Hermes notices, `handled` of the
+  recap pieces, learning log, observations, first messages (`talk`). A part that fails is left out, never the day. Today also carries the questions
+  waiting (`POST /api/athena/diary/answer/{notice}` → Hermes) and `me` (line, limits, numbers). Tool `athena_diary` («What you did» on Telegram).
+- `GET /api/athena/known` = Oracle's memories with the sentence they come from; `POST/PATCH/DELETE /api/athena/known…` go to Oracle, which owns them.
+  `confirm` = facts learned in the last 14 days nobody confirmed (`POST /api/athena/learning/{id}/confirm`, or «No» = undo).
+- Pages: `diary`, `known`, `noticed` in the assistant's space; `recap` under `diary`, `learned` under `known`; `thoughts` and `signals` in System.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the evening recap and «writes to you first»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the page of the recaps reads their HTML with the browser's parser and draws only words and bold.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a thought started by hand that fails answers with the kind of error; the whole text is in the log (`manual_brief_failed`).

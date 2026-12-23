@@ -102,6 +102,12 @@
  "agenda_today": {
   "summary": "Shows today's events and what the day's plan still has to do."
  },
+ "athena_diary": {
+  "summary": "What the assistant did in a day and why, what it told, learned and noticed, its open questions.",
+  "params": {
+   "day": "YYYY-MM-DD (empty = today)"
+  }
+ },
  "updates_rollback": {
   "summary": "Goes back to the Hestia version before the last update."
  },
@@ -252,6 +258,58 @@
  "food_taken": {
   "summary": "Marks a supplement as taken."
  },
+ "food_week": {
+  "summary": "The week at the table: dishes planned, eaten and proposed, day by day.",
+  "params": {
+   "date": "any day of that week"
+  }
+ },
+ "food_plan": {
+  "summary": "Plans what you are going to eat: a dish, or eating out.",
+  "params": {
+   "date": "day YYYY-MM-DD",
+   "text": "the dish",
+   "out": "eating out",
+   "people": "how many at the table",
+   "remove": "empties that meal"
+  }
+ },
+ "food_ideas": {
+  "summary": "Up to three ideas for a meal, fitting your diet.",
+  "params": {
+   "wish": "what you feel like or have at home",
+   "again": "another idea"
+  }
+ },
+ "food_week_ideas": {
+  "summary": "Proposes dishes for the empty lunches and dinners of the week.",
+  "params": {
+   "date": "any day of that week",
+   "wish": "what you would like"
+  }
+ },
+ "food_week_accept": {
+  "summary": "Keeps or removes the dishes proposed for the week.",
+  "params": {
+   "yes": "yes = keep them"
+  }
+ },
+ "food_shopping": {
+  "summary": "The shopping list: what the planned dishes need and what you added."
+ },
+ "food_shopping_add": {
+  "summary": "Adds things to the shopping list.",
+  "params": {
+   "text": "what to buy, separated by commas"
+  }
+ },
+ "food_bought": {
+  "summary": "Marks something of the shopping list as bought.",
+  "params": {
+   "item": "what",
+   "remove": "take it off the list"
+  }
+ },
  "coach_add_busy": {
   "summary": "Marks a period when the user is away or busy, so the plan leaves it free.",
   "params": {
@@ -322,13 +380,13 @@
   }
  },
  "document_created_list": {
-  "summary": "The documents created recently."
+  "summary": "Documents and folders kept, newest first."
  },
  "document_created_delete": {
-  "summary": "Deletes a created document."
+  "summary": "Puts a document in the trash; the owner can take it back."
  },
  "document_created_send": {
-  "summary": "Sends the file of a created document again."
+  "summary": "Sends the file of a document."
  },
  "documents.search": {
   "summary": "Search through uploaded documents and files for relevant content."
@@ -340,14 +398,30 @@
    "limit": "Maximum number of results (max 200)"
   }
  },
- "email_send": {
-  "summary": "Prepares an email: it leaves only when you confirm it.",
+ "email_waiting": {
+  "summary": "Who waits for your answer, and what arrived since yesterday."
+ },
+ "email_answer": {
   "params": {
-   "to": "Recipient",
+   "id": "Mail id",
+   "text": "Your answer (empty = one is prepared)"
+  },
+  "summary": "Answer an email; you confirm before it leaves."
+ },
+ "email_done": {
+  "params": {
+   "id": "Mail id",
+   "done": "false = it waits again"
+  },
+  "summary": "This email needs no answer any more."
+ },
+ "email_send": {
+  "params": {
+   "to": "Recipient address",
    "subject": "Subject",
-   "body": "Message body",
-   "thread_id": "Thread ID to reply in an existing thread"
-  }
+   "body": "Message body"
+  },
+  "summary": "Write a new email; you confirm before it leaves."
  },
  "email_subscriptions": {
   "summary": "Shows which modules receive which emails and the latest deliveries."
@@ -793,6 +867,18 @@
  "people_upcoming": {
   "summary": "Birthdays and important dates of the next days with the gift ideas."
  },
+ "people_remember": {
+  "summary": "Saves something to remember about a person."
+ },
+ "people_forget": {
+  "summary": "Takes one thing off a person's card."
+ },
+ "people_gift_state": {
+  "summary": "Marks a gift as to get or given."
+ },
+ "people_gift_suggest": {
+  "summary": "Thinks of a gift from the person's tastes."
+ },
  "people_update": {
   "summary": "Changes a person; date_label + date_day add a date."
  },
@@ -810,6 +896,20 @@
   "params": {
    "momento": "evening = today and tomorrow; morning = yesterday and today"
   }
+ },
+ "planned_change": {
+  "params": {
+   "key": "which one",
+   "on": "on or paused",
+   "time": "what time",
+   "every": "every day, week or month",
+   "days": "which days",
+   "month_days": "which days of the month"
+  },
+  "summary": "Turns one of the notices or planned things on or off, or moves it."
+ },
+ "planned_list": {
+  "summary": "Everything the assistant tells you or does for you: recaps, reminders, alerts, with the hour and whether it is on."
  },
  "routine_create": {
   "summary": "Creates a routine in words: an instruction the assistant runs at a time or when something happens.",
@@ -865,7 +965,16 @@
    "price_max": "Highest price",
    "rooms_min": "At least these rooms",
    "surface_min": "At least these m²",
+   "must": "Only the ones with these things",
    "limit": "How many"
+  }
+ },
+ "scout_mark": {
+  "summary": "Mark a house: you like it, you discard it, or when you go and see it (the visit goes in the calendar too).",
+  "params": {
+   "house": "Which house (its link)",
+   "mark": "I like it, discarded, no mark",
+   "visit_at": "When you go and see it"
   }
  },
  "scout_fetch": {
@@ -930,6 +1039,9 @@
  },
  "selfcare_today": {
   "summary": "What to do today: routines with state, steps to do tonight, steps excluded today."
+ },
+ "selfcare_works": {
+  "summary": "What works on the user: diary scores before opening a product and after two weeks of use, products to buy again or never again."
  },
  "selfcare_undo_routine": {
   "summary": "Undoes the last change of a routine's steps."
@@ -1163,6 +1275,9 @@
  "mood_log": {
   "summary": "Notes how you feel."
  },
+ "mood_not_so": {
+  "summary": "Does not show that observation about your mood again."
+ },
  "mood_today": {
   "summary": "Today's mood."
  },
@@ -1177,5 +1292,22 @@
  },
  "day_view": {
   "summary": "Shows your day: appointments, plan, what waits for an answer."
+ },
+ "document_read": {
+  "summary": "The content of a document as simple HTML."
+ },
+ "document_move": {
+  "summary": "Moves documents into a folder, made when missing."
+ },
+ "document_rename": {
+  "summary": "Gives a document another title."
+ },
+ "reminder_add": {
+  "summary": "Reminds the user of something at a time: a message arrives then.",
+  "params": {
+   "title": "What to remember",
+   "start": "When, date and time",
+   "note": "Details, optional"
+  }
  }
 }

@@ -69,8 +69,14 @@ export const pct = (v: number) => `${Math.round(Math.max(0, Math.min(1, Number(v
 /** Life areas in user words (never module names). */
 export const AREAS: Record<string, string> = {
   fitness: tr('Training'), selfcare: tr('Self care'), finance: tr('Expenses'), wardrobe: tr('Wardrobe'), mood: tr('Mood'), real_estate: tr('Houses'),
+  people: tr('People'), food: tr('Food'), calendar: tr('Calendar'), deadlines: tr('Deadlines'), home: tr('House'), email: tr('Email'), weather: tr('Weather'),
   cognition: assistantName(),
 };
+/** Icon and colour of an area; one that is not here is «About you». */
+export const AREA_ICON: Record<string, string> = { fitness: 'dumbbell', selfcare: 'drop', finance: 'wallet', wardrobe: 'shirt', mood: 'smile', real_estate: 'home',
+  people: 'user', food: 'coffee', calendar: 'calendar', weather: 'sun', deadlines: 'clock', home: 'home', email: 'mail', general: 'heart' };
+export const AREA_TONE: Record<string, string> = { fitness: '#e5533d', selfcare: '#159f8f', finance: '#22a06b', wardrobe: '#e2558f', mood: '#d9971e', real_estate: '#b8912a',
+  people: '#e2558f', food: '#e8862a', calendar: '#3b6fe0', weather: '#d9971e', deadlines: '#8b5cf6', home: '#b8912a', email: '#3b6fe0', general: '#8b5cf6' };
 export const area = (d?: string) => (d && AREAS[d]) || d || '';
 
 export const SEVERITY: Record<string, { label: string; tone: string; icon: string }> = {

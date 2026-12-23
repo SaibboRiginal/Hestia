@@ -2,16 +2,19 @@
  * <hercules-templates> — "Plans": workout types, the weekly program and the training goals.
  * <hercules-template>  — one template: exercises, planned sets, progression, rest; edits are local first (offline).
  */
-import { HestiaElement, html, css, nothing, plural, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, Local, local, uuid } from './data';
-import { GROUPS, GROUP_LABEL, PROGRESSION, SET_TYPE_LABEL, WEEKDAYS, dur, herculesStyles, kg, minutes, muscleText, parseNum, plannedLabel, relDays, usesTime, usesWeight } from './util';
+import { GROUPS, GROUP_LABEL, PROGRESSION, SET_TYPE_LABEL, WEEKDAYS, dur, herculesStyles, kg, minutes, muscleText, parseNum, plannedLabel, relDays, trainSide, usesTime, usesWeight } from './util';
 
 abstract class LocalPage extends HestiaElement {
   protected L!: Local;
   private _off: (() => void) | null = null;
+  /** The entry of the side bar this page belongs to. */
+  protected place = '';
   connectedCallback() {
     super.connectedCallback();
     this.L = local(this.host);
+    if (this.place) trainSide(this.host, this.place);
     this._off = this.L.onChange(() => this.requestUpdate());
     this.L.ready.then(() => { this.loaded(); this.requestUpdate(); });
     this.onHost('refresh', () => { this.L.sync(); this.loaded(); });
@@ -27,11 +30,12 @@ abstract class LocalPage extends HestiaElement {
 export { LocalPage };
 
 export class HerculesTemplates extends LocalPage {
+  protected place = 'plans';
   static properties = { ...HestiaElement.properties, goals: { state: true }, newGoal: { state: true }, editProgram: { state: true } };
   declare goals: any[] | null;
   declare newGoal: { times: number; per: string; scope: string; target_id: string } | null;
   declare editProgram: any;
-  static styles = [...HestiaElement.styles, herculesStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, herculesStyles, css`
     .grid { --min: 260px; }
     .tpl { display: flex; flex-direction: column; gap: 6px; }
     .week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
@@ -83,9 +87,8 @@ export class HerculesTemplates extends LocalPage {
     const tpls = L.templates();
     const prog = this.editProgram || this.program();
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Workout plans")} sub=${tr("your workout types")}>
-        <hxk-button variant="ghost" icon="heart" @click=${() => this.host.assistant({ label: tr('Create a plan'), prompt: tr('Help me create a workout plan.'), suggestions: [tr('A push pull legs program'), tr('Full body 3 times a week'), tr('40-minute plan')] })}>${tr("Create it with the assistant")}</hxk-button>
-        <hxk-button variant="primary" icon="plus" @click=${() => this.create()}>${tr("New plan")}</hxk-button></hxk-page-head>
+      <hxk-hero kicker=${tr('Workout plans')} heading=${tpls.length ? tr('You have {0}.', plural(tpls.length, 'plan', 'plans')) : tr("Let's prepare your first plan.")} sub=${prog && prog.mode !== 'rotation' ? tr('Every week: {0}.', prog.name) : tr('Touch one to change exercises, sets and rest.')}>
+        <hxk-button variant="primary" @click=${() => this.create()}>${tr("New plan")}</hxk-button></hxk-hero>
 
       ${tpls.length ? html`<div class="grid">${tpls.map(t => {
         const last = L.doneSessions().filter(s => s.template_id === t.id).pop();
@@ -150,11 +153,13 @@ export class HerculesTemplates extends LocalPage {
             <hxk-button variant="ghost" @click=${() => (this.newGoal = null)}>${tr("Cancel")}</hxk-button></div>`
           : html`<div><hxk-button icon="plus" @click=${() => (this.newGoal = { times: 3, per: 'week', scope: 'any', target_id: '' })}>${tr("Add goal")}</hxk-button></div>`}
       </div>
+      <hxk-say placeholder=${tr("A push pull legs program, 40 minutes…")} .hints=${{ page: 'workout plans' }}></hxk-say>
     </div>`;
   }
 }
 
 export class HerculesTemplate extends LocalPage {
+  protected place = 'plans';
   static properties = { ...HestiaElement.properties, picking: { state: true }, open: { state: true }, detail: { state: true } };
   declare picking: boolean;
   declare open: string;
@@ -269,7 +274,7 @@ export class HerculesTemplate extends LocalPage {
                 <hxk-button size="sm" variant="ghost" icon="x" @click=${() => this.item(it.id, { sets: it.sets.filter((_: any, k: number) => k !== si) })}></hxk-button>`)}
             </div>
             <div class="row wrap">
-              <hxk-button size="sm" icon="plus" @click=${() => this.item(it.id, { sets: [...it.sets, { ...(it.sets[it.sets.length - 1] || { type: 'normal', reps_min: 8, reps_max: 12 }) }] })}>${tr("Streak")}</hxk-button>
+              <hxk-button size="sm" icon="plus" @click=${() => this.item(it.id, { sets: [...it.sets, { ...(it.sets[it.sets.length - 1] || { type: 'normal', reps_min: 8, reps_max: 12 }) }] })}>${tr('One more set')}</hxk-button>
               <label class="small row">${tr("Progression")}
                 <select class="in" .value=${it.progression} @change=${(e: any) => this.item(it.id, { progression: e.target.value })}>
                   ${Object.entries(PROGRESSION).map(([k, v]) => html`<option value=${k} ?selected=${it.progression === k}>${v}</option>`)}</select></label>

@@ -16,6 +16,7 @@ import requests
 
 from core import archive_client, hermes_client
 from core import chronos_settings as CS
+from hestia_common.agenda_client import tells
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_chronos.sync_worker")
@@ -98,6 +99,31 @@ def _is_future_event(record: dict) -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 
 
+_MAX_EVENTS = 250            # what a provider gives in one answer
+
+
+def _drop_removed(provider: str, records: list[dict], start: datetime, end: datetime) -> int:
+    """Events deleted in the provider's own calendar leave the Archive too, else they would stay on the page for ever.
+    Only inside what the answer really covers: a full answer stops at its last event."""
+    if len(records) >= _MAX_EVENTS:
+        last = str(records[-1].get("start_datetime") or "")
+        try:
+            end = min(end, datetime.fromisoformat(last[:10]).replace(tzinfo=timezone.utc))
+        except ValueError:
+            return 0
+    kept = {str(r.get("event_id") or "") for r in records}
+    margin = timedelta(days=1)           # an event across the edge of the window may be missing without being deleted
+    gone = 0
+    for row in archive_client.list_items(from_time=(start + margin).isoformat(), to_time=(end - margin).isoformat(),
+                                         source=provider, limit=2000):
+        ext = str(row.get("external_id") or "")
+        if ext and ext not in kept and archive_client.delete_calendar_item_by_external(provider, ext):
+            gone += 1
+    if gone:
+        logger.info("event=sync_removed_events provider=%s count=%d", provider, gone)
+    return gone
+
+
 def _tick() -> None:
     global _first_tick_done
 
@@ -105,8 +131,8 @@ def _tick() -> None:
     logger.info("event=sync_tick_start")
 
     now = datetime.now(timezone.utc)
-    window_start = now - timedelta(days=_int_setting(CS.SYNC_LOOK_BACK_DAYS, 1))
-    window_end = now + timedelta(days=max(1, _int_setting(CS.SYNC_LOOK_AHEAD_DAYS, 30)))
+    window_start = now - timedelta(days=_int_setting(CS.SYNC_LOOK_BACK_DAYS, 7))
+    window_end = now + timedelta(days=max(1, _int_setting(CS.SYNC_LOOK_AHEAD_DAYS, 120)))
     calendar_id = str(CS.settings.get(CS.SYNC_CALENDAR_ID) or "primary").strip() or "primary"
     notify_new = bool(CS.settings.get(CS.SYNC_NOTIFY_NEW))
 
@@ -124,7 +150,7 @@ def _tick() -> None:
                 "end_datetime": window_end.isoformat(),
                 "provider": provider,
                 "calendar_id": calendar_id,
-                "max_results": 250,
+                "max_results": _MAX_EVENTS,
             },
             "body": None,
             "timeout_seconds": 20,
@@ -144,10 +170,14 @@ def _tick() -> None:
                 payload, dict) else []
             if not isinstance(records, list):
                 continue
+            complete = not payload.get("provider_errors")
         except Exception as exc:
             logger.warning(
                 "event=sync_list_events_failed_provider [SYNC] list_events failed for provider=%s: %s", provider, exc)
             continue
+
+        if complete:
+            _drop_removed(provider, records, window_start, window_end)
 
         for record in records:
             ext_id = str((record or {}).get("event_id") or "")
@@ -270,7 +300,9 @@ def agenda_rules() -> list[dict]:
         "start_at": "2026-01-01T00:00:00", "recurrence": f"FREQ=MINUTELY;INTERVAL={minutes}",
         "action": {"service": "chronos", "path": "/api/calendar/sync", "method": "POST",
                    "body": {"trigger": "agenda"}, "timeout_seconds": 20},
-        "params": {"interval_seconds": _DEFAULT_INTERVAL_SECONDS},
+        "params": {"interval_seconds": _DEFAULT_INTERVAL_SECONDS,
+                   "tells": tells("When a new commitment enters your calendar, I tell you.", on=CS.SYNC_NOTIFY_NEW,
+                                  page="chronos:calendar")},
     }]
 
 
@@ -321,8 +353,8 @@ def _run_loop() -> None:
     logger.info(
         "event=sync_worker_started_poll_every [SYNC] Worker started — agenda job %s | window -%dd to +%dd | notify_new=%s",
         AGENDA_JOB_KEY,
-        _int_setting(CS.SYNC_LOOK_BACK_DAYS, 1),
-        _int_setting(CS.SYNC_LOOK_AHEAD_DAYS, 30),
+        _int_setting(CS.SYNC_LOOK_BACK_DAYS, 7),
+        _int_setting(CS.SYNC_LOOK_AHEAD_DAYS, 120),
         bool(CS.settings.get(CS.SYNC_NOTIFY_NEW)),
     )
     registered = False

@@ -189,6 +189,7 @@ class SettingsClient:
         self._user_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
         self._follows: dict[str, Any] = {}       # other owners' keys this module reads (key → default)
         self._shared: dict[str, Any] = {}
+        self.first_load = False                  # True while ``on_change`` tells the values read at start, not a change
 
     # ── declaration ─────────────────────────────────────────────────────────
     def follow(self, defaults: dict[str, Any]) -> "SettingsClient":
@@ -315,6 +316,7 @@ class SettingsClient:
                     self._effective[key] = value
                     changed[key] = value
             self._loaded = True
+        self.first_load = initial
         if changed and not initial:
             logger.info("event=settings_applied owner=%s keys=%s", self.owner, ",".join(sorted(changed)))
         for cb in list(self._callbacks):   # also on the initial load: modules apply what they read
@@ -323,6 +325,7 @@ class SettingsClient:
                     cb(dict(changed))
                 except Exception as exc:
                     logger.warning("event=settings_callback_failed owner=%s error=%s", self.owner, exc)
+        self.first_load = False
         return changed
 
     def register(self) -> bool:
@@ -392,6 +395,14 @@ class SettingsClient:
             self._user_cache.clear()
         self._user_cache[cache_key] = (time.monotonic(), values)
         return dict(values)
+
+    def catalog(self) -> dict[str, dict]:
+        """Every setting of every module as Themis shows it (label, type, options, value), by key. For a page that puts
+        other modules' settings in a sentence; raises when Themis does not answer."""
+        status, payload = self._call("GET", "api/settings", query={"status": "false"})
+        if status >= 400 or not isinstance(payload, dict):
+            raise RuntimeError(f"status {status}")
+        return {i["key"]: i for i in payload.get("items") or [] if isinstance(i, dict) and i.get("key")}
 
     def forget_user_values(self, *, client: str = "", session: str = "") -> None:
         """Drop the cached values of a conversation (after the user changed them here)."""

@@ -6,7 +6,7 @@ abstract class Widget extends HestiaElement {
   static styles = [...HestiaElement.styles, plutusStyles, css`
     :host { display: block; height: 100%; }
     .w { display: flex; flex-direction: column; gap: 8px; height: 100%; padding: 2px; }
-    .li { padding: 6px 2px; }
+    .tx { padding: 5px 8px; }
   `];
   connectedCallback() {
     super.connectedCallback();
@@ -32,7 +32,7 @@ export class PlutusMonthWidget extends Widget {
     return html`<div class="w click" @click=${() => this.host.navigate('overview')}>
       <div class="between"><span class="small muted">${tr("Expenses of")} ${s.label}</span>${s.to_review ? html`<span class="pill warn">${s.to_review} ${tr("to review")}</span>` : nothing}</div>
       <div class="big">${money(s.spent, s.currency)}</div>
-      ${s.budget ? html`${budgetBar(pct)}<div class="small muted">${s.left >= 0 ? tr('{0} left', money(s.left, s.currency)) : tr("{0} over budget", money(-s.left, s.currency))} · ${pct}%</div>`
+      ${s.budget ? html`${budgetBar(pct)}<div class="small muted">${s.free > 0 ? tr('you can still spend {0}', money(s.free, s.currency)) : s.left >= 0 ? tr('{0} left', money(s.left, s.currency)) : tr("{0} over budget", money(-s.left, s.currency))} · ${pct}%</div>`
         : html`<div class="small muted">${s.days_gone < s.days_total && s.spent ? tr("at this pace {0}", money(s.pace, s.currency)) : tr('income {0}', money(s.income, s.currency))}</div>`}
       ${this.size !== 's' ? html`<div class="col" style="gap:5px">${s.categories.slice(0, big ? 6 : 2).map((c: any) => html`<div class="col" style="gap:2px">
         <div class="between small"><span class="truncate">${c.label}</span><span class="tnum">${money(c.spent, s.currency)}</span></div>
@@ -56,7 +56,7 @@ export class PlutusLatestWidget extends Widget {
     if (this.items === null) return html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>`;
     return html`<div class="w">
       <div class="between click" @click=${() => this.host.navigate('transactions')}><span class="small muted">${tr("Latest transactions")}</span><span class="link small">${tr("All ›")}</span></div>
-      ${this.items.length ? html`<div class="list">${this.items.map(t => txRow(this.host, t, this.cur))}</div>` : html`<div class="muted small">${tr("No transaction yet.")}</div>`}
+      ${this.items.length ? html`<div class="list">${this.items.map(t => txRow(this.host, t, this.cur, { dated: true }))}</div>` : html`<div class="muted small">${tr("No transaction yet.")}</div>`}
     </div>`;
   }
 }

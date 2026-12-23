@@ -50,6 +50,7 @@ def list_calendar_items(
     from_time: Optional[str] = None,
     to_time: Optional[str] = None,
     exclude_statuses: Optional[str] = None,
+    exclude_source: Optional[str] = None,
     external_ids: Optional[str] = None,
     limit: int = 100,
     db: Session = Depends(database.get_db),
@@ -58,10 +59,13 @@ def list_calendar_items(
 
     ``exclude_statuses`` (comma list, e.g. ``cancelled,completed``) leaves out finished items and ``external_ids``
     (comma list) asks for given items only: the assistant agenda reads its live rules without the history of
-    finished one-offs pushing them past ``limit``."""
+    finished one-offs pushing them past ``limit``. ``exclude_source`` leaves one origin out: the owner's calendar
+    is every source but ``hestia``."""
     q = db.query(models.CalendarItem)
     if source:
         q = q.filter(models.CalendarItem.source == source)
+    if exclude_source:
+        q = q.filter(models.CalendarItem.source != exclude_source)
     if exclude_statuses:
         skip = [s.strip() for s in exclude_statuses.split(",") if s.strip()]
         if skip:

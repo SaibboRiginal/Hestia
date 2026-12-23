@@ -1729,6 +1729,11 @@
   "energy class",
   "energy rating"
  ],
+ "scout.floor.ground": [
+  "ground",
+  "raised",
+  "basement"
+ ],
  "scout.label.floor": [
   "floor"
  ],
@@ -1837,6 +1842,13 @@
  "scout.value.none": [
   "none",
   "absent"
+ ],
+ "selfcare.attachment_hint": [
+  "cream",
+  "new product",
+  "self care product",
+  "serum",
+  "shampoo"
  ],
  "wardrobe.attachment_hint": [
   "wardrobe",

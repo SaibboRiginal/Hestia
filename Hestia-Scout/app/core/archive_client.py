@@ -78,6 +78,14 @@ class ArchiveClient:
             logger.warning("event=failed_route_entity_vault Failed to route entity to Vault: %s", e)
         return False
 
+    def upsert_subscription(self, body: dict) -> bool:
+        """Create or change one alert of the owner (its ``subscription_id`` is the key)."""
+        try:
+            return self._route_archive("POST", "api/subscriptions", body=body) is not None
+        except Exception as e:
+            logger.warning("[🔄] event=subscription_upsert_failed id=%s error=%s", body.get("subscription_id"), e)
+        return False
+
     def get_entity_records(self, domain: str, status: str = "active", limit: int = 1000,
                            include_embedding: bool = True) -> list:
         try:

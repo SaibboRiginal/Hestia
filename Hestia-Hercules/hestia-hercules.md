@@ -86,8 +86,9 @@ Sends only when enabled, a goal is behind, nothing done or skipped today, no liv
 
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Favourites star (warning), streaks flame, records trophy, rest timer; energy 1–5 as numbers (1 with battery-low).
 
-Bundle `ui/src/index.ts` → `/ui/webui/hercules.js` (built in the Dockerfile). Pages: allenamento (today / live),
-schede, plans/:id, esercizi, exercises/:id, storico, history/:id, progressi, corpo. Widgets: prossimo (name always visible; exercise list only in size l), settimana,
+Bundle `ui/src/index.ts` → `/ui/webui/hercules.js` (built in the Dockerfile). Pages: training (the week, `week.ts`), live (one
+exercise at a time, `live.ts`), plans, plans/:id, exercises, exercises/:id, history, history/:id, progress, body; the plugin draws the side bar
+(`trainSide`), `adapt.ts` is the «How is the day?» window of both. Widgets: prossimo (name always visible; exercise list only in size l), settimana,
 fatto, record, esercizio, muscoli, peso, live (settimana also shows «Corsa 1/2» per open intention). Quick actions:
 fatto (one tap per template, undo), inizia, peso, corsa («I went running», km optional, undo), salta.
 A UI change needs `up-all.bat --build hercules`.
@@ -103,7 +104,7 @@ reminder.max_per_week (2) and notifiche.voce (true: the reminder also arrives as
 ## API (via Hub `/route/hercules/...`)
 
 See `Hestia-Swagger/swagger.yml` tag *Hercules*. Main groups: bootstrap/sync, exercises, templates (+undo),
-programs, next, sessions (start, start-next, log-text, sets, finish, discard), plans/days (skip, postpone),
+programs, next, sessions (start, start-next, log-text, sets, finish, discard), week (the page: days, activities, loads), plans/days (skip, postpone: a busy day changes place),
 checkin, feedback, adapt (+apply, restore), measurements, stats, records, goals, summary, quick (Home chips),
 import (Strong/Hevy CSV preview + commit, idempotent), export (csv/json), reminder/check, activities (week,
 propose, `{plan}/confirm`, `{plan}/slots` (+`/{slot}/done|missed|moved|ask`), `{plan}/keep`, `DELETE {plan}`, log,
@@ -225,6 +226,8 @@ every client. An exercise is found by name or by id.
 
 - The live workout does not stop on a warm-up set without a load; a plan still being written no longer asks for a workout that does not exist.
 - Names of the records are in the owner's language.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the workout reminder and the outdoor advice: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): sets written by hand and imported exercise names are read without patterns that slow down on long text; ids made by the page come from the browser's secure generator.
 

@@ -60,7 +60,7 @@ export class WardrobePieces extends WardrobeElement {
     if (r.ok) { this.sel = []; this.selecting = false; this.host.navigate('outfit/' + r.data.id); }
   }
 
-  protected heading() { return tr('Wardrobe'); }
+  protected heading() { return tr('All items'); }
 
   render() {
     const m = this.m;

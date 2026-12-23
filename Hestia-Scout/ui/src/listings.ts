@@ -1,213 +1,193 @@
-import { HestiaElement, css, html, nothing, tr } from '@hestia/webui-sdk';
-import { Listing, Stats, ago, cardStyles, compactEuro, euro, facts, num, photo, statusTone } from './shared';
+/**
+ * <scout-listings> — the house hunt (docs/work/2026-12-22-pages-redesign §3.7): the houses as pictures or on the map,
+ * two modes of the same page; the ones that look like what the owner wants first, the others kept apart in the side
+ * bar. The sentence says what they look for: a touch on a coloured word changes it.
+ */
+import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
+import { Listing, Overview, TONE, money, num, photo, visitDay, where } from './shared';
+import { houseSide, isSet, overview, spoken } from './wish';
 
-interface Filters { q: string; city: string; status: string; flag: string; price_max: string; rooms_min: string; sort: string; }
-const EMPTY: Filters = { q: '', city: '', status: '', flag: '', price_max: '', rooms_min: '', sort: 'new' };
-const PAGE = 24;
+const PAGE = 60, ON_MAP = 200;
+const SORTS: [string, string][] = [['best', tr('The right ones first')], ['new', tr('Most recent')], ['price_asc', tr('Price ↑')], ['price_desc', tr('Price ↓')], ['ppm2', tr('lower €/m²')], ['surface', tr('Largest')]];
 
 /** Mark/unmark a listing with optimistic update + Undo. Shared by the list and the detail page. */
 export async function setFlag(el: HestiaElement, l: Listing, flag: Listing['flag'], done: (l: Listing) => void) {
-  const before = l.flag;
-  const next = l.flag === flag ? '' : flag;
+  const before = l.flag, next = l.flag === flag ? '' : flag;
+  const send = (value: string) => el.host.api<Listing>('PATCH', `/api/ui/listings/${l.id}`, { body: { flag: value } });
   done({ ...l, flag: next });
-  const r = await el.host.api<Listing>('PATCH', `/api/ui/listings/${l.id}`, { body: { flag: next } });
+  const r = await send(next);
   if (!r.ok) {
-    done({ ...l, flag: before });
+    done(l);
     el.host.toast(r.error === 'offline' ? tr('You are offline: try again when the network is back') : tr('I couldn\'t save'), 'danger');
     return;
   }
+  done({ ...l, ...r.data });
   const text = next === 'favorite' ? tr('Added to favourites') : next === 'discarded' ? tr('House discarded') : tr('Mark removed');
-  el.host.toast(text, 'success', {
-    label: tr('Cancel'),
-    run: async () => {
-      const u = await el.host.api<Listing>('PATCH', `/api/ui/listings/${l.id}`, { body: { flag: before } });
-      if (u.ok) done(u.data);
-    },
-  });
+  el.host.toast(text, 'success', { label: tr('Undo'), run: async () => { const u = await send(before); if (u.ok) done({ ...l, ...u.data }); } });
 }
 
-/** Page «Case»: KPI, filters, cards. */
 export class ScoutListings extends HestiaElement {
-  static properties = { ...HestiaElement.properties, items: { state: true }, total: { state: true }, stats: { state: true },
-    f: { state: true }, cities: { state: true }, loading: { state: true }, error: { state: true }, more: { state: true },
-    showFilters: { state: true }, cycling: { state: true } };
-  declare items: Listing[]; declare total: number; declare stats: Stats | null; declare f: Filters;
-  declare cities: string[]; declare loading: boolean; declare error: string; declare more: boolean;
-  declare showFilters: boolean; declare cycling: boolean;
+  static properties = { ...HestiaElement.properties, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
+    loading: { state: true }, error: { state: true }, picked: { state: true }, wishing: { state: true }, cycling: { state: true } };
+  declare items: Listing[]; declare total: number; declare o: Overview | null; declare q: string; declare sort: string; declare map: boolean;
+  declare loading: boolean; declare error: string; declare picked: string; declare wishing: boolean; declare cycling: boolean;
   private timer = 0;
+  private turn = 0;
 
-  static styles = [...HestiaElement.styles, cardStyles, css`
-    .head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
-    .head .sub { color: var(--text-3); font-size: 13px; margin-top: 2px; }
-    .head .acts { margin-left: auto; display: flex; gap: 8px; }
-    .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-    .bar .q { flex: 1 1 220px; }
-    .seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; }
-    .seg button { border: 0; background: var(--surface); color: var(--text-2); padding: 6px 12px; font: inherit; cursor: pointer; }
-    .seg button + button { border-left: 1px solid var(--border); }
-    .seg button.on { background: var(--accent-soft); color: var(--text); font-weight: 500; }
-    .adv { display: flex; gap: 8px; flex-wrap: wrap; }
-    .adv label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-3); }
-    .adv input { width: 130px; }
-    .grid { --min: 250px; }
-    .moreb { align-self: center; }
-    .ftoggle { display: none; }
-    .count { color: var(--text-3); font-size: 13px; }
-    @media (max-width: 860px) {
-      .ftoggle { display: inline-flex; }
-      .adv:not(.open) { display: none; }
-      .grid { --min: 100%; }
-      .seg { width: 100%; } .seg button { flex: 1; padding: 7px 4px; }
-    }
+  static styles = [...HestiaElement.styles, talkStyles, css`
+    .seg { display: flex; flex: none; padding: 3px; border-radius: 13px; background: var(--surface-2); } .seg button { border: 0; background: none; font: inherit; font-size: 14px; color: var(--text-2); height: 34px; padding: 0 15px; border-radius: 10px; cursor: pointer; }
+    .seg [aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); } button:focus-visible, .lc:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
+    .want { font-size: 16px; line-height: 2; } .want button { border: 0; font: inherit; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 9px; padding: 2px 9px; line-height: 1.45; cursor: pointer; margin-right: 5px; } .want button:hover { box-shadow: 0 0 0 1.5px var(--accent); }
+    .bar { display: flex; gap: 8px; align-items: center; } .bar input { flex: 0 1 300px; min-width: 0; height: 38px; border-radius: 13px; } .bar select { height: 38px; border-radius: 13px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr)); gap: 16px; }
+    .lc { padding: 11px; border-radius: var(--radius-xl); cursor: pointer; min-width: 0; } .lc:hover { border-color: var(--border-strong); } .lc.discarded, .lc.sold { opacity: .72; }
+    .ph { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; display: block; border-radius: calc(var(--radius-xl) - 8px); background: var(--surface-2); }
+    .tx { padding: 11px 9px 5px; } .top { display: flex; align-items: center; gap: 7px; } .price { flex: 1; font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+    .rb { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text-2); cursor: pointer; } .rb:hover { color: var(--accent); } .rb[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); }
+    .tt { font-weight: 600; margin-top: 5px; } .fa { color: var(--text-3); font-size: 13.5px; margin-top: 3px; } .no { font-size: 13.5px; margin-top: 7px; }
+    .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; } scout-map { height: clamp(320px, calc(100dvh - 330px), 760px); position: sticky; top: 12px; }
+    .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
+    .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
+    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; position: relative; top: 0; } }
+    @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
   `];
 
   constructor() {
     super();
-    this.items = []; this.total = 0; this.stats = null; this.cities = []; this.loading = true; this.error = '';
-    this.more = false; this.showFilters = false; this.cycling = false; this.f = { ...EMPTY };
+    this.items = []; this.total = 0; this.o = null; this.q = ''; this.sort = 'best'; this.map = false; this.loading = true; this.error = ''; this.picked = ''; this.wishing = false; this.cycling = false;
   }
+  private get flag() { return this.ctx?.query?.flag ?? ''; }
 
   connectedCallback() {
+    this.map = this.host.config.get('map', false); this.sort = this.host.config.get('sort', 'best'); this.q = this.ctx.query?.city ?? '';
     super.connectedCallback();
-    const saved = this.host.config.get<Partial<Filters>>('filters', {});
-    const fromQuery: Partial<Filters> = {};
-    for (const k of Object.keys(EMPTY) as (keyof Filters)[]) if (this.ctx.query?.[k]) fromQuery[k] = this.ctx.query[k];
-    this.f = { ...EMPTY, ...saved, ...fromQuery };
-    this.load();
-    this.loadStats();
-    this.onHost('refresh', () => { this.load(); this.loadStats(); });
-    this.onHost('online', () => this.load());
+    if (this.ctx.query?.wish) this.wishing = true;
+    for (const e of ['refresh', 'online', 'visible'] as const) this.onHost(e, () => void this.load());
+  }
+  willUpdate(ch: Map<string, unknown>) {
+    if (!ch.has('ctx')) return;
+    const old = ch.get('ctx') as this['ctx'] | undefined;
+    if (!old || old.query?.flag !== this.ctx.query?.flag || old.query?.city !== this.ctx.query?.city) { if (old) { this.q = this.ctx.query?.city ?? ''; this.items = []; } void this.load(); }
+    if (old && this.ctx.query?.wish && !old.query?.wish) this.wishing = true;
   }
 
-  private query(offset = 0) {
-    const q: Record<string, string | number> = { sort: this.f.sort, offset, limit: PAGE };
-    for (const k of ['q', 'city', 'status', 'flag', 'price_max', 'rooms_min'] as const) if (this.f[k]) q[k] = this.f[k];
-    return q;
-  }
-
-  async load(append = false) {
-    this.loading = true; this.error = '';
-    const r = await this.host.api<{ total: number; items: Listing[]; cities: string[] }>('GET', '/api/ui/listings',
-      { query: this.query(append ? this.items.length : 0) });
+  async load(more = false) {
+    const turn = ++this.turn;
+    this.loading = true;
+    const query: Record<string, string | number> = { sort: this.sort, offset: more ? this.items.length : 0, limit: this.map ? ON_MAP : PAGE };
+    if (this.flag) query.flag = this.flag;
+    if (this.q.trim()) query.q = this.q.trim();
+    const [r, o] = await Promise.all([this.host.api<{ total: number; items: Listing[] }>('GET', '/api/ui/listings', { query }), overview(this)]);
+    if (turn !== this.turn) return;
     this.loading = false;
+    if (o) this.setOverview(o);
     if (!r.ok) { this.error = r.error || 'error'; return; }
-    this.items = append ? [...this.items, ...r.data.items] : r.data.items;
-    this.total = r.data.total; this.cities = r.data.cities;
-    this.more = this.items.length < this.total;
+    this.error = ''; this.total = r.data.total;
+    this.items = more ? [...this.items, ...r.data.items] : r.data.items;
   }
-
-  async loadStats() {
-    const r = await this.host.api<Stats>('GET', '/api/ui/stats');
-    if (r.ok) this.stats = r.data;
-  }
-
-  private set<K extends keyof Filters>(k: K, v: Filters[K], debounce = false) {
-    this.f = { ...this.f, [k]: v };
-    void this.host.config.set('filters', { ...this.f, q: '' });
-    clearTimeout(this.timer);
-    if (debounce) this.timer = window.setTimeout(() => this.load(), 300); else this.load();
-  }
+  private setOverview(o: Overview) { this.o = { ...o, places: o.places ?? this.o?.places }; houseSide(this.host, this.o, this.flag || 'todo', () => (this.wishing = true)); }
+  private setMap(on: boolean) { this.map = on; void this.host.config.set('map', on); if (on && this.items.length < Math.min(this.total, ON_MAP)) void this.load(); }
+  private search(q: string) { this.q = q; clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.load(), 300); }
 
   private replace(l: Listing) {
-    const hide = (this.f.flag === '' && l.flag === 'discarded') || (this.f.flag && this.f.flag !== 'all' && l.flag !== this.f.flag);
-    this.items = hide ? this.items.filter(i => i.id !== l.id) : this.items.map(i => i.id === l.id ? l : i);
-    if (hide) this.total = Math.max(0, this.total - 1);
-    this.loadStats();
+    const here = this.flag === 'favorite' || this.flag === 'discarded' ? l.flag === this.flag : l.flag !== 'discarded';
+    const had = this.items.some(i => i.id === l.id);
+    if (here && !had) { void this.load(); return; }                       // «Undo» after it left the list
+    this.items = here ? this.items.map(i => i.id === l.id ? l : i) : this.items.filter(i => i.id !== l.id);
+    if (!here && had) this.total--;
+    void overview(this).then(o => o && this.setOverview(o));
   }
-
   private async cycle() {
     this.cycling = true;
     const r = await this.host.api<{ status: string }>('POST', '/api/ui/cycle');
     this.cycling = false;
     if (!r.ok) { this.host.toast(tr('I can\'t start the check'), 'danger'); return; }
     this.host.toast(r.data.status === 'busy' ? tr('A check is already running') : tr('Email check started: the new houses arrive shortly'), 'info');
-    window.setTimeout(() => { this.load(); this.loadStats(); }, 20_000);
+    window.setTimeout(() => void this.load(), 20_000);
+  }
+
+  // ── words ───────────────────────────────────────────────────────────
+  private heading(): string {
+    const o = this.o!, n = (k: number) => plural(k, 'house', 'houses');
+    if (this.flag === 'favorite') return o.favorite ? tr('You like {0}.', n(o.favorite)) : tr('No favourite house yet.');
+    if (this.flag === 'visit') return o.visit ? tr('You go and see {0}.', n(o.visit)) : tr('No visit arranged yet.');
+    if (this.flag === 'discarded') return o.discarded ? tr('You discarded {0}.', n(o.discarded)) : tr('You discarded none.');
+    if (this.flag === 'outside') return o.outside ? tr('I kept {0} apart.', n(o.outside)) : tr('I kept none apart.');
+    if (!o.todo) return tr('No house to evaluate now.');
+    return o.just_right ? tr('{0} to evaluate, {1}.', n(o.todo), plural(o.just_right, 'is just what you look for', 'are just what you look for')) : tr('{0} to evaluate.', n(o.todo));
+  }
+  private under(): string {
+    const o = this.o!;
+    if (this.flag === 'favorite') return tr('The heart on a house brings it here.');
+    if (this.flag === 'visit') return tr('Open a house and say when you go: it goes in your calendar too.');
+    if (this.flag === 'discarded') return tr('I never show them again, unless you put them back.');
+    if (this.flag === 'outside') return tr('Something important is not as you want it: the reason is on each one.');
+    if (!o.today) return isSet(o.wish) ? tr("When one like this comes out, I'll tell you.") : tr('They come from the alert emails of the property sites.');
+    const seen = plural(o.today, 'house arrived today', 'houses arrived today');
+    return o.today > o.today_kept ? tr('{0}, I set {1} aside for you.', seen, o.today - o.today_kept) : `${seen}.`;
+  }
+  private want() {
+    const w = this.o!.wish;
+    if (!isSet(w)) return html`<div class="want">${tr('Tell me what you look for:')} <button @click=${() => (this.wishing = true)}>${tr('where, how much, how large')}</button></div>`;
+    return html`<div class="want">${tr('You look for a house')} ${spoken(w).map(x => html`<button aria-haspopup="dialog" @click=${() => (this.wishing = true)}>${x}</button>`)}</div>`;
+  }
+
+  // ── houses ──────────────────────────────────────────────────────────
+  private open(l: Listing) { this.host.navigate('houses/' + l.id); }
+  private note(l: Listing) {
+    if (l.status === 'sold') return html`<div class="no" style="color:var(--danger)">${tr('It has been sold')}</div>`;
+    if (l.visit_at) return html`<div class="no" style="color:var(--accent)">${tr('Visit: {0}', visitDay(l.visit_at))}</div>`;
+    return l.note ? html`<div class="no" style="color:${TONE[l.note.tone] ?? 'inherit'}">${l.note.text}</div>` : nothing;
+  }
+  private buttons(l: Listing) {
+    const mark = (e: Event, f: Listing['flag']) => { e.stopPropagation(); void setFlag(this, l, f, x => this.replace(x)); };
+    return html`<button class="rb" aria-pressed=${l.flag === 'favorite'} title=${l.flag === 'favorite' ? tr('alt::Remove from favorites') : tr('I like it')} aria-label=${tr('I like it')} @click=${(e: Event) => mark(e, 'favorite')}><hxk-icon name="heart" size="17"></hxk-icon></button>
+      <button class="rb" title=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} aria-label=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} @click=${(e: Event) => mark(e, 'discarded')}><hxk-icon name=${l.flag === 'discarded' ? 'refresh' : 'x'} size="16"></hxk-icon></button>`;
+  }
+  private keys(l: Listing) { return (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) this.open(l); }; }
+  private card(l: Listing) {
+    return html`<article class="card lc ${l.flag} ${l.status}" tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}>${photo(l.image)}
+      <div class="tx"><div class="top"><span class="price">${l.price ? money(l.price) : tr('Price on request')}</span>${this.buttons(l)}</div>
+        <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}</div></article>`;
+  }
+  private line(l: Listing) {
+    return html`<article class="card lc row1 ${l.flag} ${l.status}" id="h-${l.id}" data-on=${l.id === this.picked} tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}
+        @pointerenter=${(e: PointerEvent) => { if (e.pointerType === 'mouse') this.picked = l.id; }} @focus=${() => (this.picked = l.id)}>${photo(l.image)}
+      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}</div><div>${this.buttons(l)}</div></article>`;
+  }
+  private pick(id: string) { this.picked = id; this.renderRoot.querySelector(`#h-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  private onMap() {
+    const placed = this.items.filter(l => l.lat != null && l.lon != null), lost = this.items.length - placed.length;
+    const short = (p: number | null) => p ? (p >= 1000 ? tr('{0}k', num(Math.round(p / 1000))) : num(p)) : '?';
+    return html`<div class="split">
+      ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title }))} .places=${this.o?.places ?? []} active=${this.picked} @pick=${(e: CustomEvent) => this.pick(e.detail)}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
+      <div><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
+  }
+  private body() {
+    if (this.items.length) return html`${this.map ? this.onMap() : html`<div class="grid">${this.items.map(l => this.card(l))}</div>`}
+      ${this.items.length < this.total ? html`<hxk-button class="more" ?loading=${this.loading} @click=${() => this.load(true)}>${tr('Show more')}</hxk-button>` : nothing}`;
+    if (this.loading) return html`<hxk-state kind="loading"></hxk-state>`;
+    if (this.q) return html`<hxk-state kind="empty" text=${tr('No house with these words')}></hxk-state>`;
+    const o = this.o!;
+    if (this.flag) return nothing;
+    return html`<hxk-empty icon="home">${o.outside ? tr('The ones that arrived are not what you look for: they are in the side bar.') : tr('Turn on the alerts by email on the property sites: the houses arrive here by themselves.')}
+      <hxk-button slot="action" icon="refresh" ?loading=${this.cycling} @click=${() => this.cycle()}>${tr('Check emails')}</hxk-button></hxk-empty>`;
   }
 
   render() {
-    const s = this.stats;
+    if (this.error && !this.items.length) return html`<div class="page"><hxk-state kind=${this.error === 'offline' ? 'offline' : 'error'} @retry=${() => this.load()}></hxk-state></div>`;
+    if (!this.o) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
+    const many = this.total > 8 || !!this.q;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("House hunting")} sub=${s ? `${s.total === 1 ? tr("1 house followed") : tr("{0} houses followed", num(s.total))} · ${s.new === 1 ? tr("1 new this week") : tr("{0} new this week", num(s.new))}` : tr('Listings arrived by email')} ask=${tr("House hunting")}>
-        <hxk-button variant="primary" icon="refresh" ?loading=${this.cycling} @click=${() => this.cycle()}>${tr("Check emails")}</hxk-button>
-      </hxk-page-head>
-      ${s && !this.ctx.phone ? html`<hxk-stat .items=${[
-        { label: tr('Followed'), value: num(s.total) },
-        { label: tr('alt::New (7 days)'), value: num(s.new), tone: s.new ? 'success' : undefined },
-        { label: tr('Favourites'), value: num(s.favorites) },
-        { label: tr('Average price'), value: compactEuro(s.avg_price) },
-        { label: tr('average €/m²'), value: s.avg_ppm2 ? num(s.avg_ppm2) : '—' },
-      ]}></hxk-stat>` : nothing}
-      <div class="bar">
-        <input class="q" type="search" placeholder=${tr("Search by street, area, title…")} .value=${this.f.q}
-               @input=${(e: Event) => this.set('q', (e.target as HTMLInputElement).value, true)} aria-label=${tr("Search")}>
-        <select aria-label=${tr("City")} .value=${this.f.city} @change=${(e: Event) => this.set('city', (e.target as HTMLSelectElement).value)}>
-          <option value="">${tr("All cities")}</option>
-          ${this.cities.map(c => html`<option value=${c} ?selected=${c === this.f.city}>${c}</option>`)}
-        </select>
-        <select aria-label=${tr("Sort")} @change=${(e: Event) => this.set('sort', (e.target as HTMLSelectElement).value)}>
-          ${[['new', tr('Most recent')], ['price_asc', tr('Price ↑')], ['price_desc', tr('Price ↓')], ['ppm2', tr('lower €/m²')], ['surface', tr('Largest')]]
-            .map(([v, l]) => html`<option value=${v} ?selected=${v === this.f.sort}>${l}</option>`)}
-        </select>
-        <hxk-button class="ftoggle" variant="ghost" icon="filter" @click=${() => this.showFilters = !this.showFilters}>${tr("Filters")}${this.active() ? ` (${this.active()})` : ''}</hxk-button>
-      </div>
-      <div class="adv ${this.showFilters ? 'open' : ''}">
-        <div class="seg" role="tablist" aria-label=${tr("Which houses")}>
-          ${[['', tr('To evaluate')], ['favorite', tr('Favourites')], ['discarded', tr('f.pl::Discarded')], ['all', tr('All')]].map(([v, l]) =>
-            html`<button role="tab" class=${this.f.flag === v ? 'on' : ''} aria-selected=${this.f.flag === v} @click=${() => this.set('flag', v)}>${l}</button>`)}
-        </div>
-        <label>${tr("Max price")}<input type="number" inputmode="numeric" step="10000" placeholder="€" .value=${this.f.price_max}
-               @change=${(e: Event) => this.set('price_max', (e.target as HTMLInputElement).value)}></label>
-        <label>${tr("Min rooms")}<input type="number" inputmode="numeric" min="1" .value=${this.f.rooms_min}
-               @change=${(e: Event) => this.set('rooms_min', (e.target as HTMLInputElement).value)}></label>
-        <label>${tr("Status")}<select @change=${(e: Event) => this.set('status', (e.target as HTMLSelectElement).value)}>
-          ${[['', tr('pl::All')], ['available', tr('Available')], ['in_negotiation', tr('Under negotiation')], ['sold', tr('Sold')], ['unknown', tr('To check')]]
-            .map(([v, l]) => html`<option value=${v} ?selected=${v === this.f.status}>${l}</option>`)}
-        </select></label>
-      </div>
+      <hxk-hero kicker=${tr('House hunting')} heading=${this.heading()} sub=${this.under()}>
+        <div class="seg" role="group" aria-label=${tr('How to see them')}><button aria-pressed=${!this.map} @click=${() => this.setMap(false)}>${tr('Grid')}</button><button aria-pressed=${this.map} @click=${() => this.setMap(true)}>${tr('Map')}</button></div></hxk-hero>
+      ${this.flag === '' || this.flag === 'outside' ? this.want() : nothing}
+      ${many ? html`<div class="bar"><input type="search" placeholder=${tr('Search by street, area, title…')} aria-label=${tr('Search')} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
+        <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select></div>` : nothing}
       ${this.body()}
+      <hxk-say placeholder=${tr('Show me only the ones with a garage…')} .hints=${{ page: 'houses', ...(this.flag ? { list: this.flag } : {}), ...(this.picked && this.map ? { house: this.items.find(l => l.id === this.picked)?.url ?? '' } : {}) }}></hxk-say>
+      <scout-wish .host=${this.host} .wish=${this.o.wish} .open=${this.wishing} @close=${() => (this.wishing = false)}
+        @saved=${(e: CustomEvent) => { this.wishing = false; this.setOverview(e.detail); window.setTimeout(() => void this.load(), 600); }}></scout-wish>
     </div>`;
-  }
-
-  /** How many filters are on: they are remembered, and on the phone their panel is closed. */
-  private active() { return (['city', 'status', 'flag', 'price_max', 'rooms_min'] as const).filter(k => this.f[k]).length; }
-
-  private clear() {
-    this.f = { ...EMPTY, sort: this.f.sort };
-    void this.host.config.set('filters', this.f);
-    this.load();
-  }
-
-  private body() {
-    if (this.error && !this.items.length)
-      return html`<hxk-state kind=${this.error === 'offline' ? 'offline' : 'error'} @retry=${() => this.load()}></hxk-state>`;
-    if (this.loading && !this.items.length) return html`<hxk-state kind="loading"></hxk-state>`;
-    if (!this.items.length)
-      return html`<hxk-state kind="empty" text=${this.f.flag === 'favorite' ? tr('No favourites: tap the star on a house to save it') : this.active() || this.f.q ? tr('No house with these filters') : tr('No houses yet: they arrive from the alert emails of the property sites')}></hxk-state>
-        ${this.active() || this.f.q ? html`<hxk-button class="moreb" variant="ghost" icon="x" @click=${() => this.clear()}>${tr("Remove the filters")}</hxk-button>` : nothing}`;
-    return html`<div class="count">${num(this.total)} ${tr("houses")}</div>
-      <div class="grid">${this.items.map(l => this.card(l))}</div>
-      ${this.more ? html`<hxk-button class="moreb" variant="ghost" ?loading=${this.loading} @click=${() => this.load(true)}>${tr("Show more")}</hxk-button>` : nothing}`;
-  }
-
-  private card(l: Listing) {
-    const stop = (e: Event) => e.stopPropagation();
-    return html`<article class="lc ${l.flag}" @click=${() => this.host.navigate('houses/' + l.id)}>
-      ${photo(l.image)}
-      <div class="lb">
-        <div class="price">${euro(l.price)}${l.price_per_m2 ? html`<span class="ppm">${num(l.price_per_m2)} €/m²</span>` : nothing}</div>
-        <div class="tt truncate" title=${l.title}>${l.title}</div>
-        <div class="ft truncate">${facts(l)}</div>
-        <div class="foot">
-          ${l.status !== 'unknown' ? html`<hxk-badge tone=${statusTone(l.status)}>${l.status_label}</hxk-badge>` : nothing}
-          <span class="when">${ago(l.created_at)}</span>
-          <button class="flagbtn fav ${l.flag === 'favorite' ? 'on' : ''}" title=${l.flag === 'favorite' ? tr('alt::Remove from favorites') : tr('f::Favourite')}
-                  aria-pressed=${l.flag === 'favorite'} @click=${(e: Event) => { stop(e); setFlag(this, l, 'favorite', x => this.replace(x)); }}>
-            <hxk-icon name="star" size="16"></hxk-icon></button>
-          <button class="flagbtn dis ${l.flag === 'discarded' ? 'on' : ''}" title=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')}
-                  aria-pressed=${l.flag === 'discarded'} @click=${(e: Event) => { stop(e); setFlag(this, l, 'discarded', x => this.replace(x)); }}>
-            <hxk-icon name="eye-off" size="16"></hxk-icon></button>
-        </div>
-      </div>
-    </article>`;
   }
 }

@@ -233,8 +233,8 @@ Web client (.NET 9 backend + Angular frontend, port 19015).
   logo; touch targets 44px on touch screens.
 - **Page places (rule)**: every module page declares where it lives with `plugin_client.page(place=…)` — `space`
   (default for domain modules), `agenda`, `assistant`, `notifications`, `system` (default for core modules). The
-  WebUI rail and context panel are built only from it; a sub-page (`parent`) is a tab of its parent, never a list
-  entry. Never hard-code a module in the shell.
+  WebUI rail and context panel are built only from it; a sub-page (`parent`) is listed in the side bar inside its
+  space (no tab strips), and a page may add its own entries there with `host.side` (folders, mailboxes). Never hard-code a module in the shell.
 - See `Hestia-WebUI/hestia-webui.md` and `Hestia-WebUI/frontend/DESIGN-SYSTEM.md`.
 
 ### Hestia-Chronos 📅
@@ -316,7 +316,7 @@ Proactive cognition and advisory strategy engine.
 - Archives every thinking cycle for audit and client display (`GET /api/athena/thinking`).
 - Resource-conscious: single Oracle call per cycle, compact prompts, source-level failure isolation.
 - Tracks commitments (action items) with TTL, resolution, and pruning.
-- **Daily recap**: composes «how it went and what is on tomorrow» from every module's recap piece (Capability Discovery §9); page «Recap», tool `recap_today`, history in Archive domain `recap`.
+- **Daily recap**: composes «how it went and what is on tomorrow» from every module's recap piece (Capability Discovery §9); page «Recap» (under «Diary»), tool `recap_today`, history in Archive domain `recap`.
 
 ### Hestia-Metis 🦉
 Continuous improvement organ — dataset curation, benchmark evaluation, LoRA training orchestration.
@@ -463,7 +463,7 @@ insights are deterministic; reflection signals and weekly metrics feed Athena, w
 
 ### Hestia-Demeter 🥗
 Nutrition module «Nutrition» (port 19026, `food_*` tools): diet, meals (kcal estimate through Oracle
-`demeter.estimate`, owner's numbers win), supplements and intakes; a coach of the weekly plan (supplements as slots,
+`demeter.estimate`, owner's numbers win), supplements and intakes; planned dishes, ideas and the shopping list they make (`demeter.menu`); a coach of the weekly plan (supplements as slots,
 next to the workout when asked). Rows in Archive `food-store`. Details: `Hestia-Demeter/hestia-demeter.md`.
 
 ### Hestia-Lares 💡
@@ -567,6 +567,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    module adds its own scheduler for it. A value the owner types in a Hermes secret form goes straight to the module
    that asked, through the Hub: Hermes never stores or logs it, and no client asks for it in a chat. A notification
    rings only on the client the owner is using (the others get it silent); Web Push is one more way to ring the WebUI.
+   A rule that speaks to the owner declares its sentence (`tells=`): Chronos shows all of them, with the routines, in «Notices and
+   planned things», where he changes hour, days and numbers (dossier `docs/work/2026-12-22-pages-redesign` §3.5).
 14. **What the assistant learns is evidence-based and undoable; reviews see only evidence (same dossier, W3):** a new
    memory needs the owner's own words (`quote`); every memory change is logged with before/after and can be undone
    unless the owner changed it since (owner edits win). The Forge reviewer gets only labelled evidence (request,

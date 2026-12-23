@@ -7,7 +7,8 @@ A routine is **an agenda rule with a written instruction**, not a new timer:
   subject_contains}}`` (Chronos subscribes to Iris, push) or ``{"signal": "<name>"}`` (a module calls
   ``POST /api/routines/signal``).
 
-``params.routine`` = ``{instruction, precheck?: {tool, args}, deliver: "hermes" | "recap", on?, template?}``.
+``params.routine`` = ``{instruction, says?, precheck?: {tool, args}, deliver: "hermes" | "recap", on?, template?}``. ``says`` = the same
+in the assistant's words to the owner («I tell you how much you spent»), for the sentence of ``services.planned``.
 
 Run = optional **pre-check** first (Cindy 27: a module tool, e.g. «are there new listings?»; empty answer → the run
 stops, «nothing new», no model call), then the assistant runs the instruction as a turn with origin
@@ -36,6 +37,7 @@ import requests
 
 from core import hermes_client, life_store
 from services import agenda
+from hestia_common.display import display
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_chronos.routines")
@@ -52,27 +54,32 @@ _results: list[dict] = []          # today's results kept for the recap (in memo
 # instruction / pre-check arguments take their values.
 TEMPLATES: list[dict] = [
     {"id": "radar", "label": "News radar", "icon": "search",
+     "says": "I bring you the important news about {topic}",
      "help": "Every morning the important news on a topic, with the source and why it matters to you.",
      "fields": {"topic": {"label": "alt::Topic", "required": True}},
      "recurrence": "FREQ=DAILY;BYHOUR=7;BYMINUTE=30", "deliver": "recap",
      "precheck": {"tool": "web_search", "args": {"q": "{topic} news today"}},
      "instruction": ("From the results below pick at most 5 important news items of today about «{topic}». For each: title, source (link) and one line «why it matters to you». If there is nothing new answer only NOTHING.")},
     {"id": "houses", "label": "New houses", "icon": "home",
+     "says": "I tell you the best new houses {query}",
      "help": "When there are new listings, the best ones with the reason.",
      "fields": {"query": {"label": "alt2::Area", "required": False}},
      "recurrence": "FREQ=DAILY;BYHOUR=19;BYMINUTE=0", "deliver": "hermes",
      "precheck": {"tool": "scout_search", "args": {"query": "{query}", "limit": 10}},
      "instruction": "Among the listings below tell me the 3 best suited to me and why, briefly."},
     {"id": "expenses", "label": "Expenses to review", "icon": "wallet",
+     "says": "I propose where to put the expenses to review",
      "help": "Every Sunday the expenses of the week to fix.",
      "fields": {}, "recurrence": "FREQ=WEEKLY;BYDAY=SU;BYHOUR=18;BYMINUTE=0", "deliver": "hermes",
      "precheck": {"tool": "finance_search", "args": {"to_review": True, "limit": 30}},
      "instruction": "These expenses need review: propose the right category for each one, in a short list."},
     {"id": "week", "label": "The coming week", "icon": "calendar",
+     "says": "I tell you what is on this week and what to prepare",
      "help": "On Monday morning what you have in the week and what to prepare.",
      "fields": {}, "recurrence": "FREQ=WEEKLY;BYDAY=MO;BYHOUR=7;BYMINUTE=45", "deliver": "hermes",
      "instruction": ("Look at my commitments this week and tell me in 5 lines what is on and what I must prepare. If the week is empty answer only NOTHING.")},
     {"id": "mail", "label": "Email from a sender", "icon": "mail",
+     "says": "I summarise it and tell you if there is something to do",
      "help": "When an email arrives from someone, the summary and whether you must do something.",
      "fields": {"senders": {"label": "Sender (address or domain)", "required": True}},
      "on": {"mail": {"senders": "{senders}"}}, "deliver": "hermes",
@@ -120,7 +127,7 @@ def list_routines(include_cancelled: bool = False) -> list[dict]:
 
 def create(*, title: str, instruction: str, recurrence: str | None = None, start_at: str | None = None,
            precheck: dict | None = None, deliver: str = "hermes", on: dict | None = None,
-           template: str = "", by: str = "user") -> dict:
+           template: str = "", by: str = "user", says: str = "") -> dict:
     """New routine. ``recurrence`` (RRULE) = by time; ``on`` = by event (mail/signal). One of the two."""
     instruction = str(instruction or "").strip()
     if not instruction:
@@ -131,6 +138,8 @@ def create(*, title: str, instruction: str, recurrence: str | None = None, start
         deliver = "hermes"
     key = f"{PREFIX}{_slug(title)}-{uuid.uuid4().hex[:4]}"
     routine = {"instruction": instruction[:2000], "deliver": deliver, "template": template or None}
+    if str(says or "").strip():
+        routine["says"] = str(says).strip()[:200]
     if precheck and precheck.get("tool"):
         routine["precheck"] = {"tool": str(precheck["tool"]), "args": dict(precheck.get("args") or {})}
     if on:
@@ -149,7 +158,8 @@ def create(*, title: str, instruction: str, recurrence: str | None = None, start
 
 
 def from_template(template_id: str, values: dict | None = None, *, recurrence: str | None = None,
-                  title: str = "") -> dict:
+                  title: str = "", start_at: str | None = None, deliver: str | None = None, instruction: str = "") -> dict:
+    """A ready routine with its fields filled. ``instruction``: rewritten by the owner, it wins on the ready one."""
     tpl = next((t for t in TEMPLATES if t["id"] == template_id), None)
     if not tpl:
         raise agenda.AgendaError(tr("This template is not available right now."), 404)
@@ -158,9 +168,10 @@ def from_template(template_id: str, values: dict | None = None, *, recurrence: s
         if spec.get("required") and not str(values.get(name) or "").strip():
             raise agenda.AgendaError(tr("«{0}» is missing.", tr(spec['label'])))
     label = tr(tpl["label"]) + (f": {next(iter(values.values()))}" if values else "")
-    return create(title=title or label, instruction=_fill(tpl["instruction"], values),
+    return create(title=title or label, instruction=instruction or _fill(tpl["instruction"], values),
+                  says="" if instruction else _fill(tr(tpl["says"]), values).strip(), start_at=start_at,
                   recurrence=recurrence or tpl.get("recurrence"), precheck=_fill(tpl.get("precheck"), values),
-                  deliver=tpl.get("deliver", "hermes"), on=_fill(tpl.get("on"), values), template=template_id)
+                  deliver=deliver or tpl.get("deliver", "hermes"), on=_fill(tpl.get("on"), values), template=template_id)
 
 
 # ── run ──────────────────────────────────────────────────────────────────────
@@ -220,7 +231,7 @@ def _ask_owner(key: str, title: str, reply: str, question: dict) -> None:
     text = str(question.get("prompt") or "").strip() or reply
     hermes_client.publish_event("assistant", "routine.question", key, {
         "_title": title, "_message": text, "_source": tr("Routine"), "_level": "info",
-        "dedupe_key": f"routine:{key}:{qid}", "_link": {"module": "chronos", "page": "routine"},
+        "dedupe_key": f"routine:{key}:{qid}", "_link": {"module": "chronos", "page": "planned"},
         "_question": {"kind": question.get("kind") or "confirm", "options": question.get("options") or [],
                       "allow_other": bool(question.get("allow_other")), "service": OWNER, "method": "POST",
                       "path": f"/api/routines/{key}/answer", "body": {"question_id": qid}}})
@@ -233,7 +244,7 @@ def run(key: str, *, by: str = "agenda", context: str = "") -> dict:
     r = routine_of(item)
     if not r:
         raise agenda.AgendaError(tr("This is not a routine."), 404)
-    if item["status"] in ("paused", "cancelled"):
+    if item["status"] == "cancelled" or (item["status"] == "paused" and by != "user"):
         logger.info("event=routine_skipped key=%s reason=%s", key, item["status"])
         return {"ok": True, "ran": False, "reason": item["status"]}
     pre_text = ""
@@ -279,7 +290,7 @@ def _deliver(key: str, item: dict, r: dict, out: dict, by: str) -> dict:
         hermes_client.publish_event("assistant", "routine.result", key, {
             "_title": item["title"], "_message": reply, "_source": tr("Routine"), "_level": "info",
             "replaces": f"routine.{key}", "dedupe_key": f"routine:{key}:{result['at'][:16]}",
-            "_link": {"module": "chronos", "page": "routine"}})
+            "_link": {"module": "chronos", "page": "planned"}})
     logger.info("event=routine_delivered key=%s deliver=%s by=%s chars=%d", key, r.get("deliver") or "hermes", by,
                 len(reply))
     return {"ok": True, "ran": True, "delivered": True, "deliver": r.get("deliver") or "hermes", "text": reply}
@@ -294,6 +305,32 @@ def on_signal(name: str, data: dict | None = None) -> list[str]:
                              + json.dumps(data or {}, ensure_ascii=False, default=str)[:2000]), daemon=True).start()
             ran.append(r["key"])
     return ran
+
+
+def start(key: str) -> dict:
+    """«Run now» of the owner: a model may take minutes, so the answer comes as a message, whatever it is."""
+    item = agenda.get(key)
+    if not routine_of(item):
+        raise agenda.AgendaError(tr("This is not a routine."), 404)
+    threading.Thread(target=_run_for_owner, args=(key, item["title"]), daemon=True).start()
+    return {"ok": True, "started": True, "key": key,
+            "display": display(item["title"], lines=[tr("I'm on it: I write to you as soon as it is done.")])}
+
+
+def _run_for_owner(key: str, title: str) -> None:
+    try:
+        out = run(key, by="user")
+        if out.get("deliver") in ("hermes", "question"):
+            return
+        said = (tr("Done: you find it in the summary of the day.") if out.get("delivered")
+                else tr("I looked: there is nothing new to tell you."))
+        level = "info"
+    except Exception as exc:  # noqa: BLE001 — told to the owner, who pressed the button
+        logger.warning("[🔄] event=routine_run_failed key=%s by=user error=%s", key, str(exc)[:200])
+        said, level = tr("I could not run it this time. Try again in a while."), "warning"
+    hermes_client.publish_event("assistant", "routine.result", key, {
+        "_title": title, "_message": said, "_source": tr("Routine"), "_level": level, "replaces": f"routine.{key}",
+        "dedupe_key": f"routine:{key}:{_now().isoformat()[:19]}", "_link": {"module": "chronos", "page": "planned"}})
 
 
 def _safe_run(key: str, context: str) -> None:

@@ -170,18 +170,18 @@ def test_delete_event_delegates_to_hecate(monkeypatch):
     calls = []
 
     def fake_route(*, method, path, query, timeout_seconds):
-        calls.append({"method": method, "path": path})
+        calls.append({"method": method, "path": path, "query": query})
         return 200, {"success": True}
 
     monkeypatch.setattr(chronos_main, "_route_hecate", fake_route)
+    monkeypatch.setattr(chronos_main.archive_client, "delete_calendar_item_by_external", lambda *a: None)
 
-    from app.schemas.events import DeleteEventRequest
-    from fastapi.responses import JSONResponse
+    from fastapi.testclient import TestClient
+    # the tools send a DELETE's values in the query, never in a body (bench 2026-12-23: 422 from Telegram)
+    resp = TestClient(chronos_main.app).delete("/api/calendar/events/evt-1", params={"provider": "google"})
 
-    result = chronos_main.delete_event(
-        "evt-1", DeleteEventRequest(provider="google"))
-
-    assert len(calls) == 1
+    assert resp.status_code == 200 and len(calls) == 1
+    assert calls[0]["query"] == {"provider": "google", "calendar_id": "primary"}
     assert calls[0]["method"] == "DELETE"
     assert "evt-1" in calls[0]["path"]
 

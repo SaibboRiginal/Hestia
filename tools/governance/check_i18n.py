@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every fixed text a person reads has its Italian translation (standard: docs/LANGUAGES.md).
 
-The code is English. Scans ``tr("…")`` in the Python modules and ``tr('…')`` / ``'…' | tr`` in the WebUI shell, the
+The code is English. Scans ``tr("…")`` and the tools' names (``MCPTool(title=…, telegram={"label": …})``) in the Python modules and ``tr('…')`` / ``'…' | tr`` in the WebUI shell, the
 plugins and the SDK kit, and checks each English source text is a key of
 ``Hestia-Shared/hestia_common/locales/it/messages.json``.
 
@@ -42,6 +42,18 @@ def _ts_unquote(lit: str) -> str:
     return re.sub(r"\\(u\{?[0-9a-fA-F]+\}?|.)", one, body)
 
 
+def _tool_names(call: ast.Call):
+    """The name of a tool on Telegram's buttons: ``title`` and the words of ``telegram``, translated at the edge."""
+    for kw in call.keywords:
+        found = [kw.value] if kw.arg == "title" else []
+        if kw.arg == "telegram" and isinstance(kw.value, ast.Dict):
+            found = [v for k, v in zip(kw.value.keys, kw.value.values)
+                     if isinstance(k, ast.Constant) and k.value in ("label", "section")]
+        for v in found:
+            if isinstance(v, ast.Constant) and isinstance(v.value, str) and _WORDS.search(v.value):
+                yield v.value
+
+
 def python_texts():
     """(path, text) of every ``tr("literal")`` in the modules and the host tools (tests excluded)."""
     for path in sorted([*ROOT.glob("Hestia-*/**/*.py"), *ROOT.glob("tools/*.py"), *ROOT.glob("tools/cloud_test/*.py")]):
@@ -52,6 +64,8 @@ def python_texts():
         except (SyntaxError, UnicodeDecodeError):
             continue
         for n in ast.walk(tree):
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "MCPTool":
+                yield from ((path, text) for text in _tool_names(n))
             if (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "tr" and n.args
                     and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
                     and _WORDS.search(re.sub(r"\{[^{}]*\}", "", n.args[0].value))):

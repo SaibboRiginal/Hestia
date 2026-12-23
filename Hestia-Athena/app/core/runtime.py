@@ -50,6 +50,7 @@ AgendaClient = import_shared_symbol("hestia_common.agenda_client", "AgendaClient
 agenda_template = import_shared_symbol("hestia_common.agenda_client", "template")
 daily_window = import_shared_symbol("hestia_common.agenda_client", "daily_window")
 job_rule = import_shared_symbol("hestia_common.agenda_client", "job_rule")
+tells = import_shared_symbol("hestia_common.agenda_client", "tells")
 PresenceClient = import_shared_symbol("hestia_common.presence_client", "PresenceClient")
 
 # Assistant-agenda windows (Chronos). The user moves/skips/pauses them there;
@@ -893,6 +894,7 @@ class AthenaRuntime:
                          description="Reads the signals of the areas (training, self care, expenses…), looks for links across weeks and prepares the observations for the evening recap. Once a day; paused = no reflection."),
             daily_window(WINDOW_TALK, "Writes to you first",
                          *TALK_WINDOW_DEFAULT,
+                         tells=tells("{days} between {time} and {until} I may write to you first, for a question or a chat."),
                          description="The hours when she may write to you first, for a question or a chat (how often: setting «Writes to you first»). Paused = she never writes first."),
             daily_window(WINDOW_THINKING, "Reflection in the free moments",
                          t_start, t_end,
@@ -900,6 +902,7 @@ class AthenaRuntime:
             job_rule(JOB_EVENING, "Evening recap", service="athena", path="/api/athena/recap",
                      body={"moment": "evening", "trigger": "agenda"}, recurrence="FREQ=DAILY",
                      start_at=f"2026-01-01T{EVENING_AT}:00", flex=EVENING_FLEX, timeout_seconds=150,
+                     tells=tells("{days} at {time} I send you the evening recap.", page="athena:recap"),
                      description="How today went and what is on tomorrow, in one message. It can move earlier or later (20:00–23:30) to avoid your commitments."),
             *self._extra_rules(),
         ]

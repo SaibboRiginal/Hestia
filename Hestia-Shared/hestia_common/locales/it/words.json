@@ -1804,6 +1804,12 @@
  "scout.label.energy_class": [
   "classe energetica"
  ],
+ "scout.floor.ground": [
+  "terra",
+  "rialzato",
+  "seminterrato",
+  "interrato"
+ ],
  "scout.label.floor": [
   "piano"
  ],
@@ -1919,6 +1925,14 @@
  "scout.value.none": [
   "assente",
   "nessuno"
+ ],
+ "selfcare.attachment_hint": [
+  "crema",
+  "nuovo prodotto",
+  "prodotto nuovo",
+  "siero",
+  "shampoo",
+  "cura di sé"
  ],
  "wardrobe.attachment_hint": [
   "guardaroba",

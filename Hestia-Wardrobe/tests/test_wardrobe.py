@@ -13,7 +13,8 @@ _ROOT = Path(__file__).parents[1]
 for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-from app.core import domain, photos, stats, suggest  # noqa: E402
+from app.core import domain, stats, suggest  # noqa: E402
+from hestia_common import photos  # noqa: E402
 from app.core.domain import Invalid  # noqa: E402
 from app.core.service import NotFound, Wardrobe  # noqa: E402
 from app.core.store import Store, parse_dt  # noqa: E402
@@ -523,6 +524,45 @@ def test_search_in_the_owners_words(wd, monkeypatch):
     wd.save_piece({"name": "Oxford 12", "category": "shirt", "colors": ["light_blue"], "seasons": ["autumn"]})
     for words in ("camicia azzurro", "autunno oxford", "light_blue"):
         assert [p["name"] for p in wd.pieces(q=words)["items"]] == ["Oxford 12"], words
+
+
+# ── start from an item (docs/work/2026-12-22-pages-redesign §3.1) ────────────
+def _outfits_of(w):
+    tee, jeans, sneak, coat = _basics(w)
+    a = w.save_outfit({"name": "Bebop", "piece_ids": [tee["id"], jeans["id"], sneak["id"]], "occasions": ["office"],
+                       "look": {"elegance": 4, "comfort": 9, "impact": None, "shoe": 3}, "weather": {"min_c": 4, "max_c": 14}})
+    b = w.save_outfit({"name": "Espresso", "piece_ids": [tee["id"], jeans["id"], coat["id"]], "occasions": ["weekend"]})
+    c = w.save_outfit({"name": "Solo", "piece_ids": [coat["id"]]})
+    return tee, sneak, a, b, c
+
+
+@pytest.mark.unit
+def test_outfits_that_use_an_item(wd):
+    tee, sneak, a, b, _c = _outfits_of(wd)
+    assert {o["id"] for o in wd.outfits(piece=tee["id"])["items"]} == {a["id"], b["id"]}
+    assert [o["id"] for o in wd.outfits(piece=sneak["id"])["items"]] == [a["id"]]
+    assert wd.outfits(piece="nobody")["items"] == []
+
+
+@pytest.mark.unit
+def test_outfit_look_is_bounded_and_near_outfits_say_what_changes(wd):
+    _t, _s, a, b, c = _outfits_of(wd)
+    assert a["look"] == {"elegance": 4, "comfort": 5}
+    near = wd.outfit_detail(a["id"])["near"]
+    assert [(n["id"], n["changes"]) for n in near] == [(b["id"], ["Cappotto cammello"])]   # one item in common is not «near»
+    assert wd.save_outfit({"look": {"elegance": None}}, a["id"], partial=True)["look"] == {}
+    assert wd.outfit_detail(c["id"])["near"] == []
+
+
+@pytest.mark.unit
+def test_shop_photo_is_framed_and_a_real_photo_is_left_alone():
+    pil = pytest.importorskip("PIL.Image")
+    shop = pil.new("RGB", (400, 600), (245, 245, 245))
+    shop.paste((30, 40, 80), (150, 100, 250, 500))
+    out = photos.frame(shop)
+    assert out.width == out.height == int(400 * 1.14)
+    real = pil.new("RGB", (400, 600), (120, 110, 100))
+    assert photos.frame(real) is real
 
 
 @pytest.mark.parametrize("text, price", [("49,90", 49.9), ("1.250 €", 1250), ("1.250,50", 1250.5), (49.9, 49.9), ("", None)])

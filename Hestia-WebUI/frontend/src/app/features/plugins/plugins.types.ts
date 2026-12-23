@@ -31,6 +31,8 @@ export interface PluginPage extends Contribution {
   badge?: { source: string; field: string } | null;   // GET under api_prefix → number shown next to the entry
   /** Where it lives in the navigation: space · agenda · assistant · notifications · system ('' = from the module kind). */
   place?: string;
+  /** Its name in the list of its own space, when `label` names the whole space. */
+  inside?: string;
 }
 
 export interface ParamSpec { type: string; label: string; default?: unknown; options?: string[]; }
@@ -81,6 +83,12 @@ export interface PluginSearch extends Contribution {
   order: number;
 }
 /** One result of a provider: `link` = a page of the module («person/12») or `chat:<session_id>`. */
+/** An entry a page puts in the side bar (SDK `SideItem`, link resolved). */
+export interface SideLink { label: string; icon?: string; count?: number; link: string; query: Record<string, string>; active?: boolean; depth?: number;
+  run?: () => void; checked?: boolean; color?: string; }
+export interface SideMonth { day: string; marked: string[]; pick: (day: string) => void; }
+export interface SideGroup { label?: string; items: SideLink[]; month?: SideMonth; }
+
 export interface SearchHit { title: string; hint: string; icon: string; link: string; }
 
 export interface PluginBundle { id: string; module: string; entry: string; api_prefix: string; sdk: string; version: string; online: boolean; }

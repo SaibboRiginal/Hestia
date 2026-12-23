@@ -74,3 +74,63 @@ def test_endpoints_and_tools(monkeypatch):
     reg = main.kit.registration()
     assert reg["capabilities"]["special_moment_endpoint"] == "/api/people/moment"
     assert reg["capabilities"]["recap_endpoint"]
+
+
+# ── one person at a time (docs/work/2026-12-22-pages-redesign §3.13) ─────────
+def test_a_date_keeps_its_place_in_the_calendar(hp):
+    people, hub = hp
+    p = people.save({"name": "Anna", "birthday": "14/02", "dates": [{"label": "Onomastico", "day": "26/07"}]})
+    ids = {d["label"]: d["id"] for d in p["dates"]}
+    again = people.save({"birthday": "15/02/1995"}, p["id"])
+    assert {d["id"] for d in again["dates"]} == set(ids.values())
+    born = next(d for d in again["dates"] if d["kind"] == "birthday")
+    assert born["turns"] == int(born["next"][:4]) - 1995
+    left = people.forget("Anna", "date", ids["Onomastico"])
+    assert [d["kind"] for d in left["dates"]] == ["birthday"]
+    assert ("chronos", "DELETE", f"api/special/hera-{p['id']}-{ids['Onomastico']}") in hub.calls
+
+
+def test_older_dates_keep_the_key_they_had(hp):
+    people, _ = hp
+    p = people.save({"name": "Bea"})
+    people.store.upsert("person", p["id"], {**people.store.data("person", p["id"]), "dates": [{"kind": "event", "label": "x", "day": "03-04", "lead_days": 7}]}, ref_id="bea")
+    assert people.view(people.find("Bea"))["dates"][0]["id"] == "0"
+
+
+def test_what_is_told_can_be_forgotten(hp):
+    people, _ = hp
+    p = people.save({"name": "Luca", "likes": ["jazz"], "detail": "amico di scuola", "contact_every_days": 10})
+    p = people.remember("Luca", "Ha cambiato lavoro")
+    assert p["detail"] == "amico di scuola" and len(people.remember("Luca", "ha cambiato lavoro")["facts"]) == 1
+    assert people.forget("Luca", "fact", "cambiato")["facts"] == []
+    assert people.forget("Luca", "like", "Jazz")["likes"] == []
+    with pytest.raises(NotFound):
+        people.forget("Luca", "like", "rock")
+    assert people.save({"contact_every_days": None}, p["id"])["contact_every_days"] is None
+
+
+def test_a_gift_becomes_a_reminder_then_history(hp):
+    people, hub = hp
+    p = people.save({"name": "Anna", "birthday": (people.today() + timedelta(days=20)).strftime("%d/%m")})
+    people.gift_idea("Anna", "Acquerelli")
+    g = people.gift_state("Anna", "acquerelli", "planned")["gifts"][0]
+    assert g["state"] == "planned" and ("chronos", "POST", "api/agenda/calendar/reminder") in hub.calls
+    v = people.gift_done("Anna", g["id"])
+    assert v["gifts"][0]["state"] == "given" and v["gift_ideas"] == [] and v["gifts"][0]["given_on"] == people.today().isoformat()
+
+
+def test_a_gift_is_thought_of_only_from_what_is_known(hp):
+    people, hub = hp
+    p = people.save({"name": "Anna"})
+    with pytest.raises(Invalid):
+        people.suggest_gift("Anna")
+    people.like("Anna", "dipingere")
+    asked = []
+    hub.llm = lambda prompt, **kw: asked.append(prompt) or ('{"idea":"Acquerelli","why":"dipinge"}' if len(asked) == 1 else '{"idea":"Un corso","why":""}')
+    assert people.suggest_gift("Anna")["suggestion"]["idea"] == "Acquerelli"
+    assert people.suggest_gift("Anna")["suggestion"]["idea"] == "Acquerelli" and len(asked) == 1        # kept: no second call
+    assert people.suggest_gift("Anna", again=True)["suggestion"]["idea"] == "Un corso" and "Acquerelli" in asked[1]
+    v = people.take_suggestion("Anna")
+    assert v["suggestion"] is None and v["gifts"][0]["state"] == "planned"
+    hub.llm = lambda prompt, **kw: None
+    assert people.suggest_gift(p["id"])["failed"] is True

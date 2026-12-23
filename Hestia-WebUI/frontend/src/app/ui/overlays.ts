@@ -14,7 +14,7 @@ import { tr, TrPipe } from '../core/i18n';
  *   body…
  *   <ng-container footer> <button hx-btn>…</button> </ng-container>
  * </hx-modal>
- * ESC and backdrop click emit (closed). Sizes: sm 400 · md 560 · lg 760 · xl 960.
+ * Always over everything else. ESC and backdrop click emit (closed). Sizes: sm 400 · md 560 · lg 760 · xl 960.
  */
 @Component({
   selector: 'hx-modal',
@@ -22,8 +22,8 @@ import { tr, TrPipe } from '../core/i18n';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (open()) {
-      <div class="backdrop hx-fade-in" (mousedown)="onBackdrop($event)">
-        <div class="dlg hx-glass" role="dialog" aria-modal="true" [attr.aria-label]="title()" [attr.data-size]="size()" #dlg tabindex="-1">
+      <dialog class="backdrop hx-fade-in" #top [attr.aria-label]="title()" (mousedown)="onBackdrop($event)" (cancel)="onCancel($event)">
+        <div class="dlg hx-glass" [attr.data-size]="size()" #dlg tabindex="-1">
           @if (title()) {
             <header>
               <h2>{{ title() }}</h2>
@@ -33,11 +33,13 @@ import { tr, TrPipe } from '../core/i18n';
           <div class="body"><ng-content /></div>
           <footer><ng-content select="[footer]" /></footer>
         </div>
-      </div>
+      </dialog>
     }`,
   styles: [`
-    .backdrop { position: fixed; inset: 0; background: var(--overlay); z-index: 1000; display: grid; place-items: center; padding: 16px; }
-    .dlg { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-3);
+    /* A native dialog: it stands over the windows of the pages (hxk-dialog) too, which are in the browser's top layer. */
+    .backdrop { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; background: var(--overlay); color: var(--text); place-items: center; padding: 16px; }
+    .backdrop[open] { display: grid; } .backdrop::backdrop { background: none; }
+    .dlg { background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow-3);
            width: 100%; max-height: calc(100vh - 32px); display: flex; flex-direction: column; outline: none; }
     .dlg[data-size=sm] { max-width: 400px; } .dlg[data-size=md] { max-width: 560px; }
     .dlg[data-size=lg] { max-width: 760px; } .dlg[data-size=xl] { max-width: 960px; }
@@ -55,13 +57,21 @@ export class ModalComponent {
   dismissable = input(true);
   closed = output<void>();
   private dlg = viewChild<ElementRef<HTMLElement>>('dlg');
+  private top = viewChild<ElementRef<HTMLDialogElement>>('top');
 
   constructor() {
-    effect(() => { if (this.open()) queueMicrotask(() => this.dlg()?.nativeElement.focus()); });
+    effect(() => {
+      const d = this.top()?.nativeElement;
+      if (d && !d.open) { d.showModal(); this.dlg()?.nativeElement.focus(); }
+    });
   }
 
-  @HostListener('document:keydown.escape')
-  onEsc() { if (this.open() && this.dismissable()) this.closed.emit(); }
+  /** ESC: the browser asks only the window on top. */
+  onCancel(e: Event) {
+    if (e.target !== e.currentTarget) return;
+    e.preventDefault();
+    if (this.dismissable()) this.closed.emit();
+  }
 
   onBackdrop(e: MouseEvent) {
     if (this.dismissable() && e.target === e.currentTarget) this.closed.emit();
@@ -89,7 +99,7 @@ export type Anchor = DOMRect | { x: number; y: number; width?: number; height?: 
       </div>
     }`,
   styles: [`
-    .pop { position: fixed; z-index: 900; background: var(--surface); border: 1px solid var(--border);
+    .pop { position: fixed; z-index: 900; background: var(--surface-float, var(--surface)); border: 1px solid var(--border);
            border-radius: var(--radius-lg); box-shadow: var(--shadow-3); max-height: calc(100vh - 24px); overflow: auto;
            backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
   `],
@@ -166,7 +176,7 @@ export interface MenuItem { id: string; label: string; icon?: string; danger?: b
     :host { position: relative; display: inline-flex; }
     .trg { display: inline-flex; }
     .menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 190px; z-index: 950; padding: 5px;
-            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
+            background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
             backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
     .menu.left { right: auto; left: 0; }
     .menu.up { top: auto; bottom: calc(100% + 4px); }
@@ -226,7 +236,8 @@ export class ToastService {
       </div>
     }`,
   styles: [`
-    :host { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 1100; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+    :host { position: fixed; inset: auto auto 18px 50%; transform: translateX(-50%); z-index: 1100; margin: 0; padding: 0; border: 0; background: none; overflow: visible; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
+    :host(:popover-open) { display: flex; }
     .toast { pointer-events: auto; display: flex; align-items: center; gap: 9px; min-width: 260px; max-width: min(520px, calc(100vw - 32px));
              padding: 9px 10px 9px 13px; border-radius: var(--radius-md); background: var(--text); color: var(--bg); box-shadow: var(--shadow-3); font-size: 13.5px; }
     .toast[data-tone=success] hx-icon { color: var(--success); }
@@ -238,7 +249,18 @@ export class ToastService {
     @media (max-width: 860px) { :host { bottom: calc(66px + env(safe-area-inset-bottom)); } }   /* above the tab bar */
   `],
 })
-export class ToastHostComponent { svc = inject(ToastService); }
+export class ToastHostComponent {
+  svc = inject(ToastService);
+  constructor() {
+    const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    el.popover = 'manual';                                   // top layer: a word said while a window is open is read over it
+    effect(() => {
+      const any = this.svc.toasts().length > 0;
+      if (el.matches(':popover-open')) el.hidePopover();
+      if (any) el.showPopover();
+    });
+  }
+}
 
 // ── Confirm / choice dialog ────────────────────────────────────────────────
 

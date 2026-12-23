@@ -3,6 +3,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
 import { PluginsService } from '../features/plugins/plugins.service';
 import { PluginPage } from '../features/plugins/plugins.types';
+import { CHAPTERS, Chapter, chapterOfPage } from '../features/settings/chapters';
 import { assistantName, tr } from '../core/i18n';
 
 /** Where a page lives (hestia_common.plugin_client.PLACES; '' = from the module kind). */
@@ -31,8 +32,8 @@ const SETTINGS_ROUTES = ['/settings', '/system', '/updates', '/connections', '/m
 
 /**
  * The navigation model (docs/work/2026-11-27-webui-rethink §3, piece 1), read by the rail, the context panel, the
- * phone bar, the Spaces page and the tabs of a module page. One rule: each page declares its `place`; a sub-page is a
- * tab of its parent and never a list entry of its own.
+ * phone bar and the Spaces page. One rule: each page declares its `place`; inside a space the panel lists the pages of
+ * that space (`family`), there is no other menu on the page (docs/work/2026-12-22-pages-redesign).
  */
 @Injectable({ providedIn: 'root' })
 export class NavService {
@@ -86,13 +87,35 @@ export class NavService {
   readonly spaces = computed(() => this.byPlace().space);
   /** Settings → System: the app's pages plus the system modules' pages. */
   readonly systemLinks = computed(() => [SYSTEM_APP_PAGES[0], ...this.byPlace().system, ...SYSTEM_APP_PAGES.slice(1)]);
+  /** The side bar of Settings: the chapters (`chapters.ts`); the one on screen lists its pages under it. */
+  readonly settingsMenu = computed(() => {
+    const url = this.url(), path = url.split(/[?#]/)[0], query = new URLSearchParams(url.split('?')[1]?.split('#')[0] ?? '');
+    const links = this.systemLinks(), technical = query.get('level') === 'technical';
+    const pagesOf = (c: Chapter) => links.filter(l => chapterOfPage(l.id) === c.id)
+      .sort((a, b) => rank(c, a.id) - rank(c, b.id));
+    const rank = (c: Chapter, id: string) => { const i = c.pages?.indexOf(id) ?? -1; return i < 0 ? 99 : i; };
+    const here = (l: NavLink) => path === l.link || path.startsWith(l.link + '/') || (this.family()?.top.id === l.id);
+    const onSettings = path === '/settings', shown = technical ? 'dev' : query.get('chapter') ?? '';
+    const parts = [{ id: 'you', label: tr('For you') }, { id: 'system', label: tr('System') }];
+    return parts.map(part => ({ ...part, items: CHAPTERS.filter(c => c.part === part.id).map(c => {
+      const pages = pagesOf(c), page = onSettings ? undefined : pages.find(here);
+      const open = onSettings ? shown === c.id : !!page;
+      const own = { id: 'set.' + c.id, label: tr('Settings'), icon: 'settings', link: '/settings', query: { chapter: c.id }, badge: 0, active: open && onSettings && !technical };
+      const list = pages.map(l => ({ id: l.id, label: l.label, icon: l.icon, link: l.link, query: {}, badge: l.badge, active: l === page }));
+      const more = c.id === 'dev' ? [{ id: 'set.technical', label: tr('Technical settings'), icon: 'wrench', link: '/settings', query: { level: 'technical' }, badge: 0, active: technical }] : [];
+      // A chapter of the system opens on its first page, one of the owner on its settings.
+      const first = c.part === 'system' && list.length ? { link: list[0].link, query: {} } : { link: own.link, query: own.query };
+      return { id: c.id, label: c.label, icon: c.icon, ...first, open, badge: pages.reduce((n, l) => n + l.badge, 0),
+               children: !open || !list.length ? [] : c.part === 'system' ? [...list, own, ...more] : [own, ...list, ...more] };
+    }) }));
+  });
   /** Pages pinned on the rail (only pages that still exist). */
   readonly pins = computed(() => {
     const all = new Map(Object.values(this.byPlace()).flat().map(l => [l.id, l] as [string, NavLink]));
     return this.plugins.navPinned().filter(id => all.has(id)).map(id => all.get(id)!);
   });
 
-  /** The family of the module page on screen: its top page and the sub-pages shown as tabs. */
+  /** The family of the module page on screen: its top page and the pages of its space. */
   readonly family = computed<{ top: NavLink; tabs: NavLink[]; active: string } | null>(() => {
     const m = /^\/p\/([^/?#]+)\/([^?#]*)/.exec(this.url());
     if (!m) return null;
@@ -105,7 +128,7 @@ export class NavService {
     const tabs = [top, ...visible.filter(c => c.module === module && c.parent === top.local_id && !c.detail)];
     const active = tabs.find(t => t.local_id === match.page.local_id)?.id
       ?? tabs.find(t => t.local_id === match.page.parent)?.id ?? top.id;
-    return { top: this.toLink(top), tabs: tabs.length > 1 ? tabs.map(t => this.toLink(t)) : [], active };
+    return { top: this.toLink(top), tabs: tabs.length > 1 ? tabs.map(t => ({ ...this.toLink(t), label: t.inside || t.label, badge: this.plugins.badges()[t.id] ?? 0 })) : [], active };
   });
 
   /** The group of the page on screen (which rail button is lit, what the panel lists). */

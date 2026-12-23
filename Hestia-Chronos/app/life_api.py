@@ -11,7 +11,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
-from services import agenda, routines, smart_calendar, special
+from services import agenda, planned, routines, smart_calendar, special
 from services import presence as assistant_presence
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -104,8 +104,84 @@ def routines_answer(key: str, req: AnswerIn) -> dict:
 
 @router.post("/api/routines/{key}/run")
 def routines_run(key: str) -> dict:
-    """Agenda action and «Run now»."""
+    """Agenda action."""
     return _guard(routines.run, key, by="agenda")
+
+
+@router.post("/api/routines/{key}/start")
+def routines_start(key: str) -> dict:
+    """«Run now» pressed by the owner: answers at once, the result arrives as a message."""
+    return _guard(routines.start, key)
+
+
+# ── notices and planned things: every line as a sentence to touch (2026-12-22-pages-redesign §3.5) ────────────
+class LineIn(BaseModel):
+    """What changes in a line: the parts by name in ``changes`` (the page), or the common ones flat (the chat)."""
+    changes: dict[str, Any] = Field(default_factory=dict)
+    on: bool | None = None
+    time: str | None = None
+    every: str | None = None
+    days: list[str] = Field(default_factory=list)
+    month_days: list[int] = Field(default_factory=list)
+
+
+class WordsIn(BaseModel):
+    text: str
+
+
+class DraftIn(BaseModel):
+    draft: dict[str, Any] = Field(default_factory=dict)
+    part: str = ""
+    value: Any = None
+
+
+class IdeaIn(BaseModel):
+    values: dict[str, Any] = Field(default_factory=dict)
+    draft: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.get("/api/agenda/planned")
+def planned_list() -> dict:
+    return _guard(planned.listing)
+
+
+@router.get("/api/agenda/planned/short")
+def planned_short() -> dict:
+    return _guard(planned.told)
+
+
+@router.post("/api/agenda/planned/understand")
+def planned_understand(req: WordsIn) -> dict:
+    """The owner's words → a new line or a change, to confirm. Nothing is saved."""
+    return _guard(planned.understand, req.text)
+
+
+@router.post("/api/agenda/planned/draft")
+def planned_draft(req: DraftIn) -> dict:
+    return _guard(planned.redraw, req.draft, req.part, req.value)
+
+
+@router.post("/api/agenda/planned/ideas/{template_id}")
+def planned_idea(template_id: str, req: IdeaIn | None = None) -> dict:
+    req = req or IdeaIn()
+    return _guard(planned.idea, template_id, req.values, req.draft)
+
+
+@router.post("/api/agenda/planned")
+def planned_add(req: DraftIn) -> dict:
+    return _guard(planned.add, req.draft)
+
+
+@router.patch("/api/agenda/planned/{key}")
+def planned_change(key: str, req: LineIn) -> dict:
+    changes = dict(req.changes)
+    if req.on is not None:
+        changes["on"] = req.on
+    if req.time:
+        changes["time"] = req.time
+    if req.every:
+        changes["days"] = {"every": req.every, "days": req.days, "month_days": req.month_days}
+    return _guard(planned.change, key, changes)
 
 
 # ── special events (B6) ──────────────────────────────────────────────────────
@@ -211,13 +287,15 @@ for _path, _fn, _method in [("/api/agenda/routines", routines_list, "GET"), ("/a
 
 
 def boot_rules() -> list[dict]:
-    from hestia_common.agenda_client import job_rule
+    from hestia_common.agenda_client import job_rule, tells
     return [
         job_rule("chronos.special.daily", "{assistant}: special events", service="chronos", path="/api/special/run",
                  recurrence="FREQ=DAILY;BYHOUR=8;BYMINUTE=0",
+                 tells=tells("When a birthday or an important date is near, I remind you at {time}.", page="chronos:events"),
                  description="Every morning I remind you of birthdays and important dates (before and on the day)."),
         job_rule("chronos.smart_calendar", "{assistant}: overlap check", service="chronos",
                  path="/api/calendar/smart/check", recurrence="FREQ=DAILY;BYHOUR=7;BYMINUTE=0",
+                 tells=tells("When two commitments overlap, I propose at {time} where to move one.", page="chronos:calendar"),
                  description="Every morning I look at the next days: if two commitments overlap I propose where to move one. I don't move anything on my own."),
     ]
 
@@ -242,6 +320,19 @@ def mcp_tools() -> list:
 
     s = {"type": "string"}
     return [
+        tool("planned_list",
+             ("Everything the assistant tells or does for the user by herself (recaps, reminders, alerts, routines), as "
+              "sentences with their hour, and whether each is on."),
+             "GET", "/api/agenda/planned/short", "Notices and planned things", section="Routine",
+             label="Notices and planned things", prompt="Short list: what and when; the ones that are off last. No keys."),
+        tool("planned_change",
+             ("Turn one of the notices or planned things on or off, or change its hour or its days (key from "
+              "planned_list)."), "PATCH", "/api/agenda/planned/{key}", "Change a notice", required=["key"],
+             params={"key": s, "on": {"type": "boolean"}, "time": {"type": "string", "description": "HH:MM"},
+                     "every": {"type": "string", "enum": ["day", "week", "month"]},
+                     "days": {"type": "array", "items": {"type": "string", "enum": list(planned.DAYS)}},
+                     "month_days": {"type": "array", "items": {"type": "integer"}}}, section="Routine",
+             label="Change a notice"),
         tool("routine_list", "The user's routines (what they do, at what time or on which event they run, last run).",
              "GET", "/api/routines", "Your routines", section="Routine", label="Routine",
              prompt="Short list: name, when it runs, last time. No JSON."),
@@ -262,7 +353,8 @@ def mcp_tools() -> list:
              "POST", "/api/routines/from-template/{template_id}", "Routine from a template", required=["template_id"],
              params={"template_id": s, "values": {"type": "object"}, "recurrence": s, "title": s},
              section="Routine"),
-        tool("routine_run", "Run a routine now (key from routine_list).", "POST", "/api/routines/{key}/run",
+        tool("routine_run", "Run a routine now (key from routine_list). It works in the background: "
+             "the result reaches the user as a message.", "POST", "/api/routines/{key}/start",
              "Run routine", required=["key"], params={"key": s}, section="Routine"),
         tool("special_list", "Birthdays, anniversaries and important dates, with how many days are left.",
              "GET", "/api/special", "Special events", section="Special events", label="Special events",

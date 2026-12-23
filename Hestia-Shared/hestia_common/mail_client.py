@@ -41,8 +41,13 @@ def _as_list(value: Any) -> list[str]:
 
 def mail_rule(key: str, title: str, *, path: str, domain: str, senders: Any = None,
               subject_contains: Any = None, labels: Any = None, queries: Any = None,
-              description: str = "", backfill_days: int | None = None) -> dict:
+              description: str = "", backfill_days: int | None = None, group: str = "", icon: str = "",
+              color: str = "", done: str = "", page: str = "") -> dict:
     """Build a subscription rule.
+
+    How the «Email» page shows what the module takes care of (plain English, translated there): ``group`` = the name of its
+    emails («Houses»), ``icon``, ``color``, ``done`` = what became of them («in House hunting»), ``page`` = where to see it
+    (``module:page``).
 
     Matching (deterministic, on headers): ``senders`` = addresses (``a@b.it``) or domains (``b.it`` /
     ``@b.it``); ``subject_contains`` = words (any); ``labels`` = Gmail label ids (any). Filled groups are
@@ -53,7 +58,7 @@ def mail_rule(key: str, title: str, *, path: str, domain: str, senders: Any = No
             "senders": _as_list(senders), "subject_contains": _as_list(subject_contains),
             "labels": _as_list(labels), "queries": [q for q in (queries or []) if str(q).strip()]
             if not isinstance(queries, str) else [q.strip() for q in queries.split("||") if q.strip()],
-            "description": description}
+            "description": description, "group": group, "icon": icon, "color": color, "done": done, "page": page}
     if backfill_days is not None:
         rule["backfill_days"] = int(backfill_days)
     return rule

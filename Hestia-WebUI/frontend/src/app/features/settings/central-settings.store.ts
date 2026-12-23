@@ -3,6 +3,9 @@ import { ToastService } from '../../ui';
 import {
   CentralSettingsApi, ModuleInfo, PresetGroup, Proposal, SettingItem, apiError,
 } from './central-settings.api';
+import { PluginsService } from '../plugins/plugins.service';
+import { SettingsService } from '../../services/settings.service';
+import { chapterOfKey, chapterOfModule } from './chapters';
 import { tr } from '../../core/i18n';
 
 /** People's names of the modules (mirror of hestia_common.areas.MODULE_LABELS): the owner never reads a module id. */
@@ -44,6 +47,8 @@ const REMINDER_KEY = /^([a-z0-9_]+)\.(reminder\.enabled|reminder\.max_per_week|n
 export function isReminderKey(key: string): boolean { return REMINDER_KEY.test(key); }
 export interface ReminderRow { module: string; label: string; enabled?: SettingItem; perWeek?: SettingItem; voice?: SettingItem; }
 
+export interface ModuleSection { module: string; groups: { group: string; items: SettingItem[]; presets?: PresetGroup }[]; }
+
 /** Personal settings that Personal edits with its own rows (profile values via the WebUI settings API). */
 const PERSONAL_COVERED = new Set(['oracle.chat.tone', 'oracle.chat.instructions']);
 
@@ -62,6 +67,8 @@ export function isModified(i: SettingItem): boolean {
 export class CentralSettingsStore {
   private api = inject(CentralSettingsApi);
   private toast = inject(ToastService);
+  private plugins = inject(PluginsService);
+  private personal = inject(SettingsService);
 
   readonly modules = signal<ModuleInfo[]>([]);
   readonly others = signal<ModuleInfo[]>([]);
@@ -121,17 +128,10 @@ export class CentralSettingsStore {
 
   readonly hiddenAdvanced = computed(() => this.showAdvanced() || this.technical() ? 0 : this.scoped().filter(i => i.advanced && !isModified(i)).length);
 
-  /** Search hits per module (sidebar counters while searching). */
-  readonly hitsByModule = computed(() => {
-    const out = new Map<string, number>();
-    if (this.query().trim()) for (const i of this.visible()) out.set(i.module, (out.get(i.module) ?? 0) + 1);
-    return out;
-  });
-
-  /** Visible items grouped by module, then by group (search across modules shows several). */
-  readonly sections = computed(() => {
-    const out: { module: string; groups: { group: string; items: SettingItem[]; presets?: PresetGroup }[] }[] = [];
-    for (const i of [...this.visible()].sort((a, b) => moduleLabel(a.module).localeCompare(moduleLabel(b.module)) || a.order - b.order)) {
+  /** Items grouped by module, then by group. */
+  sectionsOf(items: SettingItem[]): ModuleSection[] {
+    const out: ModuleSection[] = [];
+    for (const i of [...items].sort((a, b) => moduleLabel(a.module).localeCompare(moduleLabel(b.module)) || a.order - b.order)) {
       let m = out.find(x => x.module === i.module);
       if (!m) out.push(m = { module: i.module, groups: [] });
       let g = m.groups.find(x => x.group === i.group);
@@ -139,6 +139,16 @@ export class CentralSettingsStore {
         presets: this.presets().find(p => p.module === i.module && p.group === i.group) });
       g.items.push(i);
     }
+    return out;
+  }
+
+  private isSpace(module: string): boolean { return (this.plugins.modules().get(module)?.kind ?? 'core') !== 'core'; }
+  chapterOf(i: SettingItem): string { return chapterOfKey(i.key, i.module, this.isSpace(i.module)); }
+  chapterOfModule(module: string): string { return chapterOfModule(module, this.isSpace(module)); }
+  /** How many settings each chapter shows with the present filters (technical ones are a list of their own). */
+  readonly byChapter = computed(() => {
+    const out = new Map<string, SettingItem[]>();
+    for (const i of this.visible()) { const c = this.chapterOf(i); out.set(c, [...(out.get(c) ?? []), i]); }
     return out;
   });
 
@@ -262,6 +272,7 @@ export class CentralSettingsStore {
       this.items.update(rows => rows.map(r => r.key === item.key ? { ...r, value } : r));
       void this.loadItems();
       void this.loadModules();
+      if (item.key.startsWith('oracle.chat.')) void this.personal.load();      // tone and instructions have a row of their own
       const restart = item.apply === 'restart';
       this.toast.show(restart ? tr("{0}: saved, {1} needs a restart", item.label, moduleLabel(item.module)) : tr("{0}: saved", item.label),
         restart ? 'warning' : 'success', { label: tr('Cancel'), run: () => void this.set({ ...item, value }, before) });

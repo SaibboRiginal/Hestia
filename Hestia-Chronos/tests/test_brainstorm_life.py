@@ -89,6 +89,14 @@ class TestSpecial:
         assert {c.args[1] for c in pub.call_args_list} == {"special.today", "special.soon"}
         assert push.call_args.args[0]["kind"] == "anniversary"
 
+    def test_the_dates_of_people_are_announced_and_removed_too(self, store):
+        from services import special
+        special.add(title="Compleanno di Bea", day="1991-10-27", kind="birthday", person="Bea", person_id="p1", key="hera-p1-0", by="hera")
+        with patch.object(special.hermes_client, "publish_event") as pub, patch.object(special, "_push_moment", return_value=1) as push:
+            assert special.run_daily(date(2026, 10, 27))["today"] == ["hera-p1-0"]
+        assert pub.called and push.call_args.args[0]["person_id"] == "p1"
+        assert special.remove("hera-p1-0")["status"] == "cancelled"
+
     def test_module_source_does_not_override_owner_edit(self, store):
         from services import special
         A, rows = store
@@ -165,6 +173,21 @@ class TestRoutines:
             out = routines.run(item["key"])
         assert out["delivered"] and ask.call_args.args[0] == item["key"]
         assert pub.call_args.args[1] == "routine.result" and pub.call_args.args[3]["_message"] == "Martedì dentista"
+
+    def test_run_now_always_tells_the_owner(self, store):
+        """Bench 2026-12-23: «Run routine» held the chat until a timeout; now the answer is a message, whatever it is."""
+        from services import routines
+        item = routines.create(title="Radar", instruction="Notizie", recurrence="FREQ=DAILY")
+        for turn, level in ({"return_value": {"reply": "NOTHING", "changes": []}}, "info"), \
+                ({"side_effect": RuntimeError("assistant 503")}, "warning"):
+            with patch.object(routines, "_ask_oracle", **turn), \
+                    patch.object(routines.hermes_client, "publish_event") as pub:
+                routines._run_for_owner(item["key"], "Radar")
+            assert pub.call_count == 1 and pub.call_args.args[3]["_level"] == level
+            assert "503" not in pub.call_args.args[3]["_message"]
+        with patch.object(routines.threading, "Thread") as thread:
+            assert routines.start(item["key"])["started"]
+        thread.return_value.start.assert_called_once()
 
     def test_recap_delivery_is_kept_for_the_evening(self, store):
         from services import routines
@@ -273,4 +296,4 @@ def test_plugin_pages_reach_routines_and_special_under_the_api_prefix(store):
     src = (Path(__file__).parents[1] / "ui" / "src" / "index.ts").read_text(encoding="utf-8")
     defined = set(re.findall(r"'(chronos-[a-z-]+)'\s*:", src))
     assert {p["element"] for p in pages.values()} <= defined
-    assert pages["routine"]["element"] == "chronos-routines" and pages["events"]["element"] == "chronos-special"
+    assert pages["planned"]["element"] == "chronos-planned" and pages["events"]["element"] == "chronos-special"

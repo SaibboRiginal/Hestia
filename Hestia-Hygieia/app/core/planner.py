@@ -119,9 +119,11 @@ def goal_state(cadence: dict | None, done_days: list[date], today: date, week_st
             "days_left": days_left, "behind": behind, "hint": hint}
 
 
-def conflict_notes(fam_a: set[str], fam_b: set[str], custom: list[dict] | None = None) -> list[str]:
+def conflict_notes(fam_a: set[str], fam_b: set[str], custom: list[dict] | None = None, same_time: bool = True) -> list[str]:
     notes = []
     for rule in list(CONFLICTS) + list(custom or []):
+        if rule.get("apart") and not same_time:
+            continue
         a, b = rule.get("a"), rule.get("b")
         if (a in fam_a and b in fam_b) or (b in fam_a and a in fam_b):
             notes.append(tr(rule["note"]) if rule.get("note") else tr("{0} and {1} not on the same day", a, b))
@@ -202,7 +204,7 @@ class Day:
             for oid, other in self.routines.items():
                 if oid == r["id"] or other.get("status") != "active":
                     continue
-                notes = conflict_notes(mine, self.core_families(other), self.custom_conflicts)
+                notes = conflict_notes(mine, self.core_families(other), self.custom_conflicts, r.get("slot") == other.get("slot"))
                 if notes:
                     out.setdefault(oid, tr("not today: {0} ({1})", other.get('name'), notes[0]))
         for oid, other in self.routines.items():       # symmetric explicit pairs
@@ -237,12 +239,18 @@ class Day:
                     except ValueError:
                         pass
         steps = self.plan_steps(r, today_logs[-1] if today_logs else None)
+        needed = [s for s in steps if s["include"] and not s["optional"]]
+        skipped = next((l["id"] for l in reversed(self.logs) if l.get("routine_id") == rid and l["date"] == self.day.isoformat()
+                        and l.get("status") == "skipped"), None) if not today_logs else None
         warnings = sorted({w for s in steps for w in s.get("warnings", [])})
         return {"routine_id": rid, "name": r.get("name"), "slot": r.get("slot") or "anytime", "areas": r.get("areas") or [],
                 "state": state, "reason": reason, "goal": g, "hint": g.get("hint", ""), "favorite": bool(r.get("favorite")),
                 "order": r.get("order") or 0, "icon": r.get("icon") or "", "color": r.get("color") or "",
                 "reminder": bool(r.get("reminder")), "steps": steps, "warnings": warnings,
                 "log_id": today_logs[-1]["id"] if today_logs else None,
+                "done_at": today_logs[-1].get("done_at") if today_logs else None, "skipped_id": skipped,
+                # every step of the day ticked (a routine without steps: once it is logged)
+                "complete": bool(today_logs) and all(s["done"] for s in needed),
                 "minutes": round(sum(int(s.get("wait_seconds") or 0) for s in steps if s["include"]) / 60
                                  + len([s for s in steps if s["include"]]) * 1)}
 
@@ -269,9 +277,9 @@ class Day:
             fam = self.step_families(s)
             include, reason = g["state"] in ACTIVE_STATES or g["state"] == "done", ""
             if include and g["state"] != "done":
-                clash = [used[f] for f in used if conflict_notes(fam, {f}, self.custom_conflicts)]
+                clash = [used[f] for f in used if conflict_notes(fam, {f}, self.custom_conflicts, False)]
                 notes = [n for other in chosen.values() for n in conflict_notes(fam, other, self.custom_conflicts)]
-                notes += conflict_notes(fam, set(used), self.custom_conflicts)
+                notes += conflict_notes(fam, set(used), self.custom_conflicts, False)       # used in another routine: another time of the day
                 partner = [o for o in s.get("not_same_day_as") or [] if o in chosen or o in {l.get("routine_id") for l in self.today_logs}]
                 if notes or partner:
                     include = False

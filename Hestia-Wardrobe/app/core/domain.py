@@ -31,6 +31,7 @@ CONDITIONS = {"new": "New", "good": "alt::Good", "worn": "Worn out", "to_repair"
 SLOTS = {"base": "Base layer", "top": "Top", "mid": "Mid layer", "outer": "Outerwear",
          "bottom": "Bottom", "onepiece": "One piece", "shoes": "Shoes", "accessory": "Accessories"}
 SLOT_ORDER = list(SLOTS)
+LOOK = {"elegance": "Elegance", "comfort": "alt::Comfort", "impact": "alt::Impact"}     # 1-5, given by the owner
 COLLECTION_TYPES = {"capsule": "Capsule", "packing": "Suitcase", "shopping": "To buy", "custom": "alt::List"}
 
 # ── default vocabularies (seeded once, then the user's) ─────────────────────
@@ -182,6 +183,11 @@ def _weather(value: Any) -> dict:
     return out
 
 
+def _look(value: Any) -> dict:
+    v = value if isinstance(value, dict) else {}
+    return {k: _int(v[k], 1, 5) for k in LOOK if v.get(k) not in (None, "", 0)}
+
+
 def colors(value: Any, vocab: dict[str, dict] | None = None) -> list[dict]:
     """``["navy", "white"]`` or ``[{name, hex, share}]`` → ``[{key, name, hex, share}]`` (primary first)."""
     if not value:
@@ -294,7 +300,7 @@ def outfit(data: dict, pieces: dict[str, dict]) -> dict:
             common &= set(pieces[s["piece_id"]].get("seasons") or SEASONS)
         seasons = [k for k in SEASONS if k in common] or list(SEASONS)
     return {"name": name, "slots": slots, "styles": _keys(data.get("styles")), "occasions": _keys(data.get("occasions")),
-            "seasons": seasons, "weather": _weather(data.get("weather")),
+            "seasons": seasons, "weather": _weather(data.get("weather")), "look": _look(data.get("look")),
             "rating": _int(data.get("rating"), 1, 5), "favorite": bool(data.get("favorite")),
             "photos": [str(p) for p in (data.get("photos") or []) if p][:12],
             "board": data.get("board") if isinstance(data.get("board"), dict) else {},

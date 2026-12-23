@@ -65,7 +65,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
       </div>
     }
     @if (look.assistant()) {
-      <div class="c" #assistant [class.left]="side() === 'left'">
+      <div class="c" #assistant [class.left]="side() === 'left'" [class.high]="high()">
         <canvas #assistantCanvas aria-hidden="true"></canvas>
         <button class="hit" (keydown.enter)="tap()" (keydown.space)="tap(); $event.preventDefault()"
                 (pointerdown)="down('assistant', $event)" (pointermove)="move($event)" (pointerup)="up($event)" (pointercancel)="drop()" (contextmenu)="openMenu('assistant', $event)">{{ name }}</button>
@@ -127,6 +127,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
            padding: 9px 30px 9px 12px; border-radius: 14px 14px 4px 14px; background: linear-gradient(var(--surface), var(--surface)), var(--bg);
            border: 1px solid var(--border); box-shadow: var(--shadow-2); font-size: 13.5px; color: var(--text); }
     .left .say { right: auto; left: var(--say, 50px); border-radius: 14px 14px 14px 4px; }
+    .high .say { bottom: auto; top: 8px; right: -24px; border-radius: 14px 4px 14px 14px; } .high.left .say { right: auto; left: -24px; border-radius: 4px 14px 14px 14px; }
     .say button { align-self: flex-start; font-size: 13px; color: var(--accent); padding: 0; background: none; border: 0; cursor: pointer; }
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
@@ -158,6 +159,8 @@ export class CharactersComponent {
   readonly menu = signal<{ who: Character['role']; x: number; top: number | null; bottom: number | null } | null>(null);
   readonly paces = PACE_CHOICES;
   readonly side = signal<'left' | 'right'>('right');
+  /** At the top of the page (her seat next to the sentence): the balloon goes under her, or it would cover the sentence. */
+  readonly high = signal(false);
   readonly doing = computed<Doing>(() => {
     const live = this.live.state();
     if (live === 'listening' || live === 'hearing') return 'listen';
@@ -209,6 +212,7 @@ export class CharactersComponent {
       if (c) this.herSprite.load(c, this.look.sheetUrl(c));
       this.mascot.present.set(!!c);                    // on screen = the one door to the assistant
     });
+    effect(() => { document.documentElement.style.setProperty('--assistant-seat', this.look.assistant() ? 'block' : 'none'); });
     effect(() => { document.documentElement.dataset['mascotSide'] = this.side(); });
     effect(() => {
       const r = this.mascot.reaction();
@@ -354,14 +358,25 @@ export class CharactersComponent {
     this.her.aside = spot.x === x && spot.y === y ? null : spot;
   }
 
-  /** «Today» keeps a seat for the assistant next to its sentence (`data-assistant-seat`), unless moved away from it. */
+  /** A page keeps a seat for the assistant next to its sentence («Today»: `data-assistant-seat`; module pages: the
+   *  SDK's `hxk-hero`), unless moved away from it. */
   private seat(): { x: number; y: number } | null {
-    const el = document.querySelector('[data-assistant-seat]');
+    const own = this.mascot.seat();
+    const el = document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
+    this.seatZoom = 1;
     if (!el) { this.leftSeat = false; return null; }
     const r = el.getBoundingClientRect();
-    return this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    if (this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight) return null;
+    // She fits the seat whatever figure she has: a tall one must not stand on the words or on the box under it.
+    const tall = PAGE.assistant.tall * this.unit;
+    this.seatZoom = Math.min(Number((el as HTMLElement).dataset['zoom']) || 1, r.height * 1.1 / tall);
+    // The frame has room over her head: it is her body that stands in the middle of the seat.
+    const over = (this.herSprite.char?.frame.h ?? 60) * this.scale('assistant') - tall * this.seatZoom;
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 - over / 2 };
   }
   private leftSeat = false;
+  /** Her size on the seat: what fits it, bigger only on the page about herself (`data-zoom`). */
+  private seatZoom = 1;
 
   private senses: Senses | null = null;
 
@@ -373,7 +388,8 @@ export class CharactersComponent {
     this.world.narrowest = w * .68 * u;
     this.brain.pace = this.mascot.pace();
     this.brain.hand.size = { w: w * 1.15 * u, h: h * 1.1 * u };
-    this.her.hand.size = { w: PAGE.assistant.hit.w * u, h: PAGE.assistant.hit.h * u };
+    const hu = u * this.seatZoom;
+    this.her.hand.size = { w: PAGE.assistant.hit.w * hu, h: PAGE.assistant.hit.h * hu };
     this.brain.bounds = { x1: half, x2: this.world.width - half, floor: this.world.floor };
     const pet = this.look.pet();
     const typing = deepActive();
@@ -426,17 +442,19 @@ export class CharactersComponent {
       this.herSprite.draw(hc, this.her.anim(this.doing()), this.her.facing < 0, now, this.still);
       const bob = this.still || this.her.held || c.scale < 1 ? 0 :               // a drawn one has its own breath
          Math.sin(now * 1.9) * 3;
-      this.shape(hb, hc, c.frame.w * k, c.frame.h * k, -c.frame.h * k / 2, c.frame.h * k / 2, PAGE.assistant);
+      this.shape(hb, hc, c.frame.w * k, c.frame.h * k, -c.frame.h * k / 2, c.frame.h * k / 2, PAGE.assistant, this.unit * this.seatZoom);
       hb.style.transform = `translate3d(${Math.round(this.her.x)}px, ${Math.round(this.her.y + bob)}px, 0)`;
       const side = this.her.x < window.innerWidth / 2 ? 'left' : 'right';
       if (side !== this.side()) this.zone.run(() => this.side.set(side));
+      const high = this.her.y < 220;
+      if (high !== this.high()) this.zone.run(() => this.high.set(high));
     }
   }
 
   private shapes = new WeakMap<HTMLElement, string>();
   /** Sizes of the frame and of the part that takes the pointer; written only when they change. */
-  private shape(box: HTMLElement, canvas: HTMLElement, w: number, h: number, top: number, foot: number, { tall, hit: area }: { tall: number; hit: { w: number; h: number } }): void {
-    const key = `${w}:${h}:${top}`, hw = area.w * this.unit, hh = area.h * this.unit;
+  private shape(box: HTMLElement, canvas: HTMLElement, w: number, h: number, top: number, foot: number, { tall, hit: area }: { tall: number; hit: { w: number; h: number } }, unit = this.unit): void {
+    const key = `${w}:${h}:${top}`, hw = area.w * unit, hh = area.h * unit;
     if (this.shapes.get(box) === key) return;
     this.shapes.set(box, key);
     box.classList.add('on');
@@ -444,13 +462,13 @@ export class CharactersComponent {
     const hit = box.querySelector<HTMLElement>('.hit')!;
     Object.assign(hit.style, { width: `${hw}px`, height: `${hh}px`, left: `${-hw / 2}px`, top: `${foot - hh}px` });
     box.style.setProperty('--zx', `${hw * .36}px`);
-    box.style.setProperty('--zy', `${foot - tall * this.unit - 8}px`);
-    box.style.setProperty('--head', `${foot - tall * this.unit}px`);
+    box.style.setProperty('--zy', `${foot - tall * unit - 8}px`);
+    box.style.setProperty('--head', `${foot - tall * unit}px`);
     box.style.setProperty('--say', `${hw / 2 + 11}px`);
   }
 
   private scale(who: 'assistant' | 'pet'): number {
-    return (who === 'pet' ? this.petSprite : this.herSprite).fit * this.unit;
+    return (who === 'pet' ? this.petSprite : this.herSprite).fit * this.unit * (who === 'assistant' ? this.seatZoom : 1);
   }
   /** The size chosen by the owner, smaller on the phone. */
   private get unit(): number { return this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1); }

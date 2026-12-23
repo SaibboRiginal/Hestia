@@ -182,7 +182,7 @@ export class PetBrain {
     }
     if (!this.task || this.over(this.task, s)) this.task = this.choose(s);
     this.act(this.task, s);
-    this.watch(this.task, s);
+    if (this.task) this.watch(this.task, s);      // the block it was going to may just have gone
   }
 
   bounds = { x1: 20, x2: 1000, floor: 700 };

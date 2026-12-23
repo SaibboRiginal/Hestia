@@ -83,7 +83,7 @@ Chronos no longer owns provider credentials/OAuth flows and no longer calls Goog
 |---|---|---|
 | `POST` | `/api/calendar/events` | Create event on one or more providers |
 | `POST` | `/api/calendar/events/list` | List events across providers |
-| `DELETE` | `/api/calendar/events/{event_id}` | Delete an event |
+| `DELETE` | `/api/calendar/events/{event_id}?provider=&calendar_id=` | Delete an event (`calendar_id` empty = the calendar kept in sync) |
 | `PATCH` | `/api/calendar/events/{event_id}` | Update an event |
 | `GET` | `/api/calendar/providers` | List available (configured) providers |
 | `POST` | `/api/calendar/sync` | Run a Hecate → Archive calendar sync now (background; agenda job `chronos.calendar_sync`) |
@@ -495,6 +495,8 @@ Code: `app/life_api.py` (endpoints, MCP tools, agenda rules), `app/services/rout
 - by time → a `job` (RRULE) whose action is `POST /api/routines/{key}/run`; by event → an `event` with `on`
   `{"mail": {senders, subject_contains}}` (Chronos subscribes to Iris, push, domain `routine_mail`) or
   `{"signal": "<name>"}` (a module calls `POST /api/routines/signal`; Chronos itself sends `special_moment`).
+- «Run now» (tool `routine_run`) → `POST /api/routines/{key}/start`: answers at once, runs in the background, and the owner
+  always gets a message (the result, «nothing new» or that it did not work); it also runs a paused routine.
 - run: optional pre-check tool first (an empty answer stops the run, no model call), then one assistant turn with
   origin `routine:<key>` (writes allowed, no deletes), then the answer goes to Hermes (`routine.result`) or is kept
   for the evening recap (`deliver: recap`, also stored in `chronos-store` kind `routine_result`). The assistant
@@ -508,6 +510,7 @@ Code: `app/life_api.py` (endpoints, MCP tools, agenda rules), `app/services/rout
 - gallery: `GET /api/routines/templates` (radar notizie, case nuove, spese da rivedere, la settimana, mail da un
   mittente) → `POST /api/routines/from-template/{id}` with the template's fields.
 
+**Special events** (B6). An event is special by its `params.special`, whatever its key (People writes `hera-…`).
 **Special events** (B6). Agenda `event`s `special.<…>` with `params.special = {kind birthday|anniversary|custom,
 lead_days, person, person_id, note, source}`; birthdays/anniversaries are yearly. Sources: the personal setting
 `themis.personal.birth_date` (followed, synced at boot and on change; the owner's edits win), the owner (tool
@@ -525,9 +528,8 @@ anything by itself.
 **Manual presence** (Telegram parity). `POST /api/presence/manual {state, minutes?}` sets the signal `manual.state`
 (any defined state: a base state wins over the rules, an overlay is added); `DELETE` gives control back.
 
-**WebUI pages** (W7, plugin `api_prefix` `/api/agenda/`): **Routine** (`routine`, `chronos-routines`, order 153: new
-routine in words by time or by mail, the ready-made gallery, «Run now» / Pausa / Elimina through the agenda item
-routes; Hermes `_link` of `routine.result`) and **Eventi speciali** (`events`, `chronos-special`, order 154: list with
+**WebUI pages** (W7, plugin `api_prefix` `/api/agenda/`): **Notices and planned things** (`planned`,
+`chronos-planned`, order 61, see below; Hermes `_link` of `routine.result`) and **Eventi speciali** (`events`, `chronos-special`, order 154: list with
 days left and lead time, add, remove; the birthday from the personal settings is not removable there; `_link` of
 `special.today` / `special.soon`). The proxy only allows the plugin prefix, so the owner-facing routes are also served
 as `/api/agenda/routines` (GET/POST), `/api/agenda/routines/templates`, `/api/agenda/routines/from-template/{id}`,
@@ -552,6 +554,16 @@ MCP tools (all on Telegram through the dynamic menus): `routine_list`, `routine_
 `routine_from_template`, `routine_run`, `special_list`, `special_add`, `special_remove`, `special_propose`,
 `calendar_check`, `presence_set`, `presence_clear`, `presence_history`.
 
+
+### Notices and planned things (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.5)
+`services/planned.py`: everything the assistant tells or does by herself as sentences with parts to change. The lines come from the
+agenda: the owner's routines, his repeating reminders, and every module rule with `params.tells` (`hestia_common.agenda_client.tells`).
+- `GET /api/agenda/planned` lines and ideas · `PATCH /planned/{key}` a part or the switch · `POST /planned/understand` words → proposal ·
+  `/planned/draft` and `/planned/ideas/{id}` a proposal being filled · `POST /planned` adds it.
+- The switch is the setting `tells.on` when declared, else pause. A setting in the sentence is read and written through Themis.
+- `params.tells` follows the code also on a rule the owner changed (`agenda._same_words`); an hour chosen outside `flex` drops `flex`.
+- A routine keeps `says`, the sentence in the assistant's words; rewriting by hand what it does replaces it.
+- Tools `planned_list`, `planned_change`.
 
 **2026-11-14 (backend English, dossier `docs/work/2026-11-14-english-backend`)**: tool descriptions, the agenda parse prompt and the routine wrapper are English; the routine instruction stays the owner's text and the answer follows its language. What people read about the tools comes from `hestia_common/locales/<lang>/tools.json`.
 
@@ -600,3 +612,16 @@ items are left out), and the card lists it under the events. «What do I have to
 plan not being readable never blocks the events.
 
 With the filters closed (narrow page) their buttons are out of the reach of the keyboard too.
+
+### The owner's calendar (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.3)
+
+Page «Calendar» (`chronos-calendar`, first of Agenda) on `services/my_calendar.py`: `GET /api/agenda/calendar?start&end&own` = things in layers
+(`commitments`, `reminders`, `plan`, `deadlines`, `people`, `own`), a sentence per day about the free time, the headline of today. `POST`, `PATCH`, `DELETE`
+on the same path write where the thing lives: the linked calendar through Hecate plus the Archive copy at once, the Archive alone without one (source
+`local`, reminders always), the agenda, the week plan. Ids are `<source>:<id>`. A module's agenda event is in the owner's calendar only when it
+declares `params.calendar = {layer, label, detail, page}`. Public holidays: library `holidays`, country from `TZ`.
+
+- `create_event` without a linked calendar keeps the event here (it answered 503); update and delete take provider `local`.
+- New tool `reminder_add` (`POST /api/agenda/calendar/reminder`). A reminder is told at its time (or at 9 without one), not hours before.
+- The sync removes from the Archive the events deleted at the provider, looks 120 days ahead and 7 back (it was 30 and 1).
+- `GET /api/calendar/agenda` (tool `agenda`) also returns `also`: reminders, plan, deadlines, birthdays and holidays of those days.

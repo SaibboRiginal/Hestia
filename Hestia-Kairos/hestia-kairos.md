@@ -70,3 +70,9 @@ Provider «Deadlines» for the WebUI «Search everything» box: `GET /api/deadli
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Amounts are written with `display.money`, in the owner's format, in cards, notices and calendar entries.
+
+### In the owner's calendar (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.3)
+
+The agenda event of a deadline declares `params.calendar` (layer `deadlines`, title, amount, its page); the daily job writes it again for every open deadline.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the deadline notices: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

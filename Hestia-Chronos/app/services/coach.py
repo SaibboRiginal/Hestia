@@ -184,8 +184,10 @@ def busy(start: date, end: date) -> dict[date, list[tuple[datetime, datetime]]]:
     hi = datetime.combine(end, time(0), tzinfo=tz())
     out: dict[date, list[tuple[datetime, datetime]]] = {}
     spans: list[tuple[datetime, datetime]] = []
-    for ev in archive_client.list_items(from_time=lo.isoformat(), to_time=hi.isoformat(), limit=500):
-        if ev.get("source") == agenda.SOURCE or ev.get("all_day") or str(ev.get("status") or "") == "cancelled":
+    for ev in archive_client.list_items(from_time=lo.isoformat(), to_time=hi.isoformat(), exclude_source=agenda.SOURCE,
+                                        limit=500):
+        if ev.get("source") == agenda.SOURCE or ev.get("all_day") or ev.get("kind") == "reminder" \
+                or str(ev.get("status") or "") == "cancelled":
             continue
         s, e = _local(ev.get("start_at")), _local(ev.get("end_at"))
         if s and (not e or e <= s):
@@ -692,11 +694,12 @@ def on_calendar_synced(day: date | None = None) -> bool:
 
 def week_job_rule() -> dict:
     """``chronos.coach_week``: the evening before the week starts, 18:00 (user can move or pause it)."""
-    from hestia_common.agenda_client import job_rule
+    from hestia_common.agenda_client import job_rule, tells
     day = "SU" if week_start_index() == 0 else "SA"
     return job_rule(JOB_KEY, tr("Weekly plan"), service="chronos", path="/api/agenda/coach/week/run",
                     recurrence=f"FREQ=WEEKLY;BYDAY={day};BYHOUR=18;BYMINUTE=0",
                     start_at="2026-01-04T18:00:00",
+                    tells=tells("{days} at {time} I send you the plan of the new week.", page="chronos:week"),
                     description="The evening before the week I prepare the plan with your commitments and send it to you. Move or pause to change it.", timeout_seconds=180)
 
 

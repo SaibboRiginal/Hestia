@@ -18,11 +18,13 @@ from zoneinfo import ZoneInfo
 
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, parse_dt
 from hestia_common import i18n
+from hestia_common.display import number
 from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_psyche.service")
 
 KIND = "mood"
+REFUSED = "refused"                                       # what the owner said is not so: a pattern not to show again
 # Stored values (English); people read them through tr (catalog «mood::…» / «cause::…»).
 LABELS = ("tired", "charged", "calm", "happy", "motivated", "bored", "nervous", "anxious", "sad", "down",
           "angry", "sick")
@@ -124,10 +126,12 @@ class Psyche:
             d["date"] = self._day(body.get("date")).isoformat()
             if old and d["date"] != old.get("date"):
                 d["at"] = self._at(d["date"])
+        if "seen" in body:                                       # the owner read what was written for them
+            d["seen"] = bool(body.get("seen"))
         if not old:
             source = str(body.get("source") or "webui").strip().lower()
             d["source"] = source if source in SOURCES else "webui"
-            d["at"] = self._at(d["date"])
+            d["at"] = self._at(d["date"], str(body.get("at") or ""))
             d["created_at"] = now_iso()
         return d
 
@@ -147,8 +151,11 @@ class Psyche:
             raise Invalid(tr("date: it can't be in the future"))
         return d
 
-    def _at(self, day: str) -> str:
-        now = self.now()
+    def _at(self, day: str, said: str = "") -> str:
+        """The hour of an entry: now, 21:00 for a day of the past, or the one it had (an entry put back after «Undo»)."""
+        now, had = self.now(), parse_dt(said) if said else None
+        if had and had <= now and had.astimezone(self.tz).date().isoformat() == day:
+            return had.astimezone(self.tz).isoformat()
         if day == now.date().isoformat():
             return now.isoformat()
         return datetime.combine(date.fromisoformat(day), datetime.min.time().replace(hour=21), self.tz).isoformat()
@@ -179,7 +186,7 @@ class Psyche:
             age = self.now() - (parse_dt(last.get("updated_at") or last.get("at")) or self.now())
             if age <= timedelta(minutes=merge):
                 quote = " · ".join(q for q in (last.get("quote"), str(body.get("quote") or "").strip()) if q)
-                merged = {**body, "labels": list(dict.fromkeys((last.get("labels") or [])
+                merged = {**body, "seen": False, "labels": list(dict.fromkeys((last.get("labels") or [])
                                                                + _vocab(body.get("labels"), LABELS, "mood"))),
                           "causes": list(dict.fromkeys((last.get("causes") or [])
                                                        + _vocab(body.get("causes"), CAUSES, "cause"))),
@@ -245,7 +252,7 @@ class Psyche:
                 "energy": energies[-1] if energies else None, "stress": stresses[-1] if stresses else None,
                 "labels": list(dict.fromkeys(l for r in rows for l in r.get("labels") or [])),
                 "causes": list(dict.fromkeys(c for r in rows for c in r.get("causes") or [])),
-                "count": len(rows)}
+                "said": next((str(r.get(k)) for r in reversed(rows) for k in ("note", "quote") if r.get(k)), ""), "count": len(rows)}
 
     def days(self, n: int = 30, end: date | None = None) -> list[dict]:
         """Per-day summaries of the last ``n`` days (only days with check-ins), oldest first."""
@@ -256,9 +263,66 @@ class Psyche:
             by_day.setdefault(r["date"], []).append(r)
         return [self.summary(v) for _, v in sorted(by_day.items())]
 
-    def today_view(self) -> dict:
-        rows = self.entries(self.today(), self.today())
-        return {"date": self.today().isoformat(), "items": list(reversed(rows)), "summary": self.summary(rows)}
+    def today_view(self, day: str = "") -> dict:
+        """One day (today, or one of the past), the days before it, and what was written from chat and not yet read by the owner."""
+        d = self._day(day)
+        rows, every = self.entries(d, d), self.entries()
+        since = (self.today() - timedelta(days=3)).isoformat()
+        wrote = [r for r in every if r.get("source") == "chat" and not r.get("seen") and r["date"] >= since]
+        return {"date": d.isoformat(), "items": list(reversed(rows)), "summary": self.summary(rows),
+                "recent": list(reversed(self.days(14, d - timedelta(days=1))))[:5], "captured": wrote[-1] if wrote else None, "entries": len(every)}
+
+    # ── how it goes ─────────────────────────────────────────────────────────
+    def trend(self) -> dict:
+        """«How I'm doing»: five weeks from a Monday, the days of the week, the one thing worth saying."""
+        today = self.today()
+        first = today - timedelta(days=today.weekday() + 28)
+        days = {d["date"]: d for d in self.days((today - first).days + 1)}
+        weekdays, patterns, found = self.weekdays(), self.patterns(), self.insights()
+        return {"from": first.isoformat(), "to": today.isoformat(), "days": days, "weekdays": weekdays, "pattern": patterns[0] if patterns else None,
+                "stats": found["stats"], "previous": found["previous"], "enough": found["enough"], "missing": max(0, found["min_days"] - found["stats"]["days"]),
+                "sentences": [t for t in found["sentences"] if t not in found["apart"]], "best": tr(found["best"]) if found.get("best") else None, "worst": tr(found["worst"]) if found.get("worst") else None,
+                "entries": len(self.entries())}
+
+    def weekdays(self) -> list[dict]:
+        """Average of each day of the week over 90 days; a day with fewer than two notes says nothing."""
+        by: dict[int, list[int]] = {}
+        for d in self.days(90):
+            by.setdefault(date.fromisoformat(d["date"]).weekday(), []).append(d["mood"])
+        return [{"day": WEEKDAYS[k], "name": tr(WEEKDAYS[k]), "mood": round(mean(by[k]), 2) if len(by.get(k, [])) >= 2 else None, "notes": len(by.get(k, []))}
+                for k in range(7)]
+
+    def patterns(self) -> list[dict]:
+        """What goes together with the days, from the causes the owner marked in 60 days: at least three times, and clearly more often than
+        on the other days. It says what comes together, never what causes what. Refused ones are not shown again."""
+        self.store.refresh()
+        days, out = self.days(60), []
+        refused = self.refused()
+        for c in CAUSES:
+            with_it, without = [d for d in days if c in d["causes"]], [d for d in days if c not in d["causes"]]
+            if len(with_it) < 3 or len(without) < 3:
+                continue
+            for kind, test in (("bad", lambda d: d["mood"] <= 2), ("good", lambda d: d["mood"] >= 4)):
+                n, usual = sum(map(test, with_it)), sum(map(test, without)) / len(without)
+                share = n / len(with_it)
+                if n >= 3 and share >= .6 and share - usual >= .25 and f"{c}.{kind}" not in refused:
+                    text = tr("When you name «{0}», the day is almost always a heavy one.", cause_text(c)) if kind == "bad" else tr("When you name «{0}», the day is almost always a good one.", cause_text(c))
+                    out.append({"key": f"{c}.{kind}", "cause": c, "kind": kind, "times": n, "of": len(with_it), "text": text, "gap": round(share - usual, 2)})
+        return sorted(out, key=lambda p: -p["gap"])
+
+    def refused(self) -> set[str]:
+        return {r["id"] for r in self.store.items(REFUSED)}
+
+    def refuse(self, key: str, back: bool = False) -> dict:
+        """«It is not so»: that pattern is not shown again (``back`` = undo)."""
+        cause, _, kind = str(key or "").partition(".")
+        if cause not in CAUSES or kind not in ("bad", "good"):
+            raise Invalid(tr("invalid state"))
+        if back:
+            self.store.delete(REFUSED, key)
+        else:
+            self.store.upsert(REFUSED, key, {"at": now_iso()})
+        return {"key": key, "refused": not back}
 
     def history(self, days: int = 30) -> dict:
         days = max(1, min(int(days or 30), 366))
@@ -284,30 +348,33 @@ class Psyche:
         before = self.days(30, today - timedelta(days=30))
         stats, prev = self._stats(recent), self._stats(before)
         out: dict[str, Any] = {"stats": stats, "previous": prev, "sentences": [], "enough": len(recent) >= min_days,
-                               "min_days": min_days}
+                               "min_days": min_days, "apart": []}
         if len(recent) < min_days:
             missing = min_days - len(recent)
             out["sentences"].append((tr("1 more day with the mood noted is needed to see a trend.") if missing == 1 else tr("{0} more days with the mood noted are needed to see a trend.", missing)))
             return out
         s = out["sentences"]
-        s.append(tr("Last 30 days: average mood {0:.1f} out of 5 ({1}), {2} good days and {3} bad days.", stats['mood_avg'], mood_word(stats['mood_avg']), stats['good_days'], stats['bad_days']))
+        s.append(tr("Last 30 days: average mood {0} out of 5 ({1}), {2} good days and {3} bad days.", number(stats['mood_avg']), mood_word(stats['mood_avg']), stats['good_days'], stats['bad_days']))
         if prev["mood_avg"] is not None and prev["days"] >= min_days:
             delta = stats["mood_avg"] - prev["mood_avg"]
             if abs(delta) >= 0.3:
-                s.append((tr("Compared with the month before it goes better ({0:.1f} → {1:.1f}).", prev['mood_avg'], stats['mood_avg']) if delta > 0 else tr("Compared with the month before it goes worse ({0:.1f} → {1:.1f}).", prev['mood_avg'], stats['mood_avg'])))
+                s.append((tr("Compared with the month before it goes better ({0} → {1}).", number(prev['mood_avg']), number(stats['mood_avg'])) if delta > 0 else tr("Compared with the month before it goes worse ({0} → {1}).", number(prev['mood_avg']), number(stats['mood_avg']))))
             else:
                 s.append(tr("Compared with the month before it is stable."))
         if stats["energy_avg"] is not None:
-            s.append(tr("Average energy {0:.1f} out of 5.", stats['energy_avg']))
-        by_wd: dict[int, list[int]] = {}
-        for d in self.days(90):
-            by_wd.setdefault(date.fromisoformat(d["date"]).weekday(), []).append(d["mood"])
-        wd = {k: mean(v) for k, v in by_wd.items() if len(v) >= 2}
+            s.append(tr("Average energy {0} out of 5.", number(stats['energy_avg'])))
+        wd = {w["day"]: w["mood"] for w in self.weekdays() if w["mood"] is not None}
         if len(wd) >= 3:
             best, worst = max(wd, key=wd.get), min(wd, key=wd.get)
             if wd[best] - wd[worst] >= 0.8:
-                s.append(tr("The day that usually goes best is {0}, the heaviest {1}.", tr(WEEKDAYS[best]), tr(WEEKDAYS[worst])))
-                out["weekdays"] = {WEEKDAYS[k]: round(v, 2) for k, v in sorted(wd.items())}
+                s.append(tr("The day that usually goes best is {0}, the heaviest {1}.", tr(best), tr(worst)))
+                out["apart"].append(s[-1])
+                out["weekdays"] = wd
+                out["best"], out["worst"] = best, worst
+        found = self.patterns()[:1]
+        s += [p["text"] for p in found]
+        out["apart"] += [p["text"] for p in found]
+        said = self.refused() | {p["key"] for p in found}
         labels = Counter(l for d in recent for l in d["labels"])
         if labels:
             top = [f"{label_text(l)} ({n})" for l, n in labels.most_common(3)]
@@ -315,12 +382,12 @@ class Psyche:
         bad_causes = Counter(c for d in recent if d["mood"] <= 2 for c in d["causes"])
         if bad_causes:
             c, n = bad_causes.most_common(1)[0]
-            if n >= 2:
+            if n >= 2 and f"{c}.bad" not in said:
                 s.append(tr("On bad days «{0}» comes up often ({1} times).", cause_text(c), n))
         good_causes = Counter(c for d in recent if d["mood"] >= 4 for c in d["causes"])
         if good_causes:
             c, n = good_causes.most_common(1)[0]
-            if n >= 2:
+            if n >= 2 and f"{c}.good" not in said:
                 s.append(tr("On good days there is often «{0}» ({1} times).", cause_text(c), n))
         out["labels"] = dict(labels.most_common(8))
         return out
@@ -344,7 +411,7 @@ class Psyche:
         last7 = [d["mood"] for d in recent if d["date"] > (self.today() - timedelta(days=7)).isoformat()]
         prev21 = [d["mood"] for d in recent if d["date"] <= (self.today() - timedelta(days=7)).isoformat()]
         if len(last7) >= 3 and len(prev21) >= 5 and mean(prev21) - mean(last7) >= 1:
-            sigs.append(signal("mood_drop", tr("Mood going down: average {0:.1f} in the last 7 days against {1:.1f} before.", mean(last7), mean(prev21)), kind="trend", severity="warning",
+            sigs.append(signal("mood_drop", tr("Mood going down: average {0} in the last 7 days against {1} before.", number(mean(last7)), number(mean(prev21))), kind="trend", severity="warning",
                                metrics={"last7": round(mean(last7), 2), "before": round(mean(prev21), 2)},
                                page="mood"))
         low = self.streak(lambda d: d["mood"] <= 2, recent)

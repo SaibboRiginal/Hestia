@@ -38,7 +38,7 @@ export class HxkChart extends LitElement {
     .lbl { fill: var(--text-3); font-size: 10.5px; }
     .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-2); margin-top: 6px; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
-    .tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border-strong);
+    .tip { position: absolute; pointer-events: none; background: var(--surface-float, var(--surface)); border: 1px solid var(--border-strong);
       box-shadow: var(--shadow-2); border-radius: var(--radius-sm); padding: 3px 8px; font-size: 12px; white-space: nowrap; transform: translate(-50%, -120%); }
   `];
 

@@ -319,3 +319,108 @@ def test_coach_needs_slots_conflicts_and_supplements(hy):
     assert events[-1] == ("done", f"routine.{a['id']}")
     review = HygieiaCoach(hy).review(start, start + timedelta(days=1))
     assert review["done"] == 1
+
+
+# ── pages of 2026-12-22: one step at a time, how much is left, photos, what works ─────────────────────────
+def _simple(h, slot="morning", **k):
+    a, b = h.save_product({"name": "Cleanser A", "category": "cleanser"}), h.save_product({"name": "Cream B", "category": "cream"})
+    return h.save_routine({"name": f"Face {slot}", "slot": slot, "cadence": {"mode": "daily"}, "steps": [{"product_id": a["id"]}, {"product_id": b["id"]}], **k})
+
+
+def test_ticks_make_and_undo_the_log_of_the_day(hy):
+    seen = []
+    hy.on_event = lambda event, data: seen.append(event)
+    r = _simple(hy)
+    ids = [s["step_id"] for s in hy.routine_plan(r["id"])["steps"]]
+    seen.clear()
+    p = hy.tick(r["id"], ids[0])
+    assert p["steps"][0]["done"] and not p["steps"][1]["done"] and not p["complete"] and "done" not in seen
+    p = hy.tick(r["id"], ids[1])
+    assert p["complete"] and seen.count("done") == 1 and len([l for l in hy.items("log")]) == 1
+    hy.tick(r["id"], ids[0], False)
+    p = hy.tick(r["id"], ids[1], False)
+    assert p["log_id"] is None and not hy.items("log")
+    with pytest.raises(NotFound):
+        hy.tick(r["id"], "nope")
+
+
+def test_done_after_some_ticks_completes_the_rest(hy):
+    r = _simple(hy)
+    hy.tick(r["id"], hy.routine_plan(r["id"])["steps"][0]["step_id"])
+    out = hy.log_routine(r["id"])
+    assert out["status"] == "done" and hy.routine_plan(r["id"])["complete"]
+    with pytest.raises(Conflict):
+        hy.log_routine(r["id"])
+
+
+def test_ticking_a_skipped_routine_takes_the_skip_back(hy):
+    r = _simple(hy)
+    hy.log_routine(r["id"], status="skipped")
+    assert hy.routine_plan(r["id"])["skipped_id"]
+    assert hy.tick(r["id"], "*")["complete"] and hy.routine_plan(r["id"])["skipped_id"] is None
+
+
+def test_vitamin_c_in_the_morning_leaves_the_evening_to_retinol(hy):
+    c, ret = hy.save_product({"name": "C", "actives": ["vitamin_c"]}), hy.save_product({"name": "R", "actives": ["retinol"]})
+    m = hy.save_routine({"name": "Morning", "slot": "morning", "cadence": {"mode": "daily"}, "steps": [{"product_id": c["id"]}]})
+    e = hy.save_routine({"name": "Evening", "slot": "evening", "cadence": {"mode": "daily"},
+                         "steps": [{"product_id": ret["id"], "cadence": {"mode": "target", "times": 3, "per": "week"}}]})
+    hy.tick(m["id"], "*")
+    assert hy.routine_plan(e["id"])["steps"][0]["include"]
+
+
+def test_how_much_is_left(hy):
+    today = hy.today()
+    p = hy.save_product({"name": "Serum", "category": "serum", "size": 30, "opened_at": (today - timedelta(days=29)).isoformat()})
+    assert hy.product_view(p)["finish_estimate"] is None                          # never used, no level: nothing is guessed
+    for n in range(20):
+        hy.log_product(p["id"], (today - timedelta(days=n)).isoformat())
+    e = hy.product_view(hy.get("product", p["id"]))["finish_estimate"]
+    assert e["guess"] and e["left"] == pytest.approx(1 - 20 * .5 / 30, abs=.01) and e["days_left"] == 60
+    hy.save_product({"level": "half"}, id=p["id"])
+    e = hy.product_view(hy.get("product", p["id"]))["finish_estimate"]
+    assert not e["guess"] and e["left"] == .5 and e["days_left"] == 29              # what the owner says wins, from that day on
+
+
+def test_skin_in_one_press_and_what_works(hy):
+    today, p = hy.today(), None
+    p = hy.save_product({"name": "Calming cream", "areas": ["face"], "opened_at": (today - timedelta(days=30)).isoformat(), "verdict": "repurchase"})
+    for n in (50, 45, 40):
+        hy.skin("irritated", (today - timedelta(days=n)).isoformat())
+    for n in (10, 5, 1):
+        hy.skin("good", (today - timedelta(days=n)).isoformat())
+    w = hy.works()
+    assert w["changes"][0]["result"] == "better" and w["changes"][0]["product_id"] == p["id"] and w["changes"][0]["together"] == []
+    assert [x["name"] for x in w["liked"]] == ["Calming cream"]
+    hy.skin(None, (today - timedelta(days=1)).isoformat())
+    hy.skin(None, (today - timedelta(days=5)).isoformat())
+    assert hy.works()["changes"] == []                                          # two notes are too few
+    with pytest.raises(Invalid):
+        hy.skin("shiny")
+
+
+def test_the_photo_of_a_product_is_kept_shared_and_dropped(hy, monkeypatch):
+    blobs, base = {}, hy.store.hub.ok
+
+    def ok(service, method, path, *, body=None, query=None, timeout=8):
+        if not path.startswith("api/blobs"):
+            return base(service, method, path, body=body, query=query, timeout=timeout)
+        if method == "POST":
+            blobs[f"b{len(blobs)}"] = body["data_base64"]
+            return {"blob_id": f"b{len(blobs) - 1}"}
+        return {"mime": "image/jpeg", "data_b64": blobs[path.split("/")[2]]}
+
+    monkeypatch.setattr(hy.store.hub, "ok", ok, raising=False)
+    monkeypatch.setattr(hy.store.hub, "call", lambda s, m, path, **k: (200, blobs.pop(path.split("/")[-1], None)), raising=False)
+    p = hy.save_product({"name": "Oil"})
+    parts = {"original": (b"big", "image/jpeg"), "medium": (b"mid", "image/jpeg"), "thumb": (b"tiny", "image/jpeg")}
+    assert hy.add_photo(p["id"], {}, parts)["photo"]
+    assert hy.photo_file(p["id"], "medium")["data_b64"] == "bWlk"
+    again = hy.repurchase(p["id"])
+    assert again["photo"] and len(blobs) == 3
+    hy.delete_product(p["id"])
+    assert len(blobs) == 3 and hy.photo_file(again["id"])["data_b64"] == "dGlueQ=="   # the other pack still shows it
+    hy.remove_photo(again["id"])
+    assert not blobs
+    with pytest.raises(NotFound):
+        hy.photo_file(again["id"])

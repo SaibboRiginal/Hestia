@@ -3,7 +3,7 @@
  * <chronos-dialog> (modal / phone full-screen), <chronos-pop> (floating panel next to a rect, sheet on phones),
  * <chronos-menu> (⋯ menu), and the segmented / toggle templates.
  */
-import { LitElement, css, html, nothing, svg, tokens, kitStyles, tr } from '@hestia/webui-sdk';
+import { HxkDialog, LitElement, css, html, nothing, svg, tokens, kitStyles, tr } from '@hestia/webui-sdk';
 import type { TemplateResult } from '@hestia/webui-sdk';
 
 const PATHS: Record<string, string> = {
@@ -71,48 +71,18 @@ export const calStyles = css`
   .lnk { color: var(--accent); font-weight: 500; font-size: 12.5px; } .lnk:hover { text-decoration: underline; }
 `;
 
-/** Modal dialog: `open`, `heading`, `size` (md|lg); slot `footer`; event `close` (Esc, backdrop, ×). */
-export class ChronosDialog extends LitElement {
-  static properties = { open: { type: Boolean, reflect: true }, heading: {}, size: { reflect: true } };
-  declare open: boolean; declare heading: string; declare size: string;
-  static styles = [tokens, kitStyles, css`
-    :host { display: contents; }
-    .bd { position: fixed; inset: 0; background: var(--overlay); z-index: 900; display: grid; place-items: center; padding: 16px; }
-    .dlg { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
-      width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
-    :host([size=lg]) .dlg { width: min(720px, 100%); }
-    header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px 20px; }
-    header h2 { flex: 1; font-size: 18px; }
-    .x { background: none; border: 0; color: var(--text-3); cursor: pointer; border-radius: var(--radius-sm); padding: 4px; line-height: 0; }
-    .x:hover { background: var(--surface-2); color: var(--text); }
-    .body { padding: 4px 20px 16px; overflow: auto; flex: 1; min-height: 0; }
-    footer { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 12px 16px; border-top: 1px solid var(--border); }
-    @media (max-width: 600px) { .bd { padding: 0; } .dlg { width: 100% !important; height: 100dvh; max-height: none; border-radius: 0; } }
-  `];
-  constructor() { super(); this.open = false; this.heading = ''; this.size = 'md'; }
-  private esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && this.open) { e.stopPropagation(); this.close(); } };
-  connectedCallback() { super.connectedCallback(); document.addEventListener('keydown', this.esc, true); }
-  disconnectedCallback() { super.disconnectedCallback(); document.removeEventListener('keydown', this.esc, true); }
-  private close() { this.dispatchEvent(new CustomEvent('close')); }
-  render() {
-    if (!this.open) return nothing;
-    return html`<div class="bd" @click=${(e: Event) => { if (e.target === e.currentTarget) this.close(); }}>
-      <div class="dlg" role="dialog" aria-modal="true" aria-label=${this.heading}>
-        <header><h2>${this.heading}</h2><button class="x" aria-label=${tr("Close")} @click=${this.close}><hxk-icon name="x" size="18"></hxk-icon></button></header>
-        <div class="body"><slot></slot></div>
-        <footer><slot name="footer"></slot></footer>
-      </div></div>`;
-  }
-}
+/** The kit's window, under the name this module's pages already use. */
+export class ChronosDialog extends HxkDialog {}
 
 /** Floating panel next to `anchor` (a DOMRect), flips to stay on screen; bottom sheet on phones. Event `close`. */
 export class ChronosPop extends LitElement {
   static properties = { open: { type: Boolean }, anchor: { attribute: false }, width: { type: Number }, placement: {} };
-  declare open: boolean; declare anchor: DOMRect | null; declare width: number; declare placement: 'side' | 'below';
+  declare open: boolean; declare anchor: DOMRect | null; declare width: number; declare placement: 'side' | 'below' | 'under';
   static styles = [tokens, css`
     :host { display: contents; }
-    .scrim { position: fixed; inset: 0; z-index: 800; }
-    .p { position: fixed; z-index: 801; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+    .top { position: fixed; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: none; color: var(--text); overflow: visible; }
+    .scrim { position: fixed; inset: 0; }
+    .p { position: fixed; background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-lg);
       box-shadow: var(--shadow-3); max-height: calc(100dvh - 24px); overflow: auto; }
     @media (max-width: 600px) {
       .scrim { background: var(--overlay); }
@@ -129,6 +99,7 @@ export class ChronosPop extends LitElement {
     const vw = window.innerWidth, vh = window.innerHeight, w = Math.min(this.width, vw - 16), r = this.anchor;
     if (!r) return `left:${(vw - w) / 2}px;top:80px;width:${w}px`;
     const clampX = (x: number) => Math.max(8, Math.min(x, vw - w - 8));
+    if (this.placement === 'under') return `left:${clampX(r.left)}px;${r.bottom + 330 > vh ? `bottom:${Math.max(8, vh - r.top + 6)}px` : `top:${r.bottom + 6}px`};width:${w}px`;     // starts with the word touched
     if (this.placement === 'below') {
       const top = r.bottom + 4 + 260 > vh ? Math.max(8, r.top - 4 - Math.min(400, vh - 16)) : r.bottom + 4;
       return `left:${clampX(r.right - w)}px;top:${top}px;width:${w}px`;
@@ -139,8 +110,9 @@ export class ChronosPop extends LitElement {
   }
   render() {
     if (!this.open) return nothing;
-    return html`<div class="scrim" @click=${this.close}></div><div class="p" style=${this.pos()} role="dialog"><slot></slot></div>`;
+    return html`<div class="top" popover="manual"><div class="scrim" @click=${this.close}></div><div class="p" style=${this.pos()} role="dialog"><slot></slot></div></div>`;
   }
+  updated() { const t = this.renderRoot.querySelector<HTMLElement>('.top'); if (t && !t.matches(':popover-open')) t.showPopover(); }
 }
 
 export interface MenuItem { id: string; label: string; icon?: string; danger?: boolean; divider?: boolean; }

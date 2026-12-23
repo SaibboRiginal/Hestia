@@ -2,7 +2,7 @@
  * <hercules-progress> — "Progress": workouts and volume per week/month, sets per muscle group, year heatmap,
  * recent records and goals. <hercules-body> — "Body": bodyweight trend and body measurements (offline logging).
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, nowIso, uuid } from './data';
 import { LocalPage } from './templates';
 import { GROUP_LABEL, MEASURES, MEASURE_UNIT, dayLabel, herculesStyles, kg, minutes, num, parseNum } from './util';
@@ -12,9 +12,10 @@ function periodLabel(start: string, per: string): string {
 }
 
 export class HerculesProgress extends LocalPage {
+  protected place = 'progress';
   static properties = { ...HestiaElement.properties, per: { state: true }, stats: { state: true }, goals: { state: true }, fresh: { state: true } };
   declare per: 'week' | 'month'; declare stats: any; declare goals: any[] | null; declare fresh: boolean;
-  static styles = [...HestiaElement.styles, herculesStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, herculesStyles, css`
     .heat { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); gap: 3px; overflow-x: auto; padding-bottom: 4px; }
     .heat i { width: 11px; height: 11px; border-radius: 2px; background: var(--surface-3); display: block; }
     .heat i.l1 { background: color-mix(in srgb, var(--accent) 45%, var(--surface-3)); }
@@ -32,6 +33,11 @@ export class HerculesProgress extends LocalPage {
     this.stats = s.data; this.fresh = s.fresh; this.goals = g.data?.items ?? [];
   }
   updated() { const h = this.renderRoot.querySelector('.heat'); if (h) h.scrollLeft = h.scrollWidth; }   // newest weeks in view
+  private words(cur: any, prev: any): string {
+    const n = plural(cur.sessions ?? 0, 'workout', 'workouts');
+    if (this.per === 'month') return cur.sessions ? tr('{0} this month.', n) : tr('No workout yet this month.');
+    return cur.sessions ? cur.sessions > (prev.sessions || 0) ? tr('{0} this week, more than the one before.', n) : tr('{0} this week.', n) : tr('No workout yet this week.');
+  }
   private setPer(p: 'week' | 'month') { this.per = p; this.stats = undefined; this.loaded(); }
 
   render() {
@@ -54,21 +60,21 @@ export class HerculesProgress extends LocalPage {
     for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) days.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
     const prs = (st.recent_prs || []) as any[];
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Progress")} sub=${this.fresh ? '' : tr("data from the last connection")} ask=${tr("Progress")}>
+      <hxk-hero kicker=${tr('Progress')} heading=${this.words(cur, prev)} sub=${this.fresh ? cur.volume ? tr('You lifted {0} kg in all.', num(cur.volume)) : '' : tr('data from the last connection')}>
         <div class="tabs"><button class="tab" aria-pressed=${this.per === 'week'} @click=${() => this.setPer('week')}>${tr("Weeks")}</button>
-          <button class="tab" aria-pressed=${this.per === 'month'} @click=${() => this.setPer('month')}>${tr("Months")}</button></div></hxk-page-head>
+          <button class="tab" aria-pressed=${this.per === 'month'} @click=${() => this.setPer('month')}>${tr("Months")}</button></div></hxk-hero>
       <hxk-stat .items=${[
         { label: this.per === 'week' ? tr('Workouts this week') : tr('Workouts this month'), value: cur.sessions ?? 0, delta: delta(cur.sessions || 0, prev.sessions || 0) },
         { label: tr('Volume'), value: num(cur.volume), unit: 'kg', delta: delta(cur.volume || 0, prev.volume || 0) },
-        { label: tr('Streak'), value: cur.sets ?? 0, delta: delta(cur.sets || 0, prev.sets || 0) },
+        { label: tr('pl::Sets'), value: cur.sets ?? 0, delta: delta(cur.sets || 0, prev.sets || 0) },
         { label: tr('Time'), value: minutes(cur.duration_min) },
         { label: tr('Total'), value: st.totals?.sessions ?? 0, hint: st.totals?.since ? tr('since {0}', dayLabel(st.totals.since, false)) : '' },
       ]}></hxk-stat>
 
       ${this.goals?.length ? html`<div class="card col"><h3>${tr("Goals")}</h3>${this.goals.map(g => html`<div class="between">
           <div><div>${g.progress.label}</div><div class="small muted">${g.progress.hint}${g.progress.streak ? html` · <hxk-icon name="flame" size=${12} tone="warning"></hxk-icon> ${g.progress.streak} ${tr("in a row")}` : ''}</div></div>
-          ${g.progress.met ? html`<hxk-badge tone="success">${tr("Done")}</hxk-badge>` : g.progress.behind ? html`<hxk-badge tone="warning">${tr("Back")}</hxk-badge>` : html`<hxk-badge>${tr("In progress")}</hxk-badge>`}</div>
-          <hxk-chart type="bar" height="90" .labels=${(g.progress.history || []).map((h: any) => periodLabel(h.start, g.per))} .series=${[{ name: tr('Facts'), values: (g.progress.history || []).map((h: any) => h.done) }]}></hxk-chart>`)}</div>` : nothing}
+          ${g.progress.met ? html`<hxk-badge tone="success">${tr("Done")}</hxk-badge>` : g.progress.behind ? html`<hxk-badge tone="warning">${tr("Behind")}</hxk-badge>` : html`<hxk-badge>${tr("In progress")}</hxk-badge>`}</div>
+          <hxk-chart type="bar" height="90" .labels=${(g.progress.history || []).map((h: any) => periodLabel(h.start, g.per))} .series=${[{ name: tr('pl::Done'), values: (g.progress.history || []).map((h: any) => h.done) }]}></hxk-chart>`)}</div>` : nothing}
 
       <div class="grid" style="--min:320px">
         <div class="card col"><h3>${tr("Workouts")}</h3>
@@ -92,14 +98,16 @@ export class HerculesProgress extends LocalPage {
           <hxk-badge tone="success">PR</hxk-badge><div class="grow"><div class="truncate">${p.exercise}</div><div class="small muted">${p.label} · ${dayLabel(p.date || '', false)}</div></div>
           <div class="tnum">${kg(p.value)}${p.previous ? html`<div class="small muted">${tr("before")} ${kg(p.previous)}</div>` : nothing}</div></div>`)}</div>`
           : html`<div class="empty">${tr("No record in the last 30 days. Keep going and they'll come.")}</div>`}</div>
+      <hxk-say placeholder=${tr("Am I improving on the bench…")} .hints=${{ page: 'training progress' }}></hxk-say>
     </div>`;
   }
 }
 
 export class HerculesBody extends LocalPage {
+  protected place = 'body';
   static properties = { ...HestiaElement.properties, kind: { state: true }, value: { state: true }, range: { state: true } };
   declare kind: string; declare value: string; declare range: number;
-  static styles = [...HestiaElement.styles, herculesStyles];
+  static styles = [...HestiaElement.styles, talkStyles, herculesStyles];
   constructor() { super(); this.kind = 'bodyweight'; this.value = ''; this.range = 90; }
 
   private log() {
@@ -123,7 +131,7 @@ export class HerculesBody extends LocalPage {
     })();
     const kinds = Object.keys(MEASURES).filter(k => k === 'bodyweight' || all.some(m => m.kind === k));
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Body")} sub=${tr("weight and measurements")} ask=${tr("Body")}></hxk-page-head>
+      <hxk-hero kicker=${tr('Weight and measurements')} heading=${last ? `${MEASURES[this.kind]}: ${kg(last.value)} ${unit}.` : tr('Nothing measured yet.')} sub=${last && last.value !== first.value ? tr('{0} since {1}', `${last.value >= first.value ? '+' : ''}${kg(Math.round((last.value - first.value) * 10) / 10)} ${unit}`, new Date(first.taken_at).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })) : last ? '' : tr('Write the first number below, or tell me.')}></hxk-hero>
       <div class="card col"><h2>${tr("f::Log")}</h2><div class="row wrap">
         <select class="in" .value=${this.kind} @change=${(e: any) => (this.kind = e.target.value)}>${Object.entries(MEASURES).map(([k, v]) => html`<option value=${k} ?selected=${this.kind === k}>${v}</option>`)}</select>
         <input class="in num" style="width:100px" inputmode="decimal" placeholder=${last ? kg(last.value) : unit} .value=${this.value}
@@ -143,6 +151,7 @@ export class HerculesBody extends LocalPage {
       ${pts.length ? html`<div class="card list">${[...pts].reverse().slice(0, 30).map(m => html`<div class="li" style="cursor:default">
           <span class="grow">${dayLabel(m.taken_at)}</span><span class="tnum">${kg(m.value)} ${m.unit || unit}</span>
           <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.L.remove('measurement', m.id)}></hxk-button></div>`)}</div>` : nothing}
+      <hxk-say placeholder=${tr("Today I weigh 78 kilos…")} .hints=${{ page: 'weight and measurements' }}></hxk-say>
     </div>`;
   }
 }

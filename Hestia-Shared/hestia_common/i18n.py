@@ -171,7 +171,7 @@ _PRESENCE = frozenset({"work.light", "work.heavy", "llm.claude", "notify.level",
 KEEP_KEYS = frozenset({"id", "key", "value", "status", "state", "type", "kind", "slug", "path", "url", "href",
                        "code", "icon", "color", "tone", "module", "service", "method", "tool", "command",
                        "domain", "source", "role", "lang", "language", "page", "link", "view", "tab", "event",
-                       "event_type", "use_case", "provider", "model", "format", "mime", "unit_code", "action",
+                       "event_type", "use_case", "provider", "model", "format", "mime", "brand", "store", "unit_code", "action",
                        "name_id", "entity_id", "dedupe_key", "replaces", "query", "q", "args", "params",
                        "place", "parent", "local_id", "element", "open_page", "enum", "default"}) | _PRESENCE
 # Kept keys whose value is data even as a list or object (a setting value, tool arguments, the allowed values of an

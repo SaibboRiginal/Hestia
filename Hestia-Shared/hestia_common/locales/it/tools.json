@@ -102,6 +102,12 @@
  "agenda_today": {
   "summary": "Mostra gli eventi di oggi e cosa resta da fare nel piano del giorno."
  },
+ "athena_diary": {
+  "summary": "Cosa ha fatto l'assistente in un giorno e perché, cosa ti ha detto, imparato e notato, le sue domande.",
+  "params": {
+   "day": "AAAA-MM-GG (vuoto = oggi)"
+  }
+ },
  "updates_rollback": {
   "summary": "Torna alla versione di Hestia di prima dell'ultimo aggiornamento."
  },
@@ -249,6 +255,58 @@
  "food_taken": {
   "summary": "Segna preso un integratore."
  },
+ "food_week": {
+  "summary": "La settimana a tavola: piatti previsti, mangiati e proposti, giorno per giorno.",
+  "params": {
+   "date": "un giorno qualsiasi di quella settimana"
+  }
+ },
+ "food_plan": {
+  "summary": "Mette in programma cosa mangerai: un piatto, oppure «fuori».",
+  "params": {
+   "date": "giorno AAAA-MM-GG",
+   "text": "il piatto",
+   "out": "mangi fuori",
+   "people": "quanti siete a tavola",
+   "remove": "svuota quel pasto"
+  }
+ },
+ "food_ideas": {
+  "summary": "Fino a tre idee per un pasto, adatte alla tua dieta.",
+  "params": {
+   "wish": "cosa ti va o cosa hai in casa",
+   "again": "un'altra idea"
+  }
+ },
+ "food_week_ideas": {
+  "summary": "Propone i piatti per i pranzi e le cene ancora vuoti della settimana.",
+  "params": {
+   "date": "un giorno qualsiasi di quella settimana",
+   "wish": "cosa vorresti"
+  }
+ },
+ "food_week_accept": {
+  "summary": "Tiene o toglie i piatti proposti per la settimana.",
+  "params": {
+   "yes": "sì = tienili"
+  }
+ },
+ "food_shopping": {
+  "summary": "La lista della spesa: quello che serve per i piatti previsti e quello che hai aggiunto."
+ },
+ "food_shopping_add": {
+  "summary": "Aggiunge cose alla lista della spesa.",
+  "params": {
+   "text": "cosa comprare, separato da virgole"
+  }
+ },
+ "food_bought": {
+  "summary": "Segna comprata una cosa della lista della spesa.",
+  "params": {
+   "item": "cosa",
+   "remove": "toglila dalla lista"
+  }
+ },
  "coach_add_busy": {
   "params": {
    "start_at": "inizio ISO 8601",
@@ -319,13 +377,13 @@
   "summary": "Crea un documento PDF, Word o Excel."
  },
  "document_created_list": {
-  "summary": "I documenti creati di recente."
+  "summary": "I tuoi documenti e le cartelle, i più recenti prima."
  },
  "document_created_delete": {
-  "summary": "Elimina un documento creato."
+  "summary": "Mette un documento nel cestino."
  },
  "document_created_send": {
-  "summary": "Manda di nuovo il file di un documento creato."
+  "summary": "Manda il file di un documento."
  },
  "documents.search": {
   "summary": "Cerca nei documenti che hai caricato."
@@ -337,14 +395,30 @@
   },
   "summary": "Cerca messaggi email per testo."
  },
+ "email_waiting": {
+  "summary": "Chi aspetta una tua risposta e cosa è arrivato da ieri."
+ },
+ "email_answer": {
+  "params": {
+   "id": "Id dell'email",
+   "text": "La tua risposta (vuoto = la preparo io)"
+  },
+  "summary": "Risponde a un'email: parte solo dopo la tua conferma."
+ },
+ "email_done": {
+  "params": {
+   "id": "Id dell'email",
+   "done": "false = aspetta di nuovo"
+  },
+  "summary": "A questa email non serve più rispondere."
+ },
  "email_send": {
   "params": {
-   "to": "Destinatario",
+   "to": "Indirizzo del destinatario",
    "subject": "Oggetto",
-   "body": "Corpo del messaggio",
-   "thread_id": "ID thread per rispondere in un thread esistente"
+   "body": "Testo"
   },
-  "summary": "Prepara una email: parte solo quando la confermi tu."
+  "summary": "Scrive una nuova email: parte solo dopo la tua conferma."
  },
  "email_subscriptions": {
   "summary": "Mostra quali moduli ricevono quali email e le ultime consegne."
@@ -790,6 +864,18 @@
  "people_upcoming": {
   "summary": "Compleanni e date importanti dei prossimi giorni con le idee regalo."
  },
+ "people_remember": {
+  "summary": "Salva qualcosa da ricordare di una persona."
+ },
+ "people_forget": {
+  "summary": "Toglie una cosa dalla scheda di una persona."
+ },
+ "people_gift_state": {
+  "summary": "Segna un regalo come da prendere o già fatto."
+ },
+ "people_gift_suggest": {
+  "summary": "Pensa a un regalo dai gusti della persona."
+ },
  "people_update": {
   "summary": "Modifica una persona o aggiungi una sua data importante."
  },
@@ -807,6 +893,20 @@
    "momento": "sera = oggi e domani; mattina = ieri e oggi"
   },
   "summary": "Recap della giornata: com'è andata e cosa c'è dopo."
+ },
+ "planned_change": {
+  "params": {
+   "key": "quale",
+   "on": "acceso o in pausa",
+   "time": "a che ora",
+   "every": "ogni giorno, settimana o mese",
+   "days": "quali giorni",
+   "month_days": "quali giorni del mese"
+  },
+  "summary": "Accende, spegne o sposta uno degli avvisi o delle cose programmate."
+ },
+ "planned_list": {
+  "summary": "Tutto quello che l'assistente ti dice o fa per te da sola: riassunti, promemoria, avvisi, con l'ora e se è acceso."
  },
  "routine_create": {
   "params": {
@@ -862,7 +962,16 @@
    "price_max": "Prezzo massimo",
    "rooms_min": "Almeno questi locali",
    "surface_min": "Almeno questi m²",
+   "must": "Solo quelle che hanno queste cose",
    "limit": "Quante"
+  }
+ },
+ "scout_mark": {
+  "summary": "Segna una casa: ti piace, la scarti, o quando la vai a vedere (la visita va anche nel calendario).",
+  "params": {
+   "house": "Quale casa (il link)",
+   "mark": "Mi piace, scartata, nessun segno",
+   "visit_at": "Quando la vai a vedere"
   }
  },
  "scout_fetch": {
@@ -927,6 +1036,9 @@
  },
  "selfcare_today": {
   "summary": "Cosa fare oggi: routine con stato, passi da fare stasera, passi esclusi oggi."
+ },
+ "selfcare_works": {
+  "summary": "Cosa funziona sull'utente: note del diario prima di aprire un prodotto e dopo due settimane d'uso, prodotti che ricomprerebbe o mai più."
  },
  "selfcare_undo_routine": {
   "summary": "Annulla l'ultima modifica dei passi di una routine."
@@ -1160,6 +1272,9 @@
  "mood_log": {
   "summary": "Segna come stai."
  },
+ "mood_not_so": {
+  "summary": "Non mostra più quell'osservazione sul tuo umore."
+ },
  "mood_today": {
   "summary": "L'umore di oggi."
  },
@@ -1177,5 +1292,22 @@
  },
  "day_view": {
   "summary": "Mostra la tua giornata: impegni, piano, cosa aspetta una risposta."
+ },
+ "document_read": {
+  "summary": "Legge il contenuto di un documento."
+ },
+ "document_move": {
+  "summary": "Sposta documenti in una cartella."
+ },
+ "document_rename": {
+  "summary": "Cambia il titolo di un documento."
+ },
+ "reminder_add": {
+  "summary": "Ti ricorda una cosa a una certa ora: in quel momento ti arriva un messaggio.",
+  "params": {
+   "title": "Cosa ricordare",
+   "start": "Quando, data e ora",
+   "note": "Dettagli, facoltativo"
+  }
  }
 }

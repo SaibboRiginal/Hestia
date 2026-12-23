@@ -3,3 +3,5 @@ uvicorn[standard]>=0.29.0
 pydantic>=2.7.0
 requests>=2.31.0
 python-dateutil>=2.8
+holidays>=0.63
+tzdata>=2024.1

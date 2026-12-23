@@ -132,9 +132,10 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
       </span>
     </ng-template>`,
   styles: [`
-    :host { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    :host { display: flex; flex-direction: column; align-items: var(--ctl-align, flex-start); gap: 4px; min-width: 0; }
+    :host > :is(.hx-input, .hx-select, .hx-textarea, .slider, hx-places-editor):not(.date) { width: 100%; }
     .num { display: inline-flex; align-items: center; gap: 8px; }
-    .num .hx-input { width: 130px; }
+    .num { max-width: 100%; } .num .hx-input { width: 86px; flex: 0 1 auto; min-width: 56px; }
     .date { width: 180px; }
     .unitsel { width: auto; min-width: 92px; }
     .slider { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--text-2); }
@@ -149,7 +150,7 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
     .editor.big:hover { text-decoration: none; background: var(--surface-2); }
     .conn { display: inline-flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
     .conn .val { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
-    hx-segmented { align-self: flex-start; flex-wrap: wrap; }
+    hx-segmented { flex-wrap: wrap; justify-content: center; max-width: 100%; }
     hx-segmented.off { opacity: .5; pointer-events: none; }
   `],
 })
@@ -232,7 +233,7 @@ export class SettingControlComponent {
   }
   readonly segmented = computed(() => {
     const o = this.options();
-    return !this.compact() && o.length > 1 && o.length <= 4 && o.reduce((n, x) => n + String(x.label).length, 0) <= 44;
+    return !this.compact() && o.length > 1 && o.length <= 3 && o.reduce((n, x) => n + String(x.label).length, 0) <= 26;
   });
   readonly segments = computed<SegmentOption[]>(() => this.options().map((o, i) => ({ value: String(i), label: o.label })));
 

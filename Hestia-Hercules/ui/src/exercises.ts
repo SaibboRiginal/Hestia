@@ -2,7 +2,7 @@
  * <hercules-exercises> — catalog: search, filter by group/equipment, create a custom exercise (works offline).
  * <hercules-exercise>  — one exercise: records, e1RM trend, history, alternatives, notes.
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, uuid } from './data';
 import { LocalPage } from './templates';
 import { EQUIPMENT, GROUPS, GROUP_LABEL, KINDS, MUSCLES, dayLabel, herculesStyles, kg, muscleText, num, parseNum, relDays, search, setLabel, usesWeight } from './util';
@@ -13,9 +13,10 @@ const PATTERNS: Record<string, string> = {
 };
 
 export class HerculesExercises extends LocalPage {
+  protected place = 'exercises';
   static properties = { ...HestiaElement.properties, q: { state: true }, group: { state: true }, equip: { state: true }, creating: { state: true }, mine: { state: true } };
   declare q: string; declare group: string; declare equip: string; declare creating: any; declare mine: boolean;
-  static styles = [...HestiaElement.styles, herculesStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, herculesStyles, css`
     .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
   `];
   constructor() { super(); this.q = ''; this.group = ''; this.equip = ''; this.creating = null; this.mine = false; }
@@ -54,8 +55,8 @@ export class HerculesExercises extends LocalPage {
     items = this.q ? search(items, this.q) : items.sort((a, b) => b.times - a.times || a.name.localeCompare(b.name));
     const c = this.creating;
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Exercises")} sub=${items.length} ask=${tr("Exercises")}>
-        <hxk-button variant="primary" icon="plus" @click=${() => (this.creating = { name: this.q, equipment: 'barbell', kind: 'weight_reps', pattern: 'isolation', muscle: '' })}>${tr("New")}</hxk-button></hxk-page-head>
+      <hxk-hero kicker=${tr('Exercises')} heading=${tr('{0} to choose from.', plural(items.length, 'exercise', 'exercises'))} sub=${tr('Touch one to see how to do it and how your loads went.')}>
+        <hxk-button variant="primary" icon="plus" @click=${() => (this.creating = { name: this.q, equipment: 'barbell', kind: 'weight_reps', pattern: 'isolation', muscle: '' })}>${tr("New")}</hxk-button></hxk-hero>
       ${c ? html`<div class="card col"><h2>${tr("New exercise")}</h2><div class="form">
           <input class="in" placeholder=${tr("Name")} .value=${c.name} @input=${(e: any) => (this.creating = { ...c, name: e.target.value })}>
           <select class="in" .value=${c.equipment} @change=${(e: any) => (this.creating = { ...c, equipment: e.target.value })}>${Object.entries(EQUIPMENT).map(([k, v]) => html`<option value=${k} ?selected=${c.equipment === k}>${v}</option>`)}</select>
@@ -75,11 +76,13 @@ export class HerculesExercises extends LocalPage {
           <div class="small muted" style="text-align:right">${e.times ? html`${e.times}×<br>${relDays(e.last)}` : ''}</div></div>`)}
         ${items.length ? nothing : html`<div class="empty" style="padding:12px">${tr("No results. «New» to create it.")}</div>`}
       </div>
+      <hxk-say placeholder=${tr("What can I do instead of the squat…")} .hints=${{ page: 'exercises' }}></hxk-say>
     </div>`;
   }
 }
 
 export class HerculesExercise extends LocalPage {
+  protected place = 'exercises';
   static properties = { ...HestiaElement.properties, detail: { state: true }, metric: { state: true }, editing: { state: true } };
   declare detail: any; declare metric: string; declare editing: boolean;
   static styles = [...HestiaElement.styles, herculesStyles, css`

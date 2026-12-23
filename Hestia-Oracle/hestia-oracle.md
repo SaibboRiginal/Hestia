@@ -945,3 +945,5 @@ With brain mode «External» and the agent logged in, `/api/chat` no longer answ
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 The step «rereading the conversation» shown while the assistant works is in the owner's language like the others.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the page «Memory» is gone, the memory is shown by «What I know about you» (module of the reflection). New `POST /api/ui/memory` and `PATCH /api/ui/memory/{id}`: a correction is a new row (its embedding follows the words), the old one is retired. The search opens `athena:known`.

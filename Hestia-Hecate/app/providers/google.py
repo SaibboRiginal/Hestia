@@ -468,15 +468,16 @@ def _build_google_patch_body(updates: dict, existing: dict) -> dict:
         patch["description"] = updates["description"]
     if "location" in updates:
         patch["location"] = updates["location"]
-    if "start_datetime" in updates:
-        tz = updates.get("timezone", existing.get(
-            "start", {}).get("timeZone", "UTC"))
-        patch["start"] = {
-            "dateTime": updates["start_datetime"], "timeZone": tz}
-    if "end_datetime" in updates:
-        tz = updates.get("timezone", existing.get(
-            "end", {}).get("timeZone", "UTC"))
-        patch["end"] = {"dateTime": updates["end_datetime"], "timeZone": tz}
+    # An all-day event has ``date``, a timed one ``dateTime``: a patch merges, so the other one is cleared.
+    for side in ("start", "end"):
+        value = updates.get(f"{side}_datetime")
+        if not value:
+            continue
+        if updates.get("all_day"):
+            patch[side] = {"date": str(value)[:10], "dateTime": None, "timeZone": None}
+        else:
+            tz = updates.get("timezone", existing.get(side, {}).get("timeZone", "UTC"))
+            patch[side] = {"dateTime": value, "timeZone": tz, "date": None}
     return patch
 
 
@@ -734,7 +735,8 @@ class GoogleMailProvider:
         except HttpError as exc:
             raise self._http(exc, "watch") from exc
 
-    def send(self, to: str, subject: str, body: str) -> dict:
+    def send(self, to: str, subject: str, body: str, *, thread_id: str = "", in_reply_to: str = "") -> dict:
+        """``thread_id`` + ``in_reply_to`` (the Message-ID answered) = a reply inside its conversation, for both sides."""
         import base64
         from email.message import EmailMessage
 
@@ -742,10 +744,13 @@ class GoogleMailProvider:
             raise GoogleMailAuthError("Gmail send not authorized (scope gmail.send missing)")
         msg = EmailMessage()
         msg["To"], msg["Subject"] = to, subject
+        if in_reply_to:
+            msg["In-Reply-To"] = msg["References"] = in_reply_to
         msg.set_content(body)
         raw = base64.urlsafe_b64encode(msg.as_bytes()).decode("ascii")
         try:
-            sent = self._service.users().messages().send(userId="me", body={"raw": raw}).execute()
+            sent = self._service.users().messages().send(
+                userId="me", body={"raw": raw, **({"threadId": thread_id} if thread_id else {})}).execute()
         except HttpError as exc:
             if exc.resp.status in (401, 403):
                 raise self._auth_error(exc) from exc

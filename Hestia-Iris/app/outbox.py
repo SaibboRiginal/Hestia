@@ -87,14 +87,15 @@ class Outbox:
         return row
 
     # ── prepare ──────────────────────────────────────────────────────────────
-    def prepare(self, to: str, subject: str, body: str) -> dict:
-        """Keep the email and ask the owner. Nothing is sent. Without a card he can see there is no email."""
+    def prepare(self, to: str, subject: str, body: str, *, reply_to: str = "", thread_id: str = "", in_reply_to: str = "") -> dict:
+        """Keep the email and ask the owner. Nothing is sent. Without a card to see there is no email.
+        An answer also keeps the mail answered (``reply_to``) and its conversation."""
         to, subject = _line(to), _line(subject)
         if "@" not in to:
             raise OutboxError(422, tr("The recipient's address is missing."))
         code = secrets.token_urlsafe(24)
         row = {"id": uuid4().hex, "to": to, "subject": subject, "body": str(body or ""), "state": "waiting",
-               "code_hash": _hash(code), "created_at": datetime.now(timezone.utc).isoformat()}
+               "reply_to": reply_to, "thread_id": thread_id, "in_reply_to": in_reply_to, "code_hash": _hash(code), "created_at": datetime.now(timezone.utc).isoformat()}
         if not self._save(row):
             raise OutboxError(503, tr("I couldn't prepare the email: nothing was sent."))
         with self._lock:
@@ -147,7 +148,7 @@ class Outbox:
             row["state"] = "sent"
             self._save(row)
         logger.info("event=outbox_sent id=%s", email_id)
-        return {"status": "ok", "message": tr("Email sent.")}
+        return {"status": "ok", "message": tr("Email sent."), "reply_to": row.get("reply_to") or ""}
 
     def release(self, email_id: str, code: str) -> dict:
         """The approved text, once, for the mailbox owner."""
@@ -159,4 +160,4 @@ class Outbox:
             if not self._save(row):   # not written down = after a restart it could leave twice
                 row["state"] = "approved"
                 raise OutboxError(503, "outbox not writable")
-        return {"to": row["to"], "subject": row["subject"], "body": row["body"]}
+        return {k: row.get(k) or "" for k in ("to", "subject", "body", "thread_id", "in_reply_to")}

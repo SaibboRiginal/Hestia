@@ -2,8 +2,9 @@
 
 Contract: ``docs/work/2026-10-17-client-plugins/SPEC.md`` §4–5. The browser bundle (``Hestia-Scout/ui``) calls
 only these endpoints, through the WebUI proxy and Hub. Listings live in Archive (domain ``real_estate``); this
-module reads them (short cache) and writes only two fields of a listing payload: ``user_flag`` (favorite /
-discarded, the user's own choice) and ``listing_status`` (when the user corrects it).
+module reads them (short cache) and writes only what the owner says of a listing: ``user_flag`` (favorite /
+discarded), ``listing_status`` (when corrected) and ``visit_at`` (when they go and see it, also in their calendar).
+Every listing comes compared with what the owner looks for (``domain.wish``, settings ``scout.wish.*``).
 
 A listing is addressed by a short stable key (``listing_key``: 12 hex of the URL's sha1) because entity ids are
 URLs, which do not travel well inside a path.
@@ -21,12 +22,16 @@ from pathlib import Path
 from typing import Any, Callable
 
 from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from core import scout_settings
 from core.archive_client import ArchiveClient
+from core.places_client import places as saved_places
 from domain.listing_key import listing_key
 from domain.listing_status import ListingStatus
 from domain.places import city_of
+from domain.wish import MUSTS, Wish, ground_floor, judge, money
+from tools.geocoding import haversine_km
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -45,6 +50,7 @@ STATUS_LABELS = {
 }
 CACHE_SECONDS = 30
 NEW_DAYS = 7
+AREA_MIN = 3          # fewer houses than this in a town say nothing about its prices
 
 
 # ── plugin manifest ────────────────────────────────────────────────────────
@@ -64,9 +70,9 @@ plugin.webui(
     entry="scout.js", api_prefix="/api/ui/",
     pages=[
         page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20,
-             help="All the houses found: filters, favourites, discarded."),
+             help="The houses that look like the one you want, as pictures or on the map, with favourites and visits."),
         page("houses/:id", "Listing", element="scout-listing", parent="houses", detail=True),
-        page("stats", "House statistics", element="scout-stats", icon="chart", order=21, parent="houses",
+        page("stats", "Prices of the area", element="scout-stats", icon="chart", order=21, parent="houses", detail=True,
              help="Prices per city, new houses per week, state of the listings."),
     ],
     widgets=[
@@ -137,6 +143,8 @@ def to_view(record: dict) -> dict:
     status = status if status in STATUS_LABELS else "unknown"
     flag = str(p.get("user_flag") or "").strip().lower()
     entity_id = str(record.get("entity_id") or p.get("url") or "")
+    loc = p.get("location") if isinstance(p.get("location"), dict) else {}
+    visit = str(p.get("visit_at") or "")
     return {
         "id": listing_key(entity_id),
         "url": str(p.get("url") or entity_id),
@@ -160,22 +168,39 @@ def to_view(record: dict) -> dict:
         "source": p.get("source_site") or "",
         "created_at": record.get("created_at"),
         "updated_at": record.get("updated_at"),
+        "lat": _coord(loc.get("lat")), "lon": _coord(loc.get("lon")),
+        "visit_at": visit if _ts(visit) else "",
+        "was": _last_price(p, price),
         "_entity_id": entity_id,
+        "_payload": p,
     }
+
+
+def _coord(value: Any) -> float | None:
+    try:
+        return float(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _last_price(payload: dict, price: float | None) -> dict | None:
+    """The price before the one of now, ``{price, at}``; None when it never changed."""
+    for past in reversed(payload.get("price_history") or []):
+        if isinstance(past, dict) and past.get("price") and price and past["price"] != price:
+            return {"price": int(past["price"]), "at": past.get("at") or ""}
+    return None
 
 
 def detail_view(record: dict) -> dict:
     view = to_view(record)
     p = record.get("payload") if isinstance(record.get("payload"), dict) else {}
     media = p.get("media") if isinstance(p.get("media"), dict) else {}
-    loc = p.get("location") if isinstance(p.get("location"), dict) else {}
     energy = p.get("energy") if isinstance(p.get("energy"), dict) else {}
     pricing = p.get("pricing") if isinstance(p.get("pricing"), dict) else {}
     contact = p.get("contact") if isinstance(p.get("contact"), dict) else {}
     view.update({
         "summary": p.get("summary") or "",
         "images": [i for i in (media.get("images") or []) if isinstance(i, str) and i.startswith("http")][:24],
-        "lat": loc.get("lat"), "lon": loc.get("lon"),
         "features": [str(f) for f in (p.get("additional_features") or [])][:40],
         "characteristics": {str(k): str(v) for k, v in (p.get("characteristics") or {}).items()} if isinstance(p.get("characteristics"), dict) else {},
         "heating": (p.get("specs") or {}).get("heating") if isinstance(p.get("specs"), dict) else None,
@@ -184,6 +209,82 @@ def detail_view(record: dict) -> dict:
         "agency": contact.get("agency_name") or "",
     })
     return view
+
+
+# ── next to what the owner looks for ───────────────────────────────────────
+def compare(views: list[dict], wish: Wish, places: list[dict]) -> list[dict]:
+    """Adds to every view what decides its place on the page: ``fits``, ``checks``, how far it is from the owner's
+    places, the average €/m² of its town, ``just_right`` (everything asked for is there) and ``note``, the one line
+    of its card."""
+    by_city: dict[str, list[int]] = defaultdict(list)
+    for v in views:
+        if v["city"] and v["price_per_m2"] and v["status"] != "sold":
+            by_city[v["city"]].append(v["price_per_m2"])
+    for v in views:
+        verdict = judge(v, v["_payload"], wish)
+        v["fits"], v["checks"] = verdict["fits"], verdict["checks"]
+        v["just_right"] = bool(v["checks"]) and all(c["state"] == "yes" for c in v["checks"])
+        v["near"] = [{"name": p["name"], "kind": p["kind"], "km": round(haversine_km(p["lat"], p["lon"], v["lat"], v["lon"]), 1)}
+                     for p in places if v["lat"] is not None and v["lon"] is not None]
+        others = by_city.get(v["city"], [])
+        v["area"] = ({"city": v["city"], "count": len(others), "ppm2": round(sum(others) / len(others))}
+                     if len(others) >= AREA_MIN and v["price_per_m2"] else None)
+        v["note"] = _note(v)
+    return views
+
+
+def _off(v: dict) -> int:
+    """How much under the average of its town, in per cent (negative = above)."""
+    return round((1 - v["price_per_m2"] / v["area"]["ppm2"]) * 100) if v["area"] else 0
+
+
+def _km(n: dict) -> str:
+    """Straight line, and a place saved as a town is its centre: a round number, never a precise one."""
+    return tr("About {0} km from {1}", max(1, round(n["km"])), n["name"])
+
+
+def _note(v: dict) -> dict | None:
+    """The line of the card: what is wrong with a house kept apart, else the news, the doubt, the good side."""
+    wrong = next((c for c in v["checks"] if c["state"] == "no"), None)
+    if wrong and not v["fits"]:
+        return {"tone": "danger", "text": next(c["text"] for c in v["checks"] if c["hard"] and c["state"] == "no")}
+    if v["was"] and v["was"]["price"] > v["price"]:
+        return {"tone": "success", "text": tr("The price went down by {0}", money(v["was"]["price"] - v["price"]))}
+    doubt = wrong or next((c for c in v["checks"] if c["state"] == "ask"), None)
+    if doubt:
+        return {"tone": "warning", "text": doubt["text"]}
+    if _off(v) >= 5:
+        return {"tone": "success", "text": tr("It costs {0}% less than the others in {1}", _off(v), v["city"])}
+    near = min(v["near"], key=lambda n: (n["kind"] != "work", n["km"]), default=None)
+    if near and near["km"] <= 15:
+        return {"tone": "success", "text": _km(near)}
+    return None
+
+
+def advice(v: dict) -> dict:
+    """What the page of one house says besides the checks: price, position, what to ask the agency."""
+    points = [dict(c) for c in v["checks"]]
+    if abs(_off(v)) >= 3:
+        cheap = _off(v) > 0
+        points.append({"state": "yes" if cheap else "ask", "text": tr("It costs {0}% less than the others in {1}", _off(v), v["city"]) if cheap
+                       else tr("It costs {0}% more than the others in {1}", -_off(v), v["city"])})
+    if v["status"] in ("in_negotiation", "investment_occupied", "sold"):
+        points.append({"state": "no" if v["status"] == "sold" else "ask", "text": {
+            "in_negotiation": tr("Someone is already negotiating"), "sold": tr("It has been sold"),
+            "investment_occupied": tr("Someone lives there: it is sold as an investment")}[v["status"]]})
+    questions = [text for missing, text in (
+        (not v.get("condo_fees"), tr("condominium fees")), (True, tr("works already decided")),
+        (not v.get("heating"), tr("heating")), (not v["parking"], tr("parking space")),
+        (not v["elevator"] and ground_floor(v["floor"]) is not True, tr("lift")), (not v.get("year_built"), tr("year of the building")),
+    ) if missing]
+    return {"points": points, "ask": questions[:4], "places": [_km(n) for n in sorted(v["near"], key=lambda n: n["km"])[:3]],
+            "message": _message(v, questions[:4])}
+
+
+def _message(v: dict, questions: list[str]) -> str:
+    """The message for the agency, ready to be sent by the owner (nothing is sent from here)."""
+    return tr("Good morning, I am interested in «{0}» ({1}). Can I come and see it? I would also like to know: {2}. Thank you.",
+              v["title"], money(v["price"]) if v["price"] else v["url"], ", ".join(questions))
 
 
 class ListingStore:
@@ -208,8 +309,8 @@ class ListingStore:
                     logger.warning("[🔄] event=scout_ui_records_empty keeping_cached=%d", len(self._records))
             return self._records
 
-    def views(self, fresh: bool = False) -> list[dict]:
-        return [to_view(r) for r in self.records(fresh)]
+    def views(self, fresh: bool = False, wish: Wish | None = None) -> list[dict]:
+        return compare([to_view(r) for r in self.records(fresh)], scout_settings.wish() if wish is None else wish, saved_places())
 
     def find(self, key: str) -> dict | None:
         for fresh in (False, True):
@@ -229,14 +330,26 @@ class ListingStore:
         with self._lock:   # local copy updated at once, so the next read shows the change
             record["payload"] = {**(record.get("payload") or {}), **fields}
         logger.info("event=scout_listing_patched key=%s fields=%s", key, ",".join(fields))
-        return to_view(record)
+        return self.view(key)
+
+    def view(self, key: str) -> dict:
+        """One listing compared like the others (the prices of its town need them all)."""
+        return next((v for v in self.views() if v["id"] == key), None) or to_view(self.find(key) or {})
 
 
 def _public(view: dict) -> dict:
     return {k: v for k, v in view.items() if not k.startswith("_")}
 
 
+def _merit(v: dict) -> tuple:
+    """Order of «the most like what you want first»: the share of what was asked that is there, then the newest."""
+    checks = v.get("checks") or []
+    good = sum({"yes": 1, "ask": 0, "no": -1}[c["state"]] for c in checks) / len(checks) if checks else 0
+    return round(good, 2), str(v.get("created_at") or "")
+
+
 SORTS: dict[str, tuple[Callable[[dict], Any], bool]] = {
+    "best": (_merit, True),
     "new": (lambda v: str(v.get("created_at") or ""), True),
     "price_asc": (lambda v: v.get("price") or 10**12, False),
     "price_desc": (lambda v: v.get("price") or 0, True),
@@ -257,8 +370,13 @@ def filter_views(views: list[dict], *, q: str = "", city: str = "", status: str 
             continue
         if flag == "discarded" and v["flag"] != "discarded":
             continue
-        if flag in ("", "active") and (v["flag"] == "discarded" or v["status"] == "sold" and status != "sold"):
+        if flag == "visit" and not v["visit_at"]:
+            continue
+        gone = v["flag"] == "discarded" or v["status"] == "sold" and status != "sold"
+        if flag in ("", "active") and (gone or not v.get("fits", True)):
             continue                                       # a sold favourite stays among the favourites only
+        if flag == "outside" and (gone or v.get("fits", True)):
+            continue
         if q and q not in f"{v['title']} {v['address']} {v['city']}".lower():
             continue
         if city and v["city"].lower() != city:
@@ -324,6 +442,28 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     }
 
 
+def overview(views: list[dict], wish: Wish) -> dict:
+    """The numbers of the side bar and of the sentence on top."""
+    todo = filter_views(views)
+    today = [v for v in views if (t := _ts(v["created_at"])) and t.astimezone().date() == datetime.now().astimezone().date()]
+    return {"todo": len(todo), "just_right": sum(1 for v in todo if v["just_right"]),
+            "favorite": len(filter_views(views, flag="favorite")), "visit": len(filter_views(views, flag="visit")),
+            "outside": len(filter_views(views, flag="outside")), "discarded": len(filter_views(views, flag="discarded")),
+            "today": len(today), "today_kept": sum(1 for v in today if v["fits"]), "wish": wish.as_dict()}
+
+
+class WishBody(BaseModel):
+    towns: list[str] | None = None
+    price_max: int | None = Field(default=None, ge=0, le=100_000_000)
+    rooms_min: int | None = Field(default=None, ge=0, le=20)
+    surface_min: int | None = Field(default=None, ge=0, le=5000)
+    must: list[str] | None = None
+
+
+class VisitBody(BaseModel):
+    at: datetime
+
+
 class ListingPatch(BaseModel):
     flag: str | None = None          # favorite | discarded | "" (clear)
     status: str | None = None        # ListingStatus value
@@ -335,7 +475,7 @@ def recap_facts(views: list[dict], day) -> dict:
     new = []
     for v in views:
         ts = _ts(v.get("created_at"))
-        if ts and (ts.astimezone() if ts.tzinfo else ts).date() == day:
+        if v.get("fits", True) and ts and (ts.astimezone() if ts.tzinfo else ts).date() == day:
             new.append(v)
     if not new:
         return {"handled": []}
@@ -348,17 +488,35 @@ def recap_facts(views: list[dict], day) -> dict:
     text = (tr("1 new listing: ") if len(new) == 1 else tr("{0} new listings: ", len(new))) + "; ".join(names)
     if len(new) > 2:
         text += tr("alt:: and {0} more", len(new) - 2)
-    return {"handled": [{"text": text}]}   # found by the assistant, not something the owner did
+    return {"handled": [{"text": text, "at": str(max(new, key=lambda v: str(v.get("created_at") or "")).get("created_at") or ""),
+                         "page": "houses", "why": tr("They match what you are looking for.")}]}   # found by the assistant, not something the owner did
 
 
-def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_status: Callable[[], dict]) -> APIRouter:
+def set_visit(store: ListingStore, agenda: Any, key: str, at: datetime | None) -> dict:
+    """Page and chat: the day of the visit on the listing and in the calendar; ``None`` takes it away."""
+    if at is None:
+        view = store.patch(key, {"visit_at": "none"})      # Archive keeps old values on "", so clear = "none"
+        if agenda:
+            agenda.cancel(f"scout.visit.{key}")
+        return view
+    at = at if at.tzinfo else at.astimezone()
+    view = store.patch(key, {"visit_at": at.isoformat()})
+    if agenda and not agenda.show(
+            f"scout.visit.{key}", tr("Visit: {0}", view["title"]), at, end_at=at + timedelta(hours=1), description=view["address"],
+            params={"calendar": {"layer": "commitments", "timed": True, "detail": view["address"], "page": f"houses/{key}"}}):
+        raise HTTPException(status_code=502, detail=tr("The visit is on the house, but not in the calendar: try again"))
+    return view
+
+
+def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_status: Callable[[], dict],
+                 agenda: Any = None) -> APIRouter:
     router = APIRouter(prefix="/api/ui", tags=["scout-ui"])
 
     @router.get("/listings")
     def listings(q: str = "", city: str = "", status: str = "", flag: str = "",
                  price_min: float | None = None, price_max: float | None = None,
                  rooms_min: float | None = None, surface_min: float | None = None, days: int | None = None,
-                 sort: str = "new", offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200)):
+                 sort: str = "best", offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200)):
         views = store.views()
         items = filter_views(views, q=q, city=city, status=status, flag=flag, price_min=price_min,
                              price_max=price_max, rooms_min=rooms_min, surface_min=surface_min, days=days)
@@ -373,7 +531,8 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         record = store.find(key)
         if not record:
             raise HTTPException(status_code=404, detail=tr("listing not found"))
-        return _public(detail_view(record))
+        view = {**detail_view(record), **store.view(key)}
+        return _public({**view, **advice(view)})
 
     @router.patch("/listings/{key}")
     def patch_listing(key: str, body: ListingPatch):
@@ -390,6 +549,35 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         if not fields:
             raise HTTPException(status_code=422, detail=tr("nothing to change"))
         return _public(store.patch(key, fields))
+
+    @router.get("/overview")
+    def houses_overview():
+        """Numbers of the side bar, the sentence on top, what the owner looks for, their places for the map."""
+        return {**overview(store.views(), scout_settings.wish()), "places": saved_places()}
+
+    @router.put("/wish")
+    def set_wish(body: WishBody):
+        """What the owner looks for, changed on the page: saved in the settings, like from Settings or in chat."""
+        changes = body.model_dump(exclude_none=True)
+        if "must" in changes:
+            changes["must"] = [m for m in MUSTS if m in changes["must"]]
+        if "towns" in changes:
+            changes["towns"] = list(dict.fromkeys(t.strip() for t in changes["towns"] if t.strip()))[:20]
+        before = scout_settings.wish().as_dict()
+        for name, value in changes.items():
+            if before[name] != value and not scout_settings.settings.put(scout_settings.WISH_KEYS[name], value, reason="house hunting page"):
+                raise HTTPException(status_code=502, detail=tr("I couldn't save it, try again"))
+        wish = Wish(**{k: tuple(v) if isinstance(v, list) else v for k, v in {**before, **changes}.items()})
+        return overview(store.views(wish=wish), wish)      # the settings come back a moment later: answer with the new ones
+
+    @router.post("/listings/{key}/visit")
+    def visit(key: str, body: VisitBody):
+        """The owner goes and sees the house: the visit is on the listing and in their calendar."""
+        return _public(set_visit(store, agenda, key, body.at))
+
+    @router.delete("/listings/{key}/visit")
+    def no_visit(key: str):
+        return _public(set_visit(store, agenda, key, None))
 
     @router.post("/listings/{key}/favorite")
     def favorite(key: str):

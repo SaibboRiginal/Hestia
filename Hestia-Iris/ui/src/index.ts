@@ -1,9 +1,11 @@
 /**
- * Hestia-Iris WebUI plugin bundle (plugin contract, docs/work/2026-10-17-client-plugins/SPEC.md §4).
- * Page «Email» (core): who receives which mails, last deliveries, the mailbox watcher in Hecate.
- * SPEC docs/work/2026-10-19-email-push-expenses §3.2.
+ * Hestia-Iris WebUI plugin bundle (plugin contract, docs/work/2026-10-17-client-plugins/SPEC.md §4): the owner's mail
+ * (today, everything, sent) and what the modules are given of it. docs/work/2026-12-22-pages-redesign §3.9.
  */
 import { definePlugin } from '@hestia/webui-sdk';
-import { IrisEmail } from './email';
+import { IrisBox } from './box';
+import { IrisMail, IrisWrite } from './mail';
+import { IrisRules } from './rules';
+import { IrisEmail } from './today';
 
-definePlugin({ 'iris-email': IrisEmail });
+definePlugin({ 'iris-email': IrisEmail, 'iris-box': IrisBox, 'iris-rules': IrisRules, 'iris-mail': IrisMail, 'iris-write': IrisWrite });

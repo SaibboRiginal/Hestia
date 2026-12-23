@@ -5,7 +5,10 @@ SPEC docs/work/2026-10-17-selfcare-module.
 """
 from __future__ import annotations
 
+import base64
+import json
 import logging
+import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -15,6 +18,8 @@ from . import catalog
 from .catalog import LEVEL_VALUE
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
+from hestia_common import photos
+from hestia_common.display import number
 from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -47,6 +52,12 @@ PRODUCT_FIELDS = ("name", "brand", "line", "areas", "category", "actives", "inci
                   "level", "rating", "verdict", "favorite", "photo_id", "barcode", "tags", "notes", "replaces_id")
 ROUTINE_FIELDS = ("name", "areas", "slot", "cadence", "max_per_day", "min_gap_hours", "not_same_day_as", "reminder",
                   "status", "order", "favorite", "icon", "color", "notes", "plan_with")
+ALL_STEPS = "*"
+# «How is your skin?» in one press → the diary scores of the face, so that «What works on me» can compare them
+SKIN = {"good": {"hydration": 4, "redness": 1, "sensitivity": 1}, "dry": {"hydration": 2}, "irritated": {"redness": 4, "sensitivity": 4}}
+PHOTO_USE, PHOTO_MAX_MB = "selfcare.photo", 10
+BEFORE_DAYS, ACTS_AFTER, MIN_NOTES = 60, 14, 3            # «What works on me»: days looked at before, days a product needs, notes on each side
+PHOTO_KEYS = ("photo", "photo_medium", "photo_thumb")      # Archive blobs, written only by add_photo
 STEP_FIELDS = ("id", "order", "product_id", "label", "amount", "wait_seconds", "cadence", "not_same_day_as",
                "optional", "note", "paused_until")
 
@@ -189,6 +200,8 @@ class Hygieia:
         old = self.store.data("product", id) if id else None
         p = {k: body[k] for k in PRODUCT_FIELDS if k in body}
         merged = {**(old or {}), **p}
+        if not old and isinstance(body.get("photo"), str):         # the same product bought again keeps its picture
+            merged.update({"photo": body["photo"], **{k: body[k] for k in ("photo_medium", "photo_thumb") if body.get(k)}})
         name = str(merged.get("name") or "").strip()
         if not name:
             raise Invalid(tr("the product name is required"))
@@ -205,6 +218,8 @@ class Hygieia:
             raise Invalid(tr("invalid level: {0}", merged['level']))
         if merged.get("verdict") and merged["verdict"] not in catalog.VERDICTS:
             raise Invalid(tr("invalid rating: {0}", merged['verdict']))
+        if "level" in p and merged.get("level") != (old or {}).get("level"):
+            merged["level_at"] = self.today().isoformat()        # the bar starts again from here
         for k in ("size", "price", "pao_months", "rating"):
             merged[k] = _num(merged.get(k))
         if merged.get("rating") is not None and not 1 <= merged["rating"] <= 5:
@@ -270,13 +285,15 @@ class Hygieia:
         p = self.get("product", id)
         new = {k: p.get(k) for k in PRODUCT_FIELDS if k not in ("status", "purchased_at", "opened_at", "finished_at",
                                                                  "expires_at", "level", "rating", "verdict", "replaces_id")}
-        new.update({"status": "stock", "purchased_at": self.today().isoformat(), "level": "full"})
+        new.update({"status": "stock", "purchased_at": self.today().isoformat(), "level": "full",
+                    **{k: p[k] for k in PHOTO_KEYS if p.get(k)}})
         new.update({k: v for k, v in (body or {}).items() if k in PRODUCT_FIELDS})
         return self.save_product(new, source=source)
 
     def delete_product(self, id: str) -> dict:
-        self.get("product", id)
+        p = self.get("product", id)
         self.store.delete("product", id)
+        self._drop_blobs([p[k] for k in PHOTO_KEYS if p.get(k)])
         return {"deleted": True, "id": id}
 
     def _uses(self) -> dict[str, list[str]]:
@@ -312,11 +329,13 @@ class Hygieia:
         return {**p, "uses": len(mine), "last_used": mine[-1] if mine else None, "days_open": days_open,
                 "expiry": expiry.isoformat() if expiry else None,
                 "expires_in": (expiry - today).days if expiry else None,
-                "finish_estimate": self._finish_estimate(p, days_open), "routines": in_routines,
-                "status_label": catalog.STATUSES.get(p.get("status"), p.get("status")),
+                "finish_estimate": self._finish_estimate(p, days_open, mine), "routines": in_routines,
+                "status_label": tr(catalog.STATUSES.get(p.get("status"), p.get("status") or "")),
                 "price_per_use": round(p["price"] / len(mine), 2) if p.get("price") and mine else None}
 
-    def _finish_estimate(self, p: dict, days_open: int | None) -> dict | None:
+    def _finish_estimate(self, p: dict, days_open: int | None, used: list[str] | None = None) -> dict | None:
+        """How much is left (``left`` 0–1) and for how long. It starts full when opened, or from the level the owner gave last.
+        Speed: how long the past packs lasted → how fast the level went down → about how much one use takes (``guess``)."""
         if p.get("status") != "in_use" or days_open is None:
             return None
         lives = []
@@ -325,19 +344,112 @@ class Hygieia:
                     and o.get("opened_at") and o.get("finished_at"):
                 lives.append((date.fromisoformat(o["finished_at"]) - date.fromisoformat(o["opened_at"])).days)
         today = self.today()
-        if lives:
-            avg = sum(lives) / len(lives)
-            left = max(0, round(avg - days_open))
-            return {"days_left": left, "date": (today + timedelta(days=left)).isoformat(),
-                    "basis": tr("average of {0} packs ({1} days)", len(lives), round(avg))}
+        opened = date.fromisoformat(p["opened_at"])
         level = LEVEL_VALUE.get(p.get("level") or "")
-        if level is not None and level < 1 and days_open >= 7:
-            rate = (1 - level) / days_open
-            left = round(level / rate) if rate > 0 else None
-            if left is not None:
-                return {"days_left": left, "date": (today + timedelta(days=left)).isoformat(),
-                        "basis": tr("level «{0}» after {1} days", catalog.LEVELS[p['level']].lower(), days_open)}
-        return None
+        # a level written before the day was kept: it counts as said today
+        since = max(opened, date.fromisoformat(p["level_at"])) if level is not None and p.get("level_at") else opened if level in (None, 1.0) else today
+        start, gone = 1.0 if level is None else level, (today - since).days
+        if lives:
+            avg = max(1, sum(lives) / len(lives))
+            speed, guess = 1 / avg, False
+            basis = tr("average of {0} packs ({1} days)", len(lives), round(avg)) if len(lives) > 1 else tr("the last one lasted {0} days", round(avg))
+        elif level is not None and level < 1 and (since - opened).days >= 7:
+            days = (since - opened).days
+            speed, basis, guess = (1 - level) / days, tr("level «{0}» after {1} days", tr(catalog.LEVELS[p["level"]]).lower(), days), False
+        else:
+            each = catalog.PER_USE.get(p.get("category") or "")
+            used = self._uses().get(p["id"], []) if used is None else used
+            if not each or not p.get("size") or p.get("unit") not in ("ml", "g") or len(used) < 3:
+                return {"left": start, "days_left": None, "date": None, "basis": "", "guess": True} if level is not None else None
+            left = max(0.0, start - each / p["size"] * sum(1 for d in used if d >= since.isoformat()))
+            speed = each / p["size"] * len(used) / max(7, days_open + 1)
+            days_left = round(left / speed)
+            return {"left": round(left, 3), "days_left": days_left, "date": (today + timedelta(days=min(days_left, 3650))).isoformat(),
+                    "basis": tr("about {0} {1} each time, {2} times", number(each), tr(p["unit"]), len(used)), "guess": True}
+        left = max(0.0, start - speed * gone)
+        days_left = round(left / speed)
+        return {"left": round(left, 3), "days_left": days_left, "date": (today + timedelta(days=min(days_left, 3650))).isoformat(), "basis": basis, "guess": guess}
+
+    # ── photos ──────────────────────────────────────────────────────────────
+    def add_photo(self, id: str, upload: dict, parts: dict | None = None) -> dict:
+        """The real picture of the product, framed so that every tile shows it at the same size."""
+        p = self.get("product", id)
+        parts = parts or photos.process(photos.decode(upload, PHOTO_MAX_MB)[0], trim=True)
+        ids = photos.keep(self.store.hub, "hygieia", parts, f"product:{id}")
+        self._set_photo(p, dict(zip(PHOTO_KEYS, (ids["original"], ids["medium"], ids["thumb"]))))
+        return self.product_detail(id)
+
+    def remove_photo(self, id: str) -> dict:
+        self._set_photo(self.get("product", id), {})
+        return self.product_detail(id)
+
+    def _set_photo(self, p: dict, new: dict) -> None:
+        old = [p[k] for k in PHOTO_KEYS if p.get(k)]
+        data = {k: v for k, v in p.items() if k not in ("id", *PHOTO_KEYS)} | new
+        self.store.write([{"kind": "product", "id": p["id"], "ref_id": p.get("product_key"), "at": p.get("purchased_at") or p.get("opened_at"), "data": data}])
+        self._drop_blobs(old)
+
+    def _drop_blobs(self, ids: list[str]) -> None:
+        kept = {p.get(k) for p in self.items("product") for k in PHOTO_KEYS}      # another pack may show the same picture
+        for bid in set(ids) - kept:
+            try:
+                self.store.hub.call("archive", "DELETE", f"api/blobs/{bid}", timeout=10)
+            except Exception as exc:
+                logger.warning("[🔄] event=selfcare_blob_delete_failed blob=%s error=%s fallback=orphan_kept", bid, exc)
+
+    def photo_file(self, id: str, size: str = "thumb") -> dict:
+        p = self.get("product", id)
+        bid = p.get({"medium": "photo_medium", "original": "photo"}.get(size, "photo_thumb")) or p.get("photo")
+        if not bid:
+            raise NotFound(tr("photo not found"))
+        r = self.store.hub.ok("archive", "GET", f"api/blobs/{bid}/base64", timeout=20)
+        return {"mime": r["mime"], "data_b64": r["data_b64"]}
+
+    def read_photo(self, upload: dict) -> tuple[dict, dict]:
+        """Photo of a pack → what can be read on it (proposed fields) and the picture ready to be kept."""
+        parts = photos.process(photos.decode(upload, PHOTO_MAX_MB)[0], trim=True)
+        raw, mime = parts["medium"]
+        prompt = ("Self care product in the photo (its pack). Read the label. Reply ONLY JSON: {\"name\": what it is, as written on the pack, without the "
+                  "brand, \"brand\", \"category\": key, \"areas\": [keys], \"actives\": [keys], \"size\": number, \"unit\": ml|g|pcs, "
+                  "\"pao_months\": number of the open jar symbol}. Leave out what you cannot read. Allowed keys: "
+                  + json.dumps({k: [o["value"] for o in self.options(k)] for k in ("areas", "actives")}
+                               | {"category": [o["value"] for o in self.options("categories")]}, ensure_ascii=False))
+        out = self.store.hub.ok("oracle", "POST", "api/llm/chat", timeout=90, body={
+            "use_case": PHOTO_USE, "temperature": 0.1, "max_tokens": 400, "messages": [{"role": "user", "content": [
+                {"type": "text", "text": prompt},
+                {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{base64.b64encode(raw).decode()}"}}]}]}) or {}
+        text = (out.get("choices") or [{}])[0].get("message", {}).get("content") or ""
+        if isinstance(text, list):
+            text = " ".join(str(t.get("text", "")) for t in text if isinstance(t, dict))
+        found = re.search(r"\{.*\}", str(text), re.S)
+        try:
+            got = json.loads(found.group(0)) if found else {}
+        except ValueError:
+            got = {}
+        known = {k: {o["value"] for o in self.options(k)} for k in ("areas", "actives", "categories")}
+        fields = {"name": str(got.get("name") or "").strip()[:120], "brand": str(got.get("brand") or "").strip()[:60],
+                  "category": got.get("category") if got.get("category") in known["categories"] else "",
+                  "areas": [a for a in _list(got.get("areas")) if a in known["areas"]],
+                  "actives": [a for a in _list(got.get("actives")) if a in known["actives"]],
+                  "size": _num(got.get("size")), "unit": got.get("unit") if got.get("unit") in catalog.UNITS else "ml",
+                  "pao_months": _num(got.get("pao_months"))}
+        return {k: v for k, v in fields.items() if v not in (None, "", [])}, parts
+
+    def from_chat_photo(self, blob_id: str) -> dict:
+        """A photo sent in chat with «new cream»: read the pack, save the product with its picture. A product already in the
+        cabinet only gets the picture."""
+        blob = self.store.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        fields, parts = self.read_photo({"mime": blob.get("mime") or "image/jpeg", "data_b64": blob.get("data_b64") or ""})
+        if not fields.get("name"):
+            return {"handled": True, "text": tr("I couldn't read which product it is. Tell me its name and I'll write it down.")}
+        key = catalog.product_key(fields.get("brand", ""), fields["name"])
+        old = next((p for p in self.items("product") if p.get("product_key") == key and p.get("status") in ("in_use", "stock", "paused", "wishlist")), None)
+        p = old or self.save_product({**fields, "status": "stock"}, source="assistant")
+        self.add_photo(p["id"], {}, parts)
+        full = " ".join(filter(None, (p.get("brand"), p["name"])))
+        return {"handled": True, "product_id": p["id"], "text":
+                tr("I put the picture on {0}. [product {1}]", full, p["id"]) if old else
+                tr("{0} is among your products, in stock. If something is wrong tell me. [product {1}]", full, p["id"])}
 
     def products(self, q: str = "", area: str = "", category: str = "", status: str = "", active: str = "",
                  sort: str = "") -> list[dict]:
@@ -548,7 +660,8 @@ class Hygieia:
         adhoc = [l for l in self.items("log") if l.get("date") == day.isoformat() and not l.get("routine_id")
                  and l.get("status") in DONE_STATUSES]
         products = {p["id"]: p for p in self.items("product")}
-        return {"date": day.isoformat(), "routines": items,
+        return {"date": day.isoformat(), "routines": items, "menu": self.menu(),
+                "skin": (self.store.data("journal", f"skin-{day.isoformat()}") or {}).get("feel"),
                 "adhoc": [{"log_id": l["id"], "product": (products.get((l.get("steps") or [{}])[0].get("product_id") or "")
                                                           or {}).get("name"), "note": l.get("note")} for l in adhoc],
                 "next": next((p for p in items if p["state"] in ("due", "suggested")), None),
@@ -570,6 +683,10 @@ class Hygieia:
         plan = self.day(date.fromisoformat(d)).plan_routine(r)
         done_today = [l for l in self.items("log") if l.get("routine_id") == rid and l.get("date") == d
                       and l.get("status") in DONE_STATUSES]
+        if status == "done" and steps is None and done_today and not plan["complete"]:       # some steps were ticked before: the rest now
+            out = self.tick(rid, ALL_STEPS, True, d, source)
+            log = next(l for l in self.items("log") if l["id"] == out["log_id"])
+            return {**log, "name": r["name"], "hint": out["hint"], "goal": out["goal"]}
         if status != "skipped" and len(done_today) >= int(r.get("max_per_day") or 1):
             raise Conflict(tr("You already marked {0} for that day", r['name']), log_id=done_today[-1]["id"])
         if steps is None:
@@ -593,6 +710,37 @@ class Hygieia:
         self._emit("done" if status in DONE_STATUSES else "skipped", need_id=f"routine.{rid}", at=at)
         g = self.day(date.fromisoformat(d)).plan_routine(self.get("routine", rid))
         return {**data, "id": lid, "name": r["name"], "hint": g["hint"], "goal": g["goal"]}
+
+    def tick(self, rid: str, step_id: str, done: bool = True, day: str | None = None, source: str = "webui") -> dict:
+        """One step of today touched. The log of the day is made with the first one and goes away with the last."""
+        r = self.get("routine", rid)
+        d = _day(day) or self.today().isoformat()
+        plan = self.day(date.fromisoformat(d)).plan_routine(r)
+        touched = {s["step_id"] for s in plan["steps"] if step_id == s["step_id"]
+                   or step_id == ALL_STEPS and (not done or s["include"] and not s.get("optional"))}
+        if not touched:
+            raise NotFound(tr("step not found"))
+        ticked = {s["step_id"] for s in plan["steps"] if s["done"]}
+        ticked = ticked | touched if done else ticked - touched
+        wanted = {s["step_id"] for s in plan["steps"] if (s["include"] or s["done"]) and not s.get("optional")}
+        old = next((l for l in reversed(self.items("log")) if l["id"] == plan["log_id"]), None) if plan["log_id"] else None
+        if not ticked:
+            if old:
+                self.store.delete("log", old["id"])
+            return self.routine_plan(rid, d)
+        full = wanted <= ticked
+        at = (old or {}).get("done_at") or (now_iso() if d == self.today().isoformat() else f"{d}T12:00:00+00:00")
+        data = {"routine_id": rid, "version": r.get("version"), "date": d, "done_at": at, "note": (old or {}).get("note") or "", "source": source,
+                "status": "done" if full else "partial",
+                "steps": [{"step_id": s["step_id"], "product_id": (s.get("product") or {}).get("id"), "done": s["step_id"] in ticked}
+                          for s in plan["steps"] if s["step_id"] in wanted | ticked]}
+        self.store.upsert("log", (old or {}).get("id") or new_id(), data, parent_id=rid, ref_id=d, at=at)
+        if plan["skipped_id"]:
+            self.store.delete("log", plan["skipped_id"])
+        if full and (old or {}).get("status") != "done":
+            self._mark_reminder(rid, resolved=True)
+            self._emit("done", need_id=f"routine.{rid}", at=at)
+        return self.routine_plan(rid, d)
 
     def log_product(self, pid: str, day: str | None = None, note: str = "", source: str = "webui") -> dict:
         p = self.get("product", pid)
@@ -669,6 +817,25 @@ class Hygieia:
             raise Invalid(tr("nothing to save"))
         self.store.write(rows)
         return [{**r["data"], "id": r["id"]} for r in rows]
+
+    def skin(self, feel: str | None, day: str | None = None) -> dict:
+        """One answer a day, changed or taken back by pressing again."""
+        d = _day(day) or self.today().isoformat()
+        row = f"skin-{d}"
+        if not feel:
+            if self.store.data("journal", row):
+                self.store.delete("journal", row)
+            return {"date": d, "feel": None}
+        if feel not in SKIN:
+            raise Invalid(tr("invalid state"))
+        self.store.write([{"kind": "journal", "id": row, "ref_id": "face", "at": f"{d}T12:00:00+00:00", "data": {
+            "date": d, "area": "face", "scores": SKIN[feel], "tags": [], "note": "", "photo_ids": [], "source": "skin", "feel": feel}}])
+        return {"date": d, "feel": feel}
+
+    def menu(self) -> dict:
+        """The figures beside the pages in the side bar."""
+        return {"products": sum(1 for p in self.items("product") if p.get("status") in ("in_use", "paused")),
+                "routines": sum(1 for r in self.items("routine") if r.get("status") == "active"), "to_buy": self.shopping()["count"]}
 
     def sleep_from_wearable(self, item: dict) -> dict | None:
         """Feed ``wearable.daily`` (B10): the night that ended on ``date`` → one diary entry, area ``sleep``
@@ -788,6 +955,49 @@ class Hygieia:
                                           and norm_cadence(r.get("cadence"))["mode"] == "target"),
                          "goals": sum(1 for r in routines if r.get("status") == "active"
                                       and norm_cadence(r.get("cadence"))["mode"] == "target")}}
+
+    def works(self) -> dict:
+        """«What works on me»: for each product, how the diary of its area went before it was opened and once it had time to act;
+        what the owner would buy again. Only where the diary has enough days: nothing is guessed."""
+        lower = {(area, m["value"]): bool(m.get("lower_better")) for area, ms in self.options("metrics").items() for m in ms}  # type: ignore[attr-defined]
+        names = {m["value"]: m["label"] for ms in self.options("metrics").values() for m in ms}  # type: ignore[attr-defined]
+        diary = [j for j in self.items("journal") if j.get("scores")]
+        rows, today = [], self.today()
+        for p in self.items("product"):
+            if not p.get("opened_at") or p.get("status") == "wishlist":
+                continue
+            opened = date.fromisoformat(p["opened_at"])
+            end = date.fromisoformat(p["finished_at"]) if p.get("finished_at") else today
+            before = (opened - timedelta(days=BEFORE_DAYS)).isoformat()
+            first = (opened + timedelta(days=ACTS_AFTER)).isoformat()
+            for area in p.get("areas") or []:
+                old: dict[str, list] = {}
+                new: dict[str, list] = {}
+                for j in diary:
+                    if j.get("area") != area:
+                        continue
+                    into = old if before <= j["date"] < opened.isoformat() else new if first <= j["date"] <= end.isoformat() else None
+                    for k, v in j["scores"].items() if into is not None else ():
+                        into.setdefault(k, []).append(v)
+                found = []
+                for k in old:
+                    if len(old[k]) < MIN_NOTES or len(new.get(k, [])) < MIN_NOTES:
+                        continue
+                    x, y = sum(old[k]) / len(old[k]), sum(new[k]) / len(new[k])
+                    change = (x - y) if lower.get((area, k), lower.get(("*", k), False)) else (y - x)
+                    found.append({"metric": k, "label": names.get(k, k), "before": round(x, 1), "after": round(y, 1), "change": round(change, 1),
+                                  "result": "better" if change >= .5 else "worse" if change <= -.5 else "same"})
+                if found:
+                    found.sort(key=lambda f: -abs(f["change"]))
+                    # opened in the same days: the diary cannot tell which of them did it
+                    together = [o["name"] for o in self.items("product") if o["id"] != p["id"] and area in (o.get("areas") or []) and o.get("opened_at")
+                                and abs((date.fromisoformat(o["opened_at"]) - opened).days) <= ACTS_AFTER]
+                    rows.append({"product_id": p["id"], "name": p["name"], "photo": p.get("photo"), "area": area, "since": p["opened_at"],
+                                 "result": found[0]["result"], "metrics": found, "together": together})
+        said = [{"product_id": p["id"], "name": p["name"], "brand": p.get("brand"), "verdict": p.get("verdict"), "rating": p.get("rating"),
+                 "photo": p.get("photo")} for p in self.items("product") if p.get("verdict") or p.get("rating")]
+        return {"changes": sorted(rows, key=lambda r: -abs(r["metrics"][0]["change"])), "liked": [x for x in said if x["verdict"] == "repurchase" or (x["rating"] or 0) >= 4],
+                "never": [x for x in said if x["verdict"] == "never" or (x["rating"] or 9) <= 2], "notes": len(diary), "needed": MIN_NOTES}
 
     def timeline(self, days: int = 365, since: str | None = None, until: str | None = None) -> list[dict]:
         start = since or (self.today() - timedelta(days=days)).isoformat()

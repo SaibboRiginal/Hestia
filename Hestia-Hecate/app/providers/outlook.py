@@ -91,7 +91,7 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
         max_results: int = 50,
     ) -> list[CalendarEventRecord]:
         params = {
-            "$select": "id,subject,body,start,end,location,webLink",
+            "$select": "id,subject,body,start,end,location,webLink,isAllDay",
             "$filter": f"start/dateTime ge '{_to_iso(start)}' and end/dateTime le '{_to_iso(end)}'",
             "$top": str(max_results),
             "$orderby": "start/dateTime asc",
@@ -226,6 +226,10 @@ def _build_outlook_event_body(event: CalendarEvent) -> dict:
         "start": {"dateTime": _to_iso(event.start_datetime), "timeZone": event.timezone},
         "end": {"dateTime": _to_iso(event.end_datetime), "timeZone": event.timezone},
     }
+    if event.all_day:                       # whole days: midnight to midnight, no offset
+        body["isAllDay"] = True
+        body["start"]["dateTime"] = f"{event.start_datetime.date().isoformat()}T00:00:00"
+        body["end"]["dateTime"] = f"{event.end_datetime.date().isoformat()}T00:00:00"
     if event.description:
         body["body"] = {"contentType": "text", "content": event.description}
     if event.location:
@@ -246,12 +250,29 @@ def _build_outlook_patch_body(updates: dict) -> dict:
     if "location" in updates:
         patch["location"] = {"displayName": updates["location"]}
     if "start_datetime" in updates:
-        patch["start"] = {"dateTime": updates["start_datetime"],
+        patch["start"] = {"dateTime": _patch_time(updates, "start_datetime"),
                           "timeZone": updates.get("timezone", "UTC")}
     if "end_datetime" in updates:
-        patch["end"] = {"dateTime": updates["end_datetime"],
+        patch["end"] = {"dateTime": _patch_time(updates, "end_datetime"),
                         "timeZone": updates.get("timezone", "UTC")}
+    if "all_day" in updates:
+        patch["isAllDay"] = bool(updates["all_day"])
     return patch
+
+
+def _patch_time(updates: dict, key: str) -> str:
+    value = str(updates[key])
+    return f"{value[:10]}T00:00:00" if updates.get("all_day") else value
+
+
+def _record_time(side: dict, all_day: bool) -> Optional[str]:
+    """Graph answers in UTC without saying it in the value; an all-day event becomes a bare date, like Google's."""
+    value = side.get("dateTime")
+    if not value:
+        return None
+    if all_day:
+        return value[:10]
+    return f"{value}Z" if side.get("timeZone") == "UTC" and not value.endswith("Z") and "+" not in value else value
 
 
 def _outlook_item_to_record(item: dict) -> CalendarEventRecord:
@@ -264,8 +285,8 @@ def _outlook_item_to_record(item: dict) -> CalendarEventRecord:
         event_id=str(item.get("id", "")),
         title=item.get("subject"),
         description=body.get("content") if isinstance(body, dict) else None,
-        start_datetime=start.get("dateTime"),
-        end_datetime=end.get("dateTime"),
+        start_datetime=_record_time(start, bool(item.get("isAllDay"))),
+        end_datetime=_record_time(end, bool(item.get("isAllDay"))),
         location=loc.get("displayName") if isinstance(loc, dict) else None,
         html_link=item.get("webLink"),
     )

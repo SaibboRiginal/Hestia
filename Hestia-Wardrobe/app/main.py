@@ -27,7 +27,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.display import action, display, item
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
 from hestia_common.plugin_client import PluginClient, page, quick_action, search, widget
@@ -38,7 +38,7 @@ from hestia_common.signals_client import Signals, signals_rule
 
 from .core import domain
 from .core.hub import Hub, HubError
-from .core.photos import PhotoError
+from hestia_common.photos import PhotoError
 from .core.service import NotFound, Wardrobe
 from .core.store import Store, StoreUnavailable
 
@@ -235,10 +235,10 @@ def search_clothes(q: str = "", limit: int = 5):
 
 
 @app.get(f"{API}/outfits")
-def outfits(q: str = "", season: str = "", occasion: str = "", style: str = "", favorite: bool | None = None,
-            include_archived: bool = False, sort: str = "recent", limit: int = 300, offset: int = 0):
+def outfits(q: str = "", piece: str = "", season: str = "", occasion: str = "", style: str = "",
+            favorite: bool | None = None, include_archived: bool = False, sort: str = "recent", limit: int = 300, offset: int = 0):
     _refresh()
-    return wardrobe.outfits(q=q, season=season, occasion=occasion, style=style, favorite=favorite,
+    return wardrobe.outfits(q=q, piece=piece, season=season, occasion=occasion, style=style, favorite=favorite,
                             include_archived=include_archived, sort=sort, limit=limit, offset=offset)
 
 
@@ -531,9 +531,13 @@ def review_run():
 def _agenda_rules() -> list[dict]:
     return [job_rule("wardrobe.reminder", "Wardrobe reminder", service="wardrobe", path=f"{API}/reminder/check",
                      recurrence="FREQ=DAILY", start_at="2026-01-01T08:30:00", tz=TZ,
+                     tells=tells("{days} at {time} I ask you what you are wearing, at most {wardrobe.reminder.max_per_week} times a week.",
+                                 on="wardrobe.reminder.enabled", page="wardrobe:start"),
                      description="Asks what you are wearing only if you have a «Worn» goal, you are behind and you haven't recorded anything today. Off in the settings = it sends nothing (default)."),
             job_rule("wardrobe.review", "Monthly wardrobe review", service="wardrobe", path=f"{API}/review/run",
                      recurrence="FREQ=MONTHLY;BYDAY=1SU", start_at="2026-01-04T10:00:00", tz=TZ,
+                     tells=tells("{days} at {time} I show you the clothes you forgot and the ones to repair.",
+                                 on="wardrobe.review.enabled", page="wardrobe:start"),
                      description="Forgotten items, to repair, in the laundry for long, outfits to review. Only if the monthly review is on in the settings."),
             signals_rule("wardrobe", "Wardrobe", path=f"{API}/signals/run", tz=TZ)]
 
@@ -544,17 +548,19 @@ ui = PluginClient("wardrobe", title="Wardrobe", icon="shirt", color="purple",
 ui.webui(
     entry="wardrobe.js", api_prefix=f"{API}/",
     searches=[search("clothes", "Clothes", f"{API}/search/clothes", icon="shirt", order=70)],
-    pages=[page("pieces", "Wardrobe", element="wardrobe-pieces", icon="shirt", order=50,
+    pages=[page("start", "Wardrobe", element="wardrobe-start", icon="shirt", order=50, inside="Start from an item",
+                help="Touch an item and see every outfit that uses it."),
+           page("outfit", "My outfits", element="wardrobe-outfits", icon="grid", order=51, parent="start"),
+           page("pieces", "All items", element="wardrobe-pieces", icon="shirt", order=52, parent="start",
                 help="All your items with photos, filters and search."),
            page("items/:id", "Item", element="wardrobe-piece", detail=True, parent="pieces"),
-           page("accessories", "Accessories", element="wardrobe-accessories", icon="tag", order=51, parent="pieces"),
-           page("outfit", "Outfit", element="wardrobe-outfits", icon="grid", order=52, parent="pieces"),
-           page("outfit/:id", "Outfit", element="wardrobe-outfit", detail=True, parent="pieces"),
-           page("what-to-wear", "What should I wear", element="wardrobe-suggest", icon="sparkle", order=53, parent="pieces"),
-           page("stats", "Statistics", element="wardrobe-stats", icon="chart", order=54, parent="pieces"),
-           page("lists", "Suitcases and lists", element="wardrobe-collections", icon="list", order=55, parent="pieces"),
-           page("lists/:id", "alt::List", element="wardrobe-collection", detail=True, parent="pieces"),
-           page("vocabularies", "Vocabularies", element="wardrobe-vocab", icon="settings", order=56, parent="pieces")],
+           page("accessories", "Accessories", element="wardrobe-accessories", icon="tag", order=53, parent="start"),
+           page("outfit/:id", "Outfit", element="wardrobe-outfit", detail=True, parent="outfit"),
+           page("what-to-wear", "What should I wear", element="wardrobe-suggest", icon="sparkle", order=54, parent="start"),
+           page("stats", "Statistics", element="wardrobe-stats", icon="chart", order=55, parent="start"),
+           page("lists", "Suitcases and lists", element="wardrobe-collections", icon="list", order=56, parent="start"),
+           page("lists/:id", "alt::List", element="wardrobe-collection", detail=True, parent="lists"),
+           page("vocabularies", "Vocabularies", element="wardrobe-vocab", icon="settings", order=57, parent="start")],
     widgets=[widget("today", "Wearing today", element="wardrobe-today-widget", sizes=["m", "l"], auto=True,
                     open_page="outfit", icon="shirt",
                     params={"occasion": {"type": "string", "label": "Occasion (e.g. office)"}}),
@@ -681,11 +687,16 @@ try:
         signals.changed()
         return {"saved": True, **_brief_piece(d)}
 
-    def _outfits(query: str = "", season: str = "", occasion: str = "", favorite: bool | None = None, limit: int = 15) -> dict:
-        r = wardrobe.outfits(q=query, season=season, occasion=occasion, favorite=favorite, limit=max(1, min(int(limit), 40)))
+    def _outfits(query: str = "", piece: str = "", season: str = "", occasion: str = "", favorite: bool | None = None,
+                 limit: int = 15) -> dict:
+        start = wardrobe.find_piece(piece) if piece else None
+        if piece and not start:
+            return {"error": tr("item '{0}' not found", piece)}
+        r = wardrobe.outfits(q=query, piece=(start or {}).get("id", ""), season=season, occasion=occasion, favorite=favorite, limit=max(1, min(int(limit), 40)))
         return {"total": r["total"], "items": [{"id": o["id"], "name": o["name"], "pieces": [x["name"] for x in o["pieces"]],
                                                 "occasions": o.get("occasions"), "seasons": o.get("seasons"),
                                                 "favorite": o.get("favorite") or None, "last_worn": o.get("last_worn"),
+                                                "weather": o.get("weather") or None, "look": o.get("look") or None,
                                                 "available": o["available"], "complete": o["complete"]} for o in r["items"]]}
 
     def _create_outfit(name: str = "", pieces: list | None = None, occasions: list | None = None,
@@ -802,8 +813,9 @@ try:
                 handler=_t(_edit), title="Edit item", method="PATCH", clients=["ui"], telegram_visible=False,
                 telegram_group="wardrobe",
                 telegram={"section": "Items"}),
-        MCPTool(name="wardrobe_outfits", description="The user's saved outfits (filters: text, season, occasion, favourites).",
-                parameters={"type": "object", "properties": {"query": S, "season": S, "occasion": S, "favorite": B,
+        MCPTool(name="wardrobe_outfits", description=("The user's saved outfits. piece = start from an item (name or id): every outfit that uses it. Other "
+                                                       "filters: text, season, occasion, favourites. An occasion is a hint: if few match, say the others too."),
+                parameters={"type": "object", "properties": {"query": S, "piece": S, "season": S, "occasion": S, "favorite": B,
                                                              "limit": I}},
                 handler=_t(_outfits), title="Outfit", clients=["telegram", "ui"], telegram_group="wardrobe",
                 telegram={"section": "Outfit", "primary": 5}),

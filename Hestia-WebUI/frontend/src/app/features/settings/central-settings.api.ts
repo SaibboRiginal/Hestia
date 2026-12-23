@@ -90,6 +90,11 @@ export interface Proposal {
   expires_at?: string;
 }
 
+/** A choice that lives in this browser (theme, style…), offered to the model next to the central settings. */
+export interface LocalChoice { key: string; label: string; help?: string; value: unknown; options: SettingOption[]; }
+/** What the assistant understood of «ask for it in words». */
+export interface Wish { kind: 'change' | 'agenda' | 'none'; changes?: { key: string; label: string; before: unknown; value: unknown }[]; }
+
 /** Italian message from a Themis error ({detail}), for toasts. */
 export function apiError(e: unknown, fallback = tr('Operation failed')): string {
   if (e instanceof HttpErrorResponse) {
@@ -145,6 +150,10 @@ export class CentralSettingsApi {
     if (key === LANGUAGE_KEY) followLanguage(out?.value);
     followIdentity(key, out?.value);
     return out;
+  }
+  /** The owner's words → what would change (nothing is saved); `local` = choices that live in this browser. */
+  understand(text: string, local: LocalChoice[]) {
+    return firstValueFrom(this.http.post<Wish>(`${this.base}/understand`, { text, local }));
   }
   applyPreset(module: string, presetId: string) {
     return firstValueFrom(this.http.post<{ applied: Record<string, unknown> }>(

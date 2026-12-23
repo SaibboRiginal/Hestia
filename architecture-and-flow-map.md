@@ -272,6 +272,8 @@ flowchart LR
    by mail (Chronos subscribes to Iris; Iris rings `/api/routines/mail`) or by a module signal (`/api/routines/signal`).
 2. Run: optional pre-check tool through Hestia-MCP (empty → stop) → Oracle `/api/chat` with origin `routine:<key>` →
    Hermes `routine.result` (or kept for the recap in Archive `chronos-store`). `NIENTE` = nothing sent.
+   Page «Notices and planned things»: Chronos reads its agenda (routines + module rules with `params.tells`) and Themis (values in the
+   sentences); words → Oracle `/api/llm/generate` → a proposal → the owner's yes → agenda or Themis.
 3. Special events: daily job `chronos.special.daily` → Hermes `special.soon` / `special.today` → `special_moment` to
    modules declaring `capabilities.special_moment_endpoint` and to routines waiting for it.
 4. Smart calendar: daily job `chronos.smart_calendar` → Hermes card «Sposta alle» (→ Chronos → Hecate update) /
@@ -499,6 +501,16 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    (live rules only) → due jobs fired through Hub; one item → `external_ids=<key>`.
 3. Tool call: client → Hestia-MCP `/mcp` (worker thread) → Hub → module REST path or `/mcp` (sync handler in a
    worker thread) — a slow tool never blocks another call nor the health check.
+
+### Pages redesign 2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)
+1. Calendar: page → Chronos `/api/agenda/calendar` → Archive calendar rows (every source) + special days + holidays → layers;
+   a change → Hecate `/api/gateway/calendar/events` when the thing lives in Google/Outlook, then the Archive copy at once; a module's
+   date gets there with `params.calendar` on its agenda event (Kairos deadlines).
+2. Reminder: site, Telegram or tool `reminder_add` → Chronos `/api/agenda/calendar/reminder` → Archive (`local`) → at its time Chronos → Hermes.
+3. Documents: page → Calliope folders and files → Archive; Wardrobe: page → outfits of a piece → Archive.
+
+4. Assistant's diary: page or tool `athena_diary` → Athena → Hermes (notices), every `recap_endpoint` (`handled`), Archive (learning, observations) → one
+   line of time; an answer → Athena → Hermes → the module that asked. «What I know about you» → Athena → Oracle `/api/ui/memory` → Archive.
 
 ### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message

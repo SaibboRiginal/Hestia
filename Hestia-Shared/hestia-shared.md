@@ -90,6 +90,10 @@ capabilities = {**recap.capabilities(), ...}       # recap_endpoint → /api/mod
 builder raises: logged, never a 500; bad date → 400). Pass `today=lambda: svc.today()` so the default day is the module's
 local day, not the container's. Plain facts only, never an LLM call; Athena writes the text.
 `job_rule(..., flex={"earliest": "20:00", "latest": "23:30"})` makes a recurring job fire around the user's events.
+`job_rule(..., tells=tells("When a budget reaches {plutus.alerts.threshold}%, I tell you at {time}.", on="plutus.alerts.enabled", page="plutus:budget"))`:
+the rule speaks to the owner and becomes a sentence of «Notices and planned things» (Chronos). Parts between braces: `{days}` `{time}` `{until}`
+or a setting's key; `on` = the setting that switches it. `notice_rule(key, title, tells(…))` for what has no hour. The sentence goes in the
+catalog by hand. `SettingsClient.catalog()` = every setting with its value, for a page that shows other modules' settings.
 `piece(..., actions=[{label, command}|{label, service, path, method?, body?}])` (max 2) adds buttons under the recap
 message, even on an empty piece; Athena puts them in the Hermes event (e.g. Hygieia «Tell me about your day»).
 
@@ -141,6 +145,9 @@ filled groups AND-ed, values OR-ed; `queries` = Gmail searches evaluated by Heca
 Archive under `domain` (`reference_id = mail:<domain>:<gmail id>`) and calls `POST <path> {owner, key, domain,
 count, reference_ids, source}`. The module processes its unevaluated records there **and once at startup** (mail
 that arrived while it was down). Fails soft (`[🔄] event=mail_subscribe_failed`).
+
+For the «Email» page a rule may say how its mails are shown: `group` («Money»), `icon`, `color`, `done` = what the module did with them
+(«written in the expenses») and `page` = `<module>:<page>` with the result. `group` and `done` are plain English, translated at the edge.
 
 ## Module signals (`hestia_common.signals_client`)
 
@@ -682,5 +689,16 @@ uses («Sito · dettatura»…), «Calendario principale», the phone's Wi-Fi ch
 
 `locales/{it,en}/tools.json`: `look_characters` replaces `look_pet` and `look_pets`, `look_choice` takes `assistant` and `pet`, `look_generate` takes `profile`. `hestia_common.stage` = the grammar of the orders (`WHO ACT [WHERE]`: `clean_stage`, `parse`, `grammar`), one for Oracle (chat) and Aphrodite (director). `STICKERS` + `stickers` = the same orders as a picture, for a client without a page (Telegram). Dossier `docs/work/2026-12-22-mascot-game`. The Italian of the pet's menu and pace and of the help of «Image model» is in `locales/it/messages.json`.
 The names of the ready-made characters are in `locales/it/messages.json` (woman with white hair, Moss, Snow, Drop, Sprout, Ember, Fluff, Mochi, Soot), like those of the animations (surprised, dizzy, sulks…).
+
+### One menu, pages that speak (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign`)
+
+`plugin_client.page(..., inside="")`: the page's label in the side bar of its own space. SDK: `hxk-hero`, `hxk-say`, `talkStyles`, `host.side(sections)` (entries of
+the page in the side bar; an entry may be a tick with `checked`, `color`, `run`, a section a small `month`), `host.say`, `host.seat`, `host.box`. `i18n.localize` never translates `brand` and `store`. Token `--surface-float`: opaque surface for what floats. `recap.item(why=, page=)`: the reason and the page of what the assistant did, for its diary. A seat's `data-zoom` makes the figure bigger.
+
+`SettingsClient.first_load` is True while `on_change` tells the values read at start, not a change of the owner. SDK: `<hxk-dialog ?open heading @close>` with the slot «footer» is the one window over a page (Chronos' `chronos-dialog` is the same element).
+
+`hestia_common.photos` (2026-12-23): photos given by the owner to a module: `decode(upload, max_mb)`, `process(raw, trim=)` → original, medium and
+thumb with orientation fixed and metadata stripped, `keep(hub, module, parts, owner)` → the three Archive blob ids. Needs Pillow in the
+module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as it came.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): `i18n.catalog(name, lang)` opens only the folder of a language that exists; anything else is an empty catalog.

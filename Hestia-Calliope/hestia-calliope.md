@@ -24,16 +24,16 @@ Word or an Excel file with one of three shared themes, checks it and keeps it
 ## API (`/api/office`)
 
 `GET/POST /api/office` `{title, html, format pdf|docx|xlsx, theme?, must_contain?}` · `GET /{id}` ·
-`GET /{id}/file` (download) · `DELETE /{id}` (record and blob). For the WebUI page:
+`GET /{id}/file` (download) · `DELETE /{id}` (for good). List: `?trash=true` adds the trash; it always carries `folders`. For the WebUI page:
 `GET /{id}/b64` (`{name, mime, data_b64}`).
 
 ## Tools (Telegram area «Documents»)
 
-`document_create`, `document_created_list`, `document_created_send`, `document_created_delete`.
+`document_create`, `document_created_list`, `document_created_send`, `document_created_delete`, `document_read`, `document_move`, `document_rename`.
 
 ## WebUI plugin
 
-Page **Documents** (`calliope-docs`: list, download, delete, new document with title, format, theme, HTML and the words it must contain, «Ask the assistant»). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
+Page **Documents** (`calliope-docs`, a file explorer: see below). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
 
 ## Tests
 
@@ -55,3 +55,18 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Search everything (2026-11-28)
 
 Provider «Documents» for the WebUI «Search everything» box: `GET /api/office/search/items?q=` (documents made by the assistant, by title and file name). Dossier `docs/work/2026-11-27-webui-rethink` piece 3.
+
+### File explorer (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.2)
+
+- The page (`ui/src/explorer.ts`) works like the computer's explorer: folders in the side bar (`host.side`), back/forward/up, path, search in
+  the folder and in the ones inside, «List»/«Icons» and column order (both remembered), several files chosen with Ctrl/Shift, right button or long touch,
+  rename in place, drag from the computer (15 MB each) and from folder to folder, preview on the right, pages read in the site, keyboard.
+- Records of `office-store`: `document` (+ `folder`, `by` assistant|owner, `updated_at`, `trashed_at`), `folder` {name, parent, trashed_at},
+  `text` (the HTML a document was made from, same id: what `document_read` gives back).
+- Trash: nothing leaves it by itself; a folder goes and comes back with its content; `DELETE /{id}` and `DELETE /trash` are for good.
+- `core/preview.py`: pages as JPEG (`/{id}/pages`, `/{id}/picture?page=&width=`) with PDFium; Word, Excel and texts are laid out with the module's own
+  PDF renderer, so the preview shows the content, not Word's exact layout. Pictures stay in memory only.
+- API: `POST /upload`, `POST /folders`, `POST /entries/move|trash|restore` (documents and folders together), `PATCH /entries/{id}`, `POST /{id}/copy`,
+  `POST /{id}/send` (Hermes event with `files`, `_origin` telegram: Telegram sends the file under the message).
+- Tools: `document_create` takes `folder` and `document` (new content, same place and id); new `document_read`, `document_move`, `document_rename`;
+  `document_created_delete` puts in the trash. Every tool finds a document by id or title.

@@ -128,16 +128,9 @@ class ListEventsResponse(BaseModel):
     provider_errors: dict[str, str] = Field(default_factory=dict)
 
 
-class DeleteEventRequest(BaseModel):
-    """Request body for DELETE /api/calendar/events/{event_id}."""
-
-    provider: str
-    calendar_id: str = "primary"
-
-
 class UpdateEventRequest(BaseModel):
     """Request body for PATCH /api/calendar/events/{event_id}."""
 
     provider: str
     updates: dict
-    calendar_id: str = "primary"
+    calendar_id: str = ""  # empty = the calendar kept in sync (Settings)

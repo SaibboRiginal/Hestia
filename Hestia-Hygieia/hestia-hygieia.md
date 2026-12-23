@@ -23,7 +23,7 @@ usage over time, history of changes, optional diary per body area
   the other shows "non oggi: X"). A step already done today is a fact and is placed first, so after a retinol
   evening the acid step says "non oggi: <retinolo>" instead of coming back as suggested; when the clash comes from
   another routine done today, X is the product that clashes. Paused steps (`paused_until`) are skipped with their reason.
-- Does not call models (Oracle is the brain) and has no database (Archive `selfcare-store`).
+- Does not call models directly (Oracle is the brain; one use, `selfcare.photo`: reading a pack) and has no database (Archive `selfcare-store`).
 
 ## Storage
 
@@ -100,12 +100,10 @@ log delete, journal add / delete, the MCP `log` / `journal_add` tools and once a
 
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Slots sun/moon/sparkle, events (bag, unlock, trend-down, check, trash, star, repeat, note, book), alerts hourglass/cart/alert; body areas are labels only.
 
-Bundle `ui/src/index.ts` → `/ui/webui/hygieia.js` (built in the Dockerfile). Pages: oggi (today: one tap per
-routine, steps with reasons, wait timers, "ho usato un prodotto"), routine, routine/:id (editor: steps, order,
-own cadence, pause, goal, zones, never-same-day, reminder, favorite, adherence, versions), prodotti,
-products/:id, diario, statistiche (heatmap, routines, top products, spend, history of
-changes, a past day, JSON export), spesa. Widgets: oggi (quick chips, counts only: the frame draws the title), prossima, prodotti (alerts), settimana.
-Quick actions: fatta (routines to do today + favorites, undo), uso (favorite products, undo).
+Bundle `ui/src/index.ts` → `/ui/webui/hygieia.js` (built in the Dockerfile). One entry in the menu; `careSide` (`ui/src/care.ts`) draws the
+side bar on every page: today, products (+ `:id`), routine (+ `:id`), groceries, works («What works on me»), diary, stats.
+Widgets: today (quick chips, counts only: the frame draws the title), next, products (alerts), week.
+Quick actions: done (routines to do today + favorites, undo), use (favorite products, undo).
 A UI change needs `up-all.bat --build hygieia`.
 
 ## Settings (Themis, `hygieia.*`)
@@ -195,5 +193,22 @@ The timeline names areas and scores of the diary in the owner's language, scores
 
 - «Already marked» is said with the name and the day; the notes of the week rules and the category shown by the widget are in the owner's language.
 - The buttons of the widgets keep their size when the widget is short of room.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign`)**: the page's sheets have an opaque background (`--surface-float`).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the care reminders and the product notices: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+## Pages of 2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.12)
+
+- `POST /routines/{id}/tick {step_id, done, date?}` (`"*"` = every step of the day): the log of the day is created with the first tick
+  (`partial`), becomes `done` when every needed step is ticked (only then the weekly plan is told) and is deleted with the last one. The plan of
+  a routine says `complete`, `done_at`, `skipped_id`. Logging «done» after some ticks completes the rest.
+- `finish_estimate` = `{left, days_left, date, basis, guess}`; `level_at` is the day the owner said the level. `guess` = from the uses and
+  `catalog.PER_USE`, needs a size in ml or g and three uses.
+- Photos: `POST|GET|DELETE /products/{id}/photo` (`size=thumb|medium|original`), three sizes in Archive blobs (`hestia_common.photos`), kept by a
+  repurchase and dropped when no pack shows them. `POST /read-photo` proposes the fields, saves nothing. `POST /attachments`: a chat photo whose
+  caption has a word of `selfcare.attachment_hint` (`words.json`).
+- `PUT /skin {feel: good|dry|irritated|null}`: one diary entry a day (`skin-<date>`). `GET /works` (tool `selfcare_works`): before and after.
+- A clash with `apart` (`catalog.CONFLICTS`) counts only at the same time of day.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price, size and scores of a product is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.

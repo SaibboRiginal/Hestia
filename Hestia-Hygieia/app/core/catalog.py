@@ -73,12 +73,13 @@ JOURNAL_TAG_LABELS = {"cycle": "tag::Cycle", "stress": "tag::Stress", "sun": "ta
                       "sport": "tag::Sport", "little_sleep": "tag::Little sleep", "new product": "tag::New product",
                       "nutrition": "tag::Nutrition", "illness": "tag::Illness"}
 
+# ``apart``: fine on the same day at different times (one in the morning, the other in the evening).
 # Advisory conflicts between active families (SPEC §4): same day, never blocking. Custom ones are options too.
 CONFLICTS: list[dict] = [
     {"a": "retinoid", "b": "aha", "note": "Retinoids and AHA on the same day irritate: alternate them."},
     {"a": "retinoid", "b": "bha", "note": "Retinoids and BHA on the same day irritate: alternate them."},
     {"a": "retinoid", "b": "bpo", "note": "Benzoyl peroxide deactivates retinol: use them on different days."},
-    {"a": "retinoid", "b": "vitc", "note": "Vitamin C in the morning, retinoid in the evening, not together."},
+    {"a": "retinoid", "b": "vitc", "apart": True, "note": "Vitamin C in the morning, retinoid in the evening, not together."},
     {"a": "vitc", "b": "aha", "note": "Vitamin C and AHA together can irritate."},
     {"a": "vitc", "b": "bpo", "note": "Benzoyl peroxide oxidises vitamin C."},
     {"a": "aha", "b": "bha", "note": "AHA and BHA together: strong exfoliation, better on different days."},
@@ -89,6 +90,10 @@ STATUSES = {"wishlist": "Wish", "stock": "In stock", "in_use": "In use", "paused
             "finished": "Finished", "discarded": "Thrown away"}
 LEVELS = {"full": "Full", "3/4": "Three quarters", "half": "Half", "1/4": "A quarter", "almost_empty": "Almost empty"}
 LEVEL_VALUE = {"full": 1.0, "3/4": 0.75, "half": 0.5, "1/4": 0.25, "almost_empty": 0.08}
+# About how much of a product one use takes (ml or g): the guess behind «how much is left» until a real level or a finished pack says better.
+PER_USE = {"cleanser": 2, "makeup_remover": 3, "toner": 2, "exfoliant": 2, "serum": .5, "treatment": .5, "cream": 1, "eye_contour": .3, "spf": 1.5,
+           "mask": 5, "oil": 1, "lip_balm": .1, "shampoo": 8, "conditioner": 8, "hair_mask": 15, "styling": 2, "body_wash": 10, "body_cream": 8,
+           "deodorant": .8, "scrub": 8, "shaving": 3, "aftershave": 2, "beard_oil": .4, "toothpaste": 1, "mouthwash": 15, "perfume": .3}
 VERDICTS = {"repurchase": "I'd buy it again", "maybe": "Maybe", "never": "Never again"}
 UNITS = ["ml", "g", "pcs", "applications"]
 CADENCE_MODES = {"daily": "Every day", "fixed_days": "Fixed days", "target": "At least N times",

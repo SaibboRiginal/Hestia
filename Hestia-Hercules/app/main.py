@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import sys
 import threading
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ except ModuleNotFoundError:
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
 from hestia_common import recap
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.display import action, display, item
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common import search as finder
@@ -38,7 +39,7 @@ from hestia_common.signals_client import Signals, signals_rule
 from hestia_common.feeds import capabilities as feed_capabilities
 
 from .core import catalog, domain
-from .core.activities import Activities
+from .core.activities import Activities, label as activity_label
 from .core.coach import HerculesCoach
 from .core.hub import Hub
 from .core.service import Conflict, Hercules, NotFound
@@ -429,6 +430,22 @@ def plans(days: int = 21):
     return {"items": hercules.plans(days=days)}
 
 
+@app.get(f"{API}/week")
+def week(start: str = ""):
+    """The «Training» page: seven days with workouts and outdoor activities, the loads of the main exercises."""
+    first = date.fromisoformat(start) if start else None
+    acts: dict[str, list[dict]] = {}
+    for p in activities.plans():
+        for s in p.get("slots") or []:
+            if p.get("status") == "confirmed" and s.get("status") in ("planned", "missed"):
+                acts.setdefault(str(s["start"])[:10], []).append({"kind": p["kind"], "name": activity_label(p["kind"]), "at": s["start"],
+                                                                  "status": s["status"], "plan_id": p["id"], "slot_id": s["id"]})
+    for a in activities.logs():
+        acts.setdefault(str(a.get("date"))[:10], []).append({"kind": a["kind"], "name": activity_label(a["kind"]), "status": "done", "id": a["id"],
+                                                             "km": a.get("km"), "minutes": a.get("minutes")})
+    return hercules.week_view(first, coach.placed.get("items"), acts)
+
+
 @app.post(f"{API}/days/skip")
 def day_skip(body: dict = Body(default={})):
     hercules.skip_day(body.get("date"), body.get("note") or "")
@@ -808,10 +825,13 @@ def _agenda_rules() -> list[dict]:
     return [signals_rule("hercules", "Training", path=f"{API}/signals/run", tz=TZ),
             job_rule("hercules.reminder", "Workout reminder (Hercules)", service="hercules",
                      path=f"{API}/reminder/check", recurrence="FREQ=DAILY", start_at="2026-01-01T18:30:00",
+                     tells=tells("{days} at {time} I remind you to train if you are behind, at most {hercules.reminder.max_per_week} times a week.",
+                                 on="hercules.reminder.enabled", page="hercules:training"),
                      description="Checks whether you are behind your training goal. It sends nothing if the reminder is off in the settings (default) or if you already trained today.",
                      tz=TZ),
             job_rule("hercules.activity_morning", "Outdoor activity coach (Hercules)", service="hercules",
                      path=f"{API}/activities/morning", recurrence="FREQ=DAILY", start_at="2026-01-01T07:30:00",
+                     tells=tells("When you have a workout outdoors in mind, I tell you at {time} whether the weather is right.", page="hercules:training"),
                      description="Only while you have an open intention (e.g. run twice this week): «Great day for…» when the weather is good, or it proposes to move if it rains.",
                      tz=TZ)]
 
@@ -823,16 +843,18 @@ ui = PluginClient("hercules", title="Training", icon="dumbbell", color="red",
 ui.webui(
     entry="hercules.js", api_prefix=f"{API}/",
     searches=[search("workouts", "Workouts", f"{API}/search/workouts", icon="dumbbell", order=50)],
-    pages=[page("training", "Training", element="hercules-today", icon="dumbbell", order=30,
-                help="Today's workout: check-in, start, log sets with the timer."),
-           page("plans", "Workout plans", element="hercules-templates", icon="list", order=31, parent="training"),
+    pages=[page("training", "Training", element="hercules-week", icon="dumbbell", order=30, inside="This week",
+                help="The week day by day, today's workout ready to start, move or shorten, and how your loads go."),
+           # listed in the side bar that the plugin draws (ui/src/util.ts)
+           page("live", "Workout in progress", element="hercules-live", detail=True, parent="training"),
+           page("plans", "Workout plans", element="hercules-templates", detail=True, parent="training"),
            page("plans/:id", "Workout plan", element="hercules-template", detail=True, parent="training"),
-           page("exercises", "Exercises", element="hercules-exercises", icon="search", order=32, parent="training"),
+           page("exercises", "Exercises", element="hercules-exercises", detail=True, parent="training"),
            page("exercises/:id", "Exercise", element="hercules-exercise", detail=True, parent="training"),
-           page("history", "History", element="hercules-history", icon="history", order=33, parent="training"),
+           page("history", "History", element="hercules-history", detail=True, parent="training"),
            page("history/:id", "Training", element="hercules-session", detail=True, parent="training"),
-           page("progress", "Progress", element="hercules-progress", icon="chart", order=34, parent="training"),
-           page("body", "Body", element="hercules-body", icon="scale", order=35, parent="training")],
+           page("progress", "Progress", element="hercules-progress", detail=True, parent="training"),
+           page("body", "Body", element="hercules-body", detail=True, parent="training")],
     widgets=[widget("next", "Next workout", element="hercules-next-widget", sizes=["m", "l"], auto=True,
                     open_page="training", icon="dumbbell"),
              widget("week", "Training week", element="hercules-week-widget", sizes=["s", "m", "l"],
@@ -850,7 +872,7 @@ ui.webui(
              widget("weight", "Body weight", element="hercules-weight-widget", sizes=["s", "m", "l"], open_page="body",
                     icon="scale"),
              widget("live", "Workout in progress", element="hercules-live-widget", sizes=["m", "l"],
-                    open_page="training", icon="timer")],
+                    open_page="live", icon="timer")],
     quick_actions=[
         quick_action("done", "Mark done", "POST", f"{API}/quick/{{id}}", icon="check", group="Training",
                      source=f"{API}/quick/templates", undo={"method": "DELETE", "path": f"{API}/quick/{{id}}"},

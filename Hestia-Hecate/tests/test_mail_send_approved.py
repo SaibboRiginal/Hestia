@@ -47,7 +47,13 @@ def test_a_text_from_the_caller_is_refused(client, world, path):
 
 def test_sends_the_approved_text(client, world):
     resp = client.post("/api/gateway/email/send", json={"id": "e1", "code": "c", "body": "other"})
-    assert resp.status_code == 200 and world[1] == [("a@b.com", "S", "approved")]
+    assert resp.status_code == 200 and world[1] == [("a@b.com", "S", "approved", "", "")]
+
+
+def test_an_answer_stays_in_its_conversation(client, world):
+    world[0]["answer"] = _Resp(200, {"to": "a@b.com", "subject": "Re: S", "body": "ok", "thread_id": "t1", "in_reply_to": "<m@x>"})
+    assert client.post("/api/gateway/email/send", json={"id": "e1", "code": "c"}).status_code == 200
+    assert world[1] == [("a@b.com", "Re: S", "ok", "t1", "<m@x>")]
 
 
 def test_not_approved_is_refused(client, world):

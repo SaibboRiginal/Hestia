@@ -77,6 +77,15 @@ export interface HestiaHost {
   toast(text: string, tone?: Tone, action?: { label: string; run: () => void }): void;
   confirm(title: string, text: string, opts?: { label?: string; danger?: boolean }): Promise<boolean>;
   assistant(open: AssistantOpen): void;
+  /** Sends what the owner wrote in the page's box; the answer opens next to it (kit `hxk-say`). */
+  say?(text: string, hints?: Record<string, string | number>): void;
+  /** Where the assistant's figure sits while this element is on the page (kit `hxk-hero`). */
+  seat?(el: HTMLElement | null): void;
+  /** The page has a box at the bottom (kit `hxk-say` tells it by itself). */
+  box?(): void;
+  /** What the page lists in the side bar under its own name (folders, mailboxes): there is no second menu on a page.
+   *  Kept until the page changes; call it again when something in it changes. */
+  side?(sections: SideSection[]): void;
   /** Browser notification (asks permission once). Returns false when not allowed. */
   notify(title: string, body?: string, opts?: { tag?: string }): Promise<boolean>;
   /** Per-client preferences of this plugin (stored by the WebUI in its own settings). */
@@ -91,6 +100,25 @@ export interface HestiaHost {
    *  `changed` = this module's data changed without a call of the page (a job finished): the site reads it again.
    *  Unknown kinds are ignored; optional (an older WebUI may lack it: call `host.event?.(…)`). */
   event?(kind: PageEventKind, data?: Record<string, unknown>): void;
+}
+
+export interface SideItem {
+  label: string;
+  icon?: string;
+  count?: number;
+  page?: string;                     // a page of this module ('documents'); without it, `run` answers the click
+  run?: () => void;
+  checked?: boolean;                 // a thing to show or hide: a tick of the given colour instead of the icon
+  color?: string;
+  query?: Record<string, string>;
+  active?: boolean;
+  depth?: number;                    // inset, for things inside others
+}
+export interface SideSection {
+  label?: string;
+  items: SideItem[];
+  /** A small month: the day chosen, the days with something, what a click does (days are «YYYY-MM-DD»). */
+  month?: { day: string; marked: string[]; pick: (day: string) => void };
 }
 
 export type PageEventKind = 'mood_logged' | 'workout_done' | 'deadline_done' | 'budget_over' | 'item_added' | (string & {});

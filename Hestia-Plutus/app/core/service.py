@@ -284,8 +284,8 @@ class Plutus:
                 raise Invalid(tr("unknown category «{0}»", body['category']))
             data["category"] = cat
             data["status"] = "confirmed"
-            if learn and data.get("merchant"):
-                self.learn_rule(data["merchant"], cat)
+            if learn and data.get("merchant") and self.learn_rule(data["merchant"], cat):
+                self._answer_same(id, data["merchant"], cat)
         if "date" in body:
             when = _d(body["date"])
             if not when:
@@ -301,6 +301,15 @@ class Plutus:
             data["link_manual"] = True
         self.store.upsert("tx", id, data, ref_id=data.get("external_ref") or None, at=f"{data['date']}T12:00:00+00:00")
         return self.tx_view({**data, "id": id})
+
+    def _answer_same(self, id: str, merchant: str, category: str) -> None:
+        """«Always so for this merchant»: the others of the same merchant still waiting for an answer get it too."""
+        name = catalog.norm_merchant(merchant)
+        for t in list(self._tx_rows()):
+            if t["id"] != id and t.get("status") == "to_review" and catalog.norm_merchant(t.get("merchant")) == name:
+                self.store.upsert("tx", t["id"], {**{k: v for k, v in t.items() if k != "id"}, "category": category,
+                                                  "status": "confirmed"}, ref_id=t.get("external_ref") or None,
+                                  at=f"{t['date']}T12:00:00+00:00")
 
     def delete_tx(self, id: str) -> dict:
         tx = self.get("tx", id)
@@ -429,10 +438,16 @@ class Plutus:
             if t["amount"] < 0:
                 merchants[t.get("merchant") or "—"] += -t["amount"]
         total_budget = budgets.get("total") or (sum(v for k, v in budgets.items() if k != "total") or None)
+        coming = self.coming(today, end) if start <= today < end else []
+        coming_total = round(sum(c["amount"] for c in coming), 2)
+        days_left = (end - today).days if start <= today < end else 0           # today is still to be spent
+        free = round(total_budget - spent - coming_total, 2) if total_budget else None
         return {"month": start.isoformat(), "label": self.month_label(start), "start": start.isoformat(),
                 "end": (end - timedelta(days=1)).isoformat(), "currency": self.currency(), "spent": spent,
                 "income": income, "net": round(income - spent, 2), "budget": total_budget,
                 "left": round(total_budget - spent, 2) if total_budget else None,
+                "coming": coming, "coming_total": coming_total, "free": free, "days_left": days_left,
+                "per_day": round(free / days_left, 2) if free and free > 0 and days_left else None,
                 "pace": round(spent / days_gone * days_total, 2) if spent else 0.0,
                 "days_gone": days_gone, "days_total": days_total, "categories": categories,
                 "top_merchants": [{"merchant": m, "spent": round(v, 2)} for m, v in
@@ -441,6 +456,24 @@ class Plutus:
                 "linked": sum(1 for t in rows if t.get("linked_to")),
                 "recurring_next": [r for r in self.recurring() if r.get("status") == "confirmed"
                                    and r.get("next") and start.isoformat() <= r["next"] < end.isoformat()][:5]}
+
+    def coming(self, today: date, end: date) -> list[dict]:
+        """Confirmed recurring payments still to leave before ``end`` (a weekly one more than once). One that is a few
+        days late is still coming; later than a week it probably stopped."""
+        out = []
+        for r in self.recurring():
+            when = _d(r.get("next"))
+            if r.get("status") != "confirmed" or not when or when < today - timedelta(days=7):
+                continue
+            step = timedelta(days={"weekly": 7}.get(r["period"], 0))
+            when = max(when, today)
+            while when < end:
+                out.append({"id": r["id"], "merchant": r["merchant"], "amount": r["amount"], "category": r.get("category"),
+                            "date": when.isoformat()})
+                if not step:
+                    break
+                when += step
+        return sorted(out, key=lambda c: c["date"])
 
     def stats(self, months: int = 6) -> dict:
         months = max(1, min(int(months), 36))
@@ -469,6 +502,7 @@ class Plutus:
                 merchants[t.get("merchant") or "—"].append(-t["amount"])
         return {"currency": self.currency(), "months": series,
                 "categories": [{"id": k, "label": (cats.get(k) or {}).get("label", k), "color": (cats.get(k) or {}).get("color"),
+                                "icon": (cats.get(k) or {}).get("icon"),
                                 "total": round(v, 2), "avg": round(v / months, 2)}
                                for k, v in sorted(totals.items(), key=lambda kv: -kv[1])],
                 "merchants": [{"merchant": m, "total": round(sum(v), 2), "count": len(v)}
@@ -665,7 +699,10 @@ class Plutus:
         if found:
             total = money(sum(-t["amount"] for t in found))
             handled.append({"text": tr("1 payment written down for you: {0}", total) if len(found) == 1
-                            else tr("{0} payments written down for you: {1} in all", len(found), total)})
+                            else tr("{0} payments written down for you: {1} in all", len(found), total),
+                            "at": max(str(t.get("created_at") or "") for t in found), "page": "transactions",
+                            "why": tr("I found them in the emails and notices of your payments: {0}.", ", ".join(
+                                f"{t.get('merchant') or tr('other')} {money(-t['amount'])}" for t in found[:4]))})
         for r in self.recurring():
             if r.get("status") == "confirmed" and r.get("next") == nxt.isoformat():
                 upcoming.append({"text": f"{r['merchant']} {money(float(r.get('amount') or 0))}"})
@@ -677,7 +714,7 @@ class Plutus:
             else:
                 s = self.summary()
                 if s.get("budget"):
-                    note = f"{s['label']}: {money(s['spent'])} su {money(s['budget'])}"
+                    note = tr("{0}: {1} of {2}", s["label"], money(s["spent"]), money(s["budget"]))
         return {"done": done, "next": upcoming, "handled": handled, "note": note}
 
     def context_text(self, budget: int = 400) -> str:

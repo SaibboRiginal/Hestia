@@ -188,6 +188,9 @@ class HermesService:
                         "closed": closed}
 
         subscriptions = self.archive.get_active_subscriptions(domain=domain, event_type=event_type)
+        if event_type == "service.action_required" and domain != "system" and not subscriptions:
+            # «Something of mine needs you» is one permanent subscription (domain system): it holds whatever module asks.
+            subscriptions = self.archive.get_active_subscriptions(domain="system", event_type=event_type)
         matched_subs = [s for s in subscriptions if subscription_matches(s, payload)]
         if not matched_subs:
             logger.info(
@@ -205,10 +208,17 @@ class HermesService:
         # Batched domains: one narrated message per subscription after a settling window.
         if domain in BATCHED_DOMAINS and event_type in BATCHED_EVENT_TYPES and not replaces:
             queued = 0
+            told: set[str] = set()              # audiences already served: two alerts that match say it once
             for subscription in matched_subs:
                 sub_id = subscription.get("id")
                 dedupe_key = f"{anchor}:{sub_id}"
                 entity_payload = payload
+                audience, origin = subscription_audience(subscription.get("channels") or [])
+                audience_key = (f"client:{origin['client']}:{origin['session_id']}"
+                                if audience == "origin" and origin else "all")
+                if audience_key in told:
+                    continue
+                told.add(audience_key)
                 if self.archive.find_active_outbound_event(dedupe_key, max_age_seconds=max_age):
                     # Already notified: again only when the price falls below the last one told (core review §4.5).
                     previous = self._last_notified_price(dedupe_key)
@@ -218,9 +228,6 @@ class HermesService:
                     entity_payload = {**payload, "previous_price": previous}
                     logger.info("event=entity_price_drop_renotify entity_id=%s subscription=%s previous=%s price=%s",
                                 entity_id, sub_id, previous, current)
-                audience, origin = subscription_audience(subscription.get("channels") or [])
-                audience_key = (f"client:{origin['client']}:{origin['session_id']}"
-                                if audience == "origin" and origin else "all")
                 row_id = str(uuid4())
                 self.archive.upsert_outbound_event({
                     "outbound_event_id": row_id, "dedupe_key": dedupe_key,

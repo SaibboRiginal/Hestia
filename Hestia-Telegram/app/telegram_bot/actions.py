@@ -418,7 +418,15 @@ def _media(chat_id, result: Rendered) -> None:
         if result.document:
             name, data = result.document
             core.bot.send_document(chat_id, (name, data))
-        for f in result.files:
+    except Exception as exc:  # noqa: BLE001 — the card is already there
+        logger.info("event=telegram_result_media_failed error=%s", exc)
+    send_files(chat_id, result.files)
+
+
+def send_files(chat_id, files: list) -> None:
+    """Archive blobs ``{blob_id, name, mime}`` as photos or documents under the message already sent."""
+    for f in [f for f in files if isinstance(f, dict) and f.get("blob_id")][:10]:
+        try:
             ok, blob = catalog.route("archive", f"api/blobs/{f['blob_id']}/base64", timeout=30)
             if not ok or not isinstance(blob, dict) or not blob.get("data_b64"):
                 logger.info("[🔄] event=telegram_result_file_missing fallback=card_only")
@@ -428,8 +436,8 @@ def _media(chat_id, result: Rendered) -> None:
                 core.bot.send_photo(chat_id, data)
             else:
                 core.bot.send_document(chat_id, (str(f.get("name") or "file"), data))
-    except Exception as exc:  # noqa: BLE001 — the card is already there
-        logger.info("event=telegram_result_media_failed error=%s", exc)
+        except Exception as exc:  # noqa: BLE001 — the message is already there
+            logger.info("event=telegram_result_media_failed error=%s", exc)
 
 
 # ── typed input ──────────────────────────────────────────────────────────────

@@ -2,7 +2,8 @@
  * <hygieia-journal> — diary per body area, used only when wanted:
  * quick 1–5 scores, tags and a note; trends per metric with the routine/product changes around them.
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, talkStyles, tr } from '@hestia/webui-sdk';
+import { careSide, careStyles } from './care';
 import { API, call, dayLabel, hygieiaStyles, label, meta, today } from './util';
 
 export class HygieiaJournal extends HestiaElement {
@@ -16,7 +17,7 @@ export class HygieiaJournal extends HestiaElement {
   declare note: string;
   declare date: string;
   declare saving: boolean;
-  static styles = [...HestiaElement.styles, hygieiaStyles, css`
+  static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .metric { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .metric .lab { min-width: 110px; }
     .dots { display: flex; gap: 4px; }
@@ -26,7 +27,7 @@ export class HygieiaJournal extends HestiaElement {
     .entry:last-child { border-bottom: none; }
   `];
   constructor() { super(); this.m = null; this.data = undefined; this.area = 'face'; this.scores = {}; this.tags = []; this.note = ''; this.date = today(); this.saving = false; }
-  connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  connectedCallback() { super.connectedCallback(); careSide(this.host, 'diary'); this.load(); this.onHost('refresh', () => this.load()); }
   private async load() {
     this.m = await meta(this.host);
     const r = await this.host.api('GET', `${API}/journal`, { query: { area: this.area } });
@@ -44,7 +45,7 @@ export class HygieiaJournal extends HestiaElement {
     if (!this.m) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     const ms = this.metrics(), series = this.data?.series?.[this.area] || {};
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Diary")} sub=${tr("How you feel, day by day")} ask=${tr("Diary")}></hxk-page-head>
+      <hxk-hero kicker=${tr('Self care')} heading=${tr('How are you today?')} sub=${tr('One mark now and then is enough: I use it to see what works on you.')}></hxk-hero>
       <div class="chips">${(this.m.areas || []).map((a: any) => html`<button class="chip" aria-pressed=${this.area === a.value}
         @click=${() => { this.area = a.value; this.scores = {}; this.data = undefined; this.load(); }}>${a.label}</button>`)}</div>
       <div class="card col">
@@ -72,6 +73,7 @@ export class HygieiaJournal extends HestiaElement {
             ${j.note ? html`<div class="small">${j.note}</div>` : nothing}</div>
           <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.drop(j.id)}></hxk-button></div>`)
           : html`<div class="empty">${tr("No note for this area.")}</div>`}</div>`}
+      <hxk-say placeholder=${tr('Today my skin pulls a little…')} .hints=${{ page: 'selfcare diary', area: this.area }}></hxk-say>
     </div>`;
   }
 }

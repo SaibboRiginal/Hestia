@@ -39,7 +39,7 @@ def user_events(start: datetime, end: datetime) -> list[dict]:
     """The user's events overlapping [start, end), sorted, with parsed ``_start``/``_end`` (local time).
     Archive unreachable → [] (logged): the callers keep working without the calendar."""
     rows = archive_client.list_items(from_time=(start - timedelta(days=1)).isoformat(), to_time=end.isoformat(),
-                                     limit=500)
+                                     exclude_source=A.SOURCE, limit=500)
     out = []
     for r in rows or []:
         if not isinstance(r, dict) or r.get("source") == A.SOURCE or r.get("status") == "cancelled":
@@ -59,7 +59,7 @@ def user_events(start: datetime, end: datetime) -> list[dict]:
 def busy(start: datetime, end: datetime) -> list[tuple[datetime, datetime, str]]:
     """Timed (not all-day) user events overlapping [start, end) as ``(start, end, title)``."""
     return [(r["_start"], r["_end"], str(r.get("title") or "commitment"))
-            for r in user_events(start, end) if not r.get("all_day")]
+            for r in user_events(start, end) if not r.get("all_day") and r.get("kind") != "reminder"]
 
 
 def _event_line(r: dict) -> str:
@@ -150,7 +150,8 @@ def day(d: date) -> list[dict]:
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=day_source_failed source=%s error=%s fallback=without", name, exc)
 
-    add("calendar", lambda: [_entry(r["_start"].isoformat(), r.get("title"), "event", end=r["_end"].isoformat(),
+    add("calendar", lambda: [_entry(r["_start"].isoformat(), r.get("title"),
+                                    "reminder" if r.get("kind") == "reminder" else "event", end=r["_end"].isoformat(),
                                     all_day=bool(r.get("all_day")), detail=r.get("location") or "",
                                     ref=str(r.get("id") or "")) for r in user_events(start, end)])
     add("agenda", lambda: [_entry(o["start"], o["title"], "reminder" if o["type"] == "task" else "event", end=o.get("end"),
@@ -159,7 +160,7 @@ def day(d: date) -> list[dict]:
                                                                      or o.get("status") == "completed") else "")
                            for o in A.agenda(start, end, include_done=True)
                            if o["type"] in ("task", "event") and is_owners(o) and o.get("status") != "cancelled"
-                           and not str(o["key"]).startswith(special.PREFIX) and not str(o["key"]).startswith("coach.")])
+                           and not special.special_of(o) and not str(o["key"]).startswith("coach.")])
     add("plan", lambda: [_entry(i["start_at"], i["title"], "plan", end=i.get("end_at"), detail=i.get("reason") or "",
                                 module=i["module"], page=i.get("link") or "", ref=i["key"],
                                 state=i["status"] if i["status"] in ("done", "skipped") else "")

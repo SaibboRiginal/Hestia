@@ -31,7 +31,7 @@ try:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient
+    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -46,7 +46,7 @@ except ModuleNotFoundError:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient
+    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -132,7 +132,8 @@ def _mail_rules() -> list[dict]:
     senders, queries = scout_settings.mail_rule_parts()
     return [mail_rule(MAIL_KEY, "Real estate listings", path="/api/scout/mail", domain=TARGET_DOMAIN,
                       senders=senders, queries=queries,
-                      description="Emails from property portals: Scout extracts and updates the houses.")]
+                      description="Emails from property portals: Scout extracts and updates the houses.",
+                      group="Houses", icon="home", color="blue", done="put among the houses", page="scout:houses")]
 
 
 def _on_settings_change(changed: dict) -> None:
@@ -140,6 +141,8 @@ def _on_settings_change(changed: dict) -> None:
     if changed.keys() & {scout_settings.MAIL_SENDERS, scout_settings.MAIL_FILTER_QUERIES}:
         logger.info("event=scout_mail_rules_changed keys=%s", ",".join(sorted(changed)))
         mail.refresh()
+    if changed.keys() & set(scout_settings.WISH_KEYS.values()) and not scout_central_settings.first_load:
+        alert.follow(ui_store.archive, TARGET_DOMAIN, scout_settings.wish())
 
 
 scout_central_settings.on_change(_on_settings_change)
@@ -273,14 +276,15 @@ api_app.include_router(create_log_control_router("hestia_scout"))
 api_app.include_router(scout_central_settings.router())  # Themis: /api/settings/effective|reload
 
 # ── WebUI plugin (client plugins SPEC §5): /api/ui/* data + manifest + bundle files ──
+from core import alert
 from core.archive_client import ArchiveClient
-from ui_api import ListingStore, build_router as build_ui_router, plugin as ui_plugin, recap_facts
+from ui_api import ListingStore, build_router as build_ui_router, plugin as ui_plugin, recap_facts, set_visit
 
 ui_store = ListingStore(ArchiveClient(api_url="", hub_api_url=os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")),
                         TARGET_DOMAIN)
 api_app.include_router(ui_plugin.router())
 api_app.include_router(build_ui_router(
-    ui_store, run_cycle=check_now, cycle_status=scout_cycle_status))
+    ui_store, run_cycle=check_now, cycle_status=scout_cycle_status, agenda=agenda))
 api_app.include_router(recap.recap_router(
     "scout", lambda day, nxt: recap.piece("scout", tr("Houses"), icon="home", emoji="🏠", order=20,
                                          **recap_facts(ui_store.views(), day))))
@@ -433,6 +437,25 @@ if _HAS_MCP:
         # Same body as POST /api/tools/real_estate/search (the filters used to be dropped on the way).
         return search_real_estate(RealEstateSearchRequest(**arguments))
 
+    def _mcp_scout_mark(house: str, mark: str = "", visit_at: str = "") -> dict:
+        from domain.listing_key import listing_key
+        from domain.listing_url import normalize_listing_url
+        key = listing_key(normalize_listing_url(house)) if "/" in house else house.strip()
+        if not ui_store.find(key):
+            return {"status": "error", "message": tr("listing not found")}
+        if not mark and not visit_at:
+            return {"status": "error", "message": tr("nothing to change")}
+        try:
+            when = datetime.fromisoformat(visit_at.replace("Z", "+00:00")) if visit_at and visit_at != "none" else None
+        except ValueError:
+            return {"status": "error", "message": tr("I did not understand the day of the visit")}
+        if mark in ("favorite", "discarded", "none"):
+            ui_store.patch(key, {"user_flag": mark})
+        if visit_at:
+            set_visit(ui_store, agenda, key, when)
+        view = ui_store.view(key)
+        return {"status": "ok", "house": view["title"], "mark": view["flag"], "visit_at": view["visit_at"]}
+
     def _mcp_scout_reconcile(dry_run: bool = False) -> dict:
         if dry_run:
             return {"status": "dry_run", "message": "Dry run requested — no changes made."}
@@ -487,6 +510,8 @@ if _HAS_MCP:
                         "price_max": {"type": "number", "description": "Highest price in euro"},
                         "rooms_min": {"type": "number", "description": "At least these rooms"},
                         "surface_min": {"type": "number", "description": "At least these m²"},
+                        "must": {"type": "array", "items": {"type": "string", "enum": ["balcony", "lift", "parking", "upstairs"]},
+                                 "description": "Only houses whose listing says they have these (upstairs = not on the ground floor)"},
                         "limit": {"type": "integer", "description": "Max results (default 12, max 50)"},
                     },
                 }, handler=_mcp_scout_search,
@@ -494,6 +519,23 @@ if _HAS_MCP:
                 clients=["*"], response_mode="oracle_natural", response_prompt="",
                 telegram_visible=True, telegram_group="houses",
                 telegram={"section": "Houses", "primary": 2}),
+        MCPTool(name="scout_mark",
+                description="Mark one house for the user: they like it, discard it, or go and see it on a day (the visit "
+                            "also goes in their calendar). `house` = its link from scout_search. What the user looks "
+                            "for (towns, price, rooms, features) are settings scout.wish.*, not this tool.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "house": {"type": "string", "description": "Link of the listing"},
+                        "mark": {"type": "string", "enum": ["favorite", "discarded", "none"], "description": "What they think of it (none = take the mark away)"},
+                        "visit_at": {"type": "string", "description": "Day and hour of the visit, ISO 8601; «none» removes the visit"},
+                    },
+                    "required": ["house"],
+                }, handler=_mcp_scout_mark,
+                title="Mark a house", method="POST", path="/api/scout/mark",
+                clients=["*"], response_mode="oracle_natural", response_prompt="Confirm in one line what changed on the house.",
+                telegram_visible=True, telegram_group="houses",
+                telegram={"section": "Houses"}),
         MCPTool(name="scout_reconcile",
                 description="Run Scout data reconciliation maintenance.",
                 parameters={
@@ -611,6 +653,9 @@ if __name__ == "__main__":
     mail.subscribe_async(_mail_rules)
     threading.Thread(target=lambda: agenda.retire(RETIRED_AGENDA_JOBS), daemon=True,
                      name="scout-agenda-retire").start()
+    agenda.register_async([notice_rule(
+        "scout.notices", "New houses", tells("When a house like the ones you look for comes out, I tell you right away.",
+                                             on=scout_settings.NOTIFY_ENABLED, page="scout:houses"))])
 
     # Mails that arrived while Scout was down wait in Archive: process them once at boot, then Iris rings.
     run_cycle_guarded("startup")

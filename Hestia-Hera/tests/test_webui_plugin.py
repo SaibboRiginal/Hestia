@@ -25,7 +25,7 @@ def test_manifest_elements_are_in_the_bundle():
     from app import main
     web = main.kit.ui.manifest()["clients"]["webui"]
     used = {p["element"] for p in web["page"]} | {w["element"] for w in web["widget"]}
-    assert used == _bundle_elements()
+    assert used <= _bundle_elements()                 # the bundle may also define its own windows
     assert web["entry"] == "/ui/webui/hera.js" and web["api_prefix"] == "/api/people/"
     assert main.kit.registration()["capabilities"]["ui_manifest"].endswith("/api/ui/manifest")
 
@@ -45,4 +45,4 @@ def test_gift_and_like_endpoints(monkeypatch):
     c.post(f"/api/people/{pid}/like", json={"text": "caffè", "dislike": True})
     p = main.people.find(pid)
     assert p["likes"] == ["tè"] and p["dislikes"] == ["caffè"]
-    assert all(g.get("done") for g in p["gift_ideas"])
+    assert [g["state"] for g in p["gift_ideas"]] == ["given"]

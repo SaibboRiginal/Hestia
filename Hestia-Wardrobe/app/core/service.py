@@ -14,7 +14,8 @@ from zoneinfo import ZoneInfo
 
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
-from . import domain, photos, stats as stats_mod
+from hestia_common import photos
+from . import domain, stats as stats_mod
 from .domain import Invalid
 from .hub import Hub
 from .store import Store, now_iso
@@ -134,7 +135,7 @@ class Wardrobe:
 
     def meta(self) -> dict:
         return {"kinds": domain.KINDS, "seasons": domain.SEASONS, "statuses": domain.STATUSES, "conditions": domain.CONDITIONS,
-                "slots": domain.SLOTS, "collection_types": domain.COLLECTION_TYPES, "vocabularies": self.vocabularies(),
+                "slots": domain.SLOTS, "look": domain.LOOK, "collection_types": domain.COLLECTION_TYPES, "vocabularies": self.vocabularies(),
                 "today": self.today().isoformat(), "season": season_of(self.today()),
                 "currency": self.currency(), "goal": self.goal_progress()}
 
@@ -340,7 +341,7 @@ class Wardrobe:
                 "wear_count": counts.get(o["id"], 0), "complete": not review,
                 "available": all(r["available"] for r in slot_rows if r["slot"] != "accessory")}
 
-    def outfits(self, *, q: str = "", season: str = "", occasion: str = "", style: str = "", favorite: bool | None = None,
+    def outfits(self, *, q: str = "", piece: str = "", season: str = "", occasion: str = "", style: str = "", favorite: bool | None = None,
                 include_archived: bool = False, sort: str = "recent", limit: int = 300, offset: int = 0) -> dict:
         pieces = {p["id"]: p for p in self.store.items("piece")}
         last, counts = self._outfit_usage()
@@ -348,6 +349,8 @@ class Wardrobe:
         rows = []
         for o in self.store.items("outfit"):
             if not include_archived and o.get("status") == "archived":
+                continue
+            if piece and piece not in [s["piece_id"] for s in o.get("slots") or []]:
                 continue
             if season and season not in (o.get("seasons") or []):
                 continue
@@ -388,7 +391,23 @@ class Wardrobe:
         last, counts = self._outfit_usage()
         out = self._outfit_view(o, pieces, last, counts)
         out["wears"] = [{"id": w["id"], "date": w["date"]} for w in reversed(self._wears()) if w.get("outfit_id") == id][:20]
+        out["near"] = self._near(o, pieces)
         return out
+
+    def _near(self, o: dict, pieces: dict[str, dict], limit: int = 3) -> list[dict]:
+        """Saved outfits closest to this one («change one thing»): at least two items in common, the most alike first."""
+        mine = {s["piece_id"] for s in o.get("slots") or []}
+        rows = []
+        for other in self.store.items("outfit"):
+            if other["id"] == o["id"] or other.get("status") == "archived":
+                continue
+            theirs = [s["piece_id"] for s in other.get("slots") or []]
+            shared = len(mine & set(theirs))
+            if shared >= 2:
+                changes = [pieces[p]["name"] for p in theirs if p not in mine and p in pieces]
+                rows.append((len(changes), -shared, other["name"], {"id": other["id"], "name": other["name"],
+                             "cover": self._outfit_cover(other, pieces), "changes": changes}))
+        return [r[-1] for r in sorted(rows, key=lambda r: r[:3])[:limit]]
 
     def save_outfit(self, data: dict, id: str | None = None, *, partial: bool = False) -> dict:
         current = self.store.data("outfit", id) if id else None
@@ -756,16 +775,10 @@ class Wardrobe:
         owner = self.get(owner_kind, owner_id)
         raw, _mime = photos.decode(upload, float(self.cfg("photo.max_mb", 10)))
         try:
-            parts = photos.process(raw)
+            parts = photos.process(raw, trim=owner_kind == "piece")
         except photos.PhotoError as exc:
             raise Invalid(str(exc))
-        ids = {}
-        for size in ("original", "medium", "thumb"):
-            data, mime = parts[size]
-            r = self.hub.ok("archive", "POST", "api/blobs", body={
-                "owner_module": "wardrobe", "content_type": mime, "data_base64": base64.b64encode(data).decode(),
-                "meta": {"size": size, "owner": f"{owner_kind}:{owner_id}"}}, timeout=30)
-            ids[size] = r["blob_id"]
+        ids = photos.keep(self.hub, "wardrobe", parts, f"{owner_kind}:{owner_id}")
         pid = domain.new_id()
         self.store.upsert("photo", pid, {**ids, "owner": f"{owner_kind}:{owner_id}", "width": parts.get("width"),
                                          "height": parts.get("height"), "name": str(upload.get("name") or "")[:80],

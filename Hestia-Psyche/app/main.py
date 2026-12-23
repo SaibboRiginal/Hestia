@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
 from hestia_common import recap
-from hestia_common.agenda_client import job_rule
+from hestia_common.agenda_client import job_rule, tells
 from hestia_common.display import action, display, item, number
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
@@ -73,8 +73,21 @@ def tap(body: dict = Body(...)):
 
 
 @app.get(f"{API}/today")
-def today():
-    return psyche.today_view()
+def today(date: str = ""):
+    """One day (default today), the days before it, what the assistant wrote from chat and the owner has not read yet."""
+    return psyche.today_view(date)
+
+
+@app.get(f"{API}/trend")
+def trend():
+    """«How I'm doing»: five weeks, the days of the week, one thing that comes together with good or bad days."""
+    return psyche.trend()
+
+
+@app.put(f"{API}/patterns/{{key}}")
+def refuse_pattern(key: str, body: dict = Body(default={})):
+    """«It is not so» {refused: true|false}."""
+    return psyche.refuse(key, back=body.get("refused") is False)
 
 
 @app.get(f"{API}/history")
@@ -198,7 +211,8 @@ def _history(days: int = 30) -> dict:
 
 def _insights() -> dict:
     out = psyche.insights()
-    return {**out, "display": display(tr("Mood trend"), lines=out["sentences"])}
+    return {**out, "display": display(tr("Mood trend"), lines=out["sentences"],
+                                      actions=[action(tr("It is not so"), "mood_not_so", {"key": p["key"]}) for p in psyche.patterns()[:1]])}
 
 
 def _delete(id: str = "", last: bool = False) -> dict:
@@ -234,6 +248,10 @@ kit.tools([
                                                "words and causes."), summary="The trend in a few sentences.",
             parameters={"type": "object", "properties": {}}, handler=_insights, title="Trend",
             clients=["telegram", "ui", "external"], telegram_group=G, telegram={"section": "Mood", "primary": 4}),
+    MCPTool(name="mood_not_so", description="The user says a thing found in their mood (key like sleep.bad, work.good) is not true: not shown again.",
+            summary="Do not show this observation again.",
+            parameters={"type": "object", "properties": {"key": S}, "required": ["key"]}, handler=psyche.refuse, title="It is not so", method="POST",
+            clients=["telegram", "ui"], telegram_group=G, telegram_visible=False, telegram={"section": "internal"}),
     MCPTool(name="mood_delete", description="Remove a mood entry (id) or today's last one (last=true).",
             summary="Remove a mood entry.",
             parameters={"type": "object", "properties": {"id": S, "last": B}}, handler=_delete,
@@ -251,13 +269,17 @@ kit.capabilities(transfer.capabilities)
 kit.agenda_rules(lambda: [
     job_rule("psyche.checkin", tr("Mood: how today went"), service="psyche", path=f"{API}/checkin",
              recurrence="FREQ=DAILY", start_at="2026-01-01T20:30:00", tz=kit.tz,
+             tells=tells("{days} at {time} I ask you how today went, if you have not told me.", on="psyche.reminder.enabled",
+                         page="psyche:mood"),
              description="In the evening, if you haven't said how you are today and the mood reminders are on."),
     signals_rule("psyche", tr("Mood"), path=f"{API}/signals/run", tz=kit.tz),
 ])
 kit.on_warm(signals.changed)
 kit.webui(icon="smile", color="yellow", description="How you are over time: days, energy, trend.",
-          pages=[page("mood", "Mood", element="psyche-mood", icon="smile", order=240,
-                      help="How you feel day by day. When you say how you are in chat («today I'm tired») the assistant records it by itself; here you see it, fix it or remove it.")],
+          pages=[page("mood", "Mood", element="psyche-mood", icon="smile", order=240, inside="Today",
+                      help="How you feel day by day. When you say how you are in chat («today I'm tired») the assistant records it by itself; here you see it, fix it or remove it."),
+                 page("trend", "How I'm doing", element="psyche-trend", detail=True, parent="mood"),
+                 page("diary", "My diary", element="psyche-diary", detail=True, parent="mood")],
           widgets=[widget("mood", "Mood", element="psyche-widget", sizes=["s", "m"], size="s", auto=True,
                           open_page="mood", icon="smile")],
           quick_actions=[quick_action("how-are-you", "How are you?", "POST", f"{API}/tap", icon="smile", group="Mood",

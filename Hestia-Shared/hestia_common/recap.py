@@ -44,13 +44,18 @@ def capabilities(path: str = PATH) -> dict[str, str]:
     return {CAPABILITY: path}
 
 
-def item(text: str, *, tone: str = "", at: str = "") -> dict[str, str]:
-    """One line of a piece. ``tone`` colours it in the WebUI (success/warning/danger/info); ``at`` = ISO time."""
+def item(text: str, *, tone: str = "", at: str = "", why: str = "", page: str = "") -> dict[str, str]:
+    """One line of a piece. ``tone`` colours it in the WebUI (success/warning/danger/info); ``at`` = ISO time.
+    ``why`` and ``page`` are for ``handled``: the reason in one sentence and where to see it (the assistant's diary)."""
     out = {"text": str(text or "").strip()}
     if tone in TONES and tone:
         out["tone"] = tone
     if at:
         out["at"] = str(at)
+    if why:
+        out["why"] = str(why)
+    if page:
+        out["page"] = str(page)
     return out
 
 

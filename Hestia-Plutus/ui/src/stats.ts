@@ -2,16 +2,16 @@
  * <plutus-stats>      — last months: spent and income per month, per category, top merchants; export.
  * <plutus-categories> — categories (rename, archive, add) and the rules that file movements by merchant.
  */
-import { HestiaElement, html, nothing, tr } from '@hestia/webui-sdk';
-import { API, call, catDot, dropMeta, money, plutusStyles } from './util';
+import { HestiaElement, css, html, nothing, talkStyles, tr } from '@hestia/webui-sdk';
+import { API, about, call, catIcon, dropMeta, money, moneySide, plutusStyles } from './util';
 
 export class PlutusStats extends HestiaElement {
   static properties = { ...HestiaElement.properties, s: { state: true }, months: { state: true } };
   declare s: any;
   declare months: number;
-  static styles = [...HestiaElement.styles, plutusStyles];
+  static styles = [...HestiaElement.styles, talkStyles, plutusStyles, css`.seg { display: flex; padding: 3px; border-radius: 13px; background: var(--surface-2); } .seg button { border: 0; background: none; font: inherit; color: var(--text-2); min-height: 34px; padding: 0 13px; border-radius: 10px; cursor: pointer; } .seg [aria-pressed=true] { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); } .li:hover { background: none; } h2 { margin-bottom: 8px; }`];
   constructor() { super(); this.s = undefined; this.months = 6; }
-  connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  connectedCallback() { super.connectedCallback(); moneySide(this.host, 'stats'); this.load(); this.onHost('refresh', () => this.load()); }
   private async load() { const r = await this.host.api('GET', `${API}/stats`, { query: { months: this.months } }); this.s = r.ok ? r.data : null; }
   private async exportData() {
     const r = await call(this.host, 'GET', `${API}/export`);
@@ -21,16 +21,20 @@ export class PlutusStats extends HestiaElement {
     a.href = URL.createObjectURL(blob); a.download = r.data.filename; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   }
+  /** The two last complete months: the one in course would always look cheaper. */
+  private compare(s: any): string {
+    const full = s.months.slice(0, -1).filter((m: any) => m.spent), [a, b] = full.slice(-2);
+    if (!b) return '';
+    const d = b.spent - a.spent, x = [b.label.split(' ')[0], a.label.split(' ')[0], about(Math.abs(d), s.currency)] as const;
+    return Math.abs(d) < 0.03 * a.spent ? tr('{0} was like {1}.', x[0], x[1]) : d > 0 ? tr('In {0} you spent {2} more than in {1}.', ...x) : tr('In {0} you spent {2} less than in {1}.', ...x);
+  }
   render() {
     const s = this.s;
     const unit = s?.currency === 'EUR' ? '€' : s?.currency || '';
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Statistics")} ask=${tr("Statistics")}></hxk-page-head>
-      <div class="tabs">${[3, 6, 12, 24].map(n => html`<button class="tab" aria-pressed=${this.months === n} @click=${() => { this.months = n; this.s = undefined; this.load(); }}>${n} ${tr("months")}</button>`)}</div>
+      <hxk-hero kicker=${tr('Month by month')} heading=${s ? tr('You spend about {0} a month.', about(s.avg_spent, s.currency)) : tr('Month by month')} sub=${s ? this.compare(s) : ''}>
+        <div class="seg" role="group" aria-label=${tr('How far back')}>${[3, 6, 12, 24].map(n => html`<button aria-pressed=${this.months === n} @click=${() => { this.months = n; void this.load(); }}>${tr('{0} months', n)}</button>`)}</div></hxk-hero>
       ${s === undefined ? html`<hxk-state kind="loading"></hxk-state>` : s === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
-        <hxk-stat .items=${[{ label: tr('Average spending per month'), value: money(s.avg_spent, s.currency) },
-          { label: tr('Total expenses'), value: money(s.months.reduce((a: number, m: any) => a + m.spent, 0), s.currency) },
-          { label: tr('Total income'), value: money(s.months.reduce((a: number, m: any) => a + m.income, 0), s.currency) }]}></hxk-stat>
         <div class="card col"><h2>${tr("Month by month")}</h2>
           <hxk-chart type="bar" height="180" unit=${unit} .labels=${s.months.map((m: any) => m.label.split(' ')[0].slice(0, 3))}
             .series=${[{ name: tr('Expenses'), values: s.months.map((m: any) => m.spent) }, { name: tr('f.pl::Income'), values: s.months.map((m: any) => m.income) }]}></hxk-chart></div>
@@ -38,11 +42,12 @@ export class PlutusStats extends HestiaElement {
           <hxk-chart type="line" height="180" unit=${unit} .labels=${s.months.map((m: any) => m.label.split(' ')[0].slice(0, 3))}
             .series=${s.categories.slice(0, 6).map((c: any) => ({ name: c.label, values: s.months.map((m: any) => m.by_category[c.id] || 0) }))}></hxk-chart>
           <div class="list">${s.categories.map((c: any) => html`<div class="li" @click=${() => this.host.navigate('transactions', { category: c.id })}>
-            ${catDot(c)}<span class="grow truncate">${c.label}</span><span class="small muted tnum">${tr("average")} ${money(c.avg, s.currency)}</span>
+            ${catIcon(c.icon, c.color)}<span class="grow truncate">${c.label}</span><span class="small muted tnum">${tr("average")} ${money(c.avg, s.currency)}</span>
             <span class="tnum amt">${money(c.total, s.currency)}</span></div>`)}</div></div>` : nothing}
         ${s.merchants.length ? html`<div class="card col"><h2>${tr("Merchants")}</h2>${s.merchants.map((m: any) => html`<div class="between small" style="padding:4px 0">
           <span class="truncate">${m.merchant} <span class="muted">×${m.count}</span></span><span class="tnum">${money(m.total, s.currency)}</span></div>`)}</div>` : nothing}
         <div class="row wrap"><hxk-button variant="ghost" icon="link" @click=${() => this.exportData()}>${tr("Export everything (JSON)")}</hxk-button></div>`}
+      <hxk-say placeholder=${tr('Where can I save something?')} .hints=${{ page: 'expenses month by month', months: this.months }}></hxk-say>
     </div>`;
   }
 }
@@ -55,9 +60,9 @@ export class PlutusCategories extends HestiaElement {
   declare newCat: string;
   declare newRule: { pattern: string; category: string };
   declare q: string;
-  static styles = [...HestiaElement.styles, plutusStyles];
+  static styles = [...HestiaElement.styles, talkStyles, plutusStyles];
   constructor() { super(); this.cats = undefined; this.rules = []; this.newCat = ''; this.newRule = { pattern: '', category: '' }; this.q = ''; }
-  connectedCallback() { super.connectedCallback(); this.load(); this.onHost('refresh', () => this.load()); }
+  connectedCallback() { super.connectedCallback(); moneySide(this.host, 'categories'); this.load(); this.onHost('refresh', () => this.load()); }
   private async load() {
     const [c, r] = await Promise.all([this.host.api('GET', `${API}/categories`, { query: { archived: true } }), this.host.api('GET', `${API}/rules`)]);
     this.cats = c.ok ? c.data.items : null;
@@ -82,17 +87,17 @@ export class PlutusCategories extends HestiaElement {
     const cats = this.cats;
     const rules = this.rules.filter(r => !this.q || `${r.pattern} ${this.label(r.category)}`.toLowerCase().includes(this.q.toLowerCase()));
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Categories and rules")} ask=${tr("Categories and rules")}></hxk-page-head>
+      <hxk-hero kicker=${tr('What goes where')} heading=${this.rules.length ? tr('I know where to put {0} shops.', this.rules.length) : tr('Tell me where things go.')} sub=${tr('I learn them when you answer «What was it?». Here you can correct me.')}></hxk-hero>
       ${cats === undefined ? html`<hxk-state kind="loading"></hxk-state>` : cats === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
         <div class="card col"><h2>${tr("Categories")}</h2>
-          <div class="list">${cats.map(c => html`<div class="li" style="cursor:default;${c.archived ? 'opacity:.55' : ''}">${catDot(c)}
+          <div class="list">${cats.map(c => html`<div class="li" style="cursor:default;${c.archived ? 'opacity:.55' : ''}">${catIcon(c.icon, c.color)}
             <input class="in grow" .value=${c.label} @change=${(e: any) => this.saveCat(c, { label: e.target.value })}>
             <span class="small muted">${c.kind === 'income' ? tr('income') : c.kind === 'transfer' ? tr('doesn\'t count') : tr('expense')}</span>
             <hxk-button size="sm" variant="ghost" @click=${() => this.saveCat(c, { archived: !c.archived })}>${c.archived ? tr('Turn back on') : tr('f::Archive')}</hxk-button></div>`)}</div>
           <div class="row"><input class="in grow" placeholder=${tr("New category")} .value=${this.newCat} @input=${(e: any) => (this.newCat = e.target.value)}
             @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && this.addCat()}><hxk-button icon="plus" @click=${() => this.addCat()}>${tr("Add")}</hxk-button></div></div>
-        <div class="card col"><h2>${tr("Rules")}</h2>
-          <div class="small muted">${tr("If the merchant name or the description contains the text, the transaction goes in that category. You also learn them by fixing a transaction with «always use».")}</div>
+        <div class="card col"><h2>${tr("What I learned")}</h2>
+          <div class="small muted">${tr("If the name of the shop holds these words, the expense goes in that category.")}</div>
           <div class="row wrap"><input class="in grow" placeholder=${tr("Text, e.g. gym")} .value=${this.newRule.pattern} @input=${(e: any) => (this.newRule = { ...this.newRule, pattern: e.target.value })}>
             <select class="in" @change=${(e: any) => (this.newRule = { ...this.newRule, category: e.target.value })}>
               <option value="">${tr("Category…")}</option>${cats.filter(c => !c.archived).map(c => html`<option value=${c.id} ?selected=${c.id === this.newRule.category}>${c.label}</option>`)}</select>
@@ -101,6 +106,7 @@ export class PlutusCategories extends HestiaElement {
           <div class="list">${rules.map(r => html`<div class="li" style="cursor:default"><span class="grow truncate">«${r.pattern}»</span>
             <span class="small">${this.label(r.category)}</span>${r.source === 'user' ? html`<span class="pill good">${tr("f::yours")}</span>` : nothing}
             <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.delRule(r)}></hxk-button></div>`)}</div></div>`}
+      <hxk-say placeholder=${tr('Put everything from the pet shop in…')} .hints=${{ page: 'expense categories' }}></hxk-say>
     </div>`;
   }
 }

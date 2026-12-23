@@ -17,8 +17,8 @@ def test_today_lists_time_title_place():
                                      {"title": "Compleanno", "start_at": "2026-10-24T00:00:00+02:00", "all_day": True}],
                                     1, START)
     assert d["title"] == "Agenda di oggi"
-    assert d["items"][0] == {"title": "Dentista", "meta": ["18:30", "Via Roma"]}
-    assert d["items"][1]["meta"] == ["tutto il giorno"]
+    assert d["items"][0]["meta"] == ["tutto il giorno"]          # the day opens with what lasts all of it
+    assert d["items"][1] == {"title": "Dentista", "meta": ["18:30", "Via Roma"]}
     assert [a["tool"] for a in d["actions"]] == ["create_event", "agenda"]
 
 

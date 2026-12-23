@@ -179,6 +179,10 @@ def _deliver(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         if is_chat_message(body):   # like an answer of hers: «Listen» and the owner's reactions work on it
             from telegram_bot.services import voice_service
             voice_service.remember_answer(chat_id, last.message_id, str(body.get("message") or "").strip())
+    files = (body.get("payload") or {}).get("files") if isinstance(body.get("payload"), dict) else None
+    if isinstance(files, list) and files:                                  # a file the owner asked to receive here
+        from telegram_bot import actions
+        actions.send_files(chat_id, files)
     with _unseen_lock:
         _unseen.add(notification_id)
     logger.info("event=notification_delivered notification_id=%s parts=%d", notification_id, len(sent or []))

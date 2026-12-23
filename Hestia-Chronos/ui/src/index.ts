@@ -14,8 +14,10 @@ import { ChronosCalDetails } from './cal/details';
 import { ChronosCalEditor } from './cal/editor';
 import { ChronosCalWizard } from './cal/wizard';
 import { ChronosAgenda } from './agenda';
+import { ChronosCalendar } from './mycal/page';
+import { ChronosThingForm } from './mycal/form';
 import { ChronosRuns } from './runs';
-import { ChronosRoutines } from './routines';
+import { ChronosPlanned } from './planned';
 import { ChronosSpecial } from './special';
 import { ChronosStandard } from './standard';
 import { ChronosWeek } from './week';
@@ -25,7 +27,8 @@ definePlugin({
   'chronos-dialog': ChronosDialog, 'chronos-pop': ChronosPop, 'chronos-menu': ChronosMenu, 'chronos-cal-mini': ChronosCalMini,
   'chronos-cal-grid': ChronosCalGrid, 'chronos-cal-month': ChronosCalMonth, 'chronos-cal-list': ChronosCalList,
   'chronos-cal-details': ChronosCalDetails, 'chronos-cal-editor': ChronosCalEditor, 'chronos-cal-wizard': ChronosCalWizard,
+  'chronos-calendar': ChronosCalendar, 'chronos-thing-form': ChronosThingForm,
   'chronos-agenda': ChronosAgenda, 'chronos-runs': ChronosRuns, 'chronos-standard': ChronosStandard, 'chronos-failed-widget': ChronosFailedWidget,
   'chronos-week': ChronosWeek, 'chronos-today-widget': ChronosTodayWidget,
-  'chronos-routines': ChronosRoutines, 'chronos-special': ChronosSpecial,
+  'chronos-planned': ChronosPlanned, 'chronos-special': ChronosSpecial,
 });

@@ -171,7 +171,9 @@ class Deadlines:
         start = datetime.combine(date.fromisoformat(d["due"]), datetime.min.time().replace(hour=9), self.tz)
         self.agenda.show(f"kairos.{d['id']}", tr("Deadline: {0}", d['title']), start,
                          description=(f"{money(d['amount'])}. " if d.get("amount") else "") + (d.get("advice") or ""),
-                         end_at=start + timedelta(minutes=30), params={"deadline_id": d["id"]})
+                         end_at=start + timedelta(minutes=30), params={
+                             "deadline_id": d["id"], "calendar": {"layer": "deadlines", "label": d["title"], "page": f"deadline/{d['id']}",
+                                                                  "detail": money(d["amount"]) if d.get("amount") else ""}})
 
     def done(self, ref: str) -> dict:
         """Paid / done: a recurring deadline rolls on to the next due day, a one-off one closes."""
@@ -262,6 +264,7 @@ class Deadlines:
         sent = 0
         today = self.today().isoformat()
         for d in self.list("open"):
+            self._calendar(d)               # the calendar's copy says the same as the deadline, whatever wrote it before
             if d.get("snoozed_until") and d["snoozed_until"] > today:
                 continue
             stage = "today" if d["in_days"] <= 0 else ("lead" if d["in_days"] <= d["lead_days"] else "")

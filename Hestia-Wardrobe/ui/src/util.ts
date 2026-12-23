@@ -7,7 +7,7 @@ export const API = '/api/wardrobe';
 export interface Vocab { key: string; label: string; hidden?: boolean; order?: number; kind?: string; slot?: string; parent?: string; hex?: string; warmth?: number; formality?: number }
 export interface Meta {
   kinds: Record<string, string>; seasons: Record<string, string>; statuses: Record<string, string>;
-  conditions: Record<string, string>; slots: Record<string, string>; collection_types: Record<string, string>;
+  conditions: Record<string, string>; slots: Record<string, string>; look: Record<string, string>; collection_types: Record<string, string>;
   vocabularies: Record<string, Vocab[]>; today: string; season: string; currency: string; goal: any;
 }
 

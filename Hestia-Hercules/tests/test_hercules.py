@@ -285,6 +285,84 @@ def test_coach_weekly_program_needs_and_short_fit(hc):
     assert review["done"] == 0
 
 
+# ── the week page (docs/work/2026-12-22-pages-redesign §3.10) ─────────────────
+def _program(hc, days):
+    """A weekly program on the given offsets from today: {offset: template name}."""
+    today = hc.today()
+    ids = {}
+    for name in dict.fromkeys(days.values()):
+        ids[name] = hc.save_template({"name": name, "items": [{"exercise_id": _ex(hc, "bench_press")["id"], "sets": [{"reps_min": 6, "reps_max": 8, "weight_kg": 60}] * 3}]})["id"]
+    hc.save("program", {"name": "P", "mode": "weekly", "active": True,
+                        "days": [{"weekday": (today + timedelta(days=o)).weekday(), "template_id": ids[n]} for o, n in days.items()]})
+    return ids
+
+
+def _view(hc, offset=0):
+    d = hc.today() + timedelta(days=offset)
+    return next(x for x in hc.week_view(d)["days"] if x["date"] == d.isoformat())
+
+
+def test_moving_onto_a_busy_day_swaps_and_loses_nothing(hc):
+    _program(hc, {0: "Push", 1: "Pull"})
+    day = hc.today()
+    out = hc.postpone((day + timedelta(days=1)).isoformat())
+    assert out["swapped_with"] == "Pull"
+    assert (_view(hc)["name"], _view(hc, 1)["name"]) == ("Pull", "Push")
+    hc.postpone(day.isoformat(), (day + timedelta(days=1)).isoformat())          # and back
+    assert (_view(hc)["name"], _view(hc, 1)["name"]) == ("Push", "Pull")
+
+
+def test_moving_to_a_free_day_is_the_next_workout(hc):
+    _program(hc, {0: "Push", 3: "Pull"})
+    hc.postpone((hc.today() + timedelta(days=1)).isoformat())
+    assert _view(hc)["status"] == "rest" and _view(hc, 1)["name"] == "Push"
+    nxt = hc.next_workout()
+    assert nxt["template"]["name"] == "Push" and nxt["rest_day"] and nxt["planned_date"] == (hc.today() + timedelta(days=1)).isoformat()
+    with pytest.raises(Conflict):
+        hc.postpone(hc.today().isoformat(), hc.today().isoformat())
+
+
+def test_moving_without_a_program_too(hc):
+    _template(hc)
+    hc.postpone((hc.today() + timedelta(days=2)).isoformat())
+    nxt = hc.next_workout()
+    assert nxt["rest_day"] and nxt["planned_date"] == (hc.today() + timedelta(days=2)).isoformat()
+
+
+def test_week_view_statuses(hc):
+    ids = _program(hc, {0: "Push"})
+    assert _view(hc)["status"] == "planned" and _view(hc)["minutes"]
+    hc.skip_day()
+    assert _view(hc)["status"] == "skipped"
+    hc.unskip_day()
+    hc.quick_done(ids["Push"])
+    assert _view(hc)["status"] == "done" and _view(hc)["sessions"][0]["name"] == "Push"
+    w = hc.week_view()
+    assert len(w["days"]) == 7 and w["done"] == 1 and w["fixed"]
+
+
+def test_loads_show_first_to_last_session(hc):
+    t = _template(hc)
+    now = datetime.now(timezone.utc)
+    for weeks, weight in ((2, 70), (1, 75), (0, 80)):
+        s = hc.start_session(t["id"], started_at=(now - timedelta(weeks=weeks, minutes=5)).isoformat())
+        hc.log_set(s["id"], {"session_exercise_id": s["blocks"][0]["id"], "weight_kg": weight, "reps": 8})
+        hc.finish_session(s["id"])
+    row = hc.week_view()["loads"][0]
+    assert row["points"] == [70, 75, 80] and row["gain"] == 10 and row["exercise_id"] == catalog.exercise_id("bench_press")
+
+
+def test_the_suggested_repetitions_survive_saving(hc):
+    """They were dropped at save: after +2.5 kg the live page asked for the top of the range again."""
+    t = _template(hc)
+    s = hc.start_session(t["id"])
+    for _ in range(3):
+        hc.log_set(s["id"], {"session_exercise_id": s["blocks"][0]["id"], "weight_kg": 80, "reps": 8})
+    hc.finish_session(s["id"])
+    planned = hc.start_session(t["id"])["exercises"][0]["planned"][0]
+    assert planned["weight_kg"] == 82.5 and planned["reps_target"] == 6
+
+
 def test_exercise_names_and_sets_written_by_hand(hc):
     """The words read without patterns that slow down on long text (GitHub security notes 2026-12-23)."""
     import time

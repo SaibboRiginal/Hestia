@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import requests
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from uuid import uuid4
@@ -29,8 +29,12 @@ except ModuleNotFoundError:
     from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 
 from dispatch import Dispatcher
+from letters import REPLY, SORT, Letters, StoreUnavailable, person
 from outbox import Outbox, OutboxError
 from hestia_common import search as finder
+from hestia_common.display import action, display, item
+from hestia_common.module_kit import Hub, HubError, Store
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.plugin_client import PluginClient, page, quick_action, search
 from hestia_common.settings_client import SettingsClient
 
@@ -64,18 +68,59 @@ try:
             title="Search messages", method="GET", path="/api/email/messages",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             telegram_visible=True, telegram_group="mail",
-                telegram={"section": "Messages", "primary": 1}),
+                telegram={"section": "Messages"}),
         MCPTool(
-            name="email_send",
-            description=("Prepare an email. It is NOT sent: the owner gets a card with the whole text and sends it "
-                         "with a tap. Never say it was sent."),
+            name="email_waiting",
+            description="The owner's mail now: who waits for an answer (id, who, what they want), then what arrived since yesterday by group",
+            parameters={"type": "object", "properties": {}},
+            handler=lambda **kw: {"status": "ok", "tool": "email_waiting", "params": kw},
+            title="Who waits for an answer", method="GET", path="/api/email/waiting",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            telegram_visible=True, telegram_group="mail",
+                telegram={"section": "Messages", "primary": 1, "label": "Who waits"}),
+        MCPTool(
+            name="email_answer",
+            description="Answer a mail (id from email_waiting or email_search). text = the whole answer; without it one is prepared. "
+                        "It is NOT sent: the owner gets a card with the whole text and sends it with a tap. Never say it was sent",
             parameters={
                 "type": "object",
                 "properties": {
-                    "to": {"type": "string", "description": "Recipient"},
+                    "id": {"type": "string", "description": "Mail id"},
+                    "text": {"type": "string", "description": "The answer, first person, as the owner would write it"},
+                },
+                "required": ["id"],
+            },
+            handler=lambda **kw: {"status": "ok", "tool": "email_answer", "params": kw},
+            title="Answer an email", method="POST", path="/api/email/answer",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            telegram_visible=True, telegram_group="mail",
+                telegram={"section": "Messages"}),
+        MCPTool(
+            name="email_done",
+            description="A mail needs no answer any more: take it off who waits (done=false puts it back)",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "id": {"type": "string", "description": "Mail id"},
+                    "done": {"type": "boolean", "description": "false = it waits again"},
+                },
+                "required": ["id"],
+            },
+            handler=lambda **kw: {"status": "ok", "tool": "email_done", "params": kw},
+            title="No answer needed", method="POST", path="/api/email/letters/done",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            telegram_visible=True, telegram_group="mail",
+                telegram={"section": "Messages"}),
+        MCPTool(
+            name="email_send",
+            description=("Prepare a new email (to answer one use email_answer). It is NOT sent: the owner gets a card with the "
+                         "whole text and sends it with a tap. Never say it was sent."),
+            parameters={
+                "type": "object",
+                "properties": {
+                    "to": {"type": "string", "description": "Recipient address"},
                     "subject": {"type": "string", "description": "Subject"},
                     "body": {"type": "string", "description": "Message body"},
-                    "thread_id": {"type": "string", "description": "Thread ID to reply in an existing thread"},
                 },
                 "required": ["to", "subject", "body"],
             },
@@ -138,7 +183,11 @@ ui = PluginClient("iris", title="Email", icon="mail", color="blue", kind="core",
                   version=os.getenv("IRIS_SERVICE_VERSION", "1.0.0"))
 ui.webui(entry="iris.js", api_prefix="/api/email/",
          pages=[page("email", "Email", element="iris-email", icon="mail", order=145, place="space",
-                     help="One mailbox check for all of {assistant}: Iris passes to every module the emails it asked for (Scout the listings, Expenses the PayPal receipts). Here you see subscriptions, latest deliveries and the state of the check, and you can check right away.")],
+                     badge={"source": "/api/email/count", "field": "waiting"},
+                     help="Who waits for an answer first, with an answer already prepared; then the other emails by group, and what {assistant} already took care of."),
+                # listed in the side bar that the plugin draws (ui/src/util.ts)
+                *(page(id_, title, element=element, detail=True, parent="email") for id_, title, element in (
+                    ("all", "All the emails", "iris-box"), ("sent", "Sent emails", "iris-box"), ("rules", "What I check for you", "iris-rules")))],
          quick_actions=[quick_action("check", "Check emails", "POST", "/api/email/check", icon="refresh",
                                      group="System", order=145)],
          searches=[search("mail", "Email", "/api/email/search", icon="mail", order=100)])
@@ -169,10 +218,11 @@ def _hecate(method: str, path: str, *, query: dict | None = None, body: dict | N
 
 
 class EmailSendRequest(BaseModel):
-    to: str
-    subject: str
+    to: str = ""
+    subject: str = ""
     body: str
     thread_id: str | None = None
+    reply_to: str = ""           # id of the mail answered: address, subject and conversation come from it
 
 
 class ModuleMaintenanceRequest(BaseModel):
@@ -200,6 +250,13 @@ class ModuleMaintenanceResponse(BaseModel):
 HUB_API_URL = os.getenv(
     "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 
+LLM_USECASES = [
+    llm_usecase(SORT, "Email · who waits for an answer", chain="fast",
+                help="Sorts the new mail by its headers and first words: who waits for you, what is an appointment, a package, news."),
+    llm_usecase(REPLY, "Email · prepared answers", chain="fast",
+                help="When you open a mail that waits: what they want in one sentence and two answers to choose from. You send."),
+]
+
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
@@ -225,6 +282,7 @@ def register_on_hub_startup() -> None:
             "when_to_use": "incoming mail routed to modules", "manual": "Routes new mail to the interested modules (push). Usually no need to call it directly.",
             "mcp_endpoint": f"{service_base_url.rstrip('/')}/mcp",
             "module_tool_domains": ["email"],
+            **llm_capabilities(LLM_USECASES),
             "mail_dispatch": "/api/email/incoming",
             **ui.capabilities(service_base_url),
         },
@@ -333,19 +391,28 @@ def email_search_box(q: str = "", limit: int = Query(default=5, ge=1, le=20)) ->
                       for m in (data.get("messages") or [])[:limit]]}
 
 
-@app.post("/api/email/send")
-def email_send(req: EmailSendRequest) -> dict[str, Any]:
-    """Prepare an email and ask the owner (``outbox.py``): this endpoint never sends."""
-    subject = req.subject
-    if req.thread_id and not subject.lower().startswith("re:"):
+def _prepare(req: EmailSendRequest) -> dict[str, Any]:
+    """Every email of Hestia goes through here: kept in the outbox, the owner is asked (``outbox.py``)."""
+    to, subject, more = req.to, req.subject, {}
+    if req.reply_to:
+        where = letters.target(req.reply_to)
+        to, subject = where["to"], where["subject"]
+        more = {"thread_id": where["thread_id"], "in_reply_to": where["in_reply_to"], "reply_to": req.reply_to}
+    elif req.thread_id and not subject.lower().startswith("re:"):
         subject = f"Re: {subject}"
     try:
-        outbox.prepare(req.to, subject, req.body)
+        outbox.prepare(to, subject, req.body, **more)
     except OutboxError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail)
     # ``confirm`` = «waiting for the owner» for the chat (no «Done»); the card itself is Hermes'.
     return {"status": "waiting_confirmation", "sent": False, "confirm": {"by": "notification"},
             "message": tr("The email is ready: read it in the notification and tap «Send». Until then it stays here.")}
+
+
+@app.post("/api/email/send")
+def email_send(req: EmailSendRequest) -> dict[str, Any]:
+    """Prepare an email and ask the owner: this endpoint never sends, not even for the page."""
+    return _prepare(req)
 
 
 class OutboxAnswer(BaseModel):
@@ -362,10 +429,14 @@ class OutboxRelease(BaseModel):
 def email_outbox_answer(email_id: str, req: OutboxAnswer) -> dict[str, Any]:
     """The owner's tap on the card (Hermes holds the code)."""
     try:
-        return outbox.answer(email_id, req.code, req.action, lambda eid, code: _hecate(
+        done = outbox.answer(email_id, req.code, req.action, lambda eid, code: _hecate(
             "POST", "api/gateway/email/send", body={"id": eid, "code": code}))
     except OutboxError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail)
+    mail = done.pop("reply_to", "")
+    if mail and req.action == "send":
+        letters.answered(mail)       # it no longer waits for an answer
+    return done
 
 
 @app.post("/api/email/outbox/{email_id}/release")
@@ -399,6 +470,7 @@ def _hub_call(service: str, method: str, path: str, *, body: Any = None, query: 
 
 
 dispatcher = Dispatcher(_hub_call)
+letters = Letters(Store(Hub(HUB_API_URL), "iris-store", name="iris"), Hub(HUB_API_URL), dispatcher.list)
 outbox = Outbox(_hub_call)
 
 
@@ -449,9 +521,136 @@ def email_incoming(req: IncomingRequest):
     """New mail headers from Hecate's watcher. 503 when a matched mail could not be stored, so Hecate keeps its
     cursor and offers the batch again (Archive dedupes what was already stored)."""
     out = dispatcher.incoming(req.messages, req.source)
+    matched = out.pop("matched", {})
+    threading.Thread(target=_new_letters, args=(req.messages, matched), daemon=True, name="iris-letters").start()
     if not out["ok"]:
         raise HTTPException(status_code=503, detail=out)
     return out
+
+
+def _new_letters(messages: list[dict], matched: dict[str, str]) -> None:
+    try:
+        letters.store.refresh()
+        if letters.take(messages, matched):
+            letters.sort()
+    except StoreUnavailable as exc:                  # the next look at the mailbox takes them
+        logger.warning("[🔄] event=letters_take_failed count=%d error=%s", len(messages), exc)
+
+
+# ── the owner's mail: who waits, groups, one mail, answers (letters.py) ───────────────────────────────
+@app.exception_handler(StoreUnavailable)
+def _store_down(_req, exc: StoreUnavailable):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=503, content={"detail": tr("Not available right now, try again")})
+
+
+@app.exception_handler(requests.RequestException)
+def _hub_down(_req, exc: requests.RequestException):
+    from fastapi.responses import JSONResponse
+    logger.warning("[🔄] event=iris_hub_unreachable error=%s", exc)
+    return JSONResponse(status_code=503, content={"detail": tr("Not available right now, try again")})
+
+
+@app.exception_handler(HubError)
+def _hub_error(_req, exc: HubError):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=exc.status if exc.status in (404, 422) else 503, content={"detail": tr("I can't read this email right now")})
+
+
+@app.get("/api/email/today")
+def email_today() -> dict[str, Any]:
+    """The «Email» page. It answers at once with what is known and looks at the mailbox in the background."""
+    out = letters.today()
+    stale = time.monotonic() - letters._last >= 300 or not letters.synced_at
+    if stale:
+        threading.Thread(target=letters.sync, daemon=True, name="iris-letters-sync").start()
+    return {**out, "looking": stale}
+
+
+@app.get("/api/email/count")
+def email_count() -> dict[str, int]:
+    letters.store.refresh()
+    return {"waiting": len(letters.waiting())}
+
+
+@app.get("/api/email/waiting")
+def email_waiting() -> dict[str, Any]:
+    """The same for the assistant and Telegram, short."""
+    if not letters.synced_at:
+        letters.sync()
+    d = letters.today()
+    if d["problem"] == "not_linked":
+        return {"status": "error", "error": tr("I can't read the mailbox: check in Connections that Google is linked")}
+    if d["problem"] and not d["arrived"]:
+        return {"status": "error", "error": tr("Email not reachable right now")}
+    rows = d["waiting"]
+    return {"status": "ok", "waiting": [{k: x[k] for k in ("id", "who", "address", "subject", "line", "at")} for x in rows],
+            "since_yesterday": [{"group": g["label"], "count": len(g["items"]), "done": g["done"]} for g in d["groups"]],
+            "display": display(tr("Who waits for an answer"), items=[item(x["who"], [x["line"] or x["subject"]]) for x in rows[:10]],
+                               lines=[f"{g['label']}: {len(g['items'])}" + (f", {g['done']}" if g["done"] else "") for g in d["groups"]]
+                               if rows else [tr("Nobody waits for you.")],
+                               actions=[action(tr("Answer {0}", x["who"][:24]), "email_answer", {"id": x["id"]}) for x in rows[:4]])}
+
+
+@app.get("/api/email/letters/{id}")
+def email_letter(id: str) -> dict[str, Any]:
+    return letters.open(id)
+
+
+class HelpRequest(BaseModel):
+    wish: str = ""
+
+
+@app.post("/api/email/letters/{id}/help")
+def email_letter_help(id: str, req: HelpRequest | None = None) -> dict[str, Any]:
+    """What they want, and answers to choose from; ``wish`` = what the owner wants to say."""
+    try:
+        return letters.help(id, (req or HelpRequest()).wish)
+    except (ValueError, KeyError) as exc:
+        logger.warning("[🔄] event=reply_not_prepared id=%s error=%s", id, exc)
+        raise HTTPException(status_code=503, detail=tr("I couldn't prepare an answer, write it yourself"))
+
+
+class DoneRequest(BaseModel):
+    id: str
+    done: bool = True
+
+
+@app.post("/api/email/letters/done")
+def email_letter_done(req: DoneRequest) -> dict[str, Any]:
+    try:
+        return letters.settle(req.id, req.done)
+    except KeyError:
+        raise HTTPException(status_code=404, detail=tr("I don't find this email"))
+
+
+class AnswerRequest(BaseModel):
+    id: str
+    text: str = ""
+
+
+@app.post("/api/email/answer")
+def email_answer(req: AnswerRequest) -> dict[str, Any]:
+    """An answer from the chat or Telegram; without ``text`` one is prepared. The owner reads it on the card."""
+    text = req.text.strip() or next((r["text"] for r in email_letter_help(req.id)["replies"]), "")
+    if not text:
+        raise HTTPException(status_code=503, detail=tr("I couldn't prepare an answer, write it yourself"))
+    return _prepare(EmailSendRequest(reply_to=req.id, body=text))
+
+
+@app.get("/api/email/box")
+def email_box(box: str = "all", q: str = "", limit: int = Query(default=40, ge=1, le=120)) -> dict[str, Any]:
+    """The whole mailbox or the sent mail, newest first; ``q`` = words, a name."""
+    where = "in:sent" if box == "sent" else "-in:sent -in:drafts -in:spam -in:trash"
+    data = _hecate("GET", "api/gateway/email/messages", query={"q": f"{q} {where}".strip(), "limit": limit, "light": "true"}, timeout=60)
+    if data.get("status") == "error":
+        return {"items": [], "problem": "not_linked" if data.get("action_required") else "offline"}
+    items = []
+    for m in data.get("messages") or []:
+        who, address = person(m.get("to" if box == "sent" else "from") or "")
+        items.append({"id": m["id"], "who": who, "address": address, "subject": m.get("subject"), "words": str(m.get("snippet") or "")[:240],
+                      "at": m.get("created_at"), "unread": "UNREAD" in (m.get("labels") or [])})
+    return {"items": items, "problem": "", "more": len(items) >= limit}
 
 
 @app.get("/api/email/dispatch")

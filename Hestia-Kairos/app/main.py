@@ -19,7 +19,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
 from hestia_common import recap
-from hestia_common.agenda_client import AgendaClient, job_rule
+from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.display import action, display, item, money
 from hestia_common.mail_client import MailClient, mail_rule
 from hestia_common.mcp_helpers import MCPTool, undo
@@ -150,7 +150,8 @@ def process_pending_mail() -> dict:
 def _mail_rules() -> list[dict]:
     words = kit.settings.get("kairos.mail.words", DEFAULT_MAIL_WORDS) or DEFAULT_MAIL_WORDS
     return [mail_rule(MAIL_KEY, "Emails with deadlines", path=f"{API}/mail", domain=DOMAIN, subject_contains=words,
-                      description="Bills, renewals, notices: Deadlines proposes the deadline, you confirm.")]
+                      description="Bills, renewals, notices: Deadlines proposes the deadline, you confirm.",
+                      group="Deadlines", icon="calendar", color="amber", done="the date waits for your yes", page="kairos:deadlines")]
 
 
 def _settings_changed(changed: dict) -> None:
@@ -278,6 +279,7 @@ kit.caps.update({**recap.capabilities(), **llm_capabilities([
 kit.capabilities(transfer.capabilities)
 kit.agenda_rules(lambda: [job_rule("kairos.daily", tr("Deadlines: notices"), service="kairos", path=f"{API}/daily",
                                    recurrence="FREQ=DAILY", start_at="2026-01-01T08:30:00", tz=kit.tz,
+                                   tells=tells("When a deadline is near, I remind you at {time}.", page="kairos:deadlines"),
                                    description="A notice at the advance warning and one on the day of the deadline.")])
 kit.on_warm(lambda: (mail.subscribe_async(_mail_rules), process_pending_mail()))
 kit.search("Deadlines", rows=lambda: deadlines.list(status=""), title=lambda d: d.get("title"), icon="clock", order=40,

@@ -6,6 +6,8 @@
 
 ---
 
+`payload.files` [{blob_id, name, mime}] of an event reaches the clients as it is: Telegram sends the files under the message (2026-12-22, «Send it to me on Telegram» of Documents).
+
 ## Responsibility
 
 Hermes receives generic domain events, matches them against active subscriptions, and delivers each
@@ -188,7 +190,7 @@ text and it is **never retracted** from Telegram. The inbox view and `GET /api/n
 | `GET` | `/api/ui/manifest` · `/ui/webui/hermes.js` | WebUI plugin manifest + bundle (plugin contract) |
 | `GET` | `/api/module/recap` | Daily recap piece «Notifications»: how many today, the important ones (warning/error), those still waiting for an answer; the recap itself (`replaces: athena.recap`) is excluded. Capability `recap_endpoint` |
 
-System subscription (`service.action_required`) is bootstrapped at startup for the user (`owner`,
+Every `service.action_required` uses it, whatever the domain of the module that asks. System subscription (`service.action_required`) is bootstrapped at startup for the user (`owner`,
 channel `{"type": "all"}` = every client; Telegram resolves `owner` to its `ALLOWED_USER_ID`); older `sys-action-required-<chat id>` subscriptions are
 deactivated so alerts are not sent twice.
 | `GET` | `/health` | Hermes health |
@@ -328,3 +330,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 - Every house of a batch is in the message: the ones the model did not link follow as a list (`_compact_lines`), prices in
   figures. `oracle_client.message_html` turns page tags (`<p>`, lists, headings) into lines: Telegram refuses them.
 - Local times in notices follow `TZ` (compose, default `Europe/Rome`).
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the reminder of what waits for an answer: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

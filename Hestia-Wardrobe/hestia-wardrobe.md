@@ -86,8 +86,10 @@ agenda job `wardrobe.signals` (daily 17:30, editable) → `POST /api/wardrobe/si
 
 Icons, never emoji (DESIGN-SYSTEM rule, `docs/work/2026-10-20-icons-in-clients`): `<hxk-icon name tone>`. Seasons leaf/sun/leaf/snowflake, favourites and rating star, rain umbrella, done check.
 
-Bundle `ui/src/index.ts` → `/ui/webui/wardrobe.js` (built in the Dockerfile). Pages: capi, items/:id, accessori,
-outfit, outfit/:id, what-to-wear, statistiche, liste, lists/:id, vocabolari. Widgets: oggi (auto, one-tap
+Bundle `ui/src/index.ts` → `/ui/webui/wardrobe.js` (built in the Dockerfile). Pages: start (the wardrobe's page: touch
+an item → every outfit that uses it, whole pictures; season filters, occasion only orders, both in the address),
+outfit, outfit/:id, pieces, pieces/:id, accessories, what-to-wear, stats, lists, lists/:id, vocabularies (all under `start`
+in the side bar). Widgets: oggi (auto, one-tap
 «Worn» chips), suggerito, lavanderia, dimenticati (auto), numeri (auto), ultimi. Quick action `worn`
 (chips = favourite outfits + today's idea, undo). Multi-select on Guardaroba: In lavanderia / Nell'armadio /
 Crea outfit / Da donare. A UI change needs `up-all.bat --build wardrobe`.
@@ -167,5 +169,17 @@ The search text of a garment and of an outfit holds the codes, the English label
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 Seasons are shown in the owner's language in statistics and suggestions, and the same colour said in two ways (`COLOR_ALIASES`) is counted once.
+
+### Start from an item (2026-12-22, dossier `docs/work/2026-12-22-pages-redesign` §3.1)
+
+- An outfit has `look` = {elegance, comfort, impact} 1–5 (`domain.LOOK`), next to `weather` {min_c, max_c, rain_ok}.
+- `GET /outfits?piece=<id>` and the tool `wardrobe_outfits` (`piece`, by name) answer «what do I wear with this».
+- `GET /outfits/{id}` adds `near`: the outfits with at least half of the same items that differ by one or two.
+- The outfit's own photo is its cover everywhere; without one the pictures of its items are put together. Clothes are never drawn.
+- Small sizes of a product photo on a plain light background are trimmed and squared (`photos.frame`); real photos and originals are untouched.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «what are you wearing» and the monthly review: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+**2026-12-23**: the treatment of photos (`photos.py`) moved to `hestia_common.photos`, shared with self care.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price of a garment is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.

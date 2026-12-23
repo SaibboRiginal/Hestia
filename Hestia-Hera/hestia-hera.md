@@ -13,7 +13,7 @@ gift ideas, notes, last contact and how often to hear from them
 - Cards in Archive `people-store` (kinds `person`, `interaction`). Search by id or by name (exact, then partial;
   more than one match → a clear «several people match: » error).
 - Every date of a card becomes a yearly **special event** in the calendar: `POST /route/chronos/api/special` with the
-  stable key `hera-<person id>-<n>` and `by: "hera"`, so the owner's edits in the calendar win. Lead time per date
+  stable key `hera-<person id>-<date id>` (older dates keep the number they had) and `by: "hera"`, so the owner's edits in the calendar win. Lead time per date
   (default 7 days); the calendar sends the lead notice and the greeting.
 - On the day the calendar pushes `special_moment` (capability `special_moment_endpoint` = `/api/people/moment`):
   Hera answers with a Hermes notice of the gift ideas still open («Idee per Anna»).
@@ -21,23 +21,27 @@ gift ideas, notes, last contact and how often to hear from them
   notice per person due a call, with the action «Talked» (`POST /api/people/{id}/contact`); `replaces` keeps one.
 - The assistant saves what it hears in conversations: `people_gift_idea`, `people_like` (dedup case-insensitive).
 - Recap piece «People» (dates of the next days). Export/import sections `people`, `contacts`.
-- Never talks to the owner directly (Hermes), never calls models.
+- Things to remember (`facts`), gifts with a state `idea → planned → given`: planned = a reminder in the calendar (`POST api/agenda/calendar/reminder`),
+  removed when the gift is given, goes back to an idea or is deleted. `suggestion` = one gift thought of by Oracle (use case `hera.gift`) from
+  tastes, facts and past gifts; kept as a proposal, the refused ones are not proposed again.
+- Never talks to the owner directly (Hermes). Knows only what the owner tells: no messages are read.
 
 ## API (`/api/people`)
 
 `GET/POST /api/people` · `GET /upcoming?days=` · `GET/PUT/DELETE /{id}` · `POST /{id}/contact {note?, date?}` ·
 `POST /moment` (calendar push) · `POST /daily` (agenda job). Tools also as REST under `/api/people/tools/<name>`. For the WebUI page:
-`POST /{id}/gift {idea}` · `POST /{id}/gift/{gift_id}/done` · `POST /{id}/like {text, dislike?}`.
+`POST /{id}/gift {idea}` · `POST /{id}/gift/{gift_id}/done` · `POST /{id}/like {text, dislike?}` · `PUT /{id}/gift/{gift_id} {state}` · `POST /{id}/fact {text}` ·
+`DELETE /{id}/item/{fact|like|dislike|gift|date}?ref=` · `POST /{id}/suggest {again?}` · `POST /{id}/suggest/take`.
 
 ## Tools (Telegram area «People»)
 
 `people_list`, `people_get`, `people_add`, `people_update` (`date_label` + `date_day` add a date), `people_delete`,
-`people_gift_idea`, `people_like`, `people_contact`, `people_upcoming`. Dates: `GG/MM`, `GG/MM/AAAA`, `AAAA-MM-GG`;
+`people_gift_idea`, `people_like`, `people_contact`, `people_upcoming`, `people_remember`, `people_forget`, `people_gift_state`, `people_gift_suggest`. Dates: `GG/MM`, `GG/MM/AAAA`, `AAAA-MM-GG`;
 a day that does not exist (31/02) is refused; 29/02 falls on 28/02 in common years.
 
 ## WebUI plugin
 
-Pages **People** (`hera-people`: list, search, new person, upcoming dates) and **Person** (`person/:id`: dates, gift ideas to mark done, likes, notes, «Talked», delete); widget «Upcoming dates» (only the dates: title and link to the page are the frame's). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
+Pages **People** (`hera-people`: who matters at the left, the chosen person at the right), **Person** (`person/:id`, the same on a phone), **Special dates** (`dates`, by month) and **Gift ideas** (`gifts`: to get, ideas, given), with one side bar (`peopleSide`); widget «Upcoming dates» (only the dates: title and link to the page are the frame's). Built from `ui/` in the image (`hestia_common.module_kit` `kit.webui`).
 
 ## Tests
 
@@ -64,3 +68,5 @@ Provider «People» for the WebUI «Search everything» box: `GET /api/people/se
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Near dates are said as «today», «tomorrow», «in N days» in the cards.
+
+**2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: «who you have not heard from»: a sentence of «Notices and planned things» (`tells=` on the agenda rule).

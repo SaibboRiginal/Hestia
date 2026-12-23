@@ -214,6 +214,11 @@ def test_localize_keeps_page_ids_of_a_plugin_catalog(monkeypatch):
                             "element": "x-today", "open_page": "today"}]
 
 
+def test_localize_never_translates_a_brand():
+    from hestia_common import i18n
+    assert i18n.localize({"brand": "Next", "store": "Next", "label": "Next"}, "it") == {"brand": "Next", "store": "Next", "label": "Prossimo"}
+
+
 def test_localize_leaves_codes_alone_and_translates_labels(monkeypatch):
     """Daily use 2026-12-22: «sold» became «venduto» in the data, so filters, colours and save-back broke in Italian."""
     from hestia_common import i18n

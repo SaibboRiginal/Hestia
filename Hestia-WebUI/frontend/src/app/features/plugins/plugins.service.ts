@@ -9,7 +9,7 @@ import { DialogService, ToastService } from '../../ui';
 import { ThemeService } from '../../core/theme/theme.service';
 import { CentralSettingsApi, apiError } from '../settings/central-settings.api';
 import {
-  Dashboard, DashboardItem, PluginBundle, PluginCatalog, PluginModule, PluginPage, PluginWidget, QuickActionDef, WidgetSize,
+  Dashboard, DashboardItem, PluginBundle, PluginCatalog, PluginModule, PluginPage, PluginWidget, QuickActionDef, WidgetSize, SideGroup, SideLink, SideMonth,
 } from './plugins.types';
 import { tr, named, localize } from '../../core/i18n';
 
@@ -62,6 +62,8 @@ export class PluginsService {
   readonly navPinned = signal<string[]>([]);
   readonly navCollapsed = signal<string[]>([]);
   /** Counters next to plugin pages that declare a `badge` (page id → number). */
+  /** What the page on screen lists in the side bar (host.side). */
+  readonly side = signal<SideGroup[]>([]);
   readonly badges = signal<Record<string, number>>({});
   readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 
@@ -123,6 +125,9 @@ export class PluginsService {
     window.addEventListener('online', () => { this.online.set(true); this.emitAll('online'); void this.refreshCatalog(); });
     window.addEventListener('offline', () => { this.online.set(false); this.emitAll('offline'); });
   }
+
+  /** The catalog is here (asked for if it is not): who needs to know a module's kind before drawing. */
+  async ready(): Promise<void> { if (!this.catalog()) await this.refreshCatalog(); }
 
   async refreshCatalog(fresh = false): Promise<void> {
     try {
@@ -374,6 +379,13 @@ export class PluginsService {
       confirm: (title: string, text: string, o?: { label?: string; danger?: boolean }) => svc.dialogs.confirm(title, text, o?.label ?? tr('Confirm'), !!o?.danger),
       assistant: (o: { label: string; hints?: Record<string, string | number>; prompt?: string; suggestions?: string[] }) =>
         svc.assistant.open({ page: `plugin:${module}`, intent: 'ask', label: o.label, hints: { module, ...(o.hints ?? {}) }, prompt: o.prompt, suggestions: o.suggestions }),
+      say: (text: string, hints?: Record<string, string | number>) =>
+        svc.mascot.say(text, AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(hints ?? {}) } })),
+      side: (sections: { label?: string; month?: SideMonth; items: (Omit<SideLink, 'link' | 'query'> & { page?: string; query?: Record<string, string> })[] }[]) => {
+        svc.side.set(sections.map(s => ({ ...s, items: s.items.map(i => ({ ...i, link: i.page ? svc.link(module, i.page) : '', query: i.query ?? {} })) })));
+      },
+      seat: (el: HTMLElement | null) => { svc.mascot.seat.set(el); },
+      box: () => { svc.mascot.box.set(true); },
       notify: (title: string, body?: string, o?: { tag?: string }) => notify(title, body, o?.tag),
       // What the owner just did → a short reaction of the mascot by fixed rules (piece 4 of the WebUI rethink).
       event: (kind: string, data?: Record<string, unknown>) => (kind === 'changed' ? svc.touch(module) : svc.mascot.pageEvent(kind, data ?? {}, module)),

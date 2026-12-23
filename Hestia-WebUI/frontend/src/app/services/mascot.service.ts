@@ -67,6 +67,13 @@ export class MascotService {
   readonly reaction = signal<Reaction | null>(null);
   readonly chatOpen = signal(false);
   readonly present = signal(false);
+  /** Where a module page wants the assistant's figure (SDK `hxk-hero`); gone with the page. While there
+   *  is one the page needs no free strip at the bottom: the figure is up there, and off it it stands beside the controls. */
+  readonly seat = signal<HTMLElement | null>(null);
+  /** The page has its box at the bottom: no free strip under it, the figure stands next to it. */
+  readonly box = signal(false);
+  /** A sentence written in a page's box, waiting for the mini chat to send it. */
+  readonly outbox = signal<{ text: string; context: string } | null>(null);
   /** Text put in the mini chat's box by a reaction's action («Talk about it»). */
   readonly draft = signal('');
   /** Where the assistant's figure stays (px, its middle): the mini chat opens next to it. */
@@ -102,6 +109,9 @@ export class MascotService {
     if (action.prompt) this.draft.set(action.prompt);
     this.chatOpen.set(true);
   }
+
+  /** The box of a page: the mini chat opens and sends it, with the page as context. */
+  say(text: string, context = ''): void { this.outbox.set({ text, context }); this.chatOpen.set(true); }
 
   dismiss(): void { clearTimeout(this.timer); this.reaction.set(null); }
 
