@@ -477,3 +477,5 @@ Recaps, thinking and talk windows follow the local day and hours: `TZ` in the co
 Times («3 min ago») and the mood label of the plugin are in the owner's language.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the page of the recaps reads their HTML with the browser's parser and draws only words and bold.
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a thought started by hand that fails answers with the kind of error; the whole text is in the log (`manual_brief_failed`).

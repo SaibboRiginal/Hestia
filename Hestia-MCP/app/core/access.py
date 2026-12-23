@@ -30,6 +30,7 @@ _STORE = "api/mcp-access-store/accesses"
 class AccessError(Exception):
     def __init__(self, message: str, status_code: int = 400):
         super().__init__(message)
+        self.message = message          # written for who asked; the technical cause goes to the log
         self.status_code = status_code
 
 
@@ -87,7 +88,8 @@ class AccessStore:
                                  json={"method": method, "headers": {}, "query": {}, "body": body,
                                        "timeout_seconds": self.timeout}, timeout=self.timeout + 3)
         except Exception as exc:  # noqa: BLE001
-            raise AccessError(f"Archive unreachable: {exc}", 503)
+            logger.warning("event=mcp_access_archive_unreachable error=%s", exc)
+            raise AccessError("Archive unreachable", 503) from exc
         if resp.status_code != 200:
             raise AccessError(f"Hub returned {resp.status_code}", 503)
         routed = resp.json() or {}

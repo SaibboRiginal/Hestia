@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat |
-| **Status** | In progress (medium notes) |
+| **Status** | Done |
 
 ## 1. Today (verified in code and on GitHub)
 
@@ -48,7 +48,12 @@ a copy of the repository gives the same notes at the same lines.
 | URL checks in tests | 4 | exact comparisons |
 | Browser: tags removed by pattern, weak random ids | 4 | `DOMParser`, `crypto.getRandomValues` |
 
-Medium notes (exceptions shown in answers: 29; log lines with typed values: 13): next step.
+Medium notes:
+
+| What | How many | Fix |
+|---|---|---|
+| Text of an exception in an answer | 29 | `hestia_common.errors.why`: message kept when raised on purpose, only the kind for library errors; the rest in the log |
+| Value of a request written in the WebUI log | 13 | `LogText.Line`: one line only |
 
 No new setting or endpoint.
 

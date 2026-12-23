@@ -878,6 +878,9 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
+- an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
+  raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
+- in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
 ## Dependency and Flow Map

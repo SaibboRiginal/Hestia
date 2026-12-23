@@ -555,3 +555,5 @@ Errors of the Forge and of the repairs that reach a client are sentences in the 
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 On the phone the lists of the Development page stay inside the screen and their rows keep their height.
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Docker does not answer or a container does not restart, the answer says only the kind of error; the whole text is in the log (`forge_restart_no_docker`, `forge_restart_failed`).

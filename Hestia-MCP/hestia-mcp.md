@@ -195,3 +195,5 @@ The commands page shows the choices of a field translated; the value sent stays 
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 The token just created is wrapped inside its card on the phone; its title is in the owner's language.
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the answer to an external AI when the archive cannot be reached no longer contains the internal address.

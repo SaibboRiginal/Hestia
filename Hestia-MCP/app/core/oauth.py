@@ -445,7 +445,7 @@ class OAuthServer:
             except OAuthError as exc:
                 return exc.response()
             except AccessError as exc:
-                return OAuthError("temporarily_unavailable", str(exc), 503).response()
+                return OAuthError("temporarily_unavailable", exc.message, 503).response()
 
         @router.get("/oauth/authorize")
         def authorize(request: Request):
@@ -467,7 +467,7 @@ class OAuthServer:
                     logger.info("event=mcp_oauth_token_refused error=invalid_grant reason=%s", exc.description)
                 return exc.response()
             except AccessError as exc:
-                return OAuthError("temporarily_unavailable", str(exc), 503).response()
+                return OAuthError("temporarily_unavailable", exc.message, 503).response()
 
         @router.post("/oauth/revoke")
         async def revoke(request: Request):
@@ -476,7 +476,7 @@ class OAuthServer:
             except OAuthError as exc:
                 return exc.response()
             except AccessError as exc:
-                return OAuthError("temporarily_unavailable", str(exc), 503).response()
+                return OAuthError("temporarily_unavailable", exc.message, 503).response()
             return JSONResponse({}, headers={"Cache-Control": "no-store"})
 
         # Consent page (WebUI, behind its login) — never reachable from the door.
@@ -484,7 +484,7 @@ class OAuthServer:
             try:
                 return fn()
             except AccessError as exc:
-                return JSONResponse({"detail": str(exc)}, status_code=exc.status_code)
+                return JSONResponse({"detail": exc.message}, status_code=exc.status_code)
 
         @router.get("/api/mcp/oauth/requests/{request_id}")
         def consent_request(request_id: str):

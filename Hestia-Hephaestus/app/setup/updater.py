@@ -383,7 +383,11 @@ def _compose_build(repo: Path, svc: str) -> tuple[str, str] | None:
 
 
 class UpdateRefused(Exception):
-    pass
+    """The owner reads ``message``."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
 
 
 class UpdateFailed(Exception):

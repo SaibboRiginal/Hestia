@@ -15,6 +15,7 @@ from . import adapt as adapt_engine
 from . import catalog, domain, goals as goals_engine, importer, progression, records
 from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hercules.service")
@@ -963,7 +964,7 @@ class Hercules:
                 rows.append({"kind": kind, "id": rid, "data": data, "updated_at": updated,
                              **domain.index_columns(kind, data)})
             except domain.Invalid as exc:
-                rejected.append({"op_id": op.get("op_id"), "kind": kind, "id": rid, "error": str(exc)})
+                rejected.append({"op_id": op.get("op_id"), "kind": kind, "id": rid, "error": why(exc)})
         self.store.refresh(force=True)
         was_done = {r["id"] for r in rows if r["kind"] == "session"
                     and (self.store.data("session", r["id"]) or {}).get("status") == "done"}

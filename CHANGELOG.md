@@ -6,6 +6,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 - The installer check on a Mac runs on the Intel ones, because GitHub often had no other free and reported a failure; the automatic checks use current versions and a read-only token; all the unread GitHub notices were checked → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - The 29 serious security notes of GitHub are solved: very long texts no longer slow a module down, the secret of the Google app is kept in one place only, a log line no longer names what you typed in a private form → `docs/work/2026-12-23-github-notices/` [ext-chat]
+- The 42 medium security notes of GitHub are solved: when something fails the answer says what went wrong without internal addresses or paths, which stay in the log, and nobody can add a false line to the WebUI log → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - No email leaves without your tap: the assistant prepares it, a notification shows recipient, subject and the whole text with «Send» and «Don't send», and the mailbox refuses anything you did not approve, whoever asks → `docs/work/2026-12-23-nothing-leaves-without-ok/` [ext-chat]
 
 ## 2026-12-22

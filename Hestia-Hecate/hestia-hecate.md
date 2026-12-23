@@ -463,4 +463,4 @@ goes to the log; a token that cannot be written to `data/` keeps its old `.env` 
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 What a client reads when mail, calendar or Drive is not linked is how to link it (`_mail_problem`); the technical reason stays
-in the log.
+in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»

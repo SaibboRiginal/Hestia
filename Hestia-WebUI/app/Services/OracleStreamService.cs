@@ -162,7 +162,7 @@ public class OracleStreamService
             body["client_instructions"] = clientInstructions;
 
         _logger.LogInformation("event=oracle_document_stream_start session={S} file={F} mime={M} size={B}",
-            sessionId, filename, mimeType, fileBytes.Length);
+            LogText.Line(sessionId), LogText.Line(filename), LogText.Line(mimeType), fileBytes.Length);
 
         var envelope = new
         {

@@ -366,3 +366,5 @@ The counters of the houses page agree in number («1 house followed»).
 A listing without an address stays without a position until the address is known: the missing value used to be looked up as the word «None», a town
 near Turin, so the house fell out of the searches by distance and never came back. Positions already stored that way are put right by the next
 check of the houses (`has_position`).
+
+**2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a cycle that fails keeps in its state the message of an error raised on purpose, or only its kind; the whole text is in the log.

@@ -499,3 +499,7 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    (live rules only) → due jobs fired through Hub; one item → `external_ids=<key>`.
 3. Tool call: client → Hestia-MCP `/mcp` (worker thread) → Hub → module REST path or `/mcp` (sync handler in a
    worker thread) — a slow tool never blocks another call nor the health check.
+
+### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
+Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
+when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library.

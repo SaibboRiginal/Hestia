@@ -55,7 +55,7 @@ public class CentralSettingsController : ControllerBase
         dict["actor"] = Client;
         dict.Remove("reason");
         ScopeTarget(dict);
-        _logger.LogInformation("event=webui_central_setting_set key={Key}", key);
+        _logger.LogInformation("event=webui_central_setting_set key={Key}", LogText.Line(key));
         return Wrap(() => _hub.RoutePutAsync(Svc, KeyPath(key), dict));
     }
 

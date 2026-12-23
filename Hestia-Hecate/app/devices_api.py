@@ -24,6 +24,7 @@ from fastapi import APIRouter, Body, Header, HTTPException
 
 from core.hecate_settings import PHONE_APPS, PHONE_HOME_WIFI, settings as hecate_settings
 from providers.garmin import GarminError, GarminService
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hecate.devices")
@@ -161,9 +162,9 @@ def garmin_sync(body: dict = Body(default={})):
                 _presence().signal("wearable.woke_at", sleep["end"], meta={"module": "hecate", "source": "garmin"},
                                    ttl_seconds=18 * 3600)
     except GarminError as exc:
-        garmin.last_error = str(exc)
+        garmin.last_error = why(exc)
         logger.warning("[🔄] event=garmin_sync_failed error=%s fallback=next_job", exc)
-        return {"status": "error", "detail": str(exc)}
+        return {"status": "error", "detail": why(exc)}
     except Exception as exc:  # noqa: BLE001
         garmin.last_error = type(exc).__name__
         logger.warning("[🔄] event=garmin_sync_failed error=%s fallback=next_job", exc)

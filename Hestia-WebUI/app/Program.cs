@@ -265,7 +265,7 @@ if (Directory.Exists(staticDir))
 app.MapGet("/api/logs/level", () => new { level = "Information" });
 app.MapPost("/api/logs/level", (LevelRequest req) =>
 {
-    app.Logger.LogInformation("event=log_level_change_requested level={Level}", req.Level);
+    app.Logger.LogInformation("event=log_level_change_requested level={Level}", LogText.Line(req.Level));
     return Results.Ok(new { status = "ok", level = req.Level });
 });
 

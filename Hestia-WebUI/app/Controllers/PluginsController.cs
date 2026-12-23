@@ -63,7 +63,8 @@ public class PluginsController : ControllerBase
         var prefix = await _catalog.PrefixAsync(module, HttpContext.RequestAborted);
         if (prefix is null || !PluginCatalog.Allowed(prefix, target))
         {
-            _logger.LogWarning("event=plugin_call_forbidden module={Module} path={Path}", module, target);
+            _logger.LogWarning("event=plugin_call_forbidden module={Module} path={Path}",
+                LogText.Line(module), LogText.Line(target));
             return StatusCode(403, new { detail = "path not allowed for this plugin" });
         }
         object? body = null;

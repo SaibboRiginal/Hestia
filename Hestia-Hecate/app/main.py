@@ -30,6 +30,7 @@ from core.outbound import HOW_TO as OUTBOUND_HOW_TO, outbound_servers
 from core.mail_watch import MailWatcher
 from core.hecate_settings import (ACTION_NOTIFY_COOLDOWN, AUTH_RECHECK_INTERVAL, CALENDAR_BACKFILL_DAYS,
                                   PERSONAL_PLACES, WEATHER_CACHE_MINUTES, settings as hecate_settings)
+from hestia_common.errors import why
 from hestia_common.i18n import current, t as tr  # fixed texts in the owner's language
 
 load_dotenv()
@@ -911,8 +912,9 @@ def gateway_calendar_create(body: dict):
                 }
             )
         except Exception as exc:
+            logger.warning("event=calendar_create_failed provider=%s error=%s", row.name, exc)
             results.append({"provider": row.name, "success": False,
-                           "event_id": None, "error": str(exc)})
+                           "event_id": None, "error": why(exc)})
 
     total_created = sum(1 for result in results if result.get("success"))
     return {
@@ -994,10 +996,10 @@ def gateway_calendar_ensure(body: dict):
     try:
         calendar_id = target.ensure_calendar(name)
     except NotImplementedError as exc:
-        return {"status": "unsupported", "provider": provider_name, "name": name, "error": str(exc)}
+        return {"status": "unsupported", "provider": provider_name, "name": name, "error": why(exc)}
     except Exception as exc:
         logger.warning("[🔄] event=calendar_ensure_failed provider=%s error=%s", provider_name, exc)
-        return {"status": "error", "provider": provider_name, "name": name, "error": str(exc)}
+        return {"status": "error", "provider": provider_name, "name": name, "error": why(exc)}
     _owned_calendars[(provider_name, name)] = calendar_id
     logger.info("event=calendar_ensured provider=%s name=%s", provider_name, name)
     return {"status": "ok", "provider": provider_name, "name": name, "calendar_id": calendar_id}
@@ -1093,7 +1095,9 @@ def _parse_since(since: str | None) -> datetime | None:
 
 def _mail_problem(exc: MailUnavailable) -> str:
     """What the owner reads: how to get mail back, never the technical reason (it is in the log)."""
-    return tr("Google is not linked: link it from the Connections page of the site.") if exc.auth_required else str(exc)
+    if exc.auth_required:
+        return tr("Google is not linked: link it from the Connections page of the site.")
+    return tr("Google does not answer: try again in a minute.")
 
 
 def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
@@ -1743,7 +1747,7 @@ def _poll_google_device_flow() -> dict:
         data = resp.json() if resp.content else {}
     except Exception as exc:
         logger.error("event=google_device_flow_poll_error error=%s", exc)
-        return {"status": "pending", "provider": "google", "mode": "device_code", "error": str(exc)}
+        return {"status": "pending", "provider": "google", "mode": "device_code", "error": why(exc)}
 
     if resp.status_code == 200 and "access_token" in data:
         expires_in = int(data.get("expires_in") or 3600)
@@ -1943,7 +1947,7 @@ def _poll_microsoft_oauth() -> dict:
         return {"status": "error", "provider": "microsoft", "error": result.get("error_description", error)}
     except Exception as exc:
         logger.error("event=microsoft_oauth_poll_error error=%s", exc)
-        return {"status": "error", "provider": "microsoft", "error": str(exc)}
+        return {"status": "error", "provider": "microsoft", "error": why(exc)}
 
 
 # ---------------------------------------------------------------------------
