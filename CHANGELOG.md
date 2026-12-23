@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-23
+
+- Hestia in Claude switches on by itself when a new chat starts by calling the assistant («Ciao Hestia, …»); `/hestia` alone switches it on and off, and typing it lists every choice with what it does → `docs/work/2026-10-30-hestia-in-claude/` [ext-chat]
+
 ## 2026-12-22
 
 - The check before a release also opens the site in a browser: the characters are drawn and an external AI can be allowed → `docs/work/2026-10-30-one-click-setup/` [ai]

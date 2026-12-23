@@ -387,6 +387,8 @@ Hestia's one MCP server (`POST /mcp`, standard MCP over Streamable HTTP).
   fix) and *Fix* / *Start* hands the repair to Claude, who acts with its own tools on the computer where Hestia runs
   (start and restart of Hestia's containers only; anything else waits for the owner), so it works also when Hestia is down.
   Not allowed yet is not a fault: *Connect* opens the consent page (`claude mcp login`).
+  In a chat where nobody chose a mode yet, a first message that calls the assistant by name switches it on before Claude reads
+  it (`callsHer`, a local rule, no model); `/hestia` alone toggles, and each choice is also a command of its own in the menu.
 
 ---
 
