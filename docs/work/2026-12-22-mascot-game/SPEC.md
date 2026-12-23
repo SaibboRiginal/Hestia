@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.6 |
+| **Version** | 1.7 |
 | **Source** | user via external chat (2026-11-19 vision, 2026-12-22 answers and explicit go) |
-| **Status** | Implemented (7 PRs); run with the real ComfyUI and the whole stack by the owner pending |
+| **Status** | Implemented (9 PRs); run with the real ComfyUI and the whole stack by the owner pending |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -117,3 +117,18 @@ The owner found the pixel art ones ugly and chose from numbered pictures:
 - The drawings (`tools/mascot_art/drawings/`) come from a free image model run once; Hestia needs no model to show them.
 - **Window resized**: the ground and the blocks are updated at every step, whoever is on a block stays on it, nobody can be below the
   ground; the page is read again only when the size stops changing, a few milliseconds a frame.
+
+## 13. One size for all, more to do together (v1.7)
+- **Same size, same area to click**: on the page every assistant is 116 px tall and every pet 60 px, like the first ones, whoever drew
+  them. The site measures the still body in the sheet, not the frame (`PAGE` in `sprite.ts`); the area that takes the pointer and the
+  body of the physics are the same for every character of a role. The size chosen by the owner still multiplies all.
+- **Pet and pointer**: a click is a caress, more of them a hop and a game, six in five seconds and it sulks, turns its back and goes
+  elsewhere (stroking it makes peace). Clicked while asleep it is startled. After a click it runs along with the pointer for at most 6 s. It
+  hops to a pointer that stops over its head. A click on an empty place of the page calls it, with a pause between two calls. Shaken in the
+  hand it is dizzy when it lands. Never while the owner writes; no new game starts by itself.
+- **Assistant and pointer**: a wave to who comes near after two minutes, a smile when stroked (the third time it judges), an eye-roll when
+  the pointer is shaken in front of it or it is clicked four times in a row. The click still opens the chat.
+- **The two together** (`together.ts`): the pet that goes to the assistant gets a caress, a trick on request or gives a fright, in turn. Left in
+  the assistant's arms it stays there 3 s; the assistant put next to it strokes it. Nothing of this when the assistant is busy.
+- Small signs over the head (heart, note, !, ?, stars, puff) say what they feel. New animations: surprised (both), dizzy and sulk (pet); a
+  character without them uses the nearest one.

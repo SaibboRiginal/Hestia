@@ -134,6 +134,7 @@ const ICONS: Record<string, string> = {
   rain: 'M7 14a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 14M8 17l-1 3M12 17l-1 3M16 17l-1 3',
   snow: 'M7 14a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 14M8 18h.01M12 18h.01M16 18h.01M10 21h.01M14 21h.01',
   storm: 'M7 15a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 15M13 12l-3 5h4l-3 5',
+  music: 'M9 18V6l11-2v12M9 18a2.8 2.8 0 1 1-5.6 0A2.8 2.8 0 0 1 9 18zM20 16a2.8 2.8 0 1 1-5.6 0 2.8 2.8 0 0 1 5.6 0z',
   wind: 'M3 8h10a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7',
   run: 'M13 4.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 0 0-3 0M6 21l3.5-5 3 2.5V13l-2.5-2.5L13 8l2.5 3.5H19M9 9l2-1.5M10.5 16L8 12',
   briefcase: 'M4 7h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18',
@@ -154,7 +155,7 @@ const TONES: Record<string, string> = {
          stroke="currentColor" [attr.stroke-width]="stroke()" stroke-linecap="round" stroke-linejoin="round">
       <path [attr.d]="path()" />
     </svg>`,
-  styles: [`:host { display: inline-flex; flex-shrink: 0; line-height: 0; }`],
+  styles: [`:host { display: inline-flex; flex-shrink: 0; line-height: 0; } svg { fill: var(--icon-fill, none); }`],
 })
 export class IconComponent {
   name = input.required<string>();
