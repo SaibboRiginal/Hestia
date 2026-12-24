@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- The check before a release can start from an older version too, for who skipped one → `docs/work/2026-10-30-one-click-setup/` [ai]
 - The security analysis of GitHub was repeated on the whole of Hestia before 1.1.0: a search of the documents or of the data that fails no longer shows internal addresses in its answer → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - Last of three review rounds before 1.1.0, everything used as a person does: an alert turned off can be turned on again from Telegram, a commitment is closed by choosing it, a new PC receives the reminders and the runs too, the installer asks before stopping another Hestia, `up-all` on an installed release no longer rebuilds every module → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
 - Second of three review rounds before 1.1.0: when a part of Hestia is off she says she cannot read it instead of «nothing planned» or «no notifications», a routine or a reminder that did not reach you is told later, a question you could not answer comes back, importing your data warns about the pictures that would be missing, the search names what did not answer → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
