@@ -83,8 +83,11 @@ export class LiveVoiceService {
     try {
       const cfg = await this.voice.get<any>('live').catch(() => ({}));
       this.silenceMs = Number(cfg?.silence_ms) || this.silenceMs;
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!this.on) { stream.getTracks().forEach(t => t.stop()); return; }   // closed while the browser was asking
+      this.stream = stream;
       this.ctx = new AudioContext();
+      void this.ctx.resume();                    // some browsers start it asleep: the level would stay at zero
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 1024;
       this.ctx.createMediaStreamSource(this.stream).connect(this.analyser);

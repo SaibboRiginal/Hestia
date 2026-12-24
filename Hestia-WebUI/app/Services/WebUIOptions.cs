@@ -15,7 +15,6 @@ public class WebUIOptions
     public double TokenLifetimeHours { get; set; } = 72;
     public int RateLimitPerMinute { get; set; } = 60;
     public int MaxUploadSizeMB { get; set; } = 50;
-    public string CorsOrigin { get; set; } = "*";
     public string StaticDir { get; set; } = "wwwroot";
     public string OracleClientInstructions { get; set; } = "";
 }

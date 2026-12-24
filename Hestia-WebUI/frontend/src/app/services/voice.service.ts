@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { tr } from '../core/i18n';
+import { htmlText } from '../core/clipboard';
 
 /**
  * Voice in the WebUI (dossier docs/work/2026-10-20-voice-module §7). The browser only records and plays:
@@ -34,10 +35,7 @@ export function b64ToBlob(b64: string, mime: string): Blob {
 
 /** Plain text of a rendered answer (the voice module also drops markdown, links and code). */
 export function speakableText(html: string): string {
-  const el = document.createElement('div');
-  el.innerHTML = html;
-  el.querySelectorAll('pre, code, table').forEach(n => n.remove());
-  return (el.innerText || el.textContent || '').trim();
+  return htmlText(html, 'pre, code, table');
 }
 
 export function recorderMime(): string {

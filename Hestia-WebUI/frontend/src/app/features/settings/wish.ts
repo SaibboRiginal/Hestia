@@ -60,9 +60,12 @@ export class WishService {
 
   async yes(): Promise<void> {
     this.saving.set(true);
-    for (const c of this.changes()) await c.apply();      // a central setting says by itself how it went, with «undo»
-    this.saving.set(false);
-    this.clear();
+    try {
+      for (const c of this.changes()) await c.apply();    // a central setting says by itself how it went, with «undo»
+      this.clear();
+    } catch (e) {
+      this.toast.error(apiError(e, tr('Saving failed')));
+    } finally { this.saving.set(false); }
   }
 
   private nothing(): void { this.answer.set({ text: tr("I found nothing here that does this: try other words, or look for it here below.") }); }
@@ -71,9 +74,9 @@ export class WishService {
     const mine = local.find(l => l.key === key);
     if (mine) {
       const name = (v: unknown) => mine.options.find(o => o.value === v)?.label ?? String(v ?? ''), old = mine.value;
-      return { label: mine.label, before: name(old), after: name(value), apply: () => {
-        mine.set(value);
-        this.toast.show(tr('{0}: saved', mine.label), 'success', { label: tr('Undo'), run: () => void mine.set(old) });
+      return { label: mine.label, before: name(old), after: name(value), apply: async () => {
+        await mine.set(value);
+        this.toast.show(tr('{0}: saved', mine.label), 'success', { label: tr('Undo'), run: () => void Promise.resolve(mine.set(old)).catch(e => this.toast.error(apiError(e, tr('Saving failed')))) });
       } };
     }
     const item: SettingItem | undefined = this.store.items().find(i => i.key === key);

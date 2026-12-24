@@ -33,12 +33,6 @@ export const fmt = {
   /** Always 24h HH:mm, whatever the browser/OS locale (user rule). */
   time: (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
   dateTime: (d: Date) => `${d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })} ${fmt.time(d)}`,
-  relative: (d: Date) => {
-    const diff = Math.round((d.getTime() - Date.now()) / 60_000);
-    const abs = Math.abs(diff);
-    const s = abs < 60 ? `${abs} min` : abs < 1440 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} g`;
-    return diff >= 0 ? tr('in {0}', s) : tr('{0} ago', s);
-  },
 };
 
 /** <input type="datetime-local"> value ↔ Date (local time). */

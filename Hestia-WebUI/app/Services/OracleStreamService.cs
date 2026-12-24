@@ -176,7 +176,7 @@ public class OracleStreamService
             resp = await _http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, cts.Token);
             resp.EnsureSuccessStatusCode();
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)   // else: nobody answered in time = an error
         {
             _logger.LogInformation("event=hub_stream_cancelled");
             fatalEvent = new OracleEvent("status", Content: "Stream cancelled");

@@ -12,6 +12,7 @@ import { MicRecorder, VoiceService, b64ToBlob, blobToB64 } from '../../services/
 import { DEFAULT_ASSISTANT, IdentityService } from '../../services/identity.service';
 import { BrainCatalog, BrainChoice, CloudProvider, Download, LocalModel, Runtime, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
 import { locale, tr, TrPipe } from '../../core/i18n';
+import { copyText } from '../../core/clipboard';
 
 type Screen = 'welcome' | 'who' | 'models' | 'memory' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
 /** What the server stores, derived from the choices: something at home, something in the cloud, or both. «claude»
@@ -301,7 +302,7 @@ function store(key: string, value: string): void {
               } @else {
                 <p class="lead">{{ "To open {assistant} from the phone even outside the home Wi-Fi. Without it, you use it at home and from Telegram." | tr }}</p>
                 <p class="note">{{ "Create a secure address with Cloudflare, free and without an account. From there {assistant} always asks for access. Turn it off when you want." | tr }}</p>
-                <div class="row start"><button hx-btn variant="primary" icon="cloud" [loading]="busy()" (click)="switchTunnel(true)">{{ "f::Active" | tr }}</button></div>
+                <div class="row start"><button hx-btn variant="primary" icon="cloud" [loading]="busy()" (click)="switchTunnel(true)">{{ "Turn on" | tr }}</button></div>
               }
             }
 
@@ -725,8 +726,8 @@ export class SetupPageComponent {
       this.api.tunnel().then(t => this.tunnel.set(t)).catch(() => undefined);
       void this.refreshDownloads();
       void this.identity.load(true).then(() => {
-        this.ownerName = this.identity.ownerName();
-        this.ownerCall = this.identity.ownerCall();
+        this.ownerName ||= this.identity.ownerName();      // already typing while it was read: the typed name stays
+        this.ownerCall ||= this.identity.ownerCall();
         this.assistantName = this.identity.assistant();
         this.assistantGender.set(this.identity.gender());
         this.language.set(this.identity.language());
@@ -945,8 +946,8 @@ export class SetupPageComponent {
       if (screen === 'backup' && !this.state()!.backup.passphrase) {
         const r = await this.api.backup(this.passphrase);
         this.passphrase = '';
-        if (!r.ok) { this.formError.set(tr('Saved, but the backup service didn\'t restart: try again shortly.')); }
         await this.refresh();
+        if (!r.ok) { this.formError.set(tr('Saved, but the backup service didn\'t restart: try again shortly.')); return; }
       }
       if (screen === 'external_ais') await this.api.later('external_ais').then(s => this.state.set(s)).catch(() => undefined);
       if (screen === 'away' && !this.tunnel()?.on) await this.api.later('away').then(s => this.state.set(s)).catch(() => undefined);
@@ -1194,8 +1195,8 @@ export class SetupPageComponent {
       local_runtime: local ? this.runtimeOf(this.localProvider()) : {}, modes,
       order: ranked(chosenKeys(local ? this.localKey() : '', cloud, models), this.cloudRank()).map(k => keyStep(k, this.localKey())),
     });
-    this.cloudTokens.set({});
     if (!out.ok) { this.formError.set(out.detail || tr('I couldn\'t save the choice.')); return; }
+    this.cloudTokens.set({});
     await Promise.all([this.refresh(), this.refreshDownloads(), this.api.catalog(this.hosts()).then(c => this.catalog.set(c)).catch(() => undefined)]);
     this.forward();
   }
@@ -1204,7 +1205,7 @@ export class SetupPageComponent {
   private async linkTelegram() {
     if (!this.botToken.trim()) return;
     const r = await this.api.telegramToken(this.botToken.trim());
-    this.botToken = '';
+    if (r.ok) this.botToken = '';
     await this.refresh();
     if (r.ok && r.code) this.code.set(r.code);
     else this.formError.set(r.detail || tr('The bot did not start: check the token.'));
@@ -1239,7 +1240,9 @@ export class SetupPageComponent {
   }
   copied = signal(false);
   async copyUrl() {
-    try { await navigator.clipboard.writeText(this.tunnel()?.url || ''); this.copied.set(true); setTimeout(() => this.copied.set(false), 2000); } catch { /* no clipboard: the address is selectable */ }
+    if (!await copyText(this.tunnel()?.url || '')) { this.formError.set(tr('Copy failed: select it by hand')); return; }
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 2000);
   }
   async retryTunnel() { await this.switchTunnel(false); await this.switchTunnel(true); }
 

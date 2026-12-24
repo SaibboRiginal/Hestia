@@ -132,8 +132,8 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
     .say button:hover { text-decoration: underline; }
     .say .x { position: absolute; top: 4px; right: 8px; color: var(--text-3); font-size: 16px; line-height: 1; }
     .next:not(:first-child) { border-top: 1px solid var(--border); border-radius: 0; margin-top: 4px; padding-top: 9px; }
-    :host-context([data-motion=off]) .sign { opacity: 1; }
-    :host-context([data-motion=off]) *, :host-context([data-motion=off]) .zz { animation: none !important; }
+    :host-context([data-motion=none]) .sign { opacity: 1; }
+    :host-context([data-motion=none]) *, :host-context([data-motion=none]) .zz { animation: none !important; }
     @media (prefers-reduced-motion: reduce) { * { animation: none !important; } .sign { opacity: 1; } }
   `],
 })
@@ -285,7 +285,7 @@ export class CharactersComponent {
     if (stage?.who.length) this.mascot.perform(await this.look.direct(stage, m, document.title));
   }
 
-  private get still(): boolean { return this.slow.matches || document.documentElement.dataset['motion'] === 'off'; }
+  private get still(): boolean { return this.slow.matches || document.documentElement.dataset['motion'] === 'none'; }
 
   private frame(): void {
     if (this.stopped || document.hidden) return;                       // visibilitychange starts it again

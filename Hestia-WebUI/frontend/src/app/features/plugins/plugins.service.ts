@@ -146,9 +146,16 @@ export class PluginsService {
     }
   }
 
+  /** The saved configuration was read at least once: before that nothing may be written over it. */
+  private configRead = false;
+  /** Grows at every save: an answer asked for before it is already old. */
+  private writes = 0;
+
   async loadConfig(): Promise<void> {
+    const asked = this.writes;
     try {
       const page = await this.settingsApi.items('webui');
+      if (asked !== this.writes) return;
       const val = (k: string) => page.items.find(i => i.key === k)?.value;
       this.hidden.set(asList(val(CFG.hidden)));
       this.order.set(asList(val(CFG.order)));
@@ -159,8 +166,9 @@ export class PluginsService {
       this.prefs.set(prefs && typeof prefs === 'object' ? prefs as Record<string, Record<string, unknown>> : {});
       this.navPinned.set(asList(val(CFG.pinned)));
       this.navCollapsed.set(asList(val(CFG.collapsed)));
+      this.configRead = true;
     } catch {
-      /* Themis down: defaults (everything visible, automatic Home) */
+      /* Settings not reachable: what was read before, or the defaults (everything visible, automatic Home) */
     } finally {
       this.configLoaded.set(true);
     }
@@ -168,12 +176,21 @@ export class PluginsService {
 
   /** Saves one configuration key on this client's layer (Themis keeps history/undo). */
   async saveConfig(key: string, value: unknown): Promise<boolean> {
+    if (!this.configRead) {
+      // The value was built on the defaults: saved, it would wipe the owner's pages, pins and dashboards.
+      await this.loadConfig();
+      this.toasts.error(tr('Setting not saved: your choices were not read yet, try again'));
+      return false;
+    }
+    this.writes++;
     try {
       await this.settingsApi.set(key, value, 'client');
       return true;
     } catch (e) {
       this.toasts.error(apiError(e, tr('Setting not saved')));
       return false;
+    } finally {
+      this.writes++;
     }
   }
 
@@ -191,8 +208,9 @@ export class PluginsService {
   }
 
   async setOrder(ids: string[]): Promise<void> {
+    const prev = this.order();
     this.order.set(ids);
-    await this.saveConfig(CFG.order, ids);
+    if (!(await this.saveConfig(CFG.order, ids))) this.order.set(prev);
   }
 
   /** Pins/unpins a sidebar entry; a pinned entry leaves its own section (never shown twice). */
@@ -259,9 +277,9 @@ export class PluginsService {
 
   widget(id: string): PluginWidget | undefined { return this.allWidgets().find(w => w.id === id); }
 
-  /** Page of a module matching a path ('case/123' → page 'case/:id' with {id: '123'}). */
+  /** Page of a module matching a path as it is in the address, still encoded ('case/123' → page 'case/:id' with {id: '123'}). */
   matchPage(module: string, path: string): { page: PluginPage; params: Record<string, string> } | null {
-    const parts = path.split('/').filter(Boolean);
+    const parts = path.split('/').filter(Boolean).map(decoded);
     const pages = this.allPages().filter(p => p.module === module);
     if (!parts.length) {
       const first = pages.filter(p => !p.detail && !p.parent).sort((a, b) => a.order - b.order)[0];
@@ -271,7 +289,7 @@ export class PluginsService {
       const pat = page.local_id.split('/');
       if (pat.length !== parts.length) continue;
       const params: Record<string, string> = {};
-      if (pat.every((seg, i) => seg.startsWith(':') ? (params[seg.slice(1)] = decodeURIComponent(parts[i]), true) : seg === parts[i]))
+      if (pat.every((seg, i) => seg.startsWith(':') ? (params[seg.slice(1)] = parts[i], true) : seg === parts[i]))
         return { page, params };
     }
     return null;
@@ -326,7 +344,7 @@ export class PluginsService {
 
   async call<T = unknown>(module: string, method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}):
       Promise<{ status: number; ok: boolean; data: T; error?: string }> {
-    if (!navigator.onLine) return { status: 0, ok: false, data: null as T, error: 'offline' };
+    if (!navigator.onLine) return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
     const url = `${BASE}/${encodeURIComponent(module)}/call/${path.replace(/^\//, '')}${qs.toString() ? '?' + qs : ''}`;
@@ -367,7 +385,8 @@ export class PluginsService {
         const token = svc.auth.getToken();
         return `${BASE}/${encodeURIComponent(module)}/image?path=${encodeURIComponent(path)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
       },
-      upload: (opts?: { accept?: string; maxSide?: number; multiple?: boolean; capture?: boolean }) => pickFiles(opts),
+      upload: (opts?: { accept?: string; maxSide?: number; multiple?: boolean; capture?: boolean }) =>
+        pickFiles(opts, (name: string, why: 'big' | 'unreadable') => svc.toasts.error(why === 'big' ? tr('«{0}» is too big, at most {1} MB', name, MAX_FILE_MB) : tr('I cannot read «{0}»', name))),
       navigate: (page: string, params?: Record<string, string>, other?: string) =>
         void svc.router.navigateByUrl(svc.link(other || module, page, params)),
       link: (page: string, params?: Record<string, string>, other?: string) => svc.link(other || module, page, params),
@@ -392,9 +411,9 @@ export class PluginsService {
       config: {
         get: (key: string, fallback?: unknown) => (svc.prefs()[module] ?? {})[key] ?? fallback,
         set: async (key: string, value: unknown) => {
-          const next = { ...svc.prefs(), [module]: { ...(svc.prefs()[module] ?? {}), [key]: value } };
+          const prev = svc.prefs(), next = { ...prev, [module]: { ...(prev[module] ?? {}), [key]: value } };
           svc.prefs.set(next);
-          await svc.saveConfig(CFG.prefs, next);
+          if (!(await svc.saveConfig(CFG.prefs, next)) && svc.prefs() === next) svc.prefs.set(prev);
         },
       },
       store: (name: string) => kvStore(`hestia.${module}.${name}`),
@@ -429,6 +448,9 @@ export class PluginsService {
 
 // ── helpers ────────────────────────────────────────────────────────────
 
+/** One piece of an address in plain words; as it is when it was not encoded («100%»). */
+function decoded(part: string): string { try { return decodeURIComponent(part); } catch { return part; } }
+
 function asList(v: unknown): string[] { return Array.isArray(v) ? v.map(String) : []; }
 
 /** `import()` of a runtime URL (blob: module). Not `new Function` (CSP has no unsafe-eval); the bundler leaves a
@@ -448,8 +470,11 @@ async function notify(title: string, body?: string, tag?: string): Promise<boole
   } catch { return false; }
 }
 
-/** File picker; images are resized on the device (long side ≤ maxSide, JPEG) and returned as base64. */
-function pickFiles(opts: { accept?: string; maxSide?: number; multiple?: boolean; capture?: boolean } = {}) {
+const MAX_FILE_MB = 8;
+
+/** File picker; images are resized on the device (long side ≤ maxSide, JPEG) and returned as base64;
+ *  `left` hears of each file that stays out. */
+function pickFiles(opts: { accept?: string; maxSide?: number; multiple?: boolean; capture?: boolean } = {}, left: (name: string, why: 'big' | 'unreadable') => void) {
   return new Promise<Array<{ name: string; mime: string; data_b64: string; width?: number; height?: number }>>(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
@@ -460,10 +485,12 @@ function pickFiles(opts: { accept?: string; maxSide?: number; multiple?: boolean
       const files = Array.from(input.files ?? []);
       const out = [];
       for (const f of files) {
-        try { out.push(f.type.startsWith('image/') && f.type !== 'image/svg+xml' ? await resizeImage(f, opts.maxSide ?? 2048) : await rawFile(f)); }
-        catch { /* unreadable file: skipped */ }
+        try {
+          const u = f.type.startsWith('image/') && f.type !== 'image/svg+xml' ? await resizeImage(f, opts.maxSide ?? 2048) : await rawFile(f);
+          if (u.data_b64.length * 0.75 > MAX_FILE_MB * 1024 * 1024) left(f.name, 'big'); else out.push(u);
+        } catch { left(f.name, 'unreadable'); }
       }
-      resolve(out.filter(u => u.data_b64.length * 0.75 <= 8 * 1024 * 1024));
+      resolve(out);
     };
     input.oncancel = () => resolve([]);
     input.click();
@@ -483,7 +510,10 @@ async function resizeImage(f: File, maxSide: number) {
   const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale);
   const canvas = document.createElement('canvas');
   canvas.width = w; canvas.height = h;
-  canvas.getContext('2d')!.drawImage(bmp, 0, 0, w, h);
+  const g = canvas.getContext('2d')!;
+  g.fillStyle = '#fff';                            // JPEG has no transparency: without this it becomes black
+  g.fillRect(0, 0, w, h);
+  g.drawImage(bmp, 0, 0, w, h);
   bmp.close();
   const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
   return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data_b64: dataUrl.split(',')[1], width: w, height: h };

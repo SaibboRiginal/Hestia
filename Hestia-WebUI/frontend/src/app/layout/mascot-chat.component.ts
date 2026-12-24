@@ -1,6 +1,6 @@
 import { AfterViewChecked, ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { IconComponent, ToastService } from '../ui';
+import { FollowScroll, IconComponent, ToastService } from '../ui';
 import { assistantName, tr, TrPipe } from '../core/i18n';
 import { ChatService } from '../services/chat.service';
 import { ChatsService } from '../services/chats.service';
@@ -80,7 +80,7 @@ export class MascotChatComponent implements AfterViewChecked {
   private toasts = inject(ToastService);
   private scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
-  private lastLen = -1;
+  private follow = new FollowScroll();
 
   readonly name = computed(() => assistantName() || tr('Assistant'));
   /** The latest part of the conversation: enough to pick up the thread, the rest is in «Open». */
@@ -116,8 +116,7 @@ export class MascotChatComponent implements AfterViewChecked {
 
   ngAfterViewChecked() {
     const msgs = this.shown();
-    const len = msgs.reduce((n, m) => n + m.content.length, msgs.length);
-    if (len !== this.lastLen) { this.lastLen = len; const el = this.scroller()?.nativeElement; if (el) el.scrollTop = el.scrollHeight; }
+    this.follow.after(this.scroller()?.nativeElement, this.chat.messages().length, msgs[msgs.length - 1]?.content.length ?? 0);
   }
 
   /** Nothing on screen yet (page just opened): the last conversation comes back here, without changing page. */

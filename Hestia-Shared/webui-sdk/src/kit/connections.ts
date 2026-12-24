@@ -94,7 +94,11 @@ export class HxkConnections extends LitElement {
     const rows: Row[] = [];
     const down: string[] = [];
     for (const { src, r } of answers) {
-      if (!r.ok) { down.push(src.module); continue; }
+      if (!r.ok) {     // not answering now: what it said before stays (and a card waiting for a page keeps asking)
+        down.push(src.module);
+        rows.push(...(this.rows || []).filter(i => i.src.module === src.module));
+        continue;
+      }
       for (const it of (r.data?.items || []) as Item[]) rows.push({ ...it, key: `${src.module}.${it.id}`, src });
     }
     this.rows = rows;
@@ -104,6 +108,7 @@ export class HxkConnections extends LitElement {
 
   /** While a service waits for a page opened elsewhere (Google's consent, Microsoft's code), ask again every 5 s. */
   private poll() {
+    if (!this.isConnected) return;     // closed while the answers were coming: nobody would stop the clock
     const waiting = (this.rows || []).some(i => i.step?.kind === 'wait');
     if (waiting && !this.timer) this.timer = setInterval(() => void this.load(), 5000);
     if (!waiting) this.stopPoll();

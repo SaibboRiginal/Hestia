@@ -5,7 +5,7 @@ import { locale, tr } from '../i18n';
 export interface ChartSeries { name: string; values: number[]; color?: string }
 
 const PALETTE = ['var(--cal-1)', 'var(--cal-2)', 'var(--cal-3)', 'var(--cal-4)', 'var(--cal-5)', 'var(--cal-6)', 'var(--cal-7)', 'var(--cal-8)'];
-const fmt = (n: number) => Math.abs(n) >= 1000 ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n) : String(Math.round(n * 10) / 10);
+const fmt = (n: number) => Math.abs(n) >= 1000 ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n) : new Intl.NumberFormat(locale(), { maximumFractionDigits: 1 }).format(n);
 
 /**
  * Small dependency-free SVG chart: `type` line | bar | donut, `labels` (x), `series` [{name, values}], `unit`.
@@ -90,7 +90,7 @@ export class HxkChart extends LitElement {
 
   private donut() {
     const values = this.series[0].values;
-    const total = values.reduce((a, b) => a + b, 0) || 1;
+    const sum = values.reduce((a, b) => a + b, 0), total = sum || 1;
     const R = 60, C = 2 * Math.PI * R;
     let acc = 0;
     return html`<svg viewBox="0 0 160 160" style="height:${this.height}px">
@@ -103,7 +103,7 @@ export class HxkChart extends LitElement {
         acc += len;
         return seg;
       })}
-      <text x="80" y="86" text-anchor="middle" style="fill:var(--text);font-size:20px;font-weight:600">${fmt(total)}</text>
+      <text x="80" y="86" text-anchor="middle" style="fill:var(--text);font-size:20px;font-weight:600">${fmt(sum)}</text>
     </svg>`;
   }
 }

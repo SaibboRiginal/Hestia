@@ -50,7 +50,7 @@ export class PlutusImport extends HestiaElement {
     this.busy = '';
     if (r.ok) {
       this.host.toast(tr("Imported {0}{1}", plural(r.data.added, 'transaction', 'transactions'), r.data.linked ? tr(', {0} already known and counted once', r.data.linked) : ''), 'success',
-        { label: tr('Cancel'), run: () => this.undo(r.data.id) });
+        { label: tr('Undo'), run: () => this.undo(r.data.id) });
       this.v = r.data; this.load();
     }
   }

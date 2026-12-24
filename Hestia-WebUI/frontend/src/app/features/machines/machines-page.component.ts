@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { UI, DialogService, ToastService } from '../../ui';
 import { TunnelState, setupError } from '../setup/setup.api';
 import { tr, TrPipe } from '../../core/i18n';
+import { copyText } from '../../core/clipboard';
 
 export interface MachineNode {
   id: string; name: string; role: string; address: string; joined_at: number; last_seen: number | null;
@@ -106,7 +107,7 @@ const SCRIPT = 'https://raw.githubusercontent.com/SaibboRiginal/Hestia/main';
           </div>
           <div class="acts">
             <button hx-btn size="sm" [variant]="tunnel()?.on ? 'ghost' : 'primary'" [icon]="tunnel()?.on ? 'x' : 'cloud'"
-                    [loading]="busy() === 'tunnel'" (click)="switchTunnel(!tunnel()?.on)">{{ tunnel()?.on ? ('Turn off' | tr) : ('f::Active' | tr) }}</button>
+                    [loading]="busy() === 'tunnel'" (click)="switchTunnel(!tunnel()?.on)">{{ tunnel()?.on ? ('Turn off' | tr) : ('Turn on' | tr) }}</button>
           </div>
         </section>
         @if (!state()!.nodes.length && !pairing()) {
@@ -232,7 +233,7 @@ export class MachinesPageComponent {
   }
 
   async copy(text: string) {
-    try { await navigator.clipboard.writeText(text); this.toasts.success(tr('Copied')); } catch { /* no clipboard: select by hand */ }
+    if (await copyText(text)) this.toasts.success(tr('Copied')); else this.toasts.error(tr('Copy failed: select it by hand'));
   }
 
   async brain(address: string, name: string) {
@@ -250,7 +251,7 @@ export class MachinesPageComponent {
 
   async switchTunnel(on: boolean) {
     if (on && !await this.dialogs.confirm(tr('Open {assistant} from outside home?'),
-      tr('{assistant} will have an address on the internet. From there it always asks for access; you can turn it off whenever you want.'), tr('f::Active'))) return;
+      tr('{assistant} will have an address on the internet. From there it always asks for access; you can turn it off whenever you want.'), tr('Turn on'))) return;
     this.busy.set('tunnel');
     try {
       const t = await firstValueFrom(this.http.post<TunnelState>('/api/webui/setup/tunnel', { on }));

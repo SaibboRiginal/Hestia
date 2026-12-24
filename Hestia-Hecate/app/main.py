@@ -8,7 +8,6 @@ from pathlib import Path
 from urllib.parse import quote
 import sys
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -53,8 +52,8 @@ logger, log_buffer = setup_service_logging("hestia_hecate")
 
 app = FastAPI(title="Hestia-Hecate Gateway", version="3.1")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # ─────────────────────────────────────────────────────────────────────
 #  MCP tools

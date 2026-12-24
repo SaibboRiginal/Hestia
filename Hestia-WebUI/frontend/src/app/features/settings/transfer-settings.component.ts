@@ -364,6 +364,8 @@ export class TransferSettingsComponent implements OnInit {
         n.sections.sort((a, b) => Number(a.owner === SETTINGS && a.sid !== SETTINGS) - Number(b.owner === SETTINGS && b.sid !== SETTINGS));
       }
       this.nodes.set(this.sortNodes([...byModule.values()].filter(n => n.sections.length)));
+      const silent = modules.filter((_, i) => !described[i]).map(m => this.meta(m.module).title);
+      if (silent.length) this.toast.show(tr('Missing here, because they did not answer: {0}', silent.join(', ')), 'warning', undefined, 9000);
     } catch (e) {
       this.toast.error(apiError(e, tr('Modules not reachable')));
     } finally { this.busy.set(''); }

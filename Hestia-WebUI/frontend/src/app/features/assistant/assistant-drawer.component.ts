@@ -9,7 +9,7 @@ import { SignalRService } from '../../services/signalr.service';
 import { SettingsService } from '../../services/settings.service';
 import { NoticePrefsService } from '../../services/notice-prefs.service';
 import { AssistantService } from '../../services/assistant.service';
-import { ButtonComponent, IconComponent, ResizeHandleComponent, savedWidth } from '../../ui';
+import { FollowScroll, ButtonComponent, IconComponent, ResizeHandleComponent, savedWidth } from '../../ui';
 import { ThinkingStepsComponent } from '../chat/thinking-steps.component';
 import { QuestionCardComponent } from '../chat/question-card.component';
 import { tr, TrPipe } from '../../core/i18n';
@@ -89,7 +89,6 @@ const DEFAULT_SUGGESTIONS: Record<string, string[]> = {
               </div>
             }
           }
-          <div #bottom></div>
         </div>
 
         <div class="foot">
@@ -162,14 +161,13 @@ export class AssistantDrawerComponent implements AfterViewChecked {
   assistant = inject(AssistantService);
   private settings = inject(SettingsService);
   notices = inject(NoticePrefsService);
-  private bottom = viewChild<ElementRef<HTMLElement>>('bottom');
+  private scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
 
   text = '';
   /** Own Oracle session: drawer conversations don't pollute the Chat page context. */
   private sessionId = uid();
-  private lastCount = 0;
-  private lastLen = 0;
+  private follow = new FollowScroll();
   /** Resizable from the left edge (<hx-resize>), width kept per browser. */
   readonly width = signal(savedWidth('assistant', 440));
 
@@ -203,11 +201,7 @@ export class AssistantDrawerComponent implements AfterViewChecked {
   ngAfterViewChecked() {
     const msgs = this.chat.messages();
     const len = msgs.length ? msgs[msgs.length - 1].content.length : 0;
-    if (msgs.length !== this.lastCount || len !== this.lastLen) {
-      this.lastCount = msgs.length;
-      this.lastLen = len;
-      this.bottom()?.nativeElement.scrollIntoView({ block: 'end' });
-    }
+    this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
   }
 
   @HostListener('document:keydown.escape')

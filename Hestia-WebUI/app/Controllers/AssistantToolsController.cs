@@ -10,9 +10,10 @@ using Hestia.WebUI.Services;
 /// the user has. Served as REST (Hub commands: Oracle calls them by path) and as MCP JSON-RPC at <c>/api/ai/mcp</c>
 /// (advertised as <c>capabilities.mcp_endpoint</c>). Read-only: a dashboard is created or changed only through
 /// Themis <c>settings_propose</c> on <c>webui.dashboards</c>, confirmed by the user in the chat.
-/// Outside <c>/api/webui/</c> like <c>/api/settings</c>: internal callers (Hub), no browser token.
+/// Outside <c>/api/webui/</c> like <c>/api/settings</c>: internal callers (Hub) only, no browser token: never answered through the tunnel.
 /// </summary>
 [ApiController]
+[InternalNetworkGuard]
 public class AssistantToolsController : ControllerBase
 {
     private const string DashboardsKey = "webui.dashboards";
@@ -81,7 +82,7 @@ public class AssistantToolsController : ControllerBase
         var args = p.ValueKind == JsonValueKind.Object && p.TryGetProperty("arguments", out var a) ? a : default;
         object? result = name switch
         {
-            "webui_widgets" => await WidgetsAsync(args.ValueKind == JsonValueKind.Object && args.TryGetProperty("q", out var qq) ? qq.GetString() : null),
+            "webui_widgets" => await WidgetsAsync(args.ValueKind == JsonValueKind.Object && args.TryGetProperty("q", out var qq) && qq.ValueKind == JsonValueKind.String ? qq.GetString() : null),
             "webui_dashboards" => await DashboardsAsync(),
             _ => null,
         };
@@ -143,7 +144,7 @@ public class AssistantToolsController : ControllerBase
         if (status >= 400 || payload.ValueKind != JsonValueKind.Object || !payload.TryGetProperty("value", out var value))
             return new { error = "settings not reachable", key = DashboardsKey };
         var node = JsonNode.Parse(value.GetRawText());
-        var dashboards = node?["dashboards"] as JsonArray ?? [];
+        var dashboards = (node as JsonObject)?["dashboards"] as JsonArray ?? [];
         return new
         {
             key = DashboardsKey,

@@ -18,7 +18,7 @@ export async function setFlag(el: HestiaElement, l: Listing, flag: Listing['flag
   const r = await send(next);
   if (!r.ok) {
     done(l);
-    el.host.toast(r.error === 'offline' ? tr('You are offline: try again when the network is back') : tr('I couldn\'t save'), 'danger');
+    el.host.toast(r.status === 0 ? tr('You are offline: try again when the network is back') : tr('I couldn\'t save'), 'danger');
     return;
   }
   done({ ...l, ...r.data });
@@ -81,7 +81,7 @@ export class ScoutListings extends HestiaElement {
     if (turn !== this.turn) return;
     this.loading = false;
     if (o) this.setOverview(o);
-    if (!r.ok) { this.error = r.error || 'error'; return; }
+    if (!r.ok) { this.error = r.status === 0 ? 'offline' : 'error'; return; }
     this.error = ''; this.total = r.data.total;
     this.items = more ? [...this.items, ...r.data.items] : r.data.items;
   }

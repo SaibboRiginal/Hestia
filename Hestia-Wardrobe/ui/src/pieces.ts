@@ -166,7 +166,7 @@ export class WardrobePiece extends WardrobeElement {
     const r = await call(this.host, 'POST', '/wears', { piece_ids: [this.p.id] });
     if (r.ok) {
       const w = r.data;
-      this.host.toast(w.already ? tr('Already marked today') : tr('Marked worn today'), 'success', w.already ? undefined : { label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `/wears/${w.id}`); this.load(); } });
+      this.host.toast(w.already ? tr('Already marked today') : tr('Marked worn today'), 'success', w.already ? undefined : { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `/wears/${w.id}`); this.load(); } });
       this.load();
     }
   }

@@ -14,7 +14,6 @@ from typing import Any
 
 import requests
 from fastapi import Body, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
@@ -138,7 +137,8 @@ hercules.on_event = _coach_event
 
 app = FastAPI(title="Hestia-Hercules", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 def _needs(start, end) -> dict:
     """Gym needs + open outdoor intentions (tag ``outdoor``: the weekly plan avoids rain for them)."""
     out = coach.needs(start, end)

@@ -892,6 +892,8 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
 - a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
   `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`, and so are words where a number goes; every other `ValueError` stays a fault of ours;
+- the ports of the modules answer to programs and to pages of home only: every service calls
+  `hestia_common.web_origin.accept_home_pages(app)` (module_kit does it), never `CORSMiddleware` with `*`;
 - «nothing found» and «I could not read it» are two different answers: a store that does not answer is an error (502/503,
   the work waits and is tried again), never an empty list, or known things are told as new and waiting ones are lost;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;

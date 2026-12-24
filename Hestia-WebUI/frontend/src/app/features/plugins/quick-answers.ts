@@ -5,12 +5,21 @@
  */
 import { tr } from '../../core/i18n';
 
+/** A typed number with the point for the decimals: «1.250,5» in Italian and «1,250.5» in English are the same. */
+function plainNumber(n: string, locale: string): string {
+  const parts = new Intl.NumberFormat(locale, { useGrouping: true }).formatToParts(12345.6);
+  const group = parts.find(p => p.type === 'group')?.value ?? '';
+  const grouped = n.split(group);
+  if (group && grouped.length > 1 && /^[1-9]\d{0,2}$/.test(grouped[0]) && grouped.slice(1, -1).every(p => /^\d{3}$/.test(p)) && /^\d{3}(?:[.,]\d*)?$/.test(grouped.at(-1)!)) n = grouped.join('');
+  return n.replace(/,/g, '.');
+}
+
 /** «expression = result», or null when the text is not a calculation. */
 export function quickMath(q: string, locale: string): string | null {
   const src = q.trim();
   if (!/^[\d\s+\-*/x×÷^%().,]+$/.test(src) || !/\d/.test(src) || !/\d\s*[+\-*/x×÷^%]\s*[\d(]|\d\s*%/.test(src)) return null;
   if (quickDate(src, locale)) return null;                    // «+10», «3/5», «2027-05-03» are dates
-  const text = src.replace(/×|x/g, '*').replace(/÷/g, '/').replace(/,/g, '.');
+  const text = src.replace(/×|x/g, '*').replace(/÷/g, '/').replace(/[\d.,]+/g, n => plainNumber(n, locale));
   let i = 0;
   const peek = () => { while (text[i] === ' ') i++; return text[i]; };
   const num = (): number => {

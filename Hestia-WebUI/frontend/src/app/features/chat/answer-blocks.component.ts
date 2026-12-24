@@ -29,17 +29,39 @@ function decode(s: string): string {
 
 function parseLines(raw: string): UiComp[] {
   const out: UiComp[] = [];
+  let open = '';                                       // a component written over more lines, until it is complete
   for (const line of decode(raw).split('\n')) {
     const l = line.trim();
-    if (!l.startsWith('{')) continue;
-    try {
-      const o = JSON.parse(l);
-      const c = String(o.c || o.type || '').toLowerCase();
-      if (!COMPONENTS.has(c)) continue;
-      out.push({ ...o, c, tone: TONES.has(o.tone) ? o.tone : '' });
-    } catch { /* a broken line is dropped, the rest stays */ }
+    const whole = l.startsWith('{') ? component(l) : null;
+    if (whole) { out.push(whole); open = ''; continue; }
+    if (!open && !l.startsWith('{')) continue;
+    open += l + '\n';
+    const now = component(open);
+    if (now) { out.push(now); open = ''; }
   }
-  return out;
+  return out;                                          // a broken one is dropped, the rest stays
+}
+
+const list = (v: unknown): any[] => (Array.isArray(v) ? v : []);
+const words = (v: unknown): string => (v === null || v === undefined || typeof v === 'object' ? '' : String(v));
+
+/** One component from its JSON, with the shapes the page draws: a model writes a number as text or a row as an object. */
+function component(json: string): UiComp | null {
+  let o: any;
+  try { o = JSON.parse(json); } catch { return null; }
+  const c = String(o?.c || o?.type || '').toLowerCase();
+  if (!COMPONENTS.has(c)) return null;
+  const comp = { ...o, c, tone: TONES.has(o.tone) ? o.tone : '' };
+  if (c === 'table') {
+    comp.cols = list(o.cols).map(words);
+    comp.rows = list(o.rows).map(r => (Array.isArray(r) ? r : r && typeof r === 'object' ? Object.values(r) : [r]).map(words));
+  }
+  if (c === 'list' || c === 'checklist') comp.items = list(o.items).map(i => (i && typeof i === 'object' ? i : { title: words(i) }));
+  if (c === 'chart') {
+    comp.labels = list(o.labels).map(words);
+    comp.values = list(o.values).map(v => (Number.isFinite(Number(v)) ? Number(v) : 0));
+  }
+  return comp;
 }
 
 /** Splits an answer (HTML) into prose and component blocks; no block = one HTML part. */
@@ -116,7 +138,7 @@ export function splitAnswer(content: string): AnswerPart[] {
                   <polyline [attr.points]="linePoints(b.values ?? [])" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke" />
                 } @else {
                   @for (v of b.values ?? []; track $index; let i = $index) {
-                    <rect [attr.x]="barX(i, b.values!.length)" [attr.width]="barW(b.values!.length)" [attr.y]="H - barH(v, b.values!)"
+                    <rect [attr.x]="barX(i, b.values!.length)" [attr.width]="barW(b.values!.length)" [attr.y]="barY(v, b.values!)"
                           [attr.height]="barH(v, b.values!)" rx="2" fill="var(--accent)"><title>{{ (b.labels ?? [])[i] }}: {{ v }} {{ b.unit || '' }}</title></rect>
                   }
                 }
@@ -166,11 +188,16 @@ export class AnswerBlocksComponent {
   max(v: number[]): number { return v.length ? Math.max(...v) : 0; }
   barW(n: number): number { return Math.max(1, this.W / Math.max(1, n) - 3); }
   barX(i: number, n: number): number { return i * (this.W / Math.max(1, n)) + 1.5; }
-  barH(v: number, all: number[]): number { const m = this.max(all); return m > 0 ? Math.max(1, (v / m) * (this.H - 4)) : 1; }
+  /** Height of a value on the drawing: zero is always in it, so what is below zero goes below the line of zero. */
+  private at(v: number, all: number[]): number {
+    const top = Math.max(0, ...all), low = Math.min(0, ...all);
+    return 2 + (this.H - 4) * (top === low ? 1 : (top - v) / (top - low));
+  }
+  barY(v: number, all: number[]): number { return Math.min(this.at(v, all), this.at(0, all), this.H - 3); }
+  barH(v: number, all: number[]): number { return Math.max(1, Math.abs(this.at(v, all) - this.at(0, all))); }
   linePoints(v: number[]): string {
-    const m = this.max(v) || 1;
     const step = v.length > 1 ? this.W / (v.length - 1) : 0;
-    return v.map((x, i) => `${(i * step).toFixed(1)},${(this.H - 2 - (x / m) * (this.H - 6)).toFixed(1)}`).join(' ');
+    return v.map((x, i) => `${(i * step).toFixed(1)},${this.at(x, v).toFixed(1)}`).join(' ');
   }
 }
 

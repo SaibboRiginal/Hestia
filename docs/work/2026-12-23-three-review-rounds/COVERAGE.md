@@ -36,7 +36,7 @@ calls with odd values to every endpoint of the 28 services (not the ones that re
 | Echo | read, UI too | - | - |
 | Hygieia | read, UI too | - | - |
 | Scout | read, UI too | - | - |
-| WebUI | the talk by voice; the rest - | - | - |
+| WebUI | read: server, site, common components (`webui-sdk`) | - | - |
 | Hercules | read, UI too | - | - |
 | Oracle | read, UI too | - | - |
 | the others | - | - | - |

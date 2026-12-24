@@ -99,8 +99,10 @@ class Letters:
             old = self.store.data("letter", h["id"])
             who, address = person(h.get("from", ""))
             rule = (matched or {}).get(h["id"]) or (old or {}).get("rule") or next((r["id"] for r in rules if header_match(r, h)), "")
-            data = {**{k: v for k, v in (old or {}).items() if k != "id"}, "who": who, "address": address, "subject": h.get("subject") or "",
-                    "words": str(h.get("snippet") or "")[:240], "at": h.get("created_at"), "thread": h.get("thread_id") or h["id"],
+            # A mail without a readable date counts from when it was first seen: without one it is thrown away and comes back at every turn.
+            at = h.get("created_at") or (old or {}).get("at") or datetime.now(timezone.utc).isoformat()
+            data = {**{k: v for k, v in (old or {}).items() if k != "id"}, "at": at, "who": who, "address": address, "subject": h.get("subject") or "",
+                    "words": str(h.get("snippet") or "")[:240], "thread": h.get("thread_id") or h["id"],
                     "message_id": h.get("message_id") or "",
                     **({"reply_to": h["reply_to"]} if h.get("reply_to") else {}), "unread": "UNREAD" in labels, "rule": rule, "gone": False,
                     "news": bool(labels & NEWS_LABELS)}
