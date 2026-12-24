@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- Send a photo or a file, also without a word: the assistant sees what it is and puts it in its place. A receipt becomes an expense with its picture (never counted twice), a bill or a contract goes in its folder of Documents with a one-tap reminder, a garment in the Wardrobe, a cream in Self care; under the answer «Undo» and «Change place», when she is not sure she asks; several photos together too → `docs/work/2026-12-24-photos-to-the-right-place/` [ext-chat]
 - A check of the training signals no longer fails in the late afternoon: its three example check-ins now fall on three different days → `docs/work/2026-12-23-github-notices/` [ai]
 - The check before a release also starts Hestia with the memory of a 4 GB Raspberry Pi → `docs/work/2026-10-30-one-click-setup/` [ai]
 - With Claude by subscription as the only brain, photos and PDFs are read too, and Wardrobe, Self care and Expenses get their answers → `docs/work/2026-12-24-claude-subscription-photos/` [ai]

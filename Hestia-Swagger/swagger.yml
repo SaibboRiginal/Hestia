@@ -5174,6 +5174,34 @@ paths:
       responses:
         "200": {description: "meta + text + undo"}
 
+  /oracle/api/files/move:
+    post:
+      tags: [Oracle]
+      summary: Tool file_move over REST (place, file); no file = the last one of the day
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{done, message, change?, undo?, display?}"}
+        "409": {description: "Why it could not, for the owner"}
+
+  /oracle/api/files/undo:
+    post:
+      tags: [Oracle]
+      summary: Tool file_undo over REST (file); no file = the last one of the day
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{done, message}"}
+        "409": {description: "Why it could not, for the owner"}
+
   /oracle/api/chats:
     get:
       tags: [Oracle]
@@ -11361,7 +11389,7 @@ paths:
     post:
       tags: [Wardrobe]
       summary: "Photo sent in chat with «wardrobe» (Oracle attachment hand-off) → piece saved with the photo"
-      description: "Body {blob_id, filename?, mime?, message?, session_id?} → {handled, text, piece_id?}; not recognised → handled with a question, nothing saved"
+      description: "Body {blob_id, filename?, mime?, message?, session_id?} → {handled, text, title?, piece_id?, undo?}; not recognised → read: false with a question, nothing saved"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11794,6 +11822,36 @@ paths:
       summary: "Oracle hand-off (Hub capability attachment_handlers): statement PDF sent in chat {blob_id, filename} → preview + reply text {handled, text (no ids), import_id, counts} or {handled: false, reason}; tool import_statement with commit=true and no import_id commits the latest preview"
       servers:
         - url: http://localhost:19020
+      responses:
+        "200": {description: OK}
+
+  /api/finance/receipts:
+    post:
+      tags: [Plutus]
+      summary: "Receipt sent in chat {blob_id, filename, fields: {shop, date, total, currency, bought, category}} (Oracle hand-off) → {handled, text, title, transaction_id, undo}: a new expense, or the picture on the payment already there; read: false = no total, nothing saved"
+      servers:
+        - url: http://localhost:19020
+      responses:
+        "200": {description: OK}
+
+  /api/finance/transactions/{id}/receipt:
+    get:
+      tags: [Plutus]
+      summary: "The photographed receipt {name, mime, data_b64}"
+      servers:
+        - url: http://localhost:19020
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+        "404": {description: no receipt}
+    delete:
+      tags: [Plutus]
+      summary: "Take only the receipt away, the expense stays"
+      servers:
+        - url: http://localhost:19020
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
 
@@ -12440,7 +12498,7 @@ paths:
   /api/selfcare/attachments:
     post:
       tags: [Hygieia]
-      summary: "{blob_id, message} photo of a product sent in chat (hand-off from Oracle)"
+      summary: "{blob_id, message} photo of a product sent in chat (hand-off from Oracle) → {handled, text, title, product_id, undo}; read: false = nothing saved"
       servers:
         - url: http://localhost:19018
       responses:
@@ -16151,6 +16209,15 @@ paths:
     post:
       tags: [Calliope]
       summary: "Keep one of the owner's files {name, data_b64 (15 MB), folder}"
+      servers:
+        - url: http://localhost:19027
+      responses:
+        "200": {description: OK}
+
+  /api/office/attachments:
+    post:
+      tags: [Calliope]
+      summary: "Paper sent in chat {blob_id, filename, fields: {title, kind, from, date, amount, currency, due, summary}} (Oracle hand-off) → {handled, text, title, document_id, undo, more}; read: false = nothing could be read, nothing saved"
       servers:
         - url: http://localhost:19027
       responses:

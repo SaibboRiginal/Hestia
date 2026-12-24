@@ -1,6 +1,6 @@
 import { uid } from '../../core/uid';
 import {
-  AfterViewChecked, ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject,
+  afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject,
   signal, untracked, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -155,7 +155,7 @@ const DEFAULT_SUGGESTIONS: Record<string, string[]> = {
     }
   `],
 })
-export class AssistantDrawerComponent implements AfterViewChecked {
+export class AssistantDrawerComponent {
   chat = inject(ChatService);
   signalR = inject(SignalRService);
   assistant = inject(AssistantService);
@@ -187,6 +187,7 @@ export class AssistantDrawerComponent implements AfterViewChecked {
   readonly pageIcon = computed(() => ({ calendar: 'calendar', forge: 'code', commands: 'terminal', documents: 'file' } as Record<string, string>)[this.ctx()?.page ?? ''] ?? 'info');
 
   constructor() {
+    afterRenderEffect(() => this.follow.after(this.scroller()?.nativeElement, this.chat.messages().length));
     // Each open(): apply the prefill and focus the composer.
     effect(() => {
       this.assistant.openSeq();
@@ -196,12 +197,6 @@ export class AssistantDrawerComponent implements AfterViewChecked {
         setTimeout(() => { this.ta()?.nativeElement.focus(); this.grow(); });
       });
     });
-  }
-
-  ngAfterViewChecked() {
-    const msgs = this.chat.messages();
-    const len = msgs.length ? msgs[msgs.length - 1].content.length : 0;
-    this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
   }
 
   @HostListener('document:keydown.escape')

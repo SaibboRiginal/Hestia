@@ -132,6 +132,23 @@ class Documents:
         logger.info("event=calliope_file_uploaded format=%s size=%d", ext.lower() or "-", len(data))
         return {**rec, "id": did}
 
+    def paper(self, title: str, data_b64: str, ext: str, mime: str, folder: str, facts: dict) -> tuple[dict, bool]:
+        """A paper that came from the chat, as it is, with its ``facts``. False = the very same file is already here."""
+        data = base64.b64decode(data_b64)
+        if not data:
+            raise Invalid(tr("the file is empty"))
+        self.store.refresh()
+        name, now = filename(title, ext), now_iso()
+        blob_id = self._save_blob(data, mime, name)
+        same = next((d for d in self.store.items("document") if d.get("blob_id") == blob_id and not d.get("trashed_at")), None)
+        if same:
+            return self._shown(same), False
+        did = new_id("doc")
+        rec = {"title": title, "format": ext, "name": name, "mime": mime, "blob_id": blob_id, "size": len(data), "created_at": now,
+               "updated_at": now, "by": "owner", "folder": self.folder_by_path(folder), "facts": facts}
+        self.store.upsert("document", did, rec, ref_id=blob_id)
+        return {**rec, "id": did}, True
+
     # ── reading ──────────────────────────────────────────────────────────
     @staticmethod
     def _shown(d: dict) -> dict:
@@ -215,7 +232,7 @@ class Documents:
                 html = to_html(d["format"], self.file(d["id"])[1])
             except Exception as exc:
                 logger.warning("[🔄] event=calliope_text_unreadable format=%s error=%s", d["format"], exc)
-        return {**{k: d.get(k) for k in ("id", "title", "format", "folder", "by")}, "html": html}
+        return {**{k: d.get(k) for k in ("id", "title", "format", "folder", "by")}, "html": html, **({"facts": d["facts"]} if d.get("facts") else {})}
 
     def _view(self, did: str) -> tuple:
         d = self.find(did)

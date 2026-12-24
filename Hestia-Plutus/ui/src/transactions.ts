@@ -134,6 +134,15 @@ export class PlutusTransaction extends HestiaElement {
   }
   private async confirmOk() { await call(this.host, 'PUT', `${API}/transactions/${this.t.id}`, { body: { status: 'confirmed' } }); this.load(); }
   private async unlink() { await call(this.host, 'PUT', `${API}/transactions/${this.t.id}`, { body: { linked_to: null } }); this.load(); }
+  /** The photographed receipt, as it was sent. */
+  private async receipt() {
+    const r = await this.host.api('GET', `${API}/transactions/${this.t.id}/receipt`);
+    if (!r.ok) { this.host.toast(tr("I can't open the receipt now"), 'warning'); return; }
+    const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(r.data.data_b64), c => c.charCodeAt(0))], { type: r.data.mime }));
+    const a = document.createElement('a');
+    a.href = url; a.download = r.data.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+  }
   private async deleteTx() {
     if (!(await this.host.confirm(tr('Delete the transaction?'), `${this.t.merchant || tr('Transaction')} ${money(this.t.amount, this.t.currency, true)}`, { label: tr('Delete'), danger: true }))) return;
     const r = await call(this.host, 'DELETE', `${API}/transactions/${this.t.id}`);
@@ -155,7 +164,7 @@ export class PlutusTransaction extends HestiaElement {
       <div class="card"><dl>
         <dt>${tr('Category')}</dt><dd>${t.status === 'to_review' ? html`<button class="tag ask" @click=${() => (this.asked = true)}>${tr('What was it?')}</button> <hxk-button size="sm" variant="ghost" @click=${() => this.confirmOk()}>${tr('Leave it in «{0}»', t.category_label)}</hxk-button>`
           : html`<span class="cat">${catIcon(t.category_icon, t.category_color)}${t.category_label}</span> <button class="link" @click=${() => (this.asked = true)}>${tr('Change')}</button>`}</dd>
-        <dt>${tr('Paid with')}</dt><dd>${accounts[t.account] || t.account}</dd><dt>${tr('How I know')}</dt><dd>${SOURCE[t.source] || t.source}</dd>
+        <dt>${tr('Paid with')}</dt><dd>${accounts[t.account] || t.account}</dd><dt>${tr('How I know')}</dt><dd>${SOURCE[t.source] || t.source}</dd>${t.receipt ? html`<dt>${tr('Receipt')}</dt><dd><button class="link" @click=${() => this.receipt()}>${tr('Download')}</button></dd>` : nothing}
         ${t.description && t.description !== t.merchant ? html`<dt>${tr('It says')}</dt><dd>${t.description}</dd>` : nothing}${t.notes ? html`<dt>${tr('Notes')}</dt><dd>${t.notes}</dd>` : nothing}</dl>
         ${!t.counted && t.linked_to ? html`<div class="note" style="margin-top:14px">${tr("It's the same money seen twice: it counts only once.")}
           <button class="link" @click=${() => this.unlink()}>${tr("Unlink")}</button></div>` : nothing}</div>

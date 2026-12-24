@@ -1,4 +1,4 @@
-import { AfterViewChecked, ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { FollowScroll, IconComponent, ToastService } from '../ui';
 import { assistantName, tr, TrPipe } from '../core/i18n';
@@ -70,7 +70,7 @@ import { SessionService } from '../services/session.service';
     @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   `],
 })
-export class MascotChatComponent implements AfterViewChecked {
+export class MascotChatComponent {
   readonly mascot = inject(MascotService);
   readonly chat = inject(ChatService);
   readonly live = inject(LiveVoiceService);
@@ -96,6 +96,7 @@ export class MascotChatComponent implements AfterViewChecked {
   });
 
   constructor() {
+    afterRenderEffect(() => this.follow.after(this.scroller()?.nativeElement, this.shown() && this.chat.messages().length));
     effect(() => {
       if (!this.mascot.chatOpen()) return;
       untracked(() => {
@@ -112,11 +113,6 @@ export class MascotChatComponent implements AfterViewChecked {
         else void this.chat.sendMessage(o.text, this.session.sessionId() || '', 'auto', 'generic', o.context || undefined);
       });
     });
-  }
-
-  ngAfterViewChecked() {
-    const msgs = this.shown();
-    this.follow.after(this.scroller()?.nativeElement, this.chat.messages().length, msgs[msgs.length - 1]?.content.length ?? 0);
   }
 
   /** Nothing on screen yet (page just opened): the last conversation comes back here, without changing page. */

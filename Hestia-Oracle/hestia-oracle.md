@@ -245,6 +245,20 @@ that text is the chat reply (saved in history; it carries no ids: a following «
 finds its latest preview), plus signal `attachment_handled` («Handed to «area»», the area name, never the module); the file is not copied into the RAG archive. No match, module declines
 or any error → `[🔄]` and the usual document analysis (nothing lost). Handlers list cached 60 s.
 
+### Photos and files to the right place (`core/document/filing.py`, 2026-12-24)
+Dossier `docs/work/2026-12-24-photos-to-the-right-place`. A handler with `about` (English: what belongs there) is a *place*. When no
+words match, one look of the documents chain at an image or a PDF chooses among the places (`{place, sure}`); a question about the
+file, a view, people or no answer from the model → the normal analysis. `fields` (what to read) = a second look, passed to the module in
+the body as `fields`; `keep: true` = also searchable from the chat. The module may add to its answer: `title`, `undo {method, path, query}`,
+`more [{tool, args, label}]` (next steps) and `read: false` (nothing usable: normal analysis, unless the owner named the place).
+- Sure → done at once; unsure → the normal answer with the places as buttons. Both send a `changes` frame after `final`: item
+  `{tool, title, detail, undo, more, places}`; clients draw «Undo», the next steps and «Change place».
+- The filing is an Archive record (`oracle-store`, kind `filing`, `ref_id` = chat blob); the copy goes with the last filing that holds it,
+  or after 30 days (the area has its own).
+- Tools `file_move {place, file?}` and `file_undo {file?}` (no file = the last one of the day), always among the chat tools: «no, it's an
+  expense» works. A move writes in the new place before undoing the old one.
+- The words of the owner travel apart from the request written for them (`own_words`); the history keeps only the owner's.
+
 ### Retrieval Strategy
 - Oracle invokes module tools via a generic endpoint (`POST /api/module-tools/query`) using domain + query + routing metadata.
 - Modules interpret domain-specific filters/preferences internally.

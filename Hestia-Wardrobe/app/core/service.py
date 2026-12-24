@@ -921,7 +921,8 @@ class Wardrobe:
 
     def from_chat_photo(self, blob_id: str) -> dict:
         """A photo sent in chat with «add to the wardrobe» (Telegram or WebUI): recognise it and save the piece
-        with the photo. Answer ``{handled, text}`` for Oracle's attachment hand-off; the text carries the piece id so
+        with the photo. Answer ``{handled, text, title, undo}`` for Oracle's attachment hand-off (``read: false`` = nothing
+        saved); the text carries the piece id so
         the next turn («no, it's black») reaches the edit tools."""
         try:
             blob = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
@@ -934,9 +935,9 @@ class Wardrobe:
         guess = self.describe_photo(upload)
         fields = guess.get("fields") or {}
         if not guess.get("ok"):
-            return {"handled": True, "text": tr("I can't look at photos right now. Tell me what item it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
+            return {"handled": True, "read": False, "text": tr("I can't look at photos right now. Tell me what item it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
         if not fields.get("category"):
-            return {"handled": True, "text": tr("I couldn't tell what item it is from the photo. Tell me what it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
+            return {"handled": True, "read": False, "text": tr("I couldn't tell what item it is from the photo. Tell me what it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
         label = self.vocab_map("category").get(fields.get("subcategory") or fields["category"], {}).get("label")
         fields.setdefault("name", tr(label) if label else tr("New garment"))
         created = self.save_piece(fields)
@@ -947,9 +948,10 @@ class Wardrobe:
         kind = created.get("subcategory_label") or created.get("category_label")
         bits = [b for b in (tr(kind) if kind else "", ", ".join(tr(n).lower() for n in color_names if n)) if b]
         logger.info("event=wardrobe_piece_from_chat_photo id=%s category=%s", created["id"], created.get("category"))
-        return {"handled": True, "piece_id": created["id"],
+        return {"handled": True, "piece_id": created["id"], "title": created["name"],
+                "undo": {"method": "DELETE", "path": f"/api/wardrobe/pieces/{created['id']}", "query": {"hard": "true"}},
                 "text": tr("Added to the wardrobe: {0}", created['name']) + (f" ({'; '.join(bits)})" if bits else "")
-                        + tr(". If something is off tell me and I'll fix it. [item {0}]", created['id'])}
+                        + tr(". If something is off tell me and I'll fix it.")}
 
     # ── collections (capsule, packing lists, shopping) ─────────────────────
     def collections(self, *, type: str = "", include_archived: bool = False) -> dict:

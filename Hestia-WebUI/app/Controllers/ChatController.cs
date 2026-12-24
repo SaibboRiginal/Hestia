@@ -99,7 +99,7 @@ public class ChatController : ControllerBase
     [RequestSizeLimit(52_428_800)] // 50 MB
     public async Task<IActionResult> UploadDocument(
         IFormFile file,
-        [FromForm] string message = "Analyse this document.",
+        [FromForm] string message = "",
         [FromForm] string? sessionId = null)
     {
         if (file is null || file.Length == 0)

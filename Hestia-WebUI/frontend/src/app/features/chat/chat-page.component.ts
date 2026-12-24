@@ -1,5 +1,5 @@
 import {
-  AfterViewChecked, ChangeDetectionStrategy, OnDestroy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild,
+  afterRenderEffect, ChangeDetectionStrategy, OnDestroy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatService } from '../../services/chat.service';
@@ -7,7 +7,7 @@ import { SessionService } from '../../services/session.service';
 import { SettingsService } from '../../services/settings.service';
 import { FeedbackService } from '../../services/feedback.service';
 import { SignalRService } from '../../services/signalr.service';
-import { ChatChange, ChatMessage } from '../../models/chat.models';
+import { ChatChange, ChatMessage, ChatStep } from '../../models/chat.models';
 import { AssistantTextComponent } from './assistant-text.component';
 import { ChatsService } from '../../services/chats.service';
 import { PluginsService } from '../plugins/plugins.service';
@@ -110,13 +110,25 @@ export function dayLabel(d: Date, now = new Date()): string {
               @else { <hx-assistant-text [html]="m.content" [streaming]="!!m.isStreaming" [queued]="!!m.queuedId" (send)="use($event)" /> }
               @if (m.changes?.length && !m.isStreaming) {
                 <div class="changes"  [attr.aria-label]="'I did it' | tr">
-                  <div class="ch"><hx-icon name="check-circle" [size]="14" />{{ "I did it" | tr }}</div>
+                  @if (didSomething(m)) { <div class="ch"><hx-icon name="check-circle" [size]="14" />{{ "I did it" | tr }}</div> }
                   @for (c of m.changes; track $index) {
                     <div class="cr" [class.done]="c.done">
                       <span class="ct">{{ c.title }}@if (c.detail) {<span class="cd"> · {{ c.detail }}</span>}</span>
                       @if (c.done) { <span class="cu">{{ "Cancelled" | tr }}</span> }
                       @else if (c.undo) { <button hx-btn variant="ghost" size="sm" icon="undo" [loading]="undoing() === m.id + $index" (click)="undo(m, $index, c)">{{ c.undo.label || ('Cancel' | tr) }}</button> }
+                      @if (!c.done && c.undo && c.places?.length) {
+                        <hx-menu [items]="placeItems(c)" (select)="place(m, $index, c, +$event)"><button hx-btn variant="ghost" size="sm" icon="folder" trigger [loading]="undoing() === m.id + 'p' + $index">{{ "Change place" | tr }}</button></hx-menu>
+                      }
                     </div>
+                    @if (!c.done && (c.more?.length || (!c.undo && c.places?.length))) {
+                      <div class="cm">
+                        @for (s of c.more; track s.label) {
+                          @if (s.done) { <span class="cu">{{ s.label }} · {{ "Done" | tr }}</span> }
+                          @else { <button hx-btn variant="secondary" size="sm" icon="bell" [loading]="undoing() === m.id + s.label" (click)="step(m, c, s)">{{ s.label }}</button> }
+                        }
+                        @if (!c.undo) { @for (s of c.places; track s.label; let k = $index) { <button hx-btn variant="secondary" size="sm" [disabled]="!!undoing()" (click)="place(m, m.changes!.indexOf(c), c, k)">{{ s.label }}</button> } }
+                      </div>
+                    }
                   }
                 </div>
               }
@@ -218,7 +230,7 @@ export function dayLabel(d: Date, now = new Date()): string {
         <textarea #ta [hidden]="recording()" [(ngModel)]="text" (keydown)="onKey($event)" (input)="grow()" rows="1"
                   [placeholder]="signalR.connectionState() === 'connected' ? ('Write to ' | tr) + identity.assistant() + '…' : ('Connecting…' | tr)"></textarea>
         <div class="tools">
-          <input #file type="file" hidden (change)="onFile($event)" />
+          <input #file type="file" multiple hidden (change)="onFile($event)" />
           <button hx-btn variant="ghost" size="sm" icon="paperclip" iconOnly  [attr.aria-label]="'Attach' | tr" (click)="file.click()" [disabled]="chat.isStreaming()"></button>
           <hx-chat-mode [(mode)]="mode" />
           <div class="hx-grow"></div>
@@ -301,6 +313,7 @@ export function dayLabel(d: Date, now = new Date()): string {
     .cr { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13.5px; }
     .cr .ct { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cd { color: var(--text-3); }
     .cr.done .ct { color: var(--text-3); text-decoration: line-through; }
+    .cm { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 0 6px; }
     .cu { font-size: 12px; color: var(--text-3); }
     .inq { display: inline-flex; align-items: center; gap: 5px; margin-top: 6px; font-size: 12px; color: var(--warning); }
     .bubble.voice { min-width: 200px; }
@@ -333,7 +346,7 @@ export function dayLabel(d: Date, now = new Date()): string {
     @media (max-width: 720px) { .top { gap: 4px; padding-right: 8px; } .ttl { display: none; } .thread { padding: 4px 12px 18px; } .composer-wrap { padding: 0 10px 8px; } .welcome h1 { font-size: 25px; } }
   `],
 })
-export class ChatPageComponent implements AfterViewChecked, OnDestroy {
+export class ChatPageComponent implements OnDestroy {
   chat = inject(ChatService);
   chats = inject(ChatsService);
   private plugins = inject(PluginsService);
@@ -437,6 +450,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   });
 
   constructor() {
+    afterRenderEffect(() => this.follow.after(this.scroller()?.nativeElement, this.chat.messages().length));
     // After a reload: queued messages keep their hourglass and an open question comes back (oracle-offline v3).
     void this.chat.restorePending();
     void this.identity.load();
@@ -457,12 +471,6 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     this.voice.stop();
   }
 
-  ngAfterViewChecked() {
-    const msgs = this.chat.messages();
-    const len = msgs.length ? msgs[msgs.length - 1].content.length : 0;
-    this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
-  }
-
   use(s: string) { this.text = s; this.send(); }
 
   /** «Undo» under «Done»: the inverse tool, through the commands door (Hestia-MCP). */
@@ -475,6 +483,34 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     if (!r.ok || r.data?.ok === false) { this.toast.error(r.data?.error || tr('Not undone')); return; }
     this.chat.patch(m.id, { changes: (m.changes ?? []).map((x, k) => k === i ? { ...x, done: true } : x) });
     this.toast.success(tr('Undone'));
+  }
+
+  didSomething(m: ChatMessage): boolean { return (m.changes ?? []).some(c => c.undo || !c.places?.length); }
+  placeItems(c: ChatChange) { return (c.places ?? []).map((p, i) => ({ id: String(i), label: p.label })); }
+
+  private async tool(key: string, s: ChatStep): Promise<{ ok: boolean; result?: any }> {
+    this.undoing.set(key);
+    const r = await this.plugins.call<{ ok?: boolean; error?: string; result?: any }>('mcp', 'POST', '/api/mcp/ui/tools/call',
+      { body: { command: s.tool, args: s.args ?? {} } });
+    this.undoing.set('');
+    if (!r.ok || r.data?.ok === false) { this.toast.error(r.data?.error || tr('Command failed')); return { ok: false }; }
+    return { ok: true, result: r.data?.result };
+  }
+
+  /** A next step offered with what was done («Remind me on …»). */
+  async step(m: ChatMessage, c: ChatChange, s: ChatStep) {
+    if (!(await this.tool(m.id + s.label, s)).ok) return;
+    this.chat.patch(m.id, { changes: (m.changes ?? []).map(x => x === c ? { ...x, more: x.more?.map(y => y === s ? { ...y, done: true } : y) } : x) });
+  }
+
+  /** «Change place»: the file goes to another area, the line under the answer becomes the new one. */
+  async place(m: ChatMessage, i: number, c: ChatChange, k: number) {
+    const p = c.places?.[k];
+    if (!p) return;
+    const r = await this.tool(m.id + 'p' + i, p);
+    if (!r.ok) return;
+    if (r.result?.change) this.chat.patch(m.id, { changes: (m.changes ?? []).map((x, n) => n === i ? r.result.change : x) });
+    this.toast.show(r.result?.message || tr('Done'), 'success');
   }
 
   /** Cursor position when dictation started (null = end of the text). */
@@ -556,12 +592,12 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
 
   onFile(e: Event) {
     const input = e.target as HTMLInputElement;
-    const f = input.files?.[0];
+    const files = [...(input.files ?? [])];
     input.value = '';
-    if (!f || this.chat.isStreaming()) return;
+    if (!files.length || this.chat.isStreaming()) return;
     const t = this.text.trim();
     this.text = '';
-    void this.chat.sendDocument(f, t, this.session.sessionId() || '', this.mode());
+    void this.chat.sendDocuments(files, t, this.session.sessionId() || '', this.mode());
   }
 
   duration(seconds: number): string {

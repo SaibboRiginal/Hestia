@@ -207,7 +207,8 @@ The timeline names areas and scores of the diary in the owner's language, scores
   `catalog.PER_USE`, needs a size in ml or g and three uses.
 - Photos: `POST|GET|DELETE /products/{id}/photo` (`size=thumb|medium|original`), three sizes in Archive blobs (`hestia_common.photos`), kept by a
   repurchase and dropped when no pack shows them. `POST /read-photo` proposes the fields, saves nothing. `POST /attachments`: a chat photo whose
-  caption has a word of `selfcare.attachment_hint` (`words.json`).
+  caption has a word of `selfcare.attachment_hint` (`words.json`). Without a word too, when Oracle
+  sees the pack of a product (`about`); `undo` = the new product, or only the picture when the product was already there.
 - `PUT /skin {feel: good|dry|irritated|null}`: one diary entry a day (`skin-<date>`). `GET /works` (tool `selfcare_works`): before and after.
 - A clash with `apart` (`catalog.CONFLICTS`) counts only at the same time of day.
 

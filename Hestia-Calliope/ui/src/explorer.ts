@@ -5,7 +5,7 @@
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import type { ApiResult, HttpMethod, SideItem } from '@hestia/webui-sdk';
-import { Doc, Folder, fileIcon, folderIcon, kindOf, weight, when } from './files';
+import { Doc, Folder, amount, day, fileIcon, folderIcon, kindOf, weight, when } from './files';
 
 const API = '/api/office';
 const MAX_MB = 15;
@@ -48,7 +48,7 @@ export class CalliopeDocs extends HestiaElement {
     .count { margin: 9px 4px 0; font-size: 13px; color: var(--text-3); }
     .side { padding: 12px 12px 15px; position: sticky; top: 0; } .side .bg { display: grid; place-items: start center; height: 250px; overflow: hidden; border-radius: 14px; background: var(--surface-2); padding: 15px 30px 0; margin-bottom: 12px; border: 0; width: 100%; cursor: pointer; }
     .side .bg.none { place-items: center; padding: 0; } .side .bg img { width: 100%; border-radius: 6px 6px 0 0; box-shadow: 0 3px 14px rgba(20, 40, 60, .16); }
-    .side h2 { font-size: 15.5px; margin: 0 4px 2px; overflow-wrap: anywhere; } .side p { margin: 0 4px 2px; font-size: 13px; color: var(--text-3); } .side .row { flex-wrap: wrap; margin: 12px 4px 0; }
+    .side h2 { font-size: 15.5px; margin: 0 4px 2px; overflow-wrap: anywhere; } .side p { margin: 0 4px 2px; font-size: 13px; color: var(--text-3); } .side dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 4px; font-size: 13px; } .side dt { color: var(--text-3); } .side dd { margin: 0; overflow-wrap: anywhere; } .side .row { flex-wrap: wrap; margin: 12px 4px 0; }
     .menu { position: fixed; margin: 0; inset: auto; min-width: 212px; max-width: 280px; max-height: 70vh; overflow-y: auto; padding: 7px; border: 1px solid var(--border); border-radius: 16px; background: linear-gradient(var(--surface), var(--surface)), var(--bg); color: var(--text); box-shadow: var(--shadow-3); }
     .menu button { display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; text-align: left; padding: 9px 11px; border-radius: 10px; cursor: pointer; } .menu button:hover, .menu button:focus-visible { background: var(--surface-2); outline: none; } .menu button:disabled { opacity: .45; cursor: default; }
     .menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 8px; } .menu .bad { color: var(--danger); }
@@ -266,6 +266,7 @@ export class CalliopeDocs extends HestiaElement {
   private preview(d: Doc) {
     return html`<aside class="card side"><button class="bg ${d.readable ? '' : 'none'}" aria-label=${tr('Open')} @click=${() => this.look(d)}>${d.readable ? html`<img alt="" src=${this.pic(d, 480)}>` : fileIcon(d.format, 84)}</button>
       <h2>${d.title}</h2><p>${kindOf(d.format)}, ${weight(d.size)}, ${when(d.updated_at)}</p><p>${d.by === 'owner' ? tr('You put it here.') : tr('I wrote it.')}</p>
+      ${d.facts ? html`<dl>${d.facts.from ? html`<dt>${tr('From')}</dt><dd>${d.facts.from}</dd>` : nothing}${d.facts.amount ? html`<dt>${tr('Amount')}</dt><dd>${amount(d.facts.amount, d.facts.currency)}</dd>` : nothing}${d.facts.due ? html`<dt>${tr('Due')}</dt><dd>${day(d.facts.due)}</dd>` : nothing}</dl>${d.facts.summary ? html`<p>${d.facts.summary}</p>` : nothing}` : nothing}
       <div class="row"><hxk-button size="sm" variant="primary" @click=${() => this.look(d)}>${tr('Open')}</hxk-button><hxk-button size="sm" @click=${() => this.download(d)}>${tr('Download')}</hxk-button><hxk-button size="sm" @click=${() => this.change(d)}>${tr('Change it')}</hxk-button></div></aside>`;
   }
   private viewer(d: Doc) {

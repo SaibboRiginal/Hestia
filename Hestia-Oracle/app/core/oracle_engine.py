@@ -101,7 +101,7 @@ _STARTUP_TS = time.time()
 _CLAIMED_ACTION = word_regex(r"(?:{0})", "oracle.claimed_action")
 
 # Tools every turn keeps whatever its domain: reminders, routines and asking the user back.
-_ALWAYS_TOOLS = frozenset({"agenda_assistant_add", "routine_create", "ask_user", "module_manual"})
+_ALWAYS_TOOLS = frozenset({"agenda_assistant_add", "routine_create", "ask_user", "module_manual", "file_move", "file_undo"})
 
 def _turn_tool_domains(available_domains: list[str], intent) -> list[str]:
     """Areas whose tools the agent gets this turn: the classified ones (+ ``_ALWAYS_TOOLS``); none when the classifier
@@ -345,7 +345,9 @@ class OracleEngine:
             archiver=self._archiver,
             analyst=self._agents.documents,
             style_contract_fn=conversation_style_contract,
+            model_name=lambda: self._agents.generic_model_name,
         )
+        self.filing = self._doc_analyser.filing
 
         # ── Cross-client question store ────────────────────────────────────────
         # In-process dict: question_id → {session_id, question, answer, resolved}
@@ -1594,6 +1596,7 @@ class OracleEngine:
         notify_target: str | None = None,
         client_instructions: str | None = None,
         filename: str | None = None,
+        own_words: str | None = None,
     ):
         """Analyse an uploaded file and yield NDJSON lines."""
         yield from self._doc_analyser.analyse(
@@ -1605,6 +1608,7 @@ class OracleEngine:
             client_instructions=client_instructions,
             filename=filename,
             analyst_model_name=self._agents.generic_model_name,
+            own_words=own_words,
         )
 
     def format_payload(

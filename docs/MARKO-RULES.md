@@ -104,6 +104,10 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
   must be built the same way.
 - Not «leaving»: notifications to the owner and the backup on his own Drive, which he set up himself.
 
+## R11 — A photo goes to its place by itself (2026-12-24)
+- «Salva subito, con Annulla»: what he sends is recognised, saved in its area at once and shown, with «Undo» and «Change place»; when it
+  is not clear, he is asked. The original is always kept. A question about a photo saves nothing.
+
 ## R7 — Working style (2026-10-22, 2026-10-24)
 - Threads merge their own PR once CI is green, unless they need an answer from the owner; main must always be ready
   for a `git pull` and a test.

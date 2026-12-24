@@ -1,4 +1,5 @@
 """Chat history endpoints — short-term conversational memory."""
+import re
 from datetime import datetime, timezone
 from typing import List, Optional
 
@@ -7,6 +8,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, database
+
+_FILE = re.compile(r"\[File: ([^\]]*)\] ?(.*)")   # how Oracle writes a file sent in chat
 
 router = APIRouter(prefix="/api/chat", tags=["chat"])
 
@@ -108,7 +111,9 @@ def list_chat_sessions_rich(q: str = "", tag: str = "", since: Optional[str] = N
             firsts.setdefault(sid, content)
         for i in page:
             if not i["title"]:
-                i["title"] = " ".join(str(firsts.get(i["session_id"]) or "Conversation").split())[:70]
+                first = " ".join(str(firsts.get(i["session_id"]) or "Conversation").split())
+                name, words = _FILE.match(first).groups() if _FILE.match(first) else ("", first)
+                i["title"] = (words or name)[:70]      # a file sent: her words about it, or its name
     return {"items": page, "total": len(items)}
 
 

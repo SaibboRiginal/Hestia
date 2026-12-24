@@ -128,3 +128,43 @@ def test_module_agent_frames_become_status_and_steps(bot):
     r.on_agent({"type": "agent", "event": "end", "agent_id": "a1", "module": "plutus", "label": "Expenses",
                 "ok": True})
     assert len(r.steps) == 2
+
+
+@pytest.mark.unit
+def test_a_file_put_away_has_undo_next_steps_and_other_places(bot):
+    """docs/work/2026-12-24-photos-to-the-right-place."""
+    from telegram_bot import actions
+    from telegram_bot.services import answer_extras
+    places = [{"tool": "file_move", "args": {"file": "f1", "place": p}, "label": p} for p in ("Spese", "Guardaroba", "Cura di sé")]
+    item = {"tool": "file_move", "title": "Documenti", "detail": "Bolletta", "places": places,
+            "more": [{"tool": "reminder_add", "args": {"title": "x", "start": "y"}, "label": "Ricordamelo il 13"}],
+            "undo": {"tool": "file_undo", "args": {"file": "f1"}, "label": "Annulla"}}
+    text, markup = answer_extras.changes_view({"items": [item]})
+    assert "Documenti" in text and [[b.text for b in row] for row in markup.keyboard] == [
+        ["Ricordamelo il 13"], ["Annulla: Documenti"], ["→ Spese", "→ Guardaroba"], ["→ Cura di sé"]]
+    text, markup = answer_extras.changes_view({"items": [{**item, "title": "Dove lo metto?", "undo": None, "more": []}]})
+    assert actions._values_of(markup.keyboard[0][0].callback_data.split(":")[2]) == {"file": "f1", "place": "Spese", "_now": "same"}
+    assert text == "<b>Dove lo metto?</b>" and len(markup.keyboard) == 2
+
+
+@pytest.mark.unit
+def test_the_words_of_an_album_are_for_all_its_photos(bot):
+    from types import SimpleNamespace as NS
+    from telegram_bot.services import chat_service as svc
+    photo = lambda caption, group: NS(caption=caption, media_group_id=group, chat=NS(id=1))
+    assert svc._caption(photo("scontrini", "g")) == "scontrini" and svc._caption(photo(None, "g")) == "scontrini"
+    assert svc._caption(photo(None, None)) == ""
+
+
+@pytest.mark.unit
+def test_a_button_that_says_all_runs_at_once_unless_it_destroys(bot):
+    from types import SimpleNamespace as NS
+    from telegram_bot import actions, catalog
+    for destructive, ran in ((False, True), (True, False)):
+        tool = catalog.Tool(name="file_move", title="Cambia posto", writes=True, destructive=destructive)
+        with patch.object(catalog, "get", return_value=tool), patch.object(actions, "_run") as run, \
+                patch.object(actions, "_confirm") as confirm, patch.object(actions, "_fields", return_value={}):
+            actions.start(1, "file_move", 7, {"place": "plutus", "_now": "same"})
+        assert run.called is ran and confirm.called is not ran
+        flow = (run if ran else confirm).call_args.args[1]
+        assert flow["values"] == {"place": "plutus"} and flow["message_id"] == 7

@@ -60,6 +60,14 @@ def ctx():
 
 
 @pytest.mark.api
+def test_a_file_names_its_conversation(ctx):
+    for sid, text in (("f1", "[File: scontrino.jpg]"), ("f2", "[File: maglia.jpg] ti piace?")):
+        ctx.post("/api/chat/history", json={"session_id": sid, "role": "user", "content": text})
+    titles = {i["session_id"]: i["title"] for i in ctx.get("/api/chat/sessions/list").json()["items"]}
+    assert titles["f1"] == "scontrino.jpg" and titles["f2"] == "ti piace?"
+
+
+@pytest.mark.api
 def test_list_newest_first_with_first_message_as_title(ctx):
     out = ctx.get("/api/chat/sessions/list").json()
     assert [i["session_id"] for i in out["items"]] == ["c", "b", "a"]

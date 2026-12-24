@@ -495,3 +495,16 @@ def test_impossible_figures_are_refused(hy):
     for bad in ({"size": -5}, {"pao_months": 1e12}, {"opened_at": "0001-01-01"}, {"price": "nan"}):
         with pytest.raises(Invalid):
             hy.save_product({"name": "X", **bad})
+
+
+def test_undo_of_a_product_from_a_photo(hy, monkeypatch):
+    """docs/work/2026-12-24-photos-to-the-right-place: a new product goes, one that was there loses only the picture."""
+    hub_ok = hy.store.hub.ok
+    monkeypatch.setattr(hy.store.hub, "ok", lambda s, m, p, **k: {} if p.startswith("api/blobs") else hub_ok(s, m, p, **k), raising=False)
+    monkeypatch.setattr(hy, "read_photo", lambda up: ({"name": "Crema viso", "brand": "Nivea"}, {}))
+    monkeypatch.setattr(hy, "add_photo", lambda id, up, parts: None)
+    new = hy.from_chat_photo("b")
+    assert new["undo"]["path"] == f"/api/selfcare/products/{new['product_id']}" and new["title"] == "Nivea Crema viso"
+    assert hy.from_chat_photo("b")["undo"]["path"].endswith("/photo")
+    monkeypatch.setattr(hy, "read_photo", lambda up: ({}, {}))
+    assert hy.from_chat_photo("b")["read"] is False

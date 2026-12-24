@@ -20,6 +20,7 @@ from core.services import external_agent, stream_emitter
 from core.document import capabilities, local_models, transcription
 from core.document.archiver import DocumentArchiver
 from core.document.extractor import extract_text
+from core.document.filing import NOWHERE, Filing
 from core.document.handoff import AttachmentHandoff
 from core.services.hub_client import HubClient
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -41,12 +42,14 @@ class DocumentAnalyser:
         archiver: DocumentArchiver,
         analyst,
         style_contract_fn: Callable[[], str],
+        model_name: Callable[[], str] = lambda: "",
     ) -> None:
         self._hub = hub_client
         self._archiver = archiver
         self._analyst = analyst
         self._style_contract = style_contract_fn
         self._handoff = AttachmentHandoff(hub_client)
+        self.filing = Filing(hub_client, analyst, self._handoff, archiver, model_name)
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -60,8 +63,11 @@ class DocumentAnalyser:
         client_instructions: str | None = None,
         filename: str | None = None,
         analyst_model_name: str = "",
+        own_words: str | None = None,
     ) -> Generator[str, None, None]:
-        """Yield NDJSON lines: status updates, a final answer, and a signal event."""
+        """Yield NDJSON lines: status updates, a final answer, and a signal event. ``own_words`` = what the owner really
+        wrote ("" = nothing: ``user_message`` is then the request written for them)."""
+        words = user_message if own_words is None else own_words
         t0 = time.perf_counter()
         logger.info(
             "event=analyser_start session_id=%s mime=%s filename=%s size=%s model=%s",
@@ -73,7 +79,7 @@ class DocumentAnalyser:
         needs_local_audio = (is_audio or is_video) and not model_has_audio
 
         # His message is saved now, not with the answer (docs/work/2026-11-27-chat-turn-survives).
-        user_saved = self._save_user(session_id, filename or mime_type, user_message)
+        user_saved = self._save_user(session_id, filename or mime_type, words)
         if is_audio or is_video:
             yield stream_emitter.emit_status(tr("🎙️ Transcribing the audio..."))
         else:
@@ -90,12 +96,12 @@ class DocumentAnalyser:
         final_answer = ""
         failed: list[str] = []       # why there is no answer about the file: that text never goes in the archive
 
-        handed = None if (is_audio or is_video) else self._try_handoff(
-            file_bytes, mime_type, user_message, session_id, filename)
+        handed, unsure = (None, False) if (is_audio or is_video) else self._put_away(
+            file_bytes, mime_type, words, session_id, filename)
         if handed:
             # A module took the file (e.g. bank statement → Expenses): its answer is the reply, the file is its data
             # (blob), so no copy in the RAG archive.
-            self._save_history(session_id, filename or mime_type, user_message, handed["text"],
+            self._save_history(session_id, filename or mime_type, words, handed["text"],
                                user_saved=user_saved)
             from hestia_common.areas import module_label
             yield stream_emitter.emit_signal(
@@ -104,6 +110,9 @@ class DocumentAnalyser:
             logger.info("event=analyser_done session_id=%s total_ms=%s route=handoff service=%s", session_id,
                         int((time.perf_counter() - t0) * 1000), handed["service"])
             yield stream_emitter.emit_final(handed["text"], "document")
+            change = self.filing.change(handed["filing"], handed.get("more")) if handed.get("filing") else {}
+            if change.get("undo") or change.get("more"):       # already there: nothing was done, nothing to undo
+                yield stream_emitter.emit_changes([change], session_id)
             return
 
         if needs_local_audio:
@@ -116,7 +125,7 @@ class DocumentAnalyser:
 
         # Persist chat turn
         self._save_history(session_id, filename or mime_type,
-                           user_message, final_answer, user_saved=user_saved)
+                           words, final_answer, user_saved=user_saved)
 
         # Archive document in background
         document_id = uuid.uuid4().hex
@@ -147,6 +156,7 @@ class DocumentAnalyser:
                 "event=analyser_file_too_large_archive [ANALYSER] File too large to archive (%s bytes > %s limit).",
                 len(file_bytes), max_bytes,
             )
+            document_id = None
 
         total_ms = int((time.perf_counter() - t0) * 1000)
         logger.info(
@@ -154,20 +164,33 @@ class DocumentAnalyser:
             session_id, total_ms, len(final_answer or ""), mime_type,
         )
         yield stream_emitter.emit_final(final_answer, "document")
+        if unsure:                     # two places are possible: the owner chooses with a tap
+            waiting = self.filing.waiting(file_bytes, mime_type, filename, session_id, document_id)
+            if waiting:
+                yield stream_emitter.emit_changes([self.filing.change(waiting)], session_id)
 
     # ── Private helpers ───────────────────────────────────────────────────────
 
-    def _try_handoff(self, file_bytes: bytes, mime_type: str, user_message: str, session_id: str,
-                     filename: str | None) -> dict | None:
+    def _put_away(self, file_bytes: bytes, mime_type: str, words: str, session_id: str,
+                  filename: str | None) -> tuple[dict | None, bool]:
+        """``(what the module did, not sure)``. The module whose words are in the file or in the message comes first;
+        otherwise one look at the file chooses the area."""
         try:
             text = extract_text(file_bytes, mime_type) if mime_type == "application/pdf" or mime_type.startswith("text/") else ""
         except Exception:
             text = ""
-        handler = self._handoff.pick(mime_type, text, user_message)
-        if not handler:
-            return None
-        return self._handoff.run(handler, file_bytes=file_bytes, mime=mime_type, filename=filename,
-                                 message=user_message, session_id=session_id)
+        what = {"file_bytes": file_bytes, "mime": mime_type, "filename": filename, "session_id": session_id}
+        handler = self._handoff.pick(mime_type, text, words)
+        if handler and not handler["about"]:
+            return self._handoff.run(handler, message=words, **what), False
+        if handler:
+            return self.filing.put(handler, words=words, asked=True, **what), False
+        verdict = self.filing.sort(file_bytes, mime_type, words)
+        if verdict["place"] == NOWHERE:
+            return None, False
+        if not verdict["sure"]:
+            return None, True
+        return self.filing.put(self.filing.places(mime_type)[verdict["place"]], words=words, **what), False
 
     def _answer_via_transcript(
         self,
@@ -230,7 +253,7 @@ class DocumentAnalyser:
             self._hub.post("/chat/history", {
                 "session_id": session_id,
                 "role": "user",
-                "content": f"[File: {file_label}] {user_message}",
+                "content": f"[File: {file_label}] {user_message}".strip(),
             })
             return True
         except Exception as exc:
@@ -245,7 +268,7 @@ class DocumentAnalyser:
                 self._hub.post("/chat/history", {
                     "session_id": session_id,
                     "role": "user",
-                    "content": f"[File: {file_label}] {user_message}",
+                    "content": f"[File: {file_label}] {user_message}".strip(),
                 })
             self._hub.post("/chat/history", {
                 "session_id": session_id,

@@ -220,7 +220,7 @@ It stores and serves all persistent state through generic APIs.
 - 2026-10-29 (Cindy 26, dossier `docs/work/2026-10-24-whole-cindy-brainstorm` W7): table `chat_session_meta`
   (`session_id` PK, `title`, `tags` JSONB `[{name, color}]`, `pinned`, `client`, `updated_at`; created by
   `create_all`). `GET /api/chat/sessions/list?q=&tag=&since=&until=&pinned=&limit=&offset=` → `{items: [{session_id,
-  title (own or first user message), first_at, last_at, messages, tags, pinned}], total}`, pinned first then newest;
+  title (own or first user message; for a file sent, the words with it or its name), first_at, last_at, messages, tags, pinned}], total}`, pinned first then newest;
   `q` searches titles and message text. `PUT /api/chat/sessions/{id}/meta` `{title?, tags? | add_tags? | remove_tags?,
   pinned?, client?}` → meta + `before` (for undo); tag names lower-cased, max 6, colours gray red orange yellow green
   teal blue purple pink. `GET /api/chat/sessions/tags` → tags in use with counts.

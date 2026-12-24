@@ -48,6 +48,8 @@ from hestia_common.signals_client import Signals, signals_rule
 from .core.coach import REVIEW_NEED, PlutusCoach
 from .core.hub import Hub, HubError
 from .core.service import Invalid, NotFound, Plutus
+from .core import receipts as receipt_photos
+from .core.receipts import Receipts
 from .core.statements import Statements
 from .core.store import Store, StoreUnavailable, now_iso
 
@@ -130,6 +132,7 @@ def _llm(prompt: str) -> str | None:
 
 plutus = Plutus(store, settings.get, tz_name=TZ, llm=_llm)
 statements = Statements(plutus, hub)
+receipts = Receipts(plutus, hub)
 agenda = AgendaClient("plutus", HUB_API_URL)
 mail = MailClient("plutus", HUB_API_URL)
 # Reflection signals (budget pace, unusual week, new subscriptions + weekly spent) → Archive signals-store.
@@ -388,9 +391,12 @@ def import_undo(id: str):
     return out
 
 
-# Chat attachments (Oracle hand-off): a PDF whose text has these words is offered to Plutus (Hub capability).
+# Chat attachments (Oracle hand-off): a PDF whose text has these words is a statement; a photo or a PDF that shows what
+# ``about`` says is a receipt, and Oracle reads ``fields`` in it (docs/work/2026-12-24-photos-to-the-right-place).
 ATTACHMENT_HANDLERS = [{"mime": ["application/pdf"], "label": "Bank statement", "min_hits": 2, "path": f"{API}/attachments",
-                        "match": list(words("plutus.statement.header"))}]
+                        "match": list(words("plutus.statement.header"))},
+                       {"mime": receipt_photos.MIMES, "label": "Receipt", "path": f"{API}/receipts", "match": [],
+                        "about": receipt_photos.ABOUT, "fields": receipt_photos.FIELDS}]
 
 
 def _day(iso: str) -> str:
@@ -434,6 +440,27 @@ def attachment(body: dict = Body(...)):
                 + ((tr(", 1 already there") if dup == 1 else tr(", {0} already there", dup)) if dup else "")
                 + tr(". Shall I log them? Answer «yes» or check them in Expenses › Import."))
     return {"handled": True, "text": text, "import_id": v["id"], "counts": c}
+
+
+@app.post(f"{API}/receipts")
+def receipt_add(body: dict = Body(...)):
+    """A receipt sent in chat ``{blob_id, filename, fields}``: a new expense, or the picture on the one already there."""
+    out = receipts.add(str(body.get("blob_id") or ""), body.get("fields") if isinstance(body.get("fields"), dict) else {},
+                       str(body.get("filename") or ""))
+    if out.get("undo"):
+        signals.changed()
+        _coach_check()
+    return out
+
+
+@app.get(f"{API}/transactions/{{id}}/receipt")
+def receipt_file(id: str):
+    return receipts.file(id)
+
+
+@app.delete(f"{API}/transactions/{{id}}/receipt")
+def receipt_remove(id: str):
+    return receipts.remove(id)
 
 
 # ── PayPal mails pushed by Iris ──────────────────────────────────────────────
@@ -705,7 +732,7 @@ transfer = Transfer("plutus", hub, sections=[
     StoreSection("transactions", "Transactions", store, ["tx"], icon="wallet",
                  title=lambda r: f"{r['data'].get('merchant') or r['data'].get('description') or tr('Transaction')} "
                                  f"{r['data'].get('amount')} {r['data'].get('currency') or ''}".strip(),
-                 subtitle=lambda r: r["data"].get("date") or "", depends_on=["categories", "accounts"]),
+                 subtitle=lambda r: r["data"].get("date") or "", depends_on=["categories", "accounts"], file_fields=["receipt"]),
     StoreSection("categories", "Categories", store, ["category"], icon="tag"),
     StoreSection("rules", "Rules", store, ["rule"], icon="filter",
                  title=lambda r: f"{r['data'].get('pattern')} → {r['data'].get('category')}", depends_on=["categories"]),

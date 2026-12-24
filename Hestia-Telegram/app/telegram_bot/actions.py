@@ -63,6 +63,9 @@ def _nested(values: dict) -> dict:
     return out
 
 
+NOW = "_now"      # preset of a button that runs at once: «same» = its answer takes the place of the card, «new» = a new message
+
+
 def values_id(args: dict) -> str:
     """Short id of preset values (result buttons carry them)."""
     return store.sid("args:" + json.dumps(args, sort_keys=True, ensure_ascii=False))
@@ -122,13 +125,17 @@ def start(chat_id, name: str, message_id: int | None = None, preset: dict | None
         return
     fields = _fields(tool)
     values = {k: v for k, v in (preset or {}).items() if v not in (None, "")}
+    now = values.pop(NOW, "")            # a button that already says all: no second question
+    if now == "new":
+        message_id = None
     asked = pickers.ASK.get(tool.name, ())
     skip = {*values, *pickers.filled_by_choice(tool, fields)}
     queue = [f.name for f in fields.values() if (f.required or f.name in asked) and f.name not in skip]
     if extra:
         queue += [f.name for f in fields.values() if not f.required and f.name not in skip and f.name not in queue]
     flow = {"kind": "action", "id": uuid.uuid4().hex[:12], "tool": tool.name, "values": values, "queue": queue, "pos": 0,
-            "mode": "ask", "message_id": message_id, "extra": extra, "asked": []}
+            "mode": "ask", "message_id": message_id, "extra": extra, "asked": [],
+            "now": bool(now)}
     store.count_use(tool.name)
     usage.tap(tool.name)
     _advance(chat_id, flow)
@@ -154,7 +161,7 @@ def _advance(chat_id, flow: dict) -> None:
             return
         flow["pos"] += 1
         return _advance(chat_id, flow)
-    if tool.writes:
+    if tool.writes and not (flow.get("now") and not tool.destructive):
         flow["mode"] = "confirm"
         _confirm(chat_id, flow, tool, fields)
         return

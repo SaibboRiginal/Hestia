@@ -25,6 +25,7 @@ from hestia_common.module_kit import ModuleKit
 from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
 
+from .core import papers as chat_papers
 from .core.render import FORMATS, THEMES
 from .core.service import Documents
 
@@ -39,6 +40,7 @@ kit.settings.declare([
             help="The style used when you don't ask for one: Classic, Modern or Sober."),
 ])
 docs = Documents(kit.store, kit.hub, kit.settings.get)
+papers = chat_papers.Papers(docs, kit.hub)
 
 
 @app.get(API)
@@ -57,6 +59,18 @@ def create_document(body: dict = Body(...)):
 @app.post(f"{API}/upload")
 def upload_file(body: dict = Body(...)):
     return docs.upload(body.get("name", ""), body.get("data_b64", ""), body.get("folder", ""))
+
+
+# A photo or a PDF sent in chat that shows what ``about`` says comes here, with the ``fields`` Oracle read in it.
+ATTACHMENT_HANDLERS = [{"mime": list(chat_papers.MIMES), "label": "Paper to keep", "path": f"{API}/attachments", "match": [],
+                        "about": chat_papers.ABOUT, "fields": chat_papers.FIELDS, "keep": True}]
+kit.capabilities(lambda: {"attachment_handlers": ATTACHMENT_HANDLERS})
+
+
+@app.post(f"{API}/attachments")
+def attachment(body: dict = Body(...)):
+    return papers.add(str(body.get("blob_id") or ""), body.get("fields") if isinstance(body.get("fields"), dict) else {},
+                      str(body.get("filename") or ""))
 
 
 @app.post(f"{API}/folders")
@@ -157,7 +171,7 @@ def _list(folder: str = "") -> dict:
     paths = {f["id"]: f["path"] for f in folders}
     want = folder.strip().casefold()
     rows = [d for d in docs.list(200) if not want or want in paths.get(d["folder"], "").casefold()]
-    return {"items": [{"id": d["id"], "title": d["title"], "format": d["format"], "folder": paths.get(d["folder"], ""), "by": d["by"],
+    return {"items": [{"id": d["id"], "title": d["title"], "format": d["format"], "folder": paths.get(d["folder"], ""), "by": d["by"], **({"facts": d["facts"]} if d.get("facts") else {}),
                        "updated_at": d["updated_at"]} for d in rows[:60]],
             "folders": [f["path"] for f in folders],
             "display": display(tr("Documents"), items=[item(d["title"], [d["format"].upper(), paths.get(d["folder"]), (d["updated_at"] or "")[:10]])
@@ -174,7 +188,7 @@ def _send(document: str) -> dict:
 def _read(document: str) -> dict:
     out = docs.text(document)
     return {**out, "html": out["html"][:40_000], "cut": len(out["html"]) > 40_000,
-            **({} if out["html"] else {"error": tr("I can't read any text in this file.")})}
+            **({} if out["html"] or out.get("facts") else {"error": tr("I can't read any text in this file.")})}
 
 
 def _move(documents: list, folder: str = "") -> dict:
@@ -238,7 +252,7 @@ app.include_router(transfer.router())
 kit.capabilities(transfer.capabilities)
 kit.search("Documents", rows=lambda: docs.list(1000), title=lambda d: d.get("title"), icon="file", order=80,
            hint=lambda d: f"{str(d.get('format') or '').upper()} · {str(d.get('updated_at') or '')[:10]}", link=lambda d: f"documents?file={d['id']}",
-           more=lambda d: [d.get("name")])
+           more=lambda d: [d.get("name"), *(str((d.get("facts") or {}).get(k) or "") for k in ("from", "summary"))])
 kit.webui(icon="file", color="indigo", description="Your files and the ones the assistant makes, in folders.",
           pages=[page("documents", "Documents", element="calliope-docs", icon="file", order=200,
                       help="Your files and the ones the assistant made for you (PDF, Word, Excel), in folders. You can also ask in chat: «make me a PDF with…».")])

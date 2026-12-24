@@ -116,7 +116,9 @@ reminder/skip, review/run, signals/run.
 
 A photo (jpeg/png/webp) sent on Telegram or in the WebUI chat with «guardaroba», «Wardrobe» or «New garment» in the
 caption reaches `POST /api/wardrobe/attachments {blob_id}` through Oracle's attachment hand-off (capability
-`attachment_handlers`). The piece is recognised with `describe-photo` and saved right away with the photo as cover;
+`attachment_handlers`).
+Without a word too, when Oracle sees one garment (`about`); the answer carries `undo` (hard delete of the piece).
+The piece is recognised with `describe-photo` and saved right away with the photo as cover;
 the reply names it and carries `[capo <id>]` so «no, è nera» edits it. Not recognised (AI away, unknown category) →
 nothing is saved and the reply asks what it is. Dossier `docs/work/2026-10-30-open-items`.
 

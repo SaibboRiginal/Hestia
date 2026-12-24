@@ -114,7 +114,9 @@ arguments coerced by the schema, errors as `{"error": …}`); `kit.finish()` mou
 agenda rules, warm-up. `kit.webui(icon=, color=, description=, pages=, widgets=, quick_actions=)` declares the
 module's WebUI plugin (`PluginClient`: entry `<name>.js`, `api_prefix` = `{api}/`, bundle folder `<NAME>_UI_DIST`,
 default `/code/ui/dist`, built from `ui/` in the image), mounts `/api/ui/manifest` + `/ui/…` and adds `ui_manifest`/
-`ui_version` to the Hub capabilities; `kit.ui` keeps the client. Tests use `FakeArchive` (store protocol, blobs, recorded Hermes/other calls).
+`ui_version` to the Hub capabilities; `kit.ui` keeps the client. A module that takes photos or files from the chat adds
+`attachment_handlers` with `capabilities(fn)`: `{mime, match, min_hits, path, label}` + `about` (what belongs there, English), `fields`
+(what Oracle reads for it), `keep`; its answer may carry `read`, `title`, `undo`, `more` (contract: docs/ARCHITECTURE.md). Tests use `FakeArchive` (store protocol, blobs, recorded Hermes/other calls).
 
 ## Device feeds (`hestia_common.feeds`)
 

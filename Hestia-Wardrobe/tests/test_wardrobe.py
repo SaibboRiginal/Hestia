@@ -507,10 +507,12 @@ def _chat_photo(wd, answer: str) -> str:
 def test_chat_photo_becomes_a_piece_with_its_photo(wd):
     bid = _chat_photo(wd, '{"name": "Camicia Oxford azzurra", "category": "shirt", "colors": ["light_blue"]}')
     out = wd.from_chat_photo(bid)
-    assert out["handled"] is True and "Camicia Oxford azzurra" in out["text"] and out["piece_id"] in out["text"]
+    assert out["handled"] is True and "Camicia Oxford azzurra" in out["text"] and out["piece_id"] not in out["text"]
     piece = wd.piece_detail(out["piece_id"])
     assert piece["subcategory"] == "shirt" and len(piece["photos"]) == 1
     assert "(Camicia; azzurro)" in out["text"]
+    undo = out["undo"]                                   # «Undo» leaves nothing behind
+    assert undo == {"method": "DELETE", "path": f"/api/wardrobe/pieces/{out['piece_id']}", "query": {"hard": "true"}}
 
 
 @pytest.mark.unit
@@ -518,14 +520,14 @@ def test_chat_photo_not_recognised_asks_instead_of_saving(wd):
     bid = _chat_photo(wd, "non lo so")
     out = wd.from_chat_photo(bid)
     assert out["handled"] is True and "Dimmi cos'è" in out["text"]
-    assert not wd.pieces()["items"]
+    assert not wd.pieces()["items"] and out["read"] is False and "undo" not in out
 
 
 @pytest.mark.format
 def test_chat_photo_handler_declared():
     from app import main
     h = main.ATTACHMENT_HANDLERS[0]
-    assert "image/jpeg" in h["mime"] and "wardrobe" in h["match"] and h["path"] == "/api/wardrobe/attachments"
+    assert "image/jpeg" in h["mime"] and "wardrobe" in h["match"] and h["path"] == "/api/wardrobe/attachments" and h["about"]
 
 
 @pytest.mark.unit

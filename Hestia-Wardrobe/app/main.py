@@ -412,9 +412,11 @@ def collection_delete(id: str):
 
 
 # ── AI help, export / import ─────────────────────────────────────────────────
-# A photo sent in chat with these words in its caption comes here (Oracle attachment hand-off, Telegram and WebUI).
+# A photo sent in chat comes here (Oracle attachment hand-off, Telegram and WebUI): with these words in its caption, or
+# without words when Oracle sees that it shows what ``about`` says.
 ATTACHMENT_HANDLERS = [{"mime": ["image/jpeg", "image/png", "image/webp"], "label": "Wardrobe item",
-                        "path": f"{API}/attachments", "match": list(words("wardrobe.attachment_hint"))}]
+                        "path": f"{API}/attachments", "match": list(words("wardrobe.attachment_hint")),
+                        "about": "one garment, shoe, bag or accessory shown to be kept: laid flat, hanging, worn in front of a mirror, or in a shop picture"}]
 
 
 @app.post(f"{API}/attachments")
