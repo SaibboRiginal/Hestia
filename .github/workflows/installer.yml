@@ -46,7 +46,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: installer-${{ github.event.pull_request.number || github.sha }}
+  # Runs started by hand never cancel each other: the same commit is checked with several inputs.
+  group: installer-${{ github.event.pull_request.number || (github.event_name == 'workflow_dispatch' && github.run_id) || github.sha }}
   cancel-in-progress: true
 
 jobs:
