@@ -113,6 +113,9 @@ def test_too_late_a_failure_and_the_tools_left_alone():
     qid = t.handler(id="1")[1]["confirm"]["question_id"]
     c._waiting[qid]["expires"] = 0
     assert c.answer(qid, "yes")["expired"] and len(calls) == 1
+    for name in ("agenda_assistant_cancel", "fitness_cancel_activity"):     # «cancel for good» is deleting
+        t, calls = gated(name=name)
+        assert "confirm" in t.handler(id="1")[1] and not calls
     for kw in ({"name": "x_delete", "description": "Sends a confirmation."},
                {"name": "mood_delete", "origin": {"level": "routine"}}, {"name": "x_delete", "writes": False}):
         t, calls = gated(**kw)

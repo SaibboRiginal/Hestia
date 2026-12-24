@@ -546,7 +546,12 @@ def handle_file_as_document(message) -> None:
         ) as res:
             res.raise_for_status()
             accepted = True
-            consume_oracle_stream(res, renderer, signals, questions)
+            turn_id = str((getattr(res, "headers", None) or {}).get("X-Hestia-Turn") or "")
+            progress: dict = {"lines": 0}
+            try:
+                consume_oracle_stream(res, renderer, signals, questions, progress)
+            except requests.RequestException as broken:    # like a typed message: Oracle goes on reading the file
+                follow_live_turn(session_id, turn_id, renderer, signals, questions, progress, broken)
         renderer.finish()
         voice_service.after_reply(chat_id, renderer, spoken=False)
         send_oracle_questions(chat_id, session_id, questions)

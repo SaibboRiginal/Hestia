@@ -80,12 +80,13 @@ def selection(specs: list[str], available: dict) -> dict[str, dict]:
     return out
 
 
-def build(hub: Hub, sel: dict, since: str | None, files: bool) -> dict:
+def build(hub: Hub, sel: dict, since: str | None, files: bool, restore_point: bool = False) -> dict:
     data = {"hestia": "transfer", "format": FORMAT, "exported_at": datetime.now(timezone.utc).isoformat(),
             "since": since, "include_files": files, "modules": {}, "files": {}}
     for owner, sections in sel.items():
         out = hub.call(owner, "POST", "api/transfer/export",
-                       {"sections": sections or None, "since": since, "include_files": files})
+                       {"sections": sections or None, "since": since, "include_files": files,
+                        "restore_point": restore_point})
         data["modules"][owner] = out
         for fid in out.get("files") or []:
             f = hub.call(owner, "GET", f"api/transfer/files/{fid}")
@@ -162,7 +163,7 @@ def main() -> None:
     backup = f"before-import-{datetime.now():%Y%m%d-%H%M%S}.hestia"
     owners = [o for o in data["modules"] if o in hub.modules()]
     sel = {o: {s: {} for s in data["modules"][o]["sections"]} for o in owners}
-    write_file(backup, build(hub, sel, None, False))
+    write_file(backup, build(hub, sel, None, False, restore_point=True))
     print(tr("restore point: {0}", backup))
     run_import(hub, data, args.mode, False, args.select)
     print(tr("done"))

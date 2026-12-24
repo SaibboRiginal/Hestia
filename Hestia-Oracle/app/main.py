@@ -1141,6 +1141,14 @@ def _awareness_lines() -> list[str]:
         return []
 
 
+def _model_failure(exc: Exception) -> HTTPException:
+    """The answer of an endpoint that needed a model and got none: 503 «no model now» (the caller waits or writes it
+    itself), 504 when its place in line expired, 500 only for a fault of Oracle."""
+    from core.services import llm_chains
+    status = 503 if isinstance(exc, llm_chains.ChainExhausted) else 504 if isinstance(exc, llm_bus.Expired) else 500
+    return HTTPException(status_code=status, detail=str(exc))
+
+
 @app.post("/api/chat")
 def chat_endpoint(req: ChatRequest, request: Request):
     # Who started this turn comes from the routed headers, never from the body (Cindy 6, hestia_common.origin).
@@ -1359,7 +1367,7 @@ def format_endpoint(req: FormatRequest, request: Request):
             "event=unhandled_error_format_endpoint trace_id=%s Unhandled error in format endpoint",
             trace_id,
         )
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _model_failure(e)
 
 
 @app.post("/api/subscriptions/compile", response_model=NotificationCompileResponse)
@@ -1374,7 +1382,7 @@ def compile_subscription_endpoint(req: NotificationCompileRequest):
     except Exception as e:
         logger.exception(
             "event=unhandled_error_compile_endpoint Unhandled error in compile endpoint")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _model_failure(e)
 
 
 class ChatReactionRequest(BaseModel):
@@ -1450,6 +1458,9 @@ def question_answer_endpoint(req: QuestionAnswerRequest):
                 **({"resume": {"message": resume}} if resume else {})}
     except HTTPException:
         raise
+    except ConnectionError as e:
+        logger.warning("[🔄] event=question_lookup_failed question_id=%s error=%s", req.question_id, e)
+        raise HTTPException(status_code=502, detail=tr("Memory not reachable")) from e
     except Exception as e:
         logger.exception(
             "event=unhandled_error_question_answer_endpoint Unhandled error in question-answer endpoint")
@@ -1575,6 +1586,8 @@ def list_feedback_endpoint(
             limit=limit,
         )
         return {"count": len(rows), "feedback": rows}
+    except ConnectionError as e:
+        raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
         logger.exception(
             "event=unhandled_error_list_feedback_endpoint Unhandled error in list feedback endpoint")
@@ -1597,6 +1610,8 @@ def export_feedback_jsonl_endpoint(
             limit=limit,
         )
         return Response(content=jsonl_payload, media_type="application/x-ndjson")
+    except ConnectionError as e:
+        raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
         logger.exception(
             "event=unhandled_error_feedback_export_endpoint Unhandled error in feedback export endpoint")
@@ -1799,7 +1814,7 @@ def compact_chat_context(session_id: str = "", body: dict | None = Body(None)):
     except Exception as e:
         logger.exception(
             "event=unhandled_error_context_compact Unhandled error in context compaction | session_id=%s", session_id)
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _model_failure(e)
 
 
 @app.get("/api/sessions")
@@ -1838,4 +1853,4 @@ def embed_endpoint(req: EmbedRequest):
         return {"embedding": list(vector), "dimensions": len(vector), "model": getattr(vector, "model", "")}
     except Exception as e:
         logger.exception("event=unhandled_error_embed")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise _model_failure(e)

@@ -141,3 +141,8 @@ def test_a_garmin_that_answers_nothing_is_not_an_empty_day(tmp_path):
         "get_sleep_data", "get_stats", "get_hrv_data", "get_training_readiness", "get_activities_by_date")})
     with patch.object(service, "client", return_value=client), pytest.raises(GarminError):
         service.day(date(2026, 12, 23))
+
+
+def test_places_of_another_alphabet_are_told_apart():
+    from providers.weather import _norm
+    assert _norm("Zürich, CH!") == "zurich, ch" and _norm("Київ") != _norm("Львів") != ""

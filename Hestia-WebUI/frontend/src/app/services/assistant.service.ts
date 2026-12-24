@@ -66,7 +66,9 @@ export class AssistantService {
     for (const [k, v] of Object.entries(ctx.hints ?? {})) {
       if (v !== undefined && v !== null && v !== '') parts.push(`${k}=${String(v).replace(/[;\n]/g, ' ').slice(0, 300)}`);
     }
-    parts.push(`ora=${new Date().toISOString().slice(0, 16)}`, `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());   // the hour here, not the one in UTC
+    parts.push(`time=${now.toISOString().slice(0, 16)}`, `tz=${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
     return parts.join('; ');
   }
 

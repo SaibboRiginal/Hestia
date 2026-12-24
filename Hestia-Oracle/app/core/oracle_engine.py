@@ -532,6 +532,9 @@ class OracleEngine:
             timeout_sec = timeout_sec or _os.get_int(_os.ASK_TIMEOUT, 1) * 3600
         with self._questions_lock:
             self._pending_questions[question_id] = entry
+            closed = [k for k, e in self._pending_questions.items() if e.get("resolved")]
+            for old in closed[:-self._CLOSED_QUESTIONS_KEPT]:
+                del self._pending_questions[old]
         if resume:
             user_questions.save(self._hub, entry)
         self._append_interaction_ledger(
@@ -656,6 +659,8 @@ class OracleEngine:
 
         return "\n".join(lines).strip()
 
+    _CLOSED_QUESTIONS_KEPT = 200     # answered ones stay a while for a late second tap, then leave the memory
+
     def answer_question(self, question_id: str, answer: str) -> bool:
         """Record the user's answer to a pending question. Returns True if found."""
         with self._questions_lock:
@@ -718,7 +723,10 @@ class OracleEngine:
         logger.info("event=question_action_routed question_id=%s answer=%s service=%s ok=%s",
                     question_id, answer, action.get("service"), ok)
         if not ok:
-            logger.warning("[🔄] event=question_action_failed question_id=%s result=%s", question_id, str(result)[:200])
+            logger.warning("[🔄] event=question_action_failed question_id=%s result=%s fallback=question_open_again",
+                           question_id, str(result)[:200])
+            with self._questions_lock:      # nothing was done: the same card can be tapped again
+                entry.update(resolved=False, answer=None)
         return {"ok": bool(ok), "result": result if isinstance(result, (dict, list)) else str(result)[:300]}
 
     def _typed_on_card(self, session_id: str, message: str) -> dict | None:
@@ -2043,88 +2051,6 @@ class OracleEngine:
             sort_by=sort_by,
             sort_order=sort_order,
             action_intent=bool(action_intent),
-        )
-
-    def _phase_context(
-        self,
-        user_message: str,
-        intent: SessionIntent,
-        client_instructions: str | None,
-        notify_target: str | None,
-        session_id: str,
-        history_text: str = "",
-        no_action_contract: str | None = None,
-        athena_hints: list[dict[str, Any]] | None = None,
-        planner_contract: str | None = None,
-        current_datetime_context: str | None = None,
-    ) -> str:
-        """Load preferences, retrieve entities, build the analyst prompt. Returns prompt str."""
-        all_prefs = self._load_preferences(intent.valid_domains)
-        preference_facts = [str(p.get("fact", "")).strip()
-                            for p in all_prefs if p.get("fact")]
-
-        all_entities = self._retrieval_service.retrieve_entities(
-            user_message=user_message,
-            session_id=session_id,
-            valid_domains=intent.valid_domains,
-            preference_facts=preference_facts,
-            active_filters=intent.filters,
-            filters_gt=intent.filters_gt,
-            filters_lt=intent.filters_lt,
-            sort_by=intent.sort_by,
-            sort_order=intent.sort_order,
-        )
-
-        formatted_context = self._context_builder.compact_entities_for_prompt(
-            all_entities)
-
-        # Inject relevant document chunks
-        doc_chunks = self._doc_rag.search_relevant_chunks(
-            user_message, notify_target, session_id)
-        if doc_chunks:
-            doc_section = DocumentRAG.format_chunks_for_prompt(doc_chunks)
-            formatted_context = f"{formatted_context}\n\n{doc_section}".strip(
-            ) if formatted_context else doc_section
-        elif self._doc_rag.message_is_about_docs(user_message):
-            brief = self._doc_rag.list_user_docs_brief(
-                chat_id=notify_target, session_id=session_id)
-            if brief:
-                formatted_context = f"{formatted_context}\n\n{brief}".strip(
-                ) if formatted_context else brief
-
-        athena_hint_section = self._format_athena_hints_for_prompt(
-            athena_hints or [])
-        if athena_hint_section:
-            athena_context_block = f"ATHENA_ADVISORY_HINTS:\n{athena_hint_section}"
-            formatted_context = (
-                f"{formatted_context}\n\n{athena_context_block}".strip()
-                if formatted_context else athena_context_block
-            )
-
-        prompt = self._context_builder.build_analysis_prompt(
-            preference_facts=preference_facts,
-            valid_domains=intent.valid_domains,
-            active_filters=intent.filters,
-            filters_gt=intent.filters_gt,
-            filters_lt=intent.filters_lt,
-            sort_by=intent.sort_by,
-            sort_order=intent.sort_order,
-            formatted_context=formatted_context,
-            history_text=history_text,
-            user_message=user_message,
-            current_datetime_context=current_datetime_context,
-        )
-        return prompt_config.compose_with_dynamic_boundary(
-            static_sections=[
-                str(no_action_contract or "").strip(),
-                str(planner_contract or "").strip(),
-            ],
-            dynamic_sections=[
-                prompt,
-                prompt_config.optional_section(
-                    "CLIENT_INSTRUCTIONS", client_instructions
-                ).strip(),
-            ],
         )
 
     def _phase_background_memory(

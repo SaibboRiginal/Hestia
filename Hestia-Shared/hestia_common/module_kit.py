@@ -97,7 +97,11 @@ class Hub:
         return int(routed.get("status_code", 500)), routed.get("payload")
 
     def ok(self, service: str, method: str, path: str, **kw) -> Any:
-        status, payload = self.call(service, method, path, **kw)
+        """The payload, or ``HubError``: on a non-2xx answer and when nobody answers (503)."""
+        try:
+            status, payload = self.call(service, method, path, **kw)
+        except (requests.RequestException, ValueError) as exc:
+            raise HubError(503, str(exc)) from exc
         if status >= 400:
             raise HubError(status, payload)
         return payload

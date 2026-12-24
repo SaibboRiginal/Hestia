@@ -173,3 +173,16 @@ def test_bold_field_names_of_a_small_model_are_read():
     from core.strategist import _parse_candidates
     out = _parse_candidates("**ACTION:** Restart\n**TYPE:** remediation\n")
     assert out == [{"title": "Restart", "type": "remediation"}]
+
+
+def test_a_memory_that_does_not_answer_is_said_and_nothing_is_proposed_again():
+    from app.core import memory_api
+    from app.core.learning import StoreDown
+    from app.main import app
+    from fastapi.testclient import TestClient
+    with patch.object(memory_api.learning, "_route", lambda *a, **k: (503, None)):
+        client = TestClient(app)
+        assert client.get("/api/athena/memory/proposals").status_code == 502
+        assert client.post("/api/athena/memory/review").status_code == 502
+        with pytest.raises(StoreDown):
+            memory_api.learning.log()

@@ -63,7 +63,7 @@ def _parse_day(value: Any) -> date:
 
 
 def _slug(text: str) -> str:
-    return (re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-") or "event")[:40]
+    return (re.sub(r"[\W_]+", "-", str(text or "").lower()).strip("-") or "event")[:40]
 
 
 def special_of(item: dict) -> dict:
@@ -207,46 +207,63 @@ def _push_moment(moment: dict) -> int:
 
 
 def _told(s: dict) -> bool:
-    """Whether the notice before this day already left; marks it. One per moment and year."""
-    row = f"{s['key'][-80:]}:{s['next']}"
+    """Whether the notice before this day already left. One per moment and year."""
     if not _told_before:
         _told_before.update({"": True, **{str(r.get("id")): True for r in life_store.load(
             "special_told", at_from=(datetime.now(_tz()) - timedelta(days=370)).isoformat(), limit=2000)}})
-    if row in _told_before:
-        return True
+    return _told_row(s) in _told_before
+
+
+def _told_row(s: dict) -> str:
+    return f"{s['key'][-80:]}:{s['next']}"
+
+
+def _mark_told(s: dict) -> None:
+    row = _told_row(s)
     _told_before[row] = True
     life_store.put("special_told", row, {"key": s["key"], "next": s["next"]}, at=datetime.now(_tz()).isoformat())
-    return False
 
 
 def run_daily(today: date | None = None) -> dict:
+    """The notices of the day, then the moments of today to the modules. A notice Hermes did not take fails the run
+    before any moment leaves: the agenda tries again, and what was already told is told once (``dedupe_key``)."""
     today = today or _today()
-    lead, now = [], []
+    lead, now, lost = [], [], []
     for s in list_special(today):
         if s["in_days"] is None or s["status"] != "confirmed":
             continue
         who, name = tr(" of {0}", escape(s['person'])) if s.get("person") else "", escape(str(s["title"]))
         if s["in_days"] == 0:
             now.append(s)
-            hermes_client.publish_event("assistant", "special.today", s["key"], {
+            ok = hermes_client.publish_event("assistant", "special.today", s["key"], {
                 "_title": s["title"], "_message": tr("Today: <b>{0}</b>{1}.", name, who), "_source": tr("Calendar"),
                 "_level": "success", "dedupe_key": f"special.today:{s['key']}:{today.isoformat()}",
                 "replaces": f"special.{s['key']}", "_link": {"module": "chronos", "page": "events"}})
-            moment = {"key": s["key"], "title": s["title"], "kind": s["kind"], "person": s.get("person"),
-                      "person_id": s.get("person_id"), "date": today.isoformat()}
-            _push_moment(moment)
-            try:
-                from services import routines
-                routines.on_signal("special_moment", moment)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("[🔄] event=special_routines_failed error=%s", exc)
+            if not ok:
+                lost.append(s["key"])
         elif s["lead_days"] and s["in_days"] <= s["lead_days"] and not _told(s):      # also when the computer was off that day
-            lead.append(s)
             ahead = tr("Tomorrow") if s["in_days"] == 1 else tr("In {0} days", s["in_days"])
-            hermes_client.publish_event("assistant", "special.soon", s["key"], {
+            ok = hermes_client.publish_event("assistant", "special.soon", s["key"], {
                 "_title": ahead, "_source": tr("Calendar"), "_level": "info",
                 "_message": tr("{0}: <b>{1}</b>{2} ({3}/{4}).", ahead, name, who, s['next'][8:10], s['next'][5:7]),
                 "dedupe_key": f"special.soon:{s['key']}:{s['next']}", "replaces": f"special.{s['key']}", "_link": {"module": "chronos", "page": "events"}})
+            if ok:
+                _mark_told(s)
+                lead.append(s)
+            else:
+                lost.append(s["key"])
+    if lost:
+        logger.warning("[🔄] event=special_notices_lost keys=%s fallback=agenda_retry", ",".join(lost))
+        raise agenda.AgendaError(tr("The notice was not delivered."), 502)
+    for s in now:
+        moment = {"key": s["key"], "title": s["title"], "kind": s["kind"], "person": s.get("person"),
+                  "person_id": s.get("person_id"), "date": today.isoformat()}
+        _push_moment(moment)
+        try:
+            from services import routines
+            routines.on_signal("special_moment", moment)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[🔄] event=special_routines_failed error=%s", exc)
     logger.info("event=special_daily today=%d soon=%d", len(now), len(lead))
     return {"today": [s["key"] for s in now], "soon": [s["key"] for s in lead]}
 

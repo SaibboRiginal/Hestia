@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import case, func, literal_column
 from sqlalchemy.orm import Session
 
@@ -41,6 +41,7 @@ _NAMES = {"module": ["module"], "session": ["session_id", "client"], "usecase": 
 
 
 class UsageRow(BaseModel):
+    """One call. A long name is cut, not refused: one refused row would lose the whole batch it came with."""
     at: datetime
     module: str = Field(..., min_length=1, max_length=80)
     use_case: str = Field(..., min_length=1, max_length=120)
@@ -59,6 +60,15 @@ class UsageRow(BaseModel):
     cost_kind: Optional[str] = Field(None, max_length=20)
     outcome: str = Field("ok", max_length=20)
     detail: Optional[str] = Field(None, max_length=300)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _cut(cls, data):
+        if not isinstance(data, dict):
+            return data
+        limits = {name: next((m.max_length for m in f.metadata if hasattr(m, "max_length")), None)
+                  for name, f in cls.model_fields.items()}
+        return {k: v[:limits[k]] if isinstance(v, str) and limits.get(k) else v for k, v in data.items()}
 
 
 class UsageWrite(BaseModel):

@@ -199,3 +199,20 @@ def test_the_standard_list_holds_rules_not_the_tasks_of_a_moment():
     rows = [_rule("RRULE:FREQ=DAILY"), _rule(None, key="forge.task.1", type="event"), _rule(None, key="x.notice", type="event")]
     with patch.object(A, "list_items", return_value=rows), patch.object(A, "_DECLARED", {"x": {"x.notice": {}}}):
         assert {r["key"] for r in A.standard()["activities"]} == {"x.y", "x.notice"}
+
+
+def test_an_archive_that_is_down_is_never_an_empty_agenda():
+    from fastapi.testclient import TestClient
+    from core import archive_client
+    import main
+    from services import agenda
+    with patch.object(archive_client, "_route_archive", return_value=None) as route:
+        client = TestClient(main.app)
+        for path in ("/api/agenda", "/api/agenda/items", "/api/agenda/routines", "/api/agenda/special", "/api/agenda/ics",
+                     "/api/calendar/agenda", "/api/agenda/runs", "/api/presence/history", "/api/agenda/coach/week"):
+            assert client.get(path).status_code == 503, path
+        # a rule registered again must not be written over the one the owner changed and nobody could read
+        with pytest.raises(archive_client.ArchiveDown):
+            agenda.register_rules("x", [{"key": "x.job", "type": "job", "title": "X", "start_at": "2026-01-01T09:00:00+01:00",
+                                         "recurrence": "FREQ=DAILY", "action": {"service": "x", "method": "POST", "path": "/x"}}])
+        assert not [c for c in route.call_args_list if c.args[0] == "POST"]

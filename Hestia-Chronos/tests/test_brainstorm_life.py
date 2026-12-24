@@ -18,7 +18,7 @@ def store():
 
     def route(method, path, body=None, query=None, timeout=10):
         if method == "GET":
-            return list(rows.values())
+            return {"rows": []} if "chronos-store" in path else list(rows.values())
         if method == "PUT" and "chronos-store" in path:
             return {"applied": []}
         rows[body["external_id"]] = {**body, "id": body["external_id"]}
@@ -88,6 +88,27 @@ class TestSpecial:
         assert len(out["today"]) == 1 and len(out["soon"]) == 1
         assert {c.args[1] for c in pub.call_args_list} == {"special.today", "special.soon"}
         assert push.call_args.args[0]["kind"] == "anniversary"
+
+    def test_a_notice_not_delivered_is_tried_again_before_any_moment_leaves(self, store):
+        from services import agenda, special
+        special.add(title="Anniversary", day="2015-10-27", kind="anniversary")
+        special.add(title="Birthday", day="1992-11-04", kind="birthday", person="Lia")
+        with patch.object(special.hermes_client, "publish_event", return_value=False), \
+                patch.object(special, "_push_moment") as push, pytest.raises(agenda.AgendaError):
+            special.run_daily(date(2026, 10, 27))
+        push.assert_not_called()
+        with patch.object(special.hermes_client, "publish_event", return_value=True), patch.object(special, "_push_moment") as push:
+            again = special.run_daily(date(2026, 10, 28))
+            assert len(again["soon"]) == 1 and special.run_daily(date(2026, 10, 28))["soon"] == []
+
+    def test_a_turn_that_broke_is_not_nothing_to_say(self):
+        from unittest.mock import MagicMock
+        from services import routines, special
+        answer = MagicMock(content=b"x", json=lambda: {"status_code": 200, "payload": {
+            "raw": '{"type": "status", "content": "…"}\n{"type": "error", "content": "no model"}\n'}})
+        with patch.object(routines.requests, "post", return_value=answer), pytest.raises(RuntimeError, match="no model"):
+            routines._ask_oracle("routine.x", "Routine", "news?")
+        assert special._slug("День рождения") == "день-рождения" and special._slug("!!") == "event"
 
     def test_the_dates_of_people_are_announced_and_removed_too(self, store):
         from services import special

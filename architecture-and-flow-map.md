@@ -538,6 +538,10 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 4. Page in a browser → port of a service: `Origin` of home (this PC, private address, name without domain) or the same
    host → answered; any other site → 403 (`web_origin`). Programs and Hub calls have no `Origin`: unchanged.
 5. Site → `GET /api/webui/settings` → Hub → Themis; no answer → 503, the page keeps what it knows and asks again.
+- Round 2: with the Archive off Chronos (`/api/agenda/*`, `/api/presence/*`), Hermes (`/api/notifications*`), Metis
+  (`/api/metis/insights`) and Echo answer 503, Athena (`/api/athena/recaps`, memory) and Oracle (`/api/feedback*`) 502, instead
+  of an empty list; `GET /api/athena/diary` has `missing`; with the Hub off `GET /api/argus/status` is 502. The copy of a
+  module exported without its files says so in the restore point (`restore_point`, `without_files`).
 
 ### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
 1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →

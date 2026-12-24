@@ -93,7 +93,7 @@ def _now() -> datetime:
 
 
 def _slug(text: str) -> str:
-    return (re.sub(r"[^a-z0-9]+", "-", str(text or "").lower()).strip("-") or "routine")[:40]
+    return (re.sub(r"[\W_]+", "-", str(text or "").lower()).strip("-") or "routine")[:40]
 
 
 def _fill(value: Any, values: dict) -> Any:
@@ -210,7 +210,7 @@ def _ask_oracle(key: str, label: str, message: str) -> dict:
         raise RuntimeError(f"assistant {status}: {str(routed.get('payload'))[:160]}")
     payload = routed.get("payload")
     raw = payload.get("raw", "") if isinstance(payload, dict) else str(payload or "")
-    reply, changes, questions = "", [], []
+    reply, changes, questions, failed = "", [], [], ""
     for line in str(raw).splitlines():
         try:
             frame = json.loads(line)
@@ -222,6 +222,10 @@ def _ask_oracle(key: str, label: str, message: str) -> dict:
             changes = frame.get("items") or []
         elif frame.get("type") == "question" and frame.get("question_id"):
             questions.append(frame)
+        elif frame.get("type") == "error":     # a turn that broke halfway is a failed run, never «nothing to say»
+            failed = str(frame.get("content") or "no answer")
+    if failed and not reply:
+        raise RuntimeError(f"assistant: {failed[:160]}")
     return {"reply": reply.strip(), "changes": changes, "questions": questions}
 
 
@@ -282,19 +286,21 @@ def _deliver(key: str, item: dict, r: dict, out: dict, by: str) -> dict:
         return {"ok": True, "ran": True, "delivered": False, "reason": tr("nothing to say")}
     result = {"key": key, "title": item["title"], "text": reply, "at": _now().isoformat(),
               "changes": out["changes"]}
-    if (r.get("deliver") or "hermes") == "recap":
+    deliver = r.get("deliver") or "hermes"
+    if deliver != "recap" and not hermes_client.publish_event("assistant", "routine.result", key, {
+            "_title": item["title"], "_message": reply, "_source": tr("Routine"), "_level": "info",
+            "replaces": f"routine.{key}", "dedupe_key": f"routine:{key}:{result['at'][:16]}",
+            "_link": {"module": "chronos", "page": "planned"}}):
+        logger.warning("[🔄] event=routine_notice_lost key=%s fallback=recap", key)     # the work is done: not run twice
+        deliver = "recap"
+    if deliver == "recap":
         with _lock:
             _results.append(result)
             del _results[:-50]
         life_store.put("routine_result", f"{key}:{result['at']}", result, at=result["at"], ref_id=key)
-    else:
-        hermes_client.publish_event("assistant", "routine.result", key, {
-            "_title": item["title"], "_message": reply, "_source": tr("Routine"), "_level": "info",
-            "replaces": f"routine.{key}", "dedupe_key": f"routine:{key}:{result['at'][:16]}",
-            "_link": {"module": "chronos", "page": "planned"}})
-    logger.info("event=routine_delivered key=%s deliver=%s by=%s chars=%d", key, r.get("deliver") or "hermes", by,
+    logger.info("event=routine_delivered key=%s deliver=%s by=%s chars=%d", key, deliver, by,
                 len(reply))
-    return {"ok": True, "ran": True, "delivered": True, "deliver": r.get("deliver") or "hermes", "text": reply}
+    return {"ok": True, "ran": True, "delivered": True, "deliver": deliver, "text": reply}
 
 
 def on_signal(name: str, data: dict | None = None) -> list[str]:
@@ -329,6 +335,11 @@ def _run_for_owner(key: str, title: str) -> None:
     except Exception as exc:  # noqa: BLE001 — told to the owner, who pressed the button
         logger.warning("[🔄] event=routine_run_failed key=%s by=user error=%s", key, str(exc)[:200])
         said, level = tr("I could not run it this time. Try again in a while."), "warning"
+    _tell(key, title, said, level)
+
+
+def _tell(key: str, title: str, said: str, level: str) -> None:
+    """How a run ended, to the owner who is waiting for it."""
     hermes_client.publish_event("assistant", "routine.result", key, {
         "_title": title, "_message": said, "_source": tr("Routine"), "_level": level, "replaces": f"routine.{key}",
         "dedupe_key": f"routine:{key}:{_now().isoformat()[:19]}", "_link": {"module": "chronos", "page": "planned"}})
@@ -477,6 +488,7 @@ def answer(key: str, question_id: str, answer_text: str, client: str = "") -> di
                 _deliver(key, item, r, _ask_oracle(key, tr("From one of your routines"), resume), by="answer")
             except Exception as exc:
                 logger.warning("[🔄] event=routine_resume_failed key=%s error=%s", key, exc)
+                _tell(key, item["title"], tr("I could not run it this time. Try again in a while."), "warning")
         threading.Thread(target=_go_on, daemon=True, name=f"routine-answer-{key}").start()
     logger.info("event=routine_question_answered key=%s question_id=%s resumed=%s", key, question_id, bool(resume))
     action = payload.get("action") if isinstance(payload.get("action"), dict) else None

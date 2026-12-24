@@ -710,14 +710,14 @@ def _area_name(area: str) -> str:
 
 transfer = Transfer("hygieia", hub, sections=[
     StoreSection("products", "Products", store, ["product", "event"], item_kinds=["product"], icon="drop",
-                 file_fields=["photo", "photo_medium", "photo_thumb"],
+                 file_fields=["photo", "photo_medium", "photo_thumb"], optional_files=True,
                  subtitle=lambda r: r["data"].get("brand") or ""),
     StoreSection("routine", "Routine", store, ["routine", "version"], item_kinds=["routine"], icon="repeat",
                  subtitle=lambda r: r["data"].get("slot") or "", depends_on=["products", "lists"]),
     StoreSection("log", "Log", store, ["log"], icon="history",
                  title=lambda r: f"{r['data'].get('date')} · {tr(LOG_STATUS.get(r['data'].get('status') or 'done', ''))}",
                  subtitle=lambda r: r["data"].get("note") or "", depends_on=["routine", "products"]),
-    StoreSection("diary", "Diary", store, ["journal"], icon="note", file_fields=["audio_id", "photo_ids"],
+    StoreSection("diary", "Diary", store, ["journal"], icon="note", file_fields=["audio_id", "photo_ids"], optional_files=True,
                  title=lambda r: f"{r['data'].get('date')} · {_area_name(r['data'].get('area') or '')}",
                  subtitle=lambda r: r["data"].get("note") or ""),
     StoreSection("lists", "Personal lists", store, ["option"], icon="list"),

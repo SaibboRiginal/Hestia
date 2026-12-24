@@ -365,7 +365,7 @@ def email_messages(q: str = "", since: str | None = None,
         logger.warning("[🔄] event=hecate_email_gateway_failed status=%s detail=%s",
                        exc.status_code, str(exc.detail)[:300])
         return {"status": "error", "query": q, "count": 0, "messages": [],
-                "error": f"Hecate: {str(exc.detail)[:300]}"}
+                "error": str(exc.detail)[:300]}
     rows = data.get("messages") or []
     logger.info(
         "event=email_search_done ms=%d query_len=%d results=%d backend=%s",

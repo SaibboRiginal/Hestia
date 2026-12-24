@@ -23,6 +23,8 @@ from fastapi.responses import JSONResponse
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+from .learning import StoreDown
+
 logger = logging.getLogger("hestia_athena.diary")
 
 SKIP_EVENTS = ("assistant.digest", "assistant.pending_reminder")   # they repeat other notices
@@ -86,15 +88,20 @@ class Diary:
         status, payload = self.learning._route(service, "GET", path, query=query, timeout=timeout)
         return payload if status and status < 400 else None
 
+    def _page(self, filter_: str, limit: int, **more) -> list[dict]:
+        """Notices of the owner. No answer is not «no notices»: the day must say that a part is missing."""
+        got = self._get("hermes", "api/notifications", {"filter": filter_, "client": "webui", "limit": limit, **more})
+        if not isinstance(got, dict):
+            raise StoreDown("notices")
+        return got.get("items") or []
+
     def _notices(self, day: date) -> tuple[list[dict], list[dict]]:
         """(of the day, waiting for an answer whatever their day)."""
         end = datetime.combine(day + timedelta(days=1), clock()).astimezone()
-        rows = (self._get("hermes", "api/notifications", {"filter": "all", "client": "webui", "limit": 100,
-                                                          "before": end.isoformat()}) or {}).get("items") or []
+        rows = self._page("all", 100, before=end.isoformat())
         waiting = []
         if day == self._now().date():
-            waiting = (self._get("hermes", "api/notifications", {"filter": "pending", "client": "webui",
-                                                                 "limit": 30}) or {}).get("items") or []
+            waiting = self._page("pending", 30)
         seen, asks = set(), []
         for n in waiting:                                 # the same question sent again is one question
             key = (n.get("source"), n.get("title"), n.get("message"))
@@ -117,6 +124,14 @@ class Diary:
                                 "why": row.get("why") or "", "module": module, "area": str(p.get("title") or ""),
                                 "link": {"module": module, "page": row["page"]} if row.get("page") else None})
         return out
+
+    def _log(self, limit: int) -> list[dict]:
+        """What was learned, one part of the page: without it the rest is still shown."""
+        try:
+            return self.learning.log(limit)
+        except StoreDown as exc:
+            logger.warning("[🔄] event=diary_log_unavailable error=%s", exc)
+            return []
 
     def _learned(self, day: date) -> list[dict]:
         out = []
@@ -152,6 +167,7 @@ class Diary:
         jobs = {"notices": self._notices, "did": self._did, "learned": self._learned, "noticed": self._noticed,
                 "wrote": self._wrote}
         got: dict[str, Any] = {}
+        missing = False
         with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
             for name, future in {n: pool.submit(f, day) for n, f in jobs.items()}.items():
                 try:
@@ -159,17 +175,18 @@ class Diary:
                 except Exception as exc:  # noqa: BLE001 — a part missing never hides the rest of the day
                     logger.warning("[🔄] event=diary_part_failed part=%s error=%s fallback=without", name, exc)
                     got[name] = ([], []) if name == "notices" else []
+                    missing = True
         told, asks = got["notices"]
         entries = told + got["did"] + got["learned"] + got["noticed"] + got["wrote"]
         # Newest first; what has no time closes the day.
         entries.sort(key=lambda e: (_when(e.get("at")) or datetime.combine(day, clock()).astimezone()), reverse=True)
         out = {"day": day.isoformat(), "today": day == today, "entries": entries, "waiting": asks[:MAX_WAITING],
-               "waiting_total": len(asks)}
+               "waiting_total": len(asks), "missing": missing}
         if day == today:
-            out["me"] = self._me(asks, len(got["did"]) + len(got["learned"]))
+            out["me"] = self._me(asks, len(got["did"]) + len(got["learned"]), missing)
         return out
 
-    def _me(self, asks: list[dict], done: int) -> dict[str, Any]:
+    def _me(self, asks: list[dict], done: int, missing: bool = False) -> dict[str, Any]:
         presence = self._get("chronos", "api/presence", timeout=4) or {}
         limits = [str(o.get("label")) for o in presence.get("overlays") or [] if isinstance(o, dict) and o.get("label")]
         known = self._get("oracle", "api/ui/memory", timeout=6)
@@ -179,6 +196,8 @@ class Diary:
         elif done:
             line = (tr("Today I took care of one thing by myself.") if done == 1
                     else tr("Today I took care of {0} things by myself.", done))
+        elif missing:
+            line = tr("I can't read everything about this day right now.")
         else:
             line = tr("All quiet for now.")
         return {"line": line, "limits": limits, "done": done, "days": self.runtime.evidence.known_days(),
@@ -198,7 +217,7 @@ class Diary:
         status, payload = self.learning._route("oracle", "GET", "api/ui/memory", timeout=10)
         if not status or status >= 400 or not isinstance(payload, dict):
             return 502, {"detail": tr("Memory not reachable")}
-        log = self.learning.log(500)
+        log = self._log(500)
         quotes = {str(e.get("memory_id")): e for e in reversed(log) if e.get("quote") and not e.get("undone")}
         items = []
         for m in payload.get("memories") or []:
@@ -221,7 +240,8 @@ def telegram_card(d: dict[str, Any]) -> dict[str, Any]:
         at = _when(e.get("at"))
         rows.append(item(f"{at:%H:%M} {e['text'][:300]}" if at else e["text"][:300], [e.get("why") or ""]))
     return display(tr("My diary"), subtitle=d.get("me", {}).get("line", ""), items=rows,
-                   lines=[] if rows else [tr("Nothing to tell for this day.")])
+                   lines=[tr("I can't read everything about this day right now.")] if d.get("missing")
+                   else [] if rows else [tr("Nothing to tell for this day.")])
 
 
 def build_router(diary: Diary) -> APIRouter:

@@ -315,7 +315,7 @@ fails. The title is written without the assistant's voice, in the owner's langua
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the proposals to Forge wait until the services have had time to start (a slow start of the computer gave one task per service), and what recovers by itself is not proposed. Durations are written in the owner's language and never «1 h 60 min». The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the filter of the log shows the names people read; the agenda template is declared in English and translated where it is shown.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the proposals to Forge wait until the services have had time to start (a slow start of the computer gave one task per service), and what recovers by itself is not proposed. Durations are written in the owner's language and never «1 h 60 min». The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the filter of the log shows the names people read; the agenda template is declared in English and translated where it is shown. `GET /api/argus/status` is 502 when the Hub gives no list of services (it was «0 services, all well»).
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

@@ -544,7 +544,10 @@ caps.update(transfer.capabilities())        # Hub registration: capabilities.tra
   (`records`, `write`, `title`/`subtitle`, optional `check`, `same`, `refs`, `migrate`) — see Scout (listings),
   Oracle (memories), Chronos (agenda), Themis (settings, `sections=lambda: …` built per call).
 - Never secrets, tokens, logs or runtime state: a section lists only what the user made. Settings travel only
-  through Themis. Files only with `include_files` (or the section chosen by hand); `POST /api/transfer/files` stores a
+  through Themis. Files only with `include_files` (or the section chosen by hand). Without files a section made of
+  photos is left out, one whose records say something anyway (`optional_files=True`: diary, products) leaves without its
+  pictures, and the import clears the references to files that are not there. `restore_point: true` = every record,
+  no file: the copy taken before an import, valid on the same Hestia. `POST /api/transfer/files` stores a
   blob of the module and the import rewrites the ids (`files_map`).
 - Versioning: file `format` and a `schema` per section; newer than this Hestia → refused with «aggiorna Hestia».
 

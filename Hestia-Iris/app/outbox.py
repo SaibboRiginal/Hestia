@@ -56,6 +56,8 @@ class Outbox:
 
     # ── storage (Archive iris-store, survives a restart) ─────────────────────
     def _save(self, row: dict) -> bool:
+        if row["state"] in ("sent", "cancelled"):
+            row["body"] = ""        # closed: the copy in the mailbox is the one that stays, not a second one here
         status, _ = self.hub("archive", "PUT", "api/iris-store/records", timeout=10, body={"rows": [{
             "kind": KIND, "id": row["id"], "ref_id": row["state"], "data": dict(row),
             "updated_at": datetime.now(timezone.utc).isoformat(), "deleted": False}]})

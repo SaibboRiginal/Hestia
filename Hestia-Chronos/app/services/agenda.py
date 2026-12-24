@@ -95,9 +95,11 @@ def _raw_items(include_done: bool = True, keys: list[str] | None = None) -> list
             return []
         query["external_ids"] = ",".join(wanted)
     rows = archive_client._route_archive("GET", "api/calendar/items", query=query, timeout=10)
-    if isinstance(rows, list) and len(rows) >= _RAW_LIMIT:
+    if not isinstance(rows, list):
+        raise archive_client.ArchiveDown("agenda")
+    if len(rows) >= _RAW_LIMIT:
         logger.warning("[🔄] event=agenda_rows_at_limit limit=%d include_done=%s", _RAW_LIMIT, include_done)
-    return rows if isinstance(rows, list) else []
+    return rows
 
 
 def _to_item(row: dict) -> dict:

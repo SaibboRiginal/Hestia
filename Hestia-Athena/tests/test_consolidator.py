@@ -77,6 +77,17 @@ class TestConsolidate:
         assert result["facts_extracted"] == 0
         assert result["session_id"] == "empty-session"
 
+    def test_an_archive_that_does_not_answer_is_not_an_empty_one(self, consolidator):
+        """Tried again later, never a night spent on «nothing known» (which saved again what was known already)."""
+        import core.consolidator as module
+        module.requests.get.return_value.json.return_value = {"status_code": 503, "payload": {"detail": "starting"}}
+        assert consolidator.consolidate("s1").get("failed") is True
+        consolidator._fetch_chat_history = MagicMock(return_value=[
+            {"role": "user", "content": "Mi piace il tè", "timestamp": datetime.now().astimezone().isoformat()}])
+        consolidator._analyze_with_oracle = MagicMock()
+        assert consolidator.consolidate("s2").get("failed") is True
+        consolidator._analyze_with_oracle.assert_not_called()
+
     def test_consolidate_with_history_and_oracle_response(self, consolidator):
         """History + oracle response should extract facts."""
         # Mock chat history

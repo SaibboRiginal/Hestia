@@ -173,35 +173,23 @@ class MemoryConsolidator:
 
     # ── Private helpers ─────────────────────────────────────────────────────
 
+    def _read_archive(self, path: str, params: dict) -> list[dict]:
+        """Raises when the archive does not answer: «nothing written» and «not readable now» are not the same, the
+        session is tried again (``consolidate`` marks it failed)."""
+        resp = requests.get(f"{self._archive_route}/{path}", params=params, timeout=10)
+        payload = resp.json() if resp.content else {}
+        if resp.status_code >= 400 or (isinstance(payload, dict) and int(payload.get("status_code") or 200) >= 400):
+            raise RuntimeError(f"archive not readable: {path.split('/')[0]}")
+        if isinstance(payload, dict):
+            payload = payload.get("payload", payload.get("messages"))
+        return [row for row in payload if isinstance(row, dict)] if isinstance(payload, list) else []
+
     def _fetch_chat_history(self, session_id: str) -> list[dict]:
-        try:
-            resp = requests.get(
-                f"{self._archive_route}/chat/history/{session_id}",
-                params={"limit": 200, "full": "true"},   # the owner's own words, not a summary of them
-                timeout=10,
-            )
-            if resp.status_code == 200:
-                payload = resp.json()
-                if isinstance(payload, dict):
-                    return payload.get("payload", payload.get("messages", []))
-            return []
-        except Exception:
-            return []
+        # full: the owner's own words, not a summary of them
+        return self._read_archive(f"chat/history/{session_id}", {"limit": 200, "full": "true"})
 
     def _fetch_active_memories(self) -> list[dict]:
-        try:
-            resp = requests.get(
-                f"{self._archive_route}/memory/active",
-                params={"memory_class": "durable_user_preference"},
-                timeout=10,
-            )
-            if resp.status_code == 200:
-                payload = resp.json()
-                if isinstance(payload, dict):
-                    return payload.get("payload", [])
-            return []
-        except Exception:
-            return []
+        return self._read_archive("memory/active", {"memory_class": "durable_user_preference"})
 
     def _analyze_with_oracle(self, session_id: str, messages: list[dict],
                              existing_memories: list[dict]) -> dict | None:

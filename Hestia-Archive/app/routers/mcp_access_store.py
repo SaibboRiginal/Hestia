@@ -9,6 +9,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from .. import models, database
@@ -115,11 +116,14 @@ def mark_used(access_id: str, db: Session = Depends(database.get_db)) -> dict:
     row = _get(db, access_id)
     now = datetime.now(timezone.utc)
     today = now.date().isoformat()
-    row.calls_day = (int(row.calls_day or 0) if row.calls_date == today else 0) + 1
-    row.calls_date = today
-    row.calls_total = int(row.calls_total or 0) + 1
-    row.last_used_at = now
+    # counted by the database: calls that arrive together are all counted
+    used = models.MCPAccess
+    db.query(used).filter(used.access_id == row.access_id).update({
+        used.calls_day: case((used.calls_date == today, func.coalesce(used.calls_day, 0)), else_=0) + 1,
+        used.calls_date: today, used.calls_total: func.coalesce(used.calls_total, 0) + 1,
+        used.last_used_at: now}, synchronize_session=False)
     db.commit()
+    db.refresh(row)
     return {"status": "ok", "calls_today": row.calls_day}
 
 

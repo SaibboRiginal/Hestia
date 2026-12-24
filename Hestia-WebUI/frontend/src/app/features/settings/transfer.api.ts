@@ -62,7 +62,8 @@ export class TransferApi {
     return firstValueFrom(this.http.post<{ items: TransferItem[]; total: number }>(`${this.base}/${module}/items`,
       { section, q, limit }));
   }
-  export(module: string, body: { sections: Record<string, { keys?: string[] }>; since?: string | null; include_files?: boolean }) {
+  export(module: string, body: { sections: Record<string, { keys?: string[] }>; since?: string | null; include_files?: boolean;
+    restore_point?: boolean }) {
     return firstValueFrom(this.http.post<ModuleExport>(`${this.base}/${module}/export`, body));
   }
   file(module: string, id: string) {
