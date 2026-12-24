@@ -94,3 +94,7 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Names and reasons of the built-in themes and characters are translated where they are shown.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+The area says what it is for (themes on and off, effects, characters), so the chat finds it. In the chat `look_delete` is asked on Oracle's card, a typed «yes» works.

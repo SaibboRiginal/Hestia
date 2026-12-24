@@ -236,3 +236,7 @@ every client. An exercise is found by name or by id.
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): in the running workout a weight typed but not confirmed follows its set when warm-ups are added or removed, and is dropped when the exercise is replaced; weights are written with the language's decimal separator.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+`fitness_adapt_today` is read-only: it proposes, `fitness_apply_adaptation` changes the workout.

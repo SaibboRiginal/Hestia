@@ -471,3 +471,7 @@ in the log.
 Outlook's all-day events are created and read as bare dates like Google's, and its times say they are UTC.
 
 in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for the chat: they fetch, they change nothing of the owner's.
