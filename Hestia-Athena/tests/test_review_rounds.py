@@ -26,7 +26,7 @@ def test_a_broken_cycle_does_not_end_the_thoughts():
         if len(calls) == 2:
             rt._stop_event.set()
         raise RuntimeError("broken")
-    with patch.object(rt, "_run_once", side_effect=once), patch.object(rt, "_talk_tick"), \
+    with patch.object(type(rt), "loop_enabled", True), patch.object(rt, "_run_once", side_effect=once), patch.object(rt, "_talk_tick"), \
             patch.object(rt, "_light_work_wait", return_value=0), patch.object(rt._stop_event, "wait"):
         rt._loop()
     assert len(calls) == 2
