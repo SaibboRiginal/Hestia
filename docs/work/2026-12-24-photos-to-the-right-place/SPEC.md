@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat, 2026-12-23 and 2026-12-24 |
 | **Status** | Go given 2026-12-24; merged only after 1.1.0 is published |
 
@@ -31,6 +31,10 @@ right area and shows it, with «Undo» and «Change place».
    «Remind me», two days before.
 6. **Wardrobe, Self care**: as they were, plus `about`, `undo`, `read`.
 7. Several photos together (Telegram album, several files from the site): one at a time, the caption is for all.
+
+8. **Claude by subscription** (the brain the owner plans): it could not open pictures, and the modules' photo readings
+   (`/api/llm/chat`) skipped it. Pictures and PDFs now travel in the CLI's message (`--input-format stream-json`); a chat without
+   tools goes through it too, with tools it stays skipped.
 
 Who decides: the owner chose «saved at once, with Undo» (2026-12-24). Nothing leaves the house (R10).
 

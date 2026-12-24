@@ -563,8 +563,8 @@ class ChainAgent:
         errors: list[str] = []
         description: str | None = None
         for index, step, agent in self.steps():
-            # the CLI takes only text: whatever the model sees, the picture would never reach it
-            sees = capabilities.model_supports_vision(step["model"]) and type_of(step["provider"]) != "claude_cli"
+            # the CLI's short names (haiku, sonnet, opus) say nothing by themselves: every Claude sees
+            sees = type_of(step["provider"]) == "claude_cli" or capabilities.model_supports_vision(step["model"])
             if not sees and description is None and self.use_case != DESCRIBE_USECASE:
                 try:
                     description = agent_for(DESCRIBE_USECASE).ask_with_attachment(

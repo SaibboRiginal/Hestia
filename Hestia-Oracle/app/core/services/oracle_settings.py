@@ -212,7 +212,8 @@ DEFAULT_PREFERENCE_DOMAINS = {
 }
 _DEFAULT_THINKING_FAMILIES = ["gemma4", "gemma3", "gemma", "qwen3", "deepseek-r1", "llama4", "phi4", "llama",
                               "llama2", "llama3"]
-_DEFAULT_VISION = ["gemma-3", "gemma4", "gemma3", "gemini", "gpt-4o", "gpt-4.1", "gpt-4-vision", "gpt-5", "claude-", "llama4", "llava", "bakllava",
+_DEFAULT_VISION = ["gemma-3", "gemma4", "gemma3", "gemini", "gpt-4o", "gpt-4.1", "gpt-4-vision", "gpt-5", "claude-", "haiku", "sonnet", "opus",
+                   "llama4", "llava", "bakllava",
                    "moondream", "minicpm-v", "phi-3-vision", "phi3v", "qwen2-vl", "qwen2.5vl", "qwen2.5-vl", "qwen3-vl", "qwen-vl", "internvl"]
 _TOOL_MODES = [("auto", "Automatic"), ("native", "Native"), ("text", "Text")]
 
