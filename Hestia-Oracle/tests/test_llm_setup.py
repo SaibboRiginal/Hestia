@@ -170,7 +170,8 @@ def test_test_without_a_list_makes_one_tiny_call(monkeypatch):
 
 def test_pull_skips_a_model_already_in_ollama(monkeypatch):
     """A model made from a Modelfile is on no registry: «già presente», not «non esiste su Ollama»."""
-    monkeypatch.setattr(llm_providers, "list_models", lambda name: ["gemma-4-26B-A4B-it-UD-IQ4_NL:latest"])
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _ListResp({"models": [{"name": "gemma-4-26B-A4B-it-UD-IQ4_NL:latest"}]}))
     out = llm_setup.pull("gemma-4-26B-A4B-it-UD-IQ4_NL:latest")
     assert out["ok"] and out["already"] and out["state"] == "done"
 

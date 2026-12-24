@@ -672,7 +672,11 @@ as the order of the steps for the voice), below two tabs. «Local» (this comput
 `setup-pick` (search box always shown, the same icons in every step, filter chips by model family / program /
 engine, first few and «Mostra tutti»; tap the chosen one again to leave it out), the links to install Ollama or LM
 Studio when nothing is found, and «Is it on another computer in the network?» (remembered in the browser, sent as `?hosts=`
-to both catalogs, «Search again» looks again for models and speech programs). «Cloud» = one row per service that
+to both catalogs, «Search again» looks again for models and speech programs). In Modelli (every mode) and Memoria the
+same search box also looks on the internet: `<hx-models>` (the SDK element `<hxk-models>`, the same of Brain → Models,
+dossier `docs/work/2026-12-24-any-local-model`) shows under the list the recommended models and any other of the Ollama
+library and Hugging Face, each version with its size and whether it suits the computer, «Download» with its progress and
+«Stop»; the one downloaded becomes the choice at once. «Cloud» = one row per service that
 opens in place: key typed once and tried in a second (a saved key is checked by itself), «The key works» with
 the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key (or
 the Claude code) is already saved, in every step. Modelli lists only chat models and has a tab per mode

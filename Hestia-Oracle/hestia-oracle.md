@@ -886,7 +886,7 @@ The setup's brain screen asks Oracle (through Hephaestus and the Hub), never a m
   Gemini's, used for the memory when nothing runs at home); a model
   has `fits: false` when its file is bigger than the video card (programs that do not say the size: no warning).
   Hestia keeps no model list for them: the program knows. `CATALOG` (no video card → `gemma4:e4b`; 6–11 GB →
-  `qwen3:8b`; 12 GB+ → `qwen3:14b`) is only a suggestion for Ollama when it has nothing. Also: the preselected recipe
+  `qwen3:8b`; 12 GB+ → `qwen3:14b`) holds the recommended ones, shown before the search (below, «Any local model»). Also: the preselected recipe
   (`both` with ≥ 8 GB of video memory; `cloud` with little RAM), the memory's `embedding` model now, cloud
   providers (`key_set` only, never the key; a provider is cloud when `llm_providers.is_local` says no: type, then
   address, so an OpenAI-compatible block on `localhost` or a home address is local).
@@ -927,6 +927,26 @@ The setup's brain screen asks Oracle (through Hephaestus and the Hub), never a m
   model; a model Ollama already has (also one made from a Modelfile, which is on no registry) is answered «fatto»
   without a job; a missing model or a full disk is a final error in plain words. Tools `models_downloads`,
   `models_download` (Telegram «Download»).
+- **Any local model** (`core/services/model_library.py`, dossier `docs/work/2026-12-24-any-local-model`): Hestia keeps
+  no list of what can be downloaded, it reads it live. `GET /api/ui/models/library?q=&use=chat|embedding&provider=&url=`
+  → `{models: [{name, text, use, sizes, source, exact?}], recommended?, detail}`: the search page of the Ollama library
+  (memory: its embedding filter) and Hugging Face's GGUF models; without text the most used ones that the computer can
+  hold and the `recommended` ones (`RECOMMENDED_MEMORY`, `llm_setup.CATALOG`; size read live). A whole name, `ollama pull
+  x` or the address of a model's page is recognised (`clean_name`) and comes first, or `detail` says that it does not
+  exist. `GET …/library/versions?name=` → `versions: [{model, tag, size_gb, default, fit}]` (Ollama's tags page, else the
+  registry manifest; the GGUF files on Hugging Face, with the part that sees pictures counted), 404 with the reason.
+  `fit`: `ok` · `slow` (bigger than the graphics card) · `heavy` (size × 1.2 + 0.3 GB is more than the memory less 2.2 GB
+  kept for the system and the modules) · `disk` · empty = computer unknown; memory, card and free disk come from
+  Hephaestus `/api/setup/state`, and only for the Ollama of this computer. `POST …/library/downloads {model, use,
+  provider, url}` = `setup/pull`, `GET …/library/downloads`, `POST …/library/downloads/cancel {id}`. Only ollama.com,
+  registry.ollama.ai and huggingface.co are called, with a checked name; answers are kept ten minutes.
+- `setup/pull` also takes `provider` (any Ollama block) or `url` (an Ollama found on another computer, port 11434) and
+  `use`: once downloaded, Ollama's own capabilities say when a model cannot do what it was chosen for. A model deleted
+  by hand is downloaded again. Tool `models_search` (chat and Telegram): names, or with an exact name sizes and fit.
+- `recommend()` preselects no chat model when the memory cannot hold it (a 4 GB Raspberry Pi: the cloud answers).
+- Vectors (`_fit_embedding`): Archive's column is 768 wide; longer ones are cut and normalised, shorter ones
+  (all-minilm: 384) are normalised and completed with zeros, which leaves the similarity as it was. A text longer than
+  the model reads is cut by Ollama (`/api/embed`, `truncate`).
 - `GET /api/llm/setup/machine` → `{address, label}` and `POST /api/llm/setup/machine {address, name}` (2026-10-31,
   page «Machines»): the local provider `ollama` points at a satellite's Ollama (`http://<address>:11434`, label
   «Ollama (<name>)») in `oracle.providers` through Themis (actor user); empty address = back to this machine's own

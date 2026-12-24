@@ -4944,6 +4944,72 @@ paths:
         "200": {description: "{status, provider, use, models: [string]}"}
         "404": {description: Unknown provider}
 
+  /oracle/api/ui/models/library:
+    get:
+      tags: [Oracle]
+      summary: Local models that can be downloaded, read live from the Ollama library and Hugging Face (real path /api/ui/models/library)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: q, in: query, required: false, description: "words, a name or a page address; empty = the most used and the recommended", schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string, enum: [chat, embedding]}}
+        - {name: provider, in: query, required: false, schema: {type: string}}
+        - {name: url, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{models[{name, text, use, sizes[], source ollama|huggingface, exact, tag}], recommended[{model, text, size_gb, fit}], detail}"}
+
+  /oracle/api/ui/models/library/versions:
+    get:
+      tags: [Oracle]
+      summary: Versions of a model with size and whether they suit the computer (real path /api/ui/models/library/versions)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string, enum: [chat, embedding]}}
+        - {name: provider, in: query, required: false, schema: {type: string}}
+        - {name: url, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{name, source, use, versions[{model, tag, size_gb, default, fit ok|slow|heavy|disk|''}]}"}
+        "404": {description: "It does not exist (the reason in words)"}
+
+  /oracle/api/ui/models/library/downloads:
+    get:
+      tags: [Oracle]
+      summary: Model downloads with their progress (real path /api/ui/models/library/downloads)
+      servers:
+        - url: http://localhost:19004
+      responses:
+        "200": {description: "{downloads[]} as /api/llm/setup/pulls"}
+    post:
+      tags: [Oracle]
+      summary: Download a model (same body and answer as /api/llm/setup/pull)
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [model], properties: {model: {type: string}, provider: {type: string}, url: {type: string}, use: {type: string}}}
+      responses:
+        "200": {description: "{download}"}
+        "400": {description: "Invalid name, or no Ollama there"}
+
+  /oracle/api/ui/models/library/downloads/cancel:
+    post:
+      tags: [Oracle]
+      summary: Stop a model download (real path /api/ui/models/library/downloads/cancel)
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}}}
+      responses:
+        "200": {description: download row}
+        "404": {description: Unknown download}
+
   /oracle/api/ui/models/{part}:
     put:
       tags: [Oracle]
@@ -5455,10 +5521,15 @@ paths:
           application/json:
             schema:
               type: object
+              required: [model]
               properties:
-                model: {type: string}
+                model: {type: string, description: "Ollama name, hf.co/<user>/<repo>:<version>, or the address of a model's page"}
+                provider: {type: string, default: ollama, description: "the Ollama block that downloads it"}
+                url: {type: string, description: "an Ollama found on another computer of the house that is not a block yet (http://<address>:11434)"}
+                use: {type: string, enum: ["", chat, embedding], description: "checked once downloaded"}
       responses:
         "200": {description: download row}
+        "400": {description: "Invalid name, or no Ollama there"}
 
   /api/llm/setup/pulls:
     get:

@@ -648,6 +648,13 @@ class UniversalAgent:
                     "prompt": text,
                     "keep_alive": self._ollama_options()["keep_alive"],
                 }, timeout=self.ollama_embed_timeout_sec)
+                if response.status_code >= 400 and "context length" in response.text:
+                    # a model that reads little text (all-minilm: 256 words): Ollama cuts it on this path
+                    response = requests.post(embed_url.replace("/api/embeddings", "/api/embed"), json={
+                        "model": self.model_name, "input": text, "truncate": True,
+                        "keep_alive": self._ollama_options()["keep_alive"]}, timeout=self.ollama_embed_timeout_sec)
+                    response.raise_for_status()
+                    return (response.json().get("embeddings") or [[]])[0]
                 response.raise_for_status()
                 return response.json().get("embedding", [])
             except Exception as e:
@@ -667,8 +674,9 @@ _EMBED_DIM = int(os.getenv("ORACLE_EMBED_DIM", "768"))
 
 def _fit_embedding(vec) -> list[float]:
     vec = [float(x) for x in (vec or [])]
-    if not vec or len(vec) <= _EMBED_DIM:
+    if not vec or len(vec) == _EMBED_DIM:
         return vec
     vec = vec[:_EMBED_DIM]
     norm = sum(x * x for x in vec) ** 0.5 or 1.0
-    return [x / norm for x in vec]
+    # a shorter vector (all-minilm: 384) is completed with zeros: distances between two of them do not change
+    return [x / norm for x in vec] + [0.0] * (_EMBED_DIM - len(vec))

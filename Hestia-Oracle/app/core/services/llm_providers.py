@@ -266,10 +266,11 @@ def _gemini_models(name: str, use: str = "") -> list[str]:
 _ollama_caps_cache: dict[str, set[str]] = {}
 
 
-def _ollama_caps(base: str, model: str, digest: str = "") -> set[str] | None:
+def ollama_caps(base: str, model: str, digest: str = "") -> set[str] | None:
     """What an installed Ollama model can do (``/api/show`` ``capabilities``: completion, tools, vision, embedding,
     thinking), cached per model and digest. None when this Ollama does not say (older versions): the name decides."""
     import requests
+    base = base.rstrip("/")
     key = f"{base}|{model}|{digest}"
     if key in _ollama_caps_cache:
         return _ollama_caps_cache[key] or None
@@ -299,7 +300,7 @@ def list_models(name: str, use: str = "") -> list[str]:
             resp.raise_for_status()
             rows = [m for m in (resp.json() or {}).get("models", []) if m.get("name")]
             if use:
-                rows = [m for m in rows if _fits(use, m["name"], _ollama_caps(base, m["name"], str(m.get("digest") or "")))]
+                rows = [m for m in rows if _fits(use, m["name"], ollama_caps(base, m["name"], str(m.get("digest") or "")))]
             return sorted(m["name"] for m in rows)
         except Exception as exc:
             logger.warning("[🔄] event=llm_list_models_failed provider=%s error=%s", name, exc)

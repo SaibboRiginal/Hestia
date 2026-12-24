@@ -28,10 +28,12 @@ function slug(s: string): string {
 export class OracleModels extends HestiaElement {
   static properties = { ...HestiaElement.properties, data: { state: true }, error: { state: true }, providers: { state: true },
                         chains: { state: true }, overrides: { state: true }, dirty: { state: true }, saving: { state: true },
-                        models: { state: true }, advanced: { state: true } };
+                        models: { state: true }, advanced: { state: true }, library: { state: true } };
   declare data: any; declare error: string; declare providers: Record<string, any>; declare chains: Record<string, any>;
   declare overrides: Record<string, any>; declare dirty: Record<string, boolean>; declare saving: string;
   declare models: Record<string, string[]>; declare advanced: boolean;
+  /** The chain whose search of new local models is open ('' = none). */
+  declare library: string;
 
   static styles = [...HestiaElement.styles, css`
     .section { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -43,13 +45,14 @@ export class OracleModels extends HestiaElement {
     .uc:first-of-type { border-top: 0; }
     .state { font-size: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .key { font-family: var(--font-mono, monospace); font-size: 12px; }
+    .lib { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
     .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     @media (max-width: 560px) { .uc { grid-template-columns: 1fr 1fr; } }
   `];
 
   constructor() {
     super(); this.data = null; this.error = ''; this.providers = {}; this.chains = {}; this.overrides = {};
-    this.dirty = {}; this.saving = ''; this.models = {}; this.advanced = false;
+    this.dirty = {}; this.saving = ''; this.models = {}; this.advanced = false; this.library = '';
   }
 
   connectedCallback() {
@@ -213,9 +216,37 @@ export class OracleModels extends HestiaElement {
         @need-choices=${(e: CustomEvent) => this.loadModels(e.detail, this.useOf(name))}
         @steps-change=${(e: CustomEvent) => this.setSteps(name, e.detail)}
         @retry=${(e: CustomEvent) => this.retry(e.detail.step.provider, e.detail.step.model)}></hxk-chain>
+      ${this.librarySection(name, embedding)}
       ${this.advanced ? html`<hxk-field label=${tr("Visible name")} .value=${c.label}
         @change=${(e: CustomEvent) => { this.chains = { ...this.chains, [name]: { ...c, label: e.detail } }; this.touch('chains'); }}></hxk-field>` : nothing}
     </hxk-card>`;
+  }
+
+  /** The Ollama programs among the providers: where a searched model can be downloaded. */
+  private get ollamas() {
+    return Object.entries<any>(this.providers).filter(([n, p]) => p.type === 'ollama' && (this.data?.providers || []).some((x: any) => x.name === n))
+      .map(([n, p]) => ({ provider: n, label: p.label || n }));
+  }
+
+  /** A model chosen from the search goes at the end of the list (the order is changed there), once. */
+  private adopt(chain: string, pick: { provider: string; model: string }) {
+    const steps = this.chains[chain]?.steps || [];
+    if (!steps.some((s: any) => s.provider === pick.provider && s.model === pick.model)) this.setSteps(chain, [...steps, { ...pick }]);
+  }
+
+  /** Downloaded: the lists of its provider are read again. */
+  private arrived(provider: string) {
+    this.models = Object.fromEntries(Object.entries(this.models).filter(([k]) => !k.startsWith(`${provider}|`)));
+    for (const use of ['chat', 'embedding']) void this.loadModels(provider, use);
+  }
+
+  private librarySection(name: string, embedding: boolean) {
+    if (!this.ollamas.length) return nothing;
+    if (this.library !== name) return html`<div class="actions" style="justify-content:flex-start"><hxk-button variant="ghost" icon="download"
+      @click=${() => { this.library = name; }}>${tr('Download another model')}</hxk-button></div>`;
+    return html`<div class="lib"><hxk-models box .host=${this.host} use=${embedding ? 'embedding' : 'chat'} .targets=${this.ollamas}
+        @pick=${(e: CustomEvent) => this.adopt(name, e.detail)} @done=${(e: CustomEvent) => this.arrived(e.detail.provider)}></hxk-models>
+      <div class="actions"><hxk-button variant="ghost" icon="x" @click=${() => { this.library = ''; }}>${tr('Close')}</hxk-button></div></div>`;
   }
 
   private addChain() {

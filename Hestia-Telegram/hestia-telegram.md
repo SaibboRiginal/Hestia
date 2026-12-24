@@ -327,6 +327,7 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
   of buttons read from its module, never an id to type. A choice can fill other fields (`filled_by_choice`), leave out what
   was already chosen (`other_than`) or keep only the rows the action can work on (`having`, `proposable`). Nothing to
   choose from: an optional field is skipped, a required one says so.
+- **Models** (2026-12-24): `models_search` asks only for the words to look for; the downloads card names each model being fetched.
 - **Cards** (`views.py`): one view per tool that returns data without a `display` block, so no answer shows keys, codes or
   raw dates; `render.py` is what is left for the others.
 - **API address**: `TELEGRAM_API_URL` (infrastructure, empty = the official one), for a self-hosted Bot API server and
