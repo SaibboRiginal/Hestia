@@ -58,7 +58,7 @@ From a shell: `claude plugin marketplace add SaibboRiginal/Hestia` then `claude 
 Claude app: Settings → Plugins → **Add** → Add marketplace, address `SaibboRiginal/Hestia` → install **hestia**.
 
 The install asks for **Hestia address** (`http://localhost:19015` when Claude runs on Hestia's own
-computer, else your public address, e.g. `https://hestia.example.org`; change it later with
+computer, else your public address, e.g. `https://hestia.example.org`, with nothing after it; change it later with
 `/plugin configure hestia@hestia`) and the starting mode. The band is drawn by Claude Code (terminal, and the Code tab
 of the desktop app); a plain claude.ai chat draws no band, there use the connector and `claude-plugins/claude-ai`.
 

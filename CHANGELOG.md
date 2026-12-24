@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- Review before 1.1.0, last pages and everything outside Docker: `up-all.bat` works again (broken since November), the Raspberry version builds again, the installer run again keeps the latest code, an AI access without any tool chosen no longer opens them all, a repeating event moved keeps its days and hour, the band in Claude says when the address is wrong → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
 - Review before 1.1.0, the site: pages of other sites can no longer call Hestia from the browser, your instructions are never wiped when the settings are not reachable, «Undo» takes back the right day, decimals with a comma everywhere, mails without a date, questions and answers stay in their conversation, and 25 more [ext-chat]
 - Review before 1.1.0, training and assistant: Word, Excel and scanned files are really read or she says she cannot, documents added from the Documents page are found from the chat, notes, CSV files and voice memos of the phone are accepted, with the storage away she no longer says she knows nothing about you, plans and weights of the training keep what you did → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
 - On Telegram the memories no longer show a technical line, and the clean-up of the memory is chosen from a list; every action pressed with a full mailbox → `docs/work/2026-12-23-clients-final-check/` [ext-chat]

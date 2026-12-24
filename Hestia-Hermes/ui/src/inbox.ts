@@ -58,7 +58,7 @@ function dayLabel(iso: string): string {
  *  no handlers, links only http(s)). DOMParser runs nothing; the result is plain DOM nodes Lit can render. */
 const ALLOWED = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'INS', 'S', 'DEL', 'STRIKE', 'CODE', 'PRE', 'A', 'BR', 'BLOCKQUOTE', 'SPAN', 'P']);
 /** Modules write emoji for Telegram; here the level icon says it (DESIGN-SYSTEM: no emoji in the WebUI). */
-export const noEmoji = (t: string) => (t || '').replace(/[\p{Extended_Pictographic}\u{FE0F}\u{20E3}]/gu, '').replace(/^\s+/, '');
+export const noEmoji = (t: string) => (t || '').replace(/[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u{FE0F}\u{20E3}\u{200D}]/gu, '').replace(/^\s+/, '');
 
 export function richText(htmlText: string): DocumentFragment {
   const out = document.createDocumentFragment();
@@ -203,6 +203,7 @@ export class HermesInbox extends HestiaElement {
     this.voiceBusy = n.id;
     const r = await this.host.api('GET', `${API}/inbox/${encodeURIComponent(n.id)}/voice`, { query: { format: 'mp3' } });
     this.voiceBusy = '';
+    if (!this.isConnected) return;      // the page was left while it was being prepared: nobody could stop it
     if (!r.ok || !r.data?.audio_b64) { this.host.toast(r.error || tr('Audio not available'), 'danger'); return; }
     const raw = atob(r.data.audio_b64);
     const buf = new Uint8Array(raw.length);
@@ -223,7 +224,9 @@ export class HermesInbox extends HestiaElement {
     if (this.source) query.source = this.source;
     const last = this.items?.at(-1);
     if (more && last) query.before = last.created_at;
+    const asked = `${this.filter}|${this.source}`;
     const r = await this.host.api('GET', `${API}/inbox`, { query });
+    if (asked !== `${this.filter}|${this.source}`) return;      // the filter changed meanwhile: the other answer counts
     this.loading = false;
     if (!r.ok) {
       if (more || this.items) { this.host.toast(tr('Notifications not available right now'), 'danger'); if (more) return; }
@@ -345,7 +348,7 @@ export class HermesInbox extends HestiaElement {
     }
     if (r.ok) {
       this.applyAnswer(n.id, r.data?.answer ?? { label: String(answer), by: 'webui', status: 'done' });
-      this.host.toast(r.data?.answer?.outcome_text || tr('Answer sent'), 'success');
+      this.host.toast(noEmoji(r.data?.answer?.outcome_text) || tr('Answer sent'), 'success');
     } else if (r.status === 409) {
       const a = r.data?.answer ?? {};
       this.applyAnswer(n.id, a);

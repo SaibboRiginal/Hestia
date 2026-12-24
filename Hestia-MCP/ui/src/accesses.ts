@@ -58,8 +58,16 @@ export class McpAccesses extends HestiaElement {
     this.consent = { id, req: r.data, scope: r.data.scope || 'read', days: '90', all: true, tools: [], name: r.data.client_name };
   }
 
+  /** An empty list means «all of them» for the server: choosing none must not open everything. */
+  private nothingChosen(f: any): boolean {
+    if (f.all || f.tools.length) return false;
+    this.host.toast(tr('Choose at least one tool'), 'warning');
+    return true;
+  }
   private async decide(allow: boolean) {
-    const c = this.consent; this.busy = true;
+    const c = this.consent;
+    if (allow && this.nothingChosen(c)) return;
+    this.busy = true;
     const r = allow
       ? await this.host.api('POST', `${API}/oauth/requests/${encodeURIComponent(c.id)}/approve`,
           { body: { scope: c.scope, tools: c.all ? [] : c.tools, expires_days: Number(c.days) || null, name: c.name } })
@@ -83,6 +91,7 @@ export class McpAccesses extends HestiaElement {
   private async create() {
     const f = this.form;
     if (!String(f.name || '').trim()) { this.host.toast(tr('Name the access'), 'warning'); return; }
+    if (this.nothingChosen(f)) return;
     this.busy = true;
     const r = await this.host.api('POST', `${API}/accesses`, { query: { base_url: this.base() },
       body: { name: f.name, scope: f.scope, tools: f.all ? [] : f.tools, expires_days: Number(f.days) || null } });

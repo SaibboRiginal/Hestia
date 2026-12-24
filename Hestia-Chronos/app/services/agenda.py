@@ -461,6 +461,8 @@ def standard(owner: str | None = None) -> dict:
         if item["created_by"] in {"user", ""} or item["created_by"] != item["owner"] \
                 or (item.get("params") or {}).get("retired_by_module") or item["status"] == "completed":
             continue
+        if not item.get("recurrence") and item["key"] not in (_DECLARED.get(item["owner"]) or {}):
+            continue                             # a task of a module («repair this», a development), not a standard one
         state = _standard_state(item)
         rows.append({"key": item["key"], "owner": item["owner"], "type": item["type"], "title": item["title"],
                      "description": item.get("description") or "", "start_at": item["start_at"],
@@ -469,7 +471,7 @@ def standard(owner: str | None = None) -> dict:
                      "can_restore": state != "active"})
     order = {"deleted": 0, "failed": 1, "paused": 2, "edited": 3, "active": 4}
     rows.sort(key=lambda r: (order[r["state"]], r["owner"], r["title"] or ""))
-    templates = [t for t in list_templates() if not owner or t.get("owner") == owner]
+    templates = [t for t in shown_templates() if not owner or t.get("owner") == owner]
     return {"activities": rows, "templates": templates,
             "counts": {k: sum(1 for r in rows if r["state"] == k) for k in order}}
 
@@ -562,6 +564,23 @@ def _open_again(item: dict, start: datetime) -> None:
         item["status"], item["last_fired"], item["attempts"] = "confirmed", None, 0
 
 
+_HOUR = re.compile(r"(?<=BYHOUR=)[^;]*", re.I)
+_MINUTE = re.compile(r";BYMINUTE=[^;]*", re.I)
+
+
+def _hour_follows(item: dict, old: dict, start: datetime) -> None:
+    """A rule that names its hour («every day at 8») ignores the time of its start: moved to another time, the hour of
+    the rule moves with it. Only when it has one hour and nobody wrote another one in the same change."""
+    rule, before = str(item.get("recurrence") or ""), str(old["recurrence"] or "")
+    named = _HOUR.search(rule)
+    if not named or not named[0].strip().isdigit() or _HOUR.findall(before) != _HOUR.findall(rule):
+        return
+    zone = ZoneInfo(item.get("tz") or _TZ_DEFAULT)
+    at, was = start.astimezone(zone), _parse(old["start_at"], item["tz"]).astimezone(zone)
+    if (at.hour, at.minute) != (was.hour, was.minute):
+        item["recurrence"] = _HOUR.sub(str(at.hour), _MINUTE.sub("", rule), count=1) + f";BYMINUTE={at.minute}"
+
+
 def update(ref: str | int, changes: dict, by: str = "user") -> dict:
     if changes.get("status") and changes["status"] not in STATUSES:
         raise AgendaError(f"status must be one of {STATUSES}")
@@ -569,7 +588,7 @@ def update(ref: str | int, changes: dict, by: str = "user") -> dict:
         _known_zone(changes["tz"])
     with _lock:
         item = get(ref)
-        before = item["status"]
+        before, old = item["status"], {k: item.get(k) for k in ("start_at", "recurrence")}
         if by != "user" and _retired(item) and not changes.get("status"):
             _bring_back(item)
         for field in ("title", "description", "recurrence", "action", "params", "status", "tz"):
@@ -585,8 +604,11 @@ def update(ref: str | int, changes: dict, by: str = "user") -> dict:
             item["attempts"] = 0
             if "status" not in changes:
                 _open_again(item, new_start)
+            _hour_follows(item, old, new_start)
         if changes.get("end_at"):
             item["end_at"] = _parse(changes["end_at"], item["tz"]).isoformat()
+        elif changes.get("end_at") == "" and item["type"] != "window":     # an empty end takes it away, a missing one leaves it
+            item["end_at"] = None
         item["recurrence"] = _norm_rrule(item.get("recurrence"))
         if by == "user" or changes.get("status") == "confirmed":     # from now on it is the user's word, not the module's
             item["params"] = {k: v for k, v in (item.get("params") or {}).items() if k != "retired_by_module"}
@@ -937,6 +959,16 @@ def list_templates() -> list[dict]:
         return [t for owner in sorted(_TEMPLATES) for t in _TEMPLATES[owner].values()]
 
 
+def shown_templates() -> list[dict]:
+    """The templates in the owner's language: modules declare them in plain English, as every label."""
+    def said(d: dict, *names: str) -> dict:
+        return {**d, **{n: tr(str(d[n])) for n in names if d.get(n)}}
+
+    return [{**said(t, "label", "description"),
+             "fields": {k: said(f, "label", "description") if isinstance(f, dict) else f for k, f in (t.get("fields") or {}).items()}}
+            for t in list_templates()]
+
+
 def create_from_template(owner: str, template_id: str, *, values: dict, start_at: str,
                          end_at: str | None = None, recurrence: str | None = None,
                          type_: str | None = None, description: str | None = None) -> dict:
@@ -967,15 +999,15 @@ def create_from_template(owner: str, template_id: str, *, values: dict, start_at
             body[name] = v
     action.update(path=path, body=body)
     try:
-        title = str(tpl.get("title") or tpl.get("label")).format(
+        title = tr(str(tpl.get("title") or tpl.get("label"))).format(
             **{k: tr(module_label(v)) if k == "service" else v for k, v in values.items()})
     except (KeyError, IndexError, ValueError):
-        title = str(tpl.get("label"))
+        title = tr(str(tpl.get("label")))
     if kind == "window" and not end_at and tpl.get("duration_minutes"):
         end_at = (_parse(start_at, _TZ_DEFAULT) + timedelta(minutes=int(tpl["duration_minutes"]))).isoformat()
     return create(title=title[:200], type_=kind, owner=owner, start_at=start_at, end_at=end_at,
                   recurrence=(recurrence or None) if kind in ("job", "window", "event") else None,
-                  description=description or tpl.get("description"),
+                  description=description or (tr(str(tpl["description"])) if tpl.get("description") else None),
                   action=action if kind in ("task", "job") else None,
                   key=f"{owner}.tpl.{template_id}.{uuid.uuid4().hex[:6]}",
                   params={"template": template_id, "values": values}, created_by="user")

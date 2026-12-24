@@ -163,3 +163,39 @@ def test_the_mail_of_a_routine_that_could_not_run_comes_back():
         assert calls == ["GET"] and again.call_args.kwargs["action"]["body"] == {"key": "routine.x", "reference_ids": ["m1"], "attempt": 2}
         R.on_mail("routine.x", ["m1"], 2)
     assert calls == ["GET", "GET", "PATCH"]
+
+
+def _rule(rule, **more):
+    return {"id": 1, "key": "x.y", "type": "job", "owner": "x", "title": "T", "description": "d", "tz": "Europe/Rome",
+            "start_at": "2026-01-01T00:00:00+01:00", "end_at": None, "recurrence": rule, "status": "confirmed", "action": None,
+            "params": {}, "skips": [], "user_modified": False, "created_by": "x", "attempts": 0, **more}
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("rule, changes, expected", [
+    ("RRULE:FREQ=DAILY;BYHOUR=8;BYMINUTE=0", {"start_at": "2026-01-01T09:30"}, "RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=30"),
+    ("RRULE:FREQ=DAILY;BYHOUR=8;BYMINUTE=0", {"start_at": "2026-02-01T00:00"}, "RRULE:FREQ=DAILY;BYHOUR=8;BYMINUTE=0"),
+    ("RRULE:FREQ=DAILY;BYHOUR=8;BYMINUTE=0", {"start_at": "2026-02-01T09:00", "recurrence": "FREQ=DAILY;BYHOUR=7"}, "RRULE:FREQ=DAILY;BYHOUR=7"),
+    ("RRULE:FREQ=DAILY;BYHOUR=8,20", {"start_at": "2026-02-01T09:00"}, "RRULE:FREQ=DAILY;BYHOUR=8,20"),
+    ("RRULE:FREQ=DAILY", {"start_at": "2026-02-01T09:00"}, "RRULE:FREQ=DAILY")])
+def test_a_rule_that_names_its_hour_moves_with_its_start(rule, changes, expected):
+    from services import agenda as A
+    with patch.object(A, "get", return_value=_rule(rule)), patch.object(A, "_save", side_effect=lambda i: i):
+        assert A.update("x.y", changes)["recurrence"] == expected
+
+
+@pytest.mark.unit
+def test_an_empty_end_and_an_empty_description_take_them_away():
+    from services import agenda as A
+    item = _rule(None, type="event", end_at="2026-01-01T01:00:00+01:00")
+    with patch.object(A, "get", return_value=item), patch.object(A, "_save", side_effect=lambda i: i):
+        saved = A.update("x.y", {"end_at": "", "description": ""})
+    assert saved["end_at"] is None and saved["description"] == ""
+
+
+@pytest.mark.unit
+def test_the_standard_list_holds_rules_not_the_tasks_of_a_moment():
+    from services import agenda as A
+    rows = [_rule("RRULE:FREQ=DAILY"), _rule(None, key="forge.task.1", type="event"), _rule(None, key="x.notice", type="event")]
+    with patch.object(A, "list_items", return_value=rows), patch.object(A, "_DECLARED", {"x": {"x.notice": {}}}):
+        assert {r["key"] for r in A.standard()["activities"]} == {"x.y", "x.notice"}

@@ -1,6 +1,8 @@
 services:
   hub:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Hub/Dockerfile
     container_name: hestia_hub
     restart: always
     ports:

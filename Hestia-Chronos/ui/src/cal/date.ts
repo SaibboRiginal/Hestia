@@ -29,6 +29,7 @@ export const fmt = {
   dayLong: (d: Date) => cap(d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' })),
   dayShort: (d: Date) => cap(d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric' })),
   weekdayShort: (d: Date) => cap(d.toLocaleDateString(locale(), { weekday: 'short' })),
+  weekdayLetter: (d: Date) => cap(d.toLocaleDateString(locale(), { weekday: 'narrow' })),
   dayMonth: (d: Date) => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' }),
   /** Always 24h HH:mm, whatever the browser/OS locale (user rule). */
   time: (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
@@ -36,7 +37,7 @@ export const fmt = {
   relative: (d: Date) => {
     const diff = Math.round((d.getTime() - Date.now()) / 60_000);
     const abs = Math.abs(diff);
-    const s = abs < 60 ? `${abs} min` : abs < 1440 ? `${Math.round(abs / 60)} h` : `${Math.round(abs / 1440)} g`;
+    const s = abs < 60 ? tr('{0} min', abs) : abs < 1440 ? tr('{0} h', Math.round(abs / 60)) : tr('{0} d', Math.round(abs / 1440));
     return diff >= 0 ? tr('in {0}', s) : tr('{0} ago', s);
   },
 };

@@ -1,6 +1,8 @@
 services:
   hephaestus:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Hephaestus/Dockerfile
     container_name: hestia_hephaestus
     restart: unless-stopped
     ports:

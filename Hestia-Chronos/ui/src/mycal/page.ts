@@ -119,7 +119,7 @@ export class ChronosCalendar extends HestiaElement {
     void this.load();
     this.onHost('refresh', () => this.load());
     this.onHost('visible', () => this.load());
-    this.timer = window.setInterval(() => { this.now = this.minutes(); }, 60_000);
+    this.timer = window.setInterval(() => { const before = this.now; this.now = this.minutes(); if (this.now < before) void this.load(); }, 60_000);   // a new day
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.timer); }
 
@@ -131,7 +131,11 @@ export class ChronosCalendar extends HestiaElement {
     const mine = ++this.asked, r = this.range();
     const a = await this.host.api<Calendar>('GET', `${API}/calendar`, { query: { start: r[0], end: r[r.length - 1], own: !this.hidden_.includes('own') } });
     if (mine !== this.asked) return;
-    if (!a.ok) { this.error = a.status === 0 ? tr('Unavailable') : a.error || tr('Unavailable'); return; }
+    if (!a.ok) {      // days never read are not empty days
+      this.error = a.status === 0 ? tr('Unavailable') : a.error || tr('Unavailable');
+      if (this.data && (r[0] < this.data.first || r[r.length - 1] > this.data.last)) this.data = null;
+      return;
+    }
     this.error = ''; this.data = a.data; this.aside();
   }
   private get shown(): Thing[] { return (this.data?.items ?? []).filter(i => !this.hidden_.includes(i.layer)); }
@@ -216,7 +220,7 @@ export class ChronosCalendar extends HestiaElement {
   }
   private thing(t: Thing, day: string, body: unknown, style = '', size = '') {
     return html`<button class="t ${t.state} ${size}" style="${this.attrs(t)};${style}" title=${t.title} draggable=${t.can.includes('move') ? 'true' : 'false'}
-      @dragstart=${(e: DragEvent) => this.grab(e, t, day)} @click=${(e: Event) => this.show(e, t)}>${body}</button>`;
+      @dragstart=${(e: DragEvent) => this.grab(e, t, day)} @dragend=${() => (this.over = '')} @click=${(e: Event) => this.show(e, t)}>${body}</button>`;
   }
   private dots(items: Thing[]) {
     return html`<span class="dots">${[...new Set(items.map(i => i.layer))].slice(0, 4).map(l => html`<i style="--c:${colorOf(l)}"></i>`)}</span>`;
@@ -311,7 +315,7 @@ export class ChronosCalendar extends HestiaElement {
 
   render() {
     const d = this.data, r = this.range();
-    if (!d) return html`<div class="page"><hxk-hero kicker=${tr('Calendar')} heading=${tr('Calendar')}></hxk-hero><hxk-state kind=${this.error ? 'offline' : 'loading'} text=${this.error}></hxk-state></div>`;
+    if (!d) return html`<div class="page"><hxk-hero kicker=${tr('Calendar')} heading=${tr('Calendar')}></hxk-hero><hxk-state kind=${this.error ? 'offline' : 'loading'} text=${this.error} @retry=${() => this.load()}></hxk-state></div>`;
     const label = this.view === 'month' ? monthLong(this.day) : rangeLabel(r[0], r[r.length - 1]);
     return html`<div class="page">
       <hxk-hero kicker=${label} heading=${d.headline.text} sub=${d.headline.sub}>

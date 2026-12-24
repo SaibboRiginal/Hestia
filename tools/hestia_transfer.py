@@ -23,6 +23,7 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib import request as urlrequest
+from urllib.error import URLError
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _texts import is_yes, tr  # noqa: E402  texts in the owner's language
@@ -170,5 +171,7 @@ def main() -> None:
 if __name__ == "__main__":
     try:
         main()
+    except URLError as exc:
+        sys.exit(tr("Hestia does not answer: is it running? ({0})", getattr(exc, "reason", exc)))
     except KeyboardInterrupt:
         sys.exit(130)

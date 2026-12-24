@@ -315,6 +315,29 @@ Numbered by round in the table; the final report counts them.
 | 1.287 | Connections (kit) | a module that missed one answer lost its cards, and the wait for Google's consent stopped; closed while loading, it asked for ever | the cards stay; stops with the page |
 | 1.288 | Iris | a mail without a readable date broke the Email page, and was thrown away and taken again at every turn | dated when first seen |
 | 1.289 | Files | a TypeScript file was taken for a video | by its extension, like a CSV |
+| 1.290 | Hermes page | technical names of the clients, late answers over newer ones, voice played after leaving | names, guards |
+| 1.291 | MCP, AI access | unticking «All tools» without choosing any gave the token every tool | «Choose at least one tool» |
+| 1.292 | Athena, what I know | a button pressed on another row threw away the text being corrected | the edit stays open |
+| 1.293 | Athena, thoughts and signals | module names, English weeks and priorities; the page kept asking after leaving | people's names, translated, stops |
+| 1.294 | Chronos agenda | a rule with its hour in the repetition was moved but went on running at the old hour | the hour follows the new start |
+| 1.295 | Chronos agenda | the end and the description of an item could not be removed | empty = remove |
+| 1.296 | Chronos standard tasks | one-off repairs and development jobs listed as standard, hours shown 00:00, templates half in English | only repeating rules, hour of the repetition, translated |
+| 1.297 | Chronos calendar | a series dragged to another day kept its old weekday, was moved by an hour across the change of the hour, «Undo» restarted a paused one | moved by the clock with its days, state kept |
+| 1.298 | Chronos editor and guided creation | closed and lost what was written when saving failed; two presses saved twice; every-first-Monday rules were flattened | closes only when saved, one save, the rule is kept as it is |
+| 1.299 | Chronos calendar of the day | an event over more days lost its days when edited; a month that failed was shown as empty | days kept, said with «Try again» |
+| 1.300 | Chronos planned things | a refused switch stayed on | goes back and says why |
+| 1.301 | Hephaestus diff and text | one invented empty line, path cut on the wrong side, links broken by «_», lists restarted from 1 | fixed |
+| 1.302 | `up-all.bat` | since 2026-11-19 it stopped with «cannot find the batch label» both alone and with service names: three sections had been cut out | restored; a new gate checks the labels of every launcher |
+| 1.303 | `up-all --build <service>` | stopped the whole of Hestia and brought back only that service | the others keep running |
+| 1.304 | Raspberry stack | could not be built: every module needs the shared code, outside its folder | built from the repository; the Hub's data are kept |
+| 1.305 | compose of 13 single modules | same | same; a new gate checks what every Dockerfile copies |
+| 1.306 | new-service template | a service created with `create-service.bat` did not start (shared code missing), registered once and hid the failure | starts, registers again by itself, writes it in the log; tried |
+| 1.307 | installer | run again without options took a Hestia on the latest code back to the older release | a re-run keeps the channel in use |
+| 1.308 | release images | building an old tag again made it «latest» | only the newest tag is «latest» |
+| 1.309 | Claude band | an address ending with «/» never answered and nobody said why | said at once, with how to write it |
+| 1.310 | Claude band | a message at every turn while Hestia is off; a slow pane landed in the next one; development states in English; saved memories miscounted | fixed |
+| 1.311 | Claude plugin for developers | refused every file under a folder called `data` of any project | only inside a copy of Hestia |
+| 1.312 | `tools/hestia_transfer.py` | a wall of technical text when Hestia is off | one sentence |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

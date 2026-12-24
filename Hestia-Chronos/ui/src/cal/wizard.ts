@@ -9,6 +9,7 @@ import { type AgendaTemplate, type AgendaType, TYPE_META, fire, ownerLabel } fro
 import { addMinutes, fmt, fromLocalInput, toLocalInput } from './date';
 import { calStyles, ic, segmented } from './ui';
 import { formStyles } from './editor';
+import { parseRRule } from './rrule';
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -19,11 +20,11 @@ const UNITN: Record<Freq, string> = { HOURLY: 'hours', DAILY: 'days', WEEKLY: 'w
 
 export class ChronosCalWizard extends LitElement {
   static properties = { seed: { attribute: false }, api: { attribute: false }, step: { state: true }, loading: { state: true },
-                        templates: { state: true }, tpl: { state: true }, values: { state: true }, type: { state: true },
+                        templates: { state: true }, failed: { state: true }, tpl: { state: true }, values: { state: true }, type: { state: true },
                         start: { state: true }, end: { state: true }, freq: { state: true }, interval: { state: true }, error: { state: true } };
   declare seed: Date | null; declare api: AgendaApi; declare step: number; declare loading: boolean;
   declare templates: AgendaTemplate[]; declare tpl: AgendaTemplate | null; declare values: Record<string, unknown>;
-  declare type: AgendaType; declare start: string; declare end: string; declare freq: Freq; declare interval: number; declare error: string;
+  declare type: AgendaType; declare start: string; declare end: string; declare freq: Freq; declare interval: number; declare error: string; declare failed: string;
   private loadedFor: Date | null = null;
   static styles = [tokens, kitStyles, calStyles, formStyles, css`
     .steps { display: flex; gap: 14px; font-size: 12px; color: var(--text-3); margin-bottom: 14px; flex-wrap: wrap; }
@@ -44,7 +45,7 @@ export class ChronosCalWizard extends LitElement {
 
   constructor() {
     super(); this.seed = null; this.step = 0; this.loading = false; this.templates = []; this.tpl = null; this.values = {};
-    this.type = 'task'; this.start = ''; this.end = ''; this.freq = 'DAILY'; this.interval = 1; this.error = '';
+    this.type = 'task'; this.start = ''; this.end = ''; this.freq = 'DAILY'; this.interval = 1; this.error = ''; this.failed = '';
   }
 
   willUpdate() {
@@ -57,8 +58,8 @@ export class ChronosCalWizard extends LitElement {
   }
 
   private async load() {
-    this.loading = true;
-    try { this.templates = await this.api.templates(); } catch { this.templates = []; } finally { this.loading = false; }
+    this.loading = true; this.failed = '';
+    try { this.templates = await this.api.templates(); } catch (e: any) { this.templates = []; this.failed = e?.message || tr('Not available'); } finally { this.loading = false; }
   }
 
   private fields() {
@@ -70,8 +71,13 @@ export class ChronosCalWizard extends LitElement {
   private pick(t: AgendaTemplate) {
     this.tpl = t;
     const v: Record<string, unknown> = {};
-    for (const [k, f] of Object.entries(t.fields ?? {})) if (f.default !== undefined) v[k] = f.default;
+    for (const [k, f] of Object.entries(t.fields ?? {})) {
+      if (f.default !== undefined) v[k] = f.default;
+      else if (f.enum?.length) v[k] = f.enum[0];      // what the list already shows as chosen
+    }
     this.values = v; this.type = t.type;
+    const rule = parseRRule(t.recurrence);
+    this.freq = rule.freq in UNIT1 ? rule.freq as Freq : 'DAILY'; this.interval = rule.interval;
     if (t.type === 'window' && t.duration_minutes) {
       const s = fromLocalInput(this.start); if (s) this.end = toLocalInput(addMinutes(s, t.duration_minutes));
     }
@@ -83,7 +89,7 @@ export class ChronosCalWizard extends LitElement {
   private next() {
     const t = this.tpl!, s = fromLocalInput(this.start), e = fromLocalInput(this.end);
     const missing = (t.required ?? []).filter(k => this.values[k] === undefined || this.values[k] === '');
-    if (missing.length) { this.error = tr('Fill in: {0}', missing.join(', ')); return; }
+    if (missing.length) { this.error = tr('Fill in: {0}', this.fields().filter(f => missing.includes(f.name)).map(f => f.label).join(', ')); return; }
     if (!s) { this.error = tr('Say when'); return; }
     if (this.type === 'window' && (!e || e <= s)) { this.error = tr('The window end must be after the start'); return; }
     this.error = ''; this.step = 2;
@@ -111,7 +117,7 @@ export class ChronosCalWizard extends LitElement {
     if (f.spec.enum?.length) return html`<select @change=${(e: any) => this.setValue(f.name, e.target.value)}>
       ${f.spec.enum.map(o => html`<option value=${o} ?selected=${o === (v ?? '')}>${o ? cap(tr(o)) : tr('(default)')}</option>`)}</select>`;
     if (f.spec.type === 'integer' || f.spec.type === 'number')
-      return html`<input type="number" .value=${v === undefined ? '' : String(v)} @change=${(e: any) => this.setValue(f.name, +e.target.value)}>`;
+      return html`<input type="number" .value=${v === undefined ? '' : String(v)} @change=${(e: any) => this.setValue(f.name, e.target.value === '' ? undefined : +e.target.value)}>`;
     if (f.spec.type === 'boolean')
       return html`<span class="inl"><input type="checkbox" class="chk" .checked=${!!v} @change=${(e: any) => this.setValue(f.name, e.target.checked)}> ${tr("Yes")}</span>`;
     if (f.spec.format === 'textarea')
@@ -119,9 +125,14 @@ export class ChronosCalWizard extends LitElement {
     return html`<input .value=${String(v ?? '')} @input=${(e: any) => this.setValue(f.name, e.target.value)}>`;
   }
 
+  private said(spec: AgendaTemplate['fields'][string], v: unknown): string {
+    return typeof v === 'boolean' ? (v ? tr('Yes') : tr('No')) : spec.enum?.length ? cap(tr(String(v))) : String(v);
+  }
+
   private body() {
     if (this.step === 0) {
       if (this.loading) return html`<hxk-state kind="loading"></hxk-state>`;
+      if (this.failed) return html`<hxk-state kind="offline" text=${this.failed} @retry=${() => this.load()}></hxk-state>`;
       if (!this.templates.length) return html`<hxk-state kind="empty" text=${tr("No templates from the modules: they declare them when they start (updates within an hour). Meanwhile use «Free event».")}></hxk-state>`;
       const groups = new Map<string, AgendaTemplate[]>();
       for (const t of this.templates) (groups.get(t.owner) ?? groups.set(t.owner, []).get(t.owner)!).push(t);
@@ -146,7 +157,7 @@ export class ChronosCalWizard extends LitElement {
         ${this.type === 'job' || this.type === 'window' ? html`<div class="f"><span>${tr("Repeat")}</span><div class="rep">${tr("every")}
           <input class="num" type="number" min="1" max="999" .value=${String(this.interval)} @change=${(e: any) => (this.interval = +e.target.value || 1)}>
           <select @change=${(e: any) => (this.freq = e.target.value)}>${(Object.keys(UNITN) as Freq[]).map(k =>
-            html`<option value=${k} ?selected=${k === this.freq}>${UNITN[k]}</option>`)}</select></div></div>` : nothing}
+            html`<option value=${k} ?selected=${k === this.freq}>${tr(UNITN[k])}</option>`)}</select></div></div>` : nothing}
         ${this.error ? html`<p class="err">${this.error}</p>` : nothing}
       </div>`;
     }
@@ -155,7 +166,7 @@ export class ChronosCalWizard extends LitElement {
         <dt>${tr("Type")}</dt><dd>${TYPE_META[this.type].label}</dd>
         <dt>${tr("When")}</dt><dd>${this.whenText()}</dd>
         ${this.fields().filter(f => this.values[f.name] !== undefined && this.values[f.name] !== '')
-          .map(f => html`<dt>${f.label}</dt><dd>${String(this.values[f.name])}</dd>`)}
+          .map(f => html`<dt>${f.label}</dt><dd>${this.said(f.spec, this.values[f.name])}</dd>`)}
       </dl>
       <p class="hint">${tr("The item will be \"yours\" (always visible, never overwritten by the module) and the module will run it at the given time.")}</p>`;
   }

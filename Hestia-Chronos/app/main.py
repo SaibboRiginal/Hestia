@@ -1396,7 +1396,7 @@ def agenda_templates_register(req: AgendaTemplates) -> dict:
 
 @app.get("/api/agenda/templates")
 def agenda_templates() -> dict:
-    rows = agenda_assistant.list_templates()
+    rows = agenda_assistant.shown_templates()
     return {"count": len(rows), "templates": rows}
 
 

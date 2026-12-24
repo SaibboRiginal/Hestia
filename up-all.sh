@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linux/macOS twin of up-all.bat: start or restart the whole stack from the repo folder.
 #   ./up-all.sh            bring up stopped containers, then restart all (picks up code changes)
-#   ./up-all.sh --build    full rebuild (dependencies changed)
+#   ./up-all.sh --build    full rebuild (dependencies changed); with service names, only those
 #   ./up-all.sh oracle …   restart only these services
 # First install, repair or update: install.sh (it also creates the .env files and checks health).
 set -euo pipefail
@@ -31,7 +31,7 @@ case "${1:-}" in
     shift
     say "FULL REBUILD (dependencies changed)..."
     find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
-    "${COMPOSE[@]}" down
+    [ $# -gt 0 ] || "${COMPOSE[@]}" down   # named services are rebuilt alone, the others keep running
     "${COMPOSE[@]}" up -d --build "$@"
     ;;
   "")

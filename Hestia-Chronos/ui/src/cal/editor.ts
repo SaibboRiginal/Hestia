@@ -4,9 +4,9 @@
  * Ported from the WebUI's event-editor component.
  */
 import { LitElement, css, html, nothing, tokens, kitStyles, tr } from '@hestia/webui-sdk';
-import { type AgendaItem, type AgendaType, TYPE_META, fire } from './models';
+import { type AgendaItem, type AgendaType, TYPE_META, fire, ownerLabel } from './models';
 import { WEEKDAYS, WEEKDAY_LABELS, addMinutes, fromLocalInput, toLocalInput } from './date';
-import { type Freq, type RepeatModel, buildRRule, describeRRule, emptyRepeat, parseRRule } from './rrule';
+import { type Freq, type RepeatModel, buildRRule, describeRRule, emptyRepeat, firstTime, parseRRule } from './rrule';
 import { calStyles, segmented } from './ui';
 
 export interface EditorSeed {
@@ -75,8 +75,8 @@ export class ChronosCalEditor extends LitElement {
     if (!s || s === this.loadedFor) return;
     this.loadedFor = s;
     const it = s.item, dup = !!s.duplicate;
-    const start = it && !dup ? new Date(it.start_at) : s.start;
-    const end = it && !dup ? (it.end_at ? new Date(it.end_at) : null)
+    const start = it && !dup ? firstTime(it.start_at, it.recurrence) : s.start;
+    const end = it && !dup ? (it.end_at ? new Date(start.getTime() + new Date(it.end_at).getTime() - new Date(it.start_at).getTime()) : null)
       : (s.end ?? (it?.end_at ? new Date(s.start.getTime() + (new Date(it.end_at).getTime() - new Date(it.start_at).getTime())) : addMinutes(s.start, 60)));
     this.f = {
       title: it ? (dup ? tr('{0} (copy)', it.title) : it.title) : (s.prefill?.title ?? ''),
@@ -133,17 +133,17 @@ export class ChronosCalEditor extends LitElement {
     this.errors = errs;
     if (Object.keys(errs).length) return;
     const action = (f.type === 'task' || f.type === 'job') && f.svc.trim() && f.path.trim()
-      ? { service: f.svc.trim(), path: f.path.trim(), method: f.method, body: body ?? null } : undefined;
+      ? { ...this.seed?.item?.action, service: f.svc.trim(), path: f.path.trim(), method: f.method, body: body ?? null } : undefined;
     const recurrence = f.type === 'task' ? null : buildRRule(this.rep);
-    const payload: Record<string, unknown> = { title: f.title.trim(), description: f.description.trim() || null,
-      start_at: start!.toISOString(), end_at: end ? end.toISOString() : null, recurrence: recurrence ?? '' };
+    const payload: Record<string, unknown> = { title: f.title.trim(), description: f.description.trim() || (this.editing ? '' : null),
+      start_at: start!.toISOString(), end_at: end ? end.toISOString() : this.editing ? '' : null, recurrence: recurrence ?? '' };
     if (action) payload['action'] = action;
     if (f.type === 'job') {   // flexible time around the user's events (recap dossier §3.8): stored in params.flex
       const params: Record<string, unknown> = { ...(this.seed?.item?.params ?? {}) };
       if (f.flexFrom && f.flexTo) params['flex'] = { earliest: f.flexFrom, latest: f.flexTo };
       else delete params['flex'];
       payload['params'] = params;
-    }
+    } else if (this.seed?.duplicate && this.seed.item?.params) payload['params'] = this.seed.item.params;   // a copy keeps the place and the rest
     const it = this.seed?.item;
     fire(this, 'cal-save', (this.editing && it ? { key: it.key, body: payload }
       : { body: { ...payload, type: f.type, recurrence: recurrence ?? null, owner: 'user', created_by: 'user' } }) as EditorResult);
@@ -183,13 +183,13 @@ export class ChronosCalEditor extends LitElement {
           ${r.freq === 'custom' ? html`<input class="mono" .value=${r.raw} placeholder="FREQ=WEEKLY;BYDAY=MO,WE;BYHOUR=3"
             @change=${(e: any) => this.patchRep({ raw: e.target.value })}>` : nothing}
           ${r.freq !== 'none' && r.freq !== 'custom' ? html`<div class="rep end">
-            <span class="inl">Fine: <input type="date" style="width:auto" .value=${r.until || ''} @change=${(e: any) => this.patchRep({ until: e.target.value, count: null })}></span>
+            <span class="inl">${tr('End')}: <input type="date" style="width:auto" .value=${r.until || ''} @change=${(e: any) => this.patchRep({ until: e.target.value, count: null })}></span>
             <span class="inl">${tr("or after")} <input class="num" type="number" min="1" .value=${r.count ? String(r.count) : ''}
               @change=${(e: any) => this.patchRep({ count: +e.target.value || null, until: '' })}> ${tr("times")}</span></div>` : nothing}`,
           { hint: describeRRule(buildRRule(r)) })}
         ${f.type === 'job' && r.freq !== 'none' ? this.field(tr('Flexible time'), html`<div class="rep">
             <span class="inl">${tr("in")} <input type="time" style="width:auto" .value=${f.flexFrom} @change=${(e: any) => this.set('flexFrom', e.target.value)}></span>
-            <span class="inl">e <input type="time" style="width:auto" .value=${f.flexTo} @change=${(e: any) => this.set('flexTo', e.target.value)}></span></div>`,
+            <span class="inl">${tr('and')} <input type="time" style="width:auto" .value=${f.flexTo} @change=${(e: any) => this.set('flexTo', e.target.value)}></span></div>`,
           { hint: f.flexFrom && f.flexTo ? tr('If at that time you have an appointment it starts right before or right after, inside this slot.')
             : tr('Optional: leave empty for a fixed time.') }) : nothing}
         ${this.field(tr('Description'), html`<textarea rows="3" .value=${f.description} @input=${(e: any) => this.set('description', e.target.value)}></textarea>`)}
@@ -204,7 +204,7 @@ export class ChronosCalEditor extends LitElement {
           ${this.field(tr('JSON body'), html`<textarea class="mono" rows="3" .value=${f.body} placeholder='{"trigger": "agenda"}'
             @input=${(e: any) => this.set('body', e.target.value)}></textarea>`, { err: er.body })}
         </details>` : nothing}
-        ${this.editing && s.item?.created_by !== 'user' ? html`<p class="note">${tr("This item belongs to")} <b>${s.item?.owner}</b>${tr(": after your change the module won't overwrite it any more.")}</p>` : nothing}
+        ${this.editing && s.item?.created_by !== 'user' ? html`<p class="note">${tr("This item belongs to")} <b>${ownerLabel(s.item?.owner ?? '')}</b>${tr(": after your change the module won't overwrite it any more.")}</p>` : nothing}
         <button type="submit" hidden></button>
       </form>` : nothing}
       <div slot="footer" style="display:flex;gap:8px;width:100%;flex-wrap:wrap">

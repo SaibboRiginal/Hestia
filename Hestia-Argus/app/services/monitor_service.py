@@ -348,11 +348,11 @@ def start() -> None:
                      name="argus-journal-load").start()
     if _agenda is not None and agenda_template is not None:
         _agenda.register_async([], templates=[agenda_template(
-            "recheck", tr("Recheck a service"), service="argus", path="/api/argus/recheck/{service}",
+            "recheck", "Recheck a service", service="argus", path="/api/argus/recheck/{service}",
             type="task", types=["task", "job"], icon="refresh",
-            fields={"service": {"type": "string", "label": tr("Service"), "in": "path", "description": tr("Service name (e.g. hecate)")}},
-            required=["service"], title=tr("Recheck {service}"),
-            description=tr("At the chosen time I check that it works and repair it if needed."))])
+            fields={"service": {"type": "string", "label": "Service", "in": "path", "description": "Service name (e.g. hecate)"}},
+            required=["service"], title="Recheck {service}",
+            description="At the chosen time I check that it works and repair it if needed.")])
     thread = threading.Thread(
         target=_monitor_loop,
         daemon=True,
