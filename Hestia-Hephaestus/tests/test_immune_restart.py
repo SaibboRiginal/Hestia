@@ -22,6 +22,7 @@ class _Forge:
 @pytest.fixture
 def restarted(monkeypatch):
     calls = []
+    monkeypatch.setattr(container_restart.deployer, "has_container", lambda service: True)   # not the Docker of who runs the test
     monkeypatch.setattr(container_restart.deployer, "restart_containers",
                         lambda services: calls.append(services) or (True, "restarted hestia_" + services[0]))
     return calls
