@@ -163,7 +163,7 @@ flowchart LR
    once more; a lower price on a known house → Scout → Hermes `entity.upserted` → «Price drop» notice.
 
 ### Chat attachment hand-off
-1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`.
+1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`. Its type is settled by `hestia_common.file_kinds.mime_of` (name first when the declared type says too little); not readable = 415.
 2. Oracle checks modules' `attachment_handlers` (Hub capabilities: mime + words). Match → file stored as Archive blob
    (`owner_module=chat`) → `POST route/<module>/<path>` with the blob id → the module's `{handled, text}` is the reply.
 3. No match or failure → normal document analysis. Example: Hype statement PDF → Plutus preview → user confirms;

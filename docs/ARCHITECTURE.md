@@ -895,6 +895,12 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
+## Files given by a person
+
+Which type a file is and whether the assistant can read it is decided by `hestia_common.file_kinds` alone (chat, Documents page,
+Telegram). A file goes to the model as it is or as its words, never dropped: a step that cannot open it fails and the next one goes
+on; what nobody could read is not archived. A search of the documents covers all of them, whatever the conversation they came from.
+
 ## Numbers typed by a person
 
 A module reads a typed number with `hestia_common.typed_numbers.typed_number`: a dot followed by exactly three digits separates the
