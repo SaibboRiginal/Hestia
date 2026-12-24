@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 from datetime import datetime, timezone
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
@@ -90,20 +91,22 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
         calendar_id: str = "primary",
         max_results: int = 50,
     ) -> list[CalendarEventRecord]:
+        # calendarView = every occurrence of a repeated event, like Google's; ``/events`` gives only the first one.
         params = {
+            "startDateTime": _to_iso(start),
+            "endDateTime": _to_iso(end),
             "$select": "id,subject,body,start,end,location,webLink,isAllDay",
-            "$filter": f"start/dateTime ge '{_to_iso(start)}' and end/dateTime le '{_to_iso(end)}'",
             "$top": str(max_results),
             "$orderby": "start/dateTime asc",
         }
-        payload = self._get(self._events_url(calendar_id), params=params)
+        url = self._events_url(calendar_id).removesuffix("events") + "calendarView"
+        payload = self._get(url, params=params)
         return [_outlook_item_to_record(item) for item in payload.get("value", [])]
 
     def delete_event(self, event_id: str, calendar_id: str = "primary") -> bool:
         url = f"{self._events_url(calendar_id)}/{event_id}"
         try:
-            resp = _requests.delete(
-                url, headers=self._auth_headers(), timeout=10)
+            resp = self._call("DELETE", url)
             if resp.status_code == 404:
                 return False
             resp.raise_for_status()
@@ -114,8 +117,9 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
     def update_event(self, event_id: str, updates: dict, calendar_id: str = "primary") -> bool:
         url = f"{self._events_url(calendar_id)}/{event_id}"
         patch = _build_outlook_patch_body(updates)
-        resp = _requests.patch(
-            url, json=patch, headers=self._auth_headers(), timeout=10)
+        resp = self._call("PATCH", url, json=patch)
+        if resp.status_code == 404:
+            return False
         resp.raise_for_status()
         return True
 
@@ -187,7 +191,15 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
         return None
 
     def _auth_headers(self) -> dict:
-        return {"Authorization": f"Bearer {self._token}", "Content-Type": "application/json"}
+        return {"Authorization": f"Bearer {self._token}", "Content-Type": "application/json",
+                "Prefer": 'outlook.body-content-type="text"'}
+
+    def _call(self, method: str, url: str, **kw):
+        """One request; Microsoft's access lasts about an hour, so a 401 renews it and tries once more."""
+        resp = _requests.request(method, url, headers=self._auth_headers(), timeout=10, **kw)
+        if resp.status_code == 401 and self.refresh():
+            resp = _requests.request(method, url, headers=self._auth_headers(), timeout=10, **kw)
+        return resp
 
     def list_calendars(self) -> list[dict]:
         who = "me" if self._user_id == "me" else f"users/{self._user_id}"
@@ -202,14 +214,12 @@ class OutlookCalendarProvider(AbstractCalendarProvider):
         return f"{_GRAPH_BASE}/{who}/calendars/{calendar_id}/events"
 
     def _get(self, url: str, params: dict | None = None) -> dict:
-        resp = _requests.get(
-            url, headers=self._auth_headers(), params=params, timeout=10)
+        resp = self._call("GET", url, params=params)
         resp.raise_for_status()
         return resp.json()
 
     def _post(self, url: str, body: dict) -> dict:
-        resp = _requests.post(
-            url, json=body, headers=self._auth_headers(), timeout=10)
+        resp = self._call("POST", url, json=body)
         resp.raise_for_status()
         return resp.json()
 
@@ -220,11 +230,19 @@ def _to_iso(dt: datetime) -> str:
     return dt.isoformat()
 
 
+def _wall(value, tz: str) -> str:
+    """The time on the clock of ``tz``, without offset: Graph reads ``dateTime`` in the ``timeZone`` beside it."""
+    dt = value if isinstance(value, datetime) else datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(ZoneInfo(tz)).replace(tzinfo=None)
+    return dt.isoformat()
+
+
 def _build_outlook_event_body(event: CalendarEvent) -> dict:
     body: dict = {
         "subject": event.title,
-        "start": {"dateTime": _to_iso(event.start_datetime), "timeZone": event.timezone},
-        "end": {"dateTime": _to_iso(event.end_datetime), "timeZone": event.timezone},
+        "start": {"dateTime": _wall(event.start_datetime, event.timezone), "timeZone": event.timezone},
+        "end": {"dateTime": _wall(event.end_datetime, event.timezone), "timeZone": event.timezone},
     }
     if event.all_day:                       # whole days: midnight to midnight, no offset
         body["isAllDay"] = True
@@ -262,7 +280,7 @@ def _build_outlook_patch_body(updates: dict) -> dict:
 
 def _patch_time(updates: dict, key: str) -> str:
     value = str(updates[key])
-    return f"{value[:10]}T00:00:00" if updates.get("all_day") else value
+    return f"{value[:10]}T00:00:00" if updates.get("all_day") else _wall(value, updates.get("timezone") or "UTC")
 
 
 def _record_time(side: dict, all_day: bool) -> Optional[str]:

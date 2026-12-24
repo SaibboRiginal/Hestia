@@ -53,7 +53,7 @@ export class ApolloImages extends HestiaElement {
     this.s = s.ok ? s.data : null;
     this.jobs = j.ok ? j.data.items : [];
     clearTimeout(this.timer);
-    if (this.jobs.some(x => x.status === 'queued' || x.status === 'running')) this.timer = window.setTimeout(() => this.load(), 4000);
+    if (this.isConnected && this.jobs.some(x => x.status === 'queued' || x.status === 'running')) this.timer = window.setTimeout(() => this.load(), 4000);
   }
   private async create() {
     if (!this.prompt.trim()) return;
@@ -105,7 +105,8 @@ export class ApolloJob extends HestiaElement {
   async load() {
     const r = await call(this.host, 'GET', `/jobs/${encodeURIComponent(this.ctx?.params?.id || '')}`);
     this.j = r.ok ? r.data : null;
-    if (this.j && (this.j.status === 'queued' || this.j.status === 'running')) this.timer = window.setTimeout(() => this.load(), 4000);
+    clearTimeout(this.timer);
+    if (this.isConnected && this.j && (this.j.status === 'queued' || this.j.status === 'running')) this.timer = window.setTimeout(() => this.load(), 4000);
   }
   render() {
     const j = this.j;

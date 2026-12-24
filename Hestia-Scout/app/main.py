@@ -12,6 +12,7 @@ import requests
 import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -178,6 +179,7 @@ def _run_one_cycle(trigger: str) -> dict:
     except Exception as error:
         _cycle_state["last_error"] = why(error)[:300]
         logger.error("[🔄] event=scout_cycle_failed trigger=%s error=%s", trigger, error)
+        _plan_retry(max(1, _retry.get("waiting", 0)))          # the emails are still there: another try is planned
         return {"status": "error", "trigger": trigger, "error": why(error)[:300]}
     finally:
         _cycle_state.update(running=False, last_finished=datetime.now(timezone.utc).isoformat())
@@ -191,6 +193,7 @@ def _plan_retry(waiting: int) -> None:
     """Emails the model did not answer for stay unread in Archive: a one-off agenda task reads them again
     (first after ``scout.retry.first`` minutes, then doubling up to ``scout.retry.max``), so they are not left
     until the next listing email arrives. Nothing waiting any more → the planned try is closed."""
+    _retry["waiting"] = max(0, waiting)
     if waiting <= 0:
         if _retry["attempt"]:
             _retry["attempt"] = 0
@@ -279,8 +282,14 @@ api_app.include_router(scout_central_settings.router())  # Themis: /api/settings
 
 # ── WebUI plugin (client plugins SPEC §5): /api/ui/* data + manifest + bundle files ──
 from core import alert
-from core.archive_client import ArchiveClient
+from core.archive_client import ArchiveClient, ArchiveDown
+from domain.wish import money as wish_money
 from ui_api import ListingStore, build_router as build_ui_router, plugin as ui_plugin, recap_facts, set_visit
+
+@api_app.exception_handler(ArchiveDown)
+def _archive_down(_request, _error):
+    return JSONResponse(status_code=502, content={"detail": tr("archive not reachable")})
+
 
 ui_store = ListingStore(ArchiveClient(api_url="", hub_api_url=os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")),
                         TARGET_DOMAIN)
@@ -301,7 +310,7 @@ class ListingsSection(Section):
     deletes: listings come back from the mail cycle anyway."""
 
     def __init__(self, store: ListingStore):
-        super().__init__("listings", tr("Listings"), icon="home", deletes=False)
+        super().__init__("listings", "Listings", icon="home", deletes=False)
         self.store = store
 
     def records(self, *, deleted: bool = False) -> list[dict]:
@@ -314,7 +323,7 @@ class ListingsSection(Section):
 
     def subtitle(self, rec: dict) -> str:
         v = _listing_view({"entity_id": rec["key"], "payload": rec.get("payload") or {}})
-        return " · ".join(str(x) for x in (v.get("city"), v.get("price") and f"{v['price']} €") if x)
+        return " · ".join(str(x) for x in (v.get("city"), v.get("price") and wish_money(v["price"])) if x)
 
     def same(self, a: dict, b: dict) -> bool:
         return a.get("payload") == b.get("payload") and a.get("status") == b.get("status")
@@ -445,13 +454,15 @@ if _HAS_MCP:
         key = listing_key(normalize_listing_url(house)) if "/" in house else house.strip()
         if not ui_store.find(key):
             return {"status": "error", "message": tr("listing not found")}
+        if mark and mark not in ("favorite", "discarded", "none"):
+            return {"status": "error", "message": "mark: favorite | discarded | none"}
         if not mark and not visit_at:
             return {"status": "error", "message": tr("nothing to change")}
         try:
             when = datetime.fromisoformat(visit_at.replace("Z", "+00:00")) if visit_at and visit_at != "none" else None
         except ValueError:
             return {"status": "error", "message": tr("I did not understand the day of the visit")}
-        if mark in ("favorite", "discarded", "none"):
+        if mark:
             ui_store.patch(key, {"user_flag": mark})
         if visit_at:
             set_visit(ui_store, agenda, key, when)

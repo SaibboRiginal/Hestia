@@ -191,7 +191,7 @@ The language and the assistant's identity (`Themis.personal`) are needed by ever
 kept until a setting changes (the revision) or `PERSONAL_SECONDS` pass. Before, a page of settings asked Archive for all the values again for
 every text.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). numbers may have the comma and must be finite; a proposal is told as approved only once it is written, else it waits again; undo from the chat looks where the owner's choice lives (`Themis.owner_target`).
 
 ### Search for the assistant (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

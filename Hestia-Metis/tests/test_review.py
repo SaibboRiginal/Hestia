@@ -143,3 +143,23 @@ def test_fresh_turns_wait_and_no_people_means_no_run():
     seed(arc2)
     teacher = Teacher({"verdict": "keep", "confidence": 1})
     assert Review(arc2, llm=teacher).run()["skipped"] == "people_unavailable" and not teacher.prompts
+
+
+def test_a_turn_that_cannot_be_judged_does_not_stop_every_night():
+    arc = Archive()
+    for i in range(3):
+        seed(arc, tid=f"t{i}")
+    answers = iter(["non saprei", '{"verdict":"keep","confidence":1,"remove_steps":3,"reasons":null}'])
+    rv = Review(arc, llm=lambda *a, **k: next(answers, None), people=lambda: [], batch=lambda: 30)
+    out = rv.run()
+    assert out["reviewed"] == 1 and out["failed"] == 2                 # one unreadable, one kept, then the teacher is away
+
+
+def test_feedback_is_filtered_by_score_and_day(monkeypatch):
+    from app.core.hub_client import HubClient
+    hub = HubClient("http://hub/api")
+    rows = [{"quality_score": 5, "created_at": "2026-12-20T10:00:00"}, {"quality_score": 2, "created_at": "2026-12-21T10:00:00"},
+            {"quality_score": None, "created_at": "2026-11-01T10:00:00"}]
+    monkeypatch.setattr(hub, "_route_get", lambda path: rows)
+    assert len(hub.fetch_feedback()) == 3 and hub.fetch_feedback(min_score=4) == rows[:1]
+    assert hub.fetch_feedback(since="2026-12-01") == rows[:2]

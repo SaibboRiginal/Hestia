@@ -74,3 +74,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-14 (settings cleanup step 1, dossier `docs/work/2026-12-14-settings-cleanup`)**: «ComfyUI address» is now «Image server address» in Settings.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: the saved key is read from `.env` at start (before, a container restart lost it); a ComfyUI turned on later becomes «linked» by itself; `ComfyError.status` (0 = nobody answered) and errors in plain words, the technical reason in the log.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a job interrupted because ComfyUI went away goes back in the queue (3 tries); a line that falls is «does not answer», never a raw error; width, height, seed and strength are checked when asked.

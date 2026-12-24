@@ -9,7 +9,7 @@ import { API, Group, Mail, Today, hue, mailSide, mailStyles, narrow, row, troubl
 export class IrisEmail extends HestiaElement {
   static properties = { ...HestiaElement.properties, d: { state: true }, byDate: { state: true }, opened: { state: true }, writing: { state: true } };
   declare d: Today | null | undefined; declare byDate: boolean; declare opened: Set<string>; declare writing: boolean;
-  private timer = 0; private looks = 0;
+  private timer = 0; private looks = 0; private shown = ""; private shut = new Set<string>();
   static styles = [...HestiaElement.styles, talkStyles, mailStyles, css`
     .mine h2 { font-size: 16px; margin-bottom: 11px; } .did { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 4px 14px; } .did button { display: flex; gap: 12px; align-items: center; padding: 8px; margin: 0 -8px; border: 0; border-radius: 14px; background: none; font: inherit; color: var(--text); text-align: left; cursor: pointer; } .did button:hover { background: var(--surface-2); } .did small { display: block; color: var(--text-3); font-size: 13.5px; }
     .none { padding: 6px 11px 14px; color: var(--text-3); }`];
@@ -31,7 +31,11 @@ export class IrisEmail extends HestiaElement {
   }
   private get here(): string {
     const id = this.ctx?.query?.id;
-    return id || (narrow() ? '' : this.d?.waiting[0]?.id ?? this.d?.groups[0]?.items[0]?.id ?? '');
+    if (id || narrow()) return id || '';
+    // The one already open stays open when another arrives: an answer may be half written in it.
+    const all = [...(this.d?.waiting ?? []), ...(this.d?.groups ?? []).flatMap(g => g.items)];
+    if (!all.some(m => m.id === this.shown)) this.shown = this.d?.waiting[0]?.id ?? this.d?.groups[0]?.items[0]?.id ?? '';
+    return this.shown;
   }
   private open = (m: Mail) => this.host.navigate('email', { id: m.id });
   private mode(on: boolean) { this.byDate = on; void this.host.config.set('by_date', on); }
@@ -47,9 +51,9 @@ export class IrisEmail extends HestiaElement {
     return mine ? `${all} ${mine === 1 ? tr('I took care of one.') : tr('I took care of {0}.', mine)}` : all;
   }
   private group(g: Group, here: string) {
-    const on = this.opened.has(g.id) || g.items.some(m => m.id === here);
+    const on = !this.shut.has(g.id) && (this.opened.has(g.id) || g.items.some(m => m.id === here));
     const hint = g.items.length === 1 ? g.items[0].line || g.items[0].subject : g.done;
-    return html`<div class="gs"><button class="g" aria-expanded=${on} @click=${() => { const s = new Set(this.opened); on ? s.delete(g.id) : s.add(g.id); this.opened = s; if (on && g.items.some(m => m.id === here)) this.host.navigate('email'); }}>
+    return html`<div class="gs"><button class="g" aria-expanded=${on} @click=${() => { const s = new Set(this.opened); on ? (s.delete(g.id), this.shut.add(g.id)) : (s.add(g.id), this.shut.delete(g.id)); this.opened = s; if (on && g.items.some(m => m.id === here)) this.host.navigate('email'); }}>
       <span class="ic" style="--c:${hue(g.color)}"><hxk-icon name=${g.icon} size="17"></hxk-icon></span><span class="t"><b>${g.label}</b>${on ? '' : hint}</span><span class="n">${g.items.length}<hxk-icon name="chevron-right" size="15"></hxk-icon></span></button>
       ${on ? g.items.map(m => row(m, m.id === here, this.open)) : nothing}</div>`;
   }
@@ -77,7 +81,7 @@ export class IrisEmail extends HestiaElement {
       <hxk-hero kicker=${tr('Email')} heading=${d.problem === 'not_linked' ? tr('I cannot see your emails yet.') : this.heading(d)} sub=${d.problem ? '' : this.under(d)}>
         ${d.problem === 'not_linked' ? nothing : html`<hxk-button variant="primary" @click=${() => (this.writing = true)}>${tr('v::Write')}</hxk-button>`}</hxk-hero>
       ${d.problem && empty ? trouble(this.host, d.problem, () => void this.load()) : html`<div class="split" ?data-open=${reading}>${this.list(d, here)}
-        <div class="r">${here ? html`<iris-mail class="reader" .host=${this.host} .ctx=${this.ctx} mail=${here} @changed=${() => void this.load()} @back=${() => this.host.navigate('email')}></iris-mail>` : nothing}${reading && narrow() ? nothing : this.mine(d)}</div></div>`}
+        <div class="r">${here ? html`<iris-mail class="reader" .host=${this.host} .ctx=${this.ctx} mail=${here} @changed=${() => { this.shown = ''; void this.load(); }} @back=${() => this.host.navigate('email')}></iris-mail>` : nothing}${reading && narrow() ? nothing : this.mine(d)}</div></div>`}
       <hxk-say placeholder=${mail ? tr('Answer {0} that…', mail.who.split(' ')[0]) : tr('Write to the plumber that…')} .hints=${{ page: 'email', ...(mail ? { email_id: mail.id, from: mail.who, subject: mail.subject } : {}) }}></hxk-say>
       ${this.writing ? html`<iris-write .host=${this.host} .people=${[...new Map([...d.waiting, ...(d.groups.find(g => g.id === 'person')?.items ?? [])].map(m => [m.address, m])).values()]} @close=${() => (this.writing = false)}></iris-write>` : nothing}
     </div>`;

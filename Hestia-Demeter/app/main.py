@@ -162,7 +162,10 @@ def add_meal(body: dict = Body(...)):
 
 @app.put(f"{API}/meals/{{mid}}")
 def update_meal(mid: str, body: dict = Body(...)):
-    return food.update_meal(mid, body)
+    meal = food.update_meal(mid, body)
+    if body.get("text") and "kcal" not in body:
+        _estimate_async(meal)
+    return meal
 
 
 @app.delete(f"{API}/meals/{{mid}}")

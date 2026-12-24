@@ -41,7 +41,10 @@ class FakeHecateMailbox:
         if path.endswith("mail/status"):
             return {"status": "ok", "configured": True}
         if "/threads/" in path:
-            rows = sorted((m for m in self.messages if m["thread_id"] == path.rsplit("/", 1)[1]), key=lambda m: m["created_at"])
+            from fastapi import HTTPException
+            rows = [m for m in self.messages if m["thread_id"] == path.rsplit("/", 1)[1]]
+            if not rows:
+                raise HTTPException(status_code=404, detail="thread not found")
             return {"status": "ok", "count": len(rows), "messages": rows}
         q = str(query.get("q") or "").lower()
         if q.startswith("subject "):

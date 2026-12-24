@@ -38,7 +38,9 @@ export class ScoutListing extends HestiaElement {
   willUpdate(ch: Map<string, unknown>) { const old = ch.get('ctx') as this['ctx'] | undefined; if (old && old.params?.id !== this.ctx.params?.id) { this.l = null; void this.load(); } }
 
   async load() {
+    const key = this.key;
     const [r, o] = await Promise.all([this.host.api<ListingDetail>('GET', `/api/ui/listings/${encodeURIComponent(this.key)}`), overview(this)]);
+    if (key !== this.key) return;                                          // another house was opened meanwhile
     if (!r.ok) { this.error = r.status === 404 ? 'missing' : (r.error || 'error'); return; }
     this.error = ''; this.l = r.data; this.shot = 0;
     if (o) houseSide(this.host, o, this.list, () => this.host.navigate('houses', { wish: '1' }));
@@ -96,7 +98,7 @@ export class ScoutListing extends HestiaElement {
     return l.visit_at ? (past(l.visit_at) ? tr('The visit was on {0}.', visitDay(l.visit_at)) : tr('You go and see it on {0}.', visitDay(l.visit_at))) : all && yes < all ? tr('Of the {1} things you want it has {0}.', yes, all) : tr('It arrived {0}.', ago(l.created_at));
   }
   private prices(l: ListingDetail) {
-    const was = l.was ? tr('It was {0} before ({1}).', money(l.was.price), new Date(l.was.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })) : tr('It never changed since I have seen it.');
+    const was = l.was ? (l.was.at ? tr('It was {0} before ({1}).', money(l.was.price), new Date(l.was.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })) : tr('It was {0} before.', money(l.was.price))) : tr('It never changed since I have seen it.');
     return l.area ? `${was} ${tr('In {0} the houses I have seen cost {1} per m² on average.', l.area.city, money(l.area.ppm2))}` : was;
   }
 

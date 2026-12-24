@@ -16,7 +16,7 @@ _nominatim_last = [0.0]
 class GeocodingService:
     def __init__(self, user_agent: str = "hestia-scout/1.0"):
         self.user_agent = user_agent
-        self._cache: dict[str, tuple[float, float]] = {}
+        self._cache: dict[str, Optional[tuple[float, float]]] = {}      # None = the map does not know it
 
     def geocode(self, query: str) -> Optional[tuple[float, float]]:
         if not query:
@@ -44,6 +44,7 @@ class GeocodingService:
                 return None
             data = response.json() or []
             if not data:
+                self._cache[normalized] = None      # asked once, not again at every round
                 return None
 
             lat = float(data[0]["lat"])

@@ -873,7 +873,7 @@ This creates:
   changes go through **Forge**, which has true git branches, merge and revert.
 - Metis `benchmark_run` returns `not_implemented`; LoRA training launches your external script (`Hestia-Metis/TODO.md`).
 - Embedding model must produce 768-dim vectors (Archive `Vector(768)`); other sizes are stored/searched without vectors (logged).
-- Iris threads are grouped by normalized subject (Gmail thread ids are matched when present).
+- Iris reads a conversation by the id of the mailbox; what is not an id is looked up as a subject.
 - Hub registry is in memory: every service (Python ones, Hermes, the .NET WebUI) re-registers every 60 s, so it comes
   back after a Hub restart; the Hub shows a service offline after 180 s without a registration. Hermes and the WebUI
   missed this until 2026-10-19 (found by the cloud test bench, `docs/work/2026-10-19-cloud-test-bench/`).
@@ -891,7 +891,9 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
 - a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
-  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`; every other `ValueError` stays a fault of ours;
+  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`, and so are words where a number goes; every other `ValueError` stays a fault of ours;
+- «nothing found» and «I could not read it» are two different answers: a store that does not answer is an error (502/503,
+  the work waits and is tried again), never an empty list, or known things are told as new and waiting ones are lost;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
@@ -905,6 +907,10 @@ A conversation is never deleted by the system: history compaction adds a summary
 reads every message; «New conversation» only starts another one, and «Delete» is the only door that deletes
 (dossier `docs/work/2026-12-23-full-review`). Numbers for people are written with `hestia_common.display` (`number`, `money`, `localized`) and
 `toLocaleString(locale())` in the pages, never with a fixed comma.
+
+What a person or a model fills in a form of a module goes through `module_kit.number(value, what, low=, high=)`: `None` when
+empty, a refusal in plain words otherwise. A name becomes a key with the letters of every alphabet (`\w`), never only `a-z`.
+A module writes to Archive only the fields it changes, never the whole record it read some time before.
 
 ## Dependency and Flow Map
 

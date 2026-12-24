@@ -8,9 +8,9 @@ from pathlib import Path
 import sys
 from datetime import datetime, timezone
 from typing import Any
+from urllib.parse import quote
 
 import requests
-from urllib.parse import quote
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -211,7 +211,7 @@ def _hecate(method: str, path: str, *, query: dict | None = None, body: dict | N
         routed = resp.json() or {}
     except Exception as exc:
         logger.warning("[🔄] event=iris_hecate_unreachable path=%s error=%s", path, exc)
-        raise HTTPException(status_code=503, detail=f"Hecate unreachable: {why(exc)}")
+        raise HTTPException(status_code=503, detail=tr("Email not reachable right now"))
     status = int(routed.get("status_code", 500))
     payload = routed.get("payload") or {}
     if status >= 400:
@@ -677,12 +677,17 @@ def email_check_now() -> dict[str, Any]:
 
 @app.get("/api/email/threads/{thread_id}")
 def email_thread(thread_id: str) -> dict[str, Any]:
-    """The whole conversation, by the id the mailbox gave it (``thread_id`` of a message)."""
-    data = _hecate("GET", f"api/gateway/email/threads/{quote(thread_id, safe='')}")
-    if data.get("status") == "error":
-        raise HTTPException(status_code=503, detail=tr("I can't read the mailbox: check in Connections that Google is linked")
-                            if data.get("action_required") else tr("Email not reachable right now"))
-    rows = data.get("messages") or []
+    """The conversation with this id (``thread`` / ``thread_id`` of a mail); not an id = the mails with this subject."""
+    try:
+        rows = _hecate("GET", f"api/gateway/email/threads/{quote(thread_id, safe='')}").get("messages") or []
+        if rows:
+            return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": rows}
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
+    rows = _hecate("GET", "api/gateway/email/messages",
+                   query={"q": f'SUBJECT "{thread_id}"', "limit": 100}).get("messages") or []
+    rows = [r for r in rows if r.get("thread_id") == thread_id] or rows
     if not rows:
         raise HTTPException(status_code=404, detail=tr("This conversation is no longer in the mailbox."))
     rows = sorted(rows, key=lambda row: row.get("created_at") or "")

@@ -17,6 +17,8 @@ export class HygieiaToday extends HestiaElement {
   declare plan: any; declare alerts: any[]; declare open: string; declare busy: string; declare date: string;
   declare adhoc: boolean; declare products: any[] | null; declare q: string; declare beat: number;
   private clock: any = null;
+  /** Showing today (not a day chosen from the past). */
+  private live = true;
   static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; align-items: start; } .colm { display: grid; gap: 16px; min-width: 0; }
     .rh { display: flex; gap: 13px; align-items: center; margin-bottom: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rh b { display: block; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; } .rh small { color: var(--text-2); } .rh.shut { margin: 0; } .rh span:last-child { min-width: 0; }
@@ -29,13 +31,14 @@ export class HygieiaToday extends HestiaElement {
   connectedCallback() {
     super.connectedCallback();
     careSide(this.host, 'today');
-    if (this.ctx?.query?.data) this.date = this.ctx.query.data;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(this.ctx?.query?.data || '')) { this.date = this.ctx.query.data; this.live = this.now; }
     void this.load(); this.onHost('refresh', () => this.load()); this.onHost('visible', () => this.load());
     this.clock = setInterval(() => { if (Object.keys(timers).length) this.beat = Date.now(); }, 1000);
   }
   disconnectedCallback() { super.disconnectedCallback(); clearInterval(this.clock); }
   private get now() { return this.date === today(); }
   private async load() {
+    if (this.live && !this.now) { this.date = today(); this.open = ''; }          // left open past midnight: it is another day
     const day = this.date;
     const [p, a] = await Promise.all([this.host.api('GET', `${API}/today`, { query: { date: day } }), this.host.api('GET', `${API}/alerts`)]);
     if (day !== this.date) return;
@@ -43,7 +46,7 @@ export class HygieiaToday extends HestiaElement {
     this.plan = p.data; this.alerts = a.ok ? a.data.items || [] : [];
     careSide(this.host, 'today', p.data.menu);
   }
-  private go(n: number) { const d = addDays(this.date, n); if (d > today()) return; this.date = d; this.plan = undefined; this.open = ''; void this.load(); }
+  private go(n: number) { const d = addDays(this.date, n); if (d > today()) return; this.date = d; this.live = this.now; this.plan = undefined; this.open = ''; void this.load(); }
 
   // ── what one can do ─────────────────────────────────────────────────
   private put(plan: any) { this.plan = { ...this.plan, routines: this.plan.routines.map((r: any) => r.routine_id === plan.routine_id ? plan : r) }; }
@@ -83,9 +86,9 @@ export class HygieiaToday extends HestiaElement {
     await this.load();
   }
   private wait(key: string, seconds: number) {
-    timers[key] = Date.now() + seconds * 1000; this.beat = Date.now();
+    const end = timers[key] = Date.now() + seconds * 1000; this.beat = Date.now();
     setTimeout(() => {
-      if (!timers[key]) return;
+      if (timers[key] !== end) return;                                    // stopped, or started again
       delete timers[key]; this.beat = Date.now();
       this.host.notify(tr('Self care'), tr('You can move to the next step'), { tag: 'hygieia-timer' });
       this.host.toast(tr('Wait over: next step'), 'info');

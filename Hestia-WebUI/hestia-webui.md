@@ -841,4 +841,4 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 **Log lines** (2026-12-23, `docs/work/2026-12-23-github-notices`): a value that came from a request is written in the log
 with `Services/LogText.Line`, which keeps it on one line.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once. In the talk by voice a piece lost on the way sends the whole recording at the end, and an answer that cannot be spoken gives the turn back to the person.

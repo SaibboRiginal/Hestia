@@ -5,7 +5,7 @@ import type { ApiResult, HestiaHost, HttpMethod, SideItem } from '@hestia/webui-
 export const API = '/api/people';
 export const RELATIONS = [
   { value: 'family', label: tr('Family') }, { value: 'partner', label: tr('Partner') }, { value: 'friend', label: tr('Friend') },
-  { value: 'colleague', label: tr('alt::Link') }, { value: 'other', label: tr('Other') }];
+  { value: 'colleague', label: tr('Colleague') }, { value: 'other', label: tr('Other') }];
 export const GROUPS: Array<[string, string[]]> = [[tr('Family'), ['partner', 'family']], [tr('Friends'), ['friend']], [tr('Work'), ['colleague']], [tr('Other people'), ['other']]];
 
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, string>): Promise<ApiResult<T>> {

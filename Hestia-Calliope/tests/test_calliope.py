@@ -175,3 +175,54 @@ def test_a_folder_path_full_of_spaces_is_read_at_once():
     fid = docs.folder_by_path("House" + " " * 60000 + "/ ›  Visits ")
     assert time.monotonic() - start < 2
     assert fid == docs.folder_by_path("House > Visits")
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ───────────
+def _fresh():
+    hub = FakeArchive()
+    return Documents(Store(hub, "office-store", min_refresh_seconds=0), hub), hub
+
+
+def test_a_copy_keeps_its_file_when_the_original_goes(monkeypatch):
+    docs, hub = _fresh()
+    one = docs.create("Lettera", "<p>uno</p>", "docx")
+    two = docs.copy(one["id"])
+    row = docs.store.data("document", two["id"])                     # Archive keeps the same bytes once
+    docs.store.upsert("document", two["id"], {**{k: v for k, v in row.items() if k != "id"}, "blob_id": one["blob_id"]})
+    docs.delete(one["id"])
+    assert one["blob_id"] in hub.blobs and docs.file(two["id"])[1].startswith(b"PK")
+    docs.delete(two["id"])
+    assert one["blob_id"] not in hub.blobs
+
+
+def test_cells_with_paragraphs_and_loose_html():
+    rows = parse("<title>x</title><style>p{color:red}</style><table><tr><td><p>a</p><p>b</p></td><td>c<tr><td>d</table>")
+    assert [b["type"] for b in rows] == ["table"]
+    texts = [["".join(t for t, _, _ in c["runs"]) for c in r] for r in rows[0]["rows"]]
+    assert texts == [["a\nb", "c"], ["d"]]
+    assert parse("<p>a\x0bb</p>")[0]["runs"][0][0] == "ab" and parse("<h5>t</h5>")[0]["type"] == "h"
+
+
+def test_sheet_numbers_and_names():
+    html = "".join(f"<h2>Un nome molto lungo di tabella uguale</h2><table><tr><td>650,00</td><td>{n}</td></tr></table>"
+                   for n in ("0039123", "4111111111111111", "12")) + "<h2>note</h2><table><tr><td>x</td></tr></table><p>fine</p>"
+    data = render("xlsx", parse(html), "Spese", "modern")
+    assert check("xlsx", data, "Spese", ["650,00", "0039123", "4111111111111111"])["ok"]
+    assert not check("xlsx", data, "Spese", ["651,00"])["ok"]
+
+
+def test_pdf_ignores_pictograms_and_a_long_cell_fits():
+    long = "<table><tr><td>" + "parola " * 3000 + "</td></tr></table>"
+    data = render("pdf", parse("<p>ok 🎉</p>" + long), "Festa 🎉", "modern")
+    assert check("pdf", data, "Festa 🎉", ["ok 🎉"])["ok"]
+
+
+@pytest.mark.api
+def test_download_with_any_letters(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import main
+    docs, _ = _fresh()
+    monkeypatch.setattr(main, "docs", docs)
+    out = docs.create("Dopis Vidić č", "<p>x</p>", "docx")
+    r = TestClient(main.app).get(f"/api/office/{out['id']}/file")
+    assert r.status_code == 200 and "UTF-8''Dopis-Vidi" in r.headers["content-disposition"]

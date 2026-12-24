@@ -75,14 +75,11 @@ class StatusUpdater:
             detected.value,
         )
 
-        updated_payload = dict(existing_payload)
-        updated_payload["listing_status"] = detected.value
-
         upsert_body = {
             "entity_id": entity_id,
             "domain": existing_entity.get("domain", self._target_domain),
             "status": existing_entity.get("status", "active"),
-            "payload": updated_payload,
+            "payload": {"listing_status": detected.value},      # Archive merges: the rest may have changed meanwhile
         }
         return self._vault.upsert_entity(upsert_body)
 

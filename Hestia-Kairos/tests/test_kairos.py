@@ -132,3 +132,37 @@ def test_a_deadline_is_found_in_the_owners_words(kd):
     from hestia_common.module_kit import NotFound
     with pytest.raises(NotFound):
         d.find("patente")
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ───────────
+def test_typed_amounts_and_wrong_numbers(kd):
+    k, _, _ = kd
+    due = (k.today() + timedelta(days=40)).isoformat()
+    d = k.save({"title": "Luce", "due": due, "amount": "82,50", "notes": None})
+    assert d["amount"] == 82.5 and d["notes"] == ""
+    for bad in ({"amount": "boh"}, {"amount": "nan"}, {"amount": -1}, {"lead_days": "tanti"}):
+        with pytest.raises(Invalid):
+            k.save({"title": "Luce", "due": due, **bad})
+    with pytest.raises(Invalid):
+        k.snooze(d["id"], "boh")
+    assert find_amount("Totale € 1.250") == 1250 and find_amount("Total €1,250.50") == 1250.5
+    assert find_amount("€ 82,50") == 82.5
+    assert find_amount("importo 1250 euro") == 1250
+
+
+def test_the_31st_comes_back_after_february(kd):
+    k, _, _ = kd
+    d = k.save({"title": "Affitto", "due": "2026-01-31", "recurrence": "monthly"})
+    seen = [k.done(d["id"])["due"] for _ in range(3)]
+    assert seen == ["2026-02-28", "2026-03-31", "2026-04-30"]
+    k.save({"due": "2026-05-15"}, d["id"])
+    assert k.done(d["id"])["due"] == "2026-06-15"
+
+
+def test_a_notice_not_delivered_is_said_again(kd, monkeypatch):
+    k, hub, _ = kd
+    k.save({"title": "Bollo", "due": k.today().isoformat()})
+    monkeypatch.setattr(hub, "notify", lambda e: False)
+    assert k.daily()["sent"] == 0
+    monkeypatch.setattr(hub, "notify", lambda e: True)
+    assert k.daily()["sent"] == 1 and k.daily()["sent"] == 0

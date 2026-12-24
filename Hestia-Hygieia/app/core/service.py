@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import math
 import re
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -77,19 +78,21 @@ def _day(value: Any) -> str | None:
     s = str(value)
     if len(s) >= 10:
         try:
-            return date.fromisoformat(s[:10]).isoformat()
+            d = date.fromisoformat(s[:10])
         except ValueError:
-            pass
+            d = None
+        if d and 1900 <= d.year <= 2200:             # a mistyped year would break every sum of days after it
+            return d.isoformat()
     raise Invalid(tr("invalid date: {0!r}", value))
 
 
 def _num(value: Any) -> float | None:
     if value in (None, ""):
         return None
-    number = typed_number(value)
-    if number is None:
+    n = typed_number(value)
+    if n is None or not math.isfinite(n) or abs(n) > 1e9:
         raise Invalid(tr("invalid number: {0!r}", value))
-    return number
+    return n
 
 
 def _list(value: Any) -> list:
@@ -161,6 +164,19 @@ class Hygieia:
         seen = {b.get("value") for b in base}
         return list(base) + [{**o, "custom": True} for o in custom if o.get("value") not in seen or name == "conflicts"]
 
+    def known(self, options: Any, value: Any) -> str:
+        """A word of the owner (in any language) → the key it stands for; what is on no list stays as its slug."""
+        rows = [(k, v) for k, v in options.items()] if isinstance(options, dict) else [(o["value"], o.get("label") or o["value"]) for o in options]
+        said = catalog.slug(value)
+        for test in (lambda k, label: said == catalog.slug(k), lambda k, label: said in (catalog.slug(label), catalog.slug(tr(label))),
+                     lambda k, label: said in (catalog.slug(label.split(" (")[0]), catalog.slug(tr(label).split(" (")[0]))):
+            hit = next((k for k, label in rows if said and test(k, label)), None)
+            if hit is not None:
+                return hit
+        return said
+    def _areas(self, value: Any) -> list[str]:
+        out = [self.known(self.options("areas"), a) for a in _list(value)]
+        return [a for a in dict.fromkeys(out) if a]
     def add_option(self, name: str, body: dict) -> dict:
         if name not in catalog.LISTS:
             raise Invalid(tr("unknown list: {0}", name))
@@ -168,35 +184,42 @@ class Hygieia:
         if name == "conflicts":
             if not body.get("a") or not body.get("b"):
                 raise Invalid(tr("two actives are needed (a, b)"))
-            data = {"list": name, "a": catalog.slug(body["a"]), "b": catalog.slug(body["b"]),
+            data = {"list": name, "a": self.known(self.options("actives"), body["a"]), "b": self.known(self.options("actives"), body["b"]),
                     "note": body.get("note") or tr("{0} and {1} not on the same day", body['a'], body['b'])}
         else:
             if not label:
                 raise Invalid(tr("missing name"))
             data = {"list": name, "value": catalog.slug(body.get("value") or label), "label": label}
+            if not data["value"]:
+                raise Invalid(tr("missing name"))
             for k in ("family", "area", "icon", "lower_better"):
                 if body.get(k) not in (None, ""):
                     data[k] = body[k]
+            rows = self.options(name)
+            there = rows.get(str(data.get("area") or "*"), []) if isinstance(rows, dict) else rows
+            same = next((o for o in there if o["value"] == data["value"]), None)
+            if same:                                   # already on the list: never twice
+                return dict(same)
         return self.store.upsert("option", new_id(), data)
 
     def meta(self) -> dict:
         return {"areas": self.options("areas"), "categories": self.options("categories"), "actives": self.options("actives"),
-                "metrics": self.options("metrics"), "conflicts": self.options("conflicts"), "tags": self.options("tags"),
+                "metrics": self.options("metrics"), "diary_areas": self.options("areas") + catalog.DIARY_AREAS, "conflicts": self.options("conflicts"), "tags": self.options("tags"),
                 "slots": catalog.SLOTS, "statuses": catalog.STATUSES, "levels": catalog.LEVELS, "verdicts": catalog.VERDICTS,
                 "units": catalog.UNITS, "cadence_modes": catalog.CADENCE_MODES, "periods": catalog.PERIODS,
                 "currency": self.setting(CURRENCY_KEY, "EUR"), "week_start": self.week_start()}
 
     # ── products ────────────────────────────────────────────────────────────
     def _actives(self, value: Any) -> list[dict]:
-        out = []
+        out, options = [], self.options("actives")
         for a in _list(value):
             if isinstance(a, dict):
-                name = catalog.slug(a.get("name") or a.get("value") or "")
+                name = self.known(options, a.get("name") or a.get("value") or "")
                 if name:
                     out.append({"name": name, **({"percent": _num(a["percent"])} if a.get("percent") not in (None, "") else {})})
-            elif str(a).strip():
-                out.append({"name": catalog.slug(str(a))})
-        return out
+            elif catalog.slug(a):
+                out.append({"name": self.known(options, a)})
+        return list({a["name"]: a for a in out}.values())
 
     def save_product(self, body: dict, id: str | None = None, source: str = "webui") -> dict:
         old = self.store.data("product", id) if id else None
@@ -209,13 +232,18 @@ class Hygieia:
             raise Invalid(tr("the product name is required"))
         merged["name"] = name
         merged["brand"] = str(merged.get("brand") or "").strip()
-        merged["areas"] = [catalog.slug(a) for a in _list(merged.get("areas"))]
+        merged["areas"] = self._areas(merged.get("areas"))
+        merged["category"] = self.known(self.options("categories"), merged["category"]) if merged.get("category") else ""
         merged["actives"] = self._actives(merged.get("actives"))
         merged["tags"] = [str(t) for t in _list(merged.get("tags"))]
-        status = merged.get("status") or "in_use"
+        status = self.known(catalog.STATUSES, merged.get("status") or "in_use")
         if status not in catalog.STATUSES:
-            raise Invalid(tr("invalid state: {0}", status))
+            raise Invalid(tr("invalid state: {0}", merged.get("status")))
         merged["status"] = status
+        for k, options in (("level", catalog.LEVELS), ("verdict", catalog.VERDICTS)):
+            if merged.get(k):
+                word = self.known(options, merged[k])
+                merged[k] = word if word in options else merged[k]
         if merged.get("level") and merged["level"] not in catalog.LEVELS:
             raise Invalid(tr("invalid level: {0}", merged['level']))
         if merged.get("verdict") and merged["verdict"] not in catalog.VERDICTS:
@@ -224,13 +252,18 @@ class Hygieia:
             merged["level_at"] = self.today().isoformat()        # the bar starts again from here
         for k in ("size", "price", "pao_months", "rating"):
             merged[k] = _num(merged.get(k))
+        for k in ("size", "price", "pao_months"):
+            if merged[k] is not None and merged[k] < 0 or k != "price" and merged[k] == 0 or k == "pao_months" and (merged[k] or 0) > 600:
+                raise Invalid(tr("invalid number: {0!r}", number(merged[k])))
         if merged.get("rating") is not None and not 1 <= merged["rating"] <= 5:
             raise Invalid(tr("rating from 1 to 5"))
         for k in ("purchased_at", "opened_at", "finished_at", "expires_at"):
             merged[k] = _day(merged.get(k))
         if status == "in_use" and not merged.get("opened_at"):
             merged["opened_at"] = self.today().isoformat()
-        if status in ("finished", "discarded") and not merged.get("finished_at"):
+        if status not in ("finished", "discarded"):        # taken up again: it has not ended
+            merged["finished_at"] = None
+        elif not merged.get("finished_at"):
             merged["finished_at"] = self.today().isoformat()
         if status in ("stock", "in_use") and not merged.get("purchased_at") and not old:
             merged["purchased_at"] = self.today().isoformat()
@@ -262,19 +295,20 @@ class Hygieia:
         if old.get("status") != new["status"]:
             kind = {"in_use": "opened", "finished": "finished", "discarded": "discarded"}.get(new["status"], "status")
             ev.append({"type": kind, "date": today, "from": old.get("status"), "to": new["status"],
-                       "text": catalog.STATUSES.get(new["status"], new["status"]).lower()})
+                       "text": tr(catalog.STATUSES.get(new["status"], new["status"])).lower()})
         if old.get("level") != new.get("level") and new.get("level"):
             ev.append({"type": "level_changed", "date": today, "to": new["level"],
-                       "text": catalog.LEVELS.get(new["level"], new["level"]).lower()})
+                       "text": tr(catalog.LEVELS.get(new["level"], new["level"])).lower()})
         if old.get("rating") != new.get("rating") and new.get("rating"):
-            ev.append({"type": "rated", "date": today, "to": new["rating"], "text": tr("rating {0}/5", int(new['rating']))})
+            ev.append({"type": "rated", "date": today, "to": new["rating"], "text": tr("rating {0}/5", number(new['rating']))})
         if old.get("verdict") != new.get("verdict") and new.get("verdict"):
             ev.append({"type": "rated", "date": today, "to": new["verdict"],
-                       "text": catalog.VERDICTS.get(new["verdict"], new["verdict"]).lower()})
+                       "text": tr(catalog.VERDICTS.get(new["verdict"], new["verdict"])).lower()})
         return ev
 
     def set_status(self, id: str, status: str, day: str | None = None, source: str = "webui") -> dict:
         p = self.get("product", id)
+        status = self.known(catalog.STATUSES, status)
         body: dict = {"status": status}
         d = _day(day) or self.today().isoformat()
         if status == "in_use" and not p.get("opened_at"):
@@ -294,6 +328,10 @@ class Hygieia:
 
     def delete_product(self, id: str) -> dict:
         p = self.get("product", id)
+        for r in self.items("routine"):              # its steps stay, by name: a routine must still open, save and say what to do
+            if any(s.get("product_id") == id for s in r.get("steps") or []):
+                self.save_routine({"steps": [{**s, "product_id": None, "label": s.get("label") or p["name"]} if s.get("product_id") == id else s
+                                             for s in r["steps"]]}, id=r["id"], reason=tr("{0} deleted from the products", p["name"]))
         self.store.delete("product", id)
         self._drop_blobs([p[k] for k in PHOTO_KEYS if p.get(k)])
         return {"deleted": True, "id": id}
@@ -368,7 +406,7 @@ class Hygieia:
             days_left = round(left / speed)
             return {"left": round(left, 3), "days_left": days_left, "date": (today + timedelta(days=min(days_left, 3650))).isoformat(),
                     "basis": tr("about {0} {1} each time, {2} times", number(each), tr(p["unit"]), len(used)), "guess": True}
-        left = max(0.0, start - speed * gone)
+        left = min(1.0, max(0.0, start - speed * gone))
         days_left = round(left / speed)
         return {"left": round(left, 3), "days_left": days_left, "date": (today + timedelta(days=min(days_left, 3650))).isoformat(), "basis": basis, "guess": guess}
 
@@ -429,12 +467,18 @@ class Hygieia:
         except ValueError:
             got = {}
         known = {k: {o["value"] for o in self.options(k)} for k in ("areas", "actives", "categories")}
+        def one(key: str, allowed: Any) -> str:
+            return str(got[key]) if isinstance(got.get(key), str) and got[key] in allowed else ""
+        def many(key: str) -> list[str]:                         # a model may write one word, a number or nothing instead of a list
+            v = got.get(key)
+            return [a for a in (_list(v) if isinstance(v, (str, list)) else []) if isinstance(a, str) and a in known[key]]
+        def amount(key: str) -> float | None:                    # «50 ml», «12M»: the figure at the start
+            m = re.match(r"\s*(\d{1,6}(?:[.,]\d{1,3})?)", str(got.get(key) or ""))
+            return (typed_number(m.group(1)) or None) if m else None
         fields = {"name": str(got.get("name") or "").strip()[:120], "brand": str(got.get("brand") or "").strip()[:60],
-                  "category": got.get("category") if got.get("category") in known["categories"] else "",
-                  "areas": [a for a in _list(got.get("areas")) if a in known["areas"]],
-                  "actives": [a for a in _list(got.get("actives")) if a in known["actives"]],
-                  "size": _num(got.get("size")), "unit": got.get("unit") if got.get("unit") in catalog.UNITS else "ml",
-                  "pao_months": _num(got.get("pao_months"))}
+                  "category": one("category", known["categories"]), "areas": many("areas"), "actives": many("actives"),
+                  "size": amount("size"), "unit": one("unit", catalog.UNITS) or "ml",
+                  "pao_months": min(amount("pao_months") or 0, 60) or None}
         return {k: v for k, v in fields.items() if v not in (None, "", [])}, parts
 
     def from_chat_photo(self, blob_id: str) -> dict:
@@ -465,14 +509,16 @@ class Hygieia:
         if status == "current":
             items = [p for p in items if p.get("status") in ("in_use", "stock", "paused")]
         elif status:
-            wanted = set(status.split(","))
+            wanted = {self.known(catalog.STATUSES, s) for s in status.split(",")}
             items = [p for p in items if p.get("status") in wanted]
         if area:
+            area = self.known(self.options("areas"), area)
             items = [p for p in items if area in (p.get("areas") or [])]
         if category:
+            category = self.known(self.options("categories"), category)
             items = [p for p in items if p.get("category") == category]
         if active:
-            a = catalog.slug(active)
+            a = self.known(self.options("actives"), active)
             items = [p for p in items if any(x.get("name") == a for x in p.get("actives") or [])]
         if q:
             words = catalog.slug(q).split("_")
@@ -503,7 +549,7 @@ class Hygieia:
         words = [w for w in catalog.slug(text).split("_") if w]
         rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5}
         rows = [p for p in self.items("product") if not statuses or p.get("status") in statuses]
-        cands = [p for p in rows if all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)] \
+        cands = [p for p in rows if words and all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)] \
             or named(text, rows, lambda p: p.get("name"))
         cands.sort(key=lambda p: (rank.get(p.get("status"), 9), -len(p.get("name") or "")))
         return cands[0] if cands else None
@@ -534,10 +580,13 @@ class Hygieia:
             step["order"] = i + 1
             if step.get("product_id"):
                 if not self.store.data("product", step["product_id"]):
-                    raise Invalid(tr("product {0} not found", step['product_id']))
+                    gone = self.store.get("product", step["product_id"], deleted=True)
+                    if not gone:
+                        raise Invalid(tr("product {0} not found", step['product_id']))
+                    step.update(product_id=None, label=step.get("label") or gone["data"].get("name") or tr("step"))   # an old version
             elif not str(step.get("label") or "").strip():
                 raise Invalid(tr("step {0} has neither product nor description", i + 1))
-            step["wait_seconds"] = int(_num(step.get("wait_seconds")) or 0)
+            step["wait_seconds"] = max(0, min(86400, int(_num(step.get("wait_seconds")) or 0)))
             step["cadence"] = norm_cadence(step["cadence"]) if step.get("cadence") else None
             step["not_same_day_as"] = [str(x) for x in _list(step.get("not_same_day_as"))]
             step["optional"] = bool(step.get("optional"))
@@ -559,15 +608,19 @@ class Hygieia:
         if not name:
             raise Invalid(tr("the routine name is required"))
         r["name"] = name
-        r["areas"] = [catalog.slug(a) for a in _list(r.get("areas"))]
-        r["slot"] = r.get("slot") if r.get("slot") in catalog.SLOTS else (r.get("slot") or "anytime")
+        r["areas"] = self._areas(r.get("areas"))
+        slot = self.known(catalog.SLOTS, r.get("slot") or "anytime")
+        r["slot"] = slot if slot in catalog.SLOTS else "anytime"
         r["cadence"] = norm_cadence(r.get("cadence"))
         r["max_per_day"] = max(1, int(_num(r.get("max_per_day")) or 1))
         r["min_gap_hours"] = _num(r.get("min_gap_hours"))
         r["not_same_day_as"] = [str(x) for x in _list(r.get("not_same_day_as")) if x != id]
         r["reminder"] = bool(r.get("reminder"))
         r["favorite"] = bool(r.get("favorite"))
-        r["status"] = r.get("status") if r.get("status") in ("active", "paused", "archived") else "active"
+        status = self.known({"active": "f::Active", "paused": "Paused", "archived": "f::Archived"}, r.get("status") or "active")
+        if status not in ("active", "paused", "archived"):       # never turned back on by a word not understood
+            raise Invalid(tr("invalid state: {0}", r["status"]))
+        r["status"] = status
         r["plan_with"] = catalog.slug(str(r.get("plan_with") or "")) or None
         if r.get("order") is None:
             r["order"] = len(self.items("routine")) + 1
@@ -595,7 +648,7 @@ class Hygieia:
         return self.routine_detail(rid)
 
     def _diff(self, before: list[dict] | None, after: list[dict]) -> str:
-        name = lambda s: s.get("label") or (self.store.data("product", s.get("product_id") or "") or {}).get("name") or "step"
+        name = lambda s: s.get("label") or (self.store.data("product", s.get("product_id") or "") or {}).get("name") or tr("step")
         b = {s.get("product_id") or s.get("label"): s for s in before or []}
         a = {s.get("product_id") or s.get("label"): s for s in after}
         parts = [f"+ {name(a[k])}" for k in a if k not in b] + [f"− {name(b[k])}" for k in b if k not in a]
@@ -651,7 +704,7 @@ class Hygieia:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
         rows = [r for r in self.items("routine") if r.get("status") != "archived"]
-        cands = [r for r in rows if all(w in catalog.slug(r.get("name") or "") for w in words)] \
+        cands = [r for r in rows if words and all(w in catalog.slug(r.get("name") or "") for w in words)] \
             or named(text, rows, lambda r: r.get("name"))
         return sorted(cands, key=lambda r: len(r.get("name") or ""))[0] if cands else None
 
@@ -689,7 +742,11 @@ class Hygieia:
         if status not in ("done", "partial", "skipped"):
             raise Invalid(tr("invalid state (done, partial, skipped)"))
         d = _day(day) or self.today().isoformat()
+        if d > self.today().isoformat():
+            raise Invalid(tr("that day has not come yet"))
         plan = self.day(date.fromisoformat(d)).plan_routine(r)
+        if status == "skipped" and plan["skipped_id"]:          # pressed twice
+            return {**self.get("log", plan["skipped_id"]), "name": r["name"], "hint": plan["hint"], "goal": plan["goal"]}
         done_today = [l for l in self.items("log") if l.get("routine_id") == rid and l.get("date") == d
                       and l.get("status") in DONE_STATUSES]
         if status == "done" and steps is None and done_today and not plan["complete"]:       # some steps were ticked before: the rest now
@@ -715,6 +772,8 @@ class Hygieia:
                 "steps": log_steps, "note": note or "", "source": source}
         self.store.upsert("log", lid, data, parent_id=rid, ref_id=d, at=at)
         if status in DONE_STATUSES:
+            if plan["skipped_id"]:
+                self.store.delete("log", plan["skipped_id"])
             self._mark_reminder(rid, resolved=True)
         self._emit("done" if status in DONE_STATUSES else "skipped", need_id=f"routine.{rid}", at=at)
         g = self.day(date.fromisoformat(d)).plan_routine(self.get("routine", rid))
@@ -793,7 +852,7 @@ class Hygieia:
                 continue
             r = routines.get(l.get("routine_id") or "") or {}
             out.append({**l, "name": r.get("name") or ", ".join((products.get(s.get("product_id") or "") or {}).get("name", "")
-                                                               for s in l.get("steps") or []) or "use",
+                                                               for s in l.get("steps") or []) or tr("Used"),
                         "products": [(products.get(s.get("product_id") or "") or {}).get("name") for s in l.get("steps") or []
                                      if s.get("done") and s.get("product_id")]})
         return sorted(out, key=lambda l: (l["date"], l.get("done_at") or ""), reverse=True)
@@ -803,18 +862,21 @@ class Hygieia:
         d = _day(body.get("date")) or self.today().isoformat()
         entries = body.get("entries") or [body]
         rows = []
-        for e in entries:
-            area = catalog.slug(e.get("area") or "")
+        for e in entries if isinstance(entries, list) else []:
+            if not isinstance(e, dict) or not isinstance(e.get("scores") or {}, dict):
+                raise Invalid(tr("nothing to save"))
+            area = self.known(self.options("areas") + catalog.DIARY_AREAS, e.get("area") or "")
             if not area:
                 raise Invalid(tr("missing area"))
-            scores = {}
+            scores, metrics = {}, self.options("metrics")
+            metrics = metrics.get(area) or metrics["*"]  # type: ignore[attr-defined]
             for k, v in (e.get("scores") or {}).items():
                 n = _num(v)
                 if n is None:
                     continue
                 if not 1 <= n <= 5:
                     raise Invalid(tr("{0}: rating from 1 to 5", k))
-                scores[catalog.slug(k)] = n
+                scores[self.known(metrics, k)] = n
             if not scores and not e.get("note") and not e.get("tags"):
                 continue
             rows.append({"kind": "journal", "id": new_id(), "ref_id": area, "at": f"{d}T12:00:00+00:00",
@@ -887,6 +949,11 @@ class Hygieia:
         return {"deleted": True, "id": jid}
 
     # ── statistics, timeline, period ────────────────────────────────────────
+    def begun(self, rid: str) -> date | None:
+        """When a routine started to count: its first version, or an older logged day (imported, written later)."""
+        days = [v["valid_from"] for v in self.versions(rid) if v.get("valid_from")]
+        days += [l["date"] for l in self.items("log") if l.get("routine_id") == rid and l.get("date")]
+        return date.fromisoformat(min(days)) if days else None
     def routine_stats(self, r: dict, periods: int = 12) -> dict:
         c = norm_cadence(r.get("cadence"))
         per = c.get("per") if c["mode"] == "target" else "week"
@@ -895,31 +962,35 @@ class Hygieia:
                 and l.get("status") in DONE_STATUSES]
         skipped = sum(1 for l in self.items("log") if l.get("routine_id") == r["id"] and l.get("status") == "skipped")
         today = self.today()
+        begun = self.begun(r["id"]) or today          # before it existed there was nothing to keep
         start = period_start(today, per, ws)
         hist, streak, counting = [], 0, True
         for i in range(periods):
             if i:
                 start = period_start(start - timedelta(days=1), per, ws)
             end = period_next(start, per)
-            n = sum(1 for d in days if start <= d < end)
-            if c["mode"] == "target":
-                need = c["times"]
+            n = sum(1 for d in (days if c["mode"] == "target" else set(days)) if start <= d < end)
+            first = max(start, begun)
+            if end <= begun:
+                need = 0
+            elif c["mode"] == "target":
+                need = c["times"] if begun <= start or not i or n >= c["times"] else 0      # begun halfway: judged only if kept
             elif c["mode"] == "daily":
-                need = (min(end, today + timedelta(days=1)) - start).days
+                need = (min(end, today + timedelta(days=1)) - first).days
             elif c["mode"] == "fixed_days":
-                need = sum(1 for k in range((min(end, today + timedelta(days=1)) - start).days)
-                           if (start + timedelta(days=k)).weekday() in c["days"])
+                need = sum(1 for k in range((min(end, today + timedelta(days=1)) - first).days)
+                           if (first + timedelta(days=k)).weekday() in c["days"])
             else:
                 need = 0
             met = n >= need if need else None
             hist.append({"start": start.isoformat(), "done": n, "need": need, "met": met})
-            if i == 0 and not met:
+            if i == 0 and not met:                    # still open: it neither breaks the row nor counts as missed
                 continue
             if counting and met:
                 streak += 1
             elif i > 0:
                 counting = False
-        judged = [h for h in hist if h["met"] is not None]
+        judged = [h for i, h in enumerate(hist) if h["met"] is not None and (i or h["met"])]
         return {"routine_id": r["id"], "name": r.get("name"), "per": per, "cadence": cadence_label(c),
                 "total": len(days), "skipped": skipped, "streak": streak, "last_done": max(days).isoformat() if days else None,
                 "adherence": round(100 * sum(1 for h in judged if h["met"]) / len(judged)) if judged else None,
@@ -952,6 +1023,7 @@ class Hygieia:
         for p in products:
             by_status[p.get("status")] = by_status.get(p.get("status"), 0) + 1
         week = period_start(today, "week", self.week_start())
+        now = self.day()
         return {"days": days, "heatmap": [{"date": (since + timedelta(days=i)).isoformat(),
                                           "count": heat.get((since + timedelta(days=i)).isoformat(), 0)} for i in range(days + 1)],
                 "routines": [self.routine_stats(r) for r in routines],
@@ -960,7 +1032,7 @@ class Hygieia:
                 "products_by_status": by_status,
                 "week": {"logs": sum(1 for l in logs if l["date"] >= week.isoformat()),
                          "goals_met": sum(1 for r in routines if r.get("status") == "active" and
-                                          self.day().plan_routine(r)["goal"].get("state") in ("ok", "done")
+                                          now.plan_routine(r)["goal"].get("state") in ("ok", "done")
                                           and norm_cadence(r.get("cadence"))["mode"] == "target"),
                          "goals": sum(1 for r in routines if r.get("status") == "active"
                                       and norm_cadence(r.get("cadence"))["mode"] == "target")}}
@@ -1009,15 +1081,15 @@ class Hygieia:
                 "never": [x for x in said if x["verdict"] == "never" or (x["rating"] or 9) <= 2], "notes": len(diary), "needed": MIN_NOTES}
 
     def timeline(self, days: int = 365, since: str | None = None, until: str | None = None) -> list[dict]:
-        start = since or (self.today() - timedelta(days=days)).isoformat()
-        end = until or "9999"
+        start = _day(since) or (self.today() - timedelta(days=days)).isoformat()
+        end = _day(until) or "9999"
         routines = {r["id"]: r for r in self.items("routine")}
         products = {p["id"]: p for p in self.items("product")}
         out = []
         for v in self.items("version"):
             if start <= v.get("valid_from", "") <= end:
                 r = routines.get(v["routine_id"]) or {}
-                out.append({"date": v["valid_from"], "type": "version", "title": f"{r.get('name', 'Routine')} v{v['version']}",
+                out.append({"date": v["valid_from"], "type": "version", "title": f"{r.get('name') or tr('Routine')} v{v['version']}",
                             "text": v.get("reason") or v.get("diff") or "", "diff": v.get("diff") or "",
                             "routine_id": v["routine_id"], "areas": r.get("areas") or []})
         for e in self.items("event"):
@@ -1026,11 +1098,11 @@ class Hygieia:
                 p = products.get(e.get("product_id")) or {}
                 out.append({"date": d, "type": e.get("type"), "title": p.get("name") or tr("Product"),
                             "text": e.get("text") or "", "product_id": e.get("product_id"), "areas": p.get("areas") or []})
-        areas = {o["value"]: tr(o["label"]) for o in self.options("areas")}
+        areas = {o["value"]: tr(o["label"]) for o in self.options("areas") + catalog.DIARY_AREAS}
         metrics = {m["value"]: tr(m["label"]) for ms in self.options("metrics").values() for m in ms}
         for j in self.items("journal"):
             if start <= j.get("date", "") <= end:
-                scores = ", ".join(f"{metrics.get(k, k)} {int(v)}/5" for k, v in (j.get("scores") or {}).items())
+                scores = ", ".join(f"{metrics.get(k, k)} {number(v)}/5" for k, v in (j.get("scores") or {}).items())
                 area = areas.get(j.get("area"), j.get("area") or "")
                 out.append({"date": j["date"], "type": "journal", "title": tr("Diary · {0}", area),
                             "text": "; ".join(x for x in (scores, j.get("note")) if x), "areas": [j.get("area")]})
@@ -1046,7 +1118,7 @@ class Hygieia:
             v = vs[0]
             products = {p["id"]: p for p in self.items("product")}
             routines.append({"id": r["id"], "name": r.get("name"), "version": v["version"],
-                             "steps": [s.get("label") or (products.get(s.get("product_id") or "") or {}).get("name") or "step"
+                             "steps": [s.get("label") or (products.get(s.get("product_id") or "") or {}).get("name") or tr("step")
                                        for s in v.get("steps") or []]})
         in_use = []
         for p in self.items("product"):
@@ -1071,13 +1143,15 @@ class Hygieia:
                 expired = v["expires_in"] < 0
                 out.append({"key": f"expiry:{v['id']}", "type": "expiry", "product_id": v["id"], "name": v["name"],
                             "level": "warning" if expired else "info", "days": v["expires_in"],
-                            "text": tr("{0} has expired", v['name']) if expired else tr("{0} expires in {1} days", v['name'], v['expires_in'])})
+                            "text": tr("{0} has expired", v['name']) if expired else (
+                                tr("{0} expires today", v['name']) if not v['expires_in'] else tr("{0} expires tomorrow", v['name']) if v['expires_in'] == 1
+                                else tr("{0} expires in {1} days", v['name'], v['expires_in']))})
             if v.get("status") == "in_use" and v.get("product_key") not in has_spare:
                 fe = v.get("finish_estimate") or {}
                 if v.get("level") == "almost_empty" or (fe.get("days_left") is not None and fe["days_left"] <= restock_days):
                     out.append({"key": f"restock:{v['id']}", "type": "restock", "product_id": v["id"], "name": v["name"],
                                 "level": "info", "days": fe.get("days_left"),
-                                "text": tr("{0} is running out", v['name']) + (tr(" (≈{0} days)", fe['days_left']) if fe.get("days_left") is not None else "")})
+                                "text": tr("{0} is running out", v['name']) + (tr(" (≈{0} days)", fe['days_left']) if (fe.get("days_left") or 0) > 1 else "")})
             if v.get("status") in ("finished", "discarded") and v.get("routines") and v.get("product_key") not in current_keys:
                 out.append({"key": f"missing:{v['id']}", "type": "missing", "product_id": v["id"], "name": v["name"],
                             "level": "info", "text": tr("{0} is finished but still in {1}", v['name'], v['routines'][0]['name'])})
@@ -1128,7 +1202,9 @@ class Hygieia:
                 fam = day.product_families(p["id"])
                 label = p["name"]
         if actives:
-            fam |= catalog.families([catalog.slug(a) for a in actives], [o for o in self.options("actives") if o.get("custom")])
+            fam |= catalog.families([self.known(self.options("actives"), a) for a in _list(actives)], [o for o in self.options("actives") if o.get("custom")])
+        if product and not actives and label == product and not self.find_product(product):
+            raise NotFound(tr("product '{0}' not found", product))
         if not fam:
             return {"product": label, "notes": [], "ok": True, "text": tr("no known active ingredient to compare")}
         for p in self.items("product"):
@@ -1190,7 +1266,7 @@ class Hygieia:
         per = c.get("per") if c["mode"] == "target" else "week"
         until = period_next(period_start(self.today(), per, self.week_start()), per).isoformat()
         self._mark_reminder(rid, silenced_until=until)
-        return {"routine_id": rid, "silenced_until": until, "label": tr("{0}: no reminders until {1}", r['name'], until)}
+        return {"routine_id": rid, "silenced_until": until, "label": tr("{0}: no reminders until {1}", r['name'], f"{until[8:10]}/{until[5:7]}")}
 
     def reminder_decisions(self) -> list[dict]:
         if not self.setting("hygieia.reminder.enabled", False):   # common reminder switch, off by default
@@ -1263,9 +1339,9 @@ class Hygieia:
         for r in sorted(self.items("routine"), key=lambda r: r.get("order") or 0):
             if r.get("status") == "archived":
                 continue
-            routines.append({"id": r["id"], "name": r["name"], "slot": catalog.SLOTS.get(r.get("slot"), r.get("slot")),
+            routines.append({"id": r["id"], "name": r["name"], "slot": tr(catalog.SLOTS.get(r.get("slot"), r.get("slot") or "")),
                              "cadence": cadence_label(r.get("cadence")), "status": r.get("status"),
-                             "steps": [(s.get("label") or (products.get(s.get("product_id") or "") or {}).get("name") or "step")
+                             "steps": [(s.get("label") or (products.get(s.get("product_id") or "") or {}).get("name") or tr("step"))
                                        + (f" [{cadence_label(s['cadence'])}]" if s.get("cadence") else "")
                                        for s in r.get("steps") or []]})
         in_use = [f"{p.get('brand') + ' ' if p.get('brand') else ''}{p['name']}" for p in products.values()

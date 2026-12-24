@@ -68,3 +68,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 A device, a room or a quick action is found in the owner's words (`hestia_common.search.named`).
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): every kind of device has its own services (shutters, locks, thermostats) and an impossible command is refused with words; when the push line falls the house is read again at most every 30 s and ``connected`` says the truth; a silent line is probed every minute; an entity removed in Home Assistant goes away; «at home» is said again every 6 h; no «Undo» where the opposite command would not take it back.

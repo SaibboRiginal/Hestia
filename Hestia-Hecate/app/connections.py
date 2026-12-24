@@ -10,9 +10,12 @@ from __future__ import annotations
 import base64
 import json
 import logging
+import os
 import secrets as _secrets
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable
+from zoneinfo import ZoneInfo
 
 from hestia_common.connections import ConnectError, Connections, Connector, clean_key, field
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -24,6 +27,17 @@ OLD_LINES = (r"HECATE_MCP_[A-Z0-9_]+_(URL|KEY)|GARMIN_(EMAIL|PASSWORD)|GOOGLE_(R
              r"CREDENTIALS_JSON|SERVICE_ACCOUNT_JSON)")
 hub = Connections("hecate", "/api/gateway/", env_file=Path(__file__).resolve().parent / ".env", legacy=OLD_LINES)
 register = hub.register
+
+
+def _clock(at: Any) -> str:
+    """«2026-12-24 09:30» on the owner's clock (the moments are kept in UTC)."""
+    try:
+        moment = datetime.fromisoformat(str(at).replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if moment.tzinfo:
+        moment = moment.astimezone(ZoneInfo(os.getenv("TZ") or "Europe/Rome"))
+    return f"{moment:%Y-%m-%d %H:%M}"
 
 
 # ── the services ─────────────────────────────────────────────────────────────
@@ -40,7 +54,7 @@ class GarminConnector(Connector):
         s = self.g.status()
         if s["connected"]:
             last = s.get("last_sync") or {}
-            detail = tr("Last reading {0}", str(last.get('at', ''))[:16].replace('T', ' ')) if last.get("at") else tr("Connected.")
+            detail = tr("Last reading {0}", _clock(last.get("at"))) if last.get("at") else tr("Connected.")
             if s.get("last_error"):
                 detail += f" · {s['last_error']}"
             actions = [{"id": "sync", "label": tr("Read now"), "icon": "refresh"}]
@@ -208,7 +222,7 @@ class PhoneConnector(Connector):
                 bits.append(tr("at home") if last["home"] else tr("away from home"))
             if last.get("battery") is not None:
                 bits.append(tr("battery {0}%", last['battery']))
-            when = str(last.get("at") or "")[:16].replace("T", " ")
+            when = _clock(last.get("at"))
             return {"state": "connected", "step": None,
                     "actions": [{"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}],
                     "detail": (tr("Last signal {0}", when) + (f" · {', '.join(bits)}" if bits else "")) if when
@@ -370,7 +384,7 @@ class GmailPushConnector(Connector):
         actions = [{"id": "edit", "label": tr("Change"), "icon": "edit"},
                    {"id": "forget", "label": tr("Turn off"), "icon": "trash", "danger": True}]
         if s.get("active"):
-            last = str(s.get("last_message_at") or "")[:16].replace("T", " ")
+            last = _clock(s.get("last_message_at"))
             return {"state": "connected", "step": None, "actions": actions,
                     "detail": tr("Listening; last notice {0}", last) if last else tr("Listening.")}
         return {"state": "waiting", "step": None, "actions": actions,

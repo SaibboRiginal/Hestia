@@ -47,8 +47,7 @@ Iris holds no mail and no credentials. Every endpoint calls Hecate through Hub:
 `/api/email/inbox` and `/api/email/messages` → `GET /api/gateway/email/messages` (`q` free text, Gmail
 syntax or IMAP criteria, `since` ISO date; Hecate uses the Gmail API with the OAuth token, no IMAP); an approved email →
 `POST /api/gateway/email/send` `{id, code}` (`Re:` is added when `thread_id` is given); `/api/email/threads/{thread_id}` →
-`GET /api/gateway/email/threads/{thread_id}`, the whole conversation by the id the mailbox gave it (404 when it is no
-longer there, 503 when Google is not linked). Search errors are soft
+messages sharing the normalized subject. Search errors are soft
 (`status=error`, `error`, `action_required=reauth_google` when Google must be re-authorized: Hecate
 also pushes the Telegram re-auth button); send errors propagate Hecate's 503.
 
@@ -138,7 +137,7 @@ Going over the last days again without a mailbox that answers says what to check
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Hub or the mail gateway cannot be reached, the answer says only the kind of error; the whole text is in the log.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). mail is kept until the rules are known, a mail that no longer exists or is refused never blocks the others, answers follow «Reply-To», a conversation opens by its id, rules with a search read headers only.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

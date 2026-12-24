@@ -21,6 +21,7 @@ in Themis, schedules in the agenda, ``[🔄]`` logs on every fallback.
 from __future__ import annotations
 
 import logging
+import math
 import os
 import threading
 import time
@@ -29,6 +30,7 @@ from typing import Any, Callable, Iterable
 
 import requests
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language; owner words per language
+from hestia_common.typed_numbers import typed_number
 
 logger = logging.getLogger("hestia_common.module_kit")
 
@@ -306,6 +308,17 @@ class FakeArchive:
         return None
 
 
+def number(value: Any, what: str, *, whole: bool = False, low: float | None = None, high: float | None = None) -> Any:
+    """What a person or a model typed as a number («82,50», «1.250 €»); nothing → None, anything else → :class:`Invalid`."""
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    n = typed_number(value)
+    if n is None or not math.isfinite(n) or (low is not None and n < low) or (high is not None and n > high):
+        raise Invalid(tr("{0}: a number is needed", what) if low is None or high is None
+                      else tr("{0}: a number from {1} to {2} is needed", what, low, high))
+    return int(round(n)) if whole else n
+
+
 # ── the module skeleton ─────────────────────────────────────────────────────
 def coerce(tool) -> Callable[..., Any]:
     """REST callers (Telegram, gateway) send strings: coerce by the tool's schema, drop unknown keys, map errors."""
@@ -321,9 +334,11 @@ def coerce(tool) -> Callable[..., Any]:
                 kw[k] = int(v)
             elif typ == "number":
                 try:
-                    kw[k] = float(v.replace(",", "."))
+                    n = float(v)                 # as a program writes it, before the ways a person does («1.250,50»)
                 except ValueError:
-                    pass
+                    n = typed_number(v)
+                if n is not None and math.isfinite(n):
+                    kw[k] = n
             elif typ == "boolean":
                 kw[k] = is_yes(v)
             elif typ == "array":

@@ -30,7 +30,8 @@ export class HygieiaJournal extends HestiaElement {
   connectedCallback() { super.connectedCallback(); careSide(this.host, 'diary'); this.load(); this.onHost('refresh', () => this.load()); }
   private async load() {
     this.m = await meta(this.host);
-    const r = await this.host.api('GET', `${API}/journal`, { query: { area: this.area } });
+    const area = this.area, r = await this.host.api('GET', `${API}/journal`, { query: { area } });
+    if (area !== this.area) return;                                       // another area was opened meanwhile
     this.data = r.ok ? r.data : null;
   }
   private metrics(): any[] { return this.m?.metrics?.[this.area] || this.m?.metrics?.['*'] || []; }
@@ -40,13 +41,16 @@ export class HygieiaJournal extends HestiaElement {
     this.saving = false;
     if (r.ok) { this.host.toast(tr('Noted in the diary'), 'success'); this.scores = {}; this.tags = []; this.note = ''; this.load(); }
   }
-  private async drop(id: string) { await call(this.host, 'DELETE', `${API}/journal/${id}`); this.load(); }
+  private async drop(id: string) {
+    if (!await this.host.confirm(tr('Delete note'), tr('This note leaves the diary for good.'), { label: tr('Delete'), danger: true })) return;
+    await call(this.host, 'DELETE', `${API}/journal/${id}`); this.load();
+  }
   render() {
     if (!this.m) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     const ms = this.metrics(), series = this.data?.series?.[this.area] || {};
     return html`<div class="page">
       <hxk-hero kicker=${tr('Self care')} heading=${tr('How are you today?')} sub=${tr('One mark now and then is enough: I use it to see what works on you.')}></hxk-hero>
-      <div class="chips">${(this.m.areas || []).map((a: any) => html`<button class="chip" aria-pressed=${this.area === a.value}
+      <div class="chips">${(this.m.diary_areas || this.m.areas || []).map((a: any) => html`<button class="chip" aria-pressed=${this.area === a.value}
         @click=${() => { this.area = a.value; this.scores = {}; this.data = undefined; this.load(); }}>${a.label}</button>`)}</div>
       <div class="card col">
         <div class="between"><h2>${tr("How it is today")}</h2><input class="in" type="date" .value=${this.date} max=${today()} @change=${(e: any) => (this.date = e.target.value)}></div>

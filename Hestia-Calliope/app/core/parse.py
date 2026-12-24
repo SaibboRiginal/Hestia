@@ -5,6 +5,9 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 
+HEADS = ("h1", "h2", "h3", "h4", "h5", "h6")
+HIDDEN = ("style", "script", "title")
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 Run = tuple[str, bool, bool]                                   # text, bold, italic
 
 
@@ -19,10 +22,15 @@ class _Parser(HTMLParser):
         self.lists: list[dict] = []
         self.table: dict | None = None
         self.row: list | None = None
-        self.cell_header = False
+        self.cell_header = self.in_cell = False
+        self.skip = 0                                          # inside <style>, <script>, <title>
 
     # inline
     def _flush(self) -> None:
+        if self.in_cell:                                       # a paragraph inside a cell is a new line of the cell
+            if self.runs and self.runs[-1][0] != "\n":
+                self.runs.append(("\n", False, False))
+            return
         runs = _clean(self.runs)
         self.runs = []
         if not runs:
@@ -37,14 +45,32 @@ class _Parser(HTMLParser):
             else:
                 self.blocks.append({"type": "p", "runs": runs})
 
+    def _close_cell(self) -> None:
+        """The end of a cell, also when its ``</td>`` was left out."""
+        if self.in_cell and self.row is not None:
+            runs = self.runs
+            while runs and runs[-1][0] == "\n":
+                runs.pop()
+            self.row.append({"runs": _clean(runs), "header": self.cell_header})
+            self.runs = []
+        self.in_cell = False
+
+    def _close_row(self) -> None:
+        self._close_cell()
+        if self.table is not None and self.row:
+            self.table["rows"].append(self.row)
+        self.row = None
+
     def handle_starttag(self, tag, attrs):
-        if tag in ("b", "strong"):
+        if tag in HIDDEN:
+            self.skip += 1
+        elif tag in ("b", "strong"):
             self.bold += 1
         elif tag in ("i", "em"):
             self.italic += 1
         elif tag == "br":
             self.runs.append(("\n", False, False))
-        elif tag in ("h1", "h2", "h3", "h4"):
+        elif tag in HEADS:
             self._flush()
             self.kind, self.level = "h", min(3, int(tag[1]))
         elif tag in ("p", "div"):
@@ -55,21 +81,25 @@ class _Parser(HTMLParser):
             self.lists.append({"type": "list", "ordered": tag == "ol", "items": []})
         elif tag == "li":
             self._flush()
-        elif tag == "table":
+        elif tag == "table" and self.table is None:
             self._flush()
             self.table = {"type": "table", "rows": []}
         elif tag == "tr" and self.table is not None:
+            self._close_row()
             self.row = []
         elif tag in ("td", "th") and self.row is not None:
+            self._close_cell()
             self.runs = []
-            self.cell_header = tag == "th"
+            self.in_cell, self.cell_header = True, tag == "th"
 
     def handle_endtag(self, tag):
-        if tag in ("b", "strong"):
+        if tag in HIDDEN:
+            self.skip = max(0, self.skip - 1)
+        elif tag in ("b", "strong"):
             self.bold = max(0, self.bold - 1)
         elif tag in ("i", "em"):
             self.italic = max(0, self.italic - 1)
-        elif tag in ("h1", "h2", "h3", "h4", "p", "div", "li"):
+        elif tag in (*HEADS, "p", "div", "li"):
             self._flush()
             self.kind = None
         elif tag in ("ul", "ol") and self.lists:
@@ -78,19 +108,19 @@ class _Parser(HTMLParser):
             if lst["items"]:
                 (self.lists[-1]["items"].extend(lst["items"]) if self.lists else self.blocks.append(lst))
         elif tag in ("td", "th") and self.row is not None:
-            runs = _clean(self.runs)
-            self.runs = []
-            self.row.append({"runs": runs, "header": self.cell_header})
+            self._close_cell()
         elif tag == "tr" and self.table is not None and self.row is not None:
-            if self.row:
-                self.table["rows"].append(self.row)
-            self.row = None
+            self._close_row()
         elif tag == "table" and self.table is not None:
+            self._close_row()
             if self.table["rows"]:
                 self.blocks.append(self.table)
             self.table = None
 
     def handle_data(self, data):
+        if self.skip:
+            return
+        data = _CONTROL.sub("", data)                          # Word and Excel refuse them
         if data.strip() or (self.runs and data):
             self.runs.append((data, self.bold > 0, self.italic > 0))
 
@@ -117,6 +147,7 @@ def parse(html: str) -> list[dict]:
         text = "".join(f"<p>{part}</p>" for part in re.split(r"\n\s*\n", text) if part.strip())
     p.feed(text)
     p.close()
+    p._close_row()
     p._flush()
     if p.table is not None and p.table["rows"]:
         p.blocks.append(p.table)

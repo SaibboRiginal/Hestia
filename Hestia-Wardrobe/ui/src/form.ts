@@ -65,14 +65,18 @@ export class WardrobePieceForm extends HestiaElement {
     const d = this.d;
     if (!d.name.trim()) { this.host.toast(tr('Name the item'), 'warning'); return; }
     if (!d.category) { this.host.toast(tr('Choose the category'), 'warning'); return; }
+    const v = this.value || {};                        // what the form does not show stays as it is
+    const { wash_c: _w, notes: _n, ...care } = v.care || {};
+    const { rain_ok: _r, ...weather } = v.weather || {};
+    const known = new Map((v.materials || []).map((m: any) => [m.name, m]));
     const data: any = {
-      name: d.name.trim(), category: d.category, colors: d.colors, brand: d.brand, size: d.size, seasons: d.seasons, styles: d.styles,
+      name: d.name.trim(), category: d.category, colors: d.colors.map((k: string) => (v.colors || []).find((c: any) => c.key === k) || k), brand: d.brand, size: d.size, seasons: d.seasons, styles: d.styles,
       occasions: d.occasions, pattern: d.pattern, fit: d.fit, status: d.status, condition: d.condition, location: d.location,
       notes: d.notes, favorite: d.favorite,
-      materials: String(d.materials || '').split(',').map((s: string) => s.trim()).filter(Boolean),
+      materials: String(d.materials || '').split(',').map((s: string) => s.trim()).filter(Boolean).map((s: string) => known.get(s) || s),
       purchase: { price: d.price === '' ? null : d.price, date: d.date || null, store: d.store, gift: d.gift },
-      weather: d.rain_ok === null ? {} : { rain_ok: d.rain_ok },
-      care: { ...(d.wash_c ? { wash_c: d.wash_c } : {}), ...(d.care_notes ? { notes: d.care_notes } : {}) },
+      weather: d.rain_ok === null ? weather : { ...weather, rain_ok: d.rain_ok },
+      care: { ...care, ...(d.wash_c ? { wash_c: d.wash_c } : {}), ...(d.care_notes ? { notes: d.care_notes } : {}) },
     };
     if (d.warmth) data.warmth = d.warmth;
     if (d.formality) data.formality = d.formality;

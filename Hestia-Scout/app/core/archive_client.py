@@ -6,6 +6,10 @@ import logging
 logger = logging.getLogger("hestia_scout.archive_client")
 
 
+class ArchiveDown(RuntimeError):
+    """Archive did not answer: «no houses» and «I cannot read them» are two different things."""
+
+
 class ArchiveClient:
     """Handles communication between the AI Worker and the Vault."""
 
@@ -35,7 +39,7 @@ class ArchiveClient:
         return routed.get("payload")
 
     def get_unevaluated(self, domain: str) -> list:
-        """Asks the Vault for homework."""
+        """Asks the Vault for homework. ``ArchiveDown`` when it does not answer (the caller plans another try)."""
         try:
             payload = self._route_archive(
                 "GET", f"api/archive/{domain}/unevaluated", query={})
@@ -43,7 +47,7 @@ class ArchiveClient:
                 return payload
         except Exception as e:
             logger.warning("event=vault_connection_failed Vault connection failed: %s", e)
-        return []
+        raise ArchiveDown("waiting emails not readable")
 
     def save_evaluation(self, record_id: int, evaluation: dict) -> bool:
         """Sends the graded homework back to the Vault."""
@@ -87,7 +91,8 @@ class ArchiveClient:
         return False
 
     def get_entity_records(self, domain: str, status: str = "active", limit: int = 1000,
-                           include_embedding: bool = True) -> list:
+                           include_embedding: bool = True, strict: bool = False) -> list:
+        """The records of a domain; when Archive does not answer ``[]``, or ``ArchiveDown`` with ``strict``."""
         try:
             query = {"domain": domain, "status": status, "limit": limit}
             if not include_embedding:
@@ -98,6 +103,8 @@ class ArchiveClient:
             logger.warning("event=vault_rejected_entity_records_request Vault rejected entity records request")
         except Exception as e:
             logger.warning("event=failed_fetch_entity_records Failed to fetch entity records: %s", e)
+        if strict:
+            raise ArchiveDown("listings not readable")
         return []
 
     def get_all_entity_ids(self, domain: str, status: str = "active", limit: int = 5000) -> set[str]:
@@ -109,8 +116,9 @@ class ArchiveClient:
         return set(self.get_entity_map(domain=domain, status=status, limit=limit))
 
     def get_entity_map(self, domain: str, status: str = "active", limit: int = 5000) -> dict[str, dict]:
-        """``entity_id → record`` of a domain (one call; Archive has no route to read one entity by id)."""
-        records = self.get_entity_records(domain=domain, status=status, limit=limit, include_embedding=False)
+        """``entity_id → record`` of a domain (one call; Archive has no route to read one entity by id).
+        ``ArchiveDown`` when it does not answer: an empty map would make every known house a new one."""
+        records = self.get_entity_records(domain=domain, status=status, limit=limit, include_embedding=False, strict=True)
         return {str(r["entity_id"]): r for r in records if isinstance(r, dict) and r.get("entity_id")}
 
     def cleanup_entities(self, domain: str, required_fields: list[str], require_created_at: bool = True, dry_run: bool = False) -> dict:

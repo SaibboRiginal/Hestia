@@ -36,7 +36,11 @@ def client():
 
     @app.get("/fault")
     def fault():
-        return int("not a number")
+        return [].index("something the module lost")
+
+    @app.get("/number")
+    def number(n: str):
+        return int(n)
 
     def refuse(kind: str = ""):
         raise {"http": HTTPException(409, "taken"), "invalid": Invalid("no name"),
@@ -49,7 +53,7 @@ def client():
 
 @pytest.mark.unit
 @pytest.mark.parametrize("path", ["/day?d=x", "/day?d=2026-13-45", "/day?d=2026-02-30", "/day?d=%25", "/day?d=0000-01-01",
-                                  "/back?days=2147483648", "/back?days=99999999999999999999", "/back?days=9999999"])
+                                  "/number?n=ten", "/back?days=2147483648", "/back?days=99999999999999999999", "/back?days=9999999"])
 def test_a_wrong_date_or_number_is_refused(client, path):
     r = client.get(path)
     assert r.status_code == 422 and r.json()["detail"]

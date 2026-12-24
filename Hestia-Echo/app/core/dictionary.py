@@ -16,7 +16,8 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_echo.dictionary")
 
-_WORD = re.compile(r"[A-Za-zÀ-ÿ][\wÀ-ÿ'’-]{2,39}")
+_WORD = re.compile(r"[^\W\d_][\w'’-]{2,39}")          # learnt from a correction (letters of every alphabet)
+_TYPED = re.compile(r"[^\W\d_][\w'’-]{0,39}")         # added by hand: also a short name («Bo»)
 MAX_HINT_WORDS = 80
 _CACHE_S = 300
 
@@ -76,8 +77,8 @@ class Dictionary:
         return ", ".join(words) + "." if words else ""
 
     def add(self, word: str, source: str = "manual") -> dict:
-        w = str(word or "").strip()
-        if not _WORD.fullmatch(w) and not all(_WORD.fullmatch(p) for p in w.split()):
+        w = " ".join(str(word or "").split())
+        if len(w) < 2 or len(w) > 80 or not all(_TYPED.fullmatch(p) for p in w.split()):
             raise ValueError(tr("invalid word"))
         data = {"word": w, "status": "confirmed", "count": self.needed(), "source": source}
         self._put(norm(w), data)

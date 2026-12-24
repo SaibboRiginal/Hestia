@@ -77,7 +77,6 @@ Adding a new data source = implementing this interface and registering the conne
 | `GET` | `/api/gateway/mail/status` | Gmail state (authorized, can_send, error) |
 | `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`; `light=true` = headers and first words only. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
 | `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID) |
-| `GET` | `/api/gateway/email/threads/{thread_id}` | A whole conversation, oldest first; `messages` empty = no longer there |
 | `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send via Gmail API (`gmail.send`) an email the owner approved: `{id, code}` of Iris' outbox, never a text (403 when not approved, 503 when Google is not linked) |
 | `POST` | `/api/gateway/mail/watch/run` | One mail check (history API) → new headers pushed to Iris; body `{trigger}` (agenda job `hecate.mail_watch`) |
 | `GET` | `/api/gateway/mail/watch` | Watcher state: agenda job, interval, cursor/last check/last error/pending, Pub/Sub push status |
@@ -473,7 +472,7 @@ Outlook's all-day events are created and read as bare dates like Google's, and i
 
 in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): weather: no network is an answer, not an error page; the places kept in memory are not mixed up between languages, alphabets and number of candidates; an hour with its zone is read in the place's own time; after midnight «today» is today.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): weather: no network is an answer, not an error page; the places kept in memory are not mixed up between languages, alphabets and number of candidates; an hour with its zone is read in the place's own time; after midnight «today» is today. A linked account that does not answer at start-up is tried again every minute, and only a real refusal asks to link again (`providers/google.py: is_transient`, `was_revoked`); each thread has its own Google connection; Outlook renews its access and reads repeated events; update/delete of an event answer 404 when it is not there and 502 when the provider refuses. `GET /api/gateway/email/threads/{thread_id}` = a whole conversation; the mail headers carry `reply_to`.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

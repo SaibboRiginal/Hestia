@@ -56,7 +56,7 @@ export class HygieiaNextWidget extends Widget {
     this.busy = true;
     const r = await call(this.host, 'POST', `${API}/quick/routine/${n.routine_id}`, { body: {} });
     this.busy = false;
-    if (r.ok) this.host.toast(r.data.label, 'success', { label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `${API}/quick/routine/${n.routine_id}`); this.load(); } });
+    if (r.ok) this.host.toast(r.data.label, 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `${API}/quick/routine/${n.routine_id}`); this.load(); } });
     this.load();
   }
   render() {

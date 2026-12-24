@@ -712,7 +712,7 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout), of a mail conversation that is gone (Iris) and of the control state in a copy (Oracle).
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates. a number typed in words answers 422 in every module (`input_errors`); a name made only of signs finds nobody (`search.named`).
 
 ### Finding a thing by its name (`hestia_common.search`, 2026-12-24)
 
@@ -725,3 +725,9 @@ Kairos, Demeter, Hera, Lares, Calliope, Hygieia, Wardrobe and the settings searc
 
 A POST tool that saves nothing (ideas, a check, a list to propose) says it: `readOnlyHint` for external AIs, no «Done» in the
 chat, and not refused on a question. The name rule (`search`, `list`, `suggest`…) still works by itself.
+
+### Numbers and mistakes of the caller (2026-12-24)
+
+`module_kit.number(value, what, whole=, low=, high=)` reads what a person or a model typed as a number and refuses the rest with
+a sentence; the numeric parameters of the module tools accept «1.250,50» too. `input_errors` answers 422 also to words where a
+number goes. `search.named` finds nobody for a text made only of signs.
