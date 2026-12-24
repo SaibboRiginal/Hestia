@@ -6,6 +6,8 @@ import { tr } from '../../core/i18n';
 /** Guided setup «Welcome» (docs/work/2026-10-30-one-click-setup §4.2): browser → WebUI → Hub → Hephaestus. */
 export interface SetupState {
   completed: boolean;
+  /** false: this Hestia is installed without the voice (a small computer always on). */
+  voice_available?: boolean;
   later: string[];
   voice?: { listen?: VoiceStep | VoiceStep[]; speak?: VoiceStep | VoiceStep[] };
   brain: { recipe?: string; local_model?: string; local_provider?: string; cloud?: string[];

@@ -9,4 +9,7 @@
 - [x] PR merged (#215)
 - [x] Listening and Voice: any speech model too, tried with a real model and a real voice, in the setup and in Engines
 - [x] A model not on the computer is not «available» (seen on the Raspberry)
-- [ ] Second PR merged
+- [x] Second PR merged (#217)
+- [x] Models that could not be read are said as such and read again (seen on the Raspberry)
+- [x] No Listening and Voice steps where the voice is not installed (`voice_available`)
+- [ ] Third PR merged (#218)

@@ -161,7 +161,9 @@ function store(key: string, value: string): void {
                   </button>
                 }
               </div>
-              @if (modeTab() === 'general') {
+              @if (!catalog()) {
+                <p class="fact" role="status"><hx-spinner /> {{ catalogFailed() ? ("I can't read the models right now: I'm trying again by myself." | tr) : ('Reading the models…' | tr) }}</p>
+              } @else if (modeTab() === 'general') {
                 <app-setup-chain [homeItems]="localItems()" [home]="localKey()" (homeChange)="pickLocalKey($event)" [programs]="programs()"
                                  [homeEmpty]="'No program for the models found. Install one (they are free), open it and press «Search again».' | tr"
                                  [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
@@ -192,12 +194,16 @@ function store(key: string, value: string): void {
             @case ('memory') {
               <h1>{{ "With which model does it remember?" | tr }}</h1>
               <p class="lead">{{ "It's used to find memories and documents again. You can choose more than one: the next ones answer when the first is not available." | tr }}</p>
+              @if (!catalog()) {
+                <p class="fact" role="status"><hx-spinner /> {{ catalogFailed() ? ("I can't read the models right now: I'm trying again by myself." | tr) : ('Reading the models…' | tr) }}</p>
+              } @else {
               <app-setup-chain [homeItems]="embedHomeItems()" [(home)]="embedHome" [programs]="programs()"
                                [homeEmpty]="'No program for the models found. Install one (they are free) and press «Search again», or choose a cloud service.' | tr"
                                [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
                                [services]="embedRows()" [tester]="embedTester" [cloudEmpty]="'No cloud service with models for the memory.' | tr"
                                library="embedding" [targets]="targets()" (fetched)="fetched($event)"
                                [(order)]="embedOrder" [(picks)]="embedPicks" [(ready)]="embedReady" [(tokens)]="embedTokens" />
+              }
             }
 
             @case ('brain') {
@@ -511,7 +517,10 @@ export class SetupPageComponent {
   /** The furthest screen reached in this run: the summary jumps back freely, forward only up to here. */
   reached = signal(0);
   /** The screens: Models, Memory, Listening and Voice are the same step (app-setup-chain) on a different module. */
-  screens = signal<Screen[]>(['welcome', 'who', 'models', 'memory', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready']);
+  private static readonly ALL: Screen[] = ['welcome', 'who', 'models', 'memory', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready'];
+  /** Where Hestia is installed without the voice (Raspberry, 2026-12-24) its two steps are not there. */
+  private withoutVoice = computed(() => this.state()?.voice_available === false);
+  screens = computed<Screen[]>(() => SetupPageComponent.ALL.filter(s => !this.withoutVoice() || (s !== 'listen' && s !== 'voice')));
   index = computed(() => Math.max(0, this.screens().indexOf(this.screen())));
   optional = computed(() => (['listen', 'voice'].includes(this.screen()) && !this.voiceQueued())
     || (['telegram', 'backup'].includes(this.screen()) && !this.stepDone(this.screen())));
@@ -582,6 +591,7 @@ export class SetupPageComponent {
       this.voiceRank.set(rank);
     } catch (e) {
       this.voiceError.set(setupError(e));
+      setTimeout(() => { if (this.voiceDir() && !this.voiceCat()) void this.loadVoice(); }, 5000);   // read again by itself while its step is open
     }
   }
   // «Try» on a voice (hear it) or listening engine (speak, see what it understood), chosen or still in the lists:
@@ -706,7 +716,7 @@ export class SetupPageComponent {
   constructor() {
     inject(PluginsService).start();   // the «Google» and «Garmin» cards of the external AIs screen are Hecate's plugin elements
     const timer = setInterval(() => this.poll(), 3000);
-    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+    inject(DestroyRef).onDestroy(() => { clearInterval(timer); if (this.retryTimer) clearTimeout(this.retryTimer); this.retryTimer = null; });
     void this.load();
   }
 
@@ -715,7 +725,7 @@ export class SetupPageComponent {
     try {
       const [state, catalog] = await Promise.all([this.api.state(), this.api.catalog(this.hosts()).catch(() => null)]);
       this.state.set(state);
-      if (catalog) this.useCatalog(catalog, state, true);
+      if (catalog) this.useCatalog(catalog, state, true); else this.retryCatalog();
       const saved = stored(SCREEN_KEY) as Screen;
       const asked = this.router.parseUrl(this.router.url).queryParams['step'] as Screen;   // a link to one step (Backup → passphrase)
       this.screen.set(this.screens().includes(asked) ? asked : this.screens().includes(saved) ? saved : this.firstOpen(state));
@@ -734,6 +744,20 @@ export class SetupPageComponent {
     } catch (e) {
       this.loadError.set(setupError(e));
     }
+  }
+
+  /** The models could not be read (a module restarting): said as it is, never «no program found», and read again until
+   * they come (Raspberry, 2026-12-24). */
+  catalogFailed = signal(false);
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryCatalog(wait = 3000) {
+    this.catalogFailed.set(true);
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.retryTimer = setTimeout(() => {
+      if (this.catalog()) return;
+      this.api.catalog(this.hosts()).then(c => { if (!this.catalog()) this.useCatalog(c, this.state()!, true); })
+        .catch(() => { if (this.retryTimer) this.retryCatalog(Math.min(wait * 2, 15000)); });
+    }, wait);
   }
 
   /** Apply a catalog: the saved answers first, otherwise the best guess (first fitting model of the first program
@@ -885,7 +909,7 @@ export class SetupPageComponent {
   private helloWait = false;
 
   /** «All ready»: one row per choice, a tap goes back to it. */
-  recapSteps(): Screen[] { return ['who', 'models', 'memory', 'voice', 'telegram', 'backup', 'away']; }
+  recapSteps(): Screen[] { return (['who', 'models', 'memory', 'voice', 'telegram', 'backup', 'away'] as Screen[]).filter(s => this.screens().includes(s)); }
   recapText(s: Screen): string {
     const st = this.state()!;
     switch (s) {
