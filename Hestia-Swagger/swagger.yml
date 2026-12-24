@@ -2165,6 +2165,7 @@ paths:
       responses:
         "200":
           description: Matched entity dicts
+        "500": {description: "The search failed: the kind of error, never its raw text (it would carry the SQL)"}
 
   /api/entities/cleanup:
     post:
@@ -5340,6 +5341,18 @@ paths:
         "400": {description: Empty or invalid base64}
         "413": {description: Larger than oracle.documents.max_archive_mb}
         "415": {description: Unsupported file type}
+
+  /oracle/api/documents/search:
+    get:
+      tags: [Oracle]
+      summary: "Passages of every document kept, for a question (path on Oracle: /api/documents/search)"
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: query, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{count, chunks: [...]}"}
+        "503": {description: "The documents cannot be searched now: the kind of error, never its raw text"}
 
   /oracle/api/ui/documents/search:
     get:

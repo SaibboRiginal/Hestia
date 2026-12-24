@@ -516,7 +516,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 
 ### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
-when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library.
+when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library. Since 2026-12-24 also for the
+unexpected 5xx of Oracle, Hecate and Archive, the start of the tunnel and the list of the exportable sections.
 
 ### Long and new conversations 2026-12-23 (dossier `docs/work/2026-12-23-full-review`)
 1. Chat grown past `oracle.context.compact_trigger_messages` (or «Compact») → Oracle summarises the old part → Archive
