@@ -1,5 +1,5 @@
 import { MascotService } from '../../services/mascot.service';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -11,6 +11,12 @@ import { CentralSettingsApi, apiError } from '../settings/central-settings.api';
 import {
   Dashboard, DashboardItem, PluginBundle, PluginCatalog, PluginModule, PluginPage, PluginWidget, QuickActionDef, WidgetSize, SideGroup, SideLink, SideMonth,
 } from './plugins.types';
+import { cleaned, mayKeep } from '../../core/local-copy';
+import { kvStore } from '../../core/kv-store';
+import { Outbox, Sent, Waiting, mayWait } from '../../core/outbox';
+import { uid } from '../../core/uid';
+import { DeviceCopy } from '../../services/device-copy.service';
+import { ConnectionService } from '../../services/connection.service';
 import { tr, named, localize } from '../../core/i18n';
 
 /** WebUI settings that hold this client's plugin configuration (Themis, user scope, client layer "webui"). */
@@ -28,6 +34,8 @@ export const SIZE_SPAN: Record<WidgetSize, { c: number; r: number }> = { s: { c:
 
 type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline';
 const BASE = '/api/webui/plugins';
+/** The page waits this long for the true answer; then it opens with the copy and changes when the answer comes. */
+const SOON_MS = 150;
 /** Ready-made dashboard of the core modules' `auto` widgets (SPEC docs/work/2026-10-18-core-modules-and-external-mcp §A6). */
 /** Titled «System status» (2026-10-29): «System» is the sidebar page of the system modules, only one of each name. */
 const SYSTEM_DASHBOARD: Dashboard = { id: 'system', title: tr('alt::System status'), icon: 'pulse', auto: true, kind: 'core', created_by: 'user', items: [] };
@@ -65,7 +73,10 @@ export class PluginsService {
   /** What the page on screen lists in the side bar (host.side). */
   readonly side = signal<SideGroup[]>([]);
   readonly badges = signal<Record<string, number>>({});
-  readonly online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
+  private connection = inject(ConnectionService);
+  readonly online = this.connection.online;
+  /** What this device keeps of the modules (docs/work/2026-12-24-app-on-phone-and-tablet §3.3). */
+  readonly copy = inject(DeviceCopy);
 
   readonly modules = computed(() => new Map((this.catalog()?.modules ?? []).map(m => [m.module, m] as [string, PluginModule])));
   private readonly webui = computed(() => this.catalog()?.contributions?.webui ?? {});
@@ -109,12 +120,20 @@ export class PluginsService {
 
   constructor() {
     effect(() => { this.theme.active(); this.emitAll('theme'); });
+    let was = this.online();
+    effect(() => {
+      const now = this.online();
+      if (now === was) return;
+      was = now;
+      untracked(() => { this.emitAll(now ? 'online' : 'offline'); if (now) { void this.sendWaiting(); void this.refreshCatalog(); } });
+    });
   }
 
   // ── lifecycle ────────────────────────────────────────────────────────
   start(): void {
     if (this.started) return;
     this.started = true;
+    void this.sendWaiting();
     void this.refreshCatalog();
     void this.loadConfig();
     // Config too: a dashboard approved from a chat or from another device shows up without a reload.
@@ -124,8 +143,6 @@ export class PluginsService {
       this.emitAll(visible ? 'visible' : 'hidden');
       if (visible) void this.refreshCatalog();
     });
-    window.addEventListener('online', () => { this.online.set(true); this.emitAll('online'); void this.refreshCatalog(); });
-    window.addEventListener('offline', () => { this.online.set(false); this.emitAll('offline'); });
   }
 
   /** The catalog is here (asked for if it is not): who needs to know a module's kind before drawing. */
@@ -138,6 +155,7 @@ export class PluginsService {
       this.catalog.set(cat);
       this.catalogError.set(false);
       void this.refreshBadges();
+      if (!prev) void this.copy.keepOnly(m => !!cat.contributions?.webui?.bundle?.find(b => b.module === m)?.offline);
       // A bundle whose version changed is reloaded on next use (elements already defined stay: definePlugin is idempotent).
       for (const b of cat.contributions?.webui?.bundle ?? []) {
         const old = prev?.contributions?.webui?.bundle?.find(x => x.module === b.module);
@@ -336,26 +354,105 @@ export class PluginsService {
     for (const l of this.listeners.get(module) ?? []) if (l.ev === ev) { try { l.cb(); } catch { /* plugin error */ } }
   }
 
+  on(module: string, ev: HostEvent, cb: () => void): () => void {
+    const set = this.listeners.get(module) ?? new Set();
+    const entry = { ev, cb };
+    set.add(entry);
+    this.listeners.set(module, set);
+    return () => set.delete(entry);
+  }
+
   private emitAll(ev: HostEvent): void { for (const m of this.listeners.keys()) this.emit(m, ev); }
 
   /** Calls a plugin's own module through the WebUI proxy (path must be under its api_prefix, else 403). */
   /** The last module whose data was changed from this site (`n` grows at every change): who shows its data outside its
    *  pages reads it again (the look, the characters). */
   readonly changed = signal<{ module: string; n: number }>({ module: '', n: 0 });
-  private touch(module: string): void { this.changed.update(c => ({ module, n: c.n + 1 })); }
+  private touch(module: string): void { this.changedAt.set(module, Date.now()); this.changed.update(c => ({ module, n: c.n + 1 })); }
 
   async call<T = unknown>(module: string, method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}):
       Promise<{ status: number; ok: boolean; data: T; error?: string }> {
-    if (!navigator.onLine) return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
     const qs = new URLSearchParams();
     for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
     const url = `${BASE}/${encodeURIComponent(module)}/call/${path.replace(/^\//, '')}${qs.toString() ? '?' + qs : ''}`;
+    const verb = method.toUpperCase();
+    const rule = this.bundles().get(module)?.offline;
+    const keep = verb === 'GET' && mayKeep(rule, path);
+    const kept = keep ? await this.copy.get(url) : null;
+    const old = kept && { status: 200, ok: true, data: kept.data as T };
+    // The owner's marks of the day are not lost without network: they wait here and leave by themselves, once.
+    // Not one with a price in it: money never stays on the device, not even while it waits.
+    const money = rule?.hide.some(k => (opts.body as Record<string, unknown> | undefined)?.[k] != null && (opts.body as Record<string, unknown>)[k] !== '');
+    if (verb !== 'GET' && !money && mayWait(rule?.writes, verb, path)) {
+      const row: Waiting = { op: uid(), module, method: verb, url, body: opts.body, at: new Date().toISOString() };
+      if (this.connection.online() && !this.waiting()) {
+        const r = await this.ask<T>(module, verb, url, opts.body, { op: row.op });
+        if (r.status !== 0) return r;
+      }
+      if (await this.outbox.add(row)) return { status: 202, ok: false, data: null as T, error: tr('Saved here: I send it as soon as you are connected') };
+    }
+    if (!this.connection.online()) return old ?? { status: 0, ok: false, data: null as T, error: tr('You are offline') };
+    // Read again after a change found in the background: that answer, whole, is already here.
+    const news = this.news.get(url);
+    if (news && news.at > Date.now() - 4000 && news.at > (this.changedAt.get(module) ?? 0)) return { status: 200, ok: true, data: news.data as T };
+    this.news.delete(url);
+    const live = this.ask<T>(module, verb, url, opts.body);
+    if (!keep) return live;
+    void live.then(r => { if (r.ok) void this.copy.put(url, module, cleaned(r.data, rule!, m => this.keepsNothing(m))); });
+    // What the owner changed here after the copy was made is not in it: the page waits for the true answer.
+    if (!old || (this.changedAt.get(module) ?? 0) >= kept!.at) { const r = await live; return r.status === 0 && old ? old : r; }
+    const first = await Promise.race([live, new Promise<null>(res => setTimeout(() => res(null), SOON_MS))]);
+    if (first) return first.status === 0 ? old : first;
+    const slow = setTimeout(() => void this.connection.look(), 2500);
+    void live.then(r => {
+      clearTimeout(slow);
+      if (!r.ok || JSON.stringify(r.data) === JSON.stringify(old.data)) return;     // what is hidden in the copy counts too
+      this.news.set(url, { at: Date.now(), data: r.data });
+      this.emit(module, 'refresh');
+    });
+    return old;
+  }
+
+  /** What waits for the network, in order (core/outbox.ts). */
+  readonly waiting = signal(0);
+  private outbox = (() => {
+    const kv = kvStore('hestia.outbox');
+    return new Outbox({ load: () => kv.get('rows') as Promise<Waiting[] | undefined>, save: rows => kv.set('rows', rows) }, n => this.waiting.set(n));
+  })();
+
+  /** Sends what was waiting; the pages read again what changed. */
+  async sendWaiting(): Promise<void> {
+    await this.outbox.ready;
+    if (!this.outbox.count || !this.connection.online()) return;
+    const touched = new Set<string>(), refused: string[] = [];
+    const n = await this.outbox.flush(async (row): Promise<Sent> => {
+      const r = await this.ask(row.module, row.method, row.url, row.body, row);
+      if (r.status === 0 || r.status === 401 || r.status === 429 || r.status >= 500) return 'later';
+      touched.add(row.module);
+      // 404/409 = already so, or no longer there: nothing to tell.
+      if (!r.ok && r.status !== 404 && r.status !== 409) { refused.push(r.error ?? ''); return 'refused'; }
+      return 'done';
+    });
+    for (const m of touched) this.emit(m, 'refresh');
+    if (refused.length) this.toasts.error(tr('Not accepted, do it again: {0}', refused[0]));
+    else if (n) this.toasts.success(n === 1 ? tr('Sent what you marked without network') : tr('Sent the {0} things you marked without network', n));
+    if (this.outbox.count && this.connection.online()) setTimeout(() => void this.sendWaiting(), 30_000);     // a module is off: later
+  }
+
+  /** Answers changed in the background, by address (when). */
+  private news = new Map<string, { at: number; data: unknown }>();
+  private changedAt = new Map<string, number>();
+  private keepsNothing(module: string): boolean { const b = this.bundles().get(module); return !!b && !b.offline; }
+
+  private async ask<T>(module: string, method: string, url: string, body: unknown, sent?: { op: string; at?: string }): Promise<{ status: number; ok: boolean; data: T; error?: string }> {
     const headers: Record<string, string> = {};
     const token = this.auth.getToken();
     if (token) headers['X-Access-Token'] = token;
-    if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (sent) { headers['X-Hestia-Op'] = sent.op; if (sent.at) headers['X-Hestia-At'] = sent.at; }
     try {
-      const resp = await fetch(url, { method: method.toUpperCase(), headers, body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+      const resp = await fetch(url, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
+                                       signal: AbortSignal.timeout(method === 'GET' ? 40_000 : 140_000) });
       const text = await resp.text();
       let data: any = null;
       try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -369,9 +466,10 @@ export class PluginsService {
         : resp.status === 502 || resp.status === 503 || resp.status === 504 ? tr('Not available right now')
         : resp.status >= 500 ? tr('Something went wrong, try again')
         : (typeof data?.detail === 'string' ? data.detail : tr('Not accepted, check and try again'));
-      if (resp.ok && method.toUpperCase() !== 'GET') this.touch(module);
+      if (resp.ok && method !== 'GET') this.touch(module);
       return { status: resp.status, ok: resp.ok, data, error };
     } catch {
+      void this.connection.look();
       return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
     }
   }
@@ -396,7 +494,7 @@ export class PluginsService {
         void svc.router.navigate(['/settings'], { queryParams: key ? { key } : { tab: 'system', module } }),
       openConnection: (id?: string) =>
         void svc.router.navigate(['/connections'], { queryParams: id ? { open: id.includes('.') ? id : `${module}.${id}` } : {} }),
-      toast: (text: string, t?: string, action?: { label: string; run: () => void }) => svc.toasts.show(text, tone(t), action, action ? 6000 : 4500),
+      toast: (text: string, t?: string, action?: { label: string; run: () => void }) => svc.toasts.show(text, text === tr('Saved here: I send it as soon as you are connected') ? 'info' : tone(t), action, action ? 6000 : 4500),
       confirm: (title: string, text: string, o?: { label?: string; danger?: boolean }) => svc.dialogs.confirm(title, text, o?.label ?? tr('Confirm'), !!o?.danger),
       assistant: (o: { label: string; hints?: Record<string, string | number>; prompt?: string; suggestions?: string[] }) =>
         svc.assistant.open({ page: `plugin:${module}`, intent: 'ask', label: o.label, hints: { module, ...(o.hints ?? {}) }, prompt: o.prompt, suggestions: o.suggestions }),
@@ -420,13 +518,7 @@ export class PluginsService {
       },
       store: (name: string) => kvStore(`hestia.${module}.${name}`),
       get online() { return svc.online(); },
-      on: (ev: HostEvent, cb: () => void) => {
-        const set = svc.listeners.get(module) ?? new Set();
-        const entry = { ev, cb };
-        set.add(entry);
-        svc.listeners.set(module, set);
-        return () => set.delete(entry);
-      },
+      on: (ev: HostEvent, cb: () => void) => svc.on(module, ev, cb),
     };
   }
 
@@ -520,36 +612,6 @@ async function resizeImage(f: File, maxSide: number) {
   const dataUrl = canvas.toDataURL('image/jpeg', 0.86);
   return { name: f.name.replace(/\.[^.]+$/, '') + '.jpg', mime: 'image/jpeg', data_b64: dataUrl.split(',')[1], width: w, height: h };
 }
-
-/** Tiny IndexedDB key/value store (one database per plugin store). */
-function kvStore(dbName: string) {
-  let dbp: Promise<IDBDatabase> | null = null;
-  const db = () => dbp ??= new Promise<IDBDatabase>((res, rej) => {
-    const req = indexedDB.open(dbName, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore('kv');
-    req.onsuccess = () => res(req.result);
-    req.onerror = () => rej(req.error);
-  });
-  const run = async <T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>) => {
-    const d = await db();
-    return new Promise<T>((res, rej) => {
-      const r = fn(d.transaction('kv', mode).objectStore('kv'));
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-  };
-  return {
-    get: (key: string) => run('readonly', s => s.get(key)),
-    set: async (key: string, value: unknown) => { await run('readwrite', s => s.put(value, key)); },
-    delete: async (key: string) => { await run('readwrite', s => s.delete(key)); },
-    keys: async () => (await run('readonly', s => s.getAllKeys())).map(String),
-    all: async () => {
-      const [keys, values] = await Promise.all([run('readonly', s => s.getAllKeys()), run('readonly', s => s.getAll())]);
-      return keys.map((k, i) => [String(k), values[i]] as [string, unknown]);
-    },
-  };
-}
-
 
 /** Module texts written with `{assistant}` («{assistant}'s agenda», «What {assistant} remembers about you») show the
  * chosen name; nothing else changes (docs/work/2026-11-16-name-everywhere). */

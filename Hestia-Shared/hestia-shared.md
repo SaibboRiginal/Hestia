@@ -756,3 +756,11 @@ written in plain English in the module and translated where it is shown.
 **Icons** (2026-12-24): the SDK set also has `lock`, `phone`, `tablet`, `laptop`, the same as the WebUI.
 
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): translations of the memory settings («Memories used in an answer», the areas with several descriptions).
+
+**On the owner's devices** (2026-12-24, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`):
+- `plugin_client.on_device(hide, paths, prices, writes)`, passed as `webui(offline=…)`: what a phone or tablet may keep of
+  the module. Nothing declared = nothing kept. Expenses, costs and bank data never.
+- `hestia_common.occurred`: `accept(app)` in `main.py`, then `occurred.now()` for «now» and «today»: a thing marked
+  without network is written at the moment of the tap (header `X-Hestia-At`, at most 60 days back). `module_kit` uses it.
+- SDK: a component with `load()` and no `refresh` handler of its own reads itself again on `refresh`. A write may answer
+  `status` 202 (it waits on the device): close the form, do not read the result.

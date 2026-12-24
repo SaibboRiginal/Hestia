@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common import occurred
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
 from hestia_common import photos
@@ -69,7 +70,7 @@ class Wardrobe:
         return str(self.personal(CURRENCY_KEY, "EUR"))
 
     def today(self) -> date:
-        return datetime.now(self.tz).date()
+        return occurred.now(self.tz).date()
 
     def _local_day(self, iso: Any) -> str:
         """Local date (YYYY-MM-DD) of a stored UTC timestamp: near midnight the UTC date is another day."""

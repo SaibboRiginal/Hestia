@@ -23,7 +23,7 @@ from hestia_common.display import action, display, file, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import Invalid, ModuleKit, NotFound
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
-from hestia_common.plugin_client import page
+from hestia_common.plugin_client import on_device, page
 from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
 
@@ -313,7 +313,7 @@ kit.caps.update(llm_capabilities([usecase(USE_CASE, "Characters · little orders
                                           help="A few times a day it decides what the characters on the site do."),
                                    usecase(studio_.USE_CASE, "Characters · description for the drawing", chain="fast",
                                            help="Turns your description of a new character into words for the image generator.")]))
-kit.webui(icon="palette", color="pink", description="Holiday, season and special-day themes, who lives on the site.",
+kit.webui(offline=on_device(), icon="palette", color="pink", description="Holiday, season and special-day themes, who lives on the site.",
           pages=[page("look", "Look", element="aphrodite-look", icon="palette", order=220, place="system",
                       help="The site changes by itself with holidays, seasons and your special days: here you see what is on now and why, turn themes off, choose who lives on the site, edit the profiles.")])
 kit.finish()

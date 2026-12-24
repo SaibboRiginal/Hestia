@@ -30,7 +30,7 @@ from hestia_common.display import action, display, item
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
-from hestia_common.plugin_client import PluginClient, page, quick_action, search, widget
+from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
@@ -91,6 +91,8 @@ app = FastAPI(title="Hestia-Wardrobe", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
 accept_home_pages(app)
+from hestia_common import occurred  # noqa: E402 - after the path of the shared package
+occurred.accept(app)   # a thing marked without network keeps its own time
 
 
 @app.exception_handler(domain.Invalid)
@@ -550,6 +552,10 @@ def _agenda_rules() -> list[dict]:
 ui = PluginClient("wardrobe", title="Wardrobe", icon="shirt", color="purple",
                   description="Items, accessories, outfits and what to wear.", dist=UI_DIST, version=SERVICE_VERSION)
 ui.webui(
+    offline=on_device(hide=["price", "cost_per_wear", "budget"], writes=[
+            f"POST {API}/outfits/*/worn", f"DELETE {API}/outfits/*/worn/today", f"POST {API}/wears",
+            f"DELETE {API}/wears/*", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
+            f"POST {API}/collections/*/check"]),
     entry="wardrobe.js", api_prefix=f"{API}/",
     searches=[search("clothes", "Clothes", f"{API}/search/clothes", icon="shirt", order=70)],
     pages=[page("start", "Wardrobe", element="wardrobe-start", icon="shirt", order=50, inside="Start from an item",

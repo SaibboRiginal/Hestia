@@ -10592,5 +10592,10 @@
   "Very natural voices. About 10 minutes a month for free.": "Voci molto naturali. Circa 10 minuti al mese gratis.",
   "Paid by use.": "A pagamento in base all'uso.",
   "Too heavy for this computer.": "Troppo pesante per questo computer.",
-  "The voice doesn't answer right now: I'm trying again by myself. To go on without it press «Later».": "La voce ora non risponde: riprovo da sola. Per andare avanti senza premi «Più tardi»."
+  "The voice doesn't answer right now: I'm trying again by myself. To go on without it press «Later».": "La voce ora non risponde: riprovo da sola. Per andare avanti senza premi «Più tardi».",
+  "Saved here: I send it as soon as you are connected": "Salvato qui: lo mando appena sei collegato",
+  "Not accepted, do it again: {0}": "Non accettato, rifallo: {0}",
+  "Sent what you marked without network": "Inviato quello che avevi segnato senza rete",
+  "Sent the {0} things you marked without network": "Inviate le {0} cose che avevi segnato senza rete",
+  "to send": "da inviare"
 }

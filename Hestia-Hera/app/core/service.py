@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common import occurred
 from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
 from hestia_common import i18n, identity
@@ -92,7 +93,7 @@ class People:
         self.hub = hub
 
     def today(self) -> date:
-        return datetime.now(self.tz).date()
+        return occurred.now(self.tz).date()
 
     # ── cards ───────────────────────────────────────────────────────────────
     def list(self, query: str = "") -> list[dict]:

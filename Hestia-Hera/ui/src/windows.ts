@@ -65,6 +65,7 @@ export class HeraThing extends HestiaElement {
       : this.kind === 'gift' ? await call(this.host, 'POST', `${at}/gift`, { idea: text }) : this.kind === 'fact' ? await call(this.host, 'POST', `${at}/fact`, { text })
       : await call(this.host, 'POST', `${at}/like`, { text, dislike: this.kind === 'dislike' });
     this.busy = false;
+    if (r.status === 202) done(this);        // no network: it waits on the device
     if (r.ok) done(this, r.data);
   }
   render() {

@@ -33,7 +33,7 @@ from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
-from hestia_common.plugin_client import PluginClient, page, quick_action, widget
+from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.typed_numbers import typed_number
 from hestia_common.transfer import StoreSection, Transfer
@@ -114,6 +114,8 @@ app = FastAPI(title="Hestia-Hygieia", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
 accept_home_pages(app)
+from hestia_common import occurred  # noqa: E402 - after the path of the shared package
+occurred.accept(app)   # a thing marked without network keeps its own time
 app.include_router(CoachRouter("hygieia", "selfcare", "Self care", needs=coach.needs, review=coach.review).router)
 
 
@@ -669,6 +671,12 @@ ui = PluginClient("hygieia", title="Self care", icon="sparkle", color="pink",
                   description="Routines, products, what to do today in one tap, statistics and history.", dist=UI_DIST,
                   version=SERVICE_VERSION)
 ui.webui(
+    offline=on_device(hide=["price", "price_per_use", "budget"], writes=[
+            f"POST {API}/routines/*/done", f"DELETE {API}/routines/*/done", f"POST {API}/routines/*/tick",
+            f"POST {API}/routines/*/skip", f"DELETE {API}/logs/*", f"POST {API}/quick/routine/*",
+            f"DELETE {API}/quick/routine/*", f"POST {API}/quick/product/*", f"DELETE {API}/quick/product/*",
+            f"POST {API}/products/*/use", f"DELETE {API}/products/*/use", f"PUT {API}/skin",
+            f"POST {API}/journal"]),
     entry="hygieia.js", api_prefix=f"{API}/",
     # one entry in the menu: the space draws its own side bar (careSide in ui/src/util.ts)
     pages=[page("today", "Self care", element="hygieia-today", icon="sparkle", order=40,

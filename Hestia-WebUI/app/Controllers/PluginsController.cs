@@ -22,12 +22,14 @@ public class PluginsController : ControllerBase
 
     private readonly HubClient _hub;
     private readonly PluginCatalog _catalog;
+    private readonly DoneOnce _once;
     private readonly ILogger<PluginsController> _logger;
 
-    public PluginsController(HubClient hub, PluginCatalog catalog, ILogger<PluginsController> logger)
+    public PluginsController(HubClient hub, PluginCatalog catalog, DoneOnce once, ILogger<PluginsController> logger)
     {
         _hub = hub;
         _catalog = catalog;
+        _once = once;
         _logger = logger;
     }
 
@@ -76,6 +78,19 @@ public class PluginsController : ControllerBase
         }
         var query = Request.Query.Where(kv => kv.Key != "token")
             .ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
+        // Marked on a device without network: it carries the moment of the tap, and a name of its own so that sending it
+        // twice (the answer was lost on the way) does it once.
+        var op = Request.Headers["X-Hestia-Op"].FirstOrDefault() ?? "";
+        var at = Request.Headers["X-Hestia-At"].FirstOrDefault() ?? "";
+        if (op.Length > 0 && !HttpMethods.IsGet(Request.Method))
+        {
+            if (op.Length > 64) return BadRequest(new { detail = "X-Hestia-Op too long" });
+            var headers = at.Length is > 0 and < 40 ? new Dictionary<string, string> { ["X-Hestia-At"] = at } : null;
+            // Not tied to the request: the phone may lose the network again while the module works.
+            var (st, answer) = await _once.RunAsync(op, () => _hub.RouteRawAsync(module, Encoded(target),
+                new HttpMethod(Request.Method), body, query, timeoutSeconds: 60, headers: headers));
+            return StatusCode(st, answer);
+        }
         // An action may ask the model (a week of meals, a gift, a letter): the modules wait up to two minutes for it.
         var (status, payload) = await _hub.RouteRawAsync(module, Encoded(target), new HttpMethod(Request.Method), body,
             query, timeoutSeconds: HttpMethods.IsGet(Request.Method) ? 30 : 130, ct: HttpContext.RequestAborted);

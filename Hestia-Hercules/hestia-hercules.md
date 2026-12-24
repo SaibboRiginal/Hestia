@@ -242,3 +242,5 @@ every client. An exercise is found by name or by id.
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 `fitness_adapt_today` is read-only: it proposes, `fitness_apply_adaptation` changes the workout.
+
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (a live session keeps its own copy, as before) (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).

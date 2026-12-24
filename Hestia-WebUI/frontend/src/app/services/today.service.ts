@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { tr } from '../core/i18n';
 import { PluginsService } from '../features/plugins/plugins.service';
 
 /** One line of the day (Chronos `GET /api/agenda/day`, completed by Athena). */
@@ -30,6 +31,11 @@ export class TodayService {
   private loading = false;
   private again = false;
 
+  constructor() {
+    // The page opens with what this device keeps; the true day comes right after.
+    for (const ev of ['refresh', 'online'] as const) this.plugins.on('athena', ev, () => { if (this.view()) void this.load(); });
+  }
+
   async load(): Promise<void> {
     if (this.loading) { this.again = true; return; }
     this.loading = true;
@@ -39,6 +45,8 @@ export class TodayService {
       if (!r.ok || !r.data?.timeline) return;
       // Until the new sentence is there, the one on screen for the same day stays: no flicker of the fixed one.
       const old = this.view();
+      // The copy of this device has no sentence (it could tell an expense): the one on screen, or none.
+      r.data.headline ??= { text: (old?.date === r.data.date && old.headline.text) || tr('Today'), written: true };
       const keep = !r.data.headline.written && old?.date === r.data.date && old.part === r.data.part && old.headline.written;
       this.view.set(keep ? { ...r.data, headline: old!.headline } : r.data);
       if (!r.data.headline.written) void this.write(r.data.headline.text);

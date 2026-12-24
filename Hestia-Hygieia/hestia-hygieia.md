@@ -219,3 +219,5 @@ The timeline names areas and scores of the diary in the owner's language, scores
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 Products and routines are found in the owner's words (`hestia_common.search.named`).
+
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without prices and budget; routines and diary can be marked without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).

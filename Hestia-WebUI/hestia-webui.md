@@ -877,3 +877,18 @@ published by `.github/workflows/phone-app.yml` on GitHub Pages (`https://saibbor
 address; never data. Today it is the trial page: install, home over wifi (`http://hestia.local:19015` with the browser's
 «local network» permission), offline, notification, shortcuts, link. Texts: `phone-app/locales/<lang>.json`. Its service
 worker opens the copy on the device first; requests to the home address are made by the page, not by the worker.
+
+## Copy on the device and queue (2026-12-24)
+
+Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passes from `PluginsService.call()`:
+
+- **Read**: a module that declares `offline` (see `hestia-shared.md`, `on_device`) has its last answers kept in IndexedDB
+  `hestia.copy` (`core/local-copy.ts`). The live answer has 150 ms: after that the page opens with the copy and gets the
+  `refresh` event when the real one differs. Fields in `hide` and sums of money in texts are removed **before** writing;
+  a module without the declaration (expenses, costs, mail, bank) leaves nothing. Over 500 MB the least used goes first.
+- **Write**: without network, a call listed in `writes` waits in `hestia.outbox` (`core/outbox.ts`) and the page gets
+  `{status: 202, ok: false}`: it closes its form as if done. A write with a price in it is never kept. It leaves in order
+  when Hestia answers again, with `X-Hestia-Op` (its name: `Services/DoneOnce.cs` does it once, names kept 90 days in
+  `/app/data/done.json`) and `X-Hestia-At` (the moment of the tap). One refused is told to the owner, not retried.
+- `services/connection.service.ts` knows whether Hestia answers (`/health`); the rail shows «offline» and how many
+  things wait. Logout clears copy and queue.

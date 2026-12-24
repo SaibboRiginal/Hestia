@@ -80,6 +80,11 @@ export class QuickActionsService {
       this.toasts.show(r.error, 'info', { label: tr('Undo'), run: () => void this.undo(chip, chip.state === 'done' ? 'todo' : chip.state) }, 7000);
       return false;
     }
+    if (r.status === 202 && r.error) {                    // no network: it waits on the device
+      this.chips.update(list => list.map(c => c.key === chip.key && c.chipId ? { ...c, state: 'done' } : c));
+      this.toasts.show(r.error, 'info');
+      return true;
+    }
     if (!r.ok) {
       this.toasts.error(r.status === 0 ? tr('You are offline: try again when you are back online')
         : [502, 503, 504].includes(r.status) ? tr('Not available right now')

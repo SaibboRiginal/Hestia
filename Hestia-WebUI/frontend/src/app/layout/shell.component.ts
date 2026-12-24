@@ -59,7 +59,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
         }
         <div class="grow"></div>
-        @if (!plugins.online()) { <span class="rb off" [title]="'You are offline: the modules show the last saved data' | tr"><hx-icon name="offline" [size]="18" /><span>{{ "offline" | tr }}</span></span> }
+        @if (!plugins.online() || plugins.waiting()) { <span class="rb off" [title]="'You are offline: the modules show the last saved data' | tr"><hx-icon name="offline" [size]="18" /><span>{{ plugins.online() ? ('to send' | tr) : ('offline' | tr) }}</span>@if (plugins.waiting(); as n) { <b class="dot">{{ n }}</b> }</span> }
         <button class="rb" (click)="openSearch()" [title]="'Search actions, pages, settings (Ctrl+K)' | tr"><hx-icon name="search" [size]="20" /><span>{{ "Search" | tr }}</span></button>
         <a class="rb" [routerLink]="nav.linkOf('notifications')" [class.on]="nav.group() === 'notifications'" [attr.aria-label]="bellLabel()" [title]="bellLabel()">
           <hx-icon name="bell" [size]="20" /><span>{{ "Notices" | tr }}</span>

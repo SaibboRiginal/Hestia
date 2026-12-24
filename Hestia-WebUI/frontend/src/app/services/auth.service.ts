@@ -1,10 +1,12 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
+import { DeviceCopy } from './device-copy.service';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private http = inject(HttpClient);
+  private copy = inject(DeviceCopy);
   private apiBase = '/api/webui';
   private accessCheck: Promise<boolean> | null = null;
 
@@ -97,6 +99,7 @@ export class AuthService {
     this.accessCheck = null;   // asked again on the next navigation (e.g. local access switched off)
     localStorage.removeItem('hestia_token');
     navigator.serviceWorker?.controller?.postMessage('logout');   // drop cached catalog/settings/bundles
+    void this.copy.clear();                                       // and what the device kept of the pages
   }
 
   getToken(): string | null {

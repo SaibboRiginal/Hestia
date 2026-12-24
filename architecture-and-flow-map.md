@@ -575,3 +575,9 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 4. What the assistant plans → Chronos `GET /api/agenda/brief` → one row per entry.
 5. Export and import: Chronos has two sections, `agenda` and `kept_here` (Archive `calendar/items`, source `local`); Hercules adds `activities`.
 6. Telegram → Archive `GET /api/subscriptions/active?state=off` → the alerts to turn on again.
+
+### Pages without network 2026-12-24 (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`)
+1. Module manifest `offline` (what a device may keep, what may be done without network) → Hub catalog → WebUI. Nothing declared = nothing kept.
+2. Page → `PluginsService.call` → copy on the device when the live answer is late or missing → live answer → page reads itself again.
+3. Tap without network → queue on the device → WebUI `plugins/<module>/call` with `X-Hestia-Op` (done once) and `X-Hestia-At` → Hub → module, which
+   writes it at the moment of the tap (`hestia_common.occurred`).

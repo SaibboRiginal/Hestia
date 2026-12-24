@@ -22,6 +22,7 @@ export class DemeterMeal extends HestiaElement {
     const numbers = m && kcal === m.kcal && protein === m.protein ? {} : { kcal, protein };      // the owner's numbers win only when they wrote them
     const r = m?.id ? await call(this.host, 'PUT', `/meals/${m.id}`, { text, slot, ...numbers }) : await call(this.host, 'POST', '/meals', { text, slot, kcal, protein, date: this.day });
     this.busy = false;
+    if (r.status === 202) return done(this, true);        // no network: it waits on the device
     if (!r.ok) return;
     if (!m?.id) this.host.toast(r.data.kcal === null ? tr("Written. I'm working out the calories.") : tr('Written'), 'success',
       { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `/meals/${r.data.id}`); done(this, true); } });
@@ -59,7 +60,7 @@ export class DemeterDish extends HestiaElement {
     this.busy = 'save';
     const r = await call(this.host, 'PUT', '/plan', { date: this.day, slot: this.slotName, people: this.people, ...body });
     this.busy = '';
-    if (r.ok) done(this, true);
+    if (r.ok || r.status === 202) done(this, true);
   }
   private async empty() {
     const old = this.plan, r = await call(this.host, 'DELETE', '/plan', undefined, { date: this.day, slot: this.slotName });

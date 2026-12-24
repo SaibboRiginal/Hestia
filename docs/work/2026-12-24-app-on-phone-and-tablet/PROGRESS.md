@@ -6,6 +6,6 @@
 - [x] A3: owner's result on the OnePlus: installs, reaches home over wifi, notification, shortcuts
 - [ ] A4: the Samsung tablet, with the real app (E)
 - [x] B: devices and access: server, page, asking to enter, authenticator and recovery codes, Telegram stopped, module ports closed
-- [ ] C: shared local copy and queue
+- [x] C: copy of the pages on the device and queue of what is marked without network (pictures and the app's own first start: E)
 - [ ] D: «Connect me» from the app and from Telegram
 - [ ] E: the real app at the fixed address

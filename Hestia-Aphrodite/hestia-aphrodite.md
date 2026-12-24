@@ -100,3 +100,5 @@ Names and reasons of the built-in themes and characters are translated where the
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 The area says what it is for (themes on and off, effects, characters), so the chat finds it. In the chat `look_delete` is asked on Oracle's card, a typed «yes» works.
+
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).

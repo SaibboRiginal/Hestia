@@ -28,6 +28,7 @@ builder.Services.AddSingleton<PresencePinger>();
 builder.Services.AddSingleton<WebUISettings>();
 builder.Services.AddSingleton<LocalAccess>();
 builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
+builder.Services.AddSingleton<DoneOnce>();   // what a phone sends twice is done once
 builder.Services.AddSingleton<DeviceAccess>();
 builder.Services.AddSingleton<PluginCatalog>();
 builder.Services.AddSingleton<ChatQueueService>();

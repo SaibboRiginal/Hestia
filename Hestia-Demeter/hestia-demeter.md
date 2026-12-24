@@ -71,3 +71,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 supplements are found in the owner's words. `food_ideas` and `food_week_ideas` are read-only: a question gets them.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): amounts are read as people write them, a goal can be cleared, the estimate reads the meal again after the model and is redone when the text changes, the review counts only the supplements due.
+
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; a meal, water and the other marks of the day can be done without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).

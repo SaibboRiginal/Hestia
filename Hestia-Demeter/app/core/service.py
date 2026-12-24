@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common import occurred
 from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -62,7 +63,7 @@ class Nutrition:
         self.on_event = on_event or (lambda *_: None)
 
     def now(self) -> datetime:
-        return datetime.now(self.tz)
+        return occurred.now(self.tz)
 
     def today(self) -> date:
         return self.now().date()

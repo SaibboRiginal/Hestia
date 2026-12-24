@@ -16,6 +16,7 @@ from statistics import mean
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common import occurred
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, parse_dt
 from hestia_common import i18n
 from hestia_common.display import number
@@ -98,7 +99,7 @@ class Psyche:
         self.tz = ZoneInfo(tz_name)
 
     def now(self) -> datetime:
-        return datetime.now(self.tz)
+        return occurred.now(self.tz)
 
     def today(self) -> date:
         return self.now().date()

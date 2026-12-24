@@ -22,7 +22,7 @@ from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
-from hestia_common.plugin_client import page, widget
+from hestia_common.plugin_client import on_device, page, widget
 from hestia_common.transfer import StoreSection, Transfer
 
 from .core.service import GIFT_USE, People
@@ -297,7 +297,9 @@ def _relation(value: str | None) -> str:
 kit.search("People", rows=people.list, title=lambda p: p["name"], icon="user", order=30,
            hint=lambda p: _relation(p.get("relation")), link=lambda p: f"person/{p['id']}",
            more=lambda p: [p.get("relation"), p.get("notes"), p.get("likes"), [g.get("text") for g in p.get("gift_ideas") or []], [f.get("text") for f in p.get("facts") or []]])
-kit.webui(icon="user", color="pink", description="The important people: dates in the calendar, tastes, gift ideas.",
+kit.webui(offline=on_device(writes=[
+            f"POST {API}/*/contact", f"POST {API}/*/gift", f"POST {API}/*/gift/*/done", f"POST {API}/*/like",
+            f"POST {API}/*/fact"]), icon="user", color="pink", description="The important people: dates in the calendar, tastes, gift ideas.",
           pages=[page("people", "People", element="hera-people", icon="user", order=90, inside="Who I care about",
                       help="Who matters to you: dates to remember, what they like, gifts, things you told me about them."),
                  page("person/:id", "Person", element="hera-person", detail=True, parent="people"),
