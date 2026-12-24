@@ -135,6 +135,20 @@ def test_state_later_and_complete(tmp_path):
     assert state["completed"] and state["later"] == ["backup"]
 
 
+def test_a_small_home_without_the_voice_says_so(tmp_path):
+    """Raspberry 2026-12-24: Listening and Voice were asked where the voice is not installed («try again in a minute»)."""
+    repo = _repo(tmp_path)
+    assert SetupService(repo, tmp_path / "data").state()["voice_available"] is True
+    (repo / ".hestia-install").mkdir()
+    (repo / ".hestia-install/hardware.json").write_text('{"os": "linux", "role": "central"}')
+
+    def off(*a, **k):
+        raise RuntimeError("503")
+    assert SetupService(repo, tmp_path / "data", hub_call=off).state()["voice_available"] is False
+    other_pc = SetupService(repo, tmp_path / "data", hub_call=lambda *a, **k: {"status": "ok"})
+    assert other_pc.state()["voice_available"] is True
+
+
 def test_hardware_from_installer_file(tmp_path):
     repo = _repo(tmp_path)
     (repo / ".hestia-install").mkdir()
