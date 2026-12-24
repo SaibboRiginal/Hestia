@@ -15,6 +15,7 @@ import requests
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_lares.ha")
+QUIET = 60                                    # seconds without a word before asking whether the line is alive
 
 
 class HAError(RuntimeError):
@@ -81,7 +82,10 @@ class HomeAssistant:
             raise HAError(tr("invalid home token"))
         if resp.status_code >= 400:
             raise HAError(tr("the home answered {0}", resp.status_code))
-        return resp.json() if resp.content else None
+        try:
+            return resp.json() if resp.content else None
+        except ValueError:
+            raise HAError(tr("Something answers at that address, but it is not Home Assistant.")) from None
 
     def states(self) -> list[dict]:
         return self._req("GET", "/api/states") or []
@@ -95,8 +99,9 @@ class HomeAssistant:
             + "/api/websocket"
 
     def listen(self, on_change: Callable[[dict], Any], on_connect: Callable[[], Any] | None = None,
-               stop: threading.Event | None = None) -> None:
-        """Blocking: auth, subscribe to ``state_changed``, call ``on_change(new_state)``; reconnects with backoff."""
+               stop: threading.Event | None = None, on_lost: Callable[[], Any] | None = None) -> None:
+        """Blocking: auth, subscribe to ``state_changed``, call ``on_change(new_state)`` (``{entity_id, removed}`` for an
+        entity taken away); reconnects with backoff and says ``on_lost``."""
         from websockets.sync.client import connect
         stop = stop or threading.Event()
         delay = 5
@@ -108,9 +113,9 @@ class HomeAssistant:
             try:
                 with connect(self.ws_url(), open_timeout=10, max_size=8 * 1024 * 1024) as ws:
                     self._ws = ws
-                    json.loads(ws.recv())                                    # auth_required
+                    json.loads(ws.recv(timeout=15))                          # auth_required
                     ws.send(json.dumps({"type": "auth", "access_token": self.token}))
-                    if json.loads(ws.recv()).get("type") != "auth_ok":
+                    if json.loads(ws.recv(timeout=15)).get("type") != "auth_ok":
                         raise HAError(tr("invalid home token"))
                     ws.send(json.dumps({"id": 1, "type": "subscribe_events", "event_type": "state_changed"}))
                     logger.info("event=lares_ws_connected")
@@ -118,11 +123,18 @@ class HomeAssistant:
                     if on_connect:
                         on_connect()
                     while not stop.is_set():
-                        msg = json.loads(ws.recv())
-                        new = ((msg.get("event") or {}).get("data") or {}).get("new_state")
-                        if msg.get("type") == "event" and new:
-                            on_change(new)
+                        try:
+                            msg = json.loads(ws.recv(timeout=QUIET))
+                        except TimeoutError:               # a quiet house, or a computer that went away without a word
+                            if not ws.ping().wait(15):
+                                raise HAError(tr("Home Assistant does not answer at this address.")) from None
+                            continue
+                        data = (msg.get("event") or {}).get("data") or {}
+                        if msg.get("type") == "event" and data.get("entity_id"):
+                            on_change(data.get("new_state") or {"entity_id": data["entity_id"], "removed": True})
             except Exception as exc:
+                if on_lost:
+                    on_lost()
                 if self._wake.is_set():            # closed by configure(): reconnect at once with the new values
                     self._wake.clear()
                     delay = 5

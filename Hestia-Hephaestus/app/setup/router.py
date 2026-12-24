@@ -288,7 +288,11 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
 
     # ── Machines: central and satellites (Hub /api/nodes, §4.0) ──
     def hub_own(method: str, path: str) -> dict:
-        resp = requests.request(method, f"{hub_api_url}/{path}", timeout=10)
+        try:
+            resp = requests.request(method, f"{hub_api_url}/{path}", timeout=10)
+        except requests.RequestException as exc:
+            logger.warning("[🔄] event=setup_hub_unreachable path=%s error=%s", path, str(exc)[:120])
+            raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly")) from exc
         if resp.status_code >= 400:
             detail = (resp.json() or {}).get("detail") if "json" in resp.headers.get("content-type", "") else ""
             raise HTTPException(status_code=resp.status_code, detail=str(detail or resp.status_code))

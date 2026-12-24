@@ -47,7 +47,8 @@ Iris holds no mail and no credentials. Every endpoint calls Hecate through Hub:
 `/api/email/inbox` and `/api/email/messages` → `GET /api/gateway/email/messages` (`q` free text, Gmail
 syntax or IMAP criteria, `since` ISO date; Hecate uses the Gmail API with the OAuth token, no IMAP); an approved email →
 `POST /api/gateway/email/send` `{id, code}` (`Re:` is added when `thread_id` is given); `/api/email/threads/{thread_id}` →
-messages sharing the normalized subject. Search errors are soft
+`GET /api/gateway/email/threads/{thread_id}`, or the mails with that subject when it is not an id (404 = no longer in the
+mailbox, said in the language of the owner). Search errors are soft
 (`status=error`, `error`, `action_required=reauth_google` when Google must be re-authorized: Hecate
 also pushes the Telegram re-auth button); send errors propagate Hecate's 503.
 
@@ -137,7 +138,7 @@ Going over the last days again without a mailbox that answers says what to check
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Hub or the mail gateway cannot be reached, the answer says only the kind of error; the whole text is in the log.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). mail is kept until the rules are known, a mail that no longer exists or is refused never blocks the others, answers follow «Reply-To», a conversation opens by its id, rules with a search read headers only. A mail without a readable date counts from when it was first seen. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the standalone compose of the module builds again (from the repository: the shared code lives outside its folder). An email closed (sent or refused) keeps no copy of its text here. The reason of a failed mail search no longer names a module.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

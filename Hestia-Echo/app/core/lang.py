@@ -45,9 +45,10 @@ def detect(text: str, fallback: str) -> str:
     except Exception as exc:  # noqa: BLE001 — no detector or no letters: keep the conversation's language
         logger.debug("event=voice_lang_detect_skipped error=%s", exc)
         return fallback
-    if best.prob < MIN_PROB:
+    code = best.lang.split("-")[0]
+    if best.prob < MIN_PROB or (code not in NAMES and len(t) < 60):    # a short goodbye in the owner's words is not Somali
         return fallback
-    return best.lang.split("-")[0]
+    return code
 
 
 def name(code: str) -> str:

@@ -364,6 +364,8 @@ export class TransferSettingsComponent implements OnInit {
         n.sections.sort((a, b) => Number(a.owner === SETTINGS && a.sid !== SETTINGS) - Number(b.owner === SETTINGS && b.sid !== SETTINGS));
       }
       this.nodes.set(this.sortNodes([...byModule.values()].filter(n => n.sections.length)));
+      const silent = modules.filter((_, i) => !described[i]).map(m => this.meta(m.module).title);
+      if (silent.length) this.toast.show(tr('Missing here, because they did not answer: {0}', silent.join(', ')), 'warning', undefined, 9000);
     } catch (e) {
       this.toast.error(apiError(e, tr('Modules not reachable')));
     } finally { this.busy.set(''); }
@@ -420,12 +422,13 @@ export class TransferSettingsComponent implements OnInit {
   }
 
   private async buildFile(groups: Map<string, Record<string, { keys?: string[] }>>, since: string | null,
-                          includeFiles: boolean): Promise<TransferFile> {
+                          includeFiles: boolean, restorePoint = false): Promise<TransferFile> {
     const file: TransferFile = { hestia: 'transfer', format: FORMAT, exported_at: new Date().toISOString(), since,
       include_files: includeFiles, modules: {}, files: {} };
     for (const [owner, sections] of groups) {
       this.busy.set(tr("Exporting {0}…", this.meta(owner).title));
-      const out = await this.api.export(owner, { sections, since, include_files: includeFiles });
+      const out = await this.api.export(owner, { sections, since, include_files: includeFiles,
+        restore_point: restorePoint });
       file.modules[owner] = out;
       for (const id of out.files ?? []) {
         const f = await this.api.file(owner, id);
@@ -543,7 +546,7 @@ export class TransferSettingsComponent implements OnInit {
     if (!ok) return;
     try {
       this.busy.set(tr('Saving the restore point…'));
-      const before = await this.buildFile(groups, null, false);
+      const before = await this.buildFile(groups, null, false, true);
       await this.api.saveRestorePoint({ label: tr("Before importing {0}", this.fileLabel()), modules: [...groups.keys()], file: before });
       const out: Record<string, ImportReport> = {};
       for (const [owner, sections] of groups) {

@@ -7,7 +7,7 @@ Named after Atlas, conveying strength and support for shared fetching.
 
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
 Primary use case: bypass bot protection by delegating to a real host Edge browser session.
-Policy: only the owner's real Edge (no plain requests, no headless browser), with its window outside the screen.
+Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised.
 
 ## Endpoints
 
@@ -71,8 +71,8 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 
 ## Host startup (`host.py`)
 
-- Windows: the installer prepares it and adds it to the programs that open with Windows (`Run` entry `HestiaAtlas` of the
-  user, no window). By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
+- Windows: the installer prepares it and adds it to the programs that open with Windows (shortcut
+  «Hestia - Atlas» in the Startup folder, its own minimised window: closing it stops Atlas). By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
 - Linux: `./run_host.sh` (Microsoft Edge needed).
 - `host.py` makes `.venv` (again when `requirements.txt` changes), starts Atlas, restarts it if it stops, one at a time.
   `python host.py --stop` ends it. Log: `data/atlas.log`.

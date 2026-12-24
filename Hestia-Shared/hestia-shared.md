@@ -101,7 +101,7 @@ message, even on an empty piece; Athena puts them in the Hermes event (e.g. Hygi
 
 The common skeleton of the W5 modules (Hera, Kairos, Demeter, Lares, Calliope, Apollo, Aphrodite), so each one holds
 only its own domain code. `ModuleKit(name, port=, api=, domain=, title=, store=, when_to_use=, manual=, tags=)` builds
-the FastAPI app (CORS, `/health` with mirror state, `/api/logs` and the log level, errors: `Invalid` → 422, `NotFound` → 404,
+the FastAPI app (pages of home only: `web_origin`, `/health` with mirror state, `/api/logs` and the log level, errors: `Invalid` → 422, `NotFound` → 404,
 `StoreUnavailable` → 503), the Hub client `kit.hub` (`ok`/`call` through `/route`, `notify(event)` = Hermes ingest,
 `llm(prompt, use_case=)` = Oracle `/api/llm/chat`, None on failure), the Archive mirror `kit.store`
 (`Store`: LWW rows by cursor, `items/data/upsert/delete`, epoch reset), `kit.settings` (Themis) and `kit.caps`.
@@ -544,7 +544,10 @@ caps.update(transfer.capabilities())        # Hub registration: capabilities.tra
   (`records`, `write`, `title`/`subtitle`, optional `check`, `same`, `refs`, `migrate`) — see Scout (listings),
   Oracle (memories), Chronos (agenda), Themis (settings, `sections=lambda: …` built per call).
 - Never secrets, tokens, logs or runtime state: a section lists only what the user made. Settings travel only
-  through Themis. Files only with `include_files` (or the section chosen by hand); `POST /api/transfer/files` stores a
+  through Themis. Files only with `include_files` (or the section chosen by hand). Without files a section made of
+  photos is left out, one whose records say something anyway (`optional_files=True`: diary, products) leaves without its
+  pictures, and the import clears the references to files that are not there. `restore_point: true` = every record,
+  no file: the copy taken before an import, valid on the same Hestia. `POST /api/transfer/files` stores a
   blob of the module and the import rewrites the ids (`files_map`).
 - Versioning: file `format` and a `schema` per section; newer than this Hestia → refused with «aggiorna Hestia».
 
@@ -587,6 +590,7 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 - No runtime dependencies beyond Python stdlib + common third-party packages.
 
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
+- `hestia_common.file_kinds`: `mime_of(name, declared)` = the type to treat a file as (the extension decides when the declared one says too little), `readable(mime)` = the assistant can read it. One list for chat, Documents page and Telegram.
 - `hestia_common.typed_numbers.typed_number(text)`: a number as a person writes it («82,5», «350.000 €», «1.250,50») → float, `None`
   when it is not one. Use it for every typed number; values from the model keep the dot as decimal.
 - `hestia_common.errors.why(exc)`: what an answer may say about an exception. An error raised on purpose (our own classes,
@@ -710,9 +714,9 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
 
-**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
+**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout), of a mail conversation that is gone (Iris) and of the control state in a copy (Oracle).
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates. a number typed in words answers 422 in every module (`input_errors`); a name made only of signs finds nobody (`search.named`). `web_origin.accept_home_pages(app)` in place of `CORSMiddleware(allow_origins=["*"])`: scripts of pages that are not at home get 403. The kit: `hxk-quicklog` undoes the day it marked, `hxk-field` reads decimals with a comma in every browser and says «Choose…» for a choice not made, `hxk-connections` keeps the cards of a module that misses an answer, `hxk-list` works from the keyboard, charts write numbers in the owner's language. catalog of the texts: a few new Italian entries (weeks, tools).
 
 ### Finding a thing by its name (`hestia_common.search`, 2026-12-24)
 
@@ -726,4 +730,16 @@ Kairos, Demeter, Hera, Lares, Calliope, Hygieia, Wardrobe and the settings searc
 A POST tool that saves nothing (ideas, a check, a list to propose) says it: `readOnlyHint` for external AIs, no «Done» in the
 chat, and not refused on a question. The name rule (`search`, `list`, `suggest`…) still works by itself.
 
+<<<<<<< HEAD
 **2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.
+=======
+### Numbers and mistakes of the caller (2026-12-24)
+
+`module_kit.number(value, what, whole=, low=, high=)` reads what a person or a model typed as a number and refuses the rest with
+a sentence; the numeric parameters of the module tools accept «1.250,50» too. `input_errors` answers 422 also to words where a
+number goes. `search.named` finds nobody for a text made only of signs.
+
+The catalog of the texts holds the names of the export sections too («Appointments and reminders», «Activities»): the label is
+written in plain English in the module and translated where it is shown.
+`transfer` answers the same way for a section that cannot be described.
+>>>>>>> origin/main

@@ -1,4 +1,7 @@
+import logging
 import os
+import threading
+import time
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any
@@ -43,4 +46,20 @@ class HestiaServiceBase(ABC):
             f"{self.hub_api_url}/registry/register",
             json=self.registration_payload(),
             timeout=timeout_seconds,
-        )
+        ).raise_for_status()
+
+    def keep_registered(self, logger: logging.Logger, every_seconds: float = 60) -> None:
+        """In the background: Hub can start later than this service, or restart and forget it."""
+        def loop() -> None:
+            registered = False
+            while True:
+                try:
+                    self.register_to_hub()
+                    if not registered:
+                        logger.info("event=hub_registered service=%s", self.descriptor.name)
+                    registered = True
+                except Exception as exc:
+                    registered = False
+                    logger.warning("[🔄] event=hub_register_failed service=%s error=%s", self.descriptor.name, exc)
+                time.sleep(every_seconds if registered else 5)
+        threading.Thread(target=loop, name="hub-registration", daemon=True).start()

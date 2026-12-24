@@ -51,7 +51,7 @@ export class IrisRules extends HestiaElement {
   private under(w: any): string {
     if (!w) return tr('I cannot reach the mailbox right now');
     const st = w.watcher || {};
-    if (st.last_error) return /not_authorized|Re-authorize/.test(String(st.last_error)) ? tr('Gmail is not linked any more: link Google again.') : tr('The last look did not work, I try again by myself.');
+    if (st.last_error) return /not_authorized|not authorized|Re-authorize|invalid_grant/.test(String(st.last_error)) ? tr('Gmail is not linked any more: link Google again.') : tr('The last look did not work, I try again by myself.');
     return st.last_ok ? tr('Last look: {0}. {1}.', when(st.last_ok), w.push?.active ? tr('New emails reach me at once') : tr('I look {0}', every(w.interval_seconds))) : '';
   }
   render() {

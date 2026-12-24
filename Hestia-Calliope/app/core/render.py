@@ -5,6 +5,8 @@ from __future__ import annotations
 import io
 import re
 from datetime import date
+from functools import lru_cache
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .parse import plain, text_of
@@ -24,7 +26,25 @@ class RenderError(RuntimeError):
     pass
 
 
+FONT_DIR = Path("/usr/share/fonts/truetype/liberation")
+_PICTOGRAM = re.compile("[\U00010000-\U0010ffff\u2600-\u27bf\u2b00-\u2bff\ufe0e\ufe0f\u200d]")   # no text font draws them
+
+
+@lru_cache(maxsize=2)
 def _pdf_fonts(font: str) -> tuple[str, str, str, str]:
+    """The look of Times and Helvetica with every European letter (Liberation: «č», «ž», Greek, Cyrillic); the plain
+    ones of the format, Western letters only, when the files are not there."""
+    family = "LiberationSerif" if font == "Times" else "LiberationSans"
+    names = tuple(f"{family}-{style}" for style in ("Regular", "Bold", "Italic", "BoldItalic"))
+    if all((FONT_DIR / f"{n}.ttf").is_file() for n in names):
+        from reportlab.pdfbase import pdfmetrics
+        from reportlab.pdfbase.ttfonts import TTFont
+        for n in names:
+            pdfmetrics.registerFont(TTFont(n, str(FONT_DIR / f"{n}.ttf")))
+        for asked in names:
+            pdfmetrics.registerFontFamily(asked, normal=asked, bold=names[3] if "Italic" in asked else names[1],
+                                          italic=names[3] if "Bold" in asked else names[2], boldItalic=names[3])
+        return names
     if font == "Times":
         return "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic"
     return "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique"
@@ -33,7 +53,7 @@ def _pdf_fonts(font: str) -> tuple[str, str, str, str]:
 def _markup(runs) -> str:
     out = []
     for text, b, i in runs:
-        t = "<br/>" if text == "\n" else escape(text)
+        t = "<br/>" if text == "\n" else escape(_PICTOGRAM.sub("", text))
         if i:
             t = f"<i>{t}</i>"
         if b:
@@ -60,7 +80,7 @@ def to_pdf(blocks: list[dict], title: str, theme: dict) -> bytes:
                                spaceAfter=3)}
     cover = ParagraphStyle("title", fontName=bold, fontSize=22, leading=26, textColor=accent, spaceAfter=4)
     sub = ParagraphStyle("sub", fontName=ital, fontSize=9, textColor=muted, spaceAfter=14)
-    story = [Paragraph(escape(title), cover), Paragraph(date.today().strftime("%d/%m/%Y"), sub)]
+    story = [Paragraph(escape(_PICTOGRAM.sub("", title)), cover), Paragraph(date.today().strftime("%d/%m/%Y"), sub)]
     for b in blocks:
         if b["type"] == "h":
             story.append(Paragraph(_markup(b["runs"]), heads[b["level"]]))
@@ -73,7 +93,7 @@ def to_pdf(blocks: list[dict], title: str, theme: dict) -> bytes:
         elif b["type"] == "table":
             width = max(len(r) for r in b["rows"])
             data = [[Paragraph(_markup(c["runs"]), body) for c in r] + [""] * (width - len(r)) for r in b["rows"]]
-            t = Table(data, repeatRows=1 if any(c["header"] for c in b["rows"][0]) else 0, hAlign="LEFT")
+            t = Table(data, repeatRows=1 if any(c["header"] for c in b["rows"][0]) else 0, hAlign="LEFT", splitInRow=1)
             style = [("GRID", (0, 0), (-1, -1), 0.4, muted), ("VALIGN", (0, 0), (-1, -1), "TOP")]
             if any(c["header"] for c in b["rows"][0]):
                 style.append(("BACKGROUND", (0, 0), (-1, 0), fill))
@@ -139,9 +159,9 @@ def to_docx(blocks: list[dict], title: str, theme: dict) -> bytes:
 
 def _cell_value(text: str):
     t = text.strip()
-    if re.fullmatch(r"-?\d+", t):
+    if re.fullmatch(r"-?(0|[1-9]\d{0,14})", t):             # a phone or a card number (0039…, 16 figures) stays as written
         return int(t)
-    if re.fullmatch(r"-?\d{1,3}(\.\d{3})*,\d+|-?\d+,\d+", t):
+    if re.fullmatch(r"-?\d{1,3}(\.\d{3}){0,4},\d{1,9}|-?\d{1,12},\d{1,9}", t):
         return float(t.replace(".", "").replace(",", "."))
     return t
 
@@ -156,15 +176,16 @@ def to_xlsx(blocks: list[dict], title: str, theme: dict) -> bytes:
     head_font = Font(bold=True, color=theme["accent"])
     fill = PatternFill("solid", fgColor=theme["fill"])
     tables = [b for b in blocks if b["type"] == "table"]
-    used: set[str] = set()
+    used: set[str] = {tr("Notes").casefold()}
     for n, t in enumerate(tables, 1):
         # a heading right before the table names the sheet
         idx = blocks.index(t)
         name = next((plain(b["runs"]) for b in reversed(blocks[:idx]) if b["type"] == "h"), "") or tr("Table {0}", n)
         name = re.sub(r"[\[\]:*?/\\]", " ", name)[:28].strip() or tr("Table {0}", n)
-        while name in used:
-            name = f"{name[:25]} {n}"
-        used.add(name)
+        name, k = name.strip("'") or tr("Table {0}", n), n
+        while name.casefold() in used:
+            name, k = f"{name[:25]} {k}", k + 1
+        used.add(name.casefold())
         ws = wb.create_sheet(name)
         widths: dict[int, int] = {}
         for ri, row in enumerate(t["rows"], 1):
@@ -211,8 +232,14 @@ def extract(fmt: str, data: bytes) -> tuple[int, str]:
     return len(wb.worksheets), "\n".join(text)
 
 
+def _as_read(text: str) -> str:
+    """How a number written in a cell comes back from the file: «650,00» is 650."""
+    v = _cell_value(text)
+    return str(int(v) if isinstance(v, float) and v.is_integer() else v)
+
+
 def _norm(s: str) -> str:
-    return re.sub(r"\s+", " ", s).strip().casefold()
+    return re.sub(r"\s+", " ", _PICTOGRAM.sub("", s)).strip().casefold()
 
 
 def check(fmt: str, data: bytes, title: str, must: list[str]) -> dict:
@@ -224,7 +251,7 @@ def check(fmt: str, data: bytes, title: str, must: list[str]) -> dict:
         return {"ok": False, "pages": 0, "missing": [tr("the file does not reopen: {0}", exc)]}
     hay = _norm(text)
     wanted = ([title] if fmt != "xlsx" else []) + [m for m in must if str(m).strip()]   # a sheet may hold only tables
-    missing = [m for m in wanted if _norm(m) not in hay]
+    missing = [m for m in wanted if _norm(m) not in hay and not (fmt == "xlsx" and _norm(_as_read(m)) in hay)]
     return {"ok": pages > 0 and not missing, "pages": pages, "missing": missing}
 
 

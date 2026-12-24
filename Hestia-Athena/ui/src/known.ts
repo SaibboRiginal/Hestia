@@ -40,7 +40,7 @@ export class AthenaKnown extends HestiaElement {
     const r = await this.host.api(method, `${API}/${path}`, body ? { body } : undefined);
     this.busy = '';
     if (!r.ok) { this.host.toast(r.error || tr('alt::Failed'), 'danger'); return; }
-    this.edit = null;
+    if (key === 'edit') this.edit = null;      // another button must not throw away what is being written
     this.host.toast(done, 'success');
     await this.load();
   }

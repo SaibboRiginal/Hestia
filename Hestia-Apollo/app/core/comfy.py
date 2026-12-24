@@ -141,6 +141,14 @@ class ComfyUI:
 
     def run(self, graph: dict, timeout: float = 600) -> list[tuple[bytes, str]]:
         """Queue and wait (websocket ``executing`` with node null = done); then the images as (bytes, mime)."""
+        from websockets.exceptions import WebSocketException
+        try:
+            return self._run(graph, timeout)
+        except (OSError, WebSocketException) as exc:
+            logger.warning("event=comfy_lost error=%s", type(exc).__name__)
+            raise ComfyError(tr("the image generator does not answer.")) from exc
+
+    def _run(self, graph: dict, timeout: float) -> list[tuple[bytes, str]]:
         from websockets.sync.client import connect
         client_id = uuid.uuid4().hex
         deadline = time.monotonic() + timeout
@@ -163,6 +171,8 @@ class ComfyUI:
                     continue
                 if msg.get("type") == "execution_error":
                     raise ComfyError(tr("workflow error: {0}", str(data.get('exception_message') or '')[:200]))
+                if msg.get("type") == "execution_interrupted" and data.get("prompt_id") == pid:
+                    raise ComfyError(tr("the job was stopped in ComfyUI"), 499)
                 if msg.get("type") == "executing" and data.get("node") is None and data.get("prompt_id") == pid:
                     break
         return self.images(pid)

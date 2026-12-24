@@ -31,21 +31,24 @@ public class SettingsController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<IActionResult> Get()
+    public async Task<IActionResult> Get() =>
+        await Read() is { } settings ? Ok(new { settings }) : NotNow();
+
+    /// <summary>The settings as they are saved; null when they cannot be read. Defaults in their place would show the
+    /// owner's instructions as empty, and the next save would make them so.</summary>
+    private async Task<SessionSettings?> Read()
     {
-        var s = _sessionManager.GetSettings();
-        var tone = ProfileValue(Tone, "warm");
-        var instructions = ProfileValue(Instructions, "");
+        var tone = ProfileValue(Tone);
+        var instructions = ProfileValue(Instructions);
         await Task.WhenAll(tone, instructions);
-        return Ok(new
-        {
-            settings = new SessionSettings(
-                Tone: tone.Result,
-                CustomPrompt: instructions.Result,
-                ThinkingDisplay: s.GetValueOrDefault("thinking_display", "compact")
-            )
-        });
+        if (tone.Result is null || instructions.Result is null) return null;
+        return new SessionSettings(
+            Tone: tone.Result.Length > 0 ? tone.Result : "warm",
+            CustomPrompt: instructions.Result,
+            ThinkingDisplay: _sessionManager.GetSettings().GetValueOrDefault("thinking_display", "compact"));
     }
+
+    private ObjectResult NotNow() => StatusCode(503, new { detail = Texts.Tr("Not available right now") });
 
     [HttpPut]
     public async Task<IActionResult> Update([FromBody] SettingsUpdateRequest req)
@@ -53,15 +56,13 @@ public class SettingsController : ControllerBase
         if (req.Tone is not null)
         {
             var tone = req.Tone.Trim().ToLowerInvariant();
-            if (ValidTones.Contains(tone))
-                await SetProfile(Tone, tone);
+            if (ValidTones.Contains(tone) && !await SetProfile(Tone, tone)) return NotNow();
         }
 
         if (req.CustomPrompt is not null)
         {
             var text = req.CustomPrompt.Trim();
-            if (text.Length == 0) await ResetProfile(Instructions);
-            else await SetProfile(Instructions, text);
+            if (!(text.Length == 0 ? await ResetProfile(Instructions) : await SetProfile(Instructions, text))) return NotNow();
         }
 
         if (req.ThinkingDisplay is not null)
@@ -74,59 +75,45 @@ public class SettingsController : ControllerBase
             }
         }
 
-        return await Get();
+        return Ok(new { settings = await Read() });   // null = saved, but not readable at this moment
     }
 
     [HttpPost("reset")]
     public async Task<IActionResult> Reset()
     {
+        if (!await ResetProfile(Tone) || !await ResetProfile(Instructions)) return NotNow();
         _sessionManager.ResetSettings();
-        await ResetProfile(Tone);
-        await ResetProfile(Instructions);
         _logger.LogInformation("event=webui_settings_reset");
-        return await Get();
+        return Ok(new { settings = await Read() });
     }
 
     // ── Themis (via Hub) ───────────────────────────────────────────────
 
     private static string KeyPath(string key) => $"/api/settings/key/{Uri.EscapeDataString(key)}";
 
-    /// <summary>Profile value (no client/session layer) or the declared default; Themis down → fallback.</summary>
-    private async Task<string> ProfileValue(string key, string fallback)
+    /// <summary>Profile value (no client/session layer) or the declared default; null = no answer.</summary>
+    private async Task<string?> ProfileValue(string key)
     {
-        try
-        {
-            var item = await _hub.RouteGetAsync("themis", KeyPath(key), null, 5);
-            if (item.TryGetProperty("value", out var v) && v.ValueKind == JsonValueKind.String)
-                return v.GetString() ?? fallback;
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning("[🔄] event=webui_personal_setting_read_failed key={Key} error={Error} fallback=default",
-                key, ex.Message);
-        }
-        return fallback;
+        var (status, item) = await _hub.RouteRawAsync("themis", KeyPath(key), HttpMethod.Get, timeoutSeconds: 5);
+        if (status < 400 && item.ValueKind == JsonValueKind.Object && item.TryGetProperty("value", out var v))
+            return v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        _logger.LogWarning("[🔄] event=webui_personal_setting_read_failed key={Key} status={Status}", key, status);
+        return null;
     }
 
-    private async Task SetProfile(string key, string value)
-    {
-        await _hub.RoutePutAsync("themis", KeyPath(key), new Dictionary<string, object?>
-        {
-            ["value"] = value, ["scope"] = "profile", ["actor"] = "webui",
-        });
-        _logger.LogInformation("event=webui_personal_setting_updated key={Key}", key);
-    }
+    private Task<bool> SetProfile(string key, string value) => Write(key, HttpMethod.Put,
+        new Dictionary<string, object?> { ["value"] = value, ["scope"] = "profile", ["actor"] = "webui" }, null);
 
-    private async Task ResetProfile(string key)
+    /// <summary>Back to the default; nothing saved for it (404) is the same.</summary>
+    private Task<bool> ResetProfile(string key) => Write(key, HttpMethod.Delete, null,
+        new Dictionary<string, string> { ["scope"] = "profile", ["actor"] = "webui" });
+
+    private async Task<bool> Write(string key, HttpMethod method, object? body, Dictionary<string, string>? query)
     {
-        try
-        {
-            await _hub.RouteAsyncPublic("themis", KeyPath(key), HttpMethod.Delete,
-                query: new Dictionary<string, string> { ["scope"] = "profile", ["actor"] = "webui" });
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning("event=webui_personal_setting_reset_failed key={Key} error={Error}", key, ex.Message);
-        }
+        var (status, _) = await _hub.RouteRawAsync("themis", KeyPath(key), method, body, query);
+        var ok = status < 400 || (method == HttpMethod.Delete && status == 404);
+        if (ok) _logger.LogInformation("event=webui_personal_setting_updated key={Key}", key);
+        else _logger.LogWarning("event=webui_personal_setting_write_failed key={Key} status={Status}", key, status);
+        return ok;
     }
 }

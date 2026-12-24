@@ -60,8 +60,9 @@ export class HerculesWeekWidget extends Widget {
   render() {
     if (!this.L?.loaded && this.sum === undefined) return html`<hxk-state kind="loading"></hxk-state>`;
     const now = new Date();
-    const monday = new Date(now); monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
-    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return localDay(d); });
+    const sunday = this.L.settings.week_start === 'sunday', first = new Date(now);
+    first.setDate(now.getDate() - ((now.getDay() + (sunday ? 0 : 6)) % 7));
+    const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(first); d.setDate(first.getDate() + i); return localDay(d); });
     const doneDays = new Set(this.L.doneSessions().map(s => localDay(s.started_at)));
     const goal = this.sum?.goals?.[0];
     const count = days.filter(d => doneDays.has(d)).length;
@@ -70,7 +71,7 @@ export class HerculesWeekWidget extends Widget {
       <div class="big tnum">${count}${goal ? html`<span class="muted" style="font-size:15px"> / ${goal.times}</span>` : nothing} <span style="font-size:14px;font-weight:400" class="muted">${tr("workouts")}</span></div>
       <div class="row" style="gap:4px">${days.map((d, i) => html`<div class="col" style="align-items:center;gap:2px;flex:1">
         <span style="width:100%;max-width:26px;height:26px;border-radius:7px;display:block;background:${doneDays.has(d) ? 'var(--success)' : d === localDay(now) ? 'var(--accent-soft)' : 'var(--surface-3)'}"></span>
-        <span class="small muted">${WEEKDAYS[i][0]}</span></div>`)}</div>
+        <span class="small muted">${WEEKDAYS[(i + (sunday ? 6 : 0)) % 7][0]}</span></div>`)}</div>
       ${(this.sum?.activities || []).length ? html`<div class="row small" style="gap:10px;flex-wrap:wrap">${this.sum.activities.map((a: any) => html`<span class="row" style="gap:4px"><hxk-icon name="run" size=${12} tone=${a.done >= a.times ? 'success' : 'accent'}></hxk-icon><span class="tnum">${a.label} ${a.done}/${a.times}</span></span>`)}</div>` : nothing}
       ${this.size !== 's' && this.sum?.week ? html`<div class="small muted">${num(this.sum.week.volume)} ${tr("kg ·")} ${this.sum.week.sets} ${tr("sets")}${goal?.streak ? html` · <hxk-icon name="flame" size=${12} tone="warning"></hxk-icon> ${goal.streak} ${tr("weeks in a row")}` : ''}</div>` : nothing}
     </div>`;

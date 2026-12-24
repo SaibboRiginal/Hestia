@@ -200,6 +200,6 @@ class AnthropicProvider(LLMProvider):
         elif mime_type == "application/pdf":
             block = {"type": "document", "source": {"type": "base64", "media_type": mime_type, "data": data}}
         else:
-            return self.ask(model, system, prompt, thinking)
+            return super().ask_with_attachment(model, system, file_bytes, mime_type, prompt, thinking)
         content = [block, {"type": "text", "text": prompt}]
         return self._parse(self._create(self._params(model, system, content, thinking)))[0]

@@ -7,9 +7,9 @@ import type { HestiaHost } from '@hestia/webui-sdk';
 import { AgendaApi, type TemplateBody } from './api';
 import type { AgendaItem, AgendaOccurrence, AgendaType, CalEvent, CalView, CalWeather, CalendarSource, EventClass } from './models';
 import { NO_WEATHER, colorFor } from './models';
-import { DAY_MS, addDays, addMonths, dayKey, monthGrid, startOfDay, startOfWeek } from './date';
+import { DAY_MS, addDays, addMonths, dayKey, minutesOfDay, monthGrid, startOfDay, startOfWeek } from './date';
 import { type CalendarPrefs, DEFAULT_PREFS, type SavedPrefs, perDayFromRRule, savePrefs } from './prefs';
-import { shiftByDay } from './rrule';
+import { firstTime, shiftByDay } from './rrule';
 import { locale, tr } from '@hestia/webui-sdk';
 
 export class CalStore {
@@ -265,7 +265,7 @@ export class CalStore {
   private async act<T>(fn: () => Promise<T>, ok?: string, undo?: () => Promise<unknown>): Promise<T | null> {
     try {
       const r = await fn();
-      if (ok) this.host.toast(ok, 'success', undo ? { label: tr('Cancel'), run: () => void undo().then(() => this.load()) } : undefined);
+      if (ok) this.host.toast(ok, 'success', undo ? { label: tr('Undo'), run: () => void this.act(undo) } : undefined);
       await this.load();
       return r;
     } catch (e: any) {
@@ -278,7 +278,7 @@ export class CalStore {
   createFromTemplate(owner: string, id: string, body: TemplateBody) { return this.act(() => this.api.fromTemplate(owner, id, body), tr('Created by the module')); }
   update(key: string, changes: Record<string, unknown>, msg = tr('Updated')) { return this.act(() => this.api.update(key, changes), msg); }
   cancel(ev: CalEvent) {
-    return this.act(() => this.api.cancel(ev.occ.key), tr('Rule cancelled'), () => this.api.update(ev.occ.key, { status: 'confirmed' }));
+    return this.act(() => this.api.cancel(ev.occ.key), tr('Rule cancelled'), () => this.api.update(ev.occ.key, { status: ev.occ.status === 'paused' ? 'paused' : 'confirmed' }));
   }
   skip(ev: CalEvent) {
     return this.act(() => this.api.skip(ev.occ.key, ev.occ.occurrence), tr('Occurrence skipped'),
@@ -304,11 +304,13 @@ export class CalStore {
       return this.act(() => this.api.move(ev.occ.key, ev.occ.occurrence, newStart.toISOString(), newEnd ? newEnd.toISOString() : null), tr('Moved'));
     }
     const it = ev.item;
-    const s0 = new Date(it.start_at);
-    const changes: Record<string, unknown> = { start_at: new Date(s0.getTime() + delta).toISOString() };
-    if (it.end_at) changes['end_at'] = new Date(new Date(it.end_at).getTime() + delta + durationChange).toISOString();
-    const dayShift = Math.round((startOfDay(newStart).getTime() - startOfDay(ev.start).getTime()) / DAY_MS);
-    if (dayShift && it.recurrence?.includes('BYDAY')) changes['recurrence'] = shiftByDay(it.recurrence, dayShift);
+    // by the clock on the wall: the summer hour between the first time and this one must not move it
+    const s0 = new Date(it.start_at), dayShift = Math.round((startOfDay(newStart).getTime() - startOfDay(ev.start).getTime()) / DAY_MS);
+    const s1 = addDays(firstTime(it.start_at, it.recurrence), dayShift);
+    s1.setMinutes(s1.getMinutes() + minutesOfDay(newStart) - minutesOfDay(ev.start));
+    const changes: Record<string, unknown> = { start_at: s1.toISOString() };
+    if (it.end_at) changes['end_at'] = new Date(s1.getTime() + new Date(it.end_at).getTime() - s0.getTime() + durationChange).toISOString();
+    if (dayShift) changes['recurrence'] = shiftByDay(it.recurrence, dayShift, newStart.getDate());
     return this.update(it.key, changes, tr('Set moved'));
   }
 }

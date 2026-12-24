@@ -1,5 +1,6 @@
 @echo off
 setlocal
+cd /d "%~dp0"
 
 if "%ARCHIVE_DATABASE_URL%"=="" (
   echo [Hestia] ERROR: ARCHIVE_DATABASE_URL is not set.

@@ -45,11 +45,13 @@ export class ChronosRuns extends HestiaElement {
     this.addEventListener('retry', () => this.load());
   }
 
+  private asked = 0;
   private async load() {
     const query: Record<string, any> = { hours: this.hours, limit: 200 };
     if (this.status) query.status = this.status;
     if (this.owner) query.owner = this.owner;
-    const r = await this.host.api('GET', `${API}/runs`, { query });
+    const mine = ++this.asked, r = await this.host.api('GET', `${API}/runs`, { query });
+    if (mine !== this.asked) return;      // another filter was chosen meanwhile
     if (!r.ok) { this.error = r.status === 0 ? tr('Not available') : r.error || tr('Not available'); return; }
     this.error = ''; this.data = r.data;
   }
@@ -71,7 +73,7 @@ export class ChronosRuns extends HestiaElement {
         <div class="row wrap"><span class="t">${row.title}</span><hxk-badge tone=${st.tone}>${st.text}</hxk-badge>
           ${row.item_status === 'failed' ? html`<hxk-badge tone="danger" title=${tr("It used up the attempts: the agenda doesn't retry it by itself")}>${tr("stopped")}</hxk-badge>` : nothing}</div>
         <div class="small muted tnum">${when(row.at)} · ${moduleLabel(row.owner)}${row.duration_ms !== null && row.duration_ms !== undefined ? ` · ${ms(row.duration_ms)}` : ''}
-          ${row.manual ? html` ${tr("· by hand")}${row.by && row.by !== 'user' ? ` (${row.by})` : ''}` : row.by && row.by !== 'agenda' ? html` · ${row.by}` : nothing}</div>
+          ${row.manual ? html` ${tr("· by hand")}${row.by && row.by !== 'user' ? ` (${moduleLabel(row.by)})` : ''}` : row.by && row.by !== 'agenda' ? html` · ${moduleLabel(row.by)}` : nothing}</div>
         ${row.status === 'failed' && row.detail ? html`<div class="det">${row.detail}</div>` : nothing}
         ${this.open === id ? html`<div class="small muted">${tr("Key")} <code>${row.key}</code>${row.occurrence && !row.manual ? html` · ${tr("occurrence")} ${when(row.occurrence)}` : nothing}
           ${row.status === 'ok' && row.detail ? html` · ${tr("response")} <code>${row.detail}</code>` : nothing}</div>` : nothing}

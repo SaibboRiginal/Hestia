@@ -79,7 +79,7 @@ The agenda event of a deadline declares `params.calendar` (layer `deadlines`, ti
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The inspection of the car is no longer called a «review».
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The inspection of the car is no longer called a «review». amounts are read as people type them («82,50», «1.250 €», «1,250.50») and anything else is refused with words; a monthly deadline of the 31st comes back to the 31st after February (``day``); a notice Hermes did not take is told again the next day; the tip and the recurrence are in the owner's language everywhere.
 
 ### Names (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

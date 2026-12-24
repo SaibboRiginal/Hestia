@@ -90,7 +90,7 @@ async function markWorn(host: any, o: any, day = '', after?: () => void) {
   if (!r.ok) return;
   const w = r.data;
   if (w.already) { host.toast(tr("«{0}» is already recorded {1}", o.name, day ? tr('that day') : tr('today')), 'info'); return; }
-  host.toast(w.label || tr('Marked'), 'success', { label: tr('Cancel'), run: async () => { await call(host, 'DELETE', `/wears/${w.id}`); after?.(); } });
+  host.toast(w.label || tr('Marked'), 'success', { label: tr('Undo'), run: async () => { await call(host, 'DELETE', `/wears/${w.id}`); after?.(); } });
   after?.();
 }
 
@@ -105,15 +105,16 @@ export class WardrobeOutfits extends WardrobeElement {
   constructor() { super(); this.items = undefined; this.q = ''; this.f = { sort: 'favorites' }; this.building = false; this.seed = []; }
   connectedCallback() {
     const con = this.ctx?.query?.con;
-    if (con) { this.building = true; this.seed = [{ slot: 'top', piece_id: con }]; }
+    if (con) this.seed = [{ slot: '', piece_id: con }];      // the builder opens once the item says where it goes
     super.connectedCallback();
   }
   protected async load() {
     const query: Record<string, any> = { q: this.q, ...this.f, limit: 400 };
     if (!query.favorite) delete query.favorite;
-    if (this.seed.length && this.seed[0].slot === 'top') {               // fix the seeded piece's slot from its category
+    if (this.seed.length && !this.seed[0].slot) {
       const r = await this.host.api('GET', `${API}/pieces/${this.seed[0].piece_id}`);
-      if (r.ok) this.seed = [{ slot: r.data.kind === 'shoes' ? 'shoes' : r.data.kind === 'accessory' ? 'accessory' : r.data.slot, piece_id: r.data.id }];
+      if (r.ok) this.seed = [{ slot: r.data.kind === 'shoes' ? 'shoes' : r.data.kind === 'accessory' ? 'accessory' : r.data.slot, piece_id: r.data.id }]; else this.seed = [];
+      this.building = true;
     }
     const r = await this.host.api('GET', `${API}/outfits`, { query });
     if (r.ok) this.items = r.data.items; else if (this.items === undefined) this.items = [];

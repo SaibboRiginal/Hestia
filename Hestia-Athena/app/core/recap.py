@@ -25,6 +25,7 @@ from typing import Any, Callable
 
 import requests
 
+from .learning import StoreDown
 from .athena_settings import RECAP_MAX_CHARS, RECAP_PIECE_TIMEOUT, RECAP_STYLE, get_float, get_int, settings
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.i18n import month_name, weekday_name
@@ -269,6 +270,8 @@ class RecapComposer:
         except Exception as exc:
             logger.warning("[🔄] event=recap_history_failed error=%s fallback=memory", exc)
         with self._lock:
+            if not self._recent:        # nothing kept here either: an empty list would say «never sent one»
+                raise StoreDown("recaps")
             return list(self._recent[:limit])
 
     # ── all together ──────────────────────────────────────────────────────────

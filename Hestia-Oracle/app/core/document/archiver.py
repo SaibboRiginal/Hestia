@@ -72,8 +72,9 @@ class DocumentArchiver:
         chat_id: str | None,
         filename: str | None,
         analyst_model_name: str,
-    ) -> None:
-        """Extract, chunk, embed, and persist a document to Archive.
+    ) -> bool:
+        """Extract, chunk, embed, and persist a document to Archive. False = not kept: no word of it could be read, or
+        the store refused it.
 
         Intended to run in a daemon thread — logs failures but never raises.
         """
@@ -129,6 +130,9 @@ class DocumentArchiver:
         # ── Fallback defaults ─────────────────────────────────────────────────
         if not extracted_text:
             extracted_text = final_answer
+        if not (extracted_text or title or summary):
+            logger.warning("[🔄] event=archiver_nothing_read doc_id=%s mime=%s fallback=not_archived", document_id, mime_type)
+            return False
         if not summary:
             summary = (extracted_text[:400]
                        or final_answer[:400]).strip() or None
@@ -179,8 +183,10 @@ class DocumentArchiver:
                 "event=archiver_saved doc_id=%s chunks=%s title=%r domain=%s tags=%s ms=%s",
                 document_id, len(embedded_chunks), title, domain, tags, total_ms,
             )
+            return True
         except Exception as exc:
             logger.warning("event=archiver_save_failed [ARCHIVER] Save failed: %s", exc)
+            return False
 
     # ── Extraction branches ───────────────────────────────────────────────────
 

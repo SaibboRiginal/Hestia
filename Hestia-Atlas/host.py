@@ -1,8 +1,10 @@
-"""Keep Atlas running on the owner's computer, without a window (dossier docs/work/2026-12-23-web-search-own-browser).
+"""Keep Atlas running on the owner's computer, in a window of its own (dossier docs/work/2026-12-23-web-search-own-browser).
 
 Atlas works outside Docker because it opens the owner's Edge. This file needs only Python itself: it prepares the
 module's own environment (``.venv``, again when ``requirements.txt`` changes), starts it and starts it again if it
-stops. The installer puts it among the programs that open with Windows; ``run_host.bat`` / ``run_host.sh`` run it by hand.
+stops. The installer puts it among the programs that open with Windows, minimised and with its name: a program that hides
+and drives a browser is what an antivirus looks for, and the owner must see what runs on their computer.
+ ``run_host.bat`` / ``run_host.sh`` run it by hand.
 
     python host.py            prepare and keep running (does nothing when it is already running)
     python host.py --prepare  only prepare the environment
@@ -24,7 +26,6 @@ PORT = int(os.getenv("FETCH_PORT") or 19030)
 # On Windows, Docker Desktop reaches a program that listens only on this computer: Atlas opens any address it is given,
 # so it is not offered to the home network. On Linux the containers come in from Docker's own network.
 LISTEN = os.getenv("FETCH_HOST") or ("127.0.0.1" if WINDOWS else "0.0.0.0")
-NO_WINDOW = 0x08000000 if WINDOWS else 0
 MAX_LOG = 2_000_000
 
 
@@ -47,15 +48,11 @@ def prepare(log) -> bool:
     if venv_python().exists() and mark.exists() and mark.read_text().strip() == wanted:
         return True
     log.write("event=atlas_host_prepare\n")
-    base = Path(sys.executable)
-    if WINDOWS and base.name.lower() == "pythonw.exe":
-        base = base.with_name("python.exe")
     steps = [[str(venv_python()), "-m", "pip", "install", "--disable-pip-version-check", "-r", "requirements.txt"]]
     if not venv_python().exists():
-        steps.insert(0, [str(base), "-m", "venv", ".venv"])
+        steps.insert(0, [sys.executable, "-m", "venv", ".venv"])
     for step in steps:
-        if subprocess.run(step, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                          creationflags=NO_WINDOW).returncode:
+        if subprocess.run(step, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log).returncode:
             log.write(f"[🔄] event=atlas_host_prepare_failed step={step[2]}\n")
             return False
     mark.write_text(wanted)
@@ -99,6 +96,9 @@ def keep_running(log) -> int:
     lock = take_lock()
     if not lock:
         return 0
+    if WINDOWS:
+        os.system("title Hestia - Atlas")
+    print(f"Hestia - Atlas: web search and page reading. Close this window to stop it. Log: {DATA / 'atlas.log'}", flush=True)
     asked = DATA / "stop"
     asked.unlink(missing_ok=True)
     delay = 5
@@ -112,7 +112,7 @@ def keep_running(log) -> int:
             started = time.time()
             child = subprocess.Popen(
                 [str(venv_python()), "-m", "uvicorn", "app.main:app", "--host", LISTEN, "--port", str(PORT)],
-                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=NO_WINDOW,
+                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                 env={**os.environ, "PYTHONUTF8": "1"})
             try:
                 while child.poll() is None and not asked.exists():

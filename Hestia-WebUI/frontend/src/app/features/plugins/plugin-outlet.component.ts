@@ -61,6 +61,7 @@ export class PluginOutletComponent implements OnDestroy {
       this.state.set('loading');
       if (force) await this.plugins.refreshCatalog(true);
       const ok = await this.plugins.loadBundle(module);
+      if (module !== this.module() || element !== this.element()) return;   // another page was opened meanwhile: it draws itself
       if (!ok || !customElements.get(element)) {
         this.state.set(info && !this.plugins.modules().get(module)?.online ? 'offline' : 'error');
         return;

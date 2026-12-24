@@ -17,7 +17,7 @@ const FILTERS = [
 ];
 
 /** Where a notification arrives, as people say it. */
-function clientName(name: string): string {
+export function clientName(name: string): string {
   const n = String(name || '').toLowerCase();
   if (n === 'telegram') return 'Telegram';
   if (n === 'webui' || n === 'site' || n === 'web') return tr('the site');
@@ -108,12 +108,14 @@ export class HermesDeliveries extends HestiaElement {
 
   private async load(append = false) {
     const query: Record<string, any> = { limit: 40 };
+    const asked = `${this.flag}|${this.client}`;
     if (this.flag) query.flag = this.flag;
     if (this.client) query.client = this.client;
     if (append && this.next) query.before = this.next;
     this.more = append;
     const r = await this.host.api('GET', `${API}/deliveries`, { query });
     this.more = false;
+    if (asked !== `${this.flag}|${this.client}`) return;      // the filter changed meanwhile: the other answer counts
     if (!r.ok) {
       if (append) { this.host.toast(r.error || tr('Not uploaded'), 'danger'); return; }
       this.error = tr('Not available right now');

@@ -75,7 +75,7 @@ export class AphroditeLook extends HestiaElement {
   private async saveProfile() {
     const e = this.edit;
     const body = { name: e.name, effect: e.effect, prompt: e.prompt || '', palette: { accent: e.accent || undefined, accent2: e.accent2 || undefined },
-      when: e.from && e.to ? { from: e.from, to: e.to } : null };
+      when: e.from || e.to ? { from: e.from || '', to: e.to || '' } : null };
     const r = e.id ? await call(this.host, 'PUT', `/profiles/${e.id}`, body) : await call(this.host, 'POST', '/profiles', body);
     if (r.ok) { this.edit = null; this.load(); }
   }
@@ -114,7 +114,7 @@ export class AphroditeLook extends HestiaElement {
           @changed=${() => this.load()}></aphrodite-cast>
       </div>
       <div class="card col">
-        <div class="between"><h3>${tr("Profiles")}</h3><hxk-button size="sm" icon="plus" @click=${() => { this.edit = { effect: 'none' }; }}>${tr("New")}</hxk-button></div>
+        <div class="between"><h3>${tr("Profiles")}</h3><hxk-button size="sm" icon="plus" @click=${() => { this.edit = { effect: 'none', accent: '#7C3AED', accent2: '#DB2777' }; }}>${tr("New")}</hxk-button></div>
         <div class="small muted">${tr("They turn on by themselves: one of your special days, then the holidays, then the season. A profile with dates applies on those days.")}</div>
         ${this.edit ? this.profileEditor() : nothing}
         ${this.profiles.filter(x => x.id !== 'standard').map(x => html`<div class="prof">

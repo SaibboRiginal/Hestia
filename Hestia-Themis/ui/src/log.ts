@@ -108,7 +108,7 @@ export class ThemisLog extends HestiaElement {
     if (this.module) query.module = this.module;
     const r = await this.host.api('GET', `${API}/history`, { query });
     if (!r.ok) {
-      if (offset) { this.host.toast(r.error || tr('Not uploaded'), 'danger'); return false; }
+      if (offset) { this.host.toast(r.error || tr('Not available'), 'danger'); return false; }
       this.fail(r); return false;
     }
     this.error = '';
@@ -121,14 +121,14 @@ export class ThemisLog extends HestiaElement {
 
   private async undo(row: any) {
     const ok = await this.host.confirm(tr('Undo the change?'),
-      tr("«{0}» goes back to {1}. The undo also ends up in the log.", row.label, val(row.old_value)), { label: tr('Undo change') });
+      tr("«{0}» goes back to {1}. The undo also ends up in the log.", tr(row.label), val(row.old_value)), { label: tr('Undo change') });
     if (!ok) return;
     this.busy = `u${row.id}`;
     const r = await this.host.api('POST', `${API}/key/${encodeURIComponent(row.key)}/undo`,
       { body: { scope: row.scope, scope_id: row.scope_id, actor: 'user' } });
     this.busy = '';
     if (!r.ok) { this.host.toast(r.error || tr('f::Not cancelled'), 'danger'); return; }
-    this.host.toast(tr('«{0}» undone', row.label), 'success');
+    this.host.toast(tr('«{0}» undone', tr(row.label)), 'success');
     this.load();
   }
 
@@ -144,7 +144,7 @@ export class ThemisLog extends HestiaElement {
 
   private renderChange(r: any) {
     return html`<div class="r"><div class="grow col" style="gap:3px">
-        <div class="row wrap"><span class="t">${r.label}</span><span class="small muted">${moduleLabel(r.module)}</span>
+        <div class="row wrap"><span class="t">${tr(r.label)}</span><span class="small muted">${moduleLabel(r.module)}</span>
           ${KIND[r.kind] ? html`<hxk-badge tone=${r.kind === 'approved' ? 'success' : 'neutral'}>${KIND[r.kind]}</hxk-badge>` : nothing}
           ${r.scope !== 'system' ? html`<hxk-badge tone="info">${SCOPE[r.scope] || r.scope}${r.scope_id && r.scope !== 'profile' ? ` ${r.scope_id}` : ''}</hxk-badge>` : nothing}</div>
         <div class="ch"><span class="old">${val(r.old_value)}</span> → <b>${val(r.new_value)}</b></div>
@@ -158,7 +158,7 @@ export class ThemisLog extends HestiaElement {
     const st = PROPOSAL[p.status] || { text: p.status, tone: 'neutral' };
     const pending = p.status === 'pending';
     return html`<div class="r"><div class="grow col" style="gap:3px">
-        <div class="row wrap"><span class="t">${p.label || p.key}</span><hxk-badge tone=${st.tone}>${st.text}</hxk-badge></div>
+        <div class="row wrap"><span class="t">${tr(p.label || p.key)}</span><hxk-badge tone=${st.tone}>${st.text}</hxk-badge></div>
         <div class="ch">→ <b>${val(p.value)}</b></div>
         ${p.reason ? html`<div class="small">${p.reason}</div>` : nothing}
         <div class="small muted">${when(p.created_at)} ${tr("· proposed by")} ${who(p.proposer)}
@@ -184,7 +184,7 @@ export class ThemisLog extends HestiaElement {
           <button class="chip" aria-pressed=${this.tab === 'proposals'} @click=${() => (this.tab = 'proposals')}>${tr("Proposals")}</button>
         </div>
         ${this.modules.length ? html`<select aria-label=${tr("Module")} @change=${(e: any) => this.filter('module', e.target.value)}>
-          <option value="">${tr("All modules")}</option>${this.modules.map(m => html`<option value=${m} ?selected=${this.module === m}>${m}</option>`)}</select>` : nothing}
+          <option value="">${tr("All modules")}</option>${this.modules.map(m => html`<option value=${m} ?selected=${this.module === m}>${moduleLabel(m)}</option>`)}</select>` : nothing}
       </div>
       ${this.tab === 'changes' ? html`
         <div class="chips">${WHO_FILTERS.map(f => html`<button class="chip" aria-pressed=${this.actor === f.id} @click=${() => this.filter('actor', f.id)}>${f.label}</button>`)}</div>

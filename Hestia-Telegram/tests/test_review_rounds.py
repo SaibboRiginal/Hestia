@@ -174,3 +174,14 @@ def test_texts_waiting_for_an_answer_that_broke_are_given_back():
     chat_wait._busy["7"]["held"].append({"id": "a", "text": "hello", "note_id": None, "sent": False})
     assert [h["text"] for h in chat_wait.release(7)] == ["hello"] and chat_wait.start(7, "s")
     chat_wait.release(7)
+
+
+def test_an_alert_turned_off_can_be_chosen_to_turn_it_on_again():
+    """Round 3: «Turn a notice back on» offered the ones already on, with technical names; a commitment asked for a code."""
+    from telegram_bot.menu import pickers
+    on = pickers.LISTS["notification_enable.subscription_id"]
+    assert on.args == {"state": "off"} and pickers.LISTS["notification_disable.subscription_id"].args == {}
+    row = {"subscription_id": "s1", "domain": "real_estate", "event_type": "entity.upserted", "is_active": False,
+           "filters": {"max_price": 400000}}
+    assert "entity" not in pickers.rows([row], on)[0]["what"] and "400" in pickers.rows([row], on)[0]["what"]
+    assert pickers.LISTS["athena_commitment_resolve.brief_id"].value == ("brief_id",)

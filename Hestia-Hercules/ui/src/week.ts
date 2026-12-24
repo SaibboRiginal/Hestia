@@ -127,7 +127,7 @@ export class HerculesWeek extends LocalPage {
     return (t?.items || []).map((it: any) => {
       const x = exs.get(it.exercise_id), sug = this.L.suggestions[it.id], sets = working(sug?.sets ? sug : it);
       return html`<div class="x"><button class="nm" @click=${() => this.host.navigate('exercises/' + it.exercise_id)}>${x?.name || '?'}</button>
-        <span class="v">${amount(sets.length, sets[0] || {}, x?.kind)}${sug?.action === 'weight' ? html`<span class="up">${tr('more than last time')}</span>` : nothing}</span></div>`;
+        <span class="v">${amount(sets.length, sets[0] || {}, x?.kind)}${sug?.action === 'increase' ? html`<span class="up">${tr('more than last time')}</span>` : nothing}</span></div>`;
     });
   }
   private outdoors(d: any) {

@@ -39,6 +39,11 @@ const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
                   <option value=""></option>
                   @for (o of f.options; track o) { <option [value]="o">{{ o | tr }}</option> }
                 </select>
+              } @else if (f.yesno) {
+                <select [name]="f.key" [(ngModel)]="args[f.key]">
+                  <option value=""></option>
+                  <option value="true">{{ "Yes" | tr }}</option><option value="false">{{ "No" | tr }}</option>
+                </select>
               } @else {
                 <input [name]="f.key" [(ngModel)]="args[f.key]" [attr.autofocus]="first ? '' : null" autocomplete="off">
               }
@@ -49,7 +54,7 @@ const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
       } @else if (!loaded()) {
         <div class="none">{{ "Loading…" | tr }}</div>
       } @else if (!matches().length) {
-        <div class="none">{{ "No command with these words" | tr }}</div>
+        <div class="none">{{ failed() ? ('Not available, try again shortly.' | tr) : ('No command with these words' | tr) }}</div>
       } @else {
         @for (c of matches(); track c.command; let i = $index) {
           <button type="button" class="opt" role="option" [class.on]="i === active()" [attr.aria-selected]="i === active()"
@@ -94,6 +99,7 @@ export class ChatCommandsComponent {
   private dialogs = inject(DialogService);
   private all = signal<Cmd[]>([]);
   readonly loaded = signal(false);
+  readonly failed = signal(false);
   readonly active = signal(0);
   readonly picked = signal<Cmd | null>(null);
   readonly busy = signal(false);
@@ -113,6 +119,7 @@ export class ChatCommandsComponent {
   private async load() {
     const r = await this.plugins.call<{ commands?: Cmd[] }>('mcp', 'GET', '/api/mcp/ui/tools');
     this.all.set(r.ok ? (r.data?.commands ?? []) : []);
+    this.failed.set(!r.ok);
     this.loaded.set(true);
   }
 
@@ -134,7 +141,7 @@ export class ChatCommandsComponent {
     const req = new Set(c.arguments_schema?.required ?? []);
     return Object.entries(c.arguments_schema?.properties ?? {}).map(([key, p]) => ({
       key, label: p?.description && p.description !== key ? p.description : key, required: req.has(key),
-      options: Array.isArray(p?.enum) ? p.enum.map(String) : [],
+      options: Array.isArray(p?.enum) ? p.enum.map(String) : [], yesno: p?.type === 'boolean',
     }));
   }
 

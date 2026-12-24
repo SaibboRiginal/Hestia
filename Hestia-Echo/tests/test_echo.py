@@ -604,3 +604,52 @@ def test_recognition_hint_knows_her_name_and_yours():
     assert _with_names("", ident) == "Leo, Marko."
     assert _with_names("Hercules, Roma.", ident) == "Leo, Marko, Hercules, Roma."
     assert _with_names("leo, Roma.", {"assistant": "Leo", "owner": ""}) == "leo, Roma."     # already there
+
+
+# ── review of 2026-12-24 ────────────────────────────────────────────────────
+@needs_ffmpeg
+def test_a_recording_no_engine_understood_is_kept(world):
+    world["engine"].fail = {n: EngineError("down") for n in ("uno", "due")}
+    with pytest.raises(ChainExhausted):
+        world["echo"].transcribe({"audio_b64": b64(tone(1)), "mime_type": "audio/wav", "keep": {"message_id": "m9"}})
+    assert (world["keep"].find("m9") or {}).get("data", {}).get("class") == "recording"
+
+
+@needs_ffmpeg
+def test_the_last_words_of_a_stream_are_spoken_too(world):
+    sid = world["echo"].say_open({})["stream_id"]
+    out = world["echo"].say_end(sid, {"delta": "Questa è la prima frase intera. Questa è la seconda. "})
+    assert " ".join(b["text"] for b in out["blocks"]) == "Questa è la prima frase intera. Questa è la seconda."
+
+
+def test_code_is_never_read_in_pieces():
+    c = audio.SentenceCutter()
+    got = c.feed("Ecco il comando da usare qui sotto. ```\nrm uno. cp due tre quattro. mv cinque.\n``` Poi riavvia tutto quanto il computer. ")
+    assert "rm uno" not in " ".join(audio.speakable(x) for x in got)
+
+
+def test_prices_written_with_words_never_stop_a_voice(world):
+    world["values"]["echo.pricing"] = {"uno": {"mchars": "gratis"}}
+    world["echo"]._record("voice", {"provider": "uno"}, ms=1, ok=True, chars=100)
+    assert world["echo"].recent[0]["cost"] == 0
+
+
+def test_a_short_text_of_no_known_language_keeps_the_owners(monkeypatch):
+    import sys
+    import types
+
+    from app.core import lang
+    guess = types.SimpleNamespace(prob=0.99, lang="so")
+    monkeypatch.setitem(sys.modules, "langdetect", types.SimpleNamespace(DetectorFactory=type("D", (), {}), detect_langs=lambda t: [guess]))
+    assert lang.detect("Va bene, a dopo", "it") == "it"
+
+
+def test_a_google_voice_never_reads_another_language(monkeypatch):
+    from app.core import standards
+    sent = []
+    monkeypatch.setattr(standards.requests, "post", lambda url, **kw: sent.append(kw["json"]["voice"]) or type(
+        "R", (), {"status_code": 200, "json": lambda self: {"audioContent": ""}})())
+    g = STANDARDS["google"]
+    g.speak({"key": "k"}, "", "it-IT-Neural2-A", "Hello", "en", {})
+    g.speak({"key": "k"}, "", "it-IT-Neural2-A", "Ciao", "it", {})
+    assert sent == [{"languageCode": "en-US"}, {"languageCode": "it-IT", "name": "it-IT-Neural2-A"}]

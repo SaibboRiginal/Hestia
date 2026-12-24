@@ -9,7 +9,7 @@
  * proof for (GET /api/athena/evidence); the third tab «Writes to you» shows how much she wants to write now, why, what
  * she wrote and whether you answered (GET /api/athena/talk), with «Write to me now» (POST /api/athena/think?track=talk).
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, KINDS, OUTCOMES, ago, area, day, hours, linkText, pct, secs, when } from './util';
 
 export class AthenaThoughts extends HestiaElement {
@@ -68,11 +68,13 @@ export class AthenaThoughts extends HestiaElement {
 
   private async load(): Promise<any> {
     if (this.track === 'talk') return this.loadTalk();
+    const track = this.track;
     const [t, c, e] = await Promise.all([
       this.host.api('GET', `${API}/thinking/summary`, { query: { limit: 15, track: this.track } }),
       this.host.api('GET', `${API}/commitments`, { query: { limit: 20 } }),
       this.track === 'system' ? this.host.api('GET', `${API}/evidence`) : Promise.resolve({ ok: false } as any),
     ]);
+    if (track !== this.track) return null;      // another tab was opened meanwhile
     this.evidence = e.ok ? e.data : null;
     if (!t.ok) { this.error = t.status === 0 ? tr('Not available') : t.error || tr('Not available'); return null; }
     this.error = '';
@@ -100,6 +102,7 @@ export class AthenaThoughts extends HestiaElement {
     const wait = (tries: number) => {
       this.poll = window.setTimeout(async () => {
         const d = await this.loadTalk();
+        if (!this.isConnected) return;
         if (this.track !== 'talk') { this.thinking = false; return; }
         if ((d?.items?.[0]?.id ?? before) !== before || tries >= 30) { this.thinking = false; return; }
         wait(tries + 1);
@@ -114,6 +117,7 @@ export class AthenaThoughts extends HestiaElement {
     window.clearTimeout(this.poll);
     this.poll = window.setTimeout(async () => {
       const d = await this.load();
+      if (!this.isConnected) return;
       if (d && !d.running) {
         this.thinking = false;
         const fresh = d.cycles?.[0];
@@ -151,8 +155,8 @@ export class AthenaThoughts extends HestiaElement {
     return html`<div class=${c.accepted ? 'cand ok' : 'cand'}>
       <div class="line"><span class="title grow">${c.title || tr('Untitled')}</span>
         <hxk-badge tone=${c.accepted ? 'success' : 'neutral'}>${c.accepted ? tr('f::accepted') : tr('f::discarded')}</hxk-badge></div>
-      <div class="line"><span class="chip">${KINDS[c.kind] || c.kind}</span>${c.domain ? html`<span class="chip">${c.domain}</span>` : nothing}
-        ${c.priority && c.priority !== 'normal' ? html`<span class="chip">${tr("priority")} ${c.priority}</span>` : nothing}
+      <div class="line"><span class="chip">${KINDS[c.kind] || c.kind}</span>${c.domain ? html`<span class="chip">${area(c.domain)}</span>` : nothing}
+        ${c.priority && c.priority !== 'normal' ? html`<span class="chip">${tr("priority")} ${tr(String(c.priority))}</span>` : nothing}
         </div>
       ${c.summary ? html`<div class="muted2">${c.summary}</div>` : nothing}
       ${c.reasoning ? html`<div class="small muted">${tr("Why:")} ${c.reasoning}</div>` : nothing}
@@ -273,7 +277,7 @@ export class AthenaThoughts extends HestiaElement {
         ${isOpen && r.track !== 'life' ? html`
           <div class="steps">
             <div class="step"><b>${tr("1 · Observes")}</b>${o.services} ${tr("services")}${o.unhealthy_services?.length
-              ? html`, <span style="color:var(--danger)">${o.unhealthy_services.length} ${tr("down (")}${o.unhealthy_services.join(', ')})</span>` : tr(', all ok')}
+              ? html`, <span style="color:var(--danger)">${o.unhealthy_services.length} ${tr("down (")}${o.unhealthy_services.map((s: string) => moduleLabel(s)).join(', ')})</span>` : tr(', all ok')}
               · ${o.recent_errors} ${tr("errors in the last hour")}${o.active_commitments ? tr(" · {0} open commitments", o.active_commitments) : ''}
               ${(o.domains || []).length ? html`<div class="small muted">${o.domains.map((d: any) => tr("{0}: {1} new, {2} pending", d.domain, d.recent, d.pending)).join(' · ')}</div>` : nothing}
               ${(o.quality_issues || []).length ? html`<div class="small muted">${tr("Weak points:")} ${o.quality_issues.join(' · ')}</div>` : nothing}

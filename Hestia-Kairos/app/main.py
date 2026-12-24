@@ -29,7 +29,7 @@ from hestia_common.oracle_usecases import capabilities as llm_capabilities, usec
 from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
 
-from .core.service import CATEGORIES, RECURRENCES, Deadlines
+from .core.service import CATEGORIES, RECURRENCE_WORDS, RECURRENCES, Deadlines
 
 API = "/api/deadlines"
 DOMAIN = "deadlines"
@@ -103,7 +103,7 @@ def done(did: str):
 
 @app.post(f"{API}/{{did}}/snooze")
 def snooze(did: str, body: dict = Body(default={})):
-    return deadlines.snooze(did, int(body.get("days") or 3))
+    return deadlines.snooze(did, body.get("days") or 3)
 
 
 @app.post(f"{API}/{{did}}/confirm")
@@ -172,9 +172,9 @@ def _card(d: dict) -> dict:
     if d.get("amount"):
         lines.append(tr("Amount: {0}", money(d['amount'])))
     if d.get("recurrence") and d["recurrence"] != "none":
-        lines.append(tr("Recurrence: {0}", d['recurrence']))
+        lines.append(tr("Recurrence: {0}", tr(RECURRENCE_WORDS.get(d["recurrence"], d["recurrence"]))))
     if d.get("advice"):
-        lines.append(d["advice"])
+        lines.append(tr(d["advice"]))
     return display(d["title"], lines=lines,
                    actions=[action(tr("Done"), "deadlines_done", {"deadline": d["id"]}, style="primary"),
                             action(tr("In 3 days"), "deadlines_snooze", {"deadline": d["id"], "days": 3}),

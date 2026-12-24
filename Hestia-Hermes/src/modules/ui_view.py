@@ -11,6 +11,8 @@ import logging
 from datetime import datetime
 from typing import Any
 
+import requests
+
 from .notifications import CHANNEL, CLOSED_STATES, LISTED_STATES, asks, plain
 
 logger = logging.getLogger("hestia_hermes.ui")
@@ -32,6 +34,16 @@ def _area(source: str) -> dict[str, str]:
     from hestia_common.areas import area_of
     a = area_of({}, module=str(source or "").split(".")[0])
     return {"key": a["key"], "label": a["label"], "icon": a["icon"]}
+
+
+def _read(archive, path: str, query: dict[str, Any]) -> list[dict[str, Any]]:
+    try:
+        rows = archive._route_archive("GET", path, query=query, timeout=8)
+    except (requests.RequestException, ValueError) as exc:
+        raise ArchiveUnavailable("archive") from exc
+    if not isinstance(rows, list):
+        raise ArchiveUnavailable("archive")
+    return rows
 
 
 def delivery_view(row: dict[str, Any]) -> dict[str, Any]:
@@ -122,9 +134,7 @@ def deliveries(archive, *, since: str = "", before: str = "", limit: int = 50, f
         query["created_before"] = before
     if source:
         query["payload_source"] = source
-    rows = archive._route_archive("GET", "api/outbound-events", query=query, timeout=8)
-    if not isinstance(rows, list):
-        raise ArchiveUnavailable("archive")
+    rows = _read(archive, "api/outbound-events", query)
     items = [delivery_view(r) for r in rows if isinstance(r, dict)]
     if flag:
         items = [i for i in items if i["flags"][flag]]
@@ -140,9 +150,7 @@ def deliveries(archive, *, since: str = "", before: str = "", limit: int = 50, f
 
 
 def subscriptions(archive) -> dict[str, Any]:
-    rows = archive._route_archive("GET", "api/subscriptions/active", query={}, timeout=8)
-    if not isinstance(rows, list):
-        raise ArchiveUnavailable("archive")
+    rows = _read(archive, "api/subscriptions/active", {})
     out = []
     for s in rows:
         if not isinstance(s, dict):

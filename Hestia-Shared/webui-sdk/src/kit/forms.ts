@@ -3,6 +3,11 @@ import { tokens } from '../styles';
 import type { HestiaHost, Upload } from '../types';
 import { tr } from '../i18n';
 
+/** «3,5» and «3.5» are the same number; what is not a number is null. */
+function decimal(text: string): number | null {
+  const n = Number(text.trim().replace(',', '.'));
+  return text.trim() && Number.isFinite(n) ? n : null;
+}
 /**
  * One labelled control: type text | textarea | int | float | bool | enum | date | time | list | password | email.
  * Same types as Themis settings / manifest params. Emits 'change' with detail = new value.
@@ -30,6 +35,8 @@ export class HxkField extends LitElement {
     .u { color: var(--text-3); font-size: 13px; } .h { color: var(--text-3); font-size: 12px; }
   `];
 
+  /** A decimal as it was written («3,» on the way to «3,5»). */
+  private typed = '';
   private emit(v: any) {
     this.value = v;
     this.dispatchEvent(new CustomEvent('change', { detail: v, bubbles: true, composed: true }));
@@ -39,31 +46,37 @@ export class HxkField extends LitElement {
     const v = this.value ?? '';
     switch (this.type) {
       case 'textarea': case 'text_long':
-        return html`<textarea rows="3" .value=${String(v)} placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}></textarea>`;
+        return html`<textarea id="c" rows="3" .value=${String(v)} placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}></textarea>`;
       case 'bool':
-        return html`<input type="checkbox" .checked=${!!v} @change=${(e: any) => this.emit(e.target.checked)}>`;
+        return html`<input id="c" type="checkbox" .checked=${!!v} @change=${(e: any) => this.emit(e.target.checked)}>`;
       case 'enum':
-        return html`<select @change=${(e: any) => this.emit(e.target.value)}>
+        return html`<select id="c" @change=${(e: any) => this.emit(e.target.value)}>
+          ${this.options.some(o => String(typeof o === 'string' ? o : o.value) === String(v)) ? nothing
+            : html`<option value="" selected disabled>${v === '' ? tr('Choose…') : String(v)}</option>`}
           ${this.options.map(o => { const val = typeof o === 'string' ? o : o.value; const lab = typeof o === 'string' ? o : o.label;
-            return html`<option value=${val} ?selected=${val === v}>${lab}</option>`; })}</select>`;
-      case 'int': case 'float':
-        return html`<input type="number" step=${this.type === 'int' ? '1' : 'any'} .value=${String(v)} placeholder=${this.placeholder}
+            return html`<option value=${val} ?selected=${String(val) === String(v)}>${lab}</option>`; })}</select>`;
+      case 'float':
+        // Not type=number: a browser in another language drops the comma, and «3,5» became 35 without a word.
+        return html`<input id="c" inputmode="decimal" .value=${this.typed !== '' && decimal(this.typed) === this.value ? this.typed : String(v)} placeholder=${this.placeholder}
+          @input=${(e: any) => { this.typed = e.target.value; this.emit(decimal(this.typed)); }}>`;
+      case 'int':
+        return html`<input id="c" type="number" step="1" .value=${String(v)} placeholder=${this.placeholder}
           @input=${(e: any) => this.emit(e.target.value === '' ? null : Number(e.target.value))}>`;
       case 'password': case 'email':
-        return html`<input type=${this.type} autocomplete=${this.type === 'password' ? 'current-password' : 'email'} .value=${String(v)}
+        return html`<input id="c" type=${this.type} autocomplete=${this.type === 'password' ? 'current-password' : 'email'} .value=${String(v)}
           placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}>`;
       case 'date': case 'time':
-        return html`<input type=${this.type} .value=${String(v)} @change=${(e: any) => this.emit(e.target.value)}>`;
+        return html`<input id="c" type=${this.type} .value=${String(v)} @change=${(e: any) => this.emit(e.target.value)}>`;
       case 'list':
-        return html`<input .value=${Array.isArray(v) ? v.join(', ') : String(v)} placeholder=${this.placeholder || 'a, b, c'}
+        return html`<input id="c" .value=${Array.isArray(v) ? v.join(', ') : String(v)} placeholder=${this.placeholder || 'a, b, c'}
           @change=${(e: any) => this.emit(String(e.target.value).split(',').map((s: string) => s.trim()).filter(Boolean))}>`;
       default:
-        return html`<input .value=${String(v)} placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}>`;
+        return html`<input id="c" .value=${String(v)} placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}>`;
     }
   }
 
   render() {
-    return html`${this.label ? html`<label>${this.label}</label>` : nothing}
+    return html`${this.label ? html`<label for="c">${this.label}</label>` : nothing}
       <div class="ctl">${this.control()}${this.unit ? html`<span class="u">${tr(this.unit)}</span>` : nothing}</div>
       ${this.help ? html`<div class="h">${this.help}</div>` : nothing}`;
   }

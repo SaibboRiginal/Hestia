@@ -34,7 +34,7 @@ export async function loadI18n(): Promise<void> {
     const r = await fetch('/api/webui/i18n', { credentials: 'same-origin' });
     if (r.ok) {
       const d = await r.json();
-      (globalThis as any).__hestiaI18n = { language: String(d?.language || 'it'), messages: d?.messages || {},
+      (globalThis as any).__hestiaI18n = { language: String(d?.language || 'en'), messages: d?.messages || {},
         assistant: d?.assistant, gender: d?.gender };
     }
   } catch { /* settings unreachable: the English source texts */ }

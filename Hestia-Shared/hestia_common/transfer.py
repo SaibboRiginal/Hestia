@@ -23,7 +23,8 @@ Every import can run as a dry run (preview: same report, nothing written).
 Rules
 - A module exports only its own data; settings travel through Themis (it owns the values).
 - Never secrets, tokens, keys, logs or runtime state: a section lists only what the user made.
-- Files (photos) are Archive blobs of the module: exported only on request (``include_files``) and uploaded
+- Files (photos) are Archive blobs of the module: exported only on request (``include_files``; a section whose records
+  say something without them has ``optional_files`` and leaves anyway, pictures aside) and uploaded
   one by one on import (``POST /api/transfer/files``); references are rewritten with the new blob ids.
 - Dependencies: a section names the sections it refers to (``depends_on``); exporting chosen items pulls in the
   records they mention (an id found anywhere in the record), so the target never gets a dangling reference.
@@ -34,6 +35,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 from urllib.parse import quote
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_common.transfer")
@@ -98,10 +100,12 @@ class Section:
     schema = 1
 
     def __init__(self, id: str, label: str, *, icon: str = "", depends_on: Iterable[str] = (),
-                 has_files: bool = False, help: str = "", schema: int | None = None, deletes: bool = True):
+                 has_files: bool = False, help: str = "", schema: int | None = None, deletes: bool = True,
+                 optional_files: bool = False):
         self.id, self.label, self.icon, self.help = id, label, icon, help
         self.depends_on = list(depends_on)
         self.has_files = has_files
+        self.optional_files = optional_files     # True: the records say something without their pictures (a diary)
         self.deletes = deletes          # False: replace never removes target records (e.g. shared entities)
         if schema is not None:
             self.schema = schema
@@ -140,6 +144,10 @@ class Section:
         """Blob ids this record needs (only for ``has_files`` sections)."""
         return []
 
+    def without_files(self, rec: dict, gone: set[str]) -> dict:
+        """``rec`` without the blob ids in ``gone`` (files neither in the import nor here)."""
+        return rec
+
     def migrate(self, records: list[dict], from_schema: int) -> list[dict]:
         return records
 
@@ -154,7 +162,7 @@ class Section:
     # generic parts
     def describe(self) -> dict:
         live = [r for r in self.records() if self.is_item(r)]
-        return {"id": self.id, "label": self.label, "icon": self.icon, "help": self.help, "count": len(live),
+        return {"id": self.id, "label": tr(self.label), "icon": self.icon, "help": tr(self.help), "count": len(live),
                 "depends_on": self.depends_on, "has_files": self.has_files, "schema": self.schema}
 
     def items(self, q: str = "", limit: int = 200, offset: int = 0) -> dict:
@@ -232,6 +240,16 @@ class StoreSection(Section):
             out += [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str) and x]
         return out
 
+    def without_files(self, rec: dict, gone: set[str]) -> dict:
+        data = dict(rec.get("data") or {})
+        for f in self.file_fields:
+            v = data.get(f)
+            if isinstance(v, list):
+                data[f] = [x for x in v if x not in gone]
+            elif isinstance(v, str) and v in gone:
+                data[f] = None
+        return {**rec, "data": data}
+
     def same(self, a: dict, b: dict) -> bool:
         keys = ("parent_id", "ref_id", "data", "deleted")
         return all(a.get(k) == b.get(k) for k in keys) and str(a.get("at") or "")[:19] == str(b.get("at") or "")[:19]
@@ -288,14 +306,17 @@ class Transfer:
             except Exception as exc:
                 logger.warning("[🔄] event=transfer_describe_failed module=%s section=%s error=%s",
                                self.module, s.id, exc)
-                out.append({"id": s.id, "label": s.label, "icon": s.icon, "count": None, "error": str(exc),
+                out.append({"id": s.id, "label": tr(s.label), "icon": s.icon, "count": None, "error": why(exc),
                             "depends_on": s.depends_on, "has_files": s.has_files, "schema": s.schema})
         return {"module": self.module, "format": FORMAT, "sections": out}
 
     # ── export ──────────────────────────────────────────────────────────────
     def export(self, selection: dict | None = None, *, since: str | None = None,
-               include_files: bool = False) -> dict:
-        """``selection`` = ``{section: {"keys": [..]} | {} }`` (empty or missing = every section, whole)."""
+               include_files: bool = False, restore_point: bool = False) -> dict:
+        """``selection`` = ``{section: {"keys": [..]} | {} }`` (empty or missing = every section, whole).
+        ``restore_point``: for going back on this same Hestia: every record of every section, no file (they stay in
+        Archive, an import never removes them)."""
+        with_records = lambda s: include_files or restore_point or not s.has_files or s.optional_files
         selection = selection if isinstance(selection, dict) and selection else {s: {} for s in self.sections}
         since_dt = parse_dt(since)
         picked: dict[str, dict[str, dict]] = {}
@@ -310,7 +331,7 @@ class Transfer:
 
         for sid, choice in selection.items():
             s = self.section(sid)
-            if s.has_files and not include_files and not (choice or {}).get("keys"):
+            if not with_records(s) and not (choice or {}).get("keys"):
                 continue
             keys = set((choice or {}).get("keys") or [])
             rows = all_of(sid)
@@ -336,7 +357,7 @@ class Transfer:
                     if dep not in self.sections:
                         continue
                     ds = self.section(dep)
-                    if ds.has_files and not include_files:
+                    if not with_records(ds):
                         continue
                     have = picked.setdefault(dep, {})
                     if dep not in partial:
@@ -354,10 +375,10 @@ class Transfer:
         sections = {}
         for sid, rows in picked.items():
             s = self.section(sid)
-            if s.has_files:            # only picked with include_files or chosen by hand
+            if s.has_files and not restore_point and (include_files or (selection.get(sid) or {}).get("keys")):
                 for r in rows.values():
                     files += [f for f in s.files(r) if f not in files]
-            sections[sid] = {"schema": s.schema, "label": s.label, "partial": partial.get(sid, False),
+            sections[sid] = {"schema": s.schema, "label": tr(s.label), "partial": partial.get(sid, False),
                              "records": list(rows.values())}
         logger.info("event=transfer_export module=%s sections=%s records=%d files=%d since=%s", self.module,
                     ",".join(sections), sum(len(v["records"]) for v in sections.values()), len(files), since or "-")
@@ -365,7 +386,8 @@ class Transfer:
                 "sections": sections, "pulled": pulled, "files": files}
 
     # ── files (the module's own Archive blobs) ─────────────────────────────
-    def file_get(self, blob_id: str) -> dict:
+    def file_meta(self, blob_id: str) -> dict:
+        """What Archive knows of a file of this module (404 = not here, or of another module)."""
         if self.hub is None:                         # a module without files (agenda, memory, listings)
             raise TransferError(tr("file not from this module"), 404)
         try:
@@ -376,6 +398,10 @@ class Transfer:
             raise TransferError(tr("file not found"), 404)
         if str(meta.get("owner_module") or "") != self.module:
             raise TransferError(tr("file not from this module"), 404)
+        return meta
+
+    def file_get(self, blob_id: str) -> dict:
+        meta = self.file_meta(blob_id)
         data = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=60) or {}
         return {"id": blob_id, "mime": data.get("mime") or meta.get("content_type"), "sha256": meta.get("sha256"),
                 "meta": meta.get("meta") or {}, "data_b64": data.get("data_b64")}
@@ -419,6 +445,19 @@ class Transfer:
                     totals["deleted"], totals["problems"])
         return report
 
+    def _only_files_here(self, s: Section, records: list[dict], uploaded: set[str]) -> list[dict]:
+        """A record that came without its pictures from another Hestia must not point at files that are not here."""
+        here = uploaded | {f for r in s.records(deleted=True) for f in s.files(r)}
+        gone = {f for r in records for f in s.files(r)} - here
+        for f in sorted(gone):
+            try:
+                self.file_meta(f)
+                gone.discard(f)
+            except TransferError as exc:
+                if exc.status != 404:
+                    raise
+        return [s.without_files(r, gone) if gone & set(s.files(r)) else r for r in records] if gone else records
+
     def _import_section(self, sid: str, block: dict, mode: str, dry_run: bool, sel: dict,
                         files_map: dict[str, str]) -> dict:
         out: dict[str, Any] = {"mode": mode, "added": 0, "updated": 0, "unchanged": 0, "skipped": 0, "deleted": 0,
@@ -452,6 +491,8 @@ class Transfer:
             incoming = [r for r in incoming if r["key"] in keys or s.children(r, keys)]
         if files_map:
             incoming = [_remap(r, files_map) for r in incoming]
+        if s.has_files:
+            incoming = self._only_files_here(s, incoming, set(files_map.values()))
         current = {r["key"]: r for r in s.records(deleted=True)}
         writes, deletes = [], []
         for r in incoming:
@@ -502,7 +543,7 @@ class Transfer:
             except Exception as exc:
                 logger.warning("[🔄] event=transfer_import_write_failed module=%s section=%s error=%s",
                                self.module, sid, exc)
-                raise TransferError(tr("{0}: writing failed ({1})", s.label, exc), 503)
+                raise TransferError(tr("{0}: writing failed ({1})", tr(s.label), exc), 503)
         return out
 
     # ── HTTP ────────────────────────────────────────────────────────────────
@@ -531,7 +572,8 @@ class Transfer:
         def transfer_export(body: dict | None = None):
             body = body or {}
             return guard(self.export, body.get("sections"), since=body.get("since"),
-                         include_files=bool(body.get("include_files")))
+                         include_files=bool(body.get("include_files")),
+                         restore_point=bool(body.get("restore_point")))
 
         @router.get("/files/{blob_id}")
         def transfer_file(blob_id: str):

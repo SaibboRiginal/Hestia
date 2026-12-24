@@ -157,7 +157,7 @@ def guess(hits: list[dict]) -> dict | None:
 def _level(value: Any) -> int | None:
     try:
         n = int(round(float(value)))
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return max(1, min(5, n))
 

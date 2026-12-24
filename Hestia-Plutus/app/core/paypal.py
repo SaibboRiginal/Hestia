@@ -45,7 +45,8 @@ def parse(subject: str, body: str) -> dict[str, Any] | None:
     subject, body = subject or "", body or ""
     text = f"{subject}\n{body}"
     low = text.lower()
-    kind = next((k for k, pattern in _KINDS if re.search(pattern, low)), None)
+    # The subject decides: the text of a receipt also talks about refunds one could ask for.
+    kind = next((k for part in (subject.lower(), low) for k, pattern in _KINDS if re.search(pattern, part)), None)
     if not kind:
         return None
     amount = None

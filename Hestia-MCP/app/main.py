@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import Any, Optional
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from core.service_contract import HestiaServiceBase, ServiceDescriptor
 from core.mcp_settings import settings as mcp_settings
@@ -95,7 +94,8 @@ oauth = OAuthServer(accesses, catalog)   # OAuth 2.1 for claude.ai / ChatGPT con
 
 app = FastAPI(title="Hestia MCP Gateway", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 app.include_router(mcp_settings.router())
 app.include_router(server.router())
 app.include_router(door.router())

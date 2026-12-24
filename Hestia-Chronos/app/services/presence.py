@@ -505,7 +505,10 @@ class PresenceEngine:
 
     def history(self, limit: int = 50) -> list[dict]:
         rows = self._store("GET", "api/presence-store/history", query={"limit": int(limit)}, timeout=8)
-        return rows if isinstance(rows, list) else []
+        if not isinstance(rows, list):
+            from core.archive_client import ArchiveDown
+            raise ArchiveDown("presence history")
+        return rows
 
 
 engine: PresenceEngine | None = None

@@ -320,7 +320,7 @@ Hestia» and other texts about the app keep «Hestia».
 The `agent` frame (a module agent at work) becomes one status line «<job>: al lavoro…» and one step per start/end in the reasoning block (`ReplyRenderer.on_agent`); the label is translated with `tr`. Dossier `docs/work/2026-11-06-modules-as-agents`.
 
 ## Choices, cards and tests of daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
-- **Pickers** (`menu/pickers.py`): a field that names a thing (routine, garment, reminder, forge task, setting…) is a list
+- **Pickers** (`menu/pickers.py`): a field that names a thing (routine, garment, reminder, memory clean-up, forge task, setting…) is a list
   of buttons read from its module, never an id to type. A choice can fill other fields (`filled_by_choice`), leave out what
   was already chosen (`other_than`) or keep only the rows the action can work on (`having`, `proposable`). Nothing to
   choose from: an optional field is skipped, a required one says so.
@@ -345,7 +345,7 @@ while reading a file arrives like in any other turn. `session_store` writes whol
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the button beside the message box opens Hestia (its call was wrong and it was never set). At startup the bot takes again the queued messages that a stopped run left half way. Buttons of an older card never act on the action open now; «Cancel» of a rename gives the next text back to the chat; a result written in the navigation card is not deleted by the next one; the detail of a waiting notification shows its formatted text, its question and its form; long messages are split without cutting a tag; a month in words without the year is the next one; an import writes nothing when the copy of before could not be made; a multi-message notification is withdrawn whole; the bot works with eight threads.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the button beside the message box opens Hestia (its call was wrong and it was never set). At startup the bot takes again the queued messages that a stopped run left half way. Buttons of an older card never act on the action open now; «Cancel» of a rename gives the next text back to the chat; a result written in the navigation card is not deleted by the next one; the detail of a waiting notification shows its formatted text, its question and its form; long messages are split without cutting a tag; a month in words without the year is the next one; an import writes nothing when the copy of before could not be made; a multi-message notification is withdrawn whole; the bot works with eight threads. Which files are readable is decided by `hestia_common.file_kinds`, the same list as Oracle: also `audio/x-m4a`, `.md` without a type, CSV declared as Excel, code files. the standalone compose of the module builds again (from the repository: the shared code lives outside its folder). The answer about a file is followed again when its stream breaks, like a typed one. The alert to turn off or on again and the commitment to close are chosen from their list; an alert that is off is offered to turn it on. Turning off an alert no longer says that it cannot be undone.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

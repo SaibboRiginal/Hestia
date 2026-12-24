@@ -156,7 +156,8 @@ export class AthenaDiary extends HestiaElement {
     return html`<div class="page"><div class="two">
         ${this.renderMe(this.days[0].me || {})}
         <div class="days">${this.days.map((d, i) => { const list = [...(d.waiting || []), ...d.entries]; return html`<section class="card day"><h2>${this.dayName(d.day)}</h2>
-            ${list.length ? html`<ol>${list.map(e => this.entry(e, !i))}</ol>` : html`<p class="muted" style="margin:0">${i ? tr('A quiet day: nothing to tell.') : tr('Nothing yet today: what I do appears here.')}</p>`}
+            ${d.missing ? html`<p class="muted" style="margin:0">${tr("I can't read everything about this day right now.")}</p>` : nothing}
+            ${d.missing && !list.length ? nothing : list.length ? html`<ol>${list.map(e => this.entry(e, !i))}</ol>` : html`<p class="muted" style="margin:0">${i ? tr('A quiet day: nothing to tell.') : tr('Nothing yet today: what I do appears here.')}</p>`}
             ${d.waiting_total > (d.waiting || []).length ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.host.navigate('notifications', { filter: 'pending' }, 'hermes')}>${tr('See all my questions ({0})', d.waiting_total)}</hxk-button>` : nothing}</section>`; })}
           <hxk-button class="more" variant="ghost" ?loading=${this.busy === 'older'} @click=${() => this.older()}>${tr('The day before')}</hxk-button></div>
       </div>

@@ -11,7 +11,6 @@ import sys
 import requests
 from hestia_common import input_errors
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from . import models, database, schema, schemas
 from .database import engine, SessionLocal
@@ -56,8 +55,8 @@ app = FastAPI(title="Hestia-Archive Vault",
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 database.refuse_impossible_rows(app)
 app.add_middleware(database.OneSeatEach)
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # Include all domain routers
 app.include_router(archive.router)
@@ -255,7 +254,7 @@ _HUB_REGISTRATION_PAYLOAD = {
     "capabilities": {
         "when_to_use": "automatic alerts the owner gets (which are on, switch one off or on), backups of their data, feedback on answers",
         "mcp_endpoint": f"{os.getenv('ARCHIVE_SERVICE_BASE_URL', 'http://hestia_archive:19002').rstrip('/')}/mcp",
-        "manual": "notifications_active = the automatic alerts that are on, notification_disable/notification_enable by "
+        "manual": "notifications_active = the automatic alerts, on and off, notification_disable/notification_enable by "
                   "id. backup_status/backup_list read; backup_run only when the owner asks; feedback_submit stores a "
                   "rating of an answer.",
         "title": "Backup",
@@ -278,9 +277,10 @@ _HUB_REGISTRATION_PAYLOAD = {
                 "title": "Automatic alerts",
                 "telegram_group": "notifications",
                 "telegram": {"section": "Automatic alerts", "label": "Automatic alerts"},
-                "description": "Show the active automatic notifications",
+                "description": "Show the automatic alerts, the ones turned off too (is_active false)",
                 "method": "GET",
                 "path": "/api/subscriptions/active",
+                "query_template": {"state": "all"},
                 "clients": ["telegram", "ui"],
                 "response_mode": "raw_json",
             },
@@ -307,16 +307,6 @@ _HUB_REGISTRATION_PAYLOAD = {
                 "path": "/api/subscriptions/$arg.subscription_id/active",
                 "body_template": {"is_active": False},
                 "arguments_help": "subscription_id=<id>",
-                "arg_picker": {
-                    "arg": "subscription_id",
-                    "source": {
-                        "service": "archive",
-                        "method": "GET",
-                        "path": "/api/subscriptions/active",
-                    },
-                    "value_field": "subscription_id",
-                    "label_fields": ["domain", "event_type", "filters"],
-                },
                 "clients": ["telegram", "ui"],
                 "response_mode": "oracle_natural",
                 "response_prompt": "Confirm clearly that the notification is off.",
@@ -331,16 +321,6 @@ _HUB_REGISTRATION_PAYLOAD = {
                 "path": "/api/subscriptions/$arg.subscription_id/active",
                 "body_template": {"is_active": True},
                 "arguments_help": "subscription_id=<id>",
-                "arg_picker": {
-                    "arg": "subscription_id",
-                    "source": {
-                        "service": "archive",
-                        "method": "GET",
-                        "path": "/api/subscriptions/active",
-                    },
-                    "value_field": "subscription_id",
-                    "label_fields": ["domain", "event_type", "filters"],
-                },
                 "clients": ["telegram", "ui"],
                 "response_mode": "oracle_natural",
                 "response_prompt": "Confirm clearly that the notification is on again.",

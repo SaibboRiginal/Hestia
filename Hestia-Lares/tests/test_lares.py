@@ -102,3 +102,46 @@ def test_endpoints_and_tools(monkeypatch):
     assert c.post("/api/home/entities/light.cucina/off").json()["ok"] is True
     assert c.get("/api/home/persons/options").json()["options"][1]["value"] == "person.me"
     assert c.post("/api/home/tools/command", json={"device": "Luce cucina", "command": "boh"}).json().get("error")
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ───────────
+def _with(home, *rows):
+    for eid, state in rows:
+        home.changed({"entity_id": eid, "state": state, "attributes": {"friendly_name": eid.split(".")[1]}})
+
+
+def test_each_kind_of_device_gets_its_own_service(lh):
+    home, ha, _ = lh
+    home.listening()
+    _with(home, ("cover.sala", "open"), ("lock.porta", "locked"), ("climate.casa", "heat"))
+    for ref, cmd, service in (("cover.sala", "on", "open_cover"), ("cover.sala", "off", "close_cover"), ("lock.porta", "toggle", "unlock"),
+                              ("lock.porta", "close", "lock")):
+        home.command(ref, cmd)
+        assert ha.calls[-1][1] == service
+    for ref, cmd, value in (("light.cucina", "open", None), ("light.cucina", "on", "boh"), ("climate.casa", "on", "nan"), ("sensor.temp_sala", "on", None)):
+        with pytest.raises(Invalid):
+            home.command(ref, cmd, value)
+    assert home.command("climate.casa", "on", "21,5")["reversible"] is False and ha.calls[-1][2]["temperature"] == 21.5
+    with pytest.raises(Invalid):
+        home.add_favorite("sensor.temp_sala")
+
+
+def test_a_lost_line_is_not_called_connected(lh, monkeypatch):
+    from app.core.ha import HAError
+    home, ha, pres = lh
+    home.listening()
+    home.lost()
+    home._loaded = float("-inf")
+
+    def down():
+        raise HAError("spenta")
+    monkeypatch.setattr(ha, "states", down)
+    assert home.status()["connected"] is False
+    monkeypatch.undo()
+    assert home.status()["connected"] is True                        # read again by itself while the push is down
+    home.changed({"entity_id": "light.cucina", "removed": True})
+    assert "light.cucina" not in home.entities
+    n = len(pres.signals)
+    home._told = float("-inf")
+    _with(home, ("light.nuova", "on"))
+    assert len(pres.signals) == n + 1                                # nobody moved for hours: still at home

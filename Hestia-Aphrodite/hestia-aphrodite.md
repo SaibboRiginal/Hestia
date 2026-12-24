@@ -95,7 +95,7 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Names and reasons of the built-in themes and characters are translated where they are shown.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The days ahead have limits (1 to 400).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The days ahead have limits (1 to 400). sheets with impossible sizes, characters deleted while they are drawn, a first drawing that fails and rows without poses are all handled; profile dates can be removed; colours are always `#RRGGBB`. «Draw it again» is offered on a pose only once the still one is there: the others are drawn from it.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

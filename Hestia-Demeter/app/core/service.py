@@ -17,7 +17,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from hestia_common.search import named
-from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
+from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_demeter.service")
@@ -43,9 +43,13 @@ def parse_estimate(text: str | None) -> dict | None:
         kcal = int(round(float(raw.get("kcal"))))
         protein = raw.get("protein")
         protein = int(round(float(protein))) if protein not in (None, "") else None
-    except (ValueError, TypeError, AttributeError):
+    except (ValueError, TypeError, AttributeError, OverflowError):
         return None
     return {"kcal": kcal, "protein": protein} if 0 < kcal < 5000 else None
+
+
+def _amount(value: Any, what: str, top: int) -> int | None:
+    return number(value, what, whole=True, low=0, high=top)
 
 
 class Nutrition:
@@ -73,9 +77,11 @@ class Nutrition:
         rules = body.get("rules", old["rules"])
         if isinstance(rules, str):
             rules = [r.strip() for r in re.split(r"[\n;]", rules) if r.strip()]
-        data = {"kcal": int(body["kcal"]) if body.get("kcal") not in (None, "") else old["kcal"],
-                "protein": int(body["protein"]) if body.get("protein") not in (None, "") else old["protein"],
-                "rules": [str(r)[:200] for r in rules][:30], "notes": str(body.get("notes", old["notes"]))[:2000],
+        kcal, protein = (number(body.get(k, old[k]), what, whole=True) for k, what in (("kcal", "kcal"), ("protein", tr("protein"))))
+        if protein is not None and not 0 <= protein <= 1000:
+            raise Invalid(tr("{0}: a number from {1} to {2} is needed", tr("protein"), 0, 1000))
+        data = {"kcal": kcal, "protein": protein or None,
+                "rules": [str(r)[:200] for r in rules or []][:30], "notes": str(body.get("notes", old["notes"]) or "")[:2000],
                 "updated_at": now_iso()}
         if data["kcal"] is not None and not 800 <= data["kcal"] <= 6000:
             raise Invalid(tr("kcal per day between 800 and 6000"))
@@ -95,9 +101,9 @@ class Nutrition:
         except ValueError:
             raise Invalid(tr("date YYYY-MM-DD")) from None
         slot = slot if slot in SLOTS else guess_slot(now)
+        kcal, protein = _amount(kcal, "kcal", 10_000), _amount(protein, tr("protein"), 1_000)
         meal = {"date": d.isoformat(), "slot": slot, "text": text,
-                "kcal": int(kcal) if kcal not in (None, "") else None,
-                "protein": int(protein) if protein not in (None, "") else None,
+                "kcal": kcal, "protein": protein,
                 "estimated": False, "source": source, "at": now_iso()}
         mid = new_id("m")
         self.store.upsert("meal", mid, meal, at=f"{d.isoformat()}T12:00:00+00:00")
@@ -114,9 +120,10 @@ class Nutrition:
         out = parse_estimate(self.hub.llm(
             f"Meal: {meal['text']}. Estimate normal portions. Answer ONLY JSON {{\"kcal\": n, \"protein\": g}}.",
             use_case=ESTIMATE_USE, max_tokens=60, temperature=0))
-        if not out:
-            return {**meal, "id": mid}
-        meal = {**meal, **out, "estimated": True}
+        now = self.store.data("meal", mid)                       # the model takes a while: deleted, or the owner wrote the numbers
+        if not out or not now or now.get("kcal") is not None or now["text"] != meal["text"]:
+            return {**(now or meal), "id": mid}
+        meal = {**now, **out, "estimated": True}
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
         return {**meal, "id": mid}
 
@@ -130,12 +137,16 @@ class Nutrition:
         meal = self.store.data("meal", mid)
         if not meal:
             raise NotFound(tr("meal not found"))
-        for k in ("text", "slot"):
-            if body.get(k):
-                meal[k] = str(body[k])[:500]
+        if body.get("slot") in SLOTS:
+            meal["slot"] = body["slot"]
+        text = str(body.get("text") or "").strip()[:500]
+        if text and text != meal["text"]:
+            if meal.get("estimated"):                            # the numbers were of the other dish
+                meal.update(kcal=None, protein=None, estimated=False)
+            meal["text"] = text
         for k in ("kcal", "protein"):
             if k in body:
-                meal[k] = int(body[k]) if body[k] not in (None, "") else None
+                meal[k] = _amount(body[k], tr("protein") if k == "protein" else k, 10_000)
                 meal["estimated"] = False
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
         return {**meal, "id": mid}
@@ -190,13 +201,13 @@ class Nutrition:
         tod = body.get("time_of_day") or old.get("time_of_day") or "morning"
         if tod not in TIMES:
             raise Invalid(tr("time: ") + ", ".join(TIMES))
-        days = body.get("days", old.get("days") or [])
-        data = {"name": name, "dose": str(body.get("dose", old.get("dose") or ""))[:60], "time_of_day": tod,
-                "days": sorted({int(d) for d in days if 0 <= int(d) <= 6}),
+        days = [number(d, tr("days"), whole=True) for d in (body.get("days", old.get("days")) or [])]
+        data = {"name": name, "dose": str(body.get("dose", old.get("dose")) or "")[:60], "time_of_day": tod,
+                "days": sorted({d for d in days if d is not None and 0 <= d <= 6}),
                 "training_days_only": bool(body.get("training_days_only", old.get("training_days_only", False))),
                 "with_food": bool(body.get("with_food", old.get("with_food", False))),
                 "status": body.get("status") if body.get("status") in ("active", "paused") else
-                old.get("status") or "active", "notes": str(body.get("notes", old.get("notes") or ""))[:500],
+                old.get("status") or "active", "notes": str(body.get("notes", old.get("notes")) or "")[:500],
                 "updated_at": now_iso()}
         sid = old.get("id") or new_id("s")
         self.store.upsert("supplement", sid, data, ref_id=name.casefold())
@@ -220,11 +231,11 @@ class Nutrition:
 
     def take(self, ref: str, day: str = "") -> dict:
         s = self.find_supplement(ref)
-        d = day[:10] if day else self.today().isoformat()
+        d = date.fromisoformat(day[:10]).isoformat() if day else self.today().isoformat()
         iid = f"{s['id']}-{d}"
         self.store.upsert("intake", iid, {"supplement_id": s["id"], "date": d, "at": now_iso()}, parent_id=s["id"],
                           at=f"{d}T12:00:00+00:00")
-        self.on_event("done", {"need_id": f"supplement.{s['id']}", "at": now_iso()})
+        self.on_event("done", {"need_id": f"supplement.{s['id']}", "at": now_iso() if d == self.today().isoformat() else f"{d}T12:00:00+00:00"})
         return {"taken": True, "name": s["name"], "date": d}
 
     def untake(self, ref: str, day: str = "") -> dict:
@@ -251,7 +262,9 @@ class Nutrition:
     def review(self, start: date, end: date) -> dict:
         days = [start + timedelta(days=i) for i in range((end - start).days)]
         due = sum(1 for d in days for s in self.supplements() if self._due_on(s, d) and not s.get("training_days_only"))
-        done = sum(1 for r in self.store.all("intake") if start.isoformat() <= r["data"].get("date", "") < end.isoformat())
+        counted = {s["id"] for s in self.supplements() if not s.get("training_days_only")}        # the same that are due
+        done = sum(1 for r in self.store.all("intake") if start.isoformat() <= r["data"].get("date", "") < end.isoformat()
+                   and r["data"].get("supplement_id") in counted)
         diet, notes = self.diet(), []
         if diet["kcal"]:
             logged = [self.day_summary(d) for d in days]

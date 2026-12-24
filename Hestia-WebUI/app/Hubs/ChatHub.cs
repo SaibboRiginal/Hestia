@@ -211,7 +211,7 @@ public class ChatHub : Hub
                         break;
                     }
                     await Clients.Caller.SendAsync("ReceiveEvent",
-                        new { type = "error", content = evt.Content }, ct);
+                        new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") }, ct);
                     break;
                 }
                 if (evt.Type == OracleStreamService.UnavailableType)
@@ -304,7 +304,7 @@ public class ChatHub : Hub
         {
             var (status, payload) = await _hubClient.RouteRawAsync("oracle", "/api/chat/question-answer", HttpMethod.Post, new
             {
-                session_id = _sessionManager.GetSession(),
+                session_id = string.IsNullOrWhiteSpace(message.SessionId) ? _sessionManager.GetSession() : message.SessionId.Trim(),
                 question_id = questionId,
                 answer = answer,
                 client = "webui"
@@ -336,6 +336,9 @@ public class ChatHub : Hub
                 await Clients.Caller.SendAsync("ReceiveEvent",
                     new { type = "resume", question_id = questionId, message = resumeMsg.GetString() ?? "" });
             }
+            else if (status >= 500)
+                await Clients.Caller.SendAsync("ReceiveEvent",
+                    new { type = "error", content = Texts.Tr("The answer did not arrive: try again from the notifications") });
             else if (status >= 400)
             {
                 await Clients.Caller.SendAsync("ReceiveEvent", new

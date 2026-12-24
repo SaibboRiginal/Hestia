@@ -9,7 +9,7 @@
 import { LitElement, css, html, nothing, tokens, tr } from '@hestia/webui-sdk';
 import { type CalEvent, type CalWeather, NO_WEATHER, TYPE_META, fire } from '../models';
 import { extLines } from './month';
-import { DAY_MS, addDays, addMinutes, dayKey, fmt, isSameDay, isToday, minutesOfDay, snap, startOfDay } from '../date';
+import { addDays, addMinutes, dayKey, fmt, isSameDay, isToday, minutesOfDay, snap, startOfDay } from '../date';
 import type { FrequentMode, WindowsMode } from '../prefs';
 import { calStyles, ic, wxChip } from '../ui';
 
@@ -151,7 +151,7 @@ export class ChronosCalGrid extends LitElement {
         continue;
       }
       days.forEach((d, i) => {
-        const ds = startOfDay(d), de = new Date(ds.getTime() + DAY_MS);
+        const ds = startOfDay(d), de = addDays(ds, 1);
         if (e <= ds || s >= de) return;
         const segStart = s < ds ? ds : s, segEnd = e > de ? de : e;
         const top = minutesOfDay(segStart) / 60 * HOUR;

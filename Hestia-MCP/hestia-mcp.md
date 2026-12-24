@@ -198,4 +198,4 @@ The token just created is wrapped inside its card on the phone; its title is in 
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the answer to an external AI when the archive cannot be reached no longer contains the internal address.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the checks on a token no longer stop the other calls; a tool that answers `(ok, payload)` is unwrapped and a failure is marked `isError`; the days of an access have limits.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the checks on a token no longer stop the other calls; a tool that answers `(ok, payload)` is unwrapped and a failure is marked `isError`; the days of an access have limits. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. a token with «All tools» unticked and none chosen is refused (it opened every tool); the result of a command never lands under another one. The standalone compose builds from the repository and starts without `app/.env`.

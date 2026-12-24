@@ -26,7 +26,7 @@ def test_a_second_host_leaves_the_first_alone_and_stop_ends_it(home, monkeypatch
 
     def popen(cmd, **kw):
         started.append(cmd)
-        return real([sys.executable, "-c", "import time; time.sleep(60)"], creationflags=0)
+        return real([sys.executable, "-c", "import time; time.sleep(60)"])
     monkeypatch.setattr(host.subprocess, "Popen", popen)
     first = threading.Thread(target=host.keep_running, args=(io.StringIO(),))
     first.start()

@@ -204,22 +204,21 @@ def _holidays(start: date, end: date) -> list[dict]:
 
 
 def span(first: date, last: date, own: bool = False) -> list[dict]:
-    """Everything from ``first`` to ``last`` (both included), in order; a source that fails is left out (logged)."""
+    """Everything from ``first`` to ``last`` (both included), in order; a source that fails is left out (logged), the
+    store of the events and of the agenda is not: without it the days would look free."""
     start, end = _bounds(first)[0], _bounds(last)[1]
     rows: list[dict] = []
 
     def add(name: str, build) -> None:
         try:
             rows.extend(build())
+        except archive_client.ArchiveDown:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=calendar_source_failed source=%s error=%s fallback=without", name, exc)
 
     add("events", lambda: _events(start, end))
-    items: list[dict] = []
-    try:
-        items = A.list_items(include_cancelled=True)
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("[🔄] event=calendar_source_failed source=agenda error=%s fallback=without", exc)
+    items = A.list_items(include_cancelled=True)
     add("agenda", lambda: _from_agenda(items, start, end, own))
     add("plan", lambda: _from_plan(items, first, last + timedelta(days=1)))
     add("holidays", lambda: _holidays(first, last + timedelta(days=1)))

@@ -90,8 +90,11 @@ export class ChronosWeek extends HestiaElement {
     this.onHost('visible', () => this.load());
   }
 
+  private asked = 0;
   private async load() {
+    const mine = ++this.asked;
     const r = await this.host.api('GET', `${C}/week`, { query: this.ref ? { date: this.ref } : {} });
+    if (mine !== this.asked) return;      // another week was opened meanwhile
     if (!r.ok) { this.error = r.status === 0 ? tr('Unavailable') : r.error || tr('Unavailable'); return; }
     this.error = ''; this.data = r.data;
     if (!r.data.days.some((d: any) => d.date === this.day)) this.day = r.data.days[0]?.date || this.day;
@@ -99,7 +102,9 @@ export class ChronosWeek extends HestiaElement {
   }
 
   private async loadReview() {
+    const mine = this.asked;
     const r = await this.host.api('GET', `${C}/review`, { query: this.data ? { date: this.data.start } : {} });
+    if (mine !== this.asked) return;
     this.review = r.ok && Array.isArray(r.data?.modules) ? r.data.modules : [];
   }
 
@@ -244,7 +249,7 @@ export class ChronosWeek extends HestiaElement {
   }
 
   render() {
-    if (this.error) return html`<div class="page"><hxk-page-head heading=${tr("Your week")}></hxk-page-head><hxk-state kind="offline" text=${this.error}></hxk-state></div>`;
+    if (this.error) return html`<div class="page"><hxk-page-head heading=${tr("Your week")}></hxk-page-head><hxk-state kind="offline" text=${this.error} @retry=${() => this.load()}></hxk-state></div>`;
     const d = this.data;
     if (!d) return html`<div class="page"><hxk-page-head heading=${tr("Your week")}></hxk-page-head><hxk-state kind="loading"></hxk-state></div>`;
     const today = isoDay(new Date());

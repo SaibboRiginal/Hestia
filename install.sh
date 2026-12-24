@@ -27,7 +27,7 @@ default_dir() {
   printf '%s' "$here/Hestia"
 }
 HESTIA_DIR="${HESTIA_DIR:-$(default_dir)}"
-CHANNEL="${HESTIA_CHANNEL:-stable}"
+CHANNEL="${HESTIA_CHANNEL:-}"   # empty = as the folder is now (resolve_channel), stable for a new one
 ACTION="install"
 RAM_GB=0
 FREE_GB=0
@@ -116,7 +116,7 @@ usage() {
   cat <<'TXT'
 Hestia installer (Linux, macOS)
   --dir PATH            install folder (default: where you launch it; a Hestia folder is used as it is)
-  --channel stable      latest release, ready-made images (default)
+  --channel stable      latest release, ready-made images (default for a new install; a re-run keeps yours)
   --channel latest      latest code on main, built here
   --lang CODE           language of the messages, e.g. en, it (default: the computer's)
   --update / --repair   same as no option: resume, repair, update
@@ -158,6 +158,7 @@ retry() {  # retry <what> <cmd...>: 3 tries, backoff 2/4/8 s
 }
 
 has() { command -v "$1" >/dev/null 2>&1; }
+has_tty() { (: < /dev/tty) 2>/dev/null; }   # someone to ask: the file is always there, a terminal behind it is not
 
 state_done() { [ -f "$STATE_FILE" ] && grep -qx "$1" "$STATE_FILE"; }
 state_mark() { [ "$DRY_RUN" = 1 ] && return 0; mkdir -p "$STATE_DIR"; state_done "$1" || echo "$1" >> "$STATE_FILE"; }
@@ -243,9 +244,17 @@ port_holder() {   # prints «container:<name>» or «program:<name>» or nothing
   return 0
 }
 
+# The folder a container was started from, "" when unknown.
+started_from() { dk inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$1" 2>/dev/null || true; }
+real_dir() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+
 ports_check() {
-  # Only on a first install: a running Hestia of course holds its own ports.
-  grep -q '^hestia_hub$' < <(dk ps --format '{{.Names}}' 2>/dev/null) && return 0
+  # A Hestia running from this same folder of course holds its own ports; one started from another folder does not
+  # count: its containers have our names, and everything would be downloaded only to stop at «name already in use».
+  if grep -q '^hestia_hub$' < <(dk ps --format '{{.Names}}' 2>/dev/null); then
+    local from; from="$(started_from hestia_hub)"
+    [ -z "$from" ] || [ "$(real_dir "$from")" = "$(real_dir "$HESTIA_DIR")" ] && return 0
+  fi
   local busy="" others="" hestia="" port holder
   local ports="19001 19002 19015 5432"
   [ "$ROLE" = satellite ] && ports="19001 19021 19014"
@@ -264,18 +273,23 @@ ports_check() {
   log "ports_busy ports=\"${busy# }\" hestia=\"${hestia# }\" others=\"${others# }\""
   [ -n "$others" ] && fail "$(t "these ports are already used by another program:{0}. Close it and run again." "$others")"
   [ -z "$hestia" ] && return 0
-  # Another Hestia is on: stop all of its containers (they start again with docker start; data stays in its volumes).
+  # Another Hestia is on: stop all of its containers. When Docker knows it under another name (a folder not called
+  # «Hestia») its containers also go, or their names stay taken; its data stays in its volumes.
   local first where place answer="n" running
   first="$(echo $hestia | awk '{print $1}')"
-  where="$(dk inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$first" 2>/dev/null)"
+  where="$(started_from "$first")"
   place="${where:-$(t "another folder")}"
   running="$(dk ps --format '{{.Names}}' 2>/dev/null | grep '^hestia_' | tr '\n' ' ')"
   say "$(t "Another Hestia is already on ({0}) and holds the ports Hestia needs." "$place")"
-  [ -r /dev/tty ] && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
-  [ -r /dev/tty ] || answer="n"
+  has_tty && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
+  has_tty || answer="n"
   case "$answer" in [nN]*) fail "$(t "stop the other Hestia first (docker stop on its containers), then run again.")" ;; esac
   # shellcheck disable=SC2086
   [ "$DRY_RUN" = 1 ] || dk stop $running >/dev/null 2>&1 || true
+  if [ "$DRY_RUN" != 1 ] && [ "$(dk inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$first" 2>/dev/null)" != "$PROJECT" ]; then
+    # shellcheck disable=SC2046
+    dk rm $(dk ps -a --format '{{.Names}}' | grep '^hestia_') >/dev/null 2>&1 || true
+  fi
   log "other_hestia_stopped where=\"$place\""
   say "$(t "Other Hestia stopped: its data stays where it was.")"
   return 0
@@ -509,6 +523,14 @@ write_hardware() {
   printf '{"os": "%s", "ram_gb": %s, "free_gb": %s, "gpu": "%s", "vram_gb": %s, "role": "%s", "lan_ip": "%s"}\n' \
     "$OS" "$RAM_GB" "$FREE_GB" "$gpu" "${vram:-0}" "$ROLE" "$LAN_IP" > "$HESTIA_DIR/.hestia-install/hardware.json"
   log "hardware gpu=\"$gpu\" vram_gb=${vram:-0} role=$ROLE lan_ip=$LAN_IP"
+}
+
+# A re-run keeps the channel in use: an installed folder on a branch follows the latest code, one on a tag the
+# releases. Without this a repair took a folder on the latest code back to the older release.
+resolve_channel() {
+  CHANNEL=stable
+  if [ -f "$HESTIA_DIR/.hestia-install/hardware.json" ] && has git \
+    && git -C "$HESTIA_DIR" symbolic-ref --quiet HEAD >/dev/null 2>&1; then CHANNEL=news; fi
 }
 
 # ── machines: role, LAN address, link to the central one (docs/work/2026-10-30-one-click-setup §4.0) ─────────────
@@ -784,7 +806,7 @@ uninstall() {
     say "$(t "WARNING: I delete Hestia AND ALL ITS DATA (memories, chats, settings). There is no way back.")"
     local typed=""
     word="$(t "DELETE")"
-    [ -r /dev/tty ] && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
+    has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     run_quiet_compose down -v --remove-orphans || true
     # The data folders were written by the containers, as root: without sudo they would stay there.
@@ -827,6 +849,7 @@ parse_args() {
   load_texts
   # Absolute: docker takes a relative folder for the name of a volume.
   case "$HESTIA_DIR" in /*) ;; \~|\~/*) HESTIA_DIR="$HOME${HESTIA_DIR#\~}" ;; .) HESTIA_DIR="$PWD" ;; *) HESTIA_DIR="$PWD/${HESTIA_DIR#./}" ;; esac
+  [ -n "$CHANNEL" ] || resolve_channel
   case "$CHANNEL" in latest) CHANNEL=news ;; esac
   case "$CHANNEL" in stable|news) ;; *) fail "$(t "unknown channel: {0} (stable or latest)" "$CHANNEL")" ;; esac
   case "$ROLE" in ''|all|central|satellite) ;; *) fail "$(t "unknown role: {0} (all, central or satellite)" "$ROLE")" ;; esac
@@ -850,7 +873,7 @@ main() {
   log "install_start action=$ACTION channel=$CHANNEL dry_run=$DRY_RUN"
   detect_os
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
-  say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "$CHANNEL")"
+  say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
   preflight
   resolve_role
   ensure_git;    state_mark git

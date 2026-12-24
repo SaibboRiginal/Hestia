@@ -106,7 +106,7 @@ export class EchoYourVoice extends HestiaElement {
     const r = await this.host.api('DELETE', `${API}/dictionary/${encodeURIComponent(w)}`);
     this.busy = '';
     if (!r.ok) { this.host.toast(r.error || tr('f::Not removed'), 'warning'); return; }
-    this.host.toast(tr('Word removed'), 'success', { label: tr('Cancel'), run: async () => {
+    this.host.toast(tr('Word removed'), 'success', { label: tr('Undo'), run: async () => {
       await this.host.api('POST', `${API}/dictionary`, { body: { word: w } }); this.load(); } });
     this.load();
   }

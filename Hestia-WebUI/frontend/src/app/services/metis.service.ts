@@ -14,6 +14,8 @@ interface Tap { client: 'webui'; kind: TapKind; ref: string; label?: string; at:
 
 const FLUSH_MS = 20_000;
 const MAX_BATCH = 40;
+/** Offline for days: only the latest are worth sending. */
+const MAX_KEPT = 400;
 
 /**
  * Usage taps and suggestions of the WebUI (dossier 2026-10-24-whole-cindy-brainstorm C11 + C14, W7): every page
@@ -65,7 +67,7 @@ export class MetisService {
     if (!this.queue.length || !this.plugins.modules().has('metis')) return;
     const taps = this.queue.splice(0, MAX_BATCH);
     const r = await this.plugins.call('metis', 'POST', '/api/metis/usage', { body: { taps } });
-    if (!r.ok && r.status === 0) this.queue.unshift(...taps.slice(-MAX_BATCH));   // offline: retry on the next tap
+    if (!r.ok && r.status === 0) this.queue = [...taps, ...this.queue].slice(-MAX_KEPT);   // offline: retry on the next tap, the oldest go first
   }
 
   async loadNow(): Promise<void> {

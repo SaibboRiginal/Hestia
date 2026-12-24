@@ -44,8 +44,10 @@ export class OracleUsage extends HestiaElement {
   }
 
   async load() {
+    const days = this.days;
     const q = (group: string) => this.host.api('GET', `${API}/usage`, { query: { group, days: this.days } });
     const [mod, day, ses, step] = await Promise.all([q('module'), q('day'), q('session'), q('step')]);
+    if (days !== this.days) return;           // the period changed meanwhile: the newer answer counts
     if (!mod.ok) { this.error = mod.error || tr('Usage not available'); return; }
     this.error = '';
     this.data = { modules: mod.data.rows || [], days: day.ok ? day.data.rows : [], sessions: ses.ok ? ses.data.rows : [],
@@ -55,6 +57,7 @@ export class OracleUsage extends HestiaElement {
   private async openSession(id: string) {
     this.session = id; this.calls = null;
     const r = await this.host.api('GET', `${API}/usage/calls`, { query: { session_id: id, days: this.days, limit: 200 } });
+    if (this.session !== id) return;
     this.calls = r.ok ? r.data.rows || [] : [];
   }
 
@@ -74,7 +77,7 @@ export class OracleUsage extends HestiaElement {
   private module(r: any) {
     const hours = Number(this.days) * 24;
     return html`<hxk-card heading=${r.module}>
-      <div class="kv"><span class="muted">${tr("Calls")}</span><span>${num(r.calls)} · ${num(r.calls / hours)}/ora</span></div>
+      <div class="kv"><span class="muted">${tr("Calls")}</span><span>${num(r.calls)} · ${tr("{0} per hour", num(r.calls / hours))}</span></div>
       <div class="kv"><span class="muted">${tr("Tokens in / out")}</span><span>${num(r.input_tokens)} / ${num(r.output_tokens)}</span></div>
       <div class="kv"><span class="muted">${tr("From the cache")}</span><span>${pct(r.cached_tokens, r.input_tokens)}</span></div>
       <div class="kv"><span class="muted">${tr("Largest prompt")}</span><span>${num(r.max_input_tokens)}${r.context_window ? tr(" of {0}", num(r.context_window)) : ''}</span></div>

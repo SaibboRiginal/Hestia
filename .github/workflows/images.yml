@@ -99,6 +99,8 @@ jobs:
           PKG: ${{ needs.plan.outputs.package }}
           VER: ${{ needs.plan.outputs.version }}
         run: |
+          # Rebuilding an older tag by hand must not take «latest» back to it.
+          newest="$(git ls-remote --tags --refs "https://github.com/$GITHUB_REPOSITORY" 'v*.*.*' | sed 's|.*/v||' | sort -V | tail -n 1)"
           missing=""
           for svc in $(echo "$SERVICES" | python3 -c 'import json,sys; print(" ".join(i["service"] for i in json.load(sys.stdin)))'); do
             sources=""
@@ -113,7 +115,9 @@ jobs:
               echo "::error::no image built for $svc"
               continue
             fi
-            docker buildx imagetools create -t "$PKG:$svc-$VER" -t "$PKG:$svc-latest" $sources
+            tags="-t $PKG:$svc-$VER"
+            if [ "$VER" = "$newest" ]; then tags="$tags -t $PKG:$svc-latest"; fi
+            docker buildx imagetools create $tags $sources
             echo "event=release_image service=$svc version=$VER sources=$(echo $sources | wc -w)"
           done
           if [ -n "$missing" ]; then

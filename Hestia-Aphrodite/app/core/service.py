@@ -9,6 +9,7 @@ asked to the image module (``POST /api/images/jobs`` with a callback here); clie
 from __future__ import annotations
 
 import logging
+import re
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
@@ -78,6 +79,14 @@ def holiday(day: date) -> str | None:
     return None
 
 
+def month_day(value: Any) -> bool:
+    """``MM-DD`` of a real day (29 February too)."""
+    try:
+        return bool(re.fullmatch(r"[0-9]{2}-[0-9]{2}", str(value))) and bool(date.fromisoformat(f"2024-{value}"))
+    except ValueError:
+        return False
+
+
 def season(day: date) -> str:
     md = (day.month, day.day)
     if (3, 21) <= md < (6, 21):
@@ -117,16 +126,21 @@ class Appearance:
     def save_profile(self, body: dict, key: str | None = None) -> dict:
         old = self.profile(key) if key else {}
         name = str(body.get("name") or old.get("name") or "").strip()[:40]
+        if key in BUILTIN and name == tr(BUILTIN[key]["name"]):
+            name = BUILTIN[key]["name"]                         # it comes back as it is shown: kept in every language
         if not name:
             raise Invalid(tr("a name is needed"))
         effect = body.get("effect") or old.get("effect") or "none"
         if effect not in EFFECTS:
             raise Invalid(tr("effect: ") + ", ".join(EFFECTS))
         palette = body.get("palette") if isinstance(body.get("palette"), dict) else old.get("palette") or {}
-        when = body.get("when") if isinstance(body.get("when"), dict) else old.get("when")
-        if when and not all(isinstance(when.get(k), str) and len(when[k]) == 5 for k in ("from", "to")):
+        when = body["when"] if isinstance(body.get("when"), dict) or ("when" in body and not body["when"]) else old.get("when")   # empty = no dates
+        if when and not all(month_day(when.get(k)) for k in ("from", "to")):
             raise Invalid(tr("when: {from: MM-DD, to: MM-DD}"))
-        data = {"name": name, "palette": {k: str(v)[:9] for k, v in palette.items() if k in ("accent", "accent2")},
+        palette = {k: str(v).strip() for k, v in palette.items() if k in ("accent", "accent2") and v}
+        if not all(re.fullmatch(r"#[0-9A-Fa-f]{6}", v) for v in palette.values()):
+            raise Invalid(tr("a colour is written like #7C3AED"))
+        data = {"name": name, "palette": palette,
                 "effect": effect, "prompt": str(body.get("prompt", old.get("prompt") or ""))[:400], "when": when,
                 "background": old.get("background"), "updated_at": now_iso()}
         key = key or new_id("pr")

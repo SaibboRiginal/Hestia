@@ -4,7 +4,7 @@ import { houseSide, overview } from './wish';
 
 async function loadStats(el: HestiaElement, city = ''): Promise<{ data?: Stats; error?: string }> {
   const r = await el.host.api<Stats>('GET', '/api/ui/stats', { query: city ? { city } : {} });
-  return r.ok ? { data: r.data } : { error: r.error || 'error' };
+  return r.ok ? { data: r.data } : { error: r.status === 0 ? 'offline' : 'error' };
 }
 
 const stateOf = (error: string, retry: () => void) =>
@@ -120,7 +120,7 @@ abstract class ListWidget extends HestiaElement {
   private get limit() { return ({ s: 3, m: 3, l: 7, xl: 7 } as Record<string, number>)[this.ctx.size ?? 'l'] ?? 6; }
   async load() {
     const r = await this.host.api<{ total: number; items: Listing[] }>('GET', '/api/ui/listings', { query: { ...this.query(), limit: this.limit } });
-    if (!r.ok) { this.error = r.error || 'error'; return; }
+    if (!r.ok) { this.error = r.status === 0 ? 'offline' : 'error'; return; }
     this.error = ''; this.items = r.data.items; this.total = r.data.total;
   }
   render() {

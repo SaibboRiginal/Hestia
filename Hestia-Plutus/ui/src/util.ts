@@ -9,7 +9,7 @@ export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: 
                                     opts?: { query?: Record<string, any>; body?: unknown; quiet?: boolean }): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, path.startsWith('/') ? path : `${API}/${path}`, opts);
   if (!r.ok && !opts?.quiet && method !== 'GET') {
-    const msg = r.error === 'offline' || r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error');
+    const msg = r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error');
     host.toast(msg, 'warning');
   }
   return r;
@@ -54,7 +54,7 @@ export function dayLabel(iso: string | null | undefined): string {
   if (iso === addDays(today(), -1)) return tr('Yesterday');
   return new Date(iso + 'T12:00:00').toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' });
 }
-export const SOURCE: Record<string, string> = { manual: tr('by hand'), quick: tr('quick'), chat: 'chat', email: 'email', statement: tr('statement') };
+export const SOURCE: Record<string, string> = { manual: tr('by hand'), quick: tr('quick'), chat: 'chat', email: 'email', statement: tr('statement'), phone: tr('phone notice') };
 export const PERIOD: Record<string, string> = { weekly: tr('every week'), monthly: tr('every month'), yearly: tr("every year") };
 
 /** Colour of a category → one of the eight colours that follow the theme. */

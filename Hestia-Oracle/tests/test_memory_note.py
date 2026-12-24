@@ -98,7 +98,9 @@ class TestRecallListForget:
         body = _bodies(svc)[0]
         assert body["fact"] == "Vuole un terrazzo" and body["extra_data"] == {"source": "external", "access": "Claude", "corrected": True}
         svc._route_archive.assert_called_with("PATCH", "/memory/5", body={"is_active": False})
-        assert not svc.correct(9, "x") and not svc.correct(5, " ")
+        assert not svc.correct(5, " ")
+        with pytest.raises(LookupError):
+            svc.correct(9, "x")
 
     def test_save_memory_marks_chat_origin(self):
         svc, _ = _svc()

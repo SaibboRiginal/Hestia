@@ -4,7 +4,7 @@
  * logs around an occurrence, ICS file. Keys: T today · M/W/D/L views · N new · ←/→. Ported from the WebUI's
  * built-in calendar page (SPEC docs/work/2026-10-18-core-modules-and-external-mcp P6); state in cal/store.ts.
  */
-import { HestiaElement, css, html, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, html, moduleLabel, nothing, tr } from '@hestia/webui-sdk';
 import { CalStore } from './cal/store';
 import type { LogsResult } from './cal/api';
 import { type AgendaType, type CalEvent, type CalView, type MoveRequest, type SelectRequest, TYPE_META, ownerLabel } from './cal/models';
@@ -41,6 +41,7 @@ export class ChronosAgenda extends HestiaElement {
   declare moveAsk: MoveRequest | null;
   private store!: CalStore;
   private logsSeq = 0;
+  private saving = false;
 
   static styles = [...HestiaElement.styles, calStyles, css`
     :host { display: flex; flex: 1; min-height: 0; height: 100%; }
@@ -282,13 +283,22 @@ export class ChronosAgenda extends HestiaElement {
       }
     }
   }
+  /** The form closes when it is saved: refused, it stays open with what was written. */
   private async onSave(r: EditorResult) {
-    this.editor = null;
-    if (r.key) await this.store.update(r.key, r.body, tr('Changes saved'));
-    else await this.store.create(r.body);
+    if (this.saving) return;
+    this.saving = true;
+    const done = r.key ? await this.store.update(r.key, r.body, tr('Changes saved')) : await this.store.create(r.body);
+    this.saving = false;
+    if (done !== null) this.editor = null;
   }
   private onAskFromEditor(a: EditorAsk) { this.editor = null; this.askCreate(a.start ?? undefined, a.title ? `${a.title} ` : ''); }
-  private async onTemplate(r: TemplateCreate) { this.wizard = null; await this.store.createFromTemplate(r.tpl.owner, r.tpl.id, r.body); }
+  private async onTemplate(r: TemplateCreate) {
+    if (this.saving) return;
+    this.saving = true;
+    const done = await this.store.createFromTemplate(r.tpl.owner, r.tpl.id, r.body);
+    this.saving = false;
+    if (done !== null) this.wizard = null;
+  }
 
   // ── render ─────────────────────────────────────────────────────────────
   private renderSide() {
@@ -374,7 +384,7 @@ export class ChronosAgenda extends HestiaElement {
     return html`<chronos-dialog .open=${!!l} heading=${tr('Log · ') + (l?.title || '')} size="lg" @close=${() => (this.logs = null)}>
       ${l ? html`<div class="logs-bar">
           <select @change=${(e: any) => void this.loadLogs({ service: e.target.value })}>
-            ${l.services.map(x => html`<option value=${x} ?selected=${x === l.service}>${x}</option>`)}</select>
+            ${l.services.map(x => html`<option value=${x} ?selected=${x === l.service}>${moduleLabel(x)}</option>`)}</select>
           <span>±</span>
           <select @change=${(e: any) => void this.loadLogs({ minutes: +e.target.value })}>
             ${[2, 5, 15, 60].map(m => html`<option value=${m} ?selected=${m === l.minutes}>${m} ${tr("min")}</option>`)}</select>

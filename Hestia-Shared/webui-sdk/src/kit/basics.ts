@@ -333,13 +333,16 @@ export class HxkList extends LitElement {
     :host { display: flex; flex-direction: column; }
     .it { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: var(--radius-md); cursor: pointer; }
     .it:hover { background: var(--surface-2); }
+    .it:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
     :host([dense]) .it { padding: 5px 6px; }
     img { width: 40px; height: 40px; border-radius: var(--radius-sm); object-fit: cover; background: var(--surface-2); }
     .ic { width: 32px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center; background: var(--surface-2); color: var(--text-2); }
     .t { font-weight: 500; } .meta { color: var(--text-3); font-size: 12px; white-space: nowrap; }
   `];
+  private choose(item: unknown) { this.dispatchEvent(new CustomEvent('item-click', { detail: item, bubbles: true, composed: true })); }
   render() {
-    return this.items.map(i => html`<div class="it" @click=${() => this.dispatchEvent(new CustomEvent('item-click', { detail: i, bubbles: true, composed: true }))}>
+    return this.items.map(i => html`<div class="it" role="button" tabindex="0" @click=${() => this.choose(i)}
+        @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.choose(i); } }}>
       ${i.image ? html`<img src=${i.image} alt="" loading="lazy">` : i.icon ? html`<div class="ic"><hxk-icon name=${i.icon}></hxk-icon></div>` : nothing}
       <div class="grow"><div class="t truncate">${i.title}</div>${i.subtitle ? html`<div class="muted small truncate">${i.subtitle}</div>` : nothing}</div>
       ${i.badge ? html`<hxk-badge tone=${i.badge.tone ?? 'neutral'}>${i.badge.text}</hxk-badge>` : nothing}

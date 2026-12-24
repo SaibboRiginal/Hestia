@@ -77,7 +77,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
   `BUTTONS_PAGES="/home /p/scout/houses"` for some pages, `BUTTONS_MODE=press|reach`), `knobs` (every setting changed
   by hand, read back, put back). What they find: `.cloud-test/flows/buttons.json`, `knobs.json`.
   `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
-  service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions.
+  service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions. `KNOBS_UNSEEN=1 … flows knobs` changes only the settings the last run did not reach.
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
 - Brain: `GEMINI_API_KEY` (or `ORACLE_KEY_GEMINI`) in the environment (cloud environment variable / Codespaces secret,
   never in the repo) → every Oracle chain except `embedding` becomes a Gemini chain of four models (Flash-Lite
@@ -163,6 +163,30 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | A paused rule ran at once when switched on again | Chronos `test_agenda_rows.py` | What fell during the pause was seen as late |
 | 2026-12-24 | A message queued while Hestia stopped was never answered | Archive `test_chat_queue.py` | A taken item was never offered again |
 | 2026-12-24 | A wrong date was an internal error in every service | Oracle `test_input_errors.py` | Nobody turned the caller's mistake into a 422 |
+| 2026-12-24 | The surface on the next line became part of the price of a house | Scout `test_three_rounds.py` | The space between thousands matched a new line |
+| 2026-12-24 | An email of houses never readable was sent to the model for ever; one whose house was not stored was marked read | Scout `test_three_rounds.py` | The count of the tries was cleared every time; a refused write was only counted |
+| 2026-12-24 | Names in other alphabets or with accents became the same key | Hygieia, Wardrobe, Plutus tests | Keys made of `a-z0-9` only |
+| 2026-12-24 | A number typed with words answered an internal error | Shared `input_errors`, module tests | `float()` on what a person typed |
+| 2026-12-24 | A Word file, a scan or a sheet dropped in silence and answered as if it was read | Oracle `test_three_rounds.py` | The model that reads only text got the question without the file |
+| 2026-12-24 | Documents of the Documents page never found from the chat | Oracle `test_three_rounds.py`, `test_oracle_ui_documents.py` | The search kept only the documents of the same conversation |
+| 2026-12-24 | «I know nothing about you» with the store down; what the owner had set replaced by the defaults | Oracle `test_three_rounds.py` | A failed read was taken as an empty list |
+| 2026-12-24 | The assistant without tools for two minutes when the Hub restarted | Oracle `test_three_rounds.py` | A failed call emptied the map of the modules |
+| 2026-12-24 | A training plan built on words, weights that became zero, a session moved on the same day lost | Hercules `test_three_rounds.py` | Values of the caller used as they came |
+| 2026-12-24 | Pages of any site could call the modules from the browser | Oracle `test_web_origin.py` | CORS with `*` and no check of where a script runs |
+| 2026-12-24 | A mail without a date broke the Email page and was taken again at every turn | Iris `test_letters.py` | No date = older than everything |
+| 2026-12-24 | A tool remembered from the conversation, of an area not opened by this message, was «Unknown tool» | `Hestia-Oracle/tests/test_open_module.py` | Only the tools of the opened areas were looked up |
+| 2026-12-24 | An alert turned off could not be turned on again from Telegram | `Hestia-Telegram/tests/test_review_rounds.py` | The list held only the alerts already on |
+| 2026-12-24 | Reminders and runs were lost moving to a new PC | `Hestia-Chronos/tests/test_agenda_transfer.py`, `Hestia-Hercules/tests/test_review_rounds.py` | Kinds added after the export was written, no test compared the two lists |
+| 2026-12-24 | `up-all` on an installed release rebuilt every module, on a satellite started the whole home | `.github/workflows/installer.yml` (up-all.bat with a stand-in Docker) | It ignored how Hestia had been installed |
+| 2026-12-24 | `up-all.bat` stopped with «cannot find the batch label» for a month; the Raspberry stack could not be built | `tools/governance/check_launchers.py` | No test starts a launcher: three sections were cut out unseen |
+| 2026-12-24 | A repeating rule moved in the agenda went on running at the old hour | Chronos `test_review_rounds.py` | The hour inside the repetition was not moved with the start |
+| 2026-12-24 | An address of Hestia ending with «/» never connected Claude, in silence | `claude plugin test claude-plugins/hestia` | `<address>/mcp` became `//mcp` |
+| 2026-12-24 | «1.250*2» was 2,5 in the search box | WebUI `quick-answers.test.mjs` | Thousands separator read as a decimal point |
+| 2026-12-24 | With the storage off: «nothing planned», «no notifications», «never a recap», «no negative rating» | Chronos, Hermes, Athena `test_review_rounds.py`, `test_diary.py`, Metis `test_review.py` | A failed read became an empty list: it is an error now |
+| 2026-12-24 | A new notification must go out even when the storage is off | Hermes `test_review_rounds.py` | The check on duplicates is skipped |
+| 2026-12-24 | A service that does not answer was a 500 of who asked | Hercules `test_three_rounds.py` | `Hub.ok` raises the module's own error |
+| 2026-12-24 | A routine finished without its answer, a notice not delivered, counted as told | Chronos `test_review_rounds.py` | Told only once it is delivered |
+| 2026-12-24 | A restore without its pictures lost them in silence | Wardrobe `test_transfer.py`, Hygieia | The export says which pictures are not inside |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |

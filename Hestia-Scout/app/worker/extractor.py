@@ -6,7 +6,9 @@ Orchestrates:
     - Geocoding enrichment via Nominatim
 """
 
+import copy
 import json
+import math
 import os
 import re
 import logging
@@ -20,6 +22,7 @@ from domain.listing_url import normalize_listing_url  # noqa: F401  (also import
 from evaluators.oracle_evaluator import OracleEvaluator
 from tools.geocoding import GeocodingService
 from worker.sites.registry import SiteHandlerRegistry
+from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import word_regex, words  # fixed texts in the owner's language
 
 
@@ -144,12 +147,12 @@ def get_extractor_brain() -> OracleEvaluator:
 # ─────────────────────────────────────────────────────────────────────
 
 def parse_ai_entities(raw_text: str) -> list[dict]:
+    """The houses of an answer, also when the model writes words or a code fence around its JSON."""
     cleaned = raw_text.strip()
-    if cleaned.startswith("```json"):
-        cleaned = cleaned[7:-3].strip()
-    elif cleaned.startswith("```"):
-        cleaned = cleaned[3:-3].strip()
-
+    starts = [i for i in (cleaned.find("["), cleaned.find("{")) if i >= 0]
+    if starts:
+        cleaned = cleaned[min(starts):]
+        cleaned = cleaned[:cleaned.rfind("]" if cleaned[0] == "[" else "}") + 1] or cleaned
     parsed = json.loads(cleaned)
     if isinstance(parsed, dict):
         return [parsed]
@@ -240,8 +243,10 @@ def _build_geocoding_candidates(payload: dict) -> list[str]:
 # ─────────────────────────────────────────────────────────────────────
 
 PRICE_RANGE = (0.5, 2.0)        # a new price outside this ratio of the old one is some other amount
-AMOUNT_RE = re.compile(r"(?:€|\beuro?\b)\s*(\d{1,3}(?:[.\s]\d{3})+|\d{3,})(?!\d)"
-                        r"|(?<!\d)(\d{1,3}(?:[.\s]\d{3}){1,4}|\d{3,})(?:,\d{2})?\s*(?:€|\beuro?\b)(?!\s*/?\s*(?:m\s*[²2q]|mq))",
+# The thousands are split by dots or by spaces of the same line: the «120 m²» of the next line is not part of the price.
+_AMOUNT = r"\d{1,3}(?:\.\d{3}){1,4}|\d{1,3}(?:[ \u00a0\u202f]\d{3}){1,4}|\d{3,}"
+AMOUNT_RE = re.compile(rf"(?:€|\beuro?\b)\s*({_AMOUNT})(?!\d)"
+                        rf"|(?<![\d.])({_AMOUNT})(?:,\d{2})?\s*(?:€|\beuro?\b)(?!\s*/?\s*(?:m\s*[²2q]|mq))",
                         re.IGNORECASE)
 
 
@@ -249,9 +254,9 @@ def to_price(value) -> Optional[int]:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return int(value) or None
-    digits = re.sub(r"\D", "", re.sub(r",\d{1,2}$", "", str(value).strip(" €")))
-    return int(digits) if digits else None
+        return int(value) or None if math.isfinite(value) else None
+    first = re.search(rf"{_AMOUNT}|\d+", str(value))        # «250.000 - 280.000» is not one number
+    return int(re.sub(r"\D", "", first.group(0))) or None if first else None
 
 
 def amounts_in(text: str) -> list[int]:
@@ -282,11 +287,11 @@ def payload_from_text(url: str, text: str, amounts: list[int]) -> dict:
     lines = [" ".join(line.split()) for line in words_of.splitlines()]
     lines = [line for line in lines if line]
     title = next((line for line in lines if len(line) > 8 and not amounts_in(line)), "")
-    surface = re.search(r"(\d{2,4})(?:[.,]\d+)?\s*(?:m\s*[²2q]|mq)(?!\w)", words_of, re.IGNORECASE)
+    surface = re.search(r"(?<![\d.,])(\d{1,2}\.\d{3}|\d{2,4})(?:[.,]\d{1,2})?\s?(?:m\s?[²2q]|mq)(?!\w)", words_of, re.IGNORECASE)
     rooms = word_regex(r"(\d{{1,2}})\s+(?:{0})\b", "scout.label.rooms").search(words_of)
     return {"url": url, "title": title[:160] or None, "price": pick_price(amounts), "summary": " ".join(lines)[:2000],
             "address": title.split(" in ", 1)[1][:160] if " in " in title and "," in title else None,
-            "specs": {"surface_m2": int(surface.group(1)) if surface else None,
+            "specs": {"surface_m2": int(surface.group(1).replace(".", "")) if surface else None,
                       "rooms": int(rooms.group(1)) if rooms else None}}
 
 
@@ -297,9 +302,9 @@ def with_price(payload: dict, price: int | None, before: int | None = None) -> d
     pricing = dict(updated.get("pricing") or {})
     if price and (pricing or before != price):
         pricing["price"] = price
-        surface = (updated.get("specs") or {}).get("surface_m2")
+        surface = typed_number((updated.get("specs") or {}).get("surface_m2"))
         if before and before != price and surface:
-            pricing["price_per_m2"] = round(price / float(surface))
+            pricing["price_per_m2"] = round(price / surface)
         updated["pricing"] = pricing
     return updated
 
@@ -344,7 +349,7 @@ def _enrich_from_page(handler, soup: BeautifulSoup, payload: dict) -> dict:
     test «key not in specs», so the page never filled it), and the price is read from the page every time: the stored
     one used to win, so a price drop was never seen."""
     known = to_price(payload.get("price"))
-    draft = dict(payload)
+    draft = copy.deepcopy(payload)      # the handlers write inside its blocks: the stored house must stay to compare with
     draft["specs"] = {k: v for k, v in (payload.get("specs") or {}).items() if v is not None}
     draft["price"] = None
     result = handler.enrich(soup, draft)

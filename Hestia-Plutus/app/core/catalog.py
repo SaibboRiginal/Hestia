@@ -2,6 +2,7 @@
 money parsing that understands both decimal formats (1.234,56 and 1,234.56)."""
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 
@@ -36,14 +37,18 @@ def default_rules() -> dict[str, list[str]]:
     return {cid: list(words(f"plutus.rule.{cid}")) for cid in RULE_CATEGORIES}
 
 
+def _unaccented(text: str | None) -> str:
+    """Lowercase without accents, in every alphabet (dropping what is not ASCII left other scripts empty)."""
+    return "".join(ch for ch in unicodedata.normalize("NFKD", str(text or "")) if not unicodedata.combining(ch)).lower()
+
+
 def slug(text: str | None) -> str:
-    text = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"[^a-z0-9]+", "_", text).strip("_")
+    return re.sub(r"[\W_]+", "_", _unaccented(text)).strip("_")
 
 
 def norm_merchant(text: str | None) -> str:
     """Comparable merchant name: lowercase, no accents, no PayPal/card prefixes or trailing codes."""
-    t = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower()
+    t = _unaccented(text)
     t = re.sub(r"^(paypal\s*\*|pp\*|sumup\s*\*|sq\s*\*|zettle_\*)", "", t.strip())
     t = word_regex(r"^(?:{0})", "plutus.merchant_prefix").sub("", t)
     t = re.sub(r"\b(srl|s\.r\.l\.|spa|s\.p\.a\.|ltd|inc|gmbh|sa)\b\.?", "", t)
@@ -60,7 +65,7 @@ def parse_amount(text: str | float | int | None) -> float | None:
     if text is None:
         return None
     if isinstance(text, (int, float)):
-        return round(float(text), 2)
+        return round(float(text), 2) if math.isfinite(text) else None
     s = str(text).replace("−", "-").replace(" ", " ")
     m = _AMOUNT_RE.search(s)
     if not m:
@@ -73,7 +78,7 @@ def parse_amount(text: str | float | int | None) -> float | None:
     elif "," in raw:
         head, _, tail = raw.rpartition(",")
         raw = f"{head.replace(',', '')}.{tail}" if len(tail) in (1, 2) else raw.replace(",", "")
-    elif raw.count(".") == 1 and len(raw.rpartition(".")[2]) == 3:
+    elif "." in raw and len(raw.rpartition(".")[2]) == 3:
         raw = raw.replace(".", "")            # 1.234 = thousands
     try:
         value = round(float(raw), 2)

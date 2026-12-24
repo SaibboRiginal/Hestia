@@ -17,7 +17,6 @@ from typing import Any
 
 import requests
 from fastapi import Body, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from hestia_common import input_errors
 from hestia_common.errors import why
@@ -155,7 +154,8 @@ def _coach_check() -> None:
 
 app = FastAPI(title="Hestia-Plutus", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 app.include_router(CoachRouter("plutus", DOMAIN, "Expenses", needs=coach.needs, review=coach.review).router)
 
 
@@ -281,7 +281,8 @@ def transaction_get(id: str):
     t = plutus.tx_view(plutus.get("tx", id))
     linked = [plutus.tx_view(x) for x in plutus._tx_rows() if x.get("linked_to") == id]
     if t.get("linked_to"):
-        linked.append(plutus.tx_view(plutus.get("tx", t["linked_to"])))
+        other = store.data("tx", t["linked_to"])
+        linked += [plutus.tx_view(other)] if other else []
     return {**t, "linked": linked, "similar": plutus.transactions(q=(t.get("merchant") or "")[:30], limit=6)
             if t.get("merchant") else []}
 
@@ -461,6 +462,8 @@ def process_pending_mail() -> dict:
         for record in pending if isinstance(pending, list) else []:
             try:
                 out = plutus.process_mail(record)
+                if out.get("status") == "later":
+                    continue                         # read at the next ring, or tonight
                 added += out.get("status") == "added"
                 hub.ok("archive", "PATCH", f"api/archive/{record['id']}", body={"evaluation": out}, timeout=10)
             except StoreUnavailable as exc:
@@ -559,6 +562,7 @@ def _emit(key: str, title: str, text: str, actions: list[dict], level: str = "in
 @app.post(f"{API}/alerts/run")
 def alerts_run():
     """Agenda job ``plutus.daily``: budget alerts (one per category per level per month) + recurring detection."""
+    process_pending_mail()                           # those nobody could read when they came
     plutus.detect_recurring()
     if not plutus.setting("plutus.alerts.enabled", True):
         return {"items": [], "why": "disabled"}
@@ -835,6 +839,8 @@ try:
         if commit and not import_id:
             # «yes» to the statement just read in chat: the latest preview (the owner never sees ids).
             import_id = next((i["id"] for i in statements.imports() if i.get("status") == "preview"), "")
+            if not import_id and not blob_id:
+                raise Invalid(tr("there is no statement waiting for your yes: send me the PDF"))
         if import_id and commit:
             v = statements.commit(import_id)
             signals.changed()
@@ -933,11 +939,6 @@ try:
                     continue
                 if typ == "integer" and v.strip().lstrip("-").isdigit():
                     kw[k] = int(v)
-                elif typ == "number":
-                    try:
-                        kw[k] = float(v.replace(",", "."))
-                    except ValueError:
-                        pass
                 elif typ == "boolean":
                     kw[k] = is_yes(v)
             return inner(**{k: v for k, v in kw.items() if k in props})

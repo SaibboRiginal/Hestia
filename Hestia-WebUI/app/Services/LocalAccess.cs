@@ -11,7 +11,9 @@ using System.Net;
 /// 2. no proxy/tunnel header. Cloudflare's edge always adds Cf-Connecting-Ip / Cf-Ray / Cdn-Loop and a
 ///    client cannot strip them, so only their ABSENCE grants access: forging one only adds the token;
 /// 3. Host is not a public tunnel host (cloudflared forwards the tunnel hostname);
-/// 4. the TCP peer is loopback/private. No forwarded-headers middleware runs, so it can't be forged.
+/// 4. the page that runs the script is this site or a page of home (<c>Origin</c>), and the address asked for is a home
+///    name: a page of any other site open in the same browser could otherwise read and change everything;
+/// 5. the TCP peer is loopback/private. No forwarded-headers middleware runs, so it can't be forged.
 /// Never port-forward 19015 on the router: external access goes through the tunnel only.
 /// </summary>
 public class LocalAccess
@@ -42,12 +44,41 @@ public class LocalAccess
         if (!_settings.LocalWithoutToken) return "setting_off";
         if (HasProxyHeaders(context.Request)) return "proxied";
         if (_publicUrl.IsPublicHost(context.Request.Host.Host)) return "public_host";
+        if (!SameOrHomeOrigin(context.Request)) return "foreign_page";
+        if (!IsHomeHost(context.Request.Host.Host)) return "unknown_host";
         if (!IsPrivate(context.Connection.RemoteIpAddress)) return "public_address";
         return "local";
     }
 
     /// <summary>Request went through Cloudflare or any reverse proxy.</summary>
     public static bool HasProxyHeaders(HttpRequest req) => ProxyHeaders.Any(h => req.Headers.ContainsKey(h));
+
+    private static readonly string[] HomeSuffixes = { ".local", ".lan", ".home", ".internal", ".localhost", ".home.arpa" };
+
+    /// <summary>A name of the home network: localhost, a private address, a name without dots (my-pc) or .local, .lan…
+    /// Same rule as <c>hestia_common.web_origin.is_home_host</c>.</summary>
+    public static bool IsHomeHost(string? host)
+    {
+        var name = (host ?? "").Trim().Trim('[', ']').TrimEnd('.').ToLowerInvariant();
+        if (name.Length == 0) return false;
+        if (IPAddress.TryParse(name, out var ip))
+        {
+            if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+            var b = ip.GetAddressBytes();
+            // 169.254 = no router; 100.64/10 = the private network between the owner's devices (Tailscale).
+            return IsPrivate(ip) || (b.Length == 4 && ((b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127)));
+        }
+        return !name.Contains('.') || HomeSuffixes.Any(name.EndsWith);
+    }
+
+    /// <summary>The page a script runs on may call here: no <c>Origin</c> (not a script), a page of home, or this very site.</summary>
+    public static bool SameOrHomeOrigin(HttpRequest req)
+    {
+        var origin = req.Headers.Origin.FirstOrDefault();
+        if (string.IsNullOrEmpty(origin)) return true;
+        return Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0
+            && (IsHomeHost(u.Host) || string.Equals(u.Authority, req.Host.Value, StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Loopback, RFC 1918 or IPv6 ULA/link-local address.</summary>
     public static bool IsPrivate(IPAddress? ip)

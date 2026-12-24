@@ -287,7 +287,8 @@ def _list_checked(provider: str) -> tuple[list[str] | None, str]:
     base = llm_providers.url(provider).rstrip("/")
     try:
         if ptype == "gemini":
-            resp = requests.get(f"{base}/v1beta/models", params={"key": key, "pageSize": 1000}, timeout=10)
+            resp = requests.get(f"{base}/v1beta/models", params={"pageSize": 1000},
+                                headers={"x-goog-api-key": key or ""}, timeout=10)
             ids = lambda data: [str(m.get("name") or "").removeprefix("models/") for m in data.get("models") or []
                                 if {"generateContent", "embedContent"} & set(m.get("supportedGenerationMethods") or [])]
         elif ptype in ("openai", "llamacpp"):

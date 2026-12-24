@@ -197,9 +197,9 @@ class Voiceprint:
         """Windows of speech that are not the owner → silence. Returns ``(wav, stats)``; unchanged when not
         applicable or when the engine is not available. ``cache`` (window start → owner?) lets a live stream judge
         each full window once while the buffer grows."""
-        if not self.applies(use_case):
-            return wav16k, {"applied": False}
         try:
+            if not self.applies(use_case):
+                return wav16k, {"applied": False}
             import numpy as np
             samples = _samples(wav16k).copy()
             ref = self.stored()["embedding"]
@@ -221,6 +221,7 @@ class Voiceprint:
                 else:
                     samples[start:start + win] = 0.0
                     muted += 1
+            self.engine.error = ""
             if muted:
                 logger.info("event=voiceprint_filtered use_case=%s kept=%d muted=%d", use_case, kept, muted)
             return _wav(samples), {"applied": True, "kept": kept, "muted": muted}

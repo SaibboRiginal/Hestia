@@ -1,6 +1,8 @@
 services:
   telegram_bot:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Telegram/Dockerfile
     container_name: hestia_telegram
     restart: always
     environment:

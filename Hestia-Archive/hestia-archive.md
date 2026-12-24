@@ -82,7 +82,7 @@ It stores and serves all persistent state through generic APIs.
 | `POST` | `/api/module/maintenance/reconcile` | Run generic maintenance reconcile (standard contract) |
 | `POST` | `/api/maintenance/reconcile` | Compatibility alias for maintenance reconcile |
 | `POST` | `/api/module/maintenance/undo` | Put back what a reconcile deleted (rows kept per `task_id` in one `archive_trash` entity, never scanned by cleanup); 404 = nothing to undo |
-| `GET` | `/api/memory/active` | Active preferences |
+| `GET` | `/api/memory/active` | Active preferences (without `domain`: never `user_controls`, the state of when and how the assistant writes) |
 | `POST` | `/api/subscriptions` | Create/update subscription |
 | `GET` | `/api/subscriptions/active` | List active subscriptions |
 | `POST` | `/api/dispatch/logs` | Write delivery result |
@@ -311,8 +311,10 @@ of the modules) held all the connections and all the threads against each other:
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.3)**: `GET /api/calendar/items` takes `exclude_source` (the owner's calendar = every source but `hestia`).
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `GET /api/chat-queue?state=queued` also returns what a drain took more than `stale_seconds` ago and never finished, and only one of two drains wins it. `DELETE /api/documents/prune` works (it was read as the id of a document). Search: rows without the value go last in both directions, «85 m2» is 85. An impossible row is 422 or 409, not 500. The usage per day follows the local day. A calendar time without a zone is no longer seen as moved at every sync. `GET /api/calendar/items?ongoing=true` also returns what began before `from_time` and is not over. One write at a time per module store (an advisory lock), so a mirror never misses a row. Backup: a copy cut half way is never uploaded; the rows are compared before the migration of an old copy; Google not answering does not mark a good copy as bad.
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `GET /api/chat-queue?state=queued` also returns what a drain took more than `stale_seconds` ago and never finished, and only one of two drains wins it. `DELETE /api/documents/prune` works (it was read as the id of a document). Search: rows without the value go last in both directions, «85 m2» is 85. An impossible row is 422 or 409, not 500. The usage per day follows the local day. A calendar time without a zone is no longer seen as moved at every sync. `GET /api/calendar/items?ongoing=true` also returns what began before `from_time` and is not over. One write at a time per module store (an advisory lock), so a mirror never misses a row. Backup: a copy cut half way is never uploaded; the rows are compared before the migration of an old copy; Google not answering does not mark a good copy as bad. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the standalone compose of the module builds again (from the repository: the shared code lives outside its folder). Uses of an AI access are counted by the database; a usage row with a name too long is cut, not refused. `GET /api/subscriptions/active` has `state` (`on` by default, `off`, `all`); the tool `notifications_active` lists the alerts turned off too. The backup from a terminal leaves no copy of the file inside the container, and the opened one is readable by its user only.
 
 ### Tools within reach (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feedback can be asked in the chat (area `archive`).
+
+**2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.

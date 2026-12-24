@@ -15,7 +15,6 @@ from typing import Any
 
 import requests
 from fastapi import Body, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set, words  # owner language; owner words per language
@@ -36,6 +35,7 @@ from hestia_common.oracle_usecases import capabilities as llm_capabilities, usec
 from hestia_common.photos import PhotoError
 from hestia_common.plugin_client import PluginClient, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
+from hestia_common.typed_numbers import typed_number
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
 from hestia_common.signals_client import Signals, signals_rule
@@ -112,7 +112,8 @@ signals = Signals("hygieia", "selfcare", evaluate=hygieia.signals, hub_api_url=H
 
 app = FastAPI(title="Hestia-Hygieia", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 app.include_router(CoachRouter("hygieia", "selfcare", "Self care", needs=coach.needs, review=coach.review).router)
 
 
@@ -379,7 +380,7 @@ def overview_display(o: dict) -> dict:
     lines = list(o.get("alerts") or [])
     if o.get("in_use"):
         lines.append(tr("In use: ") + ", ".join(o["in_use"][:6]) + ("…" if len(o["in_use"]) > 6 else ""))
-    rows = [item(r["name"], [r.get("slot"), r.get("cadence"), "paused" if r.get("status") == "paused" else ""])
+    rows = [item(r["name"], [r.get("slot"), r.get("cadence"), tr("paused") if r.get("status") == "paused" else ""])
             for r in o.get("routines") or []]
     return display(tr("Self care"), subtitle=o.get("text") or "", lines=lines, items=rows,
                    tone="warning" if o.get("alerts") else "",
@@ -700,17 +701,24 @@ app.include_router(ui.router())
 app.include_router(settings.router())
 
 # ── export / import (hestia_common.transfer; reminder/alert rows are runtime state) ─────────────────────
+LOG_STATUS = {"done": "f::done", "partial": "in part", "skipped": "f::skipped"}
+
+
+def _area_name(area: str) -> str:
+    return tr(next((o["label"] for o in hygieia.options("areas") + catalog.DIARY_AREAS if o["value"] == area), area))
+
+
 transfer = Transfer("hygieia", hub, sections=[
     StoreSection("products", "Products", store, ["product", "event"], item_kinds=["product"], icon="drop",
-                 file_fields=["photo", "photo_medium", "photo_thumb"],
+                 file_fields=["photo", "photo_medium", "photo_thumb"], optional_files=True,
                  subtitle=lambda r: r["data"].get("brand") or ""),
     StoreSection("routine", "Routine", store, ["routine", "version"], item_kinds=["routine"], icon="repeat",
                  subtitle=lambda r: r["data"].get("slot") or "", depends_on=["products", "lists"]),
     StoreSection("log", "Log", store, ["log"], icon="history",
-                 title=lambda r: f"{r['data'].get('date')} · {r['data'].get('status') or 'done'}",
+                 title=lambda r: f"{r['data'].get('date')} · {tr(LOG_STATUS.get(r['data'].get('status') or 'done', ''))}",
                  subtitle=lambda r: r["data"].get("note") or "", depends_on=["routine", "products"]),
-    StoreSection("diary", "Diary", store, ["journal"], icon="note",
-                 title=lambda r: f"{r['data'].get('date')} · {r['data'].get('area') or ''}",
+    StoreSection("diary", "Diary", store, ["journal"], icon="note", file_fields=["audio_id", "photo_ids"], optional_files=True,
+                 title=lambda r: f"{r['data'].get('date')} · {_area_name(r['data'].get('area') or '')}",
                  subtitle=lambda r: r["data"].get("note") or ""),
     StoreSection("lists", "Personal lists", store, ["option"], icon="list"),
 ])
@@ -771,11 +779,13 @@ try:
         steps = None
         if skipped_steps:
             plan = hygieia.routine_plan(r["id"], date or None)
-            skip = [catalog.slug(x) for x in skipped_steps]
-            steps = [s["step_id"] for s in plan["steps"] if s["include"]
+            skip = [k for k in (catalog.slug(x) for x in skipped_steps) if k]
+            steps = [s["step_id"] for s in plan["steps"] if s["include"] and not s["optional"]
                      and not any(k in catalog.slug(s["label"]) for k in skip)]
-        out = hygieia.log_routine(r["id"], date or None, status if status in ("done", "partial", "skipped") else "done",
-                                  steps, note, source="assistant")
+        said = hygieia.known(LOG_STATUS, status or "done")
+        if said not in LOG_STATUS and is_yes(status):
+            said = "done"
+        out = hygieia.log_routine(r["id"], date or None, said, steps, note, source="assistant")
         signals.changed()
         return {"logged": out["name"], "status": out["status"], "date": out["date"], "goal": out["hint"]}
 
@@ -792,7 +802,7 @@ try:
     def _product_add(name: str = "", brand: str = "", category: str = "", areas: list | None = None,
                      actives: list | None = None, size: float | None = None, unit: str = "", price: float | None = None,
                      status: str = "in_use", pao_months: int | None = None, notes: str = "", favorite: bool = False) -> dict:
-        body = {"name": name, "brand": brand, "category": catalog.slug(category) if category else "", "areas": areas or [],
+        body = {"name": name, "brand": brand, "category": category, "areas": areas or [],
                 "actives": actives or [], "size": size, "unit": unit or "ml", "price": price, "status": status or "in_use",
                 "pao_months": pao_months, "notes": notes, "favorite": favorite}
         out = hygieia.save_product(body, source="assistant")
@@ -815,7 +825,7 @@ try:
         return {"saved": True, **_product_short(out)}
 
     def _routines() -> dict:
-        return {"items": [{"name": r["name"], "slot": catalog.SLOTS.get(r.get("slot"), r.get("slot")),
+        return {"items": [{"name": r["name"], "slot": tr(catalog.SLOTS.get(r.get("slot"), r.get("slot") or "")),
                            "cadence": r["cadence_label"], "status": r.get("status"), "today": r["state"], "hint": r["hint"],
                            "reminder": r.get("reminder"), "steps": r["step_count"]} for r in hygieia.routines()]}
 
@@ -832,14 +842,15 @@ try:
                 "notes": [n["text"] for n in d["check"]]}
 
     def _cadence(mode: str = "", times: int | None = None, per: str = "", days: list | None = None) -> dict | None:
-        if not mode and not times:
+        if not mode and not times and not days:
             return None
+        mode = "fixed_days" if days and mode in ("", "target") else mode          # the days named are the frequency
         dd = [int(d) if str(d).isdigit() else weekday_of(str(d)) for d in days or []]
         return {"mode": mode or "target", "times": times or 1, "per": per or "week", "days": dd}
 
     def _step_from_text(text: str) -> dict:
-        p = hygieia.find_product(text, ("in_use", "stock", "paused"))
-        return {"product_id": p["id"]} if p else {"label": text}
+        p = hygieia.find_product(str(text), ("in_use", "stock", "paused"))
+        return {"product_id": p["id"]} if p else {"label": str(text)}
 
     def _routine_create(name: str = "", slot: str = "anytime", areas: list | None = None, steps: list | None = None,
                         cadence_mode: str = "target", times: int | None = None, per: str = "week", days: list | None = None,
@@ -889,7 +900,7 @@ try:
             if step_times is not None:
                 s["cadence"] = None if step_times == 0 else {"mode": "target", "times": step_times, "per": step_per or "week"}
             if pause_days is not None:
-                s["paused_until"] = None if pause_days == 0 else (hygieia.today() + timedelta(days=pause_days)).isoformat()
+                s["paused_until"] = None if pause_days == 0 else (hygieia.today() + timedelta(days=max(0, min(pause_days, 3650)))).isoformat()
             if amount and not add_step:
                 s["amount"] = amount
             if wait_minutes is not None and not add_step:
@@ -915,7 +926,7 @@ try:
         return {"saved": True, "name": d["name"], "version": d.get("version"), "cadence": d["cadence_label"],
                 "steps": [(s.get("label") or (s.get("product") or {}).get("name"))
                           + (f" [{s['cadence_label']}]" if s.get("cadence_label") else "")
-                          + (tr(" [paused until {0}]", s['paused_until']) if s.get("paused_until") else "") for s in d["steps"]],
+                          + (tr(" [paused until {0}]", f"{s['paused_until'][8:10]}/{s['paused_until'][5:7]}") if s.get("paused_until") else "") for s in d["steps"]],
                 "notes": [n["text"] for n in d["check"]], "undo": "selfcare_undo_routine"}
 
     def _undo_routine(routine: str = "") -> dict:
@@ -960,6 +971,9 @@ try:
     B = {"type": "boolean"}
     L = {"type": "array", "items": {"type": "string"}}
     O = {"type": "object"}
+    def E(*values: str) -> dict:
+        return {"type": "string", "enum": list(values)}
+    PSTATUS = E(*catalog.STATUSES)
     G = "selfcare"
     _tools = [
         MCPTool(name="selfcare_summary", description=("The user's self care: routines (with steps and frequency), products in use, warnings (expiry, "
@@ -973,7 +987,7 @@ try:
                 telegram={"section": "Today", "primary": 1, "label": "Today"}),
         MCPTool(name="selfcare_log", description=("Log: routine done (status done|partial|skipped, skipped_steps = skipped steps by name) or an "
                                                   "extra use of a product (product, e.g. 'mask'). date YYYY-MM-DD, default today."), parameters={"type": "object", "properties": {
-                    "routine": S, "status": S, "skipped_steps": L, "product": S, "date": S, "note": S}},
+                    "routine": S, "status": E(*LOG_STATUS), "skipped_steps": L, "product": S, "date": S, "note": S}},
                 handler=_t(_log), title="Mark done", method="POST", path=f"{API}/log", clients=["telegram", "ui"],
                 telegram_group="selfcare",
                 telegram={"section": "Today", "primary": 2}),
@@ -991,7 +1005,7 @@ try:
                 telegram={"section": "Products"}),
         MCPTool(name="selfcare_product_add", description=("Add a product (e.g. 'I bought serum X 30ml'). status in_use (open, default) | stock (closed) | wishlist. actives = slugs (retinol, niacinamide, aha_glycolic, bha_salicylic, vitamin_c…). category e.g. cleanser, serum, cream, spf, shampoo."),
                 parameters={"type": "object", "properties": {"name": S, "brand": S, "category": S, "areas": L, "actives": L,
-                                                             "size": N, "unit": S, "price": N, "status": S, "pao_months": I,
+                                                             "size": N, "unit": E(*catalog.UNITS), "price": N, "status": PSTATUS, "pao_months": I,
                                                              "notes": S, "favorite": B}, "required": ["name"]},
                 handler=_t(_product_add), title="Add product", method="POST", path=f"{API}/products",
                 clients=["telegram", "ui"], telegram_group="selfcare",
@@ -999,7 +1013,7 @@ try:
         MCPTool(name="selfcare_product_update", description=("Update a product: status in_use (open) | finished | discarded | paused | stock, level "
                                                              "full|3/4|half|1/4|almost_empty, rating 1-5, verdict repurchase|maybe|never, repurchased=true if "
                                                              "bought again (new pack)."),
-                parameters={"type": "object", "properties": {"product": S, "status": S, "level": S, "rating": I, "verdict": S,
+                parameters={"type": "object", "properties": {"product": S, "status": PSTATUS, "level": E(*catalog.LEVELS), "rating": I, "verdict": E(*catalog.VERDICTS),
                                                              "favorite": B, "notes": S, "price": N, "opened_at": S,
                                                              "expires_at": S, "repurchased": B}, "required": ["product"]},
                 handler=_t(_product_update), title="Update product", method="PUT", path=f"{API}/products/{{id}}",
@@ -1018,8 +1032,8 @@ try:
         MCPTool(name="selfcare_routine_create", description=("Create a routine. steps = product names (looked up in the inventory) or descriptions. "
                                                              "cadence_mode daily | fixed_days (days Mon..Sun) | target (times per week|month, default) | "
                                                              "as_needed. Only after the user's yes."),
-                parameters={"type": "object", "properties": {"name": S, "slot": S, "areas": L, "steps": L, "cadence_mode": S,
-                                                             "times": I, "per": S, "days": L, "reminder": B, "favorite": B},
+                parameters={"type": "object", "properties": {"name": S, "slot": E(*catalog.SLOTS), "areas": L, "steps": L,
+                                                             "cadence_mode": E(*catalog.CADENCE_MODES), "times": I, "per": E(*catalog.PERIODS), "days": L, "reminder": B, "favorite": B},
                             "required": ["name"]},
                 handler=_t(_routine_create), title="Create routine", method="POST", path=f"{API}/routines",
                 clients=["ui"], telegram_visible=False, telegram_group="selfcare",
@@ -1032,8 +1046,9 @@ try:
                                                            "days; 'none' removes it). reason = why (goes into the history)."),
                 parameters={"type": "object", "properties": {
                     "routine": S, "reason": S, "add_step": S, "position": I, "remove_step": S, "step": S, "step_times": I,
-                    "step_per": S, "pause_days": I, "amount": S, "wait_minutes": I, "name": S, "cadence_mode": S,
-                    "times": I, "per": S, "days": L, "status": S, "reminder": B, "favorite": B, "plan_with": S},
+                    "step_per": E(*catalog.PERIODS), "pause_days": I, "amount": S, "wait_minutes": I, "name": S,
+                    "cadence_mode": E(*catalog.CADENCE_MODES), "times": I, "per": E(*catalog.PERIODS), "days": L,
+                    "status": E("active", "paused", "archived"), "reminder": B, "favorite": B, "plan_with": S},
                     "required": ["routine"]},
                 handler=_t(_routine_edit), title="Edit routine", method="PUT", path=f"{API}/routines/{{id}}",
                 clients=["ui"], telegram_visible=False, telegram_group="selfcare",
@@ -1103,10 +1118,8 @@ try:
                 if typ == "integer" and v.strip().lstrip("-").isdigit():
                     kw[k] = int(v)
                 elif typ == "number":
-                    try:
-                        kw[k] = float(v.replace(",", "."))
-                    except ValueError:
-                        pass
+                    n = typed_number(v)
+                    kw[k] = v if n is None else n
                 elif typ == "boolean":
                     kw[k] = is_yes(v)
                 elif typ == "array":

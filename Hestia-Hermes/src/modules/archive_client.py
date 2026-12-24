@@ -8,6 +8,10 @@ import requests
 logger = logging.getLogger("hestia_hermes.archive")
 
 
+class StorageUnavailable(RuntimeError):
+    """The storage did not answer, which is not «there is nothing»: whoever asked must know (503)."""
+
+
 class ArchiveClient:
     def __init__(self):
         self.hub_api_url = os.getenv(
@@ -117,6 +121,8 @@ class ArchiveClient:
         return None
 
     def get_outbound_events(self, query: dict[str, Any]) -> list[dict[str, Any]]:
+        """The notifications asked for. ``StorageUnavailable`` when the storage does not answer: an empty list
+        would say «no notifications» and make an already sent one look new."""
         try:
             routed = self._route_archive(
                 "GET", "api/outbound-events", query=query, timeout=8)
@@ -125,7 +131,7 @@ class ArchiveClient:
         except Exception as error:
             logger.warning(
                 "event=archive_route_exception_outbound_list Archive route exception for outbound list | error=%s", error)
-        return []
+        raise StorageUnavailable("outbound events")
 
     def update_outbound_event_state(
         self,

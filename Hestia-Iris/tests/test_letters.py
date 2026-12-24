@@ -110,6 +110,16 @@ class TestSorting:
         letters.sync(force=True)
         assert letters.waiting() == []
 
+    def test_a_mail_without_a_date_counts_from_when_it_was_seen(self, letters, hub):
+        hub.inbox = [{**mail("a", "Anna <anna@example.it>", "Hi"), "created_at": None}]
+        hub.answers[SORT] = sorted_as((1, "person", True, "says hi"))
+        letters.sync(force=True)
+        first = letters.waiting()[0]["at"]
+        assert first
+        written = len(hub.rows)
+        letters.sync(force=True)
+        assert letters.waiting()[0]["at"] == first and len(hub.rows) == written     # it used to go away and come back
+
     def test_not_linked_is_said(self, letters, hub):
         hub.linked = False
         letters.sync(force=True)

@@ -72,7 +72,7 @@ def read(provider: str, model: str) -> int:
         if ptype == "gemini":
             if not key:
                 return 0
-            resp = requests.get(f"{base}/v1beta/models/{name.removeprefix('models/')}", params={"key": key},
+            resp = requests.get(f"{base}/v1beta/models/{name.removeprefix('models/')}", headers={"x-goog-api-key": key},
                                 timeout=_TIMEOUT)
             resp.raise_for_status()
             return _from_row(resp.json() or {})

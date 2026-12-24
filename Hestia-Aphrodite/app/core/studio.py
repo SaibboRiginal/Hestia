@@ -80,7 +80,7 @@ class Studio:
         c = self.characters.get(cid)
         if c.get("builtin"):
             raise Invalid(tr("the ready-made characters cannot be changed"))
-        return {k: v for k, v in c.items() if k not in ("id", "builtin")}
+        return {"poses": {}, **{k: v for k, v in c.items() if k not in ("id", "builtin")}}
 
     def _write(self, cid: str, row: dict) -> dict:
         # ``pictures`` = every file of the character in one list (export and import look there).
@@ -201,7 +201,13 @@ class Studio:
         c = self._write(self.characters.new_id(), {
             "name": name, "role": role, "look": look, "style": style if style in drawing.STYLES else "pixel", "poses": {}, "mirror": [],
             "sheet": "", "making": {}, "failed": {}, "seed": random.randint(1, 2 ** 31)})
-        return self.set_pose(c["id"], "idle", files) if files else self.draw(c["id"])
+        if not files:
+            return self.draw(c["id"])
+        try:
+            return self.set_pose(c["id"], "idle", files)
+        except Exception:
+            self.store.delete("character", c["id"])             # a character without a picture would stay there for ever
+            raise
 
     def _words(self, cid: str, row: dict) -> str:
         """The description as an image model wants it: short, in English, only what is seen."""
@@ -328,6 +334,8 @@ class Studio:
         wanted = [p for p in (poses or ["idle"]) if p in known]
         if not wanted:
             raise Invalid(tr("poses: ") + ", ".join(known))
+        if "idle" not in wanted and not row["poses"].get("idle"):
+            raise Invalid(tr("at least the still pose is needed"))
         with self._lock:
             row = self._row(cid)
             seed = random.randint(1, 2 ** 31) if poses else row.get("seed") or 1       # asked again = another drawing
@@ -383,6 +391,8 @@ class Studio:
             if pose != "idle" and row["poses"].get("idle"):
                 picture = drawing.same_colours(picture, drawing.frames_of(self._bytes(row["poses"]["idle"][0]))[0])
             c = self.set_pose(cid, pose, [drawing.png(picture)])
+        except NotFound:
+            return {"stored": False}                      # deleted while it was being cut out
         except Invalid as exc:
             self._not_drawn(cid, pose, str(exc))
             return {"stored": False}
@@ -397,18 +407,23 @@ class Studio:
 
     def _not_drawn(self, cid: str, pose: str, why: str) -> None:
         with self._lock:
-            row = self._row(cid)
+            try:
+                row = self._row(cid)
+            except NotFound:
+                return                                    # deleted in the meantime
             whole = (row.get("making") or {}).get(pose) == "all"
             making = {k: v for k, v in (row.get("making") or {}).items() if k != pose}
             c = self._write(cid, {**row, "making": making, "failed": {**(row.get("failed") or {}), pose: why[:160] or "unreachable"}})
-        if whole and not making and c.get("sheet"):
+        if whole and not making:
             self._tell(c)
 
     def _tell(self, c: dict) -> None:
+        ready = bool(c.get("sheet"))
         self.hub.notify({"event_type": "service.action_required", "domain": "appearance", "entity_id": f"aphrodite-{c['id']}",
                          "payload": {"kind": "aphrodite.character", "service": "aphrodite", "_source": tr("Look"),
-                                     "_title": tr("«{0}» is ready", c["name"]),
-                                     "_message": tr("The drawings are done: choose it in Look to have it on the site."),
+                                     "_title": tr("«{0}» is ready", c["name"]) if ready else tr("I could not draw «{0}»", c["name"]),
+                                     "_message": tr("The drawings are done: choose it in Look to have it on the site.") if ready
+                                     else tr("You can ask again in Look, or give a drawing of yours."),
                                      "level": "info", "target": "owner", "icon": "palette", "_link": {"module": "aphrodite", "page": "look"}}})
 
     # ── a sticker ───────────────────────────────────────────────────────────

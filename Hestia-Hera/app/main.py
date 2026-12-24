@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from fastapi import Body
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, word_regex  # fixed texts in the owner's language
 
 try:
     import hestia_common  # noqa: F401
@@ -184,7 +184,7 @@ def _update(person: str, relation: str = "", detail: str = "", birthday: str = "
                               "contact_every_days": contact_every_days}.items() if v}
     if date_label and date_day:
         body["dates"] = [{"label": date_label, "day": date_day, "kind": "anniversary"
-                          if "anniversary" in date_label.casefold() else "custom"}]
+                          if word_regex("{0}", "people.anniversary").search(date_label) else "custom"}]
     p = people.save(body, people.find(person)["id"])
     return {"saved": True, "display": _card(p)}
 

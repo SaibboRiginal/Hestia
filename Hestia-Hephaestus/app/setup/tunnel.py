@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup.tunnel")
@@ -213,7 +214,7 @@ def _start_now(client=None, turn: int | None = None) -> None:
         logger.warning("[🔄] event=setup_tunnel_start_failed error=%s", str(exc)[:200])
         with _slock:
             if turn is None or _starting["turn"] == turn:
-                _starting.update(phase="", error=tr("I couldn't start it: ") + str(exc)[:120])
+                _starting.update(phase="", error=tr("I couldn't start it: ") + why(exc)[:120])
 
 
 def stop(client=None) -> dict[str, Any]:

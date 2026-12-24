@@ -158,7 +158,7 @@ export interface MenuItem { id: string; label: string; icon?: string; danger?: b
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <span class="trg" (click)="toggle($event)"><ng-content select="[trigger]" /></span>
+    <span class="trg" (mousedown)="wasOpen = openState()" (click)="toggle($event)"><ng-content select="[trigger]" /></span>
     @if (openState()) {
       <div class="menu hx-fade-in" [class.up]="up()" [class.left]="align() === 'left'" (mousedown)="$event.stopPropagation()">
         @for (it of items(); track it.id) {
@@ -195,7 +195,9 @@ export class MenuComponent {
   select = output<string>();
   openState = signal(false);
 
-  toggle(e: MouseEvent) { e.stopPropagation(); this.openState.update(v => !v); }
+  /** Open when the press started (the press itself closes every menu): a click on its own button closes it. */
+  wasOpen = false;
+  toggle(e: MouseEvent) { e.stopPropagation(); this.openState.set(e.detail ? !this.wasOpen : !this.openState()); this.wasOpen = false; }
   pick(it: MenuItem) { this.openState.set(false); this.select.emit(it.id); }
 
   @HostListener('document:mousedown')
@@ -277,6 +279,7 @@ export class DialogService {
   readonly current = signal<ChoiceRequest | null>(null);
 
   choose<T>(title: string, message: string, options: ChoiceOption<T>[]): Promise<T | null> {
+    this.settle(null);                                // one question at a time: the one before counts as not answered
     return new Promise(resolve => this.current.set({ title, message, options, resolve: resolve as (v: unknown) => void }));
   }
 

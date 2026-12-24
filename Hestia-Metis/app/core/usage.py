@@ -208,7 +208,7 @@ class Usage:
         agenda = "; ".join(f"{a['at']} {a['title']}" for a in self._agenda_items(now)) or "nothing"
         from hestia_common import i18n, identity
         try:
-            from core.metis_settings import settings as _settings
+            from .metis_settings import settings as _settings
             language = identity.LANGUAGES[i18n.language(_settings.get)]
         except Exception:  # noqa: BLE001 - outside the service (tests): the default language
             language = identity.LANGUAGES[i18n.FALLBACK]

@@ -424,3 +424,74 @@ def test_the_photo_of_a_product_is_kept_shared_and_dropped(hy, monkeypatch):
     assert not blobs
     with pytest.raises(NotFound):
         hy.photo_file(again["id"])
+
+
+# ── review of 2026-12-24 ────────────────────────────────────────────────────
+def test_the_owners_words_are_keys(hy):
+    p = hy.save_product({"name": "Crema", "areas": ["viso"], "category": "Crema idratante", "actives": ["Acido salicilico"], "level": "metà"})
+    assert (p["areas"], p["category"], p["actives"], p["level"]) == (["face"], "cream", [{"name": "bha_salicylic"}], "half")
+    assert [x["id"] for x in hy.products(area="viso", status="in uso")] == [p["id"]]
+    r = _simple(hy, slot="sera")
+    assert hy.get("routine", r["id"])["slot"] == "evening"
+    with pytest.raises(Invalid):
+        hy.save_routine({"status": "boh"}, id=r["id"])
+
+
+def test_names_in_other_alphabets(hy):
+    a, b = hy.save_product({"name": "Крем"}), hy.save_product({"name": "Лосьон"})
+    assert a["product_key"] != b["product_key"] and hy.find_product("Лосьон")["id"] == b["id"]
+    assert hy.find_product("???") is None
+
+
+def test_a_pair_named_by_the_owner_holds(hy):
+    hy.add_option("conflicts", {"a": "retinol", "b": "niacinamide"})
+    a = hy.save_product({"name": "R", "actives": ["retinol"]})
+    hy.save_product({"name": "N", "actives": ["niacinamide"]})
+    assert [n["steps"] for n in hy.check(product=a["name"])["notes"]] == [["N"]]
+
+
+def test_a_deleted_product_leaves_its_step_by_name(hy):
+    p = hy.save_product({"name": "Tonico"})
+    r = hy.save_routine({"name": "Sera", "steps": [{"product_id": p["id"]}, {"label": "Massaggio"}]})
+    hy.save_routine({"steps": [{"product_id": p["id"]}]}, id=r["id"])
+    hy.delete_product(p["id"])
+    assert [s["label"] for s in hy.plan()["routines"][0]["steps"]] == ["Tonico"]
+    assert hy.save_routine({"steps": hy.get("routine", r["id"])["steps"] + [{"label": "Altro"}]}, id=r["id"])["version"] == 4
+
+
+def test_a_finished_product_taken_up_again_has_no_end(hy):
+    p = hy.save_product({"name": "Siero"})
+    hy.set_status(p["id"], "finished")
+    assert hy.set_status(p["id"], "in_use")["finished_at"] is None
+
+
+def test_a_new_routine_is_not_judged_on_the_weeks_before_it(hy):
+    r = _simple(hy, cadence={"mode": "daily"})
+    hy.log_routine(r["id"])
+    st = hy.routine_stats(hy.get("routine", r["id"]))
+    assert st["adherence"] in (100, None) and [h["met"] for h in st["history"][:-1]] == [None] * 11
+
+
+def test_skipping_twice_is_one_skip_and_tomorrow_cannot_be_logged(hy):
+    r = _simple(hy)
+    a, b = hy.log_routine(r["id"], status="skipped"), hy.log_routine(r["id"], status="skipped")
+    assert a["id"] == b["id"]
+    hy.log_routine(r["id"])
+    assert [l["status"] for l in hy.logs()] == ["done"]
+    with pytest.raises(Invalid):
+        hy.log_routine(r["id"], day=(hy.today() + timedelta(days=1)).isoformat())
+
+
+def test_what_a_model_reads_badly_on_a_pack(hy, monkeypatch):
+    from hestia_common import photos
+    monkeypatch.setattr(photos, "decode", lambda u, m: (b"x", "image/jpeg"))
+    monkeypatch.setattr(photos, "process", lambda b, trim=False: {"medium": (b"x", "image/jpeg")})
+    said = '{"name": "Crema", "size": "50 ml", "pao_months": "12M", "areas": 3, "actives": "retinol", "category": ["cream"], "unit": null}'
+    monkeypatch.setattr(hy.store.hub, "ok", lambda *a, **k: {"choices": [{"message": {"content": said}}]})
+    assert hy.read_photo({})[0] == {"name": "Crema", "size": 50.0, "pao_months": 12.0, "actives": ["retinol"], "unit": "ml"}
+
+
+def test_impossible_figures_are_refused(hy):
+    for bad in ({"size": -5}, {"pao_months": 1e12}, {"opened_at": "0001-01-01"}, {"price": "nan"}):
+        with pytest.raises(Invalid):
+            hy.save_product({"name": "X", **bad})

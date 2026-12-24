@@ -8,7 +8,6 @@ from pathlib import Path
 from urllib.parse import quote
 import sys
 from fastapi import Body, FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
@@ -53,8 +52,8 @@ logger, log_buffer = setup_service_logging("hestia_hecate")
 
 app = FastAPI(title="Hestia-Hecate Gateway", version="3.1")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # ─────────────────────────────────────────────────────────────────────
 #  MCP tools
@@ -334,6 +333,22 @@ def _notify_action_required(
             "event=action_required_notify_failed action=%s error=%s", action, exc)
 
 
+def _calendars() -> CalendarProviderRegistry:
+    """The registry, with a new try (at most one a minute) for a linked account that did not answer when it was built:
+    a computer started before its network left the calendar off until the next restart."""
+    global _registry_retry_at
+    if _calendar_registry.unavailable and time.monotonic() >= _registry_retry_at and any(
+            _provider_env_is_configured(p) for p, name in (("google", "google"), ("microsoft", "outlook"))
+            if name not in _calendar_registry.active_names):
+        _registry_retry_at = time.monotonic() + 60
+        logger.info("[🔄] event=calendar_registry_retry unavailable=%s", list(_calendar_registry.unavailable))
+        _reinit_calendar_registry()
+    return _calendar_registry
+
+
+_registry_retry_at = 0.0
+
+
 def _check_auth_and_notify() -> None:
     """Check configured providers for auth failures and notify the user.
 
@@ -345,9 +360,13 @@ def _check_auth_and_notify() -> None:
     ]
 
     # 1) Calendar provider check
-    registry_status = _calendar_registry.status_report()
+    registry_status = _calendars().status_report()
     unavailable = registry_status.get("unavailable", {})
-    if "google" in unavailable and _provider_env_is_configured("google"):
+    linked = _provider_env_is_configured("google") or _google_provider.was_revoked()
+    if "google" in unavailable and linked and _google_provider.is_transient(unavailable["google"]):
+        logger.warning("[🔄] event=google_not_reachable_yet fallback=next_check")
+        return                              # no network or Google away: linking again would not help
+    if "google" in unavailable and linked:
         logger.warning("event=google_calendar_unavailable reason=%s", str(unavailable["google"])[:200])
         _notify_action_required(
             "reauth_google_calendar",
@@ -357,7 +376,7 @@ def _check_auth_and_notify() -> None:
 
     # 2) Mail provider check (lazy-init — force init to detect auth state)
     mail = _get_mail_provider()
-    if not mail.is_available() and _provider_env_is_configured("google"):
+    if not mail.is_available() and linked and not _google_provider.is_transient(mail._init_error):
         logger.warning("event=gmail_unavailable reason=%s", str(mail._init_error or "not available")[:200])
         _notify_action_required(
             "reauth_google_gmail",
@@ -564,53 +583,55 @@ def register_on_hub_startup():
         if resp.status_code < 400:
             logger.info("event=registered_hub_hub_base_url Registered on Hub | hub=%s base_url=%s",
                         hub_api_url, service_base_url)
-            # Wait for required dispatch-path services to appear in Hub registry
-            # before sending notifications.  Uses Hub service discovery — no sleeps.
-            def _deferred_auth_check():
-                ready = wait_for_hub_services(
-                    hub_api_url,
-                    ["telegram", "hermes"],
-                    timeout_seconds=30,
-                    interval_seconds=1.5,
-                    logger=logger,
-                )
-                if ready:
-                    _check_auth_and_notify()
-                else:
-                    logger.warning(
-                        "event=auth_check_skipped "
-                        "reason=required_services_not_registered "
-                        "required=telegram,hermes")
-
-                # ── Periodic auth re-check ──────────────────────────────────
-                # Re-check provider auth every N seconds and re-notify about
-                # persistent failures.  Hermes dedup uses time-based expiry
-                # for service.action_required events, so repeated failures
-                # result in a fresh notification after the expiry window.
-                # N = hecate.auth.recheck_interval (live; 0 = disabled, the
-                # value is re-read every minute so re-enabling needs no restart).
-                while True:
-                    _reauth_check_interval = float(
-                        hecate_settings.get(AUTH_RECHECK_INTERVAL) or 0)
-                    if _reauth_check_interval <= 0:
-                        time.sleep(60)
-                        continue
-                    time.sleep(_reauth_check_interval)
-                    if float(hecate_settings.get(AUTH_RECHECK_INTERVAL) or 0) <= 0:
-                        continue
-                    try:
-                        _check_auth_and_notify()
-                    except Exception as _exc:
-                        logger.warning(
-                            "event=auth_recheck_error error=%s", _exc)
-            threading.Thread(target=_deferred_auth_check, daemon=True,
-                             name="auth-check").start()
         else:
             logger.warning("event=hub_registration_non_success_status Hub registration non-success | status=%s body=%s",
                            resp.status_code, resp.text[:200])
     except Exception as exc:
         logger.warning(
             "event=hub_registration_failed_non_fatal Hub registration failed (non-fatal): %s", exc)
+
+    # The accounts are watched also when the Hub came up later than Hecate.
+    # Wait for required dispatch-path services to appear in Hub registry
+    # before sending notifications.  Uses Hub service discovery — no sleeps.
+    def _deferred_auth_check():
+        ready = wait_for_hub_services(
+            hub_api_url,
+            ["telegram", "hermes"],
+            timeout_seconds=30,
+            interval_seconds=1.5,
+            logger=logger,
+        )
+        if ready:
+            _check_auth_and_notify()
+        else:
+            logger.warning(
+                "event=auth_check_skipped "
+                "reason=required_services_not_registered "
+                "required=telegram,hermes")
+
+        # ── Periodic auth re-check ──────────────────────────────────
+        # Re-check provider auth every N seconds and re-notify about
+        # persistent failures.  Hermes dedup uses time-based expiry
+        # for service.action_required events, so repeated failures
+        # result in a fresh notification after the expiry window.
+        # N = hecate.auth.recheck_interval (live; 0 = disabled, the
+        # value is re-read every minute so re-enabling needs no restart).
+        while True:
+            _reauth_check_interval = float(
+                hecate_settings.get(AUTH_RECHECK_INTERVAL) or 0)
+            if _reauth_check_interval <= 0:
+                time.sleep(60)
+                continue
+            time.sleep(_reauth_check_interval)
+            if float(hecate_settings.get(AUTH_RECHECK_INTERVAL) or 0) <= 0:
+                continue
+            try:
+                _check_auth_and_notify()
+            except Exception as _exc:
+                logger.warning(
+                    "event=auth_recheck_error error=%s", _exc)
+    threading.Thread(target=_deferred_auth_check, daemon=True,
+                     name="auth-check").start()
 
     # Periodically re-register with Hub so a Hub restart doesn't lose this service.
     def _hub_keepalive():
@@ -783,7 +804,7 @@ def trigger_calendar_sync(command: CalendarSyncCommand):
         except Exception as exc:
             logger.error(
                 "event=calendar_sync_error_source_error Calendar sync error | source=%s error=%s", source, exc)
-            results[source] = {"error": str(exc), "fetched": 0, "archived": 0}
+            results[source] = {"error": why(exc), "fetched": 0, "archived": 0}
         finally:
             fetcher.disconnect()
 
@@ -851,12 +872,13 @@ def gateway_calendar_events(
     end = datetime.fromisoformat(
         end_datetime) if end_datetime else (now + timedelta(days=30))
     requested = [_normalize_provider_name(provider)] if provider else []
-    providers = _calendar_registry.resolve([p for p in requested if p])
+    registry = _calendars()
+    providers = registry.resolve([p for p in requested if p])
     if not providers and requested:
         raise HTTPException(
             status_code=404, detail=f"Provider '{provider}' not available")
     if not providers:
-        providers = _calendar_registry.active_providers
+        providers = registry.active_providers
 
     events: list[dict] = []
     errors: dict[str, str] = {}
@@ -884,7 +906,7 @@ def gateway_calendar_create(body: dict):
     event = CalendarEvent.model_validate(event_data)
     requested = _resolve_target_providers(
         body.get("target_providers") if isinstance(body, dict) else [])
-    providers = _calendar_registry.resolve(requested)
+    providers = _calendars().resolve(requested)
     if not providers:
         providers = _calendar_registry.active_providers
     if not providers:
@@ -915,6 +937,8 @@ def gateway_calendar_create(body: dict):
             )
         except Exception as exc:
             logger.warning("event=calendar_create_failed provider=%s error=%s", row.name, exc)
+            for key in [k for k, v in _owned_calendars.items() if v == calendar_id]:
+                _owned_calendars.pop(key, None)        # maybe deleted by hand: looked for again next time
             results.append({"provider": row.name, "success": False,
                            "event_id": None, "error": why(exc)})
 
@@ -932,29 +956,35 @@ def gateway_calendar_update(event_id: str, body: dict):
         body.get("provider") if isinstance(body, dict) else None)
     if not provider_name:
         raise HTTPException(status_code=400, detail="Missing provider")
-    target = _calendar_registry.get(provider_name)
+    target = _calendars().get(provider_name)
     if target is None:
         raise HTTPException(
             status_code=404, detail=f"Provider '{provider_name}' not available")
     updates = body.get("updates") if isinstance(body, dict) else None
     if not isinstance(updates, dict):
         raise HTTPException(status_code=400, detail="Missing updates payload")
-    ok = target.update_event(
-        event_id,
-        updates,
-        calendar_id=str(body.get("calendar_id", "primary")),
-    )
+    try:
+        ok = target.update_event(event_id, updates, calendar_id=str(body.get("calendar_id") or "primary"))
+    except Exception as exc:
+        logger.warning("[🔄] event=calendar_update_failed provider=%s error=%s", provider_name, exc)
+        raise HTTPException(status_code=502, detail=why(exc))
+    if not ok:
+        raise HTTPException(status_code=404, detail="event not found")
     return {"success": bool(ok)}
 
 
 @app.delete("/api/gateway/calendar/events/{event_id}")
 def gateway_calendar_delete(event_id: str, provider: str, calendar_id: str = "primary"):
     normalized = _normalize_provider_name(provider)
-    target = _calendar_registry.get(normalized or "")
+    target = _calendars().get(normalized or "")
     if target is None:
         raise HTTPException(
             status_code=404, detail=f"Provider '{provider}' not available")
-    deleted = target.delete_event(event_id, calendar_id=calendar_id)
+    try:
+        deleted = target.delete_event(event_id, calendar_id=calendar_id)
+    except Exception as exc:
+        logger.warning("[🔄] event=calendar_delete_failed provider=%s error=%s", normalized, exc)
+        raise HTTPException(status_code=502, detail=why(exc))
     return {"success": bool(deleted)}
 
 
@@ -991,7 +1021,7 @@ def gateway_calendar_ensure(body: dict):
     cached = _owned_calendars.get((provider_name, name))
     if cached:
         return {"status": "ok", "provider": provider_name, "name": name, "calendar_id": cached}
-    target = _calendar_registry.get(provider_name)
+    target = _calendars().get(provider_name)
     if target is None:
         return {"status": "unavailable", "provider": provider_name, "name": name,
                 "error": tr("{0} not linked", provider_name)}
@@ -1146,6 +1176,18 @@ def gateway_email_message(message_id: str):
     if not row:
         raise HTTPException(status_code=404, detail=f"message '{message_id}' not found")
     return {"status": "ok", "message": row}
+
+
+@app.get("/api/gateway/email/threads/{thread_id}")
+def gateway_email_thread(thread_id: str):
+    """A whole conversation, oldest message first."""
+    try:
+        rows = mail_gateway.thread(thread_id)
+    except MailUnavailable as exc:
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"thread '{thread_id}' not found")
+    return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": rows}
 
 
 def _approved_email(email_id: str, code: str) -> dict:
@@ -1546,11 +1588,11 @@ def gateway_auth_poll(provider: str):
     if normalized == "google":
         if (_pending_auth.get("google") or {}).get("mode") == "device_code":
             return _poll_google_device_flow()
-        if "google" in _calendar_registry.active_names:
-            return {"status": "authorized", "provider": "google"}
-        session = google_oauth.pending()
+        session = google_oauth.pending()       # first: linking again while still linked is not done yet
         if session:
             return {"status": "pending", "provider": "google", "auth_url": session.get("auth_url")}
+        if "google" in _calendar_registry.active_names:
+            return {"status": "authorized", "provider": "google"}
         return {"status": "no_pending_flow", "provider": "google",
                 "error": _calendar_registry.unavailable.get("google")}
 
@@ -1913,7 +1955,7 @@ def _initiate_microsoft_oauth() -> dict:
         raise
     except Exception as exc:
         logger.error("event=microsoft_oauth_initiate_error error=%s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=why(exc))
 
 
 def _poll_microsoft_oauth() -> dict:

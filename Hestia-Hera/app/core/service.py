@@ -16,7 +16,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from hestia_common.search import named
-from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
+from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
 from hestia_common import i18n, identity
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -69,6 +69,13 @@ def next_occurrence(day: str, today: date) -> date:
         if when >= today:
             return when
     return when
+
+
+def _day_of(text: Any) -> date | None:
+    try:
+        return date.fromisoformat(str(text or "")[:10])
+    except ValueError:
+        return None
 
 
 def _list(value: Any) -> list[str]:
@@ -125,8 +132,9 @@ class People:
                           "in_days": (nxt - today).days, "turns": nxt.year - int(d["day"][:4]) if len(d["day"]) == 10 else None})
         dates.sort(key=lambda d: d["in_days"])
         due = None
-        if p.get("contact_every_days") and p.get("last_contact"):
-            last = date.fromisoformat(p["last_contact"][:10])
+        since = _day_of(p.get("last_contact")) or _day_of(p.get("contact_since")) or _day_of(p.get("updated_at"))
+        if p.get("contact_every_days") and since:
+            last = since
             due = (last + timedelta(days=int(p["contact_every_days"])) - today).days
         gifts = sorted((self._gift(g) for g in p.get("gift_ideas") or []), key=lambda g: (GIFT_STATES.index(g["state"]) if g["state"] != "planned" else -1))
         return {**p, "dates": dates, "contact_due_in": due, "detail": p.get("detail") or "", "facts": p.get("facts") or [], "gifts": gifts,
@@ -140,21 +148,26 @@ class People:
         relation = body.get("relation", old.get("relation") or "other")
         relation = relation if relation in RELATIONS else "other"
         dates = self._dates(old)
+        lead = number(body.get("lead_days"), tr("notice days"), whole=True, low=0, high=365)
+        every = number(body.get("contact_every_days"), tr("days"), whole=True, low=0, high=3650) or None
         if body.get("birthday"):
-            new = {"kind": "birthday", "label": "Birthday", "day": parse_day(body["birthday"]), "lead_days": int(body.get("lead_days") or 7)}
             was = next((d for d in dates if d.get("kind") == "birthday"), None)      # it keeps its place in the calendar
+            new = {"kind": "birthday", "label": "Birthday", "day": parse_day(body["birthday"]),
+                   "lead_days": lead if lead is not None else (was or {}).get("lead_days", 7)}
             dates = [{**new, "id": d["id"]} if d is was else d for d in dates] if was else [*dates, {**new, "id": new_id("d")}]
         for d in body.get("dates") or []:
-            dates.append({"id": new_id("d"), "kind": d.get("kind") if d.get("kind") in DATE_KINDS else "custom",
-                          "label": str(d.get("label") or tr("Important date"))[:60], "day": parse_day(d.get("day")),
-                          "lead_days": int(d.get("lead_days") or 7)})
+            label, days = str(d.get("label") or tr("Important date"))[:60], number(d.get("lead_days"), tr("notice days"), whole=True, low=0, high=365)
+            was = next((x for x in dates if x.get("kind") != "birthday" and str(x.get("label") or "").casefold() == label.casefold()), None)
+            new = {"id": was["id"] if was else new_id("d"), "kind": d.get("kind") if d.get("kind") in DATE_KINDS else "custom",
+                   "label": label, "day": parse_day(d.get("day")), "lead_days": days if days is not None else (was or {}).get("lead_days", 7)}
+            dates = [new if x is was else x for x in dates] if was else [*dates, new]
         data = {**{k: v for k, v in old.items() if k != "id"}, "name": name, "relation": relation, "dates": dates,
                 "likes": _list(body["likes"]) if "likes" in body else old.get("likes") or [],
                 "dislikes": _list(body["dislikes"]) if "dislikes" in body else old.get("dislikes") or [],
-                "detail": str(body.get("detail", old.get("detail") or "")).strip()[:60], "facts": old.get("facts") or [],
-                "notes": str(body.get("notes", old.get("notes") or ""))[:2000],
-                "contact_every_days": (int(body["contact_every_days"]) if body["contact_every_days"] else None)
-                if "contact_every_days" in body else old.get("contact_every_days"),
+                "detail": str(body.get("detail", old.get("detail")) or "").strip()[:60], "facts": old.get("facts") or [],
+                "notes": str(body.get("notes", old.get("notes")) or "")[:2000],
+                "contact_every_days": every if "contact_every_days" in body else old.get("contact_every_days"),
+                "contact_since": old.get("contact_since") or (self.today().isoformat() if every else None),   # nobody heard yet: count from here
                 "gift_ideas": old.get("gift_ideas") or [], "last_contact": old.get("last_contact"),
                 "updated_at": now_iso()}
         pid = old.get("id") or new_id("p")
@@ -166,6 +179,8 @@ class People:
     def delete(self, ref: str) -> dict:
         p = self.find(ref)
         self.store.delete("person", p["id"])
+        for i in [i["id"] for i in self.store.items("interaction") if i.get("person_id") == p["id"]]:
+            self.store.delete("interaction", i)
         for d in self._dates(p):
             self._hub("DELETE", f"api/special/hera-{p['id']}-{d['id']}")
         for g in p.get("gift_ideas") or []:
@@ -297,10 +312,13 @@ class People:
 
     def contact(self, ref: str, note: str = "", when: str = "") -> dict:
         p = self.find(ref)
-        day = when or self.today().isoformat()
+        said = _day_of(when) if when else self.today()
+        if not said or said > self.today():
+            raise Invalid(tr("invalid date: {0}", when))
+        day, last = said.isoformat(), _day_of(p.get("last_contact"))
         self.store.upsert("interaction", new_id("i"), {"person_id": p["id"], "date": day, "note": note[:500]},
                           parent_id=p["id"], at=f"{day}T12:00:00+00:00")
-        return self._patch(p, last_contact=day)
+        return self._patch(p, last_contact=max(said, last or said).isoformat())
 
     def _patch(self, p: dict, **changes) -> dict:
         data = {**{k: v for k, v in p.items() if k != "id"}, **changes, "updated_at": now_iso()}
@@ -361,7 +379,7 @@ class People:
                                  "entity_id": f"hera-contact-{p['id']}",
                                  "payload": {"kind": "hera.contact", "service": "hera", "_source": tr("People"),
                                              "_title": tr("Call {0}?", p['name']), "level": "info", "target": "owner",
-                                             "_message": tr("Last time: {0}.", p['last_contact']), "icon": "user",
+                                             "_message": tr("Last time: {0}.", _day_of(p["last_contact"]).strftime("%d/%m/%Y")) if _day_of(p.get("last_contact")) else tr("You wanted to hear from them every {0} days.", p["contact_every_days"]), "icon": "user",
                                              "replaces": f"hera.contact.{p['id']}",
                                              "_actions": [{"id": "done", "label": tr("Talked"), "service": "hera",
                                                            "path": f"/api/people/{p['id']}/contact", "body": {},

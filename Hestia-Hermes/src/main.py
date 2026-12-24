@@ -8,7 +8,6 @@ from typing import Any
 import requests
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 
 try:
     from hestia_common.logging_utils import create_log_control_router, log_event, setup_service_logging
@@ -52,8 +51,17 @@ UI_DIST = os.getenv("HERMES_UI_DIST", "/ui/dist")   # outside /code: the compose
 
 app = FastAPI(title="Hestia Hermes", version="1.0.0")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
+
+
+@app.exception_handler(StorageUnavailable)
+async def _storage_down(_request, exc: StorageUnavailable):
+    """The notifications could not be read: an empty list would say there are none."""
+    logger.warning("[🔄] event=hermes_storage_unavailable reading=%s", exc)
+    return JSONResponse(status_code=503, content={"detail": tr("I can't read the notifications right now: try again in a moment.")})
+
+
 app.include_router(hermes_settings.router())
 service = HermesService()
 

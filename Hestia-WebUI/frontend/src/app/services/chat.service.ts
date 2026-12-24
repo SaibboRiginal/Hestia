@@ -86,6 +86,7 @@ export class ChatService {
       this.currentStreamingId.set(null);
       this.isStreaming.set(false);
       void this.resumeConversation(target).then(() => {
+        void this.loadPending();
         // What he wrote meanwhile still waits for this answer (drawing the conversation again emptied the list).
         if (waiting.length && !this.waiting().length) this.waiting.set(waiting);
       });
@@ -292,7 +293,8 @@ export class ChatService {
   cancelStream(): void {
     this.stopped = true;
     const id = this.currentStreamingId();
-    if (this.signalR.activeChannel === this.channel) this.signalR.send({ type: 'cancel' }).catch(() => {});
+    // The conversation is said too: after a reconnection the server no longer knows which one this page follows.
+    if (this.signalR.activeChannel === this.channel) this.signalR.send({ type: 'cancel', session_id: this.running?.sessionId }).catch(() => {});
     if (id) this.finalizeStreaming(id, null, undefined, undefined, false, true);
   }
 
@@ -318,10 +320,16 @@ export class ChatService {
   }
 
   answerQuestion(questionId: string, answer: string, sessionId = '', mode = 'auto', context?: string): void {
+    const asked = this.pendingQuestion()?.questionId === questionId ? this.pendingQuestion() : null;
+    if (asked) this.pendingQuestion.set(null);
+    if (!answer.trim()) return;                 // «Skip»: nothing to tell
     this.signalR.claim(this.channel);
     this.resumeTarget = { sessionId, mode, context };
-    this.signalR.send({ type: 'question_answer', question_id: questionId, answer }).catch(() => {});
-    if (this.pendingQuestion()?.questionId === questionId) this.pendingQuestion.set(null);
+    this.signalR.send({ type: 'question_answer', question_id: questionId, answer, session_id: sessionId }).catch(() => {
+      // Not sent: the question is there again, to be answered when the connection is back.
+      if (asked && !this.pendingQuestion()) this.pendingQuestion.set(asked);
+      this.toast.error(tr('Did not work, try again'));
+    });
   }
 
   /**
@@ -334,11 +342,18 @@ export class ChatService {
     // The page was reloaded or reopened: the conversation in course comes back, with the answer still being
     // written (docs/work/2026-11-27-chat-turn-survives). Before: the chat started empty and looked lost.
     if (!this.messages().length) await this.resumeConversation();
-    type Pending = { questions?: ServerEvent[]; queued?: { queue_id: number; text: string; created_at?: string }[] };
+    await this.loadPending();
+  }
+
+  /** What still waits in the conversation on screen: queued messages and the assistant's open question. */
+  async loadPending(): Promise<void> {
+    type Pending = { session_id?: string; questions?: ServerEvent[]; queued?: { queue_id: number; text: string; created_at?: string }[] };
     let p: Pending;
     try {
       p = await firstValueFrom(this.injector.get(HttpClient).get<Pending>('/api/webui/chat/pending'));
     } catch { return; }
+    const here = this.injector.get(SessionService).sessionId();
+    if (p.session_id && here && p.session_id !== here) return;   // another conversation was opened meanwhile
     const known = new Set(this.messages().map(m => m.queuedId).filter(Boolean));
     const add: ChatMessage[] = [];
     for (const q of p.queued ?? []) {
@@ -367,8 +382,8 @@ export class ChatService {
       if (this.signalR.activeChannel === this.channel) this.signalR.send({ type: 'detach' }).catch(() => {});
       this.currentStreamingId.set(null);
       this.isStreaming.set(false);
-      this.pendingQuestion.set(null);
     }
+    this.pendingQuestion.set(null);             // it belongs to the conversation that leaves the screen
     this.messages.set([]);
     this.waiting.set([]);
     this.uploading = false;
@@ -430,9 +445,7 @@ export class ChatService {
       }
 
       case 'error':
-        if (streamId && event.content) {
-          this.finalizeStreaming(streamId, event.content, undefined, undefined, true);
-        }
+        this.failed(streamId, event.content || tr('I couldn\'t finish the answer'));
         break;
 
       case 'queued':
@@ -505,6 +518,15 @@ export class ChatService {
     }
   }
 
+  /** The answer broke off: what was already written stays, with the reason under it. */
+  private failed(streamId: string | null, why: string): void {
+    if (!streamId) { this.toast.error(why); return; }
+    const written = this.messages().find(m => m.id === streamId)?.content.trim();
+    this.finalizeStreaming(streamId, written ? null : why, undefined, undefined, !written);
+    if (written) this.messages.update(msgs => msgs.map(m => m.id === streamId
+      ? { ...m, notices: [...(m.notices ?? []), { id: uid(), kind: 'error', level: 'error', icon: 'alert', title: why, detail: '' }] } : m));
+  }
+
   private setQuestion(event: ServerEvent): void {
     if (!event.question_id) return;
     const opts = (event.options || []).map(o => typeof o === 'string'
@@ -534,6 +556,12 @@ export class ChatService {
         .filter(m => !(m.queuedId !== undefined && ids.includes(m.queuedId) && m.queuedId !== last))
         .map(m => m.queuedId === last
           ? { ...m, content: reply, queuedId: undefined, timestamp: new Date(), sessionId: event.session_id } : m));
+      return;
+    }
+    // The answer of another conversation is not written in this one: it is read there.
+    const here = this.injector.get(SessionService).sessionId();
+    if (event.session_id && here && event.session_id !== here) {
+      this.toast.show(tr('I answered a message that was waiting: you find it in its conversation.'));
       return;
     }
     // Page reloaded meanwhile: show the pair (Oracle saved it in the session history anyway).

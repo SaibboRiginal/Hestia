@@ -245,10 +245,10 @@ class HubClient:
             query_parts.append(f"source_client={source_client}")
         if source_service:
             query_parts.append(f"source_service={source_service}")
-        result = self.get(f"/feedback?{'&'.join(query_parts)}", default=[])
+        result = self.get(f"/feedback?{'&'.join(query_parts)}", default={"unreachable": True})
         if isinstance(result, list):
             return [row for row in result if isinstance(row, dict)]
-        return []
+        raise ConnectionError("feedback not reachable")     # an empty list would say «no feedback was ever given»
 
     def export_feedback_jsonl(
         self,

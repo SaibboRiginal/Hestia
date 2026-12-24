@@ -297,3 +297,36 @@ def test_stickers_for_the_chat(ap, monkeypatch):
     assert max(ask("pet", "sleep")[0].size) == 512
     look.set_choice("webui", pet="none")
     assert c.get("/api/appearance/sticker?who=pet&act=sleep").status_code == 404
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ────────────
+def test_a_first_drawing_that_fails_is_told_and_a_deleted_one_is_not(ap):
+    look, hub = ap
+    c = look.studio.create("Miele", "pet", "gatto")
+    look.image_done({"ref": hub.jobs[0]["ref"], "status": "failed", "error": "OOM"})
+    assert [x for x in hub.calls if x[0] == "hermes"]
+    look.characters.delete(c["id"])
+    assert look.image_done({"ref": hub.jobs[0]["ref"], "status": "failed"}) == {"stored": False}
+    look.studio._not_drawn(c["id"], "idle", "x")
+
+
+def test_a_ready_sheet_can_be_drawn_and_takes_the_place_of_the_drawings(ap):
+    look, hub = ap
+    sheet = {"sheet": "b1", "frame": {"w": 32, "h": 32}, "animations": {"idle": {"row": 0, "frames": 1}}}
+    c = look.characters.save({"name": "Foglio", "role": "pet", "look": "a fox", **sheet})
+    with pytest.raises(Invalid):
+        look.studio.draw(c["id"], ["run"])                                # the still one comes first
+    look.studio.draw(c["id"])
+    hub.ready(look, hub.jobs[-1])
+    assert look.characters.get(c["id"])["poses"]["idle"]
+    look.characters.save({**sheet, "sheet": "b2"}, c["id"])
+    assert look.studio.edit(c["id"], {"name": "Altro"})["sheet"] == "b2"
+
+
+def test_dates_and_colours_of_a_profile(ap):
+    look, _ = ap
+    p = look.save_profile({"name": "Mare", "when": {"from": "07-01", "to": "08-31"}, "palette": {"accent": "#112233"}})
+    assert look.save_profile({"when": None}, p["id"])["when"] is None
+    for bad in ({"when": {"from": "13-40", "to": "ab-cd"}}, {"when": {"from": "07-01", "to": ""}}, {"palette": {"accent": "red;x"}}):
+        with pytest.raises(Invalid):
+            look.save_profile(bad, p["id"])

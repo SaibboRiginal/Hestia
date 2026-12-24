@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat, 2026-12-23 |
 | **Status** | Built, owner's run pending |
 
@@ -21,13 +21,14 @@ No third-party service, account or key; no new module (owner: «we already have 
    same time as plain text. All within 26 s: the assistant waits 30 for a tool.
 2. **Honest outcome**: `ok`, `empty` (the engine says nothing was found), `unavailable` (503). Results that share no word
    with the question are refused: Bing answered a headless browser asking for running shoes with sudoku pages.
-3. **Real Edge, off-screen window**, not headless: engines refuse a headless one. The search has its own profile, so it
+3. **Real Edge, minimised window**, not headless: engines refuse a headless one. The search has its own profile, so it
    never waits for a round of listings.
 4. A result never opens an address of the home network.
 5. `POST /api/web/read` = the words of a page, now what `fetch_url` gives; `/api/fetch/html` stays for Scout.
 6. **Starts by itself**: `host.py` (standard library only) prepares the environment, keeps Atlas running and is stopped with
-   a request file, never by killing processes. The installer adds Python 3.12 when missing and a `Run` entry of the
-   user (no administrator). On Windows Atlas listens on this computer only.
+   a request file, never by killing processes. The installer adds Python 3.12 when missing and a shortcut in the
+   Startup folder (no administrator). **Nothing hidden**: named, minimised windows. The first version ran without a window and
+   put Edge off-screen; on the owner's PC the files could not be written any more (antivirus suspected, not proven). On Windows Atlas listens on this computer only.
 7. «Do a research for me» = the same tool: several searches, five pages each, then `document_create`.
 
 Limit, told to the owner: a search engine is still asked, as when they search by hand. Considered and left out: SearXNG
@@ -45,5 +46,5 @@ Limit, told to the owner: a search engine is still asked, as when they search by
 9. Texts: English, Italian catalogs.
 
 ## 5. Acceptance criteria
-- An ordinary question gives results and read pages on the owner's PC, without a window in front.
+- An ordinary question gives results and read pages on the owner's PC, without a window coming in front; no antivirus exception needed.
 - No engine reachable → the assistant says so. Atlas comes back after a restart of Windows.

@@ -20,7 +20,7 @@ export const EQUIPMENT: Record<string, string> = {
 };
 export const KINDS: Record<string, string> = {
   weight_reps: tr('Weight × reps'), bodyweight_reps: tr('Bodyweight'), weighted_bodyweight: tr('Weighted bodyweight'),
-  assisted_bodyweight: tr('Assisted bodyweight'), reps_only: tr('Reps only'), duration: tr('Duration'), distance_duration: tr('Distance and duration'),
+  assisted_bodyweight: tr('Assisted bodyweight'), reps_only: tr('Reps only'), duration: tr('Duration'), distance_duration: tr('Distance and duration'), weight_duration: tr('Weight × duration'),
 };
 export const SET_TYPES: Record<string, string> = { warmup: 'R', normal: '', drop: 'D', failure: 'C' };
 export const SET_TYPE_LABEL: Record<string, string> = { warmup: tr('Warm-up'), normal: tr('Normal'), drop: tr('Drop set'), failure: tr('Failure') };
@@ -40,8 +40,8 @@ export const MEASURE_UNIT: Record<string, string> = { bodyweight: 'kg', body_fat
 export const WEEKDAYS = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
 
 export const isBodyweight = (kind?: string) => kind === 'bodyweight_reps' || kind === 'weighted_bodyweight' || kind === 'assisted_bodyweight' || kind === 'reps_only';
-export const usesWeight = (kind?: string) => !kind || kind === 'weight_reps' || kind === 'weighted_bodyweight' || kind === 'assisted_bodyweight';
-export const usesTime = (kind?: string) => kind === 'duration' || kind === 'distance_duration';
+export const usesWeight = (kind?: string) => !kind || kind === 'weight_reps' || kind === 'weight_duration' || kind === 'weighted_bodyweight' || kind === 'assisted_bodyweight';
+export const usesTime = (kind?: string) => kind === 'duration' || kind === 'weight_duration' || kind === 'distance_duration';
 
 export function kg(x: number | null | undefined): string {
   if (x === null || x === undefined || isNaN(x as number)) return '–';
@@ -90,7 +90,7 @@ export function relDays(iso: string | null | undefined): string {
 }
 
 export function e1rm(weight: number | null | undefined, reps: number | null | undefined, formula = 'epley'): number | null {
-  if (!weight || !reps || reps <= 0) return null;
+  if (!weight || !reps || reps <= 0 || reps > 15) return null;          // more than 15 says nothing about the maximum, as in the module
   if (reps === 1) return weight;
   if (formula === 'brzycki') return reps < 37 ? weight * 36 / (37 - reps) : null;
   return weight * (1 + reps / 30);
@@ -106,7 +106,7 @@ export function plates(total: number, bar: number, available: number[]): { perSi
   let side = (total - bar) / 2;
   const out: number[] = [];
   if (side <= 0) return { perSide: [], rest: 0 };
-  for (const p of [...available].sort((a, b) => b - a)) {
+  for (const p of available.map(Number).filter(x => x > 0).sort((a, b) => b - a)) {
     while (side + 1e-6 >= p) { out.push(p); side -= p; }
   }
   return { perSide: out, rest: Math.round(side * 2 * 100) / 100 };
@@ -123,14 +123,14 @@ export function warmups(work: number | null | undefined, scheme: Array<{ pct: nu
 }
 
 export function setLabel(s: any, kind?: string): string {
-  if (usesTime(kind)) return `${s.duration_s ? dur(s.duration_s) : '–'}${s.distance_m ? ` · ${num(s.distance_m)} m` : ''}`;
+  if (usesTime(kind)) return `${usesWeight(kind) && s.weight_kg ? `${kg(s.weight_kg)} kg × ` : ''}${s.duration_s ? dur(s.duration_s) : '–'}${s.distance_m ? ` · ${num(s.distance_m)} m` : ''}`;
   if (!usesWeight(kind)) return `${s.reps ?? '–'} ${tr('abbr::reps')}`;
   const w = s.weight_kg === null || s.weight_kg === undefined ? '' : `${kg(s.weight_kg)} kg × `;
   return `${w}${s.reps ?? '–'}`;
 }
 
 export function plannedLabel(p: any, kind?: string): string {
-  if (usesTime(kind)) return p.duration_s ? dur(p.duration_s) : '–';
+  if (usesTime(kind)) return `${usesWeight(kind) && p.weight_kg ? `${kg(p.weight_kg)} kg × ` : ''}${p.duration_s ? dur(p.duration_s) : '–'}`;
   const reps = p.reps ?? p.reps_target ?? (p.reps_min && p.reps_max && p.reps_min !== p.reps_max ? `${p.reps_min}–${p.reps_max}` : p.reps_max ?? p.reps_min ?? '–');
   if (!usesWeight(kind)) return `${reps} ${tr('abbr::reps')}`;
   return `${p.weight_kg ? kg(p.weight_kg) + ' kg × ' : ''}${reps}`;
@@ -139,8 +139,9 @@ export function plannedLabel(p: any, kind?: string): string {
 /** «4 sets of 8, 60 kg» for a planned exercise or for what was done (the heaviest set). */
 export function amount(count: number, p: any, kind?: string): string {
   const n = plural(count, 'n::set', 'n::sets');
-  if (usesTime(kind)) return tr('sets::{0} of {1}', n, p.duration_s ? dur(p.duration_s) : '–');
-  const reps = p.reps ?? p.reps_target ?? p.reps_max ?? p.reps_min ?? '–', kilos = usesWeight(kind) && p.weight_kg ? `, ${kg(p.weight_kg)} kg` : '';
+  const kilos = usesWeight(kind) && p.weight_kg ? `, ${kg(p.weight_kg)} kg` : '';
+  if (usesTime(kind)) return tr('sets::{0} of {1}', n, p.duration_s ? dur(p.duration_s) : '–') + kilos;
+  const reps = p.reps ?? p.reps_target ?? p.reps_max ?? p.reps_min ?? '–';
   return tr('sets::{0} of {1}', n, reps) + kilos;
 }
 

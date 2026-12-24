@@ -69,6 +69,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tools/governance/check_settings_texts.py
 
+      - name: Launchers and compose builds hold together
+        if: ${{ !cancelled() }}
+        run: python tools/governance/check_launchers.py
+
       - name: Install gate dependencies
         if: ${{ !cancelled() }}
         env:

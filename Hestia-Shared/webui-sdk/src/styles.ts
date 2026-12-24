@@ -16,6 +16,8 @@ export const tokens = css`
   *, *::before, *::after { box-sizing: inherit; }
   /* scrollbar-color inherits from the WebUI <html>; scrollbar-width does not cross the shadow root */
   * { scrollbar-width: thin; }
+  /* An iPhone zooms the page when a field with a text below 16 px is touched (same rule as the WebUI styles.scss). */
+  @supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } }
 `;
 
 /** Utility classes mirroring the WebUI helpers (.hx-row, .hx-card…), usable inside any plugin shadow root. */

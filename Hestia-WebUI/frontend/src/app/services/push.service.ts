@@ -84,5 +84,5 @@ function device(): string {
   const ua = navigator.userAgent;
   const browser = /Edg\//.test(ua) ? tr('Edge') : /Firefox\//.test(ua) ? tr('Firefox') : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? tr('Safari') : tr('Browser');
   const os = /Android/.test(ua) ? tr('Android') : /iPhone|iPad/.test(ua) ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
-  return [browser, os].filter(Boolean).join(' su ');
+  return os ? tr('{0} on {1}', browser, os) : browser;
 }

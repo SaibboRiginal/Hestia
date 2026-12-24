@@ -29,7 +29,7 @@ CONFIRMED = "confirmed"      # argument of a tool that asks by itself outside th
 YES, CHAT, NO = "yes", "chat", "no"
 _ARG_SCHEMA = {"type": "string", "description": ("Only the name of what is deleted or changed, as the owner calls it, with the "
                                                  "date if it helps («dinner of 3 May»): no verb. They read it on the card.")}
-_DELETES = re.compile(r"(?:^|[_.])(?:delete|remove|forget|unlink|purge)(?:$|[_.])")   # tool names
+_DELETES = re.compile(r"(?:^|[_.])(?:delete|remove|forget|unlink|purge|cancel)(?:$|[_.])")   # tool names
 _ASKS_ITSELF = re.compile(r"confirm|propose", re.IGNORECASE)                      # said in its description
 _PROPOSES = frozenset({"settings_propose", "forge_develop", "ask_user"})
 _AUTO = word_regex(r"(?<!\w)(?:{0})", "oracle.no_confirm")

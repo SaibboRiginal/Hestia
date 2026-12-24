@@ -12,7 +12,6 @@ from typing import Any
 
 import requests
 from fastapi import FastAPI, Header, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -64,7 +63,8 @@ registry.register(SELF_OWNER, list(PERSONAL.values()))
 
 app = FastAPI(title="Hestia-Themis", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # ── WebUI plugin (core module, System section): Log ──────────────────────────
 UI_DIST = os.getenv("THEMIS_UI_DIST", "/ui/dist")   # outside /code: the compose dev mount of app/ must not hide it
@@ -301,14 +301,15 @@ def settings_reject(proposal_id: str, body: dict | None = None):
 @app.post("/api/settings/key/{key}/undo-propose")
 def settings_undo_propose(key: str, body: dict | None = None):
     """Assistant undo: proposes the value before the last change (still confirmed by the user)."""
-    rows = themis.history(key, limit=1)
+    scope, scope_id = themis.owner_target(key)
+    rows = themis.history(key, scope=scope, scope_id=scope_id, limit=1)
     if not rows:
         raise ThemisError(tr("nothing to undo"), 404)
     d = registry.definition(key) or {}
     old = rows[0].get("old_value")
     return themis.propose(key, d.get("default") if old is None else old,
                           proposer=str((body or {}).get("proposer") or "oracle"),
-                          reason=str((body or {}).get("reason") or tr("undo the last change")))
+                          reason=str((body or {}).get("reason") or tr("undo the last change")), scope=scope, scope_id=scope_id)
 
 
 # ── MCP tools (aggregated by Hestia-MCP; the assistant uses them on demand) ──

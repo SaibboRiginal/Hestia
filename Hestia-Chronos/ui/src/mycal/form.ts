@@ -2,7 +2,7 @@
 import { LitElement, css, html, nothing, tokens, kitStyles, tr } from '@hestia/webui-sdk';
 import { formStyles } from '../cal/editor';
 import { calStyles, segmented, toggle } from '../cal/ui';
-import { type Thing, clock, hhmm } from './model';
+import { type Thing, between, clock, hhmm, plus } from './model';
 
 const wall = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
 
@@ -28,19 +28,21 @@ export class ChronosThingForm extends LitElement {
   updated(ch: Map<string, unknown>) { if (ch.has('seed') && this.seed) void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLInputElement>('.big')?.focus()); }
   private set(k: string, v: unknown) {
     const f = { ...this.f, [k]: v };
-    if (k === 'from' && this.f.to) f.to = clock(Math.min(wall(String(v)) + Math.max(15, wall(this.f.to) - wall(this.f.from)), 1439));     // the length stays
+    if (k === 'from' && v && this.f.from && this.f.to) f.to = clock(Math.min(wall(String(v)) + Math.max(15, wall(this.f.to) - wall(this.f.from)), 1439));     // the length stays
     if (k === 'day' && f.last < f.day) f.last = f.day;
     this.f = f;
   }
   private save(e?: Event) {
     e?.preventDefault();
-    const f = this.f, reminder = f.kind === 'reminder';
+    if (this.busy) return;
+    const t = this.seed?.thing, f = this.f, reminder = f.kind === 'reminder';
+    const over = t && !t.all_day && !f.all_day ? between(t.first, t.last) : 0;      // one that ends another day keeps its days
     if (!f.title.trim()) { this.error = tr('Write what it is.'); return; }
     if (!f.day || (!f.all_day && !f.from)) { this.error = tr('The date is not valid.'); return; }
-    const nextDay = !f.all_day && f.to && f.to <= f.from;
+    const nextDay = !f.all_day && !over && f.to && f.to <= f.from;
     if (nextDay) { this.error = tr('The end comes before the start.'); return; }
     const when = f.all_day ? { all_day: true, start: f.day, end: reminder ? f.day : f.last }
-      : { all_day: false, start: `${f.day}T${f.from}`, ...(reminder || !f.to ? {} : { end: `${f.day}T${f.to}` }) };
+      : { all_day: false, start: `${f.day}T${f.from}`, ...(reminder || !f.to ? {} : { end: `${plus(f.day, over)}T${f.to}` }) };
     this.dispatchEvent(new CustomEvent('save', { detail: { title: f.title.trim(), kind: f.kind, ...when, location: reminder ? '' : f.location, note: f.note } }));
   }
   private input(k: string, type: string, label: string) {

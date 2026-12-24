@@ -14,7 +14,7 @@
 [CmdletBinding()]
 param(
     [string]$Dir = '',                 # empty = where it is launched (see below)
-    [string]$Channel = 'stable',      # stable | latest (checked below: no ValidateSet, see the note after param)
+    [string]$Channel = '',             # stable | latest | empty = as the folder is now, stable for a new one (no ValidateSet, see below)
     [switch]$Update,
     [switch]$Repair,
     [switch]$Uninstall,
@@ -75,6 +75,14 @@ if (-not $Dir) {
 }
 # Absolute: docker takes a relative folder for the name of a volume.
 $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+# No channel given: a re-run keeps the one in use. An installed folder on a branch follows the latest code, one on a
+# tag the releases; without this a repair took a folder on the latest code back to the older release.
+if (-not $Channel) {
+    $Channel = 'stable'
+    if ((Test-Path (Join-Path $Dir '.hestia-install\hardware.json')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        if (& git -C $Dir symbolic-ref --quiet HEAD 2>$null) { $Channel = 'news' }
+    }
+}
 # 'latest' is the name people type for the news channel.
 $Channel = switch ($Channel) { 'stable' { 'stable' } 'latest' { 'news' } default { $Channel } }
 if (@('stable', 'news') -notcontains $Channel) { Write-Host (T 'Unknown channel: {0}. Use stable or latest.' $Channel); return }
@@ -291,8 +299,17 @@ function Get-PortHolder([int]$Port) {
     return @{ program = $(if ($proc) { $proc.ProcessName } else { '' }) }
 }
 
+function Get-StartFolder([string]$Name) {   # the folder a container was started from, '' when unknown
+    return ([string](& docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' $Name 2>$null)).Trim()
+}
+
 function Test-Ports {
-    if ((Test-Docker) -and ((& docker ps --format '{{.Names}}' 2>$null) -contains 'hestia_hub')) { return }
+    # A Hestia running from this same folder of course holds its own ports; one started from another folder does not
+    # count: its containers have our names, and everything would be downloaded only to stop at <<name already in use>>.
+    if ((Test-Docker) -and ((& docker ps --format '{{.Names}}' 2>$null) -contains 'hestia_hub')) {
+        $from = Get-StartFolder 'hestia_hub'
+        if (-not $from -or $from.Replace('/', '\').TrimEnd('\') -eq ([string]$Dir).Replace('/', '\').TrimEnd('\')) { return }
+    }
     $busy = @(); $hestia = @(); $others = @()
     $ports = if ($script:Role -eq 'satellite') { @(19001, 19021, 19014) } else { @(19001, 19002, 19015, 5432) }
     foreach ($port in $ports) {
@@ -307,15 +324,23 @@ function Test-Ports {
     Write-Log "ports_busy ports=`"$($busy -join ',')`" hestia=`"$($hestia -join ',')`" others=`"$($others -join ',')`""
     if ($others.Count) { Stop-Install (T 'these ports are already used by another program: {0}. Close it and run again.' ($others -join ', ')) }
     if (-not $hestia.Count) { return }
-    # Another Hestia is on: stop all of its containers (they start again with docker start; data stays in its volumes).
+    # Another Hestia is on: stop all of its containers. When Docker knows it under another name (a folder not called
+    # <<Hestia>>) its containers also go, or their names stay taken; its data stays in its volumes.
     $first = $hestia[0]
-    $where = [string](& docker inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' $first 2>$null)
+    $where = Get-StartFolder $first
+    $known = [string](& docker inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' $first 2>$null)
     $running = @(& docker ps --format '{{.Names}}' 2>$null | Where-Object { $_ -like 'hestia_*' })
     $place = if ($where.Trim()) { $where.Trim() } else { T 'another folder' }
     Say (T 'Another Hestia is already on ({0}) and holds the ports Hestia needs.' $place)
     $answer = if (Test-Interactive) { Read-Host (T '[Hestia] Stop it and go on? [Y/n]') } else { 'n' }
     if ($answer -match '^[nN]') { Stop-Install (T 'stop the other Hestia first (Docker Desktop, Containers, Stop), then run again.') }
-    if (-not $DryRun) { & docker stop @running 2>&1 | ForEach-Object { Write-Log "  | $_" } }
+    if (-not $DryRun) {
+        & docker stop @running 2>&1 | ForEach-Object { Write-Log "  | $_" }
+        if ($known.Trim() -ne $Project) {
+            $all = @(& docker ps -a --format '{{.Names}}' 2>$null | Where-Object { $_ -like 'hestia_*' })
+            if ($all.Count) { & docker rm @all 2>&1 | ForEach-Object { Write-Log "  | $_" } }
+        }
+    }
     Write-Log "other_hestia_stopped where=`"$place`" containers=$($running.Count)"
     Ok (T 'Other Hestia stopped: its data stays where it was.')
 }
@@ -683,7 +708,8 @@ function Wait-Healthy {
 }
 
 # -- 9b. Atlas: the web search and the listings, read with this computer's Edge (outside Docker) --------------------
-$AtlasRunKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+# Its own minimised window and a shortcut in the Startup folder, both with its name: nothing hidden from the owner.
+$AtlasLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Hestia - Atlas.lnk'
 
 function Find-Python {   # a real Python 3.10-3.13 (not the Microsoft Store placeholder); empty = none
     $probe = 'import sys; print(sys.executable if (3, 10) <= sys.version_info[:2] <= (3, 13) else 1/0)'
@@ -713,16 +739,20 @@ function Start-Atlas {
     if (-not (Invoke-Retry (T 'Preparing the web search') { Invoke-Step $python @($hostFile, '--prepare') })) {
         Note (T 'The web search is not ready yet: it tries again by itself every time Windows starts.')
     }
-    $quiet = Join-Path (Split-Path $python) 'pythonw.exe'
-    if (-not (Test-Path $quiet)) { $quiet = $python }
-    Set-ItemProperty -ErrorAction Stop -Path $AtlasRunKey -Name 'HestiaAtlas' -Value "`"$quiet`" `"$hostFile`""
-    Start-Process -FilePath $quiet -ArgumentList "`"$hostFile`"" -WindowStyle Hidden | Out-Null
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($AtlasLink)
+    $link.TargetPath = $python
+    $link.Arguments = "`"$hostFile`""
+    $link.WorkingDirectory = Split-Path $hostFile
+    $link.WindowStyle = 7   # minimised
+    $link.Description = 'Hestia: web search and page reading'
+    $link.Save()
+    Start-Process $AtlasLink | Out-Null
     Write-Log 'atlas_started'
 }
 
 function Stop-Atlas {
     if ($DryRun) { return }
-    Remove-ItemProperty -Path $AtlasRunKey -Name 'HestiaAtlas' -ErrorAction SilentlyContinue
+    Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
     $hostFile = Join-Path $Dir 'Hestia-Atlas\host.py'
     $python = Find-Python
     if ($python -and (Test-Path $hostFile)) { Invoke-Step $python @($hostFile, '--stop') | Out-Null }
@@ -776,7 +806,7 @@ function Remove-Hestia {
 Write-Log "install_start uninstall=$([bool]$Uninstall) channel=$Channel dry_run=$([bool]$DryRun) resume=$([bool]$Resume)"
 if ($Uninstall) { Remove-Hestia; exit 0 }
 if ($Resume) { Say (T 'Resuming the install after the restart...') }
-Say (T 'Installing Hestia in {0} (channel {1}).' $Dir $Channel)
+Say (T 'Installing Hestia in {0} (channel {1}).' $Dir ($Channel -replace 'news', 'latest'))
 Test-Preflight
 Resolve-Role
 Install-GitIfMissing;    Set-StepDone 'git'

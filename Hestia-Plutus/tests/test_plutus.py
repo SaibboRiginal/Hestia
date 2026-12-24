@@ -121,6 +121,13 @@ def test_parse_amount_formats():
     assert catalog.parse_amount("1.234") == 1234.0
     assert catalog.parse_amount("niente") is None
     assert catalog.norm_merchant("PAYPAL *NETFLIX") == "netflix"
+    assert catalog.slug("Caffè & Bar") == "caffe_bar"
+
+
+def test_a_merchant_of_another_alphabet_has_its_own_rule(pl):
+    a, b = pl.learn_rule("Пятёрочка", "groceries"), pl.learn_rule("Аптека", "health")
+    assert a["id"] != b["id"]
+    assert pl.categorize("Пятёрочка") == "groceries" and pl.categorize("Аптека") == "health"
 
 
 def test_paypal_parse_italian_payment():
@@ -628,3 +635,67 @@ def test_api_coach_routes(api):
     body = c.get("/api/coach/needs").json()
     assert body["module"] == "plutus" and body["domain"] == "finance" and body["refused"] == []
     assert c.get("/api/coach/review").status_code == 200
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ────────────
+def test_what_cannot_be_read_is_refused_never_guessed(pl):
+    for bad in ({"amount": 5, "date": "31/02/2026"}, {"amount": 5, "date": "ieri"}, {"amount": float("nan")}):
+        with pytest.raises(Invalid):
+            pl.add_tx(bad)
+    with pytest.raises(Invalid):
+        pl.summary("novembre")
+    assert pl.summary("2026-11")["month"] == "2026-11-01"
+    assert pl.add_tx({"amount": 5, "currency": "€", "account": "???"})["currency"] == "EUR"
+    assert not [a for a in pl.accounts() if not a["id"]]
+    assert catalog.parse_amount("1.234.567") == 1234567.0
+    with pytest.raises(Invalid):
+        pl.set_budget("???", 100)
+    assert parse_rows("31 feb 2026 Bar -3,00\n12/10/2026 Bar -3,00")[0]["date"] == "2026-10-12"
+
+
+def test_a_category_in_another_alphabet_is_found_by_its_name(pl):
+    a, b = pl.save_category({"label": "Храна"}), pl.save_category({"label": "Кућа"})
+    assert pl.resolve_category("кућа") == b["id"] and pl.resolve_category("Храна") == a["id"]
+    assert pl.resolve_category("Непозната") is None
+    with pytest.raises(Invalid):
+        pl.save_category({"label": " "}, a["id"])
+
+
+def test_two_rows_never_hide_each_other(pl):
+    a, b = pl.add_tx({"amount": 5}), pl.add_tx({"amount": 5})
+    pl.update_tx(a["id"], {"linked_to": b["id"]})
+    for one, other in ((b, a), (a, a)):
+        with pytest.raises(Invalid):
+            pl.update_tx(one["id"], {"linked_to": other["id"]})
+    pl.delete_tx(b["id"])
+    row = pl.store.get("tx", a["id"])
+    assert row["data"]["linked_to"] is None and row["at"]                       # the day stays on the row
+
+
+def test_a_payment_told_by_the_phone_and_the_statement_counts_once(pl):
+    told = pl.process_phone({"app": "Hype", "title": "Pagamento", "text": "Pagamento di 12,50 € presso TESCO", "at": "2026-12-09T23:30:00+00:00"})
+    row = pl.store.data("tx", told["tx_id"])
+    assert row["date"] == "2026-12-10" and row["account"] == "hype"                                  # half past midnight, here
+    st = Statements(pl)
+    v = st.commit(st.preview(text="11/12/2026 Pagamento TESCO LONDON -12,50\n12/12/2026 Pagamento TESCO LONDON -12,50")["id"])
+    assert v["linked"] == 1 and pl.summary("2026-12")["spent"] == 25.0
+    assert st.undo(v["id"])["removed"] == 2 and pl.summary("2026-12")["spent"] == 12.5
+
+
+def test_a_receipt_that_talks_about_refunds_is_a_payment():
+    p = paypal.parse("Ricevuta del pagamento a Negozio", "Hai inviato un pagamento di 23,50 € EUR a Negozio\nPuoi chiedere il rimborso entro 180 giorni")
+    assert p["kind"] == "payment" and p["amount"] == -23.5
+
+
+def test_a_mail_nobody_can_read_now_waits(pl):
+    mail = {"id": 1, "payload": {"reference_id": "m1", "title": "PayPal: denaro", "body": "transazione speciale", "timestamp": "2026-12-10T10:00:00Z"}}
+    pl.llm = lambda prompt: None
+    assert pl.process_mail(mail)["status"] == "later"
+    pl.llm = lambda prompt: '{"kind":"payment","amount":9,"currency":"EUR","merchant":"X","txn_id":""}'
+    assert pl.process_mail(mail)["status"] == "added" and pl.process_mail(mail)["status"] == "seen"
+
+
+def test_a_monthly_payment_comes_back_on_the_same_day(pl):
+    from app.core.service import _next
+    assert _next(date(2026, 1, 31), "monthly") == date(2026, 2, 28) and _next(date(2026, 2, 1), "monthly") == date(2026, 3, 1)
+    assert _next(date(2028, 2, 29), "yearly") == date(2029, 2, 28)

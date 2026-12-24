@@ -139,7 +139,7 @@ export class HerculesTemplates extends LocalPage {
             <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.removeGoal(g)}></hxk-button></div>`)
           : html`<div class="muted small">${tr("No goal: add a generic one and then, if you want, a more specific one (a plan or a muscle).")}</div>`}
         ${this.newGoal ? html`<div class="row wrap">
-            <input class="in num" type="number" min="1" max="31" .value=${String(this.newGoal.times)} @input=${(e: any) => (this.newGoal = { ...this.newGoal!, times: Number(e.target.value) || 1 })}>
+            <input class="in num" type="number" min="1" max="31" .value=${String(this.newGoal.times)} @input=${(e: any) => (this.newGoal = { ...this.newGoal!, times: Math.min(31, Math.max(1, Math.round(Number(e.target.value)) || 1)) })}>
             <span>${tr("times a")}</span>
             <select class="in" .value=${this.newGoal.per} @change=${(e: any) => (this.newGoal = { ...this.newGoal!, per: e.target.value })}>
               <option value="day">${tr("day")}</option><option value="week">${tr("week")}</option><option value="month">${tr("month")}</option></select>
@@ -310,7 +310,7 @@ export function estimate(t: any, restDefault = 90): number {
   let s = 0;
   for (const it of t.items || []) {
     const n = (it.sets || []).length;
-    s += n * 40 + Math.max(0, n - 1) * (it.rest_seconds || restDefault) + 60;
+    s += n * 40 + Math.max(0, n - 1) * (it.rest_seconds || restDefault) + 90;
   }
   return Math.round(s / 60);
 }

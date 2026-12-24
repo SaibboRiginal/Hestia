@@ -7,6 +7,7 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
+from zoneinfo import ZoneInfo
 
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
@@ -126,6 +127,38 @@ def has_stored_token() -> bool:
         return False
 
 
+def _http_status(exc: Exception) -> int:
+    return int(getattr(getattr(exc, "resp", None), "status", 0) or 0)
+
+
+def is_revoked(error) -> bool:
+    """Google no longer accepts the saved access (the owner must link again); anything else may pass by itself."""
+    return "invalid_grant" in str(error or "")
+
+
+def is_transient(error) -> bool:
+    """The access could not be checked now (no network yet, Google away): not a reason to link again."""
+    text = str(error or "")
+    return text.startswith("OAuth token refresh error") and not any(
+        w in text for w in ("invalid_", "unauthorized_client", "deleted_client", "missing", "unreadable token"))
+
+
+def _build_service(name: str, version: str, creds):
+    """A Google client every thread can use at once: ``httplib2`` connections are not thread-safe, so each thread
+    has its own (a mail search while the watcher ran could mix or break the two answers)."""
+    import google_auth_httplib2
+    import httplib2
+    from googleapiclient.http import HttpRequest
+    local = threading.local()
+
+    def request(_http, *args, **kwargs):
+        if not hasattr(local, "http"):
+            local.http = google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60))
+        return HttpRequest(local.http, *args, **kwargs)
+    return build(name, version, http=google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60)),
+                 requestBuilder=request, cache_discovery=False)
+
+
 class GoogleCalendarProvider(AbstractCalendarProvider):
     def __init__(self) -> None:
         self._service = None
@@ -171,13 +204,18 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
             self._service.events().delete(calendarId=calendar_id, eventId=event_id).execute()
             return True
         except Exception as exc:
-            if "404" in str(exc):
+            if _http_status(exc) in (404, 410):        # 410 = already deleted
                 return False
             raise RuntimeError(f"Google delete failed: {exc}") from exc
 
     def update_event(self, event_id: str, updates: dict, calendar_id: str = "primary") -> bool:
-        existing = self._service.events().get(
-            calendarId=calendar_id, eventId=event_id).execute()
+        try:
+            existing = self._service.events().get(
+                calendarId=calendar_id, eventId=event_id).execute()
+        except Exception as exc:
+            if _http_status(exc) in (404, 410):
+                return False
+            raise
         patch = _build_google_patch_body(updates, existing)
         self._service.events().patch(calendarId=calendar_id,
                                      eventId=event_id, body=patch).execute()
@@ -221,8 +259,7 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
             return
 
         try:
-            self._service = build(
-                "calendar", "v3", credentials=creds, cache_discovery=False)
+            self._service = _build_service("calendar", "v3", creds)
         except Exception as exc:
             self._init_error = str(exc)
             logger.warning(
@@ -262,6 +299,7 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
                 except OSError:
                     pass
                 tmp.replace(_TOKEN_FILE)
+                _revoked_file().unlink(missing_ok=True)
                 logger.info(
                     "event=google_token_persisted path=%s", _TOKEN_FILE)
             except Exception as exc:
@@ -394,12 +432,25 @@ def load_google_credentials():
     return None, "OAuth token refresh error: " + " | ".join(errors)
 
 
+def _revoked_file() -> Path:
+    return _TOKEN_FILE.with_suffix(".revoked")
+
+
+def was_revoked() -> bool:
+    """The account was linked and Google took the access back: the owner has to know (until linked or unlinked)."""
+    return _revoked_file().exists()
+
+
 def _drop_token_file(reason: str) -> None:
     with _TOKEN_FILE_LOCK:
         try:
             if _TOKEN_FILE.exists():
                 _TOKEN_FILE.unlink()
                 logger.info("event=google_token_file_deleted reason=%s path=%s", reason, _TOKEN_FILE)
+                if reason == "invalid_grant":
+                    _revoked_file().write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
+            if reason == "unlinked":
+                _revoked_file().unlink(missing_ok=True)
         except Exception as exc:
             logger.warning("event=google_token_file_delete_failed path=%s error=%s", _TOKEN_FILE, exc)
 
@@ -424,9 +475,10 @@ def _credentials_to_json_dict(creds) -> dict:
     }
 
 
-def _to_rfc3339(dt: datetime) -> str:
+def _to_rfc3339(dt: datetime, tz: str = "UTC") -> str:
+    """A time without offset is on the clock of ``tz``."""
     if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=timezone.utc)
+        dt = dt.replace(tzinfo=ZoneInfo(tz))
     return dt.isoformat()
 
 
@@ -446,9 +498,9 @@ def _build_google_event_body(event: CalendarEvent) -> dict:
         body["end"] = {"date": event.end_datetime.date().isoformat()}
     else:
         body["start"] = {"dateTime": _to_rfc3339(
-            event.start_datetime), "timeZone": event.timezone}
+            event.start_datetime, event.timezone), "timeZone": event.timezone}
         body["end"] = {"dateTime": _to_rfc3339(
-            event.end_datetime), "timeZone": event.timezone}
+            event.end_datetime, event.timezone), "timeZone": event.timezone}
 
     if event.reminders_minutes_before:
         body["reminders"] = {
@@ -505,11 +557,21 @@ _IMAP_TO_GMAIL = [
     (r'\bTO\s+"([^"]+)"', r"to:(\1)"),
     (r'\bSUBJECT\s+"([^"]+)"', r'subject:("\1")'),
     (r'\b(?:TEXT|BODY)\s+"([^"]+)"', r'"\1"'),
-    (r"\bUNSEEN\b", "is:unread"),
-    (r"\bSEEN\b", "is:read"),
+    (r"\b(?-i:UNSEEN)\b", "is:unread"),     # capitals only: «have you seen» is a text to look for
+    (r"\b(?-i:SEEN)\b", "is:read"),
 ]
 _IMAP_MONTHS = {m: i for i, m in enumerate(
     ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+
+
+def _closes_at(text: str) -> int:
+    """Where the bracket opened at the start is closed (-1 = never)."""
+    depth = 0
+    for i, c in enumerate(text):
+        depth += (c == "(") - (c == ")")
+        if depth == 0:
+            return i
+    return -1
 
 
 def imap_to_gmail_query(query: str) -> str:
@@ -523,7 +585,8 @@ def imap_to_gmail_query(query: str) -> str:
     q = str(query or "").strip()
     if not q:
         return ""
-    q = q.strip("()").strip()
+    if q.startswith("(") and _closes_at(q) == len(q) - 1:       # «(FROM "x")», never «from:(x)»
+        q = q[1:-1].strip()
     for pattern, repl in _IMAP_TO_GMAIL:
         q = re.sub(pattern, repl, q, flags=re.I)
 
@@ -533,6 +596,21 @@ def imap_to_gmail_query(query: str) -> str:
 
     q = re.sub(r"\bSINCE\s+(\d{1,2})-([A-Za-z]{3})-(\d{4})", _since, q, flags=re.I)
     return re.sub(r"\s+", " ", q).strip()
+
+
+def _decoded(raw: bytes, part: dict) -> str:
+    """UTF-8, or the charset the part declares: an old «windows-1252» mail kept its accents only as holes."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        pass
+    kind = next((str(h.get("value") or "") for h in part.get("headers") or []
+                 if str(h.get("name") or "").lower() == "content-type"), "")
+    charset = kind.lower().partition("charset=")[2].split(";")[0].strip(" \"'")
+    try:
+        return raw.decode(charset or "cp1252", errors="replace")
+    except LookupError:
+        return raw.decode("utf-8", errors="replace")
 
 
 def _gmail_body(payload: dict) -> str:
@@ -545,8 +623,7 @@ def _gmail_body(payload: dict) -> str:
         data = (part.get("body") or {}).get("data")
         if data and mime in {"text/plain", "text/html"}:
             try:
-                texts.append(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
-                             .decode("utf-8", errors="ignore"))
+                texts.append(_decoded(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)), part))
             except Exception:
                 pass
         for child in part.get("parts") or []:
@@ -597,7 +674,7 @@ class GoogleMailProvider:
             logger.error("event=gmail_setup_missing_scope granted_scopes=%s", sorted(self._scopes))
             return
         try:
-            self._service = build("gmail", "v1", credentials=creds, cache_discovery=False)
+            self._service = _build_service("gmail", "v1", creds)
         except Exception as exc:
             self._init_error = str(exc)
             logger.warning("event=gmail_provider_build_failed error=%s", exc)
@@ -609,11 +686,15 @@ class GoogleMailProvider:
             "Re-authorize Google (calendar + gmail.readonly).")
 
     def _row(self, msg_id: str, full: bool) -> dict:
-        from email.utils import parsedate_to_datetime
-
         detail = self._service.users().messages().get(
             userId="me", id=msg_id, format="full" if full else "metadata",
-            metadataHeaders=["Subject", "From", "To", "Date", "Message-ID"]).execute()
+            metadataHeaders=["Subject", "From", "To", "Reply-To", "Date", "Message-ID"]).execute()
+        return self._as_row(detail, full)
+
+    @staticmethod
+    def _as_row(detail: dict, full: bool) -> dict:
+        from email.utils import parsedate_to_datetime
+
         payload = detail.get("payload", {}) or {}
         headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
         try:
@@ -624,12 +705,13 @@ class GoogleMailProvider:
                        else datetime.now(timezone.utc)).isoformat()
         body = _gmail_body(payload) if full else ""
         return {
-            "id": msg_id,
+            "id": detail.get("id", ""),
             "message_id": headers.get("message-id", ""),
             "thread_id": detail.get("threadId", ""),
             "subject": headers.get("subject", "") or "No Subject",
             "from": headers.get("from", ""),
             "to": headers.get("to", ""),
+            "reply_to": headers.get("reply-to", ""),
             "date": headers.get("date", ""),
             "created_at": created,
             "snippet": detail.get("snippet", ""),
@@ -651,7 +733,13 @@ class GoogleMailProvider:
             if query:
                 params["q"] = query
             results = self._service.users().messages().list(**params).execute()
-            out = [self._row(m["id"], full) for m in results.get("messages", [])[:limit]]
+            out = []
+            for m in results.get("messages", [])[:limit]:
+                try:
+                    out.append({**self._row(m["id"], full), "id": m["id"]})
+                except HttpError as exc:
+                    if exc.resp.status != 404:           # deleted meanwhile: the others are still good
+                        raise
             logger.info("event=gmail_search_done query=%s results=%d", query, len(out))
             return out
         except HttpError as exc:
@@ -664,13 +752,26 @@ class GoogleMailProvider:
         if not self._service:
             raise GoogleMailAuthError(self._init_error or "Gmail provider not available")
         try:
-            return self._row(message_id, True)
+            return {**self._row(message_id, True), "id": message_id}
         except HttpError as exc:
-            if exc.resp.status == 404:
+            if exc.resp.status in (400, 404):         # 400 = not an id of Gmail
                 return None
             if exc.resp.status in (401, 403):
                 raise self._auth_error(exc) from exc
             raise RuntimeError(f"Gmail API error {exc.resp.status}") from exc
+
+    def get_thread(self, thread_id: str) -> list[dict]:
+        """Every message of a conversation, oldest first ([] = no such conversation)."""
+        self._require()
+        try:
+            found = self._service.users().threads().get(userId="me", id=thread_id, format="full").execute()
+        except HttpError as exc:
+            if exc.resp.status in (400, 404):
+                return []
+            if exc.resp.status in (401, 403):
+                raise self._auth_error(exc) from exc
+            raise RuntimeError(f"Gmail API error {exc.resp.status}") from exc
+        return [self._as_row(m, True) for m in found.get("messages") or []]
 
     # ── watcher support (history API: one tiny call when nothing arrived) ────────
     def _require(self) -> None:
@@ -694,7 +795,7 @@ class GoogleMailProvider:
         Raises ``GmailHistoryExpired`` when Gmail no longer has that point (404)."""
         self._require()
         ids: list[str] = []
-        latest = str(start_history_id)
+        latest, last_read = str(start_history_id), ""
         params = {"userId": "me", "startHistoryId": str(start_history_id), "historyTypes": ["messageAdded"],
                   "maxResults": 500}
         try:
@@ -702,6 +803,7 @@ class GoogleMailProvider:
                 page = self._service.users().history().list(**params).execute()
                 latest = str(page.get("historyId") or latest)
                 for h in page.get("history", []) or []:
+                    last_read = h.get("id") or last_read
                     for added in h.get("messagesAdded", []) or []:
                         msg = added.get("message") or {}
                         labels = set(msg.get("labelIds") or [])
@@ -710,6 +812,8 @@ class GoogleMailProvider:
                 if not page.get("nextPageToken"):
                     break
                 params["pageToken"] = page["nextPageToken"]
+            else:                        # more pages than we take at once: the next run goes on from the last one read
+                latest = str(last_read or latest)
         except HttpError as exc:
             if exc.resp.status == 404:
                 raise GmailHistoryExpired(str(start_history_id)) from exc
@@ -720,7 +824,7 @@ class GoogleMailProvider:
         """Headers + labels + snippet only (no body): what Iris needs to match subscriptions."""
         self._require()
         try:
-            return self._row(message_id, False)
+            return {**self._row(message_id, False), "id": message_id}
         except HttpError as exc:
             if exc.resp.status == 404:
                 return None

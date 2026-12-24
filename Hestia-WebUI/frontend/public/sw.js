@@ -109,7 +109,10 @@ self.addEventListener('notificationclick', e => {
   e.waitUntil((async () => {
     const tabs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const tab = tabs.find(c => new URL(c.url).origin === self.location.origin);
-    if (tab) { await tab.focus(); if ('navigate' in tab) return tab.navigate(url); return; }
+    if (tab) {
+      // A page opened before this worker cannot be sent elsewhere (the browser refuses): a new one opens.
+      try { await tab.focus(); return await tab.navigate(url); } catch { /* below */ }
+    }
     return self.clients.openWindow(url);
   })());
 });

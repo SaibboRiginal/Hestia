@@ -2165,6 +2165,7 @@ paths:
       responses:
         "200":
           description: Matched entity dicts
+        "500": {description: "The search failed: the kind of error, never its raw text (it would carry the SQL)"}
 
   /api/entities/cleanup:
     post:
@@ -2329,7 +2330,7 @@ paths:
   /api/memory/active:
     get:
       tags: [Archive — Memory]
-      summary: List active preferences
+      summary: List active preferences (the domain user_controls only when asked by name)
       servers:
         - url: http://localhost:19002
       parameters:
@@ -2430,7 +2431,7 @@ paths:
   /api/subscriptions/active:
     get:
       tags: [Archive — Subscriptions]
-      summary: List active subscriptions
+      summary: "List subscriptions (default: the active ones)"
       servers:
         - url: http://localhost:19002
       parameters:
@@ -2438,6 +2439,7 @@ paths:
           in: query
           schema:
             type: string
+        - {name: state, in: query, schema: {type: string, enum: ["on", "off", all], default: "on"}, description: "the ones turned off too, or only them"}
         - name: event_type
           in: query
           schema:
@@ -3463,6 +3465,19 @@ paths:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
 
+  /api/gateway/email/threads/{thread_id}:
+    get:
+      tags: [Hecate]
+      summary: "A whole conversation of the mailbox, oldest message first"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, thread_id, count, messages[]} (messages with body)"}
+        "404": {description: no such conversation}
+        "503": {description: Google not linked or not reachable}
+
   /api/gateway/mail/send:
     post:
       tags: [Hecate]
@@ -4191,7 +4206,7 @@ paths:
   /api/email/threads/{thread_id}:
     get:
       tags: [Iris]
-      summary: Get one email thread
+      summary: "Get one email thread (id of the conversation; else the mails with that subject)"
       servers:
         - url: http://localhost:19012
       parameters:
@@ -4204,7 +4219,7 @@ paths:
         "200":
           description: "{status, thread_id, count, messages[]}"
         "404":
-          description: thread not found
+          description: the conversation is no longer in the mailbox
 
   # ══════════════════════════════════════════════════════════════════════════
   #  ORACLE — 19004
@@ -4522,6 +4537,7 @@ paths:
       responses:
         "200":
           description: "{controls}"
+        "502": {description: The controls could not be read}
     post:
       tags: [Oracle]
       summary: Patch durable user controllability settings
@@ -5255,6 +5271,7 @@ paths:
         - url: http://localhost:19004
       responses:
         "200": {description: "{memories: [{id, fact, domains, source: chat|external, access, topic, created_at}]}"}
+        "502": {description: "The memories could not be read (never an empty list)"}
 
     post:
       tags: [Oracle]
@@ -5277,7 +5294,8 @@ paths:
       requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
       responses:
         "200": {description: "{status: ok, id}"}
-        "502": {description: not found or Archive refused}
+        "404": {description: That memory is no longer there}
+        "502": {description: Archive refused}
     delete:
       tags: [Oracle]
       summary: Forget a memory (Archive is_active=false)
@@ -5300,7 +5318,7 @@ paths:
         - {name: domain, in: query, schema: {type: string}}
         - {name: permanent, in: query, schema: {type: boolean}}
       responses:
-        "200": {description: "{status, count, documents: [{document_id, filename, title, summary, mime_type, file_size_bytes, domain, tags[], is_permanent, chunk_count, access_count, created_at, last_accessed_at}], domains}"}
+        "200": {description: "{status, count, documents: [{document_id, filename, title, summary, mime_type, file_size_bytes, domain, tags[], is_permanent, chunk_count, access_count, created_at, last_accessed_at}], domains, failed: [{document_id, name}]}; failed = files added from the page that could not be read or kept"}
         "502": {description: Archive not reachable}
     post:
       tags: [Oracle]
@@ -5323,6 +5341,18 @@ paths:
         "400": {description: Empty or invalid base64}
         "413": {description: Larger than oracle.documents.max_archive_mb}
         "415": {description: Unsupported file type}
+
+  /oracle/api/documents/search:
+    get:
+      tags: [Oracle]
+      summary: "Passages of every document kept, for a question (path on Oracle: /api/documents/search)"
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: query, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{count, chunks: [...]}"}
+        "503": {description: "The documents cannot be searched now: the kind of error, never its raw text"}
 
   /oracle/api/ui/documents/search:
     get:
@@ -5943,6 +5973,7 @@ paths:
     patch:
       tags: [Chronos]
       summary: Move/change/pause an agenda item
+      description: "Only the fields sent change. A new start_at also moves the hour written in the recurrence (BYHOUR); an empty end_at or description removes it (a window keeps its end)."
       servers:
         - url: http://localhost:19007
       parameters:
@@ -6157,6 +6188,7 @@ paths:
       responses:
         "200": {description: "{date, items[{ref, at, end, all_day, title, detail, kind: event|reminder|plan|special, module, page, state: done|skipped|past|next|later}]}"}
         "422": {description: "date must be YYYY-MM-DD"}
+        "503": {description: "the calendar could not be read (Archive off)"}
 
   /api/agenda/calendar:
     get:
@@ -6930,6 +6962,8 @@ paths:
       responses:
         "200":
           description: "{items: HermesNotification[], counts: {unread, pending}}"
+        "503":
+          description: the notifications could not be read (Archive off)
 
   /api/notifications/counts:
     get:
@@ -7302,6 +7336,7 @@ paths:
             schema: {type: object}
       responses:
         "200": {description: "{ok, id}"}
+        "502": {description: The storage did not answer, not subscribed}
     delete:
       tags: [Hermes]
       summary: "Web Push: drop a browser subscription {endpoint}"
@@ -8324,6 +8359,8 @@ paths:
       responses:
         "200":
           description: "{healthy_count, unhealthy_count, services: {name: {status, ...}}}"
+        "502":
+          description: the Hub gave no list of services
 
   /api/argus/logs:
     get:
@@ -9558,6 +9595,7 @@ paths:
         - {name: since, in: query, schema: {type: string}}
       responses:
         "200": {description: "{status, total_feedback, bad_feedback, bad_ratio, weak_domains[]}"}
+        "503": {description: "the ratings could not be read"}
 
   /api/metis/usage:
     post:
@@ -10197,7 +10235,8 @@ paths:
               properties:
                 sections: {type: object, nullable: true, description: "{section: {keys?: [..]}}; null = every section"}
                 since: {type: string, nullable: true, description: "ISO date: only records changed since (deletions included)"}
-                include_files: {type: boolean, default: false}
+                include_files: {type: boolean, default: false, description: "with the photos; without, a section made only of photos is left out"}
+                restore_point: {type: boolean, default: false, description: "every record of every section, no file: to go back on this same Hestia"}
       responses:
         "200": {description: "{module, format, exported_at, since, sections{id: {schema, label, partial, records[]}}, pulled{section: [keys]}, files[blob ids]}"}
 
@@ -12345,7 +12384,7 @@ paths:
   /api/selfcare/meta:
     get:
       tags: [Hygieia]
-      summary: "Lists: areas, categories, actives (with conflict family), journal metrics, conflicts, tags, slots, statuses, levels, cadence modes"
+      summary: "Lists: areas, categories, actives (with conflict family), journal metrics, conflicts, tags, slots, statuses, levels, cadence modes, diary_areas"
       servers:
         - url: http://localhost:19018
       responses:
@@ -13524,6 +13563,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 20}}
       responses:
         "200": {description: "{count, recaps[{id, created_at, moment, day, text, trigger, fallback, delivered, pieces}]}"}
+        "502": {description: "the recaps could not be read"}
 
   /api/athena/recap/today:
     post:
@@ -13543,7 +13583,7 @@ paths:
       parameters:
         - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
       responses:
-        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, me: {line, limits, done, days, known}}"}
+        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, missing (a part could not be read), me: {line, limits, done, days, known}}"}
         "422": {description: day must be YYYY-MM-DD}
 
   /api/athena/diary/answer/{notice_id}:
@@ -13931,6 +13971,26 @@ paths:
         "200": {description: "{ok: true, user_id}"}
         "403": {description: "{ok: false, reason: missing | signature | expired | user}"}
 
+  /api/webui/settings:
+    get:
+      tags: [WebUI]
+      summary: Tone, instructions and how the thinking is shown
+      responses:
+        "200": { description: "{settings: {tone, customPrompt, thinkingDisplay}}" }
+        "503": { description: The settings cannot be read now (never defaults in their place) }
+    put:
+      tags: [WebUI]
+      summary: Change some of them (scope profile, actor webui)
+      responses:
+        "200": { description: "{settings}; settings is null when saved but not readable at this moment" }
+        "503": { description: Not saved }
+  /api/webui/settings/reset:
+    post:
+      tags: [WebUI]
+      summary: Back to the defaults
+      responses:
+        "200": { description: "{settings}" }
+        "503": { description: Not done }
   /api/webui/chat/context:
     get:
       tags: [WebUI]

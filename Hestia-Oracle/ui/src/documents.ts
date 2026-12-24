@@ -28,6 +28,7 @@ export class OracleDocuments extends HestiaElement {
   declare docs: any[] | null; declare error: string; declare domain: string; declare q: string; declare hits: any[] | null;
   declare searching: boolean; declare adding: boolean; declare pending: string[];
   private timer: number | undefined;
+  private asked = '';
 
   static styles = [...HestiaElement.styles, css`
     .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -65,7 +66,9 @@ export class OracleDocuments extends HestiaElement {
     this.error = '';
     this.docs = r.data.documents || [];
     const ids = new Set(this.docs!.map(d => d.document_id));
-    this.pending = this.pending.filter(id => !ids.has(id));
+    const lost = (r.data.failed || []).filter((f: any) => this.pending.includes(f.document_id));
+    for (const f of lost) this.host.toast(tr("I couldn't read {0}: it was not added", f.name), 'danger');
+    this.pending = this.pending.filter(id => !ids.has(id) && !lost.some((f: any) => f.document_id === id));
     window.clearTimeout(this.timer);
     if (this.pending.length) this.timer = window.setTimeout(() => this.load(), 5000);   // archiving runs in background
   }
@@ -77,6 +80,7 @@ export class OracleDocuments extends HestiaElement {
     const r = await this.host.api('GET', `${API}/documents/search`, { query: { query: q, limit: 10 } });
     this.searching = false;
     if (!r.ok) { this.host.toast(r.status === 0 ? tr('Not available right now') : r.error || tr('Search failed'), 'danger'); return; }
+    this.asked = q;
     this.hits = r.data.chunks || [];
   }
 
@@ -119,12 +123,12 @@ export class OracleDocuments extends HestiaElement {
 
   private renderHits() {
     if (this.hits === null) return nothing;
-    return html`<hxk-card heading=${tr("Results for «{0}»", this.q.trim())} subtitle=${tr("Passages closest to the question, as the chat sees them")}>
+    return html`<hxk-card heading=${tr("Results for «{0}»", this.asked)} subtitle=${tr("Passages closest to the question, as the chat sees them")}>
       ${this.hits.length ? this.hits.map(h => html`<div class="hit">
           <div class="row"><b class="grow truncate">${h.title || tr('Document')}</b>
             <span class="small muted">${tr("distance")} ${Number(h.distance ?? 0).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
           <p class="passage">${h.chunk_text}</p></div>`)
-        : html`<hxk-state kind="empty" text=${tr("No transit close enough")}></hxk-state>`}
+        : html`<hxk-state kind="empty" text=${tr("No passage close enough")}></hxk-state>`}
       <hxk-button slot="actions" size="sm" variant="ghost" icon="x" @click=${() => { this.hits = null; this.q = ''; }}>${tr("Close")}</hxk-button>
     </hxk-card>`;
   }

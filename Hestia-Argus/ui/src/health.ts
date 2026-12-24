@@ -130,7 +130,7 @@ export class ArgusHealth extends HestiaElement {
     return html`<div class="card">${names.map(n => {
       const s = h.services[n]; const [tone, lab] = statusOf(s.status);
       return html`<div class="svc">
-        <div class="name"><b class="truncate">${moduleLabel(n)}</b><span class="small muted tnum">${s.uptime_pct == null ? '–' : `${s.uptime_pct}% ok`} · ${ago(s.checked_at)}</span></div>
+        <div class="name"><b class="truncate">${moduleLabel(n)}</b><span class="small muted tnum">${s.uptime_pct == null ? '–' : `${Number(s.uptime_pct).toLocaleString(locale())}% ok`} · ${ago(s.checked_at)}</span></div>
         <div class="bar" title=${s.error || ''}><div class="strip">${[...String(s.strip || '')].map(c => html`<span class=${c}></span>`)}</div></div>
         <div class="right"><hxk-badge tone=${tone}>${lab}</hxk-badge>
           <hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.busy === n} @click=${() => this.recheck(n, s.status !== 'up')}>${tr("Recheck")}</hxk-button></div>
@@ -147,7 +147,7 @@ export class ArgusHealth extends HestiaElement {
       <div class="sec"><h2 class="grow">${tr("Logs")}</h2><hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.logBusy} @click=${() => this.loadLogs()}>${tr("Refresh")}</hxk-button></div>
       <div class="filters">
         <select aria-label=${tr("Service")} .value=${this.lf.service} @change=${(e: any) => this.setLf('service', e.target.value)}>
-          <option value="">${tr("All services")}</option>${services.map(s => html`<option value=${s} ?selected=${this.lf.service === s}>${s}</option>`)}</select>
+          <option value="">${tr("All services")}</option>${services.map(s => html`<option value=${s} ?selected=${this.lf.service === s}>${moduleLabel(s)}</option>`)}</select>
         <select aria-label=${tr("Minimum level")} @change=${(e: any) => this.setLf('level', e.target.value)}>
           ${LEVELS.map(l => html`<option value=${l} ?selected=${this.lf.level === l}>${tr("from {0}", l)}</option>`)}</select>
         <select aria-label=${tr("Period")} @change=${(e: any) => this.setLf('since', e.target.value)}>

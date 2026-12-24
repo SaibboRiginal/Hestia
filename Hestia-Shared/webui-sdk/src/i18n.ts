@@ -21,7 +21,7 @@ export function named(text: string): string {
   return s.replace(/\{g:([^{}|]*)\|([^{}|]*)\}/g, (_m, a, b) => (he ? b : a)).split('{assistant}').join(assistantName());
 }
 
-export function language(): string { return catalog().language || 'it'; }
+export function language(): string { return catalog().language || 'en'; }
 
 /** The date/number locale of the owner's language (`toLocaleDateString(locale(), …)`), never a hardcoded 'it-IT'. */
 export function locale(): string { const l = language(); return l === 'en' ? 'en-GB' : l; }

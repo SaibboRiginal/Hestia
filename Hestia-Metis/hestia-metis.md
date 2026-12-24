@@ -253,4 +253,4 @@ failed; the tool used by the assistant worked).
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). ideas arrive in the owner's language; the nightly review leaves aside a turn that the teacher cannot judge after three attempts; filters `min_score` and `since` really filter; a training job ends by its exit code. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. Feedback that cannot be read is 503, not «no feedback».

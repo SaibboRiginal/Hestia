@@ -52,7 +52,7 @@ def whole_day(value: Any) -> date | None:
 def user_events(start: datetime, end: datetime) -> list[dict]:
     """The user's events overlapping [start, end), sorted, with parsed ``_start``/``_end`` (local time; an all-day event
     goes from midnight to midnight). What began before and still goes on is there too.
-    Archive unreachable → [] (logged): the callers keep working without the calendar."""
+    Archive unreachable → ``ArchiveDown``: a day that could not be read is not a free day."""
     rows = archive_client.list_items(from_time=(start - timedelta(days=1)).isoformat(), to_time=end.isoformat(),
                                      exclude_source=A.SOURCE, limit=500, ongoing=True)
     out = []
@@ -158,7 +158,8 @@ def _entry(at: Any, title: str, kind: str, *, end: Any = None, all_day: bool = F
 
 def day(d: date) -> list[dict]:
     """Everything with a time on ``d``: the owner's calendar, his reminders, the weekly plan, special days. In order,
-    all-day first. ``state``: done · skipped · past · next · later. A failing source is left out (logged)."""
+    all-day first. ``state``: done · skipped · past · next · later. A failing source is left out (logged);
+    without the Archive there is no day to show (``ArchiveDown``)."""
     from services import coach, special
     start, end = _bounds(d)
     now = datetime.now(_tz())
@@ -167,6 +168,8 @@ def day(d: date) -> list[dict]:
     def add(name: str, build) -> None:
         try:
             rows.extend(build())
+        except archive_client.ArchiveDown:      # the calendar itself could not be read: not a free day
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=day_source_failed source=%s error=%s fallback=without", name, exc)
 

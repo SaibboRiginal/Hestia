@@ -1,6 +1,8 @@
 services:
   dummy:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Dummy/Dockerfile
     container_name: hestia_dummy
     restart: unless-stopped
     ports:

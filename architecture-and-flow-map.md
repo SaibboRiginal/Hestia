@@ -150,6 +150,7 @@ flowchart LR
 1. Oracle/Telegram triggers email-domain action.
 2. Iris handles email domain API semantics.
 3. If provider mediation/runtime is needed, flow is routed through Hecate.
+4. A conversation: Iris `GET /api/email/threads/{thread_id}` → Hecate `GET /api/gateway/email/threads/{thread_id}` → Gmail by its id.
 
 ### Incoming mail flow (push, no module polls)
 1. Hecate watches Gmail: Chronos job `hecate.mail_watch` (default 15 min, history API) or, when configured, Gmail
@@ -163,7 +164,7 @@ flowchart LR
    once more; a lower price on a known house → Scout → Hermes `entity.upserted` → «Price drop» notice.
 
 ### Chat attachment hand-off
-1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`.
+1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`. Its type is settled by `hestia_common.file_kinds.mime_of` (name first when the declared type says too little); not readable = 415.
 2. Oracle checks modules' `attachment_handlers` (Hub capabilities: mime + words). Match → file stored as Archive blob
    (`owner_module=chat`) → `POST route/<module>/<path>` with the blob id → the module's `{handled, text}` is the reply.
 3. No match or failure → normal document analysis. Example: Hype statement PDF → Plutus preview → user confirms;
@@ -312,6 +313,7 @@ Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
    weekly cap).
 2. Module → Hermes `api/events/ingest` with `hestia_common.reminders.reminder_event` (domain `system`, `replaces`,
    `_link`); Hermes delivers to every client of the owner; an answer is routed back to the module.
+   Subscriptions not readable (Archive down) → 503 and nothing dispatched: the caller sends the event again.
 
 ### Oracle offline flow (Oracle down)
 1. Argus' monitor cycle sees Oracle down past `argus.oracle.grace` (60 s) → presence signal `oracle.offline` (Chronos
@@ -514,7 +516,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 
 ### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
-when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library.
+when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library. Since 2026-12-24 also for the
+unexpected 5xx of Oracle, Hecate and Archive, the start of the tunnel and the list of the exportable sections.
 
 ### Long and new conversations 2026-12-23 (dossier `docs/work/2026-12-23-full-review`)
 1. Chat grown past `oracle.context.compact_trigger_messages` (or «Compact») → Oracle summarises the old part → Archive
@@ -533,6 +536,13 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Oracle tool `atlas_recipe` → Hub → Atlas (on the computer, port 19030) `POST /api/recipes/run` → the page as text; without a
    name, the list of the recipes.
 3. Any caller → Hub → service with a wrong date or number → 422 with the reason (`input_errors`), not a 500.
+4. Page in a browser → port of a service: `Origin` of home (this PC, private address, name without domain) or the same
+   host → answered; any other site → 403 (`web_origin`). Programs and Hub calls have no `Origin`: unchanged.
+5. Site → `GET /api/webui/settings` → Hub → Themis; no answer → 503, the page keeps what it knows and asks again.
+- Round 2: with the Archive off Chronos (`/api/agenda/*`, `/api/presence/*`), Hermes (`/api/notifications*`), Metis
+  (`/api/metis/insights`) and Echo answer 503, Athena (`/api/athena/recaps`, memory) and Oracle (`/api/feedback*`) 502, instead
+  of an empty list; `GET /api/athena/diary` has `missing`; with the Hub off `GET /api/argus/status` is 502. The copy of a
+  module exported without its files says so in the restore point (`restore_point`, `without_files`).
 
 ### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
 1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →
@@ -542,3 +552,5 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 3. Deleting asked in chat → Oracle's card → tap, or «yes» written as the next message → the tool of the module (`confirmed` when it has it).
    Card of a module (a setting) → same typed answer → Hub → the module.
 4. What the assistant plans → Chronos `GET /api/agenda/brief` → one row per entry.
+5. Export and import: Chronos has two sections, `agenda` and `kept_here` (Archive `calendar/items`, source `local`); Hercules adds `activities`.
+6. Telegram → Archive `GET /api/subscriptions/active?state=off` → the alerts to turn on again.

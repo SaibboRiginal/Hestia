@@ -12,6 +12,7 @@ on:
       - "Install-Hestia.cmd"
       - "Hestia-Shared/hestia_common/locales/*/installer.tsv"
       - "up-all.sh"
+      - "up-all.bat"
       - "tools/init_env.py"
       - "tools/release/**"
       - "docker-compose.global.yml"
@@ -120,6 +121,39 @@ jobs:
           $cmd = "`$env:HESTIA_INSTALL_DRY_RUN='1'; `$env:HESTIA_LANG='it'; Get-Content -Raw .\install.ps1 | Invoke-Expression"
           $out = & powershell -NoProfile -ExecutionPolicy Bypass -Command $cmd 2>&1
           if (($out -join "`n") -notmatch 'Installo Hestia') { $out | ForEach-Object { Write-Host $_ }; exit 1 }
+          exit 0
+      - name: up-all.bat asks Docker for the right things (a stand-in docker.exe writes down what it is asked)
+        shell: powershell
+        run: |
+          $bin = "$env:RUNNER_TEMP\bin"; $env:ASKED = "$env:RUNNER_TEMP\asked.txt"; New-Item -ItemType Directory -Force $bin, .hestia-install | Out-Null
+          Add-Type -OutputType ConsoleApplication -OutputAssembly "$bin\docker.exe" -TypeDefinition @'
+          using System; using System.IO;
+          class P { static int Main(string[] a) {
+            string all = string.Join(" ", a);
+            File.AppendAllText(Environment.GetEnvironmentVariable("ASKED"), all + "\n");
+            if (all.EndsWith("config --services")) Console.WriteLine("hub\noracle\necho\nmetis\ntelegram");
+            if (all.StartsWith("inspect") && Environment.GetEnvironmentVariable("HUB") != null) Console.WriteLine(Environment.GetEnvironmentVariable("HUB"));
+            return 0; } }
+          '@
+          $env:PATH = "$bin;$env:PATH"
+          function Expect([string]$what, [string]$line, [string[]]$launch) {
+            Remove-Item $env:ASKED -ErrorAction SilentlyContinue
+            & cmd /c up-all.bat @launch | Out-Host
+            $asked = Get-Content $env:ASKED
+            if ($asked -notcontains $line) { Write-Host ($asked -join "`n"); Write-Error "$what : not asked: $line"; exit 1 }
+          }
+          Expect 'from the code' 'compose -f docker-compose.global.yml up -d hub oracle echo metis' @()
+          Expect 'one service' 'compose -f docker-compose.global.yml up -d --build oracle' @('--build', 'oracle')
+          $here = $PWD.Path.Replace('\', '\\')
+          $env:HUB = '[{"Config":{"Image":"ghcr.io/x/hestia:hub-1.2.3","Labels":{"com.docker.compose.project":"hestia","com.docker.compose.project.working_dir":"' + $here + '"}}}]'
+          $release = 'compose -f docker-compose.global.yml -p hestia -f docker-compose.images.yml'
+          Expect 'a release' "$release up -d hub oracle echo metis" @()
+          Expect 'a release restarted' "$release restart hub oracle echo metis" @()
+          Set-Content .hestia-install\hardware.json '{"role": "central"}'
+          Expect 'a central home' "$release up -d hub oracle" @()
+          Set-Content .hestia-install\hardware.json '{"role": "satellite"}'
+          Expect 'a satellite' "$release up -d --no-deps hub echo metis" @()
+          Remove-Item -Recurse .hestia-install
           exit 0
       - name: Launcher is CRLF
         shell: bash

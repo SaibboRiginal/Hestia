@@ -77,7 +77,7 @@ export class QuickActionsService {
     const r = await this.plugins.call(a.module, a.method, fill(a.path, chip.chipId), { body: body ?? (a.method === 'GET' ? undefined : {}) });
     this.busy.set('');
     if (!r.ok && r.status === 409 && r.error && a.undo && !body) {      // already done: say it, and offer to take it back
-      this.toasts.show(r.error, 'info', { label: tr('Cancel'), run: () => void this.undo(chip, chip.state === 'done' ? 'todo' : chip.state) }, 7000);
+      this.toasts.show(r.error, 'info', { label: tr('Undo'), run: () => void this.undo(chip, chip.state === 'done' ? 'todo' : chip.state) }, 7000);
       return false;
     }
     if (!r.ok) {
@@ -89,16 +89,17 @@ export class QuickActionsService {
     const msg = (r.data as { message?: string } | null)?.message || chip.label;
     const prev = chip.state;
     this.chips.update(list => list.map(c => c.key === chip.key && c.chipId ? { ...c, state: 'done' } : c));
-    this.toasts.show(msg, 'success', a.undo ? { label: tr('Cancel'), run: () => void this.undo(chip, prev) } : undefined, a.undo ? 7000 : 4500);
+    this.toasts.show(msg, 'success', a.undo ? { label: tr('Undo'), run: () => void this.undo(chip, prev, String(body?.['date'] ?? '')) } : undefined, a.undo ? 7000 : 4500);
     this.plugins.emit(a.module, 'refresh');
     void this.reload(true);
     return true;
   }
 
-  private async undo(chip: QuickChipView, prev?: QuickChipView['state']): Promise<void> {
+  /** `day` = the day it was marked for, when it is not today: without it the undo took away today's mark. */
+  private async undo(chip: QuickChipView, prev?: QuickChipView['state'], day = ''): Promise<void> {
     const u = chip.action.undo;
     if (!u) return;
-    const r = await this.plugins.call(chip.action.module, u.method, fill(u.path, chip.chipId));
+    const r = await this.plugins.call(chip.action.module, u.method, fill(u.path, chip.chipId), day ? { query: { date: day } } : undefined);
     if (!r.ok) { this.toasts.error(tr('Undo failed')); return; }
     this.chips.update(list => list.map(c => c.key === chip.key ? { ...c, state: prev } : c));
     this.toasts.show(tr('Cancelled'), 'info');

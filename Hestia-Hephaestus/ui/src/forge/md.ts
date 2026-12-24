@@ -8,13 +8,13 @@ import { LitElement, css, html, tokens } from '@hestia/webui-sdk';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 function inline(s: string): string {
-  const codes: string[] = [];
-  let t = esc(s).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
-  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
+  const kept: string[] = [], keep = (s: string) => { kept.push(s); return `\u0000${kept.length - 1}\u0000`; };
+  let t = esc(s).replace(/`([^`]+)`/g, (_, c) => keep(`<code>${c}</code>`));
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, said, url) => `${keep(`<a href="${url}" target="_blank" rel="noopener noreferrer">`)}${said}</a>`)     // an address is not text: its «_» stay
     .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/__([^_]+)__/g, '<b>$1</b>')
     .replace(/(^|[^*\w])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>').replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, '$1<i>$2</i>')
     .replace(/~~([^~]+)~~/g, '<s>$1</s>');
-  return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
+  return t.replace(/\u0000(\d+)\u0000/g, (_, i) => kept[+i] ?? '');
 }
 
 const cells = (row: string) => row.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
@@ -71,7 +71,8 @@ export function renderMarkdown(text: string): string {
         i++;
       }
       const tag = ordered ? 'ol' : 'ul';
-      out.push(`<${tag}>${items.map(x => x + '</li>').join('')}</${tag}>`);
+      const from = ordered ? parseInt(li[2], 10) : 1;
+      out.push(`<${tag}${from !== 1 ? ` start="${from}"` : ''}>${items.map(x => x + '</li>').join('')}</${tag}>`);
       continue;
     }
     const para: string[] = [];

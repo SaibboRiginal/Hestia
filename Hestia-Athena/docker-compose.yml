@@ -1,6 +1,8 @@
 services:
   athena:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Athena/Dockerfile
     container_name: hestia_athena
     restart: unless-stopped
     ports:

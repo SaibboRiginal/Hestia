@@ -72,6 +72,14 @@ def generate_secrets(new_db: bool) -> int:
     return len(done)
 
 
+def only_owner(path: Path) -> None:
+    """The keys are for the user who runs Hestia, not for every account of the machine (no effect on Windows)."""
+    try:
+        path.chmod(0o600)
+    except OSError as exc:
+        print(f"event=env_mode_kept file={path.relative_to(ROOT)} error={type(exc).__name__}")
+
+
 def main() -> int:
     created = 0
     for target in env_targets():
@@ -90,6 +98,9 @@ def main() -> int:
         created += 1
     if "--generate-secrets" in sys.argv[1:]:
         generate_secrets(new_db="--new-db" in sys.argv[1:])
+    for target in env_targets():
+        if target.exists():
+            only_owner(target)
     print(f"event=env_init_done created={created}")
     if created:
         print("Next: set TELEGRAM_BOT_TOKEN + ALLOWED_USER_ID (Hestia-Telegram/app/.env) and HESTIA_DB_PASSWORD (.env); see readme.md.")

@@ -21,6 +21,8 @@ export class SettingsService {
   private http = inject(HttpClient);
   private apiBase = '/api/webui/settings';
 
+  /** Read at least once: until then the instructions shown are not the saved ones, and must not be written over them. */
+  readonly loaded = signal(false);
   settings = signal<SessionSettings>({
     tone: 'warm',
     customPrompt: '',
@@ -33,7 +35,7 @@ export class SettingsService {
       return THINKING_DISPLAY_OPTIONS.some(o => o.value === v) ? v as ThinkingDisplay : null;
     } catch { return null; }
   }
-  private keep(s: SessionSettings): void { this.settings.set({ ...s, thinkingDisplay: this.display() ?? s.thinkingDisplay }); }
+  private keep(s: SessionSettings): void { this.loaded.set(true); this.settings.set({ ...s, thinkingDisplay: this.display() ?? s.thinkingDisplay }); }
 
   async load(): Promise<void> {
     try {
@@ -42,23 +44,25 @@ export class SettingsService {
       );
       this.keep(resp.settings);
     } catch {
-      // Use defaults
+      // Not reachable (often: still starting): what is known stays, and it is asked again
+      if (!this.loaded()) setTimeout(() => void this.load(), 10_000);
     }
   }
 
   async update(partial: Partial<SessionSettings>): Promise<void> {
     if (partial.thinkingDisplay) try { localStorage.setItem(DISPLAY_KEY, partial.thinkingDisplay); } catch { /* private mode */ }
     const resp = await firstValueFrom(
-      this.http.put<{ settings: SessionSettings }>(this.apiBase, partial)
+      this.http.put<{ settings: SessionSettings | null }>(this.apiBase, partial)
     );
-    this.keep(resp.settings);
+    if (resp.settings) this.keep(resp.settings);
+    else this.settings.set({ ...this.settings(), ...partial });   // saved, but it could not be read again
   }
 
   async reset(): Promise<void> {
     try { localStorage.removeItem(DISPLAY_KEY); } catch { /* private mode */ }
     const resp = await firstValueFrom(
-      this.http.post<{ settings: SessionSettings }>(`${this.apiBase}/reset`, {})
+      this.http.post<{ settings: SessionSettings | null }>(`${this.apiBase}/reset`, {})
     );
-    this.settings.set(resp.settings);
+    this.settings.set(resp.settings ?? { tone: 'warm', customPrompt: '', thinkingDisplay: 'compact' });
   }
 }

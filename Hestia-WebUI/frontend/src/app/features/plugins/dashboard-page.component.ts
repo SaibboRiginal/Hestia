@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
-import { map } from 'rxjs';
+import { map, skip } from 'rxjs';
 import { UI, DialogService, ToastService } from '../../ui';
 import { uid } from '../../core/uid';
 import { AssistantService } from '../../services/assistant.service';
@@ -77,7 +77,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
               </header>
               <div class="wb">
                 @if (w) {
-                  <hx-plugin-outlet [module]="w.module" [element]="w.element" [ctx]="ctxFor(w, it)" />
+                  <hx-plugin-outlet [module]="w.module" [element]="w.element" [ctx]="ctxFor(w, it, i)" />
                 } @else {
                   <div class="gone">{{ "Widget no longer available" | tr }}</div>
                 }
@@ -241,9 +241,9 @@ export class DashboardPageComponent {
 
   private ctxCache = new Map<string, { key: string; ctx: object }>();
   /** Stable ctx object per item (a new object would re-set el.ctx on every change detection). */
-  ctxFor(w: PluginWidget, it: DashboardItem): object {
+  ctxFor(w: PluginWidget, it: DashboardItem, i: number): object {
     const key = JSON.stringify([it.size, it.params ?? {}, it.title ?? '', this.plugins.online()]);
-    const id = `${w.id}|${JSON.stringify(it.params ?? {})}`;
+    const id = `${i}|${w.id}`;
     const hit = this.ctxCache.get(id);
     if (hit && hit.key === key) return hit.ctx;
     const ctx = this.plugins.context(w.module, 'widget', w.local_id, { params: it.params ?? {}, size: it.size, title: it.title });
@@ -254,6 +254,8 @@ export class DashboardPageComponent {
   private gone = false;
   constructor() {
     inject(DestroyRef).onDestroy(() => (this.gone = true));
+    // Another dashboard in the same page: what was being changed on the one before is not saved on this one.
+    this.route.paramMap.pipe(skip(1), takeUntilDestroyed()).subscribe(() => { this.cancelEdit(); this.cfgIndex.set(null); this.nameDlg.set(null); this.empty.set(new Set()); });
     if (this.router.getCurrentNavigation()?.extras.state?.['compose']) this.compose();
   }
   private compose() { this.startEdit(); this.adding.set(true); }

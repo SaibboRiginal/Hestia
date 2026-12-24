@@ -51,16 +51,16 @@ export class EchoBlocks extends HestiaElement {
                   standards: s.ok ? s.data.items || [] : [] };
     const provs: Record<string, any> = {};
     for (const x of this.live.providers) provs[x.name] = { type: x.type, label: x.label, url: x.url || '', options: x.options || {} };
-    this.providers = provs;
+    // Saving one part must not lose what is still being changed in the others.
+    if (!this.dirty['providers']) this.providers = provs;
     const chains: Record<string, any> = {};
     for (const [n, ch] of Object.entries<any>(this.live.chains))
       chains[n] = { label: ch.label, direction: ch.direction,
                     steps: ch.steps.map((st: any) => ({ provider: st.provider, model: st.model || '', voice: st.voice || '', options: st.options || {} })) };
-    this.chains = chains;
+    if (!this.dirty['chains']) this.chains = chains;
     const ov: Record<string, any> = {};
     for (const x of this.live.usecases) if (x.overridden) ov[x.id] = { ...(x.chain !== x.suggested_chain ? { chain: x.chain } : {}), ...(x.mode !== 'follow' ? { mode: x.mode } : {}) };
-    this.overrides = clone(ov);
-    this.dirty = {};
+    if (!this.dirty['usecases']) this.overrides = clone(ov);
   }
 
   private touch(part: Part) { this.dirty = { ...this.dirty, [part]: true }; this.requestUpdate(); }
@@ -112,7 +112,7 @@ export class EchoBlocks extends HestiaElement {
     const setOpt = (k: string, v: any) => set('options', { ...p.options, [k]: v });
     const st = STATES[live.state] || { label: live.state || '–', tone: 'neutral' };
     const types: Opt[] = (this.live?.standards || []).map((s: any) => ({ value: s.id, label: s.label }));
-    return html`<hxk-card heading=${p.label || name} subtitle=${`${name} · ${(std.directions || []).join(' · ')}`}>
+    return html`<hxk-card heading=${p.label || name} subtitle=${`${name} · ${(std.directions || []).map((d: string) => d === 'voice' ? tr('voice') : tr('listening')).join(' · ')}`}>
       <hxk-button slot="actions" variant="ghost" icon="trash" @click=${() => this.removeProvider(name)}>${tr("alt::Remove")}</hxk-button>
       <div class="grid2">
         <hxk-field label=${tr("Visible name")} .value=${p.label} @change=${(e: CustomEvent) => set('label', e.detail)}></hxk-field>
@@ -225,7 +225,7 @@ export class EchoBlocks extends HestiaElement {
     };
     return html`<div class="uc">
       <div><div class="truncate"><b>${u.label}</b>${u.undeclared ? html` <hxk-badge tone="warning">${tr("not declared")}</hxk-badge>` : nothing}</div>
-        <div class="small muted truncate" title=${u.help || ''}>${u.direction} · ${u.id}${u.help ? ` · ${u.help}` : ''}</div></div>
+        <div class="small muted truncate" title=${u.help || ''}>${u.direction === 'voice' ? tr('voice') : tr('listening')} · ${u.id}${u.help ? ` · ${u.help}` : ''}</div></div>
       <hxk-field type="enum" label=${tr("Chain")} .options=${chainOpts} .value=${o.chain || ''} @change=${(e: CustomEvent) => set('chain', e.detail)}></hxk-field>
       <hxk-field type="enum" label=${tr("alt::Mode")} .options=${modeOpts} .value=${o.mode && o.mode !== 'follow' ? o.mode : ''}
         @change=${(e: CustomEvent) => set('mode', e.detail)}></hxk-field>
@@ -240,7 +240,7 @@ export class EchoBlocks extends HestiaElement {
 
   private saveBar(part: Part) {
     if (!this.dirty[part]) return nothing;
-    return html`<div class="actions"><hxk-button variant="ghost" @click=${() => this.load()}>${tr("Cancel")}</hxk-button>
+    return html`<div class="actions"><hxk-button variant="ghost" @click=${() => { this.dirty = { ...this.dirty, [part]: false }; this.load(); }}>${tr("Cancel")}</hxk-button>
       <hxk-button variant="primary" icon="check" ?loading=${this.saving === part} @click=${() => this.save(part)}>${tr("Save")}</hxk-button></div>`;
   }
 
@@ -252,7 +252,7 @@ export class EchoBlocks extends HestiaElement {
       <div class="section"><h2>${tr("Module uses")}</h2>
         <div class="hint">${tr("Each module declares where it listens or speaks; here you choose the chain and the mode (Internal = chains of this page, External = the engine chosen in Settings does everything). Empty = the suggested choice.")}</div>
         ${this.usecases()}${this.saveBar('usecases')}</div>
-      ${DIRECTIONS.map(d => html`<div class="section"><h2>${tr("Chains of")} ${d.value}</h2>
+      ${DIRECTIONS.map(d => html`<div class="section"><h2>${d.value === 'voice' ? tr('Voice chains') : tr('Listening chains')}</h2>
         <div class="hint">${d.label}${tr(". The first ready step is used; if an engine fails or its quota ends I move to the next.")}</div>
         ${byDir(d.value).map(n => this.chainCard(n))}</div>`)}
       <div class="actions"><hxk-button variant="ghost" icon="plus" @click=${() => this.addChain()}>${tr("New chain")}</hxk-button></div>

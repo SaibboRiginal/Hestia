@@ -1,4 +1,5 @@
 """Entity CRUD, domain discovery, and hybrid search engine."""
+import logging
 import re
 from datetime import datetime, timezone
 from typing import Any, List, Optional
@@ -8,7 +9,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import String, cast, desc, or_
 from sqlalchemy.orm import Session
 
+from hestia_common.errors import why
+
 from .. import models, schemas, database, vectors
+
+logger = logging.getLogger("hestia_archive.entities")
 
 router = APIRouter(tags=["entities"])
 _DATE_LIKE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -249,8 +254,8 @@ def search_entities(req: schemas.AdvancedSearchRequest, db: Session = Depends(da
         return output[: req.limit]
 
     except Exception as exc:
-        import traceback
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        logger.exception("event=entities_search_failed")        # the answer must not carry the SQL
+        raise HTTPException(status_code=500, detail=why(exc)) from exc
 
 
 # ── Maintenance ───────────────────────────────────────────────────────────────

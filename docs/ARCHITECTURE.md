@@ -108,6 +108,7 @@ Service registry + routing gateway.
 Single database gateway.
 - Stores records, entities, memory, sessions.
 - Exposes generic search/filter/query APIs.
+- A state kept among the memories (domain `user_controls`) is never in a list of memories: only who asks for its domain gets it.
 - **Bursts** (2026-12-22): at most 40 requests are served together and there are more database connections than that
   (`database.OneSeatEach`); the others wait at the door. Any service that lends connections to threads needs the same rule.
 - Vector search (memories, documents, entities) ranks inside Postgres with pgvector and returns only the top rows;
@@ -278,7 +279,8 @@ Scope boundary:
 ### Hestia-Iris ✉️
 Email domain module.
 - Provides inbox/message/thread domain APIs.
-- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery. A conversation is read by the id of
+  the mailbox (`thread_id`), which a search cannot find.
 - **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
   Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module
@@ -754,6 +756,12 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
   «tomorrow» and «today» in UTC.
 - `i18n.localize` translates text keys and labels only: a code (enum value, id) reaches the client as it is. What a person
   reads never holds a technical reason: it says what to do, and the reason goes to the log.
+- **Launchers and compose files** (2026-12-24): every `build:` has the repository as context (the modules need `Hestia-Shared`)
+  and every label a `.bat` jumps to exists. No test starts them: `tools/governance/check_launchers.py` checks both.
+  `up-all` starts Hestia as it was installed: project name and release images read from `hestia_hub`, only the modules of
+  the machine's role, Telegram only with its token. The `.env` files are readable by their owner only.
+- **A new kind of record is exported or declared left out** (2026-12-24): a store kind with something the owner made goes in a
+  section of `transfer`; what lives only in the Archive's calendar (source `local`) is the section `kept_here` of Chronos.
 - Web clients (WebUI, plugins) draw minimal stroke icons coloured by intent, never emoji. Data shown by both carries `emoji` (Telegram area markers) and `icon` + `tone` (WebUI). Check: `tools/governance/check_icons.py`.
 - **Texts for people** (2026-10-29): every client groups functions by **area** and shows people's words, never module
   names or prompt text: `hestia_common.areas` (`AREAS`, `area_of`, `for_people`, `module_label`). A tool may declare
@@ -862,7 +870,7 @@ create-service.bat <name> [core|module|integration] [port]
 ```
 
 This creates:
-- `Hestia-<Name>/app/main.py` with `HestiaServiceBase`
+- `Hestia-<Name>/app/main.py` with `HestiaServiceBase` (registration repeated every minute, logs, home-only web pages)
 - `Dockerfile`, `docker-compose.yml`, `requirements.txt`
 - `.env` prefilled with standardized `SERVICE_TYPE`, `SERVICE_TAGS`, and Hub URL
 
@@ -872,7 +880,7 @@ This creates:
   changes go through **Forge**, which has true git branches, merge and revert.
 - Metis `benchmark_run` returns `not_implemented`; LoRA training launches your external script (`Hestia-Metis/TODO.md`).
 - Embedding model must produce 768-dim vectors (Archive `Vector(768)`); other sizes are stored/searched without vectors (logged).
-- Iris threads are grouped by normalized subject (Gmail thread ids are matched when present).
+- Iris reads a conversation by the id of the mailbox; what is not an id is looked up as a subject.
 - Hub registry is in memory: every service (Python ones, Hermes, the .NET WebUI) re-registers every 60 s, so it comes
   back after a Hub restart; the Hub shows a service offline after 180 s without a registration. Hermes and the WebUI
   missed this until 2026-10-19 (found by the cloud test bench, `docs/work/2026-10-19-cloud-test-bench/`).
@@ -888,11 +896,24 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
-  raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
+  raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log. It holds for
+  the 5xx answers too: a database error would carry the SQL;
 - a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
-  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`; every other `ValueError` stays a fault of ours;
+  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`, and so are words where a number goes; every other `ValueError` stays a fault of ours;
+- the ports of the modules answer to programs and to pages of home only: every service calls
+  `hestia_common.web_origin.accept_home_pages(app)` (module_kit does it), never `CORSMiddleware` with `*`;
+- «nothing found» and «I could not read it» are two different answers: a store that does not answer is an error (502/503,
+  the work waits and is tried again), never an empty list, or known things are told as new and waiting ones are lost;
+  a page made of many parts shows the ones it has and says that one is missing (`missing`, `unread`); a call to another
+  module that nobody answers is the caller's 502/503 with a sentence, never a bare 500;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
+
+## Files given by a person
+
+Which type a file is and whether the assistant can read it is decided by `hestia_common.file_kinds` alone (chat, Documents page,
+Telegram). A file goes to the model as it is or as its words, never dropped: a step that cannot open it fails and the next one goes
+on; what nobody could read is not archived. A search of the documents covers all of them, whatever the conversation they came from.
 
 ## Numbers typed by a person
 
@@ -904,6 +925,10 @@ A conversation is never deleted by the system: history compaction adds a summary
 reads every message; «New conversation» only starts another one, and «Delete» is the only door that deletes
 (dossier `docs/work/2026-12-23-full-review`). Numbers for people are written with `hestia_common.display` (`number`, `money`, `localized`) and
 `toLocaleString(locale())` in the pages, never with a fixed comma.
+
+What a person or a model fills in a form of a module goes through `module_kit.number(value, what, low=, high=)`: `None` when
+empty, a refusal in plain words otherwise. A name becomes a key with the letters of every alphabet (`\w`), never only `a-z`.
+A module writes to Archive only the fields it changes, never the whole record it read some time before.
 
 ## Dependency and Flow Map
 

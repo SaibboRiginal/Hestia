@@ -16,7 +16,6 @@ from pathlib import Path
 
 import requests
 from fastapi import Body, FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -42,8 +41,8 @@ from .core.blocks import (CHAINS_KEY, COOLDOWN_KEY, DEFAULT_CHAINS, DEFAULT_PROV
 from .core.hub import Hub, HubError
 from .core.dictionary import Dictionary
 from .core.keep import Keep
-from .core.voiceprint import Voiceprint, VoiceprintError
-from .core.service import Echo, Invalid, NotFound
+from .core.voiceprint import MIN_ENROLL_S, Voiceprint, VoiceprintError
+from .core.service import Echo, Invalid, NotFound, _b64
 from .core import standards as _standards
 from .core.standards import MODELS_DIR, STANDARDS
 
@@ -155,7 +154,8 @@ agenda = AgendaClient("echo", HUB_API_URL)
 
 app = FastAPI(title="Hestia-Echo", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 
 @app.exception_handler(Invalid)
@@ -166,6 +166,11 @@ async def _invalid(_: Request, exc: Invalid):
 @app.exception_handler(NotFound)
 async def _not_found(_: Request, exc: NotFound):
     return JSONResponse(status_code=404, content={"detail": str(exc)})
+
+
+@app.exception_handler(audio.AudioError)
+async def _bad_audio(_: Request, exc: audio.AudioError):
+    return JSONResponse(status_code=422, content={"detail": tr("audio conversion: {0}", exc)})
 
 
 @app.exception_handler(ChainExhausted)
@@ -204,7 +209,7 @@ def speak(body: dict = Body(...)):
 # ── streams in blocks ────────────────────────────────────────────────────────
 @app.post(f"{API}/listen")
 def listen_open(body: dict = Body(default={})):
-    return {**echo.listen_open(body), "silence_ms": int(settings.get("echo.live.silence_ms", 900) or 900)}
+    return {**echo.listen_open(body), "silence_ms": int(settings.get("echo.live.silence_ms", 1250) or 1250)}
 
 
 @app.post(API + "/listen/{sid}/chunk")
@@ -360,7 +365,10 @@ def audio_list(kind: str = "", limit: int = 200):
 
 @app.get(API + "/audio/{blob_id}")
 def audio_get(blob_id: str, format: str = ""):
-    data, mime = keep.read(blob_id)
+    try:
+        data, mime = keep.read(blob_id)
+    except LookupError:
+        raise NotFound(tr("audio not found"))
     if format:
         data, mime = audio.encode(data, format)
     return {"blob_id": blob_id, "mime_type": mime, "audio_b64": base64.b64encode(data).decode()}
@@ -378,10 +386,10 @@ def audio_for(ref_id: str, format: str = ""):
 
 @app.delete(API + "/audio/{blob_id}")
 def audio_delete(blob_id: str):
-    rows = [r for r in keep.list("", 20000) if r["id"] == blob_id]
-    if not rows:
+    row = keep.one(blob_id)
+    if row is None:
         raise NotFound(tr("audio not found"))
-    keep.delete(rows[0])
+    keep.delete(row)
     return {"status": "deleted", "blob_id": blob_id}
 
 
@@ -432,7 +440,7 @@ def dictionary_learn(body: dict = Body(...)):
 
 def _audio_body(body: dict) -> tuple[bytes, str]:
     f = body.get("audio") if isinstance(body.get("audio"), dict) else {}
-    raw = base64.b64decode(str(body.get("audio_b64") or f.get("data_b64") or "").split(",", 1)[-1] or b"")
+    raw = _b64(str(body.get("audio_b64") or f.get("data_b64") or ""))
     if not raw:
         raise Invalid(tr("empty audio"))
     return raw, str(body.get("mime_type") or f.get("mime") or "audio/ogg").split(";")[0].strip().lower()
@@ -451,6 +459,11 @@ def voiceprint_enroll(body: dict = Body(...)):
         pcm = audio.to_pcm16k(raw, mime)
     except audio.AudioError as exc:
         raise Invalid(tr("audio not readable: {0}", exc))
+    # Checked before keeping anything: a recording is never deleted by itself, and a print of silence would mute everyone.
+    if audio.wav_duration(pcm) < MIN_ENROLL_S:
+        raise Invalid(tr("at least {0} seconds of voice are needed", int(MIN_ENROLL_S)))
+    if audio.speech_seconds(pcm) < MIN_ENROLL_S / 2:
+        raise Invalid(tr("I didn't hear your voice"))
     blob = None
     try:
         blob = keep.save("recording", audio.keep_encode(raw), audio.KEEP_MIME,
@@ -547,8 +560,11 @@ def _prefetch(chains: dict | None = None) -> dict:
             if ids:
                 queued += ids
                 break
+    rows = downloads.list()
+    ready = {r["id"] for r in rows if r.get("state") == "done"}
+    queued = [q for q in queued if q not in ready]             # what is here already is not «downloading»
     logger.info("event=voice_models_prefetch jobs=%d", len(queued))
-    return {"queued": queued, "downloads": downloads.list()}
+    return {"queued": queued, "downloads": rows}
 
 
 # ── Guided setup «Voice» (core/voice_setup.py): same shape as the models screen ─────────────

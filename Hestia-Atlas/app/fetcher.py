@@ -52,8 +52,9 @@ def _edge_bin() -> str:
 _edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Lock()}
 
 # Edge is the owner's real browser, not a headless one (search engines and portals answer those with nothing or with
-# nonsense), but its window opens outside the screen: nothing pops up in front of what they are doing.
-_WINDOW = ["--window-position=-32000,-32000", "--window-size=1280,900", "--no-first-run"]
+# nonsense). Its window opens minimised: it does not come in front of what they are doing, and stays in the taskbar where
+# they can see it.
+_WINDOW = ["--start-minimized", "--no-first-run"]
 
 
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:

@@ -73,6 +73,8 @@ def named(ref: Any, rows: Iterable[Any], name: Getter = lambda r: r["name"]) -> 
         if hits:
             return hits
     said = {_root(w) for w in tokens(ref)}
+    if not said:                             # only signs: nobody is called «???»
+        return []
     roots = [(r, {_root(w) for w in tokens(n)}) for r, n in names if n]
     hits = [r for r, ws in roots if said <= ws]
     if hits:

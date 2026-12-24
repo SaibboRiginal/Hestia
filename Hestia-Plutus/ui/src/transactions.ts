@@ -158,7 +158,7 @@ export class PlutusTransaction extends HestiaElement {
           : html`<span class="cat">${catIcon(t.category_icon, t.category_color)}${t.category_label}</span> <button class="link" @click=${() => (this.asked = true)}>${tr('Change')}</button>`}</dd>
         <dt>${tr('Paid with')}</dt><dd>${accounts[t.account] || t.account}</dd><dt>${tr('How I know')}</dt><dd>${SOURCE[t.source] || t.source}</dd>
         ${t.description && t.description !== t.merchant ? html`<dt>${tr('It says')}</dt><dd>${t.description}</dd>` : nothing}${t.notes ? html`<dt>${tr('Notes')}</dt><dd>${t.notes}</dd>` : nothing}</dl>
-        ${!t.counted && t.linked_to ? html`<div class="note" style="margin-top:14px">${tr("Linked to a PayPal payment: it's the same money seen twice, it counts only once.")}
+        ${!t.counted && t.linked_to ? html`<div class="note" style="margin-top:14px">${tr("It's the same money seen twice: it counts only once.")}
           <button class="link" @click=${() => this.unlink()}>${tr("Unlink")}</button></div>` : nothing}</div>
       ${(t.linked || []).length ? html`<div class="card"><h2>${tr("The same money, seen twice")}</h2>${t.linked.map((x: any) => txRow(this.host, x, cur, { dated: true }))}</div>` : nothing}
       ${others.length ? html`<div class="card"><h2>${tr("The other times")}</h2>${others.map((x: any) => txRow(this.host, x, cur, { dated: true }))}</div>` : nothing}

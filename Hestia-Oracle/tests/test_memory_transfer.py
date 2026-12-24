@@ -46,3 +46,16 @@ def test_memory_roundtrip_by_fact():
     assert home.rows[8]["is_active"] is False
     assert any(x["fact"] == "Si allena il lunedì" and x["extra_data"]["imported"] for x in home.rows.values())
     assert memory_key("x", "A  b") == memory_key("x", "a b")
+
+
+@pytest.mark.unit
+def test_the_copy_holds_when_the_assistant_writes_with_a_readable_title():
+    """Archive keeps the control state out of the memories; the copy asks for it by its domain."""
+    control = {**_mem(9, '[CONTROL] {"proactive_enabled": true}'), "domain": "user_controls"}
+
+    def route(method, endpoint, body=None, query=None, timeout=6):
+        return [control, _mem(2, "Other")] if (query or {}).get("domain") else [_mem(1, "Likes tea")]
+    section = MemorySection(route)
+    recs = section.records()
+    assert [r["row_id"] for r in recs] == [1, 9]
+    assert "CONTROL" not in section.title(recs[1])

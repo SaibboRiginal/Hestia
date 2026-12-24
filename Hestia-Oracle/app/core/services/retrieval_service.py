@@ -122,9 +122,9 @@ class RetrievalService:
             if response.status_code == 200:
                 routed = response.json() or {}
                 status_code = int(routed.get("status_code", 500))
-                data = routed.get("payload") if status_code < 400 else []
-                if not isinstance(data, list):
-                    data = []
+                data = routed.get("payload")
+                if status_code >= 400 or not isinstance(data, list):
+                    raise RuntimeError(f"archive answered {status_code}")
                 logger.info("event=archive_search_domain_returned_item Archive search domain '%s' returned %s item(s) in %sms", domain, len(
                     data), elapsed_ms)
                 return data
@@ -133,5 +133,5 @@ class RetrievalService:
         except Exception as error:
             logger.warning(
                 "event=archive_search_failed_domain Archive search failed for domain '%s': %s", domain, error)
-            pass
-        return []
+            raise RuntimeError(f"the {domain} records could not be read") from error
+        raise RuntimeError(f"the {domain} records could not be read")   # never «no records found»

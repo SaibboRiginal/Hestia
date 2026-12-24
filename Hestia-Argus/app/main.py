@@ -11,8 +11,8 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from hestia_common import input_errors
-from fastapi import FastAPI, Query
-from fastapi.middleware.cors import CORSMiddleware
+from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from core import context_loader, hub_client
@@ -99,8 +99,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # ─────────────────────────────────────────────────────────────────────
 #  MCP tools
@@ -216,6 +216,8 @@ def service_logs(limit: int = 200, level: str | None = None, contains: str | Non
 def get_status() -> dict:
     """Return a live health snapshot for every registered service."""
     services = discover_services()
+    if not services:        # the registry always holds at least this service: empty = nobody answered, not «all well»
+        raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly"))
     health = poll_all(services)
     healthy = sum(1 for r in health.values() if r.status == "up")
     unhealthy = sum(1 for r in health.values() if r.status != "up")

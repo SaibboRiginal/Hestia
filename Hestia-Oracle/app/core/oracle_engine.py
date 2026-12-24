@@ -532,6 +532,9 @@ class OracleEngine:
             timeout_sec = timeout_sec or _os.get_int(_os.ASK_TIMEOUT, 1) * 3600
         with self._questions_lock:
             self._pending_questions[question_id] = entry
+            closed = [k for k, e in self._pending_questions.items() if e.get("resolved")]
+            for old in closed[:-self._CLOSED_QUESTIONS_KEPT]:
+                del self._pending_questions[old]
         if resume:
             user_questions.save(self._hub, entry)
         self._append_interaction_ledger(
@@ -656,6 +659,8 @@ class OracleEngine:
 
         return "\n".join(lines).strip()
 
+    _CLOSED_QUESTIONS_KEPT = 200     # answered ones stay a while for a late second tap, then leave the memory
+
     def answer_question(self, question_id: str, answer: str) -> bool:
         """Record the user's answer to a pending question. Returns True if found."""
         with self._questions_lock:
@@ -718,7 +723,10 @@ class OracleEngine:
         logger.info("event=question_action_routed question_id=%s answer=%s service=%s ok=%s",
                     question_id, answer, action.get("service"), ok)
         if not ok:
-            logger.warning("[🔄] event=question_action_failed question_id=%s result=%s", question_id, str(result)[:200])
+            logger.warning("[🔄] event=question_action_failed question_id=%s result=%s fallback=question_open_again",
+                           question_id, str(result)[:200])
+            with self._questions_lock:      # nothing was done: the same card can be tapped again
+                entry.update(resolved=False, answer=None)
         return {"ok": bool(ok), "result": result if isinstance(result, (dict, list)) else str(result)[:300]}
 
     def _typed_on_card(self, session_id: str, message: str) -> dict | None:
@@ -1038,8 +1046,7 @@ class OracleEngine:
             yield stream_emitter.emit_status(tr("💬 Quick conversation..."))
             extra_context = ""
             if self._doc_rag.message_is_about_docs(user_message):
-                extra_context = self._doc_rag.list_user_docs_brief(
-                    chat_id=notify_target, session_id=session_id)
+                extra_context = self._doc_rag.list_user_docs_brief(chat_id=None, session_id=None)
             _quick_trace = {}
             answer = self._quick_answer(
                 user_message,
@@ -1198,6 +1205,13 @@ class OracleEngine:
             logger.info("event=module_opened session_id=%s module=%s tools=%d", session_id, name, len(found))
             return [t.name for t in found]
 
+        def _open_tool(name: str) -> None:
+            """A tool of a module this message did not open, called by its name: its module opens."""
+            for cmd in map(as_command, self._mcp.list_tools()):
+                if cmd.get("command") == name:
+                    _open_module(str(cmd.get("service") or ""))
+                    return
+
         domain_tools += self._turn_tools(session_id, origin, _open_module)
         _gated(domain_tools)
 
@@ -1345,6 +1359,7 @@ class OracleEngine:
                 preference_facts=preference_facts,
                 tools=domain_tools,
                 tool_inbox=opened,
+                open_tool=None if agents_mode else _open_tool,
                 ask_fn=lambda p: self._ask_analyst(p, thinking=_think_level, agent=agent),
                 ask_tools_fn=_ask_tools_bound,
                 stream_fn=_stream_final,
@@ -2046,88 +2061,6 @@ class OracleEngine:
             action_intent=bool(action_intent),
         )
 
-    def _phase_context(
-        self,
-        user_message: str,
-        intent: SessionIntent,
-        client_instructions: str | None,
-        notify_target: str | None,
-        session_id: str,
-        history_text: str = "",
-        no_action_contract: str | None = None,
-        athena_hints: list[dict[str, Any]] | None = None,
-        planner_contract: str | None = None,
-        current_datetime_context: str | None = None,
-    ) -> str:
-        """Load preferences, retrieve entities, build the analyst prompt. Returns prompt str."""
-        all_prefs = self._load_preferences(intent.valid_domains)
-        preference_facts = [str(p.get("fact", "")).strip()
-                            for p in all_prefs if p.get("fact")]
-
-        all_entities = self._retrieval_service.retrieve_entities(
-            user_message=user_message,
-            session_id=session_id,
-            valid_domains=intent.valid_domains,
-            preference_facts=preference_facts,
-            active_filters=intent.filters,
-            filters_gt=intent.filters_gt,
-            filters_lt=intent.filters_lt,
-            sort_by=intent.sort_by,
-            sort_order=intent.sort_order,
-        )
-
-        formatted_context = self._context_builder.compact_entities_for_prompt(
-            all_entities)
-
-        # Inject relevant document chunks
-        doc_chunks = self._doc_rag.search_relevant_chunks(
-            user_message, notify_target, session_id)
-        if doc_chunks:
-            doc_section = DocumentRAG.format_chunks_for_prompt(doc_chunks)
-            formatted_context = f"{formatted_context}\n\n{doc_section}".strip(
-            ) if formatted_context else doc_section
-        elif self._doc_rag.message_is_about_docs(user_message):
-            brief = self._doc_rag.list_user_docs_brief(
-                chat_id=notify_target, session_id=session_id)
-            if brief:
-                formatted_context = f"{formatted_context}\n\n{brief}".strip(
-                ) if formatted_context else brief
-
-        athena_hint_section = self._format_athena_hints_for_prompt(
-            athena_hints or [])
-        if athena_hint_section:
-            athena_context_block = f"ATHENA_ADVISORY_HINTS:\n{athena_hint_section}"
-            formatted_context = (
-                f"{formatted_context}\n\n{athena_context_block}".strip()
-                if formatted_context else athena_context_block
-            )
-
-        prompt = self._context_builder.build_analysis_prompt(
-            preference_facts=preference_facts,
-            valid_domains=intent.valid_domains,
-            active_filters=intent.filters,
-            filters_gt=intent.filters_gt,
-            filters_lt=intent.filters_lt,
-            sort_by=intent.sort_by,
-            sort_order=intent.sort_order,
-            formatted_context=formatted_context,
-            history_text=history_text,
-            user_message=user_message,
-            current_datetime_context=current_datetime_context,
-        )
-        return prompt_config.compose_with_dynamic_boundary(
-            static_sections=[
-                str(no_action_contract or "").strip(),
-                str(planner_contract or "").strip(),
-            ],
-            dynamic_sections=[
-                prompt,
-                prompt_config.optional_section(
-                    "CLIENT_INSTRUCTIONS", client_instructions
-                ).strip(),
-            ],
-        )
-
     def _phase_background_memory(
         self,
         user_message: str,
@@ -2451,9 +2384,8 @@ class OracleEngine:
         doc_rag = self._doc_rag
 
         def _doc_search_handler(query: str = "") -> tuple[bool, str]:
-            try:
-                chunks = doc_rag.search_relevant_chunks(
-                    query, notify_target, session_id)
+            try:       # every document kept: also those of other conversations and of the Documents page
+                chunks = doc_rag.search_relevant_chunks(query, None, None, strict=True)
                 if not chunks:
                     return (True, "No relevant document chunks found.")
                 return (True, DocumentRAG.format_chunks_for_prompt(chunks))
@@ -3331,12 +3263,12 @@ class OracleEngine:
         seen: set[str] = set()
         search_domains = set(valid_domains) | {"general"}
 
-        for domain in search_domains:
+        for domain in sorted(search_domains):
             rows = self._hub.get(
                 f"/memory/active?domain={domain}&memory_class=durable_user_preference") or []
-            if not rows:
-                rows = self._hub.get(f"/memory/active?domain={domain}") or []
             for pref in rows:
+                if str(pref.get("fact") or "").startswith("[CONTROL]"):      # her own settings, not a preference
+                    continue
                 pid = str(pref.get("id") or "")
                 if pid and pid in seen:
                     continue
@@ -3347,6 +3279,8 @@ class OracleEngine:
                     if not search_domains.intersection(pref_domains):
                         continue  # no domain overlap — skip
                 all_prefs.append(pref)
+        all_prefs.sort(key=lambda p: int(p.get("id") or 0) if str(p.get("id") or "0").isdigit() else 0,
+                       reverse=True)       # newest first: the prompt keeps only the first ones
 
         logger.trace(
             "event=preferences_loaded valid_domains=%s total=%d",

@@ -59,7 +59,7 @@ export class AthenaSignals extends HestiaElement {
   private seriesCard(name: string, s: any) {
     const weeks = Object.keys(s.values || {}).sort();
     if (weeks.length < 2) return nothing;
-    const labels = weeks.map(w => `S${w.split('-W')[1]}`);
+    const labels = weeks.map(w => tr('week::W{0}', w.split('-W')[1]));
     return html`<hxk-card heading=${s.label || name} subtitle=${area(s.domain)}>
       <hxk-chart type="line" .labels=${labels} .series=${[{ name: s.label || name, values: weeks.map(w => Number(s.values[w])) }]} height="110"></hxk-chart>
     </hxk-card>`;

@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
-from .catalog import JOINTS, MUSCLES, MUSCLE_GROUPS
+from .catalog import EQUIPMENT, JOINTS, MUSCLES, MUSCLE_GROUPS
 from .progression import round_to
 from hestia_common.i18n import languages, t as tr, word_set  # owner language; owner words per language
 
@@ -19,6 +19,31 @@ DEFAULTS = {"low_energy": 2, "weight_cut_pct": 10, "very_low_weight_cut_pct": 15
 # Words the owner may use: the labels in every language and the plural/colloquial forms of hercules.body.<key>.
 _LABELS = {**{tr(v, lang=lang).lower(): k for lang in languages() for names in (JOINTS, MUSCLES) for k, v in names.items()},
            **{w: k for k in (*JOINTS, *MUSCLES) for w in word_set(f"hercules.body.{k}")}}
+
+
+_EQUIPMENT = {tr(v, lang=lang).lower(): k for lang in languages() for k, v in EQUIPMENT.items()}
+
+
+_GROUPS = {tr(k.capitalize(), lang=lang).lower(): k for lang in languages() for k in MUSCLE_GROUPS}
+
+
+def muscle_key(name: str) -> str:
+    """The muscle or group a goal is about, from the owner's word or its key; empty when it is neither."""
+    w = str(name or "").strip().lower()
+    key = _GROUPS.get(w) or _LABELS.get(w, w)
+    return key if key in MUSCLES or key in MUSCLE_GROUPS else ""
+
+
+def resolve_equipment(names: Any) -> set[str]:
+    """Free words (any language, or keys) → keys of the equipment."""
+    items = names if isinstance(names, (list, tuple, set)) else [names] if names else []
+    words = [str(n).strip().lower() for n in items if str(n).strip()]
+    return {_EQUIPMENT.get(w, w) for w in words}
+
+
+def unknown_areas(areas: list[str] | None) -> list[str]:
+    """The words of ``areas`` that name no joint, muscle or group."""
+    return [str(a) for a in areas or [] if str(a).strip() and not any(resolve_areas([a]))]
 
 
 def resolve_areas(areas: list[str] | None) -> tuple[set[str], set[str]]:
@@ -31,8 +56,8 @@ def resolve_areas(areas: list[str] | None) -> tuple[set[str], set[str]]:
             joints.add(key)
         elif key in MUSCLES:
             muscles.add(key)
-        elif a in MUSCLE_GROUPS:
-            muscles.update(MUSCLE_GROUPS[a])
+        elif _GROUPS.get(a, a) in MUSCLE_GROUPS:
+            muscles.update(MUSCLE_GROUPS[_GROUPS.get(a, a)])
     return joints, muscles
 
 
@@ -82,7 +107,8 @@ def _alternative(meta: dict, catalog: dict[str, dict], *, avoid_joints: set[str]
 def _scale(ex: dict, pct: float, inc: float, rpe_drop: float = 0) -> None:
     for s in ex.get("planned") or []:
         if s.get("weight_kg"):
-            s["weight_kg"] = round_to(s["weight_kg"] * (1 - pct / 100), inc)
+            less = s["weight_kg"] * (1 - pct / 100)
+            s["weight_kg"] = round_to(less, inc) or round(less, 1)       # one light dumbbell never becomes no weight
         if rpe_drop and s.get("rpe"):
             s["rpe"] = max(5, s["rpe"] - rpe_drop)
 
@@ -121,15 +147,20 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
 
     used = {ex.get("exercise_id") for ex in out}
 
+    missing = resolve_equipment(equipment_missing or readiness.get("equipment_missing"))
+
     # 1. pain → never push through: replace or remove what loads it
     pain_j, pain_m = resolve_areas(readiness.get("pain_areas"))
+    lost = unknown_areas(readiness.get("pain_areas"))
+    if lost:                                    # never let a pain that was not understood pass in silence
+        warnings.append(tr("I don't know which exercises load «{0}»: tell me the joint or the muscle.", ", ".join(lost)))
     if pain_j or pain_m:
         for ex in out:
             m = meta(ex)
             hits = (set(m.get("stress_joints") or []) & pain_j) or (set(m.get("primary_muscles") or []) & pain_m)
             if not hits or ex.get("skipped"):
                 continue
-            alt = _alternative(m, catalog, avoid_joints=pain_j, avoid_equipment=set(equipment_missing or []),
+            alt = _alternative(m, catalog, avoid_joints=pain_j, avoid_equipment=missing,
                                avoid_muscles=pain_m, used=used)
             name = m.get("name", "exercise")
             if alt and not (set(alt.get("primary_muscles") or []) & pain_m):
@@ -146,7 +177,6 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
         warnings.append(tr("If the pain comes back often, better see a physiotherapist or a doctor."))
 
     # 2. equipment missing → same muscle, other equipment
-    missing = set(equipment_missing or readiness.get("equipment_missing") or [])
     if missing:
         for ex in out:
             m = meta(ex)
@@ -158,10 +188,10 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
                 used.add(alt["id"])
                 for s in ex.get("planned") or []:
                     s["weight_kg"] = None
-                trace.append(tr("Without {0}: {1} → {2} (you choose the weight).", m.get('equipment'), m.get('name'), alt['name']))
+                trace.append(tr("Without {0}: {1} → {2} (you choose the weight).", tr(EQUIPMENT.get(m.get('equipment'), "")).lower(), m.get('name'), alt['name']))
             else:
                 ex["skipped"] = True
-                trace.append(tr("Without {0}: I remove {1}.", m.get('equipment'), m.get('name')))
+                trace.append(tr("Without {0}: I remove {1}.", tr(EQUIPMENT.get(m.get('equipment'), "")).lower(), m.get('name')))
 
     # 3. soreness → less volume for that muscle
     _, sore = resolve_areas(readiness.get("soreness"))
@@ -220,17 +250,18 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
                 continue
             ex["skipped"] = True
             trace.append(tr("You have {0} minutes: I skip {1}.", limit, meta(ex).get('name')))
-        guard = 0
+        guard = trimmed_sets = 0
         while estimate_minutes(out, cfg) > limit and guard < 50:
             guard += 1
             trimmed = False
             for ex in reversed([e for e in out if not e.get("skipped")]):
                 if _drop_sets(ex, 1, keep_min=cfg["min_sets_main"] if _compound(meta(ex)) else 1):
                     trimmed = True
+                    trimmed_sets += 1
                     break
             if not trimmed:
                 break
-        if guard:
+        if trimmed_sets:
             trace.append(tr("You have {0} minutes: I remove a few sets at the end.", limit))
         for ex in out:
             if not ex.get("skipped") and ex.get("rest_seconds") and ex["rest_seconds"] > 120:

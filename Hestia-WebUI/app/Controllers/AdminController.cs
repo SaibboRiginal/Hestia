@@ -29,7 +29,7 @@ public sealed class AdminGuardAttribute : ActionFilterAttribute
         }
         else
         {
-            allowed = !LocalAccess.HasProxyHeaders(req) && IsPrivate(context.HttpContext.Connection.RemoteIpAddress);
+            allowed = !LocalAccess.HasProxyHeaders(req) && LocalAccess.SameOrHomeOrigin(req) && IsPrivate(context.HttpContext.Connection.RemoteIpAddress);
         }
         if (!allowed)
             context.Result = new ObjectResult(new { error = "admin endpoint: forbidden" }) { StatusCode = 403 };
@@ -48,7 +48,7 @@ public sealed class InternalNetworkGuardAttribute : ActionFilterAttribute
     public override void OnActionExecuting(ActionExecutingContext context)
     {
         var req = context.HttpContext.Request;
-        if (LocalAccess.HasProxyHeaders(req) || !AdminGuardAttribute.IsPrivate(context.HttpContext.Connection.RemoteIpAddress))
+        if (LocalAccess.HasProxyHeaders(req) || !LocalAccess.SameOrHomeOrigin(req) || !AdminGuardAttribute.IsPrivate(context.HttpContext.Connection.RemoteIpAddress))
             context.Result = new ObjectResult(new { error = "internal endpoint: forbidden" }) { StatusCode = 403 };
     }
 }
@@ -84,7 +84,7 @@ public class AdminController : ControllerBase
     public IActionResult GenerateToken([FromQuery] double? lifetimeHours = null)
     {
         var token = _tokenManager.GenerateToken();
-        var hours = lifetimeHours ?? 72;
+        var hours = lifetimeHours is > 0 and <= 24 * 366 ? lifetimeHours.Value : 72;
         _tokenManager.SetActiveToken(token, hours);
 
         var status = _tokenManager.GetTokenStatus();
@@ -140,10 +140,10 @@ public class AdminController : ControllerBase
     [HttpPost("public-url")]
     public IActionResult SetPublicUrl([FromBody] SetPublicUrlRequest req)
     {
-        if (string.IsNullOrWhiteSpace(req.Url))
-            return BadRequest(new { error = "url is required" });
+        if (!Uri.TryCreate(req.Url?.Trim(), UriKind.Absolute, out var u) || u.Scheme is not ("http" or "https"))
+            return BadRequest(new { error = "url must be a full http(s) address" });
 
-        _publicUrl.SetPublicUrl(req.Url.Trim());
+        _publicUrl.SetPublicUrl(req.Url!.Trim());
         _logger.LogInformation("event=public_url_manual_set url={Url}", LogText.Line(req.Url));
 
         return Ok(new { public_url = req.Url, detected = true });

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Body
 from fastapi.responses import Response
@@ -98,7 +99,7 @@ def get_document(did: str):
 def download(did: str):
     d, data = docs.file(did)
     return Response(content=data, media_type=d["mime"],
-                    headers={"Content-Disposition": f'attachment; filename="{d["name"]}"'})
+                    headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(d['name'])}"})
 
 
 @app.get(f"{API}/{{did}}/b64")

@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { marked } from 'marked';
-import { IconComponent } from '../../ui';
+import { IconComponent, ToastService } from '../../ui';
+import { copyText } from '../../core/clipboard';
 import { APP_MODULES } from '../../app.modules';
 import { PluginsService } from './plugins.service';
 import { QuickActionsService } from './quick-actions.service';
@@ -65,6 +66,7 @@ interface Entry { id: string; label: string; hint: string; icon: string; group: 
                 @if (!pending()) { <div class="none">{{ "Nothing found" | tr }}@if (query().trim()) { <button class="link" (click)="setAsk(true)">{{ "Ask the assistant" | tr }}</button> }</div> }
               }
               @if (pending()) { <div class="wait"><span class="dots"><i></i><i></i><i></i></span>{{ "Still looking…" | tr }}</div> }
+              @if (silent().length) { <div class="wait">{{ "Missing here, because they did not answer: {0}" | tr: silent().join(', ') }}</div> }
             </div>
           }
         </div>
@@ -104,6 +106,7 @@ interface Entry { id: string; label: string; hint: string; icon: string; group: 
   `],
 })
 export class CommandPaletteComponent {
+  private toasts = inject(ToastService);
   private plugins = inject(PluginsService);
   private qa = inject(QuickActionsService);
   private router = inject(Router);
@@ -119,6 +122,8 @@ export class CommandPaletteComponent {
   /** What each search provider found for the current query (provider id → hits), filled as answers arrive. */
   private readonly found = signal<Record<string, SearchHit[]>>({});
   readonly pending = signal(0);
+  /** Areas that failed or took too long: «Nothing found» without them would be a wrong answer. */
+  readonly silent = signal<string[]>([]);
   private input = viewChild<ElementRef<HTMLInputElement>>('q');
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -164,9 +169,9 @@ export class CommandPaletteComponent {
     const q = this.query().trim();
     const out: Entry[] = [];
     const m = quickMath(q, locale());
-    if (m) out.push({ id: 'calc', label: m, hint: tr('Copy'), icon: 'calculator', group: tr('Calculation'), run: () => void copy(m) });
+    if (m) out.push({ id: 'calc', label: m, hint: tr('Copy'), icon: 'calculator', group: tr('Calculation'), run: () => void copy(m, this.toasts) });
     const d = quickDate(q, locale());
-    if (d) out.push({ id: 'date', label: d.label, hint: d.hint, icon: 'calendar', group: tr('Date'), run: () => void copy(d.label) });
+    if (d) out.push({ id: 'date', label: d.label, hint: d.hint, icon: 'calendar', group: tr('Date'), run: () => void copy(d.label, this.toasts) });
     return out;
   });
   private readonly providerEntries = computed<Entry[]>(() => {
@@ -247,16 +252,17 @@ export class CommandPaletteComponent {
     clearTimeout(this.timer);
     const q = this.query().trim();
     const run = ++this.seq;
-    if (q.length < 2) { this.found.set({}); this.pending.set(0); return; }
+    if (q.length < 2) { this.found.set({}); this.pending.set(0); this.silent.set([]); return; }
     this.timer = setTimeout(() => {
       const providers = this.plugins.searches();
-      this.found.set({}); this.pending.set(providers.length);
+      this.found.set({}); this.pending.set(providers.length); this.silent.set(this.plugins.searchesOff());
       for (const p of providers) {
         const timeout = new Promise<null>(res => setTimeout(() => res(null), PROVIDER_TIMEOUT_MS));
         void Promise.race([this.plugins.call<{ items?: SearchHit[] }>(p.module, 'GET', p.path, { query: { q, limit: 5 } }), timeout])
           .then(r => {
             if (run !== this.seq) return;
             const items = r && r.ok && Array.isArray(r.data?.items) ? r.data.items.filter(h => h && h.title) : [];
+            if (!r?.ok) this.silent.update(l => [...new Set([...l, p.label])]);
             if (items.length) this.found.update(f => ({ ...f, [p.id]: items }));
             this.pending.update(n => Math.max(0, n - 1));
           });
@@ -353,6 +359,6 @@ function quickSession(): string {
   return store('get', QUICK_KEY) || store('set', QUICK_KEY, 'quick-' + uid());
 }
 
-async function copy(text: string) {
-  try { await navigator.clipboard.writeText(text); } catch { /* clipboard refused: the text is on screen */ }
+async function copy(text: string, toasts: ToastService) {
+  if (!await copyText(text)) toasts.error(tr('Copy failed: select it by hand'));
 }

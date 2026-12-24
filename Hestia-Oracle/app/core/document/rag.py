@@ -43,10 +43,14 @@ class DocumentRAG:
         chat_id: str | None,
         session_id: str | None,
         limit: int = 4,
+        strict: bool = False,
     ) -> list[dict]:
-        """Return semantically matching document chunks for *user_message*."""
+        """Return semantically matching document chunks for *user_message*. *strict*: a search that could not run
+        raises (the owner asked for it: «nothing found» would be false); otherwise it is only a missing extra."""
         query = self._query(user_message) if self._query else {"query_vector": self._embed(user_message)}
         if not query or not (query.get("query_vectors") or query.get("query_vector")):
+            if strict:
+                raise RuntimeError("the text could not be compared: no embedding model answered")
             return []
         try:
             body = {
@@ -62,6 +66,8 @@ class DocumentRAG:
             if isinstance(payload, list):
                 return payload
         except Exception as exc:
+            if strict:
+                raise
             logger.debug("event=rag_chunk_search_failed_non [RAG] Chunk search failed (non-fatal): %s", exc)
         return []
 
