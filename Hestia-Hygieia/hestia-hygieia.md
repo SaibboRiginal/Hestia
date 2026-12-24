@@ -212,3 +212,7 @@ The timeline names areas and scores of the diary in the owner's language, scores
 - A clash with `apart` (`catalog.CONFLICTS`) counts only at the same time of day.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price, size and scores of a product is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+Products and routines are found in the owner's words (`hestia_common.search.named`).

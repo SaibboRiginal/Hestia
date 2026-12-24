@@ -109,8 +109,26 @@ def test_endpoints_and_tools(monkeypatch):
     due = (date.today() + timedelta(days=40)).isoformat()
     did = c.post("/api/deadlines", json={"title": "Assicurazione casa", "due": due}).json()["id"]
     assert c.get("/api/deadlines").json()["items"][0]["category"] == "insurance"
+    soon = main._list(days=0)
+    assert soon["count"] == 0 and soon["later"] >= 1 and "later" not in main._list()    # «none this week», not «none»
     assert c.post("/api/deadlines/tools/done", json={"deadline": did}).json()["status"] == "done"
     assert c.post("/api/deadlines/tools/advice", json={"deadline": "Assicurazione"}).status_code in (200, 404)
     assert c.get("/api/deadlines/categories").json()["recurrences"][0] == "none"
     reg = main.kit.registration()
     assert reg["capabilities"]["llm_usecases"][0]["id"] == "kairos.advice"
+
+
+def test_a_deadline_is_found_in_the_owners_words(kd):
+    """«segna pagato il bollo dell'auto» did not find «Bollo auto» (real-model run, 2026-12-24)."""
+    d, _, _ = kd
+    d.save({"title": "Bollo auto", "due": "2027-01-31"})
+    d.save({"title": "Assicurazione casa", "due": "2027-02-10"})
+    for said in ("bollo dell'auto", "il bollo", "BOLLO AUTO", "l'auto, il bollo", "il bollo auto del 2027"):
+        assert d.find(said)["title"] == "Bollo auto", said
+    assert d.find("le assicurazioni della casa")["title"] == "Assicurazione casa"
+    d.save({"title": "Tagliando auto", "due": "2027-03-01"})
+    with pytest.raises(Invalid):
+        d.find("auto")                       # two of them: she asks which, she does not choose
+    from hestia_common.module_kit import NotFound
+    with pytest.raises(NotFound):
+        d.find("patente")

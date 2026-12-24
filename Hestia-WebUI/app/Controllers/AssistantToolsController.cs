@@ -102,19 +102,27 @@ public class AssistantToolsController : ControllerBase
         if (cat is JsonElement c && c.TryGetProperty("contributions", out var contrib)
             && contrib.TryGetProperty(PluginCatalog.Client, out var webui) && webui.TryGetProperty("widget", out var widgets))
         {
-            var filter = (q ?? "").Trim().ToLowerInvariant();
-            foreach (var w in widgets.EnumerateArray())
+            static string Text(JsonElement w, string k) =>
+                w.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            // Every word asked, in English or as the owner reads it; with no match the whole list.
+            var words = (q ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var all = widgets.EnumerateArray().ToList();
+            var found = all.Where(w =>
             {
-                string S(string k) => w.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-                var text = $"{S("id")} {S("label")} {S("module")} {S("help")}".ToLowerInvariant();
-                if (filter.Length > 0 && !text.Contains(filter)) continue;
+                var text = $"{Text(w, "id")} {Text(w, "label")} {Texts.Tr(Text(w, "label"))} {Text(w, "module")} {Text(w, "help")}".ToLowerInvariant();
+                return words.All(text.Contains);
+            }).ToList();
+            foreach (var w in found.Count > 0 ? found : all)
+            {
+                string S(string k) => Text(w, k);
                 var parameters = new Dictionary<string, string>();
                 if (w.TryGetProperty("params", out var ps) && ps.ValueKind == JsonValueKind.Object)
                     foreach (var prop in ps.EnumerateObject())
                         parameters[prop.Name] = prop.Value.TryGetProperty("type", out var t) ? t.GetString() ?? "string" : "string";
                 list.Add(new
                 {
-                    id = S("id"), label = S("label"), module = S("module"), help = S("help"),
+                    // The words the owner reads on the site: the assistant names a box as they see it.
+                    id = S("id"), label = Texts.Tr(S("label")), module = S("module"), help = Texts.Tr(S("help")),
                     sizes = w.TryGetProperty("sizes", out var sz) && sz.ValueKind == JsonValueKind.Array
                         ? sz.EnumerateArray().Select(x => x.GetString() ?? "").ToArray() : Array.Empty<string>(),
                     size = S("size"),

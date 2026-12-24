@@ -72,3 +72,7 @@ Provider «Documents» for the WebUI «Search everything» box: `GET /api/office
   `document_created_delete` puts in the trash. Every tool finds a document by id or title.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+A document is found in the owner's words (`hestia_common.search.named`); more than one match is listed back.

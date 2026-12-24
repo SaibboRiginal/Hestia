@@ -109,7 +109,9 @@ def options():
 @app.post(f"{API}/capture")
 def capture(body: dict = Body(...)):
     """Oracle's quiet capture (capability ``mood_capture_endpoint``): no confirmation, merged when recent."""
-    return _changed(psyche.capture(body))
+    out = _changed(psyche.capture(body))
+    # Oracle tells the owner what was noted: the stored words are English, this is how they read them.
+    return {**out, "words": [label_text(x) for x in out.get("labels") or []]} if isinstance(out, dict) else out
 
 
 @app.post(f"{API}/capture/undo")

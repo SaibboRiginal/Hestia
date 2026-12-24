@@ -18,6 +18,7 @@ from typing import Any
 
 from hestia_common import i18n, identity
 from hestia_common.i18n import t as tr
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, now_iso
 
 from .service import SLOTS, TIMES, Nutrition
@@ -325,9 +326,7 @@ class Table:
 
     def _find(self, ref: str) -> dict:
         items = self.shopping()["items"]
-        q = str(ref or "").strip().casefold()
-        hit = next((x for x in items if x["id"] == ref or x["text"].casefold() == q), None)
-        hits = [hit] if hit else [x for x in items if q and q in x["text"].casefold()]
+        hits = [x for x in items if x["id"] == ref] or named(ref, items, lambda x: x["text"])
         if not hits:
             raise NotFound(tr("«{0}» is not on the list.", ref))
         return hits[0]

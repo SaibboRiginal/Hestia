@@ -526,3 +526,12 @@ when it was raised on purpose, only the kind (`ConnectionError`) when it comes f
 
 ### Patterns on long texts 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 No flow changes: the texts from mail, pages, chat and notices pass through the same steps, read in linear time.
+
+### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
+1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →
+   the turn has only the chosen areas' tools → `module_manual(module)` → that module's tools join the running turn (internal loop,
+   external brain through `tools/list_changed`, goal rounds).
+2. Athena and Archive tools: Hub `/discovery/commands` ← `capabilities.mcp_endpoint` of both (missing until now) → Oracle, Hestia-MCP, Telegram.
+3. Deleting asked in chat → Oracle's card → tap, or «yes» written as the next message → the tool of the module (`confirmed` when it has it).
+   Card of a module (a setting) → same typed answer → Hub → the module.
+4. What the assistant plans → Chronos `GET /api/agenda/brief` → one row per entry.

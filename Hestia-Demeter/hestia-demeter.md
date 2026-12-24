@@ -64,3 +64,8 @@ Pages `today`, `week`, `supplements`, `diet`, `history` (`ui/src/today.ts`, `wee
 The plugin pages use the shared page header (`hxk-page-head`: title, one line, one primary action, «Ask») and, where a list can be empty, the shared empty state (`hxk-empty`, with an example to say in chat); people texts never name a module. Dossier `docs/work/2026-11-27-webui-rethink` piece 2.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): a menu idea whose number comes back as text (`"1"`) is read like the number.
+
+### Names and new supplements (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+`food_supplement` creates the supplement when it does not exist yet, whichever field its name comes in; dishes, foods and
+supplements are found in the owner's words. `food_ideas` and `food_week_ideas` are read-only: a question gets them.

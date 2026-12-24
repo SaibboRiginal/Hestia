@@ -15,6 +15,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common import i18n, identity
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -99,9 +100,7 @@ class People:
         p = self.store.data("person", ref)
         if p:
             return p
-        q = str(ref or "").strip().casefold()
-        hits = [p for p in self.store.items("person") if p.get("name", "").casefold() == q] or \
-               [p for p in self.store.items("person") if q and q in p.get("name", "").casefold()]
+        hits = named(ref, self.store.items("person"), lambda p: p.get("name", ""))
         if len(hits) == 1:
             return hits[0]
         if not hits:

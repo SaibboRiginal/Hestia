@@ -34,6 +34,7 @@ def engine():
         mock_create.return_value = bundle
 
         eng = OracleEngine()
+        eng._module_registry.has_entities = lambda d: True    # every area can be searched
         eng._hub.get = MagicMock(return_value=[])
 
         def _hub_get(path, **kw):
@@ -139,17 +140,18 @@ class TestDomainToolFiltering:
 
 
 @pytest.mark.unit
-def test_turn_tool_domains_narrow_only_when_sure():
-    """~250 tools / 30k tokens per call overflowed a local model's context: a sure turn gets its domains only."""
+def test_turn_tool_domains_never_every_module():
+    """~250 tools / 30k tokens per call overflowed a local model's context: a turn gets the areas the classifier named;
+    a wrong or missing one is opened with module_manual."""
     from core.oracle_engine import _turn_tool_domains
     every = ["general", "calendar", "finance", "fitness"]
     sure = SessionIntent(mode="domain_query", explicit_domain="finance", confidence=0.95,
                          valid_domains=["finance", "general"])
     assert _turn_tool_domains(every, sure) == ["finance"]
     unsure = SessionIntent(mode="domain_query", explicit_domain="finance", confidence=0.2, valid_domains=["finance"])
-    assert _turn_tool_domains(every, unsure) == ["calendar", "finance", "fitness"]
+    assert _turn_tool_domains(every, unsure) == ["finance"]
     unknown = SessionIntent(mode="domain_query", explicit_domain="x", confidence=0.95, valid_domains=["x"])
-    assert _turn_tool_domains(every, unknown) == ["calendar", "finance", "fitness"]
+    assert _turn_tool_domains(every, unknown) == []
 
 
 # ── P1: Mode routing ───────────────────────────────────────────────────────

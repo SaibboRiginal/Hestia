@@ -555,7 +555,7 @@ if _HAS_MCP:
                             "Use when the user wants to check for new house listings NOW.",
                 parameters={"type": "object", "properties": {}, "required": []},
                 handler=_mcp_scout_fetch,
-                title="Check house emails", method="POST", path="/api/scout/check",
+                title="Check house emails", method="POST", read_only=True, path="/api/scout/check",
                 clients=["telegram", "ui"], response_mode="oracle_natural",
                 response_prompt="Confirm the fetch cycle started and that the logs show the result.",
                 telegram_visible=True, telegram_group="houses",

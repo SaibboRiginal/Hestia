@@ -52,7 +52,7 @@ def _agenda_assistant(p: dict) -> dict:
     rows: dict[str, dict] = {}
     for occ in p.get("occurrences") or []:
         row = rows.setdefault(str(occ.get("item_id") or occ.get("key")), {**occ, "n": 0})
-        row["n"] += 1
+        row["n"] += int(occ.get("times") or 1)
     own = [r for r in rows.values() if r.get("created_by") == "user"]
     rest = [r for r in rows.values() if r.get("created_by") != "user"]
 

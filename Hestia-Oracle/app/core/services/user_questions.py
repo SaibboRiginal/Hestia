@@ -56,7 +56,7 @@ def build_question(prompt: str = "", kind: str = "confirm", options: list | None
         opts = [{"value": "yes", "label": tr("Yes")}, {"value": "no", "label": tr("No")}]
     else:
         opts = [{"value": label, "label": label} for label in labels]
-    ask = {"question_id": f"ask_{uuid.uuid4().hex[:12]}", "header": _HEADERS[kind], "prompt": prompt,
+    ask = {"question_id": f"ask_{uuid.uuid4().hex[:12]}", "header": tr(_HEADERS[kind]), "prompt": prompt,
            "kind": kind, "options": opts, "allow_other": bool(allow_other) or kind == "free_text"}
     return True, {"ask": ask, "status": "asked", "note": "Question sent. Stop: the answer arrives as the next message."}
 

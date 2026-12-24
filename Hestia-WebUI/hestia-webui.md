@@ -138,6 +138,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   The SDK runtime (`/plugins/_sdk/sdk.js`, one URL for every build) is network first: a cached copy is used only
   offline, so an updated module bundle never runs against an old SDK (2026-11-28: «does not provide an export named
   'tr'» after an update; caches renamed v2 to drop the old copies).
+- `webui_widgets` with words that match nothing answers the whole list; labels come in the owner's language.
 - Dashboards from the chat: Hestia reads `webui_widgets` / `webui_dashboards` and proposes `webui.dashboards`
   (Themis, layer `client:webui`); the confirm card appears in the same chat (ChatHub sends the answer with
   `client: webui`, shows the outcome as a notice) and the WebUI reloads its config (also every 60 s).

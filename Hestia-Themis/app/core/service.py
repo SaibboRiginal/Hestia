@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, quote
 from .hub import Hub, HubError
 from .registry import Registry
 from .validation import SettingValueError, validate
+from hestia_common.search import closest
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_themis.service")
@@ -199,6 +200,23 @@ class Themis:
             items = self.list(module=SELF_OWNER, include_status=False, translate=False)["items"]
             kept = self._personal = (revision, now + PERSONAL_SECONDS, {i["key"]: i.get("value") for i in items})
         return kept[2].get(key)
+
+    def search(self, q: str, module: str | None = None, limit: int = 15) -> list[dict]:
+        """For a query written by a model: every word first, like the page; else the settings that share most words
+        with it, in the module asked and then in all of them. It writes «automatic themes by date» and guesses the
+        module: with every word needed it found nothing and asked seven times (2026-12-24)."""
+        items = self.list(module=module, q=q, include_status=False)["items"][:limit]
+        for where in dict.fromkeys((module, None)) if q and not items else ():
+            english = {d["key"]: d for d in self.registry.definitions(where)}
+
+            def texts(i: dict) -> tuple:
+                d = english.get(i["key"], {})
+                return (f"{i.get('label')} {d.get('label')} {i['key'].replace('.', ' ')}", i.get("group"), i.get("help"), d.get("help"),
+                        *(o.get("label") for o in i.get("options") or [] if isinstance(o, dict)))
+            items = closest(q, self.list(module=where, include_status=False)["items"], texts, limit)
+            if items:
+                break
+        return items
 
     def list(self, *, module: str | None = None, q: str = "", client: str = "", session: str = "",
              include_status: bool = True, translate: bool = True) -> dict:

@@ -261,8 +261,8 @@ class MoodCapture:
             logger.warning("[🔄] event=mood_capture_write_failed service=%s detail=%s", service, str(out)[:120])
             return []
         out = out if isinstance(out, dict) else {}
-        detail = f"{out.get('mood', body['mood'])}/5" + (f" · {', '.join(out.get('labels') or body['labels'])}"
-                                                         if (out.get("labels") or body["labels"]) else "")
+        words = out.get("words") or out.get("labels") or body["labels"]
+        detail = f"{out.get('mood', body['mood'])}/5" + (f" · {', '.join(words)}" if words else "")
         logger.info("event=mood_capture_saved mood=%s labels=%s merged=%s", body["mood"], body["labels"],
                     out.get("merged"))
         return [{"event": "mood.logged", "message": tr("Mood noted: {0}", detail),

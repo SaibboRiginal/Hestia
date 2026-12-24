@@ -711,3 +711,15 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
+
+### Finding a thing by its name (`hestia_common.search`, 2026-12-24)
+
+`named(ref, rows, name)` finds the record a person (or a model) names: exact name, then name contained, then every content
+word whatever the article, preposition or plural («bollo dell'auto» → «Bollo auto»; glue words = `common.glue_words` of every
+`words.json`). More than one = the caller asks which. `closest(q, rows, texts, limit)` ranks rows for a loose query. Used by
+Kairos, Demeter, Hera, Lares, Calliope, Hygieia, Wardrobe and the settings search of Themis. dossier `docs/work/2026-12-24-oracle-real-ai`.
+
+### `MCPTool(read_only=True)` (2026-12-24)
+
+A POST tool that saves nothing (ideas, a check, a list to propose) says it: `readOnlyHint` for external AIs, no «Done» in the
+chat, and not refused on a question. The name rule (`search`, `list`, `suggest`…) still works by itself.

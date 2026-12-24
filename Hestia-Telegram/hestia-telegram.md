@@ -344,3 +344,7 @@ the time Telegram asks, else arrives as a new one. `<br>` becomes a new line, co
 while reading a file arrives like in any other turn. `session_store` writes whole files, one thread at a time.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+The list of the assistant's planned things counts the repetitions of an entry (`times`) now that Chronos answers one row per entry.

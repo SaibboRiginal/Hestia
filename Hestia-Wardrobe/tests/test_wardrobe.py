@@ -266,6 +266,18 @@ def test_packing_and_collection_check(wd):
     assert c["piece_ids"] or c.get("items")
     some = (c["piece_ids"] or [i["id"] for i in c["items"]])[0]
     assert some in wd.toggle_check(c["id"], some)["checked"]
+    # who tells the owner reads which garments go on which day, and that some days have none
+    assert c["days"] == 3 and len(c["plan"]) <= 3 and all(x["day"] >= "2026-11-02" and x["pieces"] for x in c["plan"])
+
+
+@pytest.mark.unit
+def test_filters_in_the_owners_words(wd):
+    """«cosa ho di bianco?» filtered the colour «bianco», the stored key is «white»: nothing found (2026-12-24)."""
+    white = wd.save_piece({"name": "Camicia di lino", "category": "shirt", "colors": [{"key": "white"}]})
+    wd.save_piece({"status": "laundry"}, white["id"], partial=True)
+    for said in ("white", "bianco", "White"):
+        assert [p["id"] for p in wd.pieces(color=said)["items"]] == [white["id"]], said
+    assert wd.find_piece("la camicia in lino")["id"] == white["id"]
 
 
 @pytest.mark.unit

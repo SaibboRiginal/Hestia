@@ -64,3 +64,7 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-22 (dossier `docs/work/2026-12-22-connections-review`)**: the saved token is read from `.env` at start (before, a container restart lost it); a Home Assistant turned on later becomes «linked» by itself; an unreachable home is said in plain words.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the state of the link says why it failed with the message written for the owner, never the text of a library error.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+A device, a room or a quick action is found in the owner's words (`hestia_common.search.named`).

@@ -193,3 +193,21 @@ def test_calendar_endpoints(store):
     assert client.delete("/api/agenda/calendar", params={"id": made["id"]}).status_code == 200
     assert client.get("/api/agenda/calendar", params={"start": "2027-03-10", "end": "2027-03-10"}).json()["items"] == []
     assert client.get("/api/agenda/calendar", params={"start": "2027-01-01", "end": "2027-12-31"}).status_code == 422
+
+
+@pytest.mark.unit
+def test_the_list_of_the_assistant_has_what_lives_only_here(store, monkeypatch):
+    """No calendar linked: the dentist was saved, and the list with the ids to change it was empty (2026-12-24)."""
+    import main
+    from schemas.events import ListEventsRequest
+    C, rows, add, sent, active = store
+    add({"source": "local", "external_id": "d1", "kind": "event", "title": "Dentist", "start_at": _at(9), "end_at": _at(10)})
+    asked = []
+    monkeypatch.setattr(main, "_route_hecate", lambda **kw: (asked.append(kw["query"]["provider"]), (200, {"events": [
+        {"provider": "google", "event_id": "g1", "title": "Early call", "start_datetime": _at(8)}]}))[1])
+    body = {"start_datetime": _at(0), "end_datetime": _at(23)}
+    out = main.list_events(ListEventsRequest(**body)).events
+    assert [(e.provider, e.event_id) for e in out] == [("google", "g1"), ("local", "d1")] and asked == [None]
+    assert [e.event_id for e in main.list_events(ListEventsRequest(**body, target_providers=["local"])).events] == ["d1"]
+    assert [e.event_id for e in main.list_events(ListEventsRequest(**body, target_providers=["google"])).events] == ["g1"]
+    assert asked == [None, "google"]

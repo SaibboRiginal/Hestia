@@ -56,6 +56,9 @@ class MCPTool:
     telegram: dict | None = None
     summary: str = ""             # one sentence for people (Discover, Commands); empty = cleaned description
                                   # (hestia_common.areas.for_people)
+    # A POST that saves nothing of the owner's (advice, a proposal, a check, a sync): it runs on a question too, never
+    # waits for a yes and never shows as «Done». The others: a non-GET tool writes (hestia_common.tool_call.is_write).
+    read_only: bool = False
 
 
 async def _run_handler(handler: Callable[..., Any], params: dict) -> Any:
@@ -118,6 +121,8 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
                     desc["telegram"] = t.telegram
                 if t.summary:
                     desc["summary"] = t.summary
+                if t.read_only:
+                    desc["read_only"] = True
                 tool_descriptors.append(desc)
             return JSONResponse({
                 "jsonrpc": "2.0",

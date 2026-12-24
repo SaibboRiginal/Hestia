@@ -121,6 +121,7 @@ def _fetch_mcp_tools_as_commands(
                 "telegram": tool.get("telegram") if isinstance(tool.get("telegram"), dict) else {},
                 # Full JSON Schema (enums, formats, limits): clients build their inputs from it.
                 "input_schema": tool.get("inputSchema") if isinstance(tool.get("inputSchema"), dict) else {},
+                "read_only": bool(tool.get("read_only")),       # a POST that saves nothing of the owner's
             }
             commands.append(cmd)
 

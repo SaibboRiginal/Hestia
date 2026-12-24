@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-24
+
+- The assistant tried in the chat with a real AI, about 300 messages in every area: she now reaches the tools of every module (nineteen, such as her diary, the recap and the backups, answered to nobody), a «yes» you write counts on every question, things are found in your own words, and what she shows under an answer says only what was really done → `docs/work/2026-12-24-oracle-real-ai/` [ext-chat]
+
 ## 2026-12-23
 
 - «Not available» no longer stays written while the assistant answers, and the visit to a house already past is told as past, the menu button no longer covers the title of «Spaces» on phone and tablet → `docs/work/2026-12-23-clients-final-check/` [ext-chat]
