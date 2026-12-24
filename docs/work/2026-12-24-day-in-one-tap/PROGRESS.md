@@ -9,5 +9,5 @@
 - [x] 6. Training: «How did it go?», page, chat, past only true
 - [x] 7. Food: remembered dishes and places
 - [x] 8. Run on the bench at 390, 820, 1440 px, light and dark, seven looks, and without network; docs; precheck
-- [ ] PR merged
+- [x] PR #225 merged
 - [ ] The owner's own days with it

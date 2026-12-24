@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.1 |
 | **Source** | user via external chat (2026-12-24 18:18, go given 18:44) |
-| **Status** | Approved, in progress |
+| **Status** | Done, merged with PR #225 |
 
 ## 1. Today (verified in code)
 - First page = «Today» (`/today`, Athena `GET /api/athena/today`); `/home` = dashboards of widgets.

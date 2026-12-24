@@ -5,7 +5,7 @@
  * asked (`hestia.js`), which signs it and sends it to home or to the way from outside. */
 importScripts('store.js');
 const BASE = new URL('./', self.registration.scope).pathname;
-const OWN = 'hestia-door-v1', DATA = 'hestia-data-v1', STATE = 'hestia-state';
+const OWN = 'hestia-door-v1', DATA = 'hestia-data-v1', PICTURES = 'hestia-pictures-v1', STATE = 'hestia-state';
 const FILES = ['index.html', 'connect.js', 'connect.css', 'hestia.js', 'store.js', 'app.webmanifest', 'locales/it.json', 'locales/it.webmanifest', 'icon-192.png', 'icon-512.png', 'permission.svg'];
 
 self.addEventListener('install', e => {
@@ -54,6 +54,42 @@ async function soon(e, ms) {
 }
 const FIRST = ['/api/webui/i18n.js', '/api/webui/i18n', '/api/webui/auth/access', '/api/webui/setup/state', '/api/webui/plugins/catalog', '/api/webui/central-settings/items'];
 
+// ── Pictures (clothes, products): kept only for the modules that let a device keep something ──
+const DAY = 86_400_000, ROOM = 300 * 1024 * 1024;
+async function mayKeep(module) {
+  const kept = await (await caches.open(DATA)).match(self.location.origin + '/api/webui/plugins/catalog');
+  const list = kept ? (await kept.json()).contributions?.webui?.bundle || [] : [];
+  return list.some(b => b.module === module && b.offline);
+}
+async function picture(e, module) {
+  const cache = await caches.open(PICTURES), url = new URL(e.request.url);
+  url.searchParams.delete('token');
+  const kept = await cache.match(url.href);
+  const live = async () => {
+    const r = await ask(e);
+    if (!r.ok || !await mayKeep(module)) { if (r.status === 404) await cache.delete(url.href); return r; }
+    const body = await r.arrayBuffer(), type = r.headers.get('Content-Type') || '';
+    await cache.delete(url.href);                            // put again it goes to the end: the oldest leave first
+    await cache.put(url.href, new Response(body, { headers: { 'Content-Type': type, 'X-Kept-At': String(Date.now()), 'X-Size': String(body.byteLength) } }));
+    e.waitUntil(makeRoom());
+    return new Response(body, { headers: { 'Content-Type': type } });
+  };
+  if (!kept) return live();
+  if (Date.now() - Number(kept.headers.get('X-Kept-At')) > DAY) e.waitUntil(live().catch(() => {}));
+  return kept;
+}
+let tidying = 0;
+async function makeRoom() {
+  if (Date.now() - tidying < 60_000) return;
+  tidying = Date.now();
+  const cache = await caches.open(PICTURES);
+  let room = ROOM;
+  for (const k of (await cache.keys()).reverse()) {
+    room -= Number((await cache.match(k))?.headers.get('X-Size')) || 0;
+    if (room < 0) await cache.delete(k);
+  }
+}
+
 const RULES = "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
   + "connect-src 'self' http: https: ws: wss:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; frame-src 'none'; object-src 'none'; base-uri 'self'";
 
@@ -73,6 +109,8 @@ self.addEventListener('fetch', e => {
   const inside = url.pathname.startsWith(BASE) ? url.pathname.slice(BASE.length) : '';
   if (FILES.includes(inside)) { e.respondWith(own(inside).then(r => r || fetch(e.request))); return; }
   const path = inside ? '/' + inside : url.pathname;
+  const image = /^\/api\/webui\/plugins\/([^/]+)\/image$/.exec(path);
+  if (image && e.request.method === 'GET') { e.respondWith(picture(e, decodeURIComponent(image[1])).catch(() => Response.error())); return; }
   if (path.startsWith('/api/') || path === '/health') {
     const bundle = /^\/api\/webui\/plugins\/[^/]+\/bundle\//.test(path);
     e.respondWith((e.request.method === 'GET' && (bundle || FIRST.includes(path)) ? soon(e, bundle ? 0 : 400) : ask(e)).catch(() => Response.error()));
@@ -86,7 +124,7 @@ self.addEventListener('fetch', e => {
 });
 
 self.addEventListener('message', e => {
-  if (e.data === 'logout') e.waitUntil(caches.delete(DATA));
+  if (e.data === 'logout') e.waitUntil(Promise.all([caches.delete(DATA), caches.delete(PICTURES)]));
 });
 
 // ── Notifications (same contract as the site's worker: {id, title, body, link, pending}) ──
