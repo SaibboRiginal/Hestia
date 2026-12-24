@@ -9,3 +9,5 @@
 - [x] The 42 medium notes (same PR): `hestia_common.errors.why`, WebUI `LogText.Line`; same analysis run again
 - [x] Note #99 (folder path) and the other slow patterns that GitHub does not list; analysis of the whole main again
 - [x] Analysis of main after the three review rounds: the one new note and the answers like it
+- [x] Analysis of the final commit of 1.1.0 (02d0de7b): 0 notes in the four languages
+- [x] Hercules `test_signals.py` red on that commit only from the late afternoon: three check-ins 20 hours apart fell on two days, now 24 hours apart; the suite passes at every hour
