@@ -32,6 +32,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.display import action, display, item, localized, money
+_amount = money
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.mail_client import MailClient, mail_rule
@@ -728,8 +729,9 @@ def _t(fn):
 
 
 def _short(t: dict) -> dict:
-    return {k: t.get(k) for k in ("id", "date", "amount", "currency", "merchant", "category_label", "account",
-                                  "status") if t.get(k) not in (None, "")} | ({"counted": False} if not t.get("counted") else {})
+    out = {k: t.get(k) for k in ("id", "date", "amount", "currency", "merchant", "category_label", "account",
+                                 "status") if t.get(k) not in (None, "")}
+    return out if t.get("counted") or t.get("foreign") else {**out, "counted": False}
 
 
 # ── display blocks: how Telegram shows a result without the model (hestia_common.display) ──
@@ -737,19 +739,29 @@ def _tx_item(t: dict) -> dict:
     amount = t.get("amount") or 0
     when = str(t.get("date") or "")[:10]
     return item(t.get("merchant") or t.get("category_label") or tr("Transaction"),
-                [("+" if amount > 0 else "") + money(abs(amount)),
+                [("+" if amount > 0 else "") + money(abs(amount), currency=t.get("currency") or plutus.currency()),
                  t.get("category_label"), f"{when[8:10]}/{when[5:7]}" if len(when) == 10 else "",
                  tr("to review") if t.get("status") == "to_review" else ""],
                 tone="success" if amount > 0 else "")
 
 
+def _others(items: list[dict]) -> str:
+    """«30,00 $ · 12,00 CHF»: what was spent in the other currencies, never added to the total."""
+    return " · ".join(money(o["spent"], currency=o["currency"]) for o in items if o["spent"])
+
+
 def summary_display(s: dict) -> dict:
+    def money(v):
+        return _amount(v, currency=s.get("currency") or "EUR")
+
     lines = [(tr("Spent {0} of {1}", money(s.get("spent")), money(s["budget"])) if s.get("budget") else tr("Spent {0}", money(s.get("spent"))))
              + (tr(" · {0} left", money(s['left'])) if s.get("budget") and s.get("left") is not None else "")]
     if s.get("per_day"):
         lines.append(tr("You can still spend {0}, about {1} a day", money(s['free']), money(s['per_day'])))
     if s.get("income"):
         lines.append(tr("Income {0}", money(s['income'])))
+    if _others(s.get("other_currencies") or []):
+        lines.append(tr("Apart, in other currencies: {0}", _others(s["other_currencies"])))
     if s.get("pace") and s.get("budget") and s["pace"] > s["budget"]:
         lines.append(tr("At this pace you reach {0}", money(s['pace'])))
     rows = [item(c["label"], [money(c["spent"]), tr("{0}% of the budget", c['pct']) if c.get("budget") else ""],
@@ -764,7 +776,9 @@ def summary_display(s: dict) -> dict:
 
 
 def search_display(items: list[dict], total: float) -> dict:
-    return display(tr("Transactions"), subtitle=tr("{0} · total {1}", len(items), money(abs(total))) if items else "",
+    others = _others(plutus.other_currencies(items))
+    return display(tr("Transactions"), subtitle=(tr("{0} · total {1}", len(items), money(abs(total), currency=plutus.currency()))
+                                                 + (f" + {others}" if others else "")) if items else "",
                    items=[_tx_item(t) for t in items[:20]], lines=[] if items else [tr("No transaction found.")],
                    footer=tr("and {0} more", len(items) - 20) if len(items) > 20 else "",
                    actions=[action(tr("Add expense"), "finance_add", style="primary")])
@@ -780,13 +794,16 @@ def added_display(t: dict) -> dict:
 try:
     from hestia_common.mcp_helpers import MCPTool, create_mcp_router, mount_missing_rest_routes, undo
 
+    def _payee(r: dict) -> str:
+        return f"{r['merchant']} ({r['currency']})" if plutus.foreign(r) else r["merchant"]
+
     def _summary(month: str = "") -> dict:
         s = plutus.summary(month)
-        return {k: s[k] for k in ("label", "currency", "spent", "income", "budget", "left", "free", "per_day", "coming_total", "pace", "to_review")} | {
+        return {k: s[k] for k in ("label", "currency", "spent", "income", "budget", "left", "free", "per_day", "coming_total", "pace", "to_review", "other_currencies")} | {
             "categories": [f"{c['label']} {c['spent']:.2f}" + (f"/{c['budget']:.0f} ({c['pct']}%)" if c.get("budget") else "")
                            for c in s["categories"]],
             "top_merchants": [f"{m['merchant']} {m['spent']:.2f}" for m in s["top_merchants"]],
-            "recurring_next": [tr("{0} {1:.2f} on {2}", r['merchant'], r['amount'], r['next']) for r in s["recurring_next"]],
+            "recurring_next": [tr("{0} {1:.2f} on {2}", _payee(r), r['amount'], r['next']) for r in s["recurring_next"]],
             "display": summary_display(s)}
 
     def _search(query: str = "", category: str = "", month: str = "", since: str = "", until: str = "",
@@ -794,12 +811,14 @@ try:
         items = plutus.transactions(q=query, category=category, month=month, since=since, until=until, account=account,
                                     status="to_review" if to_review else "", limit=max(1, min(limit, 100)))
         total = round(sum(t["amount"] for t in items if t.get("counted")), 2)
-        return {"count": len(items), "total": total, "items": [_short(t) for t in items], "display": search_display(items, total)}
+        return {"count": len(items), "total": total, "other_currencies": plutus.other_currencies(items),
+                "items": [_short(t) for t in items], "display": search_display(items, total)}
 
     def _add(amount: float | None = None, category: str = "", merchant: str = "", date: str = "", account: str = "",
-             note: str = "", income: bool = False) -> dict:
+             note: str = "", income: bool = False, currency: str = "") -> dict:
         out = plutus.add_tx({"amount": amount, "category": category, "merchant": merchant, "date": date,
-                             "account": account or "cash", "notes": note, "type": "income" if income else "expense"},
+                             "account": account or "cash", "notes": note, "currency": currency,
+                             "type": "income" if income else "expense"},
                             source="chat")
         signals.changed()
         return {"saved": True, **_short(out), "undo": undo("finance_delete", id=out.get("id")),
@@ -853,7 +872,7 @@ try:
 
     def _recurring() -> dict:
         plutus.detect_recurring()
-        return {"items": [tr("{0} {1:.2f} {2} next {3} [{4}]", r['merchant'], r['amount'], r['period'], r['next'], r['status'])
+        return {"items": [tr("{0} {1:.2f} {2} next {3} [{4}]", _payee(r), r['amount'], r['period'], r['next'], r['status'])
                           for r in plutus.recurring()]}
 
     def _stats(months: int = 6) -> dict:
@@ -881,7 +900,8 @@ try:
                 telegram={"section": "Transactions", "primary": 2}),
         MCPTool(name="finance_add", description=("Log an expense (e.g. 'I spent €12 at the bar' = amount 12, merchant bar, category restaurants) or an income (income=true). date YYYY-MM-DD (default today), account cash (default) | hype | paypal."),
                 parameters={"type": "object", "properties": {"amount": N, "category": S, "merchant": S, "date": S,
-                                                             "account": S, "note": S, "income": B},
+                                                             "account": S, "note": S, "income": B,
+                                                             "currency": {**S, "description": "code (USD, CHF…) only when it is not the owner's currency"}},
                             "required": ["amount"]},
                 handler=_t(_add), title="Log expense", method="POST", clients=["telegram", "ui"], telegram_group="expenses",
                 telegram={"section": "Transactions", "primary": 1}),

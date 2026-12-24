@@ -7,6 +7,7 @@ text, unchanged edits, deleted messages, callback data of 1–64 bytes, button a
 names, name and description lengths. Every refusal is kept in ``GET /_test/refused``.
 
 Driver doors: ``POST /_test/text {text, reply_to?}`` · ``/_test/press {message_id, data}`` · ``/_test/file {kind, b64}`` ·
+``/_test/thing {location|contact|sticker|poll…: {…}}`` ·
 ``GET /_test/chat`` (messages as the owner sees them) · ``GET /_test/callbacks`` · ``GET /_test/profile``.
 """
 from __future__ import annotations
@@ -335,6 +336,10 @@ class Telegram:
              "mime_type": body.get("mime", "image/png"), "file_name": body.get("name", "file.png")}
         return {"message_id": self.owner_message(**{kind: [f] if kind == "photo" else f}, caption=body.get("caption"))}
 
+    def thing(self, body: dict) -> dict:
+        """Anything else a person sends, as Telegram writes it: ``{"location": {"latitude": …}}``, ``{"contact": …}``."""
+        return {"message_id": self.owner_message(**body)}
+
     def press(self, body: dict) -> dict:
         m = self.messages.get(int(body["message_id"]))
         if not m:
@@ -390,7 +395,7 @@ class Handler(BaseHTTPRequestHandler):
         params, files = self._params()
         if path.startswith("/_test/"):
             what = path.split("/")[2]
-            if what in ("text", "press", "file"):
+            if what in ("text", "press", "file", "thing"):
                 return self._send(200, getattr(TG, what)(params))
             return self._send(200, {"chat": lambda: {"changes": TG.changes, "messages": list(TG.messages.values())},
                                     "refused": lambda: TG.refused, "callbacks": lambda: TG.callbacks,

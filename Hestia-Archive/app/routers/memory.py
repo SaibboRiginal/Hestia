@@ -45,8 +45,8 @@ def get_active_preferences(
     memory_class used to be ignored although every caller sent it: Athena's
     skill lifecycle received user preferences as "skills" and could deactivate them.
 
-    How and when the assistant writes (domain ``user_controls``, a JSON kept by Oracle) is not a memory:
-    it comes only to who asks for that domain, never in the lists the owner reads or a clean-up works on.
+    The rows of the domain ``user_controls`` (a JSON written by Oracle up to 1.0.3, read by nobody) are not memories:
+    they come only to who asks for that domain, never in the lists the owner reads or a clean-up works on.
     """
     q = db.query(models.UserPreference).filter(models.UserPreference.is_active == True)  # noqa: E712
     if domain:

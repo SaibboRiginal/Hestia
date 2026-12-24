@@ -13,5 +13,5 @@
 - [x] Round 2: contracts, times, data, errors
 - [x] Round 2: fixes merged (#203)
 - [x] Round 3: everything running, install, update from 1.0.3
-- [ ] Round 3: fixes merged
-- [ ] Final report: covered, not covered, faults per round
+- [x] Round 3: fixes merged (#204)
+- [x] Final report: covered, not covered, faults per round

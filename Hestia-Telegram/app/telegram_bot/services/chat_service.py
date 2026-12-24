@@ -444,7 +444,8 @@ def handle_confirmation(call) -> None:
 _PHOTO_MIME = "image/jpeg"
 # A file with no caption: hidden request for the model (English); the answer follows the owner's language.
 _DEFAULT_MSG = {"audio": "Transcribe and summarise this audio.", "voice": "Transcribe this voice message.",
-                "video": "Transcribe and summarise this video.", "video_note": "Transcribe this video message."}
+                "video": "Transcribe and summarise this video.", "video_note": "Transcribe this video message.",
+                "animation": "React to this animation (GIF), as in a chat: one short sentence."}
 
 
 def _default_request(content_type: str) -> str:
@@ -506,7 +507,7 @@ def _file_info(message) -> tuple[str, str, str | None] | None:
     obj = getattr(message, ct, None)
     if obj is None:
         return None
-    default = {"audio": "audio/mpeg", "voice": "audio/ogg", "video": "video/mp4", "video_note": "video/mp4",
+    default = {"audio": "audio/mpeg", "voice": "audio/ogg", "video": "video/mp4", "video_note": "video/mp4", "animation": "video/mp4",
                "document": "application/octet-stream"}.get(ct, "application/octet-stream")
     mime = (getattr(obj, "mime_type", None) or default).split(";")[0].strip().lower()
     name = getattr(obj, "file_name", None) or (f"{ct}.{mime.split('/')[-1]}" if ct != "document" else None)

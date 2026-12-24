@@ -30,9 +30,10 @@ def _month_abbr(name: str) -> int | None:
 
 
 _DATE_RE = re.compile(r"^\s*(\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|\d{4}-\d{2}-\d{2}|\d{1,2}\s+[a-zA-Z]{3,9}\.?\s+\d{4})\b")
-_AMOUNT_END_RE = re.compile(r"([-+−]? ?€? ?(?<!\d)(?:\d{1,3}(?:[. ]\d{3}){0,5},\d{2}|\d+[.,]\d{2})) ?(?:€|EUR)?$")
+_AMOUNT_END_RE = re.compile(r"([-+−]? ?€? ?(?<!\d)(?<!\d[.,])(?:\d{1,3}(?:[. ]\d{3}){0,5},\d{2}|\d{1,3}(?:,\d{3}){1,5}\.\d{2}|\d+[.,]\d{2})) ?(?:€|EUR)?$")
 _INCOME_WORDS = word_regex("{0}", "plutus.statement.income")
 _SKIP_RE = word_regex("{0}", "plutus.statement.skip")
+_BALANCE_RE = word_regex(r"\b(?:{0})\b", "plutus.statement.balance")
 
 
 def _date(text: str) -> date | None:
@@ -57,29 +58,80 @@ def pdf_text(data: bytes) -> str:
         raise Invalid(tr("PDF not readable: {0}", exc)) from exc
 
 
+def _signed(amount: str) -> bool:
+    return amount.strip()[:1] in ("-", "+", "−")
+
+
+def _drop_balance(rows: list[dict], header: bool, opening: float | None, closing: float | None) -> None:
+    """Rows that end with two numbers: when the last one is the balance, the movement is the number before it. Proof is
+    the sum (previous balance + movement = this balance), or the title of the column when every row has the two numbers.
+    The sum also says whether money came or went, where the bank writes no sign."""
+    pairs = [r.pop("_pair", None) for r in rows]
+    balances = [r["amount"] if p else None for r, p in zip(rows, pairs)]
+
+    def moved(i: int, step: int) -> float | None:
+        """What the balance changed by with row ``i`` (rows go forward in time, ``step`` -1, or backward, ``step`` 1),
+        only when it is that row's amount."""
+        j = i + step
+        other = balances[j] if 0 <= j < len(rows) else opening if j < 0 else closing
+        if not pairs[i] or other is None:
+            return None
+        change = round(balances[i] - other, 2)
+        return change if abs(abs(change) - abs(pairs[i]["amount"])) < 0.005 else None
+
+    proofs = {step: sum(moved(i, step) is not None for i in range(len(rows))) for step in (-1, 1)}
+    if not any(proofs.values()) and not (header and rows and all(pairs)):
+        return
+    step = max(proofs, key=lambda s: proofs[s])
+    for i, (r, p) in enumerate(zip(rows, pairs)):
+        if not p:
+            continue
+        change = moved(i, step) if p["sign_guessed"] else None
+        r.update(p, **({"amount": change, "sign_guessed": False} if change is not None else {}))
+
+
 def parse_rows(text: str) -> list[dict]:
     """Movement rows ``{date, description, amount, sign_guessed}`` from statement text. A line with a date at the
-    start and an amount at the end is a row; lines in between continue the previous description."""
+    start and an amount at the end is a row; lines in between continue the previous description. Some banks write the
+    balance after every movement («12/10 Supermarket -25,40 1.230,15»): that last column is not the amount."""
     rows: list[dict] = []
+    header = False                            # a line without numbers that names the balance: the title of its column
+    opening: float | None = None              # balances written before the first row and after the last one
+    closing: float | None = None
     for raw in (text or "").splitlines():
         line = " ".join(raw.split())          # single spaces: the patterns stay simple and fast
-        if not line or _SKIP_RE.search(line):
+        if not line:
+            continue
+        am = _AMOUNT_END_RE.search(line)
+        if _BALANCE_RE.search(line):
+            header = header or not any(ch.isdigit() for ch in line)
+            if am and not rows:
+                opening = catalog.parse_amount(am.group(1))
+            elif am:
+                closing = catalog.parse_amount(am.group(1))
+        if _SKIP_RE.search(line):
             continue
         dm = _DATE_RE.match(line)
-        am = _AMOUNT_END_RE.search(line)
         if dm and am:
             when = _date(dm.group(1))
             amount = catalog.parse_amount(am.group(1))
-            if not when or amount is None or amount == 0:
+            if not when or amount is None:
                 continue
             middle = line[dm.end():am.start()].strip()
             # a second date (value date) right after the first one is not part of the description
             middle = _DATE_RE.sub("", middle, count=1).strip(" -|·")
-            explicit = bool(re.match(r"[-+−]", am.group(1).strip()))
             rows.append({"date": when.isoformat(), "description": middle[:200],
-                         "amount": amount, "sign_guessed": not explicit})
+                         "amount": amount, "sign_guessed": not _signed(am.group(1))})
+            before = _AMOUNT_END_RE.search(middle)
+            value = catalog.parse_amount(before.group(1)) if before else None
+            if value:
+                rows[-1]["_pair"] = {"description": middle[:before.start()].strip(" -|·")[:200], "amount": value,
+                                     "sign_guessed": not _signed(before.group(1))}
         elif rows and not dm and len(line) < 120 and not _AMOUNT_END_RE.search(line):
-            rows[-1]["description"] = f"{rows[-1]['description']} {line}".strip()[:200]
+            for r in filter(None, (rows[-1], rows[-1].get("_pair"))):
+                r["description"] = f"{r['description']} {line}".strip()[:200]
+    _drop_balance(rows, header, opening, closing)
+    rows = [r for r in rows if r["amount"]]
     for r in rows:
         if r["sign_guessed"]:
             r["amount"] = abs(r["amount"]) if _INCOME_WORDS.search(r["description"]) else -abs(r["amount"])
@@ -163,7 +215,7 @@ class Statements:
             merchant = merchant_of(r["description"])
             state = "duplicate" if ref in existing else "new"
             if state == "new" and "paypal" in r["description"].lower():
-                if any(abs(abs(p["amount"]) - abs(r["amount"])) <= 0.01 and abs((_d(p["date"]) - _d(r["date"])).days) <= 3
+                if any(not self.p.foreign(p) and abs(abs(p["amount"]) - abs(r["amount"])) <= 0.01 and abs((_d(p["date"]) - _d(r["date"])).days) <= 3
                        for p in paypal_rows):
                     state = "link"
             out_rows.append({**r, "merchant": merchant, "external_ref": ref, "state": state,

@@ -32,6 +32,12 @@ export function money(x: number | null | undefined, currency = 'EUR', sign = fal
 }
 /** Without cents, for the amounts read at a glance (envelopes, sentences). */
 export const about = (x: number, currency = 'EUR') => Number(x).toLocaleString(locale(), { style: 'currency', currency, maximumFractionDigits: 0 });
+/** What a list of movements cost: the owner's currency, then the others apart («30,00 € + 12,00 $»). */
+export function spentText(items: any[], cur: string): string {
+  const sums = new Map<string, number>();
+  for (const t of items) if ((t.counted || t.foreign) && t.amount < 0) sums.set(t.foreign ? t.currency : cur, (sums.get(t.foreign ? t.currency : cur) ?? 0) - t.amount);
+  return [...sums].sort(([a], [b]) => Number(b === cur) - Number(a === cur)).map(([c, x]) => money(x, c)).join(' + ');
+}
 export function localDay(d: Date = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
@@ -72,7 +78,7 @@ export function txRow(host: HestiaHost, t: any, cur: string, o: { what?: (t: any
   return html`<div class="tx">${asking ? catIcon('dots', 'gray') : catIcon(t.category_icon, t.category_color)}
     <div class="wh"><button class="nm" @click=${() => host.navigate('transactions/' + t.id)}>${t.merchant || t.description || tr('Transaction')}</button>
       ${side ? html`<span class="sd">${side}</span>` : nothing}</div>
-    ${!t.counted ? html`<span class="tag" title=${tr("Linked to another transaction or transfer: it doesn't count in the totals")}>${tr("doesn't count")}</span>`
+    ${!t.counted && !t.foreign ? html`<span class="tag" title=${tr("Linked to another transaction or transfer: it doesn't count in the totals")}>${tr("doesn't count")}</span>`
       : asking ? html`<button class="tag ask" ?disabled=${!o.what} @click=${() => o.what?.(t)}>${tr('What was it?')}</button>` : html`<span class="tag">${t.category_label}</span>`}
     <span class="amt ${t.amount > 0 ? 'in' : ''}">${t.amount > 0 ? money(t.amount, t.currency || cur, true) : money(-t.amount, t.currency || cur)}</span></div>`;
 }
@@ -81,8 +87,7 @@ export function diary(host: HestiaHost, items: any[], cur: string, what: (t: any
   const days = new Map<string, any[]>();
   for (const t of items) days.set(t.date, [...(days.get(t.date) ?? []), t]);
   return [...days].map(([d, list]) => {
-    const spent = -list.filter(t => t.counted && t.amount < 0).reduce((a, t) => a + t.amount, 0);
-    return html`<section class="day"><div class="dh"><h2>${dayLabel(d)}</h2><span>${spent ? money(spent, cur) : ''}</span></div>${list.map(t => txRow(host, t, cur, { what }))}</section>`;
+    return html`<section class="day"><div class="dh"><h2>${dayLabel(d)}</h2><span>${spentText(list, cur)}</span></div>${list.map(t => txRow(host, t, cur, { what }))}</section>`;
   });
 }
 

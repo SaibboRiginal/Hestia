@@ -4528,50 +4528,6 @@ paths:
         "200":
           description: "{session_id, questions: [{question_id, header, prompt, kind, options, allow_other, required, asked_at}]}"
 
-  /api/user/controls:
-    get:
-      tags: [Oracle]
-      summary: Read durable user controllability settings
-      servers:
-        - url: http://localhost:19004
-      responses:
-        "200":
-          description: "{controls}"
-        "502": {description: The controls could not be read}
-    post:
-      tags: [Oracle]
-      summary: Patch durable user controllability settings
-      servers:
-        - url: http://localhost:19004
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                proactive_enabled:
-                  type: boolean
-                allowed_categories:
-                  type: array
-                  items:
-                    type: string
-                quiet_hours:
-                  type: object
-                  additionalProperties: true
-                reminder_aggressiveness:
-                  type: string
-                dont_ask_again:
-                  type: array
-                  items:
-                    type: string
-                reset_scope:
-                  type: string
-                  enum: [branch, primary]
-      responses:
-        "200":
-          description: "{updated, controls}"
-
   /api/feedback:
     post:
       tags: [Oracle]
@@ -11721,7 +11677,7 @@ paths:
   /api/finance/summary:
     get:
       tags: [Plutus]
-      summary: "Month summary: spent, income, budget, left, coming (confirmed recurring payments still to leave), coming_total, free (left after them), per_day, days_left, pace, categories, top merchants, recurring next, to_review"
+      summary: "Month summary: spent, income, budget, left, coming (confirmed recurring payments still to leave), coming_total, free (left after them), per_day, days_left, pace, categories, top merchants, recurring next, to_review, other_currencies [{currency, spent, income, count}] (never in the totals)"
       servers:
         - url: http://localhost:19020
       parameters:
@@ -11732,7 +11688,7 @@ paths:
   /api/finance/stats:
     get:
       tags: [Plutus]
-      summary: "Last months: totals, per category, merchants (?months=6)"
+      summary: "Last months: totals, per category, merchants, other_currencies (?months=6)"
       servers:
         - url: http://localhost:19020
       parameters:

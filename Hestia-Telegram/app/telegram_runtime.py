@@ -9,7 +9,7 @@ import threading
 
 from telegram_bot import actions, catalog, core, nav, store
 from telegram_bot.menu import editor, model
-from telegram_bot.services import answer_extras, assistant_questions, chat_service, chat_settings, chat_wait, voice_service
+from telegram_bot.services import answer_extras, assistant_questions, chat_service, chat_settings, chat_wait, shared_things, voice_service
 from telegram_bot.services.control_service import run_control_api
 from telegram_bot.services.notifications import handle_callback as handle_notification_callback
 from telegram_bot.services.notifications import answer_by_reply as answer_notification_by_reply
@@ -125,6 +125,15 @@ def on_file(message):
     chat_service.handle_file_message(message)
 
 
+def on_shared_thing(message):
+    """A position, a contact, a sticker…: always answered, like a text."""
+    if not chat_service.is_authorized(message):
+        return
+    mark_notifications_seen(message)
+    presence_touch(message, "chat")
+    shared_things.handle(message)
+
+
 def on_message(message):
     if not chat_service.is_authorized(message):
         return
@@ -175,7 +184,8 @@ ALLOWED_UPDATES = ["message", "edited_message", "callback_query", "inline_query"
 def register_handlers() -> None:
     core.bot.register_callback_query_handler(on_callback, func=_allowed)
     core.bot.register_message_handler(on_file, content_types=["document", "photo", "audio", "voice", "video",
-                                                         "video_note"])
+                                                         "video_note", "animation"])
+    core.bot.register_message_handler(on_shared_thing, content_types=[*shared_things.TOLD, *shared_things.UNREADABLE])
     core.bot.register_message_handler(on_message, func=lambda message: True)
     # The owner's emoji on Hestia's messages (living-hestia F4)
     from telegram_bot.services import reactions

@@ -108,7 +108,9 @@ Service registry + routing gateway.
 Single database gateway.
 - Stores records, entities, memory, sessions.
 - Exposes generic search/filter/query APIs.
-- A state kept among the memories (domain `user_controls`) is never in a list of memories: only who asks for its domain gets it.
+- A state is never kept among the memories, nor only in the memory of a service: Athena's commitments and day are rows of its
+  store (2026-12-24). The old rows of the domain `user_controls` stay out of every list of memories.
+- Money in two currencies is never added together: a total holds the owner's, the others are given apart.
 - **Bursts** (2026-12-22): at most 40 requests are served together and there are more database connections than that
   (`database.OneSeatEach`); the others wait at the door. Any service that lends connections to threads needs the same rule.
 - Vector search (memories, documents, entities) ranks inside Postgres with pgvector and returns only the top rows;

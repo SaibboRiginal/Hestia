@@ -23,7 +23,6 @@ EXPECTED_TEST_FILES: dict[str, list[str]] = {
         "tests/test_agent_loop.py",
         "tests/test_memory_intent.py",
         "tests/test_chat_classifier.py",
-        "tests/test_user_control_service.py",
         "tests/test_module_registry.py",
         "tests/test_agent_factory.py",
         "tests/test_oracle_api.py",

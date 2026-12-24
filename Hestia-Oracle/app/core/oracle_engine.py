@@ -50,10 +50,9 @@ from core.services.memory_intent import (
     has_preference_intent,
     has_write_intent,
 )
-from core.services.memory_service import MemoryService
+from core.services.memory_service import MemoryService, by_importance
 from core.services import confirmations
 from core.services.turn_guards import TurnGuards
-from core.services.user_control_service import UserControlService
 from core.services.module_registry import ModuleToolRegistry
 from core.services.retrieval_service import RetrievalService
 from core.document.archiver import DocumentArchiver
@@ -323,11 +322,6 @@ class OracleEngine:
 
         from core.services.mood_capture import MoodCapture
         self._mood_capture = MoodCapture(self._hub, self._memory_service.ask_scribe)
-
-        self._control_service = UserControlService(
-            hub_client=self._hub,
-            scribe_agent=self._agents.generic,
-        )
 
         self._classifier = ChatClassifier(
             router_agent=self._agents.generic,
@@ -1818,14 +1812,6 @@ class OracleEngine:
             "runtime": llm_stats.summary(),
         }
 
-    def get_user_controls(self) -> dict:
-        """Return current durable user controls."""
-        return self._control_service.get_controls()
-
-    def update_user_controls(self, patch: dict, source: str = "api") -> tuple[dict, bool]:
-        """Apply a partial control update and persist the merged result."""
-        return self._control_service.update_controls(patch, source=source)
-
     def extract_and_save_preferences(self, user_message: str, session_id: str) -> None:
         """Delegate preference extraction to MemoryService."""
         self._memory_service.extract_and_save_preferences(
@@ -2129,19 +2115,6 @@ class OracleEngine:
                     "event=background_memory_extract_skipped Background memory extraction skipped because sync persistence already ran | session=%s",
                     session_id,
                 )
-
-            # ── User controllability extraction (P1-9) ────────────────────────
-            try:
-                t_ctrl = time.perf_counter()
-                self._control_service.extract_and_save_controls(user_message)
-                ctrl_ms = int((time.perf_counter() - t_ctrl) * 1000)
-                logger.info(
-                    "event=background_phase_timing_ms Background phase timing | session=%s phase=controls_extract ms=%s",
-                    session_id, ctrl_ms,
-                )
-            except Exception as exc:
-                logger.warning(
-                    "event=background_control_extraction_failed Background control extraction failed: %s", exc)
 
             # ── Context compaction (inactivity trigger — runs only when needed) ─
             compaction_task = self._task_store.create_task(
@@ -3279,8 +3252,7 @@ class OracleEngine:
                     if not search_domains.intersection(pref_domains):
                         continue  # no domain overlap — skip
                 all_prefs.append(pref)
-        all_prefs.sort(key=lambda p: int(p.get("id") or 0) if str(p.get("id") or "0").isdigit() else 0,
-                       reverse=True)       # newest first: the prompt keeps only the first ones
+        all_prefs = by_importance(all_prefs)       # the prompt keeps only the first ones
 
         logger.trace(
             "event=preferences_loaded valid_domains=%s total=%d",

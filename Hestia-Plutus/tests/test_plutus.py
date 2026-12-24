@@ -699,3 +699,53 @@ def test_a_monthly_payment_comes_back_on_the_same_day(pl):
     from app.core.service import _next
     assert _next(date(2026, 1, 31), "monthly") == date(2026, 2, 28) and _next(date(2026, 2, 1), "monthly") == date(2026, 3, 1)
     assert _next(date(2028, 2, 29), "yearly") == date(2029, 2, 28)
+
+
+# ── 2026-12-24-nothing-lost: other currencies apart, the balance column of a statement ──
+def test_another_currency_is_never_added_to_the_totals(pl):
+    day = pl.today().isoformat()
+    pl.add_tx({"amount": 10, "merchant": "Bar", "date": day})
+    dollars = pl.add_tx({"amount": 30, "currency": "$", "merchant": "Bookshop", "date": day})
+    pl.set_budget("total", 100)
+    s = pl.summary()
+    assert (s["spent"], s["left"], s["currency"]) == (10.0, 90.0, "EUR")
+    assert s["other_currencies"] == [{"currency": "USD", "spent": 30.0, "income": 0.0, "count": 1}]
+    assert dollars["foreign"] and not dollars["counted"]
+    st = pl.stats(1)
+    assert st["avg_spent"] == 10.0 and st["other_currencies"][0]["spent"] == 30.0
+    done = [d["text"] for d in pl.recap(pl.today(), pl.today())["done"]]
+    assert any("30 USD" in t for t in done) and not any("40" in t for t in done)
+
+
+def test_a_subscription_in_another_currency_is_found_and_not_taken_off_the_month(pl):
+    today = pl.today()
+    for back in (90, 60, 30):
+        pl.add_tx({"amount": 20, "currency": "USD", "merchant": "Cloudbox", "date": date.fromordinal(today.toordinal() - back).isoformat()})
+    [r] = pl.detect_recurring()
+    assert r["currency"] == "USD"
+    pl.set_recurring(r["id"], "confirmed")
+    coming = pl.coming(today, date.fromordinal(today.toordinal() + 40))
+    assert coming and coming[0]["currency"] == "USD" and pl.summary()["coming_total"] == 0
+
+
+def test_the_same_figure_in_two_currencies_is_not_the_same_payment(pl):
+    pl.add_tx({"amount": -12, "currency": "USD", "merchant": "Shop", "account": "paypal"}, source="email")
+    pl.add_tx({"amount": -12, "merchant": "PAYPAL *SHOP", "account": "hype"}, source="statement")
+    assert pl.summary()["spent"] == 12.0
+
+
+def test_the_balance_after_a_movement_is_not_its_amount():
+    signed = parse_rows("Data Descrizione Importo Saldo\n12/10/2026 Esselunga -25,40 1.230,15\n13/10/2026 Bar -2,00 1.228,15\nvia Roma")
+    assert [r["amount"] for r in signed] == [-25.4, -2.0] and signed[1]["description"] == "Bar via Roma"
+    # no signs: the balance says whether money came or went, oldest first or newest first
+    up = ["Saldo iniziale 100,00", "01/10/2026 Tizio 50,00 150,00", "02/10/2026 Bar 50,00 100,00", "03/10/2026 Fine 100,00 0,00"]
+    assert [r["amount"] for r in parse_rows("\n".join(up))] == [50.0, -50.0, -100.0]
+    down = [up[3], up[2], up[1], up[0]]
+    assert [r["amount"] for r in parse_rows("\n".join(down))] == [-100.0, -50.0, 50.0]
+    assert parse_rows("12/10/2026 Shop -25.40 1,230.15\n13/10/2026 Bar -2.00 1,228.15")[0]["amount"] == -25.4
+    assert parse_rows("12/10/2026 Shop -25,40 230,15\n13/10/2026 Bar -2,00 228,15")[0]["amount"] == -25.4
+
+
+def test_a_number_in_the_text_is_not_a_movement():
+    rows = parse_rows("12/10/2026 POS 12.10 -25,40\n13/10/2026 Lotto 3,50 -7,00")
+    assert [r["amount"] for r in rows] == [-25.4, -7.0] and rows[1]["description"] == "Lotto 3,50"

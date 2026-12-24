@@ -185,3 +185,56 @@ def test_an_alert_turned_off_can_be_chosen_to_turn_it_on_again():
            "filters": {"max_price": 400000}}
     assert "entity" not in pickers.rows([row], on)[0]["what"] and "400" in pickers.rows([row], on)[0]["what"]
     assert pickers.LISTS["athena_commitment_resolve.brief_id"].value == ("brief_id",)
+
+
+# ── 2026-12-24-nothing-lost: whatever the owner sends gets an answer ──────────
+
+def _thing(kind, **fields):
+    from types import SimpleNamespace as N
+
+    def deep(v):
+        return N(**{k: deep(x) for k, x in v.items()}) if isinstance(v, dict) else [deep(x) for x in v] if isinstance(v, list) else v
+    return N(content_type=kind, chat=N(id=CHAT), from_user=N(id=99999), message_id=7, reply_to_message=None, **{kind: deep(fields)})
+
+
+@pytest.mark.parametrize("message,words", [
+    (_thing("location", latitude=45.4642, longitude=9.19), "45.464200, 9.190000"),
+    (_thing("venue", title="Duomo", address="Piazza Duomo 1", location={"latitude": 45.46, "longitude": 9.19}), "Duomo, Piazza Duomo 1"),
+    (_thing("contact", first_name="Ada", last_name=None, phone_number="555 0100"), "Ada, phone 555 0100"),
+    (_thing("sticker", emoji="😂", set_name="cats"), "😂"),
+    (_thing("poll", question="Pizza?", options=[{"text": "yes"}, {"text": "no"}]), "yes; no"),
+    (_thing("dice", emoji="🎲", value=6), "6"),
+])
+def test_what_is_not_text_nor_a_file_becomes_a_message_of_the_owner(bot, monkeypatch, message, words):
+    import telegram_runtime as rt
+    from hestia_common import i18n
+    asked = []
+    monkeypatch.setattr(i18n, "current", lambda: "en")
+    monkeypatch.setattr(rt.chat_service, "is_authorized", lambda m: True)
+    monkeypatch.setattr(rt.chat_service, "run_chat_turn", lambda m, chat, text, **kw: asked.append(text))
+    rt.on_shared_thing(message)
+    assert len(asked) == 1 and words in asked[0]
+
+
+def test_what_cannot_be_read_is_said_and_every_kind_has_its_handler(bot, monkeypatch):
+    import telegram_runtime as rt
+    monkeypatch.setattr(rt.chat_service, "is_authorized", lambda m: True)
+    rt.on_shared_thing(_thing("story", id=1))
+    assert bot.reply_to.called
+    rt.register_handlers()
+    kinds = {k for c in bot.register_message_handler.call_args_list for k in (c.kwargs.get("content_types") or ["text"])}
+    assert {"text", "photo", "animation", "location", "venue", "contact", "sticker", "poll", "dice", "story"} <= kinds
+
+
+def test_an_update_the_library_cannot_read_does_not_stop_the_bot(monkeypatch):
+    import telegram_bot.core as core
+    said = []
+    fine = {"update_id": 2, "message": {"message_id": 1, "date": 0, "chat": {"id": CHAT, "type": "private"}, "text": "hi"}}
+    broken = {"update_id": 1, "message": {"from": {"id": 99999}, "chat": {"id": CHAT}}}
+    monkeypatch.setattr(core, "is_allowed_user", lambda user: user == 99999)
+    monkeypatch.setattr(core.apihelper, "get_updates", lambda *a, **k: [broken, fine])
+    b = core.Bot("123456:FAKE", threaded=False)
+    monkeypatch.setattr(b, "send_message", lambda chat, text, **k: said.append(chat))
+    got = b.get_updates()
+    assert [u.update_id for u in got] == [1, 2] and got[0].message is None and got[1].message.text == "hi"
+    assert said == [CHAT]

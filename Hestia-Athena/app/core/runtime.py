@@ -24,7 +24,9 @@ from .consolidator import CONSOLIDATION_WINDOW_DEFAULT, MemoryConsolidator
 from .observer import Observer
 from .reflection import LifeReflection, local_day
 from .evidence import Evidence
+from .kept import Commitments, DayState
 from .talk import Talk
+from .learning import StoreDown
 from .skill_curator import SkillCurator
 from .schemas import (
     ActionCandidate,
@@ -167,12 +169,12 @@ class AthenaRuntime:
         self._last_emit_at: str | None = None
         self._last_error: str | None = None
         self._recent_outcomes: list[dict[str, Any]] = []
-        self._open_commitments: dict[str, dict[str, Any]] = {}
-        self._commitments_lock = threading.Lock()
+        self.commitments = Commitments(self.hub_api_url)
         self._task_store = TaskLifecycleStore(
             max_tasks=get_int(S.TASK_STORE_MAX)  # apply=restart
         )
         self._thinking_records: list[dict[str, Any]] = []
+        self._thoughts_recalled = False
         self._cycle_lock = threading.Lock()   # one thinking cycle at a time (loop or «Pensa ora»)
 
         self._loop_paused_logged = False
@@ -180,6 +182,23 @@ class AthenaRuntime:
         self._forge_titles: set[str] = set()
         self._setting_day = ""
         self._setting_keys: set[str] = set()
+        self._day_state = DayState(self.hub_api_url, self._day_fields, self._take_day_fields)
+
+    def _day_fields(self) -> dict[str, Any]:
+        with self._lock:
+            return {"forge_day": self._forge_day, "forge_titles": sorted(self._forge_titles),
+                    "setting_day": self._setting_day, "setting_keys": sorted(self._setting_keys),
+                    "consolidation": self._consolidation_ran_today, "consolidated": dict(self._consolidated),
+                    "skills": self._skill_curation_ran_today, "reflection": self._reflection_ran_today}
+
+    def _take_day_fields(self, kept: dict[str, Any]) -> None:
+        with self._lock:
+            self._forge_day, self._forge_titles = str(kept.get("forge_day") or ""), set(kept.get("forge_titles") or [])
+            self._setting_day, self._setting_keys = str(kept.get("setting_day") or ""), set(kept.get("setting_keys") or [])
+            self._consolidation_ran_today = str(kept.get("consolidation") or "")
+            self._consolidated = dict(kept.get("consolidated") or {})
+            self._skill_curation_ran_today = str(kept.get("skills") or "")
+            self._reflection_ran_today = str(kept.get("reflection") or "")
 
     # ── Central settings (Themis): read at use time, so changes apply live ──
 
@@ -280,6 +299,7 @@ class AthenaRuntime:
         if not ok:
             with self._lock:
                 self._forge_titles.discard(key)
+        self._day_state.save()
         logger.info("event=athena_forge_handoff title=%s ok=%s trace_id=%s", key, ok, trace_id)
         return ok
 
@@ -314,6 +334,7 @@ class AthenaRuntime:
         if not ok:
             with self._lock:
                 self._setting_keys.discard(key)
+        self._day_state.save()
         logger.info("event=athena_setting_proposal key=%s status=%s trace_id=%s", key, status, trace_id)
         return ok
 
@@ -344,14 +365,6 @@ class AthenaRuntime:
 
     # ── Commitment lifecycle ────────────────────────────────────────────────
 
-    def _prune_commitments_locked(self, now_ts: float | None = None) -> None:
-        now = time.time() if now_ts is None else float(now_ts)
-        self._open_commitments = {
-            brief_id: row          # a closed one stays readable (include_resolved) until it expires
-            for brief_id, row in self._open_commitments.items()
-            if float(row.get("expires_at") or 0) > now
-        }
-
     def _register_commitment(
         self,
         brief: dict[str, Any],
@@ -374,17 +387,12 @@ class AthenaRuntime:
             "resolution_status": None,
             "resolution_note": None,
         }
-        with self._commitments_lock:
-            self._prune_commitments_locked(now)
-            self._open_commitments[row["brief_id"]] = row
+        self.commitments.add(row)
 
     def list_commitments(
         self, limit: int = 100, include_resolved: bool = False
     ) -> list[dict[str, Any]]:
-        with self._commitments_lock:
-            self._prune_commitments_locked()
-            rows = list(self._open_commitments.values())
-
+        rows = self.commitments.all()
         if not include_resolved:
             rows = [row for row in rows if not bool(row.get("resolved"))]
 
@@ -403,16 +411,7 @@ class AthenaRuntime:
         if not normalized:
             return None
 
-        with self._commitments_lock:
-            self._prune_commitments_locked()
-            row = self._open_commitments.get(normalized)
-            if not row or row.get("resolved"):
-                return None
-            row["resolved"] = True
-            row["resolved_at"] = datetime.now(timezone.utc).isoformat()
-            row["resolution_status"] = str(status or "resolved")
-            row["resolution_note"] = str(note or "").strip() or None
-            return dict(row)
+        return self.commitments.close(normalized, str(status or "resolved"), str(note or "").strip() or None)
 
     # ── Thinking record store ────────────────────────────────────────────────
 
@@ -464,6 +463,28 @@ class AthenaRuntime:
                 "event=archive_thinking_failed_non_fatal error=%s", exc
             )
 
+    def _recall_thoughts(self) -> None:
+        """The last cycles, already in the Archive: after a restart the page of the thoughts is not empty."""
+        if self._thoughts_recalled:
+            return
+        try:
+            resp = requests.post(f"{self.archive_route}/api/entities/records", json={
+                "method": "GET", "headers": {}, "body": None, "timeout_seconds": 6,
+                "query": {"domain": "cognition", "limit": self.thinking_store_max, "include_embedding": "false"}}, timeout=8)
+            rows = (resp.json() or {}).get("payload")
+            if not isinstance(rows, list):
+                raise RuntimeError("no list")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[🔄] event=thoughts_recall_failed error=%s fallback=next_cycle", exc)
+            return
+        self._thoughts_recalled = True
+        old = [(r.get("payload") or {}).get("record") for r in rows if (r.get("payload") or {}).get("type") == "athena_thinking"]
+        with self._lock:
+            here = {r.get("record_id") for r in self._thinking_records}
+            kept = sorted((r for r in old if isinstance(r, dict) and r.get("record_id") not in here),
+                          key=lambda r: str(r.get("cycle_at") or ""))
+            self._thinking_records = (kept + self._thinking_records)[-self.thinking_store_max:]
+
     def list_thinking_records(
         self, limit: int = 20, track: str | None = None
     ) -> list[dict[str, Any]]:
@@ -503,13 +524,10 @@ class AthenaRuntime:
         with self._lock:
             recent = list(self._recent_outcomes[-self.retrospective_window :])
 
-        with self._commitments_lock:
-            self._prune_commitments_locked()
-            unresolved = [
-                row
-                for row in self._open_commitments.values()
-                if not bool(row.get("resolved"))
-            ]
+        try:
+            unresolved = [row for row in self.commitments.all() if not row.get("resolved")]
+        except StoreDown:                    # one cycle without them, the next one reads them again
+            unresolved = []
 
         failure_streak = 0
         for row in reversed(recent):
@@ -1261,10 +1279,15 @@ class AthenaRuntime:
             if wait:
                 self._stop_event.wait(wait)
                 continue
+            if not self._day_state.recall():     # what was done today is not known: nothing is done twice
+                self._stop_event.wait(60)
+                continue
+            self._recall_thoughts()
             try:
                 self._run_once()
             except Exception as exc:  # noqa: BLE001 - one broken cycle never ends the thoughts for good
                 logger.exception("[🔄] event=thinking_cycle_failed error=%s fallback=next_cycle", exc)
+            self._day_state.save()
             self._stop_event.wait(max(1, self.interval_seconds))
 
     def _light_work_wait(self) -> int:

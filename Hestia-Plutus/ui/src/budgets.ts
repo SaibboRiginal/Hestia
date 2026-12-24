@@ -66,14 +66,14 @@ export class PlutusRecurring extends HestiaElement {
     if (this.items === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (this.items === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const sure = this.items.filter(r => r.status === 'confirmed'), guess = this.items.filter(r => r.status === 'suggested');
-    const monthly = sure.reduce((a, r) => a + (r.period === 'weekly' ? r.amount * 52 / 12 : r.period === 'yearly' ? r.amount / 12 : r.amount), 0);
+    const monthly = sure.filter(r => !r.currency || r.currency === this.cur).reduce((a, r) => a + (r.period === 'weekly' ? r.amount * 52 / 12 : r.period === 'yearly' ? r.amount / 12 : r.amount), 0);
     const name = (r: any) => html`<button class="nm" title=${tr('See the payments')} @click=${() => this.host.navigate('transactions', { q: r.merchant })}>${r.merchant}</button>`;
     return html`<div class="page">
       <hxk-hero kicker=${tr('Subscriptions')} heading=${sure.length ? tr('You pay {0} a month without thinking about it.', about(monthly, this.cur)) : tr('No fixed payment yet.')}
         sub=${sure.length ? tr("That's {0} a year, for {1}.", about(monthly * 12, this.cur), plural(sure.length, 'payment', 'payments')) : tr('I recognise them by myself when the same payment comes back three times.')}></hxk-hero>
-      ${guess.length ? html`<div class="card q"><h2>${tr('Do these come back every time?')}</h2><p>${tr('If you say yes, I take them off what you can spend before they arrive.')}</p>${guess.map(r => html`<div class="l"><span class="g">${name(r)}<small>${money(r.amount, this.cur)} ${PERIOD[r.period] || ''}, ${tr('{0} times so far', r.count)}</small></span>
+      ${guess.length ? html`<div class="card q"><h2>${tr('Do these come back every time?')}</h2><p>${tr('If you say yes, I take them off what you can spend before they arrive.')}</p>${guess.map(r => html`<div class="l"><span class="g">${name(r)}<small>${money(r.amount, r.currency || this.cur)} ${PERIOD[r.period] || ''}, ${tr('{0} times so far', r.count)}</small></span>
         <hxk-button size="sm" variant="primary" @click=${() => this.set(r, 'confirmed')}>${tr('Yes')}</hxk-button><hxk-button size="sm" @click=${() => this.set(r, 'dismissed')}>${tr('No')}</hxk-button></div>`)}</div>` : nothing}
-      ${sure.length ? html`<div class="card">${sure.map(r => html`<div class="l"><span class="g">${name(r)}<small>${tr('{0}, next {1}', PERIOD[r.period] || '', dayLabel(r.next))}</small></span><span class="amt">${money(r.amount, this.cur)}</span>
+      ${sure.length ? html`<div class="card">${sure.map(r => html`<div class="l"><span class="g">${name(r)}<small>${tr('{0}, next {1}', PERIOD[r.period] || '', dayLabel(r.next))}</small></span><span class="amt">${money(r.amount, r.currency || this.cur)}</span>
         <hxk-button size="sm" variant="ghost" icon="x" title=${tr("I don't pay it any more")} @click=${() => this.set(r, 'dismissed')}></hxk-button></div>`)}</div>` : nothing}
       <hxk-say placeholder=${tr('Which ones could I cancel?')} .hints=${{ page: 'subscriptions' }}></hxk-say>
     </div>`;

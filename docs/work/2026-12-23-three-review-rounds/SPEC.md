@@ -4,7 +4,7 @@
 |---|---|
 | **Version** | 1.6 |
 | **Source** | user via external chat |
-| **Status** | In progress |
+| **Status** | Done |
 
 ## 1. Today (verified in code)
 The review of the same day (`docs/work/2026-12-23-full-review`) fixed more than fifty faults, but it did not keep a list of

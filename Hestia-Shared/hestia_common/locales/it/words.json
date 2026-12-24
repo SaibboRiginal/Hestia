@@ -526,25 +526,6 @@
   "s",
   "vero"
  ],
- "control.hint": [
-  "avvis",
-  "promemori",
-  "ricord(?:a|ami|armi)",
-  "sollecit",
-  "insist",
-  "silenz",
-  "zitt",
-  "non\\s+scriv",
-  "non\\s+chieder",
-  "smetti",
-  "basta\\s+(?:con|di|mandar|scriver)",
-  "di\\s+notte",
-  "orari",
-  "proattiv",
-  "di\\s+(?:più|meno)\\s+spesso",
-  "ogni\\s+tanto",
-  "\\b(?:alle|dalle|fino\\s+alle)\\s+\\d"
- ],
  "date.day_after_tomorrow": [
   "dopodomani"
  ],
@@ -1776,6 +1757,9 @@
   "expedia",
   "hotel",
   "flixbus"
+ ],
+ "plutus.statement.balance": [
+  "saldo"
  ],
  "plutus.statement.card": [
   "carta"

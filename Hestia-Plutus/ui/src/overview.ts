@@ -3,7 +3,7 @@
  * spent once the payments to come are taken off; the diary on the left, one envelope per category on the right (first,
  * on the phone). A touch on an envelope leaves only its expenses in the diary.
  */
-import { HestiaElement, css, html, nothing, talkStyles, tr } from '@hestia/webui-sdk';
+import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, about, addMonths, catIcon, dayLabel, diary, hue, meta, money, moneySide, plutusStyles } from './util';
 
 const DAYS = 8;                                        // days of the diary shown before «Show more»
@@ -87,7 +87,14 @@ export class PlutusOverview extends HestiaElement {
   }
   private coming() {
     const s = this.s;
-    return s.coming.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('Still to come')}</h2>${s.coming.map((c: any) => html`<div class="cm"><span class="truncate">${c.merchant}</span><span class="d">${dayLabel(c.date)}</span><span class="amt">${money(c.amount, s.currency)}</span></div>`)}</div>` : nothing;
+    return s.coming.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('Still to come')}</h2>${s.coming.map((c: any) => html`<div class="cm"><span class="truncate">${c.merchant}</span><span class="d">${dayLabel(c.date)}</span><span class="amt">${money(c.amount, c.currency || s.currency)}</span></div>`)}</div>` : nothing;
+  }
+  /** Never added to the month: a dollar is not a euro. */
+  private others() {
+    const list = this.s.other_currencies || [];
+    return list.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('In other currencies')}</h2>${list.map((o: any) => html`<div class="cm"><span class="truncate">${plural(o.count, 'transaction', 'transactions')}</span>
+      <span class="amt">${[o.spent ? money(o.spent, o.currency) : '', o.income ? money(o.income, o.currency, true) : ''].filter(Boolean).join(' · ')}</span></div>`)}
+      <p class="small muted" style="margin:6px 0 0">${tr("I keep them apart: they don't count in the month's total.")}</p></div>` : nothing;
   }
   private list() {
     const s = this.s, c = this.only && (s.categories.find((x: any) => x.id === this.only) ?? this.m?.categories.find((x: any) => x.id === this.only));
@@ -109,7 +116,7 @@ export class PlutusOverview extends HestiaElement {
         <div class="row"><hxk-button variant="ghost" icon="chevron-left" title=${tr('Month before')} @click=${() => this.shift(-1)}></hxk-button>
           <hxk-button variant="ghost" icon="chevron-right" title=${tr('Month after')} ?disabled=${!!s.days_left} @click=${() => this.shift(1)}></hxk-button></div>
         <hxk-button variant="primary" @click=${() => (this.form = true)}>${tr('Write an expense')}</hxk-button></hxk-hero>
-      <div class="split">${this.list()}<div class="r">${this.envelopes()}${this.coming()}</div></div>
+      <div class="split">${this.list()}<div class="r">${this.envelopes()}${this.coming()}${this.others()}</div></div>
       <hxk-say placeholder=${tr('I spent 12 euros at the bar…')} .hints=${{ page: 'expenses', month: s.month, ...(this.only ? { category: this.only } : {}) }}></hxk-say>
       ${this.form ? html`<plutus-tx-form .host=${this.host} .preset=${this.only} @close=${(e: CustomEvent) => { this.form = false; if (e.detail) void this.load(); }}></plutus-tx-form>` : nothing}
       ${this.asked ? html`<plutus-what .host=${this.host} .tx=${this.asked} @done=${(e: CustomEvent) => { this.asked = null; if (e.detail) void this.load(); }}></plutus-what>` : nothing}

@@ -179,14 +179,15 @@ class TestDecayPreferences:
         """Preferences older than 90 days should be decayed."""
         old = [
             {"id": 1, "fact": "Old pref", "weight": 0.5,
-             "created_at": "2020-01-01T00:00:00", "updated_at": "2020-06-01T00:00:00"},
+             "created_at": "2020-01-01T00:00:00", "updated_at": None},
             {"id": 2, "fact": "Very old", "weight": 0.15,
              "created_at": "2019-01-01T00:00:00", "updated_at": "2019-06-01T00:00:00"},
         ]
         with patch("core.consolidator.requests") as mock_req:
             mock_req.patch.return_value.status_code = 200
             decayed = consolidator._decay_old_preferences(old)
-            assert decayed >= 1  # At least the very-old one (weight <= 0.2) gets fully deprecated
+            assert decayed == 1  # never changed since it was written: it counts too; the low one goes no lower
+            assert mock_req.patch.call_args.kwargs["json"] == {"weight": 0.35}     # less important, never taken away
 
     def test_decay_no_old_preferences(self, consolidator):
         """Recent preferences should not be decayed."""
