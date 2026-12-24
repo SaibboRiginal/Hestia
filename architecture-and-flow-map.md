@@ -544,6 +544,13 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
   of an empty list; `GET /api/athena/diary` has `missing`; with the Hub off `GET /api/argus/status` is 502. The copy of a
   module exported without its files says so in the restore point (`restore_point`, `without_files`).
 
+### Nothing lost 2026-12-24 (dossier `docs/work/2026-12-24-nothing-lost`)
+
+- Athena commitment, day state → Hub → Archive `api/athena-store/records` (kinds `commitment`, `state`); read back at the first cycle.
+- Telegram position, place, contact, sticker, poll, dice → a sentence of the owner → Oracle chat; GIF → Oracle document.
+- Plutus summary, stats, search: owner's currency in the totals, `other_currencies` apart.
+- Taken away: Oracle `/api/user/controls` and its extraction call (saved, read by nobody).
+
 ### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
 1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →
    the turn has only the chosen areas' tools → `module_manual(module)` → that module's tools join the running turn (internal loop,

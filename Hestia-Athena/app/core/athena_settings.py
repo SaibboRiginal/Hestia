@@ -130,7 +130,7 @@ settings.declare([
     setting(RETRO_UNRESOLVED_USEFULNESS_BOOST, "Usefulness boost for open commitments", "float", 0.03,
             group=_G_RETRO, min=0.0, max=0.5, advanced=True,
             help="How much each unresolved commitment raises the estimated usefulness of new ideas.", technical=True),
-    setting(COMMITMENT_TTL, "Duration of a commitment", "int", 86400, group=_G_RETRO, min=60, max=2592000, unit="s",
+    setting(COMMITMENT_TTL, "Duration of a commitment", "int", 604800, group=_G_RETRO, min=60, max=2592000, unit="s",
             advanced=True,
             help="After how long an unresolved suggestion expires (also for the suggestions given to the chat).", technical=True),
 

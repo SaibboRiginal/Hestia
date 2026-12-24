@@ -5,6 +5,7 @@ One line per finished task (details in `docs/work/<task>/`).
 ## 2026-12-24
 
 - Ready for an always-on Raspberry Pi: the installer also says the address to open from the other devices at home, a home name like `hestia.local` works for linking an external AI, and the release checks run on an ARM machine too → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
+- Nothing lost, nothing without an answer: the assistant's commitments survive a restart, expenses in other currencies stay apart from the euros, a statement with the balance column is read right, positions, contacts, stickers and everything else sent on Telegram get an answer, a memory not confirmed for months counts less but never disappears → `docs/work/2026-12-24-nothing-lost/` [ext-chat]
 - The check before a release can start from an older version too, for who skipped one → `docs/work/2026-10-30-one-click-setup/` [ai]
 - The security analysis of GitHub was repeated on the whole of Hestia before 1.1.0: a search of the documents or of the data that fails no longer shows internal addresses in its answer → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - Last of three review rounds before 1.1.0, everything used as a person does: an alert turned off can be turned on again from Telegram, a commitment is closed by choosing it, a new PC receives the reminders and the runs too, the installer asks before stopping another Hestia, `up-all` on an installed release no longer rebuilds every module → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]

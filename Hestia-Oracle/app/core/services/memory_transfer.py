@@ -9,10 +9,11 @@ from __future__ import annotations
 import hashlib
 from typing import Callable
 
-from core.services.user_control_service import CONTROL_DOMAIN
 from hestia_common.transfer import Section
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+# Rows of the versions up to 1.0.3 (settings nobody read): an old copy may hold them, they are not memories.
+OLD_CONTROL_DOMAIN = "user_controls"
 SKIP_CLASSES = {"conversational_history"}
 CLASS_LABELS = {"durable_user_preference": "Preference", "domain_fact_entity": "Done", "skill": "Skill",
                 "assistant_commitment": "Appointment", "task_goal_state": "Goal"}
@@ -35,10 +36,6 @@ class MemorySection(Section):
         rows = self.route("GET", "/memory/active", query={"limit": 5000})
         if not isinstance(rows, list):
             raise RuntimeError(tr("archive not reachable"))
-        # when and how the assistant writes: not a memory for Archive, but a copy must hold it
-        controls = self.route("GET", "/memory/active", query={"domain": CONTROL_DOMAIN})
-        rows = rows + [r for r in (controls if isinstance(controls, list) else [])
-                       if isinstance(r, dict) and r.get("domain") == CONTROL_DOMAIN]
         return [r for r in rows if isinstance(r, dict) and r.get("memory_class") not in SKIP_CLASSES]
 
     def records(self, *, deleted: bool = False) -> list[dict]:
@@ -55,8 +52,6 @@ class MemorySection(Section):
         return set()
 
     def title(self, rec: dict) -> str:
-        if rec.get("domain") == CONTROL_DOMAIN:
-            return tr("When and how the assistant writes to you")
         return str(rec.get("fact") or "")[:140]
 
     def subtitle(self, rec: dict) -> str:
@@ -70,6 +65,8 @@ class MemorySection(Section):
     def write(self, records: list[dict], deletes: list[dict], *, mode: str) -> None:
         current = {r["key"]: r for r in self.records()}
         for r in records:
+            if r.get("domain") == OLD_CONTROL_DOMAIN:
+                continue
             have = current.get(r["key"])
             if have and have.get("row_id") is not None:
                 ok = self.route("PATCH", f"/memory/{have['row_id']}", body={

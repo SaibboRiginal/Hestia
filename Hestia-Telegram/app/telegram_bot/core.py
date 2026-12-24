@@ -64,7 +64,36 @@ if _api_url := os.getenv("TELEGRAM_API_URL", "").strip().rstrip("/"):
     apihelper.FILE_URL = _api_url + "/file/bot{0}/{1}"
 
 # An answer keeps its thread until it ends: with the library's two, a long one and an action would freeze every button.
-bot = telebot.TeleBot(TELEGRAM_TOKEN, num_threads=8)
+logger = logging.getLogger("hestia_telegram.core")
+
+
+class Bot(telebot.TeleBot):
+    def get_updates(self, offset=None, limit=None, timeout=20, allowed_updates=None, long_polling_timeout=20):
+        """Like the library's, but one update it cannot read (a new kind of Telegram message) does not stop the others:
+        read all together, that one would come back at every call and the bot would never answer again."""
+        out = []
+        for raw in apihelper.get_updates(self.token, offset=offset, limit=limit, timeout=timeout, allowed_updates=allowed_updates,
+                                         long_polling_timeout=long_polling_timeout):
+            try:
+                out.append(telebot.types.Update.de_json(raw))
+            except Exception as exc:  # noqa: BLE001 - whatever is inside, its number still has to go forward
+                logger.warning("[🔄] event=telegram_update_unreadable kinds=%s error=%s fallback=say_so",
+                               ",".join(k for k in raw if k != "update_id"), exc)
+                out.append(telebot.types.Update.de_json({"update_id": raw["update_id"]}))
+                self._say_unreadable(raw.get("message") or {})
+        return out
+
+    def _say_unreadable(self, message: dict) -> None:
+        chat, sender = (message.get("chat") or {}).get("id"), (message.get("from") or {}).get("id")
+        if chat and is_allowed_user(sender):
+            try:
+                self.send_message(chat, tr(UNREADABLE_TEXT))
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("event=telegram_unreadable_notice_failed error=%s", exc)
+
+
+UNREADABLE_TEXT = "I can't open this kind of message: write me what you need, or send me a photo of it."
+bot = Bot(TELEGRAM_TOKEN, num_threads=8)
 
 HUB_API_URL = os.getenv(
     "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")

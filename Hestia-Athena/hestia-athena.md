@@ -133,7 +133,7 @@ from every client. All `live` (read at use time) except `athena.tasks.store_max`
 | `athena.retro.failure_urgency_boost` | float | 0.07 | per consecutive failure (advanced) |
 | `athena.retro.unresolved_urgency_boost` | float | 0.04 | per unresolved commitment (advanced) |
 | `athena.retro.unresolved_usefulness_boost` | float | 0.03 | per unresolved commitment (advanced) |
-| `athena.commitments.ttl` | int s | 86400 | commitment / hint expiry (advanced) |
+| `athena.commitments.ttl` | int s | 604800 | commitment / hint expiry (advanced) |
 | `athena.hints.enabled` | bool | true | publish hints to Oracle (also skill-curator hints) |
 | `athena.hints.timeout` | int s | 8 | Oracle hint call timeout (advanced) |
 | `athena.thinking.archive_enabled` | bool | true | push thinking records to Archive |
@@ -496,6 +496,8 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). A cycle that breaks no longer ends the thoughts until the next restart; the nightly memory and the reflection are tried again while their window is open when the model is away; evidence is kept when a proposal could not leave (daily limit, module away); a closed commitment stays readable until it expires; joining two memories writes the new text first and then removes all the old ones; a clean-up the owner left as it is is not proposed again; a skill counts its uses and its age (it was thrown away the night it was born); «Today» says when the calendar cannot be read; a recap Hermes did not take is sent again for half an hour. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. a pressed button no longer throws away the memory being corrected; areas, weeks and priorities in the owner's language; the page of the thoughts stops asking once left. Memory log and proposals: the storage that does not answer is a 502 («Memory not reachable»), never an empty list; a conversation that could not be read is consolidated again later. `GET /api/athena/diary` has `missing: true` when a part of the day could not be read (the page and Telegram say it); `GET /api/athena/recaps` is 502 when neither the storage nor the memory has them. Closing a commitment that is no longer open says so.
+
+**2026-12-24** (dossier `docs/work/2026-12-24-nothing-lost`): commitments and the state of the day live in Archive (`app/core/kept.py`, `api/athena-store/records`, kinds `commitment` and `state`): a restart loses nothing, and the last thoughts are read back too. What could not be written is tried again; a storage that does not answer is a 502. A commitment lasts 7 days if nobody closes it (`athena.commitments.ttl`). A preference not confirmed for `athena.memory.preference_decay_days` loses importance down to 0.2 and is never taken away by itself, also one that was never changed.
 
 ### Tools within reach (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

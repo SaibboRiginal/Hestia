@@ -365,11 +365,31 @@ class Plutus:
         cats = self.category_map()
         c = cats.get(t.get("category")) or {}
         return {**t, "category_label": c.get("label") or t.get("category"), "category_icon": c.get("icon"),
-                "category_color": c.get("color"), "counted": self.counted(t, cats)}
+                "category_color": c.get("color"), "counted": self.counted(t, cats),
+                "foreign": self.foreign(t) and self.real(t, cats)}
 
     @staticmethod
-    def counted(t: dict, cats: dict[str, dict]) -> bool:
+    def real(t: dict, cats: dict[str, dict]) -> bool:
+        """Money that came or went: not the other side of the same payment, not a transfer between own accounts."""
         return not t.get("linked_to") and (cats.get(t.get("category")) or {}).get("kind") != "transfer"
+
+    def foreign(self, t: dict) -> bool:
+        """In a currency that is not the owner's: kept apart, never added to the totals."""
+        return bool(t.get("currency")) and t["currency"] != self.currency()
+
+    def counted(self, t: dict, cats: dict[str, dict]) -> bool:
+        return self.real(t, cats) and not self.foreign(t)
+
+    def other_currencies(self, rows: list[dict]) -> list[dict]:
+        """``[{currency, spent, income, count}]`` of the rows in the other currencies (docs/work/2026-12-24-nothing-lost)."""
+        cats, out = self.category_map(), {}
+        for t in rows:
+            if self.foreign(t) and self.real(t, cats):
+                o = out.setdefault(t["currency"], {"currency": t["currency"], "spent": 0.0, "income": 0.0, "count": 0})
+                key = "income" if t["amount"] > 0 else "spent"
+                o[key] = round(o[key] + abs(t["amount"]), 2)
+                o["count"] += 1
+        return sorted(out.values(), key=lambda o: -o["count"])
 
     def transactions(self, *, month: str = "", since: str = "", until: str = "", category: str = "",
                      account: str = "", q: str = "", status: str = "", source: str = "", import_id: str = "",
@@ -418,7 +438,8 @@ class Plutus:
             td = _d(t["date"])
             best = None
             for p in paypal_rows:
-                if p["id"] in taken or abs(abs(p["amount"]) - abs(t["amount"])) > 0.01 or (p["amount"] > 0) != (t["amount"] > 0):
+                if p["id"] in taken or abs(abs(p["amount"]) - abs(t["amount"])) > 0.01 or (p["amount"] > 0) != (t["amount"] > 0) \
+                        or (p.get("currency") or self.currency()) != (t.get("currency") or self.currency()):
                     continue
                 gap = abs((_d(p["date"]) - td).days)
                 if gap <= window and (best is None or gap < best[0]):
@@ -499,7 +520,7 @@ class Plutus:
                 merchants[t.get("merchant") or "—"] += -t["amount"]
         total_budget = budgets.get("total") or (sum(v for k, v in budgets.items() if k != "total") or None)
         coming = self.coming(today, end) if start <= today < end else []
-        coming_total = round(sum(c["amount"] for c in coming), 2)
+        coming_total = round(sum(c["amount"] for c in coming if not self.foreign(c)), 2)
         days_left = (end - today).days if start <= today < end else 0           # today is still to be spent
         free = round(total_budget - spent - coming_total, 2) if total_budget else None
         return {"month": start.isoformat(), "label": self.month_label(start), "start": start.isoformat(),
@@ -512,7 +533,7 @@ class Plutus:
                 "days_gone": days_gone, "days_total": days_total, "categories": categories,
                 "top_merchants": [{"merchant": m, "spent": round(v, 2)} for m, v in
                                   sorted(merchants.items(), key=lambda kv: -kv[1])[:5]],
-                "count": len(rows), "to_review": sum(1 for t in rows if t.get("status") == "to_review"),
+                "other_currencies": self.other_currencies(rows), "count": len(rows), "to_review": sum(1 for t in rows if t.get("status") == "to_review"),
                 "linked": sum(1 for t in rows if t.get("linked_to")),
                 "recurring_next": [r for r in self.recurring() if r.get("status") == "confirmed"
                                    and r.get("next") and start.isoformat() <= r["next"] < end.isoformat()][:5]}
@@ -529,7 +550,7 @@ class Plutus:
             when = max(when, today)
             while when < end:
                 out.append({"id": r["id"], "merchant": r["merchant"], "amount": r["amount"], "category": r.get("category"),
-                            "date": when.isoformat()})
+                            "currency": r.get("currency") or self.currency(), "date": when.isoformat()})
                 if not step:
                     break
                 when += step
@@ -567,6 +588,7 @@ class Plutus:
                                for k, v in sorted(totals.items(), key=lambda kv: -kv[1])],
                 "merchants": [{"merchant": m, "total": round(sum(v), 2), "count": len(v)}
                               for m, v in sorted(merchants.items(), key=lambda kv: -sum(kv[1]))[:15]],
+                "other_currencies": self.other_currencies([t for t in self._tx_rows() if t["date"] >= first]),
                 "avg_spent": round(sum(m["spent"] for m in series) / months, 2)}
 
     # ── recurring payments ───────────────────────────────────────────────────
@@ -574,13 +596,13 @@ class Plutus:
         """Same merchant, similar amount (±15 %), regular interval (weekly / monthly / yearly), 3+ times
         (2 for yearly). Suggestions only: the user confirms or dismisses; dismissed ones are not proposed again."""
         cats = self.category_map()
-        groups: dict[str, list[dict]] = defaultdict(list)
+        groups: dict[tuple[str, str], list[dict]] = defaultdict(list)
         for t in self._tx_rows():
-            if t["amount"] < 0 and self.counted(t, cats) and t.get("merchant"):
-                groups[catalog.norm_merchant(t["merchant"])].append(t)
+            if t["amount"] < 0 and self.real(t, cats) and t.get("merchant"):
+                groups[catalog.norm_merchant(t["merchant"]), t.get("currency") or self.currency()].append(t)
         known = {r["id"]: r for r in self.store.items("recurring")}
         found = []
-        for key, rows in groups.items():
+        for (key, currency), rows in groups.items():
             if len(rows) < 2 or not key:
                 continue
             rows.sort(key=lambda t: t["date"])
@@ -594,9 +616,11 @@ class Plutus:
             if not period or (period != "yearly" and len(rows) < 3):
                 continue
             rid = f"rec_{catalog.slug(key)}"
+            if currency != self.currency() and (key, self.currency()) in groups:
+                rid += f"_{catalog.slug(currency)}"          # the same merchant paid in two currencies: two payments
             prev = known.get(rid) or {}
             nxt = _next(_d(rows[-1]["date"]), period)
-            data = {"merchant": rows[-1]["merchant"], "amount": round(mid, 2), "period": period,
+            data = {"merchant": rows[-1]["merchant"], "amount": round(mid, 2), "currency": currency, "period": period,
                     "category": rows[-1].get("category"), "last": rows[-1]["date"], "next": nxt.isoformat(),
                     "count": len(rows), "status": prev.get("status") or "suggested",
                     # first seen (reflection signal «new subscription»); rows older than this field stay ""
@@ -748,8 +772,8 @@ class Plutus:
         category, movements to review, confirmed recurring payments due on ``nxt``, month budget. No LLM."""
         cats, cur = self.category_map(), self.currency()
 
-        def money(v: float) -> str:
-            return localized(f"{v:.0f}" if abs(v - round(v)) < 0.005 else f"{v:.2f}") + f" {cur}"
+        def money(v: float, currency: str = "") -> str:
+            return localized(f"{v:.0f}" if abs(v - round(v)) < 0.005 else f"{v:.2f}") + f" {currency or cur}"
 
         rows = [t for t in self._tx_rows() if t["date"] == day.isoformat()]
         counted = [t for t in rows if self.counted(t, cats)]
@@ -767,21 +791,29 @@ class Plutus:
         income = sum(t["amount"] for t in counted if t["amount"] > 0)
         if income:
             done.append({"text": tr("Income {0}", money(income)), "tone": "success"})
+        for o in self.other_currencies(rows):
+            if o["spent"]:
+                done.append({"text": tr("Spent {0}", money(o["spent"], o["currency"]))})
+            if o["income"]:
+                done.append({"text": tr("Income {0}", money(o["income"], o["currency"])), "tone": "success"})
         review = sum(1 for t in rows if t.get("status") == "to_review")
         if review:
             done.append({"text": (tr("1 transaction to review") if review == 1 else tr("{0} transactions to review", review)), "tone": "warning"})
         found = [t for t in rows if t.get("source") in ("email", "phone") and t["amount"] < 0]
         handled = []
         if found:
-            total = money(sum(-t["amount"] for t in found))
+            sums: dict[str, float] = defaultdict(float)
+            for t in found:
+                sums[t.get("currency") or cur] += -t["amount"]
+            total = " + ".join(money(v, c) for c, v in sums.items())
             handled.append({"text": tr("1 payment written down for you: {0}", total) if len(found) == 1
                             else tr("{0} payments written down for you: {1} in all", len(found), total),
                             "at": max(str(t.get("created_at") or "") for t in found), "page": "transactions",
                             "why": tr("I found them in the emails and notices of your payments: {0}.", ", ".join(
-                                f"{t.get('merchant') or tr('other')} {money(-t['amount'])}" for t in found[:4]))})
+                                f"{t.get('merchant') or tr('other')} {money(-t['amount'], t.get('currency') or cur)}" for t in found[:4]))})
         for r in self.recurring():
             if r.get("status") == "confirmed" and r.get("next") == nxt.isoformat():
-                upcoming.append({"text": f"{r['merchant']} {money(float(r.get('amount') or 0))}"})
+                upcoming.append({"text": f"{r['merchant']} {money(float(r.get('amount') or 0), r.get('currency') or cur)}"})
         note = ""
         if done or upcoming:
             alerts = [a["text"] for a in self.budget_alerts()]
@@ -806,8 +838,10 @@ class Plutus:
             parts.append("top: " + ", ".join(f"{c['label']} {c['spent']:.0f}" for c in s["categories"][:3]))
         if s["to_review"]:
             parts.append(tr("{0} to review", s['to_review']))
+        if s["other_currencies"]:
+            parts.append(tr("apart, in other currencies: ") + ", ".join(f"{o['spent']:.0f} {o['currency']}" for o in s["other_currencies"]))
         if s["recurring_next"]:
-            parts.append(tr("coming up: ") + ", ".join(f"{r['merchant']} {r['amount']:.0f}" for r in s["recurring_next"][:3]))
+            parts.append(tr("coming up: ") + ", ".join(f"{r['merchant']} {r['amount']:.0f}{self._sym(r) if self.foreign(r) else ''}" for r in s["recurring_next"][:3]))
         text = ". ".join(parts)
         return text if len(text) <= budget else text[: max(0, budget - 1)] + "…"
 
@@ -817,8 +851,8 @@ class Plutus:
     TO_REVIEW_MIN = 5
     NEW_RECURRING_DAYS = 7
 
-    def _sym(self) -> str:
-        cur = self.currency()
+    def _sym(self, row: dict | None = None) -> str:
+        cur = (row or {}).get("currency") or self.currency()
         return "€" if cur == "EUR" else cur
 
     def weekly_spending(self, weeks: int = 12) -> dict[str, dict]:
@@ -874,7 +908,7 @@ class Plutus:
         for r in self.detect_recurring():
             if r.get("status") != "dismissed" and (r.get("found_at") or "") >= since:
                 period = {"weekly": tr("weekly"), "monthly": tr("monthly"), "yearly": tr("yearly")}.get(r["period"], "")
-                sigs.append(signal(f"new_subscription:{r['id']}", tr("New recurring payment: {0} {1:.2f}{2} {3}.", r['merchant'], r['amount'], sym, period), kind="trend", severity="info",
+                sigs.append(signal(f"new_subscription:{r['id']}", tr("New recurring payment: {0} {1:.2f}{2} {3}.", r['merchant'], r['amount'], self._sym(r), period), kind="trend", severity="info",
                                    metrics={"amount": r["amount"], "count": r["count"]}, page="subscriptions"))
         # rows waiting for a category
         n = sum(1 for t in self._tx_rows() if t.get("status") == "to_review")
@@ -927,7 +961,7 @@ class Plutus:
         elif topic.startswith("new_subscription:"):
             r = self.store.data("recurring", topic.split(":", 1)[1])
             if r:
-                text = (tr("Recurring {0}: {1:.2f}{2} {3}, seen {4} times, last {5}, next {6}, state {7}.", r['merchant'], r['amount'], sym, r['period'], r['count'], r['last'], r['next'], r['status']))
+                text = (tr("Recurring {0}: {1:.2f}{2} {3}, seen {4} times, last {5}, next {6}, state {7}.", r['merchant'], r['amount'], self._sym(r), r['period'], r['count'], r['last'], r['next'], r['status']))
         elif topic == "to_review":
             rows = self.transactions(status="to_review", limit=6)
             text = (tr("{0} to review. Latest: ", len(self.transactions(status='to_review', limit=5000)))

@@ -90,7 +90,7 @@ def parse_amount(text: str | float | int | None) -> float | None:
 CURRENCY_SYMBOLS = {"€": "EUR", "$": "USD", "£": "GBP", "CHF": "CHF", "EUR": "EUR", "USD": "USD", "GBP": "GBP"}
 
 
-def find_currency(text: str, default: str = "EUR") -> str:
+def find_currency(text: str, default: str = "") -> str:
     for sym, code in CURRENCY_SYMBOLS.items():
         if sym in (text or ""):
             return code

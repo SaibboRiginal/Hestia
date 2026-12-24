@@ -49,13 +49,15 @@ def test_memory_roundtrip_by_fact():
 
 
 @pytest.mark.unit
-def test_the_copy_holds_when_the_assistant_writes_with_a_readable_title():
-    """Archive keeps the control state out of the memories; the copy asks for it by its domain."""
-    control = {**_mem(9, '[CONTROL] {"proactive_enabled": true}'), "domain": "user_controls"}
+def test_the_unread_settings_of_an_old_copy_do_not_become_memories():
+    """Up to 1.0.3 a copy held «[CONTROL] {…}» rows, settings that nothing ever read."""
+    written = []
 
     def route(method, endpoint, body=None, query=None, timeout=6):
-        return [control, _mem(2, "Other")] if (query or {}).get("domain") else [_mem(1, "Likes tea")]
-    section = MemorySection(route)
-    recs = section.records()
-    assert [r["row_id"] for r in recs] == [1, 9]
-    assert "CONTROL" not in section.title(recs[1])
+        if method == "GET":
+            return []
+        written.append(body["fact"])
+        return {"id": 1}
+    MemorySection(route).write([{"key": "a", "fact": '[CONTROL] {"proactive_enabled": true}', "domain": "user_controls"},
+                                {"key": "b", "fact": "Likes tea"}], [], mode="merge")
+    assert written == ["Likes tea"]

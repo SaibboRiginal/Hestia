@@ -407,22 +407,6 @@
   "true",
   "1"
  ],
- "control.hint": [
-  "remind",
-  "notif",
-  "quiet",
-  "proactiv",
-  "stop\\s+(?:asking|sending|writing)",
-  "don'?t\\s+ask",
-  "don'?t\\s+write",
-  "at\\s+night",
-  "more\\s+often",
-  "less\\s+often",
-  "now\\s+and\\s+then",
-  "disturb",
-  "silen",
-  "(?:at|from|until)\\s+\\d"
- ],
  "date.day_after_tomorrow": [
   "day after tomorrow",
   "the day after tomorrow"
@@ -1668,6 +1652,9 @@
   "expedia",
   "hotel",
   "flixbus"
+ ],
+ "plutus.statement.balance": [
+  "balance"
  ],
  "plutus.statement.card": [
   "card"

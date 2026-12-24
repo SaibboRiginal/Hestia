@@ -1,7 +1,7 @@
 """Tests — Oracle FastAPI endpoints (Phase 1.7)
 
 API tests using FastAPI TestClient with OracleEngine fully mocked.
-Tests: /health, /api/logs, /api/format, /api/chat, /api/user/controls,
+Tests: /health, /api/logs, /api/format, /api/chat,
        /api/athena/hints.
 """
 from __future__ import annotations
@@ -35,20 +35,6 @@ def oracle_client():
 
     # /api/format returns a string
     mock_engine.format_payload.return_value = "<b>Risultato formattato</b>"
-
-    # /api/user/controls
-    mock_engine.get_user_controls.return_value = {
-        "proactive_enabled": True,
-        "allowed_categories": ["alerts", "tasks"],
-        "quiet_hours": {"enabled": False, "start": "22:00", "end": "07:00"},
-        "reminder_aggressiveness": "normal",
-        "dont_ask_again": [],
-        "reset_scope": "primary",
-    }
-    mock_engine.update_user_controls.return_value = (
-        {"proactive_enabled": False, "allowed_categories": ["alerts"]},
-        True,
-    )
 
     # /api/athena/hints
     mock_engine.ingest_athena_hint.return_value = {

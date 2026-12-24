@@ -28,6 +28,8 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_athena.consolidator")
 
+DECAY_FLOOR = 0.2     # the least a preference can weigh: last in the list, still there
+
 # ── Config ──────────────────────────────────────────────────────────────────
 
 # Default agenda window (Chronos, key "athena.consolidation"): registered by the runtime,
@@ -332,15 +334,16 @@ class MemoryConsolidator:
         return True
 
     def _decay_old_preferences(self, existing_memories: list[dict]) -> int:
-        """Reduce weight of preferences not mentioned in >90 days. Returns count decayed."""
+        """A preference not confirmed for a long time loses importance (it goes down the list Oracle reads), never below
+        ``DECAY_FLOOR`` and never away by itself: an allergy said once is still true. Returns how many changed."""
         decayed = 0
         cutoff = (datetime.now() - timedelta(days=get_int(S.MEMORY_PREFERENCE_DECAY_DAYS))).isoformat()
         for mem in existing_memories:
-            updated_at = mem.get("updated_at", mem.get("created_at", ""))
-            if updated_at and updated_at < cutoff:
-                current_weight = float(mem.get("weight", 1.0))
-                gone = current_weight <= 0.2
-                after = {"is_active": False} if gone else {"weight": round(current_weight * 0.7, 2)}
+            touched = mem.get("updated_at") or mem.get("created_at") or ""      # never changed = ``updated_at`` empty
+            weight = mem.get("weight")
+            current_weight = 1.0 if weight is None else float(weight)
+            if touched and touched < cutoff and current_weight > DECAY_FLOOR:
+                after = {"weight": max(DECAY_FLOOR, round(current_weight * 0.7, 2))}
                 try:
                     resp = requests.patch(f"{self._archive_route}/memory/{mem.get('id')}", json=after, timeout=8)
                     routed = resp.json() if resp.content else {}
@@ -349,9 +352,8 @@ class MemoryConsolidator:
                 except Exception as exc:  # noqa: BLE001
                     logger.warning("[🔄] event=consolidator_decay_failed id=%s error=%s", mem.get("id"), exc)
                     continue
-                self.learning.record("retire" if gone else "decay", mem.get("id"),
-                                     before={"is_active": True} if gone else {"weight": current_weight},
-                                     after=after, fact=str(mem.get("fact") or ""))
+                self.learning.record("decay", mem.get("id"), before={"weight": current_weight}, after=after,
+                                     fact=str(mem.get("fact") or ""))
                 decayed += 1
         return decayed
 

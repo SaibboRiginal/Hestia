@@ -14,7 +14,6 @@ from core.oracle_engine import OracleEngine
 from core.services import assistant_profile, chat_sessions
 from core.services import turn_trace
 from core.services.memory_service import MemoryUnavailable
-from core.services.user_control_service import ControlsUnavailable
 from hestia_common import input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
@@ -948,15 +947,6 @@ class SteerRequest(BaseModel):
     id: Optional[str] = None   # the client's id of the text: the signal chat.steer_taken gives it back
 
 
-class UserControlsPatch(BaseModel):
-    proactive_enabled: Optional[bool] = None
-    allowed_categories: Optional[list[str]] = None
-    quiet_hours: Optional[dict] = None
-    reminder_aggressiveness: Optional[str] = None
-    dont_ask_again: Optional[list[str]] = None
-    reset_scope: Optional[str] = None
-
-
 QualityLabel = Literal["excellent", "good", "mixed", "poor", "rejected"]
 
 
@@ -1510,36 +1500,6 @@ def stop_turn_endpoint(body: dict = Body(...)):
 def open_questions_endpoint(session_id: str):
     """Questions the assistant asked in this session still waiting for an answer (clients redraw them after a reload)."""
     return {"session_id": session_id, "questions": engine.open_questions(session_id)}
-
-
-@app.get("/api/user/controls")
-def get_user_controls_endpoint():
-    """Read durable user controllability settings."""
-    try:
-        return {"controls": engine.get_user_controls()}
-    except ControlsUnavailable as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    except Exception as e:
-        logger.exception(
-            "event=unhandled_error_get_user_controls Unhandled error in get user controls endpoint")
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@app.post("/api/user/controls")
-def update_user_controls_endpoint(req: UserControlsPatch):
-    """Apply partial updates to durable user controllability settings."""
-    try:
-        controls, saved = engine.update_user_controls(
-            req.model_dump(exclude_none=True),
-            source="api",
-        )
-        return {"updated": bool(saved), "controls": controls}
-    except ControlsUnavailable as e:
-        raise HTTPException(status_code=502, detail=str(e))
-    except Exception as e:
-        logger.exception(
-            "event=unhandled_error_update_user_controls Unhandled error in update user controls endpoint")
-        raise HTTPException(status_code=500, detail=str(e))
 
 
 @app.post("/api/feedback", response_model=FeedbackResponse)

@@ -18,7 +18,6 @@
 | `test_oracle_api.py` | 21 | 54% (main.py) | ✅ PASSING |
 | `test_oracle_engine_core.py` | 50 | 72% | ✅ PASSING |
 | `test_stream_emitter.py` | 19 | 100% | ✅ PASSING |
-| `test_user_control_service.py` | 21 | 80% | ✅ PASSING |
 | `test_live_all_tools.py` | 24 | llm_live | ✅ PASSING |
 | `test_live_tool_calling_comprehensive.py` | 10 | llm_live | ✅ PASSING |
 | **TOTAL** | **302** | **55% overall / 72%+ core** | ✅ |

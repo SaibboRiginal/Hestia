@@ -100,13 +100,18 @@ def number(value: Any, digits: int = 1, lang: str | None = None) -> str:
     return localized(text, lang)
 
 
-def money(value: Any, lang: str | None = None) -> str:
-    """``1234.5`` → «1.234,50 €» (Italian) · «€1,234.50» (English): the owner's language."""
+SYMBOLS = {"EUR": "€", "USD": "$", "GBP": "£"}
+
+
+def money(value: Any, lang: str | None = None, currency: str = "EUR") -> str:
+    """``1234.5`` → «1.234,50 €» (Italian) · «€1,234.50» (English): the owner's language. A currency with no sign of
+    its own is written with its code («1.234,50 CHF»)."""
     from . import i18n
     try:
         n = float(value)
     except (TypeError, ValueError):
         return ""
     if str(lang or i18n.current())[:2] == "en":
-        return f"-€{abs(n):,.2f}" if n < 0 else f"€{n:,.2f}"
-    return localized(f"{n:,.2f}", lang) + " €"
+        sign = SYMBOLS.get(currency, f"{currency} ")
+        return f"-{sign}{abs(n):,.2f}" if n < 0 else f"{sign}{n:,.2f}"
+    return localized(f"{n:,.2f}", lang) + f" {SYMBOLS.get(currency, currency)}"

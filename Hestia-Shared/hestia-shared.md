@@ -720,6 +720,8 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates. a number typed in words answers 422 in every module (`input_errors`); a name made only of signs finds nobody (`search.named`). `web_origin.accept_home_pages(app)` in place of `CORSMiddleware(allow_origins=["*"])`: scripts of pages that are not at home get 403. The kit: `hxk-quicklog` undoes the day it marked, `hxk-field` reads decimals with a comma in every browser and says «Choose…» for a choice not made, `hxk-connections` keeps the cards of a module that misses an answer, `hxk-list` works from the keyboard, charts write numbers in the owner's language. catalog of the texts: a few new Italian entries (weeks, tools).
 
+**2026-12-24** (dossier `docs/work/2026-12-24-nothing-lost`): `display.money(value, lang, currency)` writes any currency («30,00 $», «12,00 CHF»); words `plutus.statement.balance` added, `control.hint` taken away.
+
 ### Finding a thing by its name (`hestia_common.search`, 2026-12-24)
 
 `named(ref, rows, name)` finds the record a person (or a model) names: exact name, then name contained, then every content
