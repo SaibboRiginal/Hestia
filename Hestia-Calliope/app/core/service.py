@@ -53,6 +53,10 @@ class Documents:
         return meta["blob_id"]
 
     def _drop_blob(self, blob_id: str) -> None:
+        """Its record is already gone or points elsewhere; the same bytes are one file in Archive (a copy, the same
+        upload twice), so it goes only with the last document that holds it."""
+        if any(d.get("blob_id") == blob_id for d in self.store.items("document")):
+            return
         try:
             self.hub.ok("archive", "DELETE", f"api/blobs/{blob_id}", timeout=10)
         except Exception as exc:
@@ -79,6 +83,9 @@ class Documents:
             data = render(fmt, blocks, title, theme)
         except RenderError as exc:
             raise Invalid(str(exc)) from None
+        except Exception as exc:                                 # noqa: BLE001 — a layout the format cannot hold
+            logger.warning("[🔄] event=calliope_render_failed format=%s error=%s", fmt, exc)
+            raise Invalid(tr("I can't lay out this document: make the tables and the words simpler")) from None
         verdict = check(fmt, data, title, [str(m)[:200] for m in must][:20])
         if not verdict["ok"]:
             logger.warning("event=calliope_check_failed format=%s missing=%d", fmt, len(verdict["missing"]))
@@ -169,8 +176,10 @@ class Documents:
     def trash(self) -> dict:
         """What was thrown away: a folder counts once, its content comes back with it."""
         self.store.refresh()
-        return {"items": sorted((self._shown(d) for d in self.store.items("document") if d.get("trashed_at")), key=lambda d: d["trashed_at"], reverse=True),
-                "folders": sorted((f for f in self.store.items("folder") if f.get("trashed_at")), key=lambda f: f["trashed_at"], reverse=True)}
+        docs, dirs = list(self.store.items("document")), list(self.store.items("folder"))
+        inside = lambda f: {"files": sum(d.get("folder") == f["id"] for d in docs), "folders": sum(x.get("parent") == f["id"] for x in dirs)}
+        return {"items": sorted((self._shown(d) for d in docs if d.get("trashed_at")), key=lambda d: d["trashed_at"], reverse=True),
+                "folders": sorted(({**f, **inside(f)} for f in dirs if f.get("trashed_at")), key=lambda f: f["trashed_at"], reverse=True)}
 
     def find(self, did: str) -> dict:
         self.store.refresh()
@@ -353,9 +362,10 @@ class Documents:
             for d in [d["id"] for d in self.store.items("document") if d.get("folder") == eid]:
                 self.delete(d)
         else:
-            self._drop_blob(rec["blob_id"])
             self.store.delete("text", eid)
         self.store.delete(kind, eid)
+        if kind == "document":
+            self._drop_blob(rec["blob_id"])
         return {"deleted": True, "title": rec.get("title") or rec.get("name")}
 
     def empty_trash(self) -> dict:

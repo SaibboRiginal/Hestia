@@ -101,7 +101,8 @@ class Letters:
             rule = (matched or {}).get(h["id"]) or (old or {}).get("rule") or next((r["id"] for r in rules if header_match(r, h)), "")
             data = {**{k: v for k, v in (old or {}).items() if k != "id"}, "who": who, "address": address, "subject": h.get("subject") or "",
                     "words": str(h.get("snippet") or "")[:240], "at": h.get("created_at"), "thread": h.get("thread_id") or h["id"],
-                    "message_id": h.get("message_id") or "", "unread": "UNREAD" in labels, "rule": rule, "gone": False,
+                    "message_id": h.get("message_id") or "",
+                    **({"reply_to": h["reply_to"]} if h.get("reply_to") else {}), "unread": "UNREAD" in labels, "rule": rule, "gone": False,
                     "news": bool(labels & NEWS_LABELS)}
             if old and {k: v for k, v in old.items() if k != "id"} == data:
                 continue
@@ -156,7 +157,14 @@ class Letters:
         out: dict[str, str] = {}
         for r in self.rules():
             for q in r.get("queries") or []:
-                for m in self._search(f"{q} in:inbox newer_than:{WAIT_DAYS}d"):
+                try:
+                    found = self._search(f"{q} in:inbox newer_than:{WAIT_DAYS}d")
+                except LookupError:
+                    raise
+                except Exception as exc:            # one search that fails never hides the whole mailbox
+                    logger.warning("[🔄] event=letters_rule_search_failed rule=%s error=%s", r["id"], exc)
+                    continue
+                for m in found:
                     out.setdefault(m["id"], r["id"])
         return out
 
@@ -318,9 +326,11 @@ class Letters:
         x = self.store.data("letter", id)
         if not x:
             m = self._full(id)
-            x = {"address": person(m.get("from", ""))[1], "subject": m.get("subject") or "", "thread": m.get("thread_id") or "", "message_id": m.get("message_id") or ""}
+            back = m.get("to", "") if "SENT" in (m.get("labels") or []) else m.get("from", "")     # after a mail of ours: to the same person
+            x = {"address": person(back)[1], "reply_to": m.get("reply_to") or "", "subject": m.get("subject") or "", "thread": m.get("thread_id") or "", "message_id": m.get("message_id") or ""}
         subject = x["subject"] if x["subject"].lower().startswith("re:") else f"Re: {x['subject']}"
-        return {"to": x["address"], "subject": subject, "thread_id": x.get("thread") or "", "in_reply_to": x.get("message_id") or ""}
+        # «Reply-To» = where the sender wants the answers (a form, an office): the address in «From» may read nothing
+        return {"to": person(x.get("reply_to") or "")[1] or x["address"], "subject": subject, "thread_id": x.get("thread") or "", "in_reply_to": x.get("message_id") or ""}
 
     def answered(self, id: str) -> None:
         if self.store.data("letter", id):

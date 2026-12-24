@@ -145,3 +145,29 @@ def test_deleting_a_person_takes_the_gift_reminder_off_the_calendar(hp):
     people.gift_state("Anna", "acquerelli", "planned")
     people.delete(p["id"])
     assert ("DELETE", "api/agenda/calendar", {"id": "cal-7"}) in asked
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ───────────
+def test_contact_dates_are_checked_and_never_go_back(hp):
+    people, hub = hp
+    p = people.save({"name": "Luca", "contact_every_days": 10})
+    assert people.list()[0]["contact_due_in"] == 10                    # never heard yet: counted from the day it was asked
+    for bad in ("boh", (people.today() + timedelta(days=2)).isoformat()):
+        with pytest.raises(Invalid):
+            people.contact(p["id"], when=bad)
+    people.contact(p["id"])
+    people.contact(p["id"], when="2020-01-01")
+    assert people.find("Luca")["last_contact"] == people.today().isoformat()
+    people.delete(p["id"])
+    assert people.store.items("interaction") == []
+
+
+def test_dates_keep_their_notice_and_are_not_doubled(hp):
+    people, _ = hp
+    p = people.save({"name": "Ada", "birthday": "14/02", "lead_days": 20, "notes": None})
+    assert p["notes"] == "" and people.save({"birthday": "15/02"}, p["id"])["dates"][0]["lead_days"] == 20
+    for day in ("10/06", "11/06"):
+        out = people.save({"dates": [{"label": "Laurea", "day": day}]}, p["id"])
+    assert [d["day"] for d in out["dates"] if d["label"] == "Laurea"] == ["06-11"]
+    with pytest.raises(Invalid):
+        people.save({"contact_every_days": "spesso"}, p["id"])

@@ -35,11 +35,30 @@ def ffmpeg_available() -> bool:
 def _ffmpeg(data: bytes, out_args: list[str], timeout: float = 120) -> bytes:
     if not ffmpeg_available():
         raise AudioError(tr("ffmpeg not installed"))
-    proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", *out_args, "pipe:1"],
-                          input=data, capture_output=True, timeout=timeout)
+    try:
+        proc = subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-vn", *out_args, "pipe:1"],
+                              input=data, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise AudioError(tr("the conversion took too long")) from exc
     if proc.returncode != 0 or not proc.stdout:
         raise AudioError((proc.stderr or b"conversion failed").decode(errors="replace")[:300])
     return proc.stdout
+
+
+def speech_seconds(wav16k: bytes, threshold: float = 0.015) -> float:
+    """How many seconds of a 16-bit WAV carry a voice (RMS of 100 ms windows over ``threshold``)."""
+    try:
+        frames, rate, width, channels = wav_frames(wav16k)
+    except Exception:
+        return 0.0
+    win = max(1, rate // 10) * 2 * channels
+    if width != 2:
+        return 0.0
+    loud = 0
+    for at in range(0, len(frames) - win + 1, win):
+        values = struct.unpack(f"<{win // 2}h", frames[at:at + win])
+        loud += math.sqrt(sum(v * v for v in values) / len(values)) / 32768.0 >= threshold
+    return round(loud / 10, 1)
 
 
 def is_wav16k(data: bytes) -> bool:
@@ -207,6 +226,8 @@ class SentenceCutter:
         for m in _SENTENCE_END.finditer(self.buf):
             if m.end() >= len(self.buf) and not m.group(0).endswith(("\n", " ")):
                 break                                # punctuation at the very end: the sentence may continue
+            if self.buf.count("```", start, m.end()) % 2:
+                continue                             # inside a code block: it is skipped whole, never read in pieces
             piece = self.buf[start:m.end()].strip()
             if len(piece) >= self.min_chars:
                 out.append(piece)

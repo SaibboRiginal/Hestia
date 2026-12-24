@@ -155,12 +155,12 @@ class Dispatcher:
         owner = owner.strip()
         if not owner:
             raise ValueError("owner required")
+        if any(not str(r.get("key") or "").strip() or not r.get("path") or not r.get("domain") for r in rules):
+            raise ValueError("each rule needs key, path and domain")
         writes, backfill, keep = [], [], set()
         with self._lock:
             for rule in rules:
                 key = str(rule.get("key") or "").strip()
-                if not key or not rule.get("path") or not rule.get("domain"):
-                    raise ValueError("each rule needs key, path and domain")
                 sid = f"{owner}:{key}"
                 keep.add(sid)
                 current = self.subs.get(sid)
@@ -207,9 +207,10 @@ class Dispatcher:
                       key=lambda s: s["id"])
 
     # ── matching & delivery ──────────────────────────────────────────────────
-    def _hecate_search(self, q: str, since: datetime, limit: int = 200) -> list[dict] | None:
+    def _hecate_search(self, q: str, since: datetime, limit: int = 200, light: bool = False) -> list[dict] | None:
         status, payload = self.hub("hecate", "GET", "api/gateway/email/messages",
-                                   query={"q": q, "since": since.date().isoformat(), "limit": limit}, timeout=90)
+                                   query={"q": q, "since": since.date().isoformat(), "limit": limit,
+                                                            **({"light": "true"} if light else {})}, timeout=90)
         if not status or status >= 400 or not isinstance(payload, dict) or payload.get("status") == "error":
             logger.warning("[🔄] event=iris_hecate_search_failed q=%s status=%s", q, status)
             return None
@@ -219,13 +220,18 @@ class Dispatcher:
         status, payload = self.hub("hecate", "GET", f"api/gateway/email/messages/{gmail_id}", timeout=30)
         if status and status < 400 and isinstance(payload, dict):
             return payload.get("message")
+        if status == 404:
+            return {}                    # deleted meanwhile: nothing to deliver, and nothing to try again
         logger.warning("[🔄] event=iris_message_fetch_failed id=%s status=%s", gmail_id, status)
         return None
 
     def incoming(self, messages: list[dict], source: str = "watch") -> dict:
         """New mail headers from Hecate → deliver to every matching subscription.
         Returns ``ok=False`` when a matched mail could not be stored (Hecate keeps its cursor and retries)."""
-        self.load()
+        if not self.load():
+            # Who wants which mail is not known yet (just started, Archive away): taken now they would reach nobody.
+            logger.warning("[🔄] event=mail_incoming_postponed count=%d reason=subscriptions_unknown", len(messages))
+            return {"status": "partial", "ok": False, "received": len(messages), "delivered": [], "unmatched": 0, "matched": {}}
         headers = {m["id"]: m for m in messages if m.get("id")}
         self.stats.update(incoming_batches=self.stats["incoming_batches"] + 1,
                           incoming_messages=self.stats["incoming_messages"] + len(headers),
@@ -239,7 +245,7 @@ class Dispatcher:
             if queries and headers:
                 oldest = min((_parse(h.get("created_at")) for h in headers.values()), default=_now())
                 for q in queries:
-                    found = self._hecate_search(q, oldest - timedelta(days=1))
+                    found = self._hecate_search(q, oldest - timedelta(days=1), light=True)
                     if found is None:
                         ok = False
                         continue
@@ -251,7 +257,7 @@ class Dispatcher:
                 if sub.get("senders") or queries or mid not in by_mail:      # words in the subject are the weakest sign
                     by_mail[mid] = sub["id"]
             result = self.deliver(sub, ids, source=source)
-            ok = ok and result["stored"] == len(ids)
+            ok = ok and result["stored"] + result["dropped"] == len(ids)
             delivered.append({"owner": sub["owner"], "key": sub["key"], "count": result["stored"]})
         unmatched = len(set(headers) - matched_any)
         self.stats["unmatched"] = self.stats["unmatched"] + unmatched
@@ -264,10 +270,11 @@ class Dispatcher:
     def deliver(self, sub: dict, gmail_ids: list[str], *, rows: dict[str, dict] | None = None,
                 source: str = "watch") -> dict:
         """Store each mail under the subscriber's domain, then ring the subscriber once."""
-        refs, subjects = [], []
+        refs, subjects, dropped = [], [], 0
         for gid in gmail_ids:
             msg = (rows or {}).get(gid) or self._full(gid)
             if not msg:
+                dropped += msg == {}
                 continue
             ref = f"mail:{sub['domain']}:{gid}"
             record = {"reference_id": ref, "domain": sub["domain"], "source": "email",
@@ -284,6 +291,7 @@ class Dispatcher:
                 refs.append(ref)
                 subjects.append((msg.get("subject") or "")[:80])
             else:
+                dropped += status in (400, 413, 422)     # refused for what it is: offered again it would block the others for ever
                 logger.warning("[🔄] event=mail_store_failed owner=%s id=%s status=%s", sub["owner"], gid, status)
         ring_ok = None
         if refs:
@@ -308,7 +316,7 @@ class Dispatcher:
             self.log.appendleft({"at": now, "owner": sub["owner"], "key": sub["key"], "title": sub.get("title"),
                                  "count": len(refs), "subjects": subjects[:3], "ring_ok": ring_ok,
                                  "source": source})
-        return {"stored": len(refs), "ring_ok": ring_ok}
+        return {"stored": len(refs), "ring_ok": ring_ok, "dropped": dropped}
 
     def backfill(self, sid: str, days: int | None = None) -> dict:
         """Deliver the matching mails of the last ``days`` (new subscription or "check now")."""

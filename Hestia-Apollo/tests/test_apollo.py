@@ -171,3 +171,38 @@ def test_endpoints_and_tools(monkeypatch):
     assert c.get("/api/images/models").json()["options"][1] == {"value": "sdxl.safetensors", "label": "sdxl"}
     again = c.post("/api/images/tools/create", json={"prompt": "bluer", "like": out["id"], "strength": 0.3}).json()
     assert again["status"] == "done" and len(comfy.uploads) == 1
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ───────────
+def test_a_job_waits_again_when_the_generator_goes_away(ai):
+    images, _, comfy = ai
+    images.save_flow({"purpose": "generic", "graph": GRAPH})
+    j = images.request("a cat")
+
+    def gone(graph, timeout=600):
+        comfy.up = False
+        raise ComfyError("spento")
+    comfy.run, run = gone, comfy.run
+    assert images.run_next() is False and images.job(j["id"])["status"] == "queued"
+    comfy.run, comfy.up = run, True
+    assert images.run_next() is True and images.job(j["id"])["status"] == "done"
+    j = images.request("a dog")
+    for _ in range(3):                                                # not for ever: the job itself may be what stops it
+        comfy.run, comfy.up = gone, True
+        images.run_next()
+    assert images.job(j["id"])["status"] == "failed"
+
+
+def test_wrong_numbers_are_told(ai):
+    images, _, _ = ai
+    for bad in ({"width": "boh"}, {"width": 10}, {"seed": "x"}, {"strength": 7}):
+        with pytest.raises(Invalid):
+            images.request("a cat", **bad)
+    assert images.request("a cat", image="b9", strength=0)["strength"] == .05
+
+
+def test_a_line_that_falls_is_the_generator_not_answering():
+    comfy = ComfyUI("http://127.0.0.1:9")
+    with pytest.raises(ComfyError) as told:
+        comfy.run(GRAPH, timeout=1)
+    assert told.value.status == 0 and "refused" not in str(told.value)

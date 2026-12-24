@@ -87,7 +87,7 @@ export function inDays(n: number | null | undefined): string {
 }
 export function money(x: number | null | undefined, currency = 'EUR'): string {
   if (x === null || x === undefined) return '–';
-  return Number(x).toLocaleString(locale(), { style: 'currency', currency });
+  try { return Number(x).toLocaleString(locale(), { style: 'currency', currency: currency || 'EUR' }); } catch { return `${Number(x).toLocaleString(locale())} ${currency}`; }
 }
 export function secs(s: number): string {
   const v = Math.max(0, Math.round(s));

@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 import requests
 
 from . import audio
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import current, t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_echo.standards")
 
@@ -109,9 +109,28 @@ def _http_error(resp: requests.Response, what: str) -> EngineError:
     return EngineError(f"{what}: HTTP {resp.status_code} {resp.text[:200]}", resp.status_code, retry_s)
 
 
+def _num(opts: dict, key: str, default: float) -> float:
+    """An option as a number: 0 is a value of the owner's, only an empty one is the default."""
+    value = opts.get(key)
+    try:
+        return default if value in (None, "") else float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def spoken(language: str | None) -> str:
+    """Two letters of ``language``; «auto» or nothing = the owner's language."""
+    code = str(language or "auto").lower()
+    return current()[:2] if code == "auto" else code[:2]
+
+
 def _lang_region(language: str) -> str:
-    lang = (language or "it").lower()
-    return {"it": "it-IT", "en": "en-US", "es": "es-ES", "fr": "fr-FR", "de": "de-DE"}.get(lang, lang)
+    lang = str(language or "auto").lower()
+    if "-" in lang:
+        return lang.split("-")[0] + "-" + lang.split("-", 1)[1].upper()
+    lang = spoken(lang)
+    return {"it": "it-IT", "en": "en-US", "es": "es-ES", "fr": "fr-FR", "de": "de-DE", "pt": "pt-BR", "ja": "ja-JP",
+            "zh": "cmn-CN", "hi": "hi-IN", "nl": "nl-NL", "pl": "pl-PL", "ru": "ru-RU"}.get(lang, lang)
 
 
 class Standard:
@@ -174,6 +193,7 @@ class WhisperLocal(Standard):
         self._models: dict[tuple[str, str], Any] = {}
         self._lock = threading.Lock()
         self._loading: set[str] = set()
+        self._one = threading.Lock()          # one load at a time: who arrives meanwhile waits, never loads it twice
 
     def _installed(self) -> bool:
         try:
@@ -195,7 +215,26 @@ class WhisperLocal(Standard):
         with self._lock:
             if key in self._models:
                 return self._models[key]
-            self._loading.add(name)
+        with self._one:
+            return self._load(name, device, key)
+
+    @staticmethod
+    def _on_disk(name: str) -> bool:
+        """Its files are here: a start then takes seconds, and a second voice message waits for it."""
+        try:
+            from faster_whisper.utils import download_model
+            download_model(name, cache_dir=str(MODELS_DIR / "whisper"), local_files_only=True)
+            return True
+        except Exception:
+            return False
+
+    def _load(self, name: str, device: str, key: tuple[str, str]):
+        with self._lock:
+            if key in self._models:
+                return self._models[key]
+        if not self._on_disk(name):
+            with self._lock:
+                self._loading.add(name)
         try:
             from faster_whisper import WhisperModel
             model = WhisperModel(name, device=device, compute_type="int8" if device != "cuda" else "float16",
@@ -259,7 +298,7 @@ class Piper(Standard):
         return "ready" if self._installed() else "not_installed"
 
     def voices(self, provider, language="it"):
-        lang = "it" if (language or "auto") == "auto" else language[:2]
+        lang = spoken(language)
         names = {v for pair in PIPER_BY_LANG.values() for v in pair}     # one per kind in every language
         d = MODELS_DIR / "piper"
         if d.is_dir():
@@ -321,15 +360,22 @@ class Piper(Standard):
         import wave
         buf = tempfile.SpooledTemporaryFile()
         with wave.open(buf, "wb") as w:
+            pause = _num(opts, "sentence_silence", 0.2)
             try:                                                # piper-tts ≥ 1.3
                 from piper import SynthesisConfig
-                v.synthesize_wav(text, w, syn_config=SynthesisConfig(
-                    length_scale=float(opts.get("length_scale") or 1.0),
-                    noise_scale=float(opts.get("noise_scale") or 0.667)))
+                rows = v.synthesize(text, syn_config=SynthesisConfig(length_scale=_num(opts, "length_scale", 1.0) or 1.0,
+                                                                     noise_scale=_num(opts, "noise_scale", 0.667)))
+                for n, row in enumerate(rows):                  # one row per sentence: the pause goes between them
+                    if not n:
+                        w.setframerate(row.sample_rate)
+                        w.setsampwidth(row.sample_width)
+                        w.setnchannels(row.sample_channels)
+                    elif pause > 0:
+                        w.writeframes(bytes(int(row.sample_rate * pause) * row.sample_width * row.sample_channels))
+                    w.writeframes(row.audio_int16_bytes)
             except ImportError:                                 # piper-tts 1.2
-                v.synthesize(text, w, length_scale=float(opts.get("length_scale") or 1.0),
-                             noise_scale=float(opts.get("noise_scale") or 0.667),
-                             sentence_silence=float(opts.get("sentence_silence") or 0.2))
+                v.synthesize(text, w, length_scale=_num(opts, "length_scale", 1.0) or 1.0,
+                             noise_scale=_num(opts, "noise_scale", 0.667), sentence_silence=pause)
         buf.seek(0)
         return buf.read(), "audio/wav"
 
@@ -376,7 +422,7 @@ class Kokoro(Standard):
         return "ready" if self._installed() else "not_installed"
 
     def voices(self, provider, language="it"):
-        lang = "it" if (language or "auto") == "auto" else language[:2]
+        lang = spoken(language)
         first = [v for v, _ in KOKORO_VOICES.get(lang, []) + KOKORO_VOICES["en"]]   # the usual ones on top
         order = first + [v for v in KOKORO_ALL if v not in first]
         return [{"id": v, "label": v[3:].replace("_", " ").capitalize(), "lang": self.voice_language(v)}
@@ -460,7 +506,8 @@ class OpenAICompatible(Standard):
                                                  "shimmer")]
 
     def transcribe(self, provider, model, data, mime, language, opts):
-        ext = {"audio/ogg": "ogg", "audio/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav",
+        ext = {"audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "m4a", "audio/flac": "flac", "video/webm": "webm",
+               "video/mp4": "mp4", "audio/mp3": "mp3", "audio/opus": "ogg", "audio/ogg": "ogg", "audio/webm": "webm", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/wav": "wav",
                "audio/x-wav": "wav"}.get(mime.split(";")[0], "wav")
         form = {"model": model or "whisper-1", "response_format": "json",
                 "temperature": str(opts.get("temperature") or 0)}
@@ -506,6 +553,10 @@ class Google(Standard):
                      {"value": "large-home-entertainment-class-device", "label": "Home speakers"}]),
     ]
 
+    def voice_language(self, voice: str) -> str:
+        first = voice.split("-")[0].lower() if voice.count("-") >= 2 else ""
+        return "zh" if first == "cmn" else first
+
     def voices(self, provider, language="it"):
         if provider.get("key"):
             try:
@@ -520,7 +571,7 @@ class Google(Standard):
 
     def transcribe(self, provider, model, data, mime, language, opts):
         body = {"config": {"encoding": "LINEAR16", "sampleRateHertz": 16000,
-                           "languageCode": _lang_region(language if language != "auto" else "it"),
+                           "languageCode": _lang_region(language),
                            "model": model or str(opts.get("recognition_model") or "latest_short"),
                            "enableAutomaticPunctuation": bool(opts.get("punctuation", True))},
                 "audio": {"content": base64.b64encode(data).decode()}}
@@ -535,8 +586,11 @@ class Google(Standard):
     wants_pcm = True
 
     def speak(self, provider, model, voice, text, language, opts):
-        body = {"input": {"text": text},
-                "voice": {"languageCode": _lang_region(language), "name": voice or model or "it-IT-Neural2-A"},
+        name, region = voice or model, _lang_region(language)
+        # A Google voice speaks one language: a text in another one is read by that language's own voice.
+        own = self.voice_language(name)
+        said = {"languageCode": "-".join(name.split("-")[:2]), "name": name} if own and own == spoken(language) else {"languageCode": region}
+        body = {"input": {"text": text}, "voice": said,
                 "audioConfig": {"audioEncoding": "LINEAR16", "speakingRate": float(opts.get("speaking_rate") or 1.0),
                                 "pitch": float(opts.get("pitch") or 0.0)}}
         if opts.get("profile"):

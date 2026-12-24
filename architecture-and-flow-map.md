@@ -312,6 +312,7 @@ Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
    weekly cap).
 2. Module → Hermes `api/events/ingest` with `hestia_common.reminders.reminder_event` (domain `system`, `replaces`,
    `_link`); Hermes delivers to every client of the owner; an answer is routed back to the module.
+   Subscriptions not readable (Archive down) → 503 and nothing dispatched: the caller sends the event again.
 
 ### Oracle offline flow (Oracle down)
 1. Argus' monitor cycle sees Oracle down past `argus.oracle.grace` (60 s) → presence signal `oracle.offline` (Chronos

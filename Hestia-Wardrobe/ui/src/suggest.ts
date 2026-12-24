@@ -47,8 +47,9 @@ export class WardrobeSuggest extends WardrobeElement {
       if (!worn) this.host.toast(tr('Outfit saved'), 'success', { label: tr('Open'), run: () => this.host.navigate('outfit/' + id) });
     }
     if (worn) {
-      const r = await call(this.host, 'POST', `/outfits/${id}/worn`, this.day ? { date: this.day } : {});
-      if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `/wears/${r.data.id}`); this.load(); } });
+      const r = await call(this.host, 'POST', `/outfits/${id}/worn`, {});
+      if (r.ok && r.data.already) this.host.toast(tr('Already marked today'), 'info');
+      else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `/wears/${r.data.id}`); this.load(); } });
     }
     this.load();
   }
@@ -76,12 +77,13 @@ export class WardrobeSuggest extends WardrobeElement {
           <div class="pcs">${s.pieces.map((p: any) => html`<div class="tile" @click=${() => this.host.navigate('items/' + p.id)}>
             <div class="ph">${img(this.host, p.photo, p.name)}</div><div class="tx"><span class="lab">${m?.slots[p.slot] || p.slot}</span><span class="nm">${p.name}</span>${dots(p.colors, 9)}</div></div>`)}</div>
           <div class="reasons">${s.reasons.map((r: string) => html`<span class="pill">${r}</span>`)}</div>
-          <div class="row wrap"><hxk-button variant="primary" size="sm" icon="check" @click=${() => this.save(s, true)}>${this.day ? tr('Mark for that day') : tr('I\'m wearing this')}</hxk-button>
+          <div class="row wrap">${this.day ? nothing : html`<hxk-button variant="primary" size="sm" icon="check" @click=${() => this.save(s, true)}>${tr('I\'m wearing this')}</hxk-button>`}
             ${s.saved ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.host.navigate('outfit/' + s.outfit_id)}>${tr("Open")}</hxk-button>`
               : html`<hxk-button size="sm" icon="plus" @click=${() => this.save(s, false)}>${tr("Save outfit")}</hxk-button>`}
             <span class="grow"></span>
             <hxk-button size="sm" variant="ghost" icon="sparkle" title=${tr("Ask the assistant")} @click=${() => this.host.assistant({ label: tr('What should I wear'), hints: { pieces: s.pieces.map((p: any) => p.id).join(',') },
-              prompt: tr("You propose this: {0}. Is it ok{1}?", s.pieces.map((p: any) => p.name).join(', '), this.occasion ? ' per ' + (vocabOptions(m, 'occasion').find(o => o.key === this.occasion)?.label || this.occasion).toLowerCase() : '') })}></hxk-button></div>
+              prompt: this.occasion ? tr("You propose this: {0}. Is it ok for {1}?", s.pieces.map((p: any) => p.name).join(', '), (vocabOptions(m, 'occasion').find(o => o.key === this.occasion)?.label || this.occasion).toLowerCase())
+                : tr("You propose this: {0}. Is it ok?", s.pieces.map((p: any) => p.name).join(', ')) })}></hxk-button></div>
         </div>`)}</div>`}
     </div>`;
   }

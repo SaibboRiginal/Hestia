@@ -44,7 +44,8 @@ class HygieiaCoach:
             if mode == "daily":
                 out.append({**base, "per": "day", "count": 1})
             elif mode == "fixed_days":
-                out.append({**base, "per": "day", "count": 1, "days": list(c.get("days") or [])})
+                if c.get("days"):                 # no day chosen yet: nothing to plan
+                    out.append({**base, "per": "day", "count": 1, "days": list(c["days"])})
             else:
                 g = goal_state(c, day.routine_days(r["id"]), start - timedelta(days=1), h.week_start())
                 done_in_period = sum(1 for d in day.routine_days(r["id"])

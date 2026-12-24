@@ -17,11 +17,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from providers.google import GmailHistoryExpired, GoogleMailAuthError
+from providers.google import GmailHistoryExpired, GoogleMailAuthError, is_revoked
 
 logger = logging.getLogger("hestia_hecate.mail_watch")
 
-_HEADER_FIELDS = ("id", "message_id", "thread_id", "subject", "from", "to", "date", "created_at", "snippet",
+_HEADER_FIELDS = ("id", "message_id", "thread_id", "subject", "from", "to", "reply_to", "date", "created_at", "snippet",
                   "labels")
 
 
@@ -48,7 +48,9 @@ class MailWatcher:
     def _save(self) -> None:
         try:
             self.state_file.parent.mkdir(parents=True, exist_ok=True)
-            self.state_file.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
+            tmp = self.state_file.with_suffix(".tmp")       # a stop half way never loses the point reached
+            tmp.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
+            tmp.replace(self.state_file)
         except Exception as exc:
             logger.warning("[🔄] event=mail_watch_state_save_failed error=%s", exc)
 
@@ -124,6 +126,8 @@ class MailWatcher:
             logger.warning("[🔄] event=mail_watch_auth_failed error=%s", exc)
             return {"status": "skipped", "reason": "gmail_auth", "action_required": "reauth_google"}
         except Exception as exc:
+            if is_revoked(exc):
+                self.gateway.reset()
             self.state["last_error"] = str(exc)[:300]
             self._save()
             logger.warning("[🔄] event=mail_watch_failed error=%s", exc)

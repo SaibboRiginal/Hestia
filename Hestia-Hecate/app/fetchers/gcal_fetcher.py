@@ -56,10 +56,8 @@ class GCalFetcher(BaseFetcher):
         now = datetime.now(timezone.utc)
         end = now + timedelta(days=90)
 
-        # Use ``since_date`` as the window start but never go before now for
-        # future events (we only want events that haven't passed yet).
-        start = max(since_date.replace(tzinfo=timezone.utc)
-                    if since_date.tzinfo is None else since_date, now)
+        # From ``since_date`` («past days to sync» of the settings) on.
+        start = since_date.replace(tzinfo=timezone.utc) if since_date.tzinfo is None else since_date
 
         query = {
             "start_datetime": start.isoformat(),
@@ -85,12 +83,14 @@ class GCalFetcher(BaseFetcher):
             resp.raise_for_status()
             routed = resp.json() if resp.content else {}
             if int((routed or {}).get("status_code", 500)) >= 400:
-                return []
+                raise RuntimeError(f"calendar not available ({routed.get('status_code')})")
             data = (routed or {}).get("payload") or {}
+            if data.get("provider_errors"):
+                raise RuntimeError("; ".join(str(v)[:200] for v in data["provider_errors"].values()))
         except Exception as exc:
             logger.error(
                 "event=gcal_list_events_call_failed [GCAL] list_events call failed: %s", exc)
-            return []
+            raise                      # «0 events» would read as an empty calendar
 
         events: list[dict] = data.get("events", [])
         return [_normalise(e, "google") for e in events]
@@ -112,7 +112,7 @@ def _normalise(event: dict, source: str) -> dict[str, Any]:
         "description": event.get("description"),
         "start_at": event.get("start_datetime"),
         "end_at": event.get("end_datetime"),
-        "all_day": False,
+        "all_day": len(str(event.get("start_datetime") or "")) == 10,     # a bare date
         "location": event.get("location"),
         "attendees": [],
         "recurrence": None,

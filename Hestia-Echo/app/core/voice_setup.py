@@ -258,6 +258,9 @@ def check(blocks, name: str, language: str = "it") -> dict[str, Any]:
         elif p["type"] == "elevenlabs":
             resp = requests.get(f"{url}/voices", headers={"xi-api-key": p["key"]}, timeout=10)
         else:
+            parts = urlsplit(url if "://" in url else "tcp://" + url)
+            if _probe_wyoming(parts.hostname or "localhost", parts.port or 10300) is None:
+                return {"ok": False, "detail": tr("It does not answer: check the connection.")}
             resp = None
     except Exception as exc:
         logger.info("[🔄] event=voice_setup_check_failed provider=%s error=%s", name, str(exc)[:160])
@@ -270,7 +273,7 @@ def check(blocks, name: str, language: str = "it") -> dict[str, Any]:
     logger.info("event=voice_setup_check_ok provider=%s", name)
     models, voices = _items(std.models(p)), _items(std.voices(p, language))
     # Preselected once the key works, so nothing is asked: the first model and the first voice it lists.
-    return {"ok": True, "detail": tr("The key works."), "models": models, "voices": voices,
+    return {"ok": True, "detail": tr("The key works.") if p["key"] else tr("It answers."), "models": models, "voices": voices,
             "recommended": {"listen": [m["id"] for m in models[:1]], "voice": [v["id"] for v in voices[:1]]}}
 
 

@@ -137,7 +137,7 @@ Going over the last days again without a mailbox that answers says what to check
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Hub or the mail gateway cannot be reached, the answer says only the kind of error; the whole text is in the log.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). mail is kept until the rules are known, a mail that no longer exists or is refused never blocks the others, answers follow «Reply-To», a conversation opens by its id, rules with a search read headers only.
 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 

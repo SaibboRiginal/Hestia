@@ -6,10 +6,12 @@ decide if the house is one to look at; the rest only orders the houses. No model
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from domain.places import city_of, in_place
+from hestia_common import display
 from hestia_common.i18n import t as tr, word_regex
 
 MUSTS = ("balcony", "lift", "parking", "upstairs")
@@ -41,7 +43,9 @@ def ground_floor(floor: Any) -> bool | None:
 
 
 def money(value: float) -> str:
-    return f"{int(value):,} €".replace(",", ".")
+    """«250.000 €» · «€250,000»: no cents, as the price of a house is said, the way of the owner's language."""
+    whole = display.money(int(value))
+    return re.sub(r"[.,]00(?=\D|$)", "", whole)
 
 
 def _check(state: str, text: str, hard: bool = False) -> dict:

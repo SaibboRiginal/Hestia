@@ -12,7 +12,7 @@ from typing import Optional
 from bs4 import BeautifulSoup
 
 from domain.listing_url import normalize_listing_url
-from worker.sites.base import BaseSiteHandler
+from worker.sites.base import BaseSiteHandler, money_in, number_in
 from domain.places import is_area, is_street
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
@@ -496,7 +496,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
             specs["elevator"] = True
         if has("balcony", lowered) or has("terrace", lowered):
             specs["balcony_or_terrace"] = True
-        if has("parking", lowered) or has("parking", lowered) or has("parking", lowered):
+        if has("parking", lowered):
             specs["garage_or_parking"] = True
 
         if has("energy_class", lowered):
@@ -599,8 +599,8 @@ class IdealistaSiteHandler(BaseSiteHandler):
     def _to_int(value) -> Optional[int]:
         if value is None:
             return None
-        match = re.search(r"\d+", str(value))
-        return int(match.group(0)) if match else None
+        number = number_in(value)
+        return int(number) if number is not None else None
 
     @staticmethod
     def _to_number(value) -> Optional[float | int]:
@@ -631,18 +631,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         match = re.search(r"(19\d{2}|20\d{2})", str(text))
         return int(match.group(1)) if match else None
 
-    @staticmethod
-    def _extract_money_int(text: str) -> Optional[int]:
-        # Handles formats like "125.000 €" or "1.667 €/m²".
-        if not text:
-            return None
-        match = re.search(r"(?<![\d.])([\d.]{2,})\s*€", str(text))
-        if not match:
-            return None
-        try:
-            return int(match.group(1).replace(".", ""))
-        except Exception:
-            return None
+    _extract_money_int = staticmethod(money_in)
 
     @staticmethod
     def _prefer_summary(current: str, candidate: str, min_len: int = 80) -> str:

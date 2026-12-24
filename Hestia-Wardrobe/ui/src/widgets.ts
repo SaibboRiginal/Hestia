@@ -45,7 +45,8 @@ export class WardrobeSuggestWidget extends Widget {
     let id = s.outfit_id;
     if (!id) { const r = await call(this.host, 'POST', '/suggest/save', { slots: s.slots, name: s.name }); if (!r.ok) return; id = r.data.id; }
     const r = await call(this.host, 'POST', `/outfits/${id}/worn`, {});
-    if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: () => call(this.host, 'DELETE', `/wears/${r.data.id}`) });
+    if (r.ok && r.data.already) this.host.toast(tr('Already marked today'), 'info');
+    else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: () => call(this.host, 'DELETE', `/wears/${r.data.id}`) });
   }
   render() {
     const res = this.res;
@@ -122,7 +123,7 @@ export class WardrobeKpiWidget extends Widget {
     if (!s) return html`<hxk-state kind="error" text=${tr("Unavailable")}></hxk-state>`;
     const t = s.totals;
     if (this.size === 's') return html`<div class="w click" @click=${() => this.host.navigate('stats')}>
-      <span class="small muted">${tr("Wardrobe")}</span><div class="big">${t.pieces}</div><span class="small muted">${t.outfits} ${"outfit"}${s.laundry?.length ? tr(" · {0} in the laundry", s.laundry.length) : ''}</span></div>`;
+      <span class="small muted">${tr("Wardrobe")}</span><div class="big">${t.pieces}</div><span class="small muted">${plural(t.outfits, 'outfit', 'outfits')}${s.laundry?.length ? tr(" · {0} in the laundry", s.laundry.length) : ''}</span></div>`;
     return html`<div class="w click" @click=${() => this.host.navigate('stats')}>
       <hxk-stat .items=${[{ label: tr('Items'), value: t.garments }, { label: tr('Shoes'), value: t.shoes }, { label: tr('Accessories'), value: t.accessories }, { label: tr('Outfit'), value: t.outfits }]}></hxk-stat>
       ${s.gaps?.length ? html`<span class="small muted truncate">${tr("Missing: {0}", s.gaps[0].toLowerCase())}</span>` : nothing}</div>`;

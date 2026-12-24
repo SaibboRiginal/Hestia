@@ -301,14 +301,15 @@ def settings_reject(proposal_id: str, body: dict | None = None):
 @app.post("/api/settings/key/{key}/undo-propose")
 def settings_undo_propose(key: str, body: dict | None = None):
     """Assistant undo: proposes the value before the last change (still confirmed by the user)."""
-    rows = themis.history(key, limit=1)
+    scope, scope_id = themis.owner_target(key)
+    rows = themis.history(key, scope=scope, scope_id=scope_id, limit=1)
     if not rows:
         raise ThemisError(tr("nothing to undo"), 404)
     d = registry.definition(key) or {}
     old = rows[0].get("old_value")
     return themis.propose(key, d.get("default") if old is None else old,
                           proposer=str((body or {}).get("proposer") or "oracle"),
-                          reason=str((body or {}).get("reason") or tr("undo the last change")))
+                          reason=str((body or {}).get("reason") or tr("undo the last change")), scope=scope, scope_id=scope_id)
 
 
 # ── MCP tools (aggregated by Hestia-MCP; the assistant uses them on demand) ──

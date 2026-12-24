@@ -41,7 +41,7 @@ export class WardrobeCollections extends WardrobeElement {
       ${t ? html`<div class="card col"><h2>${tr("Suitcase")}</h2><div class="form">
           <input class="in" placeholder=${tr("Where (e.g. Milan)")} .value=${t.place} @input=${(e: any) => (this.trip = { ...t, place: e.target.value })}>
           <label class="row small">${tr("From")} <input class="in" type="date" .value=${t.from} @change=${(e: any) => (this.trip = { ...t, from: e.target.value })}></label>
-          <label class="row small">Al <input class="in" type="date" .value=${t.to} min=${t.from} @change=${(e: any) => (this.trip = { ...t, to: e.target.value })}></label>
+          <label class="row small">${tr("To")} <input class="in" type="date" .value=${t.to} min=${t.from} @change=${(e: any) => (this.trip = { ...t, to: e.target.value })}></label>
           <select class="in" @change=${(e: any) => (this.trip = { ...t, occasion: e.target.value })}><option value="">${tr("Occasion…")}</option>${vocabOptions(m, 'occasion').map(o => html`<option value=${o.key}>${o.label}</option>`)}</select>
           <input class="in" inputmode="decimal" placeholder=${tr("Temperature °C (empty = forecast)")} .value=${t.temp_c} @input=${(e: any) => (this.trip = { ...t, temp_c: e.target.value })}>
           <label class="row small"><input type="checkbox" .checked=${!!t.rain} .indeterminate=${t.rain === null} @change=${(e: any) => (this.trip = { ...t, rain: e.target.checked })}> ${tr("rain")}${t.rain === null ? tr(' (from the forecast)') : ''}</label>

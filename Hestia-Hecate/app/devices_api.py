@@ -186,9 +186,16 @@ def agenda_rules() -> list[dict]:
 # ── Phone ────────────────────────────────────────────────────────────────────
 _seen_wifi: list[str] = []      # Wi-Fi names the phone reported, latest first (memory only, at most 5)
 
+def _yes_no(value) -> bool | None:
+    """The phone's apps often send words («true», «1») instead of a JSON boolean."""
+    if isinstance(value, bool):
+        return value
+    return {"true": True, "1": True, "on": True, "false": False, "0": False, "off": False}.get(str(value).strip().lower())
+
+
 def _home(wifi: str, explicit) -> bool | None:
-    if isinstance(explicit, bool):
-        return explicit
+    if _yes_no(explicit) is not None:
+        return _yes_no(explicit)
     names = [str(n).strip().casefold() for n in (hecate_settings.get(PHONE_HOME_WIFI) or []) if str(n).strip()]
     if not names:
         return None
@@ -227,8 +234,7 @@ def phone_push(body: dict = Body(...), x_hestia_phone_token: str = Header(defaul
             _seen_wifi.remove(wifi)
         _seen_wifi.insert(0, wifi)
         del _seen_wifi[5:]
-    state = {"home": _home(wifi, body.get("home")), "charging": body.get("charging") if isinstance(
-        body.get("charging"), bool) else None, "battery": body.get("battery"), "at": at}
+    state = {"home": _home(wifi, body.get("home")), "charging": _yes_no(body.get("charging")), "battery": body.get("battery"), "at": at}
     _phone_state.clear()
     _phone_state.update({k: v for k, v in state.items() if v is not None})
     p = _presence()
@@ -284,7 +290,7 @@ def tools(MCPTool) -> list:
                        handler=lambda **kw: {"status": "ok", "tool": name, "params": kw}, method=method, path=path,
                        read_only=name == "garmin_sync",   # a reading: nothing of the owner's changes
                        clients=["telegram", "ui"], response_mode="oracle_natural", telegram_group="system",
-                       telegram={"section": tr("Devices"), **({"label": label} if label else {})})
+                       telegram={"section": "Devices", **({"label": label} if label else {})})
     return [
         t("garmin_status", "Garmin", "Whether the Garmin watch is linked and when the last data was read.", "GET",
           "/api/gateway/garmin/status", label="Garmin"),

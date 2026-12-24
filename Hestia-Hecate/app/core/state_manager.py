@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from datetime import datetime, timedelta
 
@@ -12,8 +13,13 @@ class StateManager:
 
     def _load_state(self) -> dict:
         if os.path.exists(self.filepath):
-            with open(self.filepath, 'r') as f:
-                return json.load(f)
+            try:
+                with open(self.filepath, 'r') as f:
+                    saved = json.load(f)
+                return saved if isinstance(saved, dict) else {}
+            except (OSError, ValueError) as exc:        # cut by a stop half way: the service must start all the same
+                logging.getLogger("hestia_hecate.state").warning(
+                    "[🔄] event=state_file_unreadable file=%s error=%s fallback=empty", self.filepath, exc)
         return {}
 
     def get_last_run_date(self, fetcher_name: str, default_days_back: int = 2) -> datetime:
@@ -28,5 +34,6 @@ class StateManager:
     def mark_as_run(self, fetcher_name: str):
         """Saves today's exact time to memory for this specific fetcher."""
         self.state[fetcher_name] = datetime.now().isoformat()
-        with open(self.filepath, 'w') as f:
+        with open(f"{self.filepath}.tmp", 'w') as f:
             json.dump(self.state, f, indent=4)
+        os.replace(f"{self.filepath}.tmp", self.filepath)

@@ -50,14 +50,22 @@ def to_html(fmt: str, data: bytes) -> str:
         return "".join(f"<p>{escape(line)}</p>" for p in PdfReader(io.BytesIO(data)).pages for line in (p.extract_text() or "").splitlines() if line.strip())
     if fmt == "csv":
         import csv
-        text = data.decode("utf-8", "replace")
+        text = _text(data)
         dialect = ";" if text[:2000].count(";") > text[:2000].count(",") else ","
         return _table([r for _, r in zip(range(MAX_ROWS), csv.reader(io.StringIO(text), delimiter=dialect)) if any(r)])
     if fmt in ("html", "htm"):
-        return data.decode("utf-8", "replace")
+        return _text(data)
     if fmt in TEXTS:
-        return "".join(f"<p>{escape(line)}</p>" for line in data.decode("utf-8", "replace").splitlines() if line.strip())
+        return "".join(f"<p>{escape(line)}</p>" for line in _text(data).splitlines() if line.strip())
     return ""
+
+
+def _text(data: bytes) -> str:
+    """UTF-8 as today's programs write it, else the Windows letters of the older ones."""
+    try:
+        return data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return data.decode("cp1252", "replace")
 
 
 def _table(rows: list[list[str]]) -> str:

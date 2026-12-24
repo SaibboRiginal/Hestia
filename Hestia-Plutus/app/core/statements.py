@@ -40,7 +40,10 @@ def _date(text: str) -> date | None:
     m = re.match(r"(\d{1,2})\s+([a-zA-Z]{3,9})\.?\s+(\d{4})", text)
     if m:
         month = _month_abbr(m.group(2))
-        return date(int(m.group(3)), month, int(m.group(1))) if month else None
+        try:
+            return date(int(m.group(3)), month, int(m.group(1))) if month else None
+        except ValueError:
+            return None
     return _d(text)
 
 
@@ -216,17 +219,17 @@ class Statements:
         removed = 0
         for t in self.p._tx_rows():
             if t.get("import_id") == iid:
-                self.p.store.delete("tx", t["id"])
+                self.p.delete_tx(t["id"])
                 removed += 1
         self.p.store.upsert("import", iid, {**{k: v for k, v in imp.items() if k != "id"}, "status": "undone",
                                             "undone_at": now_iso(), "removed": removed})
         return {"id": iid, "status": "undone", "removed": removed}
 
-    def covers_month(self, start: date, end: date, account: str = "hype") -> bool:
-        """Is there a committed import of ``account`` reaching the last days of [start, end)?"""
-        last_days = date.fromordinal(end.toordinal() - 5).isoformat()
-        first_days = date.fromordinal(start.toordinal() + 5).isoformat()
-        return any(i.get("account") == account and i.get("status") == "committed" and i.get("period")
+    def covers_month(self, start: date, end: date) -> bool:
+        """Is there a committed import of any bank for [start, end)? Its first and last movement can be some days inside."""
+        last_days = date.fromordinal(end.toordinal() - 12).isoformat()
+        first_days = date.fromordinal(start.toordinal() + 12).isoformat()
+        return any(i.get("status") == "committed" and i.get("period")
                    and i["period"][1] >= last_days and i["period"][0] <= first_days for i in self.imports())
 
     # ── blobs (Archive) ──────────────────────────────────────────────────────

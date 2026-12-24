@@ -3,7 +3,8 @@ from typing import Any, Optional
 import requests
 
 from domain.places import in_place
-from domain.wish import has_all
+from core.archive_client import ArchiveDown
+from domain.wish import has_all, money
 from tools.geocoding import GeocodingService, extract_city_from_text, haversine_km
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from hestia_common.i18n import t as tr, words  # fixed texts in the owner's language
@@ -103,16 +104,16 @@ class ScoutRetrievalService:
                 timeout=9,
             )
             if response.status_code != 200:
-                return []
+                raise ArchiveDown("listing search")
             routed = response.json() or {}
             if int(routed.get("status_code", 500)) >= 400:
-                return []
+                raise ArchiveDown("listing search")
             rows = routed.get("payload") or []
             return rows if isinstance(rows, list) else []
 
         response = requests.post(search_url, json=payload, timeout=8)
         if response.status_code != 200:
-            return []
+            raise ArchiveDown("listing search")
         rows = response.json() or []
         return rows if isinstance(rows, list) else []
 
@@ -235,10 +236,7 @@ class ScoutRetrievalService:
         if value is None:
             return ""
         try:
-            n = float(value)
-            if n >= 1000000:
-                return f"{n/1000000:.1f}M €"
-            return f"{int(n):,} €".replace(",", ".")
+            return money(float(value))
         except (ValueError, TypeError):
             return str(value)
 
@@ -262,9 +260,10 @@ class ScoutRetrievalService:
             return ""
 
     def search(self, req: RealEstateSearchRequest) -> list[dict]:
-        # The houses the owner discarded stay out of every search (they still are on the page under «Discarded»).
+        # The houses the owner discarded and the sold ones stay out of every search (they still are on the page).
         entities = [e for e in self._fetch_archive_entities(req)
-                    if str(e.get("user_flag") or "").strip().lower() != "discarded"]
+                    if str(e.get("user_flag") or "").strip().lower() != "discarded"
+                    and str(e.get("listing_status") or "").strip().lower() != "sold"]
 
         if req.must:
             entities = [e for e in entities if has_all(e.get("specs") if isinstance(e.get("specs"), dict) else {}, req.must)]

@@ -5,6 +5,7 @@ Archive stores rows as JSON; everything about their meaning lives here. Labels a
 from __future__ import annotations
 
 import re
+import unicodedata
 import uuid
 from datetime import date, datetime
 from typing import Any
@@ -129,9 +130,10 @@ def _keys(value: Any, allowed: dict | set | None = None, limit: int = 30) -> lis
 
 
 def slug(value: Any) -> str:
-    s = str(value or "").strip().lower()
-    s = (s.replace("à", "a").replace("è", "e").replace("é", "e").replace("ì", "i").replace("ò", "o").replace("ù", "u"))
-    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")[:40]
+    """A key from a label: accents fall, letters of every alphabet stay (a label in Greek keeps a key of its own)."""
+    s = unicodedata.normalize("NFD", str(value or "").strip().lower())
+    s = unicodedata.normalize("NFC", "".join(c for c in s if not unicodedata.combining(c)))
+    return re.sub(r"[\W_]+", "_", s).strip("_")[:40]
 
 
 def _int(value: Any, lo: int, hi: int, default: int | None = None) -> int | None:
@@ -139,7 +141,7 @@ def _int(value: Any, lo: int, hi: int, default: int | None = None) -> int | None
         return default
     try:
         n = int(round(float(str(value).replace(",", "."))))
-    except ValueError:
+    except (ValueError, OverflowError):
         raise Invalid(tr("invalid number: {0!r}", value))
     return max(lo, min(hi, n))
 
@@ -197,7 +199,7 @@ def colors(value: Any, vocab: dict[str, dict] | None = None) -> list[dict]:
     vocab = vocab or {}
     by_label = {slug(v.get("label")): k for k, v in vocab.items()}
     out = []
-    for c in value[:6]:
+    for c in ([value] if isinstance(value, dict) else list(value))[:6]:
         if isinstance(c, dict):
             name, hexv, share = c.get("name") or c.get("key") or c.get("label"), c.get("hex"), c.get("share")
         else:
@@ -230,6 +232,8 @@ def piece(data: dict, categories: dict[str, dict], color_vocab: dict[str, dict] 
     if cat.get("parent"):                     # a subcategory was given as category
         sub_key, cat = cat["key"], categories.get(cat["parent"], cat)
     sub = categories.get(sub_key) if sub_key else None
+    if sub and sub.get("parent") != cat["key"]:      # left from another category
+        sub = None
     kind = slug(data.get("kind")) or (sub or cat).get("kind") or "garment"
     if kind not in KINDS:
         raise Invalid(tr("invalid type '{0}'", kind))
@@ -380,7 +384,7 @@ def vocabulary(name: str, values: list[dict]) -> list[dict]:
         if not key or key in seen:
             continue
         seen.add(key)
-        item = {"key": key, "label": label or key, "order": int(v.get("order", i)), "hidden": bool(v.get("hidden"))}
+        item = {"key": key, "label": label or key, "order": _int(v.get("order"), 0, 100000, i), "hidden": bool(v.get("hidden"))}
         if name == "category":
             kind = slug(v.get("kind")) or "garment"
             item.update({"kind": kind if kind in KINDS else "garment", "slot": slug(v.get("slot")) if slug(v.get("slot")) in SLOTS else "top",

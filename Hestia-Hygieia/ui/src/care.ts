@@ -27,6 +27,8 @@ export function howLong(days: number): string {
   if (days < 60) return tr('{0} weeks', Math.round(days / 7));
   return days < 700 ? tr('{0} months', Math.round(days / 30)) : tr('more than two years');
 }
+/** «expires today», «expires in 3 weeks», «expired 4 d ago». */
+export const expiresIn = (days: number) => days < 0 ? tr('alt::expired {0} d ago', -days) : days === 0 ? tr('expires today') : tr('alt::expires in {0}', howLong(days));
 /** The line under a product: what comes first between its end and its expiry. `soon` = time to act. */
 export function lasting(p: any): { text: string; soon: boolean } {
   const e = p.finish_estimate, x = p.expires_in;
@@ -34,7 +36,7 @@ export function lasting(p: any): { text: string; soon: boolean } {
   if (p.status === 'discarded') return { text: tr('thrown away'), soon: false };
   if (p.status === 'paused') return { text: tr('f::on pause'), soon: false };
   if (x !== null && x !== undefined && x < 0) return { text: tr('alt::expired {0} d ago', -x), soon: true };
-  if (x !== null && x !== undefined && x <= 120 && (e?.days_left == null || x < e.days_left)) return { text: x > 45 ? tr('expires in {0}', monthName(p.expiry)) : tr('alt::expires in {0}', howLong(x)), soon: x <= 45 };
+  if (x !== null && x !== undefined && x <= 120 && (e?.days_left == null || x < e.days_left)) return { text: x > 45 ? tr('expires in {0}', monthName(p.expiry)) : expiresIn(x), soon: x <= 45 };
   if (p.status === 'stock') return { text: tr('never opened'), soon: false };
   if (e?.days_left != null) return { text: (e.guess ? tr('about') + ' ' : '') + howLong(e.days_left), soon: e.days_left <= 14 };
   return { text: p.level === 'almost_empty' ? tr('almost finished') : p.uses ? tr('{0} uses', p.uses) : tr('just opened'), soon: p.level === 'almost_empty' };

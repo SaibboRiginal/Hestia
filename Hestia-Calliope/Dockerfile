@@ -15,6 +15,8 @@ FROM python:3.12-slim
 WORKDIR /code
 
 COPY Hestia-Calliope/requirements.txt /code/requirements.txt
+# Every European letter in a PDF (the fonts of the format itself stop at Western ones)
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-liberation && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir --upgrade -r /code/requirements.txt
 
 COPY Hestia-Shared/hestia_common /code/hestia_common

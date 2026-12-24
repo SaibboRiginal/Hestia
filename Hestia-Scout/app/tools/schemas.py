@@ -1,5 +1,6 @@
 from typing import Optional
 
+from hestia_common.typed_numbers import typed_number
 from pydantic import BaseModel, Field, model_validator
 
 
@@ -42,6 +43,12 @@ class RealEstateSearchRequest(BaseModel):
         for key, value in mapped.items():
             if value is not None and data.get(key) in (None, ""):
                 data[key] = value
+        for key in ("price_min", "price_max", "rooms_min", "surface_min", "radius_km"):     # typed: «200.000» is not 200
+            if isinstance(data.get(key), str):
+                if not data[key].strip():
+                    data.pop(key)
+                elif typed_number(data[key]) is not None:
+                    data[key] = typed_number(data[key])
         if data.get("limit") is not None:
             try:
                 data["limit"] = max(1, min(50, int(data["limit"])))

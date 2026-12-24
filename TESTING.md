@@ -163,6 +163,10 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | A paused rule ran at once when switched on again | Chronos `test_agenda_rows.py` | What fell during the pause was seen as late |
 | 2026-12-24 | A message queued while Hestia stopped was never answered | Archive `test_chat_queue.py` | A taken item was never offered again |
 | 2026-12-24 | A wrong date was an internal error in every service | Oracle `test_input_errors.py` | Nobody turned the caller's mistake into a 422 |
+| 2026-12-24 | The surface on the next line became part of the price of a house | Scout `test_three_rounds.py` | The space between thousands matched a new line |
+| 2026-12-24 | An email of houses never readable was sent to the model for ever; one whose house was not stored was marked read | Scout `test_three_rounds.py` | The count of the tries was cleared every time; a refused write was only counted |
+| 2026-12-24 | Names in other alphabets or with accents became the same key | Hygieia, Wardrobe, Plutus tests | Keys made of `a-z0-9` only |
+| 2026-12-24 | A number typed with words answered an internal error | Shared `input_errors`, module tests | `float()` on what a person typed |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |
