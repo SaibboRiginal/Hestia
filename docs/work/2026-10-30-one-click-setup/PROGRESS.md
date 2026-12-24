@@ -57,6 +57,8 @@
 - [x] Release images built with `try` on both architectures without publishing: all 60 green (2026-12-24)
 - [x] «published» installs 1.0.3 as the central home on an ARM machine: green (2026-12-24)
 - [x] Central Hub + satellite Hub + the real Atlas on one bench: joined with a code, Atlas registered as `/host/atlas`, a page read from the central through the satellite; other names refused (2026-12-24)
-- [ ] «raspberry» green on the final main (first run on the branch green 2026-12-24: every module of the central home on, 63 pages, about 3 GB used in all, 7 GB of images)
-- [ ] «upgrade» green from 1.0.3 with data, then the next version when Marko publishes it
+- [x] «raspberry» green on the final main, with the memory of a 4 GB Raspberry Pi: 680 MB free at the lowest (2026-12-24)
+- [x] «upgrade» green from 1.0.3 and 1.0.2; v1.1.0 published by Marko (2026-12-24, 2184ee37) and checked: 30 images for both architectures, «published» green on both
+- [x] «upgrade» green from 1.1.0; v1.1.1 published by Marko (2026-12-24, b86c089d) and checked the same way
+- [ ] First install on Marko's Raspberry Pi 4 (4 GB), then his PC
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
