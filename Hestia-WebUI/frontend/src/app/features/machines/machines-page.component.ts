@@ -140,7 +140,6 @@ const SCRIPT = 'https://raw.githubusercontent.com/SaibboRiginal/Hestia/main';
     .hint { font-size: 12.5px !important; color: var(--text-3) !important; }
     @media (max-width: 720px) { .body { padding: 14px 12px 28px; } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; }
       .cmd { flex-wrap: wrap; } .cmd .os { width: 100%; } }
-    @media (max-width: 860px) { hx-page-header { padding-left: 56px; } }
     @media (max-width: 520px) { .lbl { display: none; } }
   `],
 })

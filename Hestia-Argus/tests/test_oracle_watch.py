@@ -110,3 +110,12 @@ def test_short_limited_says_nothing(watch):
     oracle_watch.observe("up", now=1000, models="limited")
     assert oracle_watch.observe("up", now=1020, models="ok") is None
     assert events == [] and presence.calls == []
+
+
+@pytest.mark.unit
+def test_after_a_restart_the_signal_left_on_is_switched_off(watch):
+    events, presence = watch
+    oracle_watch._state["fresh"] = True
+    oracle_watch.observe("up", now=1000)
+    oracle_watch.observe("up", now=1060)
+    assert presence.calls == [("clear", "oracle.offline"), ("clear", "oracle.limited")] and events == []

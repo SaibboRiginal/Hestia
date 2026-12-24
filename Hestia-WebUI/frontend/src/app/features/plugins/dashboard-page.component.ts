@@ -168,7 +168,6 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     .form { display: flex; flex-direction: column; gap: 12px; }
     @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     @media (max-width: 860px) {
-      hx-page-header { padding-left: 56px; }
       /* a finger moves with the arrows: no grip, and the title keeps its own line; every widget is one column wide */
       .editing header { flex-wrap: wrap; } .editing .wt { flex-basis: 100%; } .editing .grip, .editing .sz { display: none; }
       .body { padding: 14px 12px 28px; }

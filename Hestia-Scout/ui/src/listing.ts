@@ -5,7 +5,7 @@
  */
 import { HestiaElement, css, html, locale, nothing, talkStyles, tr } from '@hestia/webui-sdk';
 import { setFlag } from './listings';
-import { ListingDetail, ago, euro, money, num, photo, visitDay, where } from './shared';
+import { ListingDetail, ago, euro, money, num, past, photo, visitDay, where } from './shared';
 import { houseSide, overview } from './wish';
 
 const STATUSES: [string, string][] = [
@@ -93,7 +93,7 @@ export class ScoutListing extends HestiaElement {
   }
   private under(l: ListingDetail): string {
     const yes = l.checks.filter(c => c.state === 'yes').length, all = l.checks.length;
-    return l.visit_at ? tr('You go and see it on {0}.', visitDay(l.visit_at)) : all && yes < all ? tr('Of the {1} things you want it has {0}.', yes, all) : tr('It arrived {0}.', ago(l.created_at));
+    return l.visit_at ? (past(l.visit_at) ? tr('The visit was on {0}.', visitDay(l.visit_at)) : tr('You go and see it on {0}.', visitDay(l.visit_at))) : all && yes < all ? tr('Of the {1} things you want it has {0}.', yes, all) : tr('It arrived {0}.', ago(l.created_at));
   }
   private prices(l: ListingDetail) {
     const was = l.was ? tr('It was {0} before ({1}).', money(l.was.price), new Date(l.was.at).toLocaleDateString(locale(), { day: 'numeric', month: 'long' })) : tr('It never changed since I have seen it.');
@@ -117,7 +117,7 @@ export class ScoutListing extends HestiaElement {
         <div class="tx"><div class="price">${l.price ? money(l.price) : tr('Price on request')}${l.was && l.was.price > (l.price ?? 0) ? html`<s>${money(l.was.price)}</s>` : nothing}${l.price_per_m2 ? html`<small>${num(l.price_per_m2)} €/m²</small>` : nothing}</div>
           <h2>${l.title}</h2><div class="ad">${where(l)}</div>
           ${l.points.length ? html`<ul>${l.points.map(c => html`<li><i style="background:${MARK[c.state][0]}">${c.state === 'ask' ? '!' : html`<hxk-icon name=${MARK[c.state][1]} size="13"></hxk-icon>`}</i>${c.text}</li>`)}</ul>` : html`<p></p>`}
-          <div class="acts"><hxk-button variant="primary" @click=${() => this.arrange()}>${l.visit_at ? tr('Change the visit') : tr('Ask for a visit')}</hxk-button>
+          <div class="acts"><hxk-button variant="primary" @click=${() => this.arrange()}>${l.visit_at && !past(l.visit_at) ? tr('Change the visit') : tr('Ask for a visit')}</hxk-button>
             <hxk-button aria-pressed=${l.flag === 'favorite'} icon=${l.flag === 'favorite' ? 'heart' : ''} @click=${() => this.mark('favorite')}>${l.flag === 'favorite' ? tr('You like it') : tr('I like it')}</hxk-button>
             <hxk-button @click=${() => this.mark('discarded')}>${l.flag === 'discarded' ? tr('Put it back') : tr('Discard')}</hxk-button></div></div></section>
       <div class="three"><section class="card"><h3>${tr('The price')}</h3><p>${this.prices(l)}</p></section>

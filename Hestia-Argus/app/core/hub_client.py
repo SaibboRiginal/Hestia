@@ -96,12 +96,23 @@ def register(*, quiet_success: bool = False) -> bool:
         return False
 
 
+def _newest(services: list[dict]) -> list[dict]:
+    """One address per module, the last that registered (as Hub does). A module that moved leaves its old address in the
+    registry: checked last, it made a module that answers look down, and Oracle «Not available» for good."""
+    last: dict[str, dict] = {}
+    for svc in services:
+        name = str(svc.get("name") or "")
+        if name not in last or float(svc.get("updated_at") or 0) >= float(last[name].get("updated_at") or 0):
+            last[name] = svc
+    return list(last.values())
+
+
 def discover_services() -> list[dict]:
     """Query Hub registry and return the list of registered services."""
     try:
         resp = requests.get(f"{HUB_API_URL}/registry/services", timeout=10)
         resp.raise_for_status()
-        return resp.json().get("services", [])
+        return _newest(resp.json().get("services", []))
     except Exception as exc:
         logger.warning(
             "event=could_fetch_service_registry_from Could not fetch service registry from Hub: %s", exc)
