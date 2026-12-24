@@ -812,6 +812,7 @@ num_ctx there). llama-server example: `llama-server -m model.gguf -c 16384 -fa -
 One section `memories` (`core/services/memory_transfer.py`): active long-term memories (preferences, facts, skills,
 commitments) — never `conversational_history`, chats or sessions (Marko 2026-10-20). Archive ids differ between two
 Hestia, so a memory is matched by class + normalized fact; imported ones are marked `extra_data.imported`.
+The copy also holds when and how the assistant writes (domain `user_controls`), which Archive leaves out of the memories.
 «Replace» deactivates the memories that are only here. Settings travel through Themis.
 
 ## Claude Code / Codex CLIs in the image

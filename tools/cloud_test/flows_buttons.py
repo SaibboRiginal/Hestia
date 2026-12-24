@@ -460,13 +460,25 @@ def flow_knobs(ctx: dict) -> None:
         items = {i["key"]: i for i in http("GET", f"{api}/items")[1]["items"]}
         pw, br = browser()
         bad, done, seen, other = [], 0, set(), []
-        for where in os.environ.get("KNOBS_PAGES", "/settings /settings?level=technical").split():
+        if os.environ.get("KNOBS_UNSEEN"):                 # only what the last run did not reach
+            seen = set(items) - set(json.loads((SHOTS / "knobs.json").read_text())["unseen"])
+        chapters = "you notices voice look spaces health models links copies dev".split()
+        where_all = ["/settings", *(f"/settings?chapter={c}" for c in chapters), "/settings?level=technical"]
+        for where in os.environ.get("KNOBS_PAGES", " ".join(where_all)).split():
             pg = br.new_page(viewport={"width": 1440, "height": 900}, locale="it-IT")
             c = Crawl(WEBUI, pg)
             c.url = where
             c.open(where)
-            pg.locator("hx-setting").first.wait_for(timeout=20000)
+            try:
+                pg.locator("hx-setting").first.wait_for(timeout=8000)
+            except Exception:                                        # a chapter of links only
+                pg.close()
+                continue
             pg.wait_for_timeout(1500)
+            more = pg.get_by_role("button", name=re.compile("^(Avanzate|Advanced)"))      # the chapter's advanced ones too
+            if more.count() and more.first.get_attribute("aria-pressed") != "true":
+                more.first.click()
+                pg.wait_for_timeout(700)
             rows = pg.locator("hx-setting")
             names = rows.evaluate_all("l => l.map(e => e.querySelector('.lbl span').textContent.trim())")
             by: dict = {}
@@ -475,6 +487,8 @@ def flow_knobs(ctx: dict) -> None:
             order = sorted(range(len(names)), key=lambda n: names[n] in RELOADS)      # they load the page again: last
             for n in order:
                 name, row = names[n], rows.nth(n)
+                if by.get(name) and all(i["key"] in seen for i in by[name]):
+                    continue                                                    # tried on a page before
                 if n % 40 == 0:
                     print(f"  {where}: {n} of {len(names)}", flush=True)
                 try:
@@ -489,8 +503,8 @@ def flow_knobs(ctx: dict) -> None:
                 ctl = row.locator("hx-setting-control")
                 kind = ctl.evaluate("""e => { const q = s => e.querySelector(s); const off = q('[disabled],.off');
                     if (q('a.editor')) return 'link'; if (off) return 'off'; if (q('hx-toggle')) return 'toggle'; if (q('hx-segmented')) return 'segments';
-                    if (q('.checks')) return 'checks'; if (q('input[type=range]')) return 'range'; if (q('select.unitsel')) return 'time'; if (q('select')) return 'select';
-                    if (q('hx-time')) return 'clock'; if (q('hx-places-editor')) return 'places'; if (q('input[type=number]')) return 'number';
+                    if (q('.checks')) return 'checks'; if (q('input[type=range]')) return 'range'; if (q('hx-places-editor')) return 'places';
+                    if (q('select.unitsel')) return 'time'; if (q('select')) return 'select'; if (q('hx-time')) return 'clock'; if (q('input[type=number]')) return 'number';
                     if (q('input[type=date]')) return 'date'; if (q('textarea')) return 'area'; return q('input') ? 'text' : 'none'; }""")
                 if kind in ("link", "off", "places", "none"):
                     other.append(f"{name} ({kind})")

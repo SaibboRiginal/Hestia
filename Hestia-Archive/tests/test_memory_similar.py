@@ -42,6 +42,22 @@ def test_wrong_size_or_zero_vector_returns_nothing_without_query():
     db.query.assert_not_called()
 
 
+@pytest.mark.unit
+def test_the_control_state_is_no_memory():
+    """«Active preferences» and «What do you remember» showed the JSON of when and how the assistant writes."""
+    from app.routers.memory import _similar, get_active_preferences
+
+    def asked(call) -> str:                 # the conditions given to the database, whatever the vector column is
+        q = MagicMock()
+        q.filter.return_value = q
+        call(MagicMock(query=MagicMock(return_value=q)))
+        return " ".join(str(a) for c in q.filter.call_args_list for a in c.args)
+
+    assert "domain IS DISTINCT FROM" in asked(lambda db: get_active_preferences(limit=5, db=db))
+    assert "domain IS DISTINCT FROM" in asked(lambda db: _similar(db, MagicMock(), {}))
+    assert "DISTINCT" not in asked(lambda db: get_active_preferences(domain="user_controls", limit=5, db=db))
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(not URL, reason="needs ARCHIVE_TEST_PG_URL")
 def test_ranking_filters_and_similarity_on_postgres():

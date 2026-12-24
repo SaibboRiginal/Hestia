@@ -108,6 +108,7 @@ Service registry + routing gateway.
 Single database gateway.
 - Stores records, entities, memory, sessions.
 - Exposes generic search/filter/query APIs.
+- A state kept among the memories (domain `user_controls`) is never in a list of memories: only who asks for its domain gets it.
 - **Bursts** (2026-12-22): at most 40 requests are served together and there are more database connections than that
   (`database.OneSeatEach`); the others wait at the door. Any service that lends connections to threads needs the same rule.
 - Vector search (memories, documents, entities) ranks inside Postgres with pgvector and returns only the top rows;
@@ -277,7 +278,8 @@ Scope boundary:
 ### Hestia-Iris ✉️
 Email domain module.
 - Provides inbox/message/thread domain APIs.
-- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery. A conversation is read by the id of
+  the mailbox (`thread_id`), which a search cannot find.
 - **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
   Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module
@@ -871,7 +873,7 @@ This creates:
   changes go through **Forge**, which has true git branches, merge and revert.
 - Metis `benchmark_run` returns `not_implemented`; LoRA training launches your external script (`Hestia-Metis/TODO.md`).
 - Embedding model must produce 768-dim vectors (Archive `Vector(768)`); other sizes are stored/searched without vectors (logged).
-- Iris threads are grouped by normalized subject (Gmail thread ids are matched when present).
+- Iris reads a conversation by the id of the mailbox; what is not an id is looked up as a subject.
 - Hub registry is in memory: every service (Python ones, Hermes, the .NET WebUI) re-registers every 60 s, so it comes
   back after a Hub restart; the Hub shows a service offline after 180 s without a registration. Hermes and the WebUI
   missed this until 2026-10-19 (found by the cloud test bench, `docs/work/2026-10-19-cloud-test-bench/`).

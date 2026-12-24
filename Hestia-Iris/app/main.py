@@ -689,7 +689,7 @@ def email_thread(thread_id: str) -> dict[str, Any]:
                    query={"q": f'SUBJECT "{thread_id}"', "limit": 100}).get("messages") or []
     rows = [r for r in rows if r.get("thread_id") == thread_id] or rows
     if not rows:
-        raise HTTPException(status_code=404, detail=f"thread '{thread_id}' not found")
+        raise HTTPException(status_code=404, detail=tr("This conversation is no longer in the mailbox."))
     rows = sorted(rows, key=lambda row: row.get("created_at") or "")
     return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": rows}
 

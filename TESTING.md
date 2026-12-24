@@ -77,7 +77,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
   `BUTTONS_PAGES="/home /p/scout/houses"` for some pages, `BUTTONS_MODE=press|reach`), `knobs` (every setting changed
   by hand, read back, put back). What they find: `.cloud-test/flows/buttons.json`, `knobs.json`.
   `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
-  service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions.
+  service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions. `KNOBS_UNSEEN=1 … flows knobs` changes only the settings the last run did not reach.
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
 - Brain: `GEMINI_API_KEY` (or `ORACLE_KEY_GEMINI`) in the environment (cloud environment variable / Codespaces secret,
   never in the repo) → every Oracle chain except `embedding` becomes a Gemini chain of four models (Flash-Lite

@@ -711,7 +711,7 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
 
-**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
+**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout), of a mail conversation that is gone (Iris) and of the control state in a copy (Oracle).
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates. a number typed in words answers 422 in every module (`input_errors`); a name made only of signs finds nobody (`search.named`).
 

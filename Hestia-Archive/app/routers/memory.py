@@ -15,6 +15,8 @@ from .. import models, schemas, database, vectors
 router = APIRouter(tags=["memory"])
 logger = logging.getLogger("hestia_archive")
 
+CONTROL_DOMAIN = "user_controls"
+
 
 # ── User preferences ──────────────────────────────────────────────────────────
 
@@ -42,10 +44,15 @@ def get_active_preferences(
 
     memory_class used to be ignored although every caller sent it: Athena's
     skill lifecycle received user preferences as "skills" and could deactivate them.
+
+    How and when the assistant writes (domain ``user_controls``, a JSON kept by Oracle) is not a memory:
+    it comes only to who asks for that domain, never in the lists the owner reads or a clean-up works on.
     """
     q = db.query(models.UserPreference).filter(models.UserPreference.is_active == True)  # noqa: E712
     if domain:
         q = q.filter(models.UserPreference.domain.in_([domain, "general"]))
+    else:
+        q = q.filter(models.UserPreference.domain.is_distinct_from(CONTROL_DOMAIN))
     if memory_class:
         q = q.filter(models.UserPreference.memory_class == memory_class)
     return q.order_by(models.UserPreference.id.desc()).limit(max(1, min(limit, 5000))).all()
@@ -141,6 +148,8 @@ def _similar(db: Session, distance_expr, body: dict) -> list[dict]:
     if domain:
         q = q.filter(
             models.UserPreference.domain.in_([domain, "general"]))
+    else:
+        q = q.filter(models.UserPreference.domain.is_distinct_from(CONTROL_DOMAIN))
 
     # +limit spare rows: a stored zero vector gives NaN (sorted last) and is skipped below.
     rows = q.order_by(distance).limit(limit * 2).all()
