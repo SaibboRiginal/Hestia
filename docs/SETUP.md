@@ -46,7 +46,14 @@ being downloaded (brain models, voices) is in Sistema → **Download**: progress
 to free space; a download checks the free disk before starting and resumes after an interruption. Reopen it any time at
 `/setup`.
 
-**Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role centrale`;
+**Always-on Raspberry Pi with Claude as brain.** Raspberry Pi 4 or 5 with 4 GB of memory or more, Raspberry Pi OS
+Lite **64-bit**, 20 GB free (an SSD lasts longer than a card). Install with `--role central`, then open the address
+the installer prints from any device at home. Claude Code is already inside Hestia: for the sign-in code run
+`docker exec -it hestia_oracle claude setup-token` there (lasts one year, Pro or Max), and paste it in the guided
+setup. Claude has no model for the memory: choose a small local one. The browser gives the microphone only to
+`https` or `localhost` pages.
+
+**Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role central`;
 on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
 command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
 model training plus a small Hub that passes everything to the central one, and on Windows Atlas (web search and house

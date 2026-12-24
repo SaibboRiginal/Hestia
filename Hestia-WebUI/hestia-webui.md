@@ -597,7 +597,7 @@ Built Angular app served as static files from `wwwroot/`.
 - **OAuth door** (2026-10-19, `OAuthDoorController`): `/.well-known/oauth-*` and `/oauth/*` are public too, but never
   issue anything by themselves: a code exists only after **Consenti** on the consent card (Accessi AI, behind the
   login, which now returns to the page it came from via `returnUrl`, same-origin paths only).
-  `X-Hestia-Public-Base` is sent only for a tunnel host (`IsPublicHost`) or a local one, so a forged Host cannot put
+  `X-Hestia-Public-Base` is sent only for a tunnel host (`IsPublicHost`) or one of the home network (`LocalAccess.IsHomeHost`: private address, `hestia.local`…), so a forged Host cannot put
   another domain in the OAuth metadata.
 - **Local access without token** (`Services/LocalAccess.cs`, SPEC `docs/work/2026-10-11-webui-local-access`):
   the middleware and the hub skip the token only when ALL hold — Themis `webui.auth.local_without_token`

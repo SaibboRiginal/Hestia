@@ -792,6 +792,8 @@ finish() {
   fi
   echo
   ok "$(t "Hestia is ready: {0} (the guided setup is at {1})" "$WEBUI_URL" "$SETUP_URL")"
+  # An always-on home often has no screen: localhost would mean nothing on the computer in front of the person.
+  [ -z "$LAN_IP" ] || printf '         %s\n' "$(t "From another device at home: {0}" "${SETUP_URL/localhost/$LAN_IP}")"
   local n
   for n in ${NOTES[@]+"${NOTES[@]}"}; do printf '         · %s\n' "$n"; done
   printf '         %s\n' "$(t "To update or repair: run this same command again.")"
