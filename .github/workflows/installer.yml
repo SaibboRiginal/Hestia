@@ -77,6 +77,16 @@ jobs:
           grep -q 'Installing Hestia' out-en.txt
           bash install.sh --dry-run --no-browser --lang it --dir "$RUNNER_TEMP/hestia" | tee out-it.txt
           grep -q 'Installo Hestia' out-it.txt
+      - name: 15 GB free are enough to update Hestia, not to install it
+        run: |
+          fake="$RUNNER_TEMP/fake"; mkdir -p "$fake/bin" "$fake/hestia" "$fake/state/hestia-install"
+          printf '#!/bin/sh\necho header\necho "disk 1 1 15728640 1 /"\n' > "$fake/bin/df"; chmod +x "$fake/bin/df"
+          touch "$fake/hestia/docker-compose.global.yml"
+          run() { PATH="$fake/bin:$PATH" XDG_STATE_HOME="$fake/state" bash install.sh --dry-run --no-browser --lang en --dir "$fake/hestia"; }
+          if run > no.txt; then exit 1; fi
+          grep -q 'at least 20 GB free' no.txt
+          echo healthy > "$fake/state/hestia-install/state"
+          run
       - name: Images override in step with compose
         run: python3 tools/release/images_compose.py --check
       - name: Generated secrets (fresh install, then idempotent)

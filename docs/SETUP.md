@@ -8,7 +8,7 @@
 ## Installer
 
 `install.ps1` (Windows; `Install-Hestia.cmd` is its double-click launcher) and `install.sh` (Linux; macOS only on the
-simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, internet, virtualization,
+simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, or 8 where Hestia already runs, internet, virtualization,
 free ports: a busy one is named with what holds it, and another Hestia already on is offered to be stopped) → git → WSL2 + Docker Desktop (Windows) / Docker Engine + compose (Linux) → Ollama on the host (no model: the
 setup downloads the one you pick) → Hestia where you launch it (that folder if it is already Hestia, otherwise a `Hestia` folder inside it;
 from a system folder or a drive root `%USERPROFILE%\Hestia` / `~/Hestia`) → `.env` files (`tools/init_env.py --generate-secrets`

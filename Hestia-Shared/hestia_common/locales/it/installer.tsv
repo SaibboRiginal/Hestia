@@ -15,6 +15,7 @@
 [Hestia] Restart now? [Y/n]	[Hestia] Riavvio adesso? [S/n]
 [Hestia] Type {0} to confirm	[Hestia] Scrivi {0} per confermare
 at least 20 GB free (better 30) are needed on drive {0}:, there are {1}. Free some space.	servono almeno 20 GB liberi (meglio 30) sul disco {0}:, ce ne sono {1}. Libera spazio.
+at least {0} GB free are needed on {1} to update, there are {2}. Free some space.	per aggiornare servono almeno {0} GB liberi su {1}, ce ne sono {2}. Libera un po' di spazio.
 at least 20 GB free (better 30) are needed on {0}, there are {1}. Free some space.	servono almeno 20 GB liberi (meglio 30) su {0}, ce ne sono {1}. Libera spazio.
 Bringing up the stopped containers...	Avvio i container fermi...
 Building the modules	Costruzione dei moduli
