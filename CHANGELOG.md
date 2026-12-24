@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- Devices and access: a new phone, tablet or computer enters only when you approve it and both show the same number, an authenticator app and recovery codes protect who enters from outside home, a lost device is blocked together with Telegram and the way from outside; the inner doors of Hestia no longer answer to everybody on the home wifi → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - First step of Hestia on phone and tablet: a small trial app at one fixed address that installs, opens without network and checks whether it reaches Hestia over the home wifi → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - Any local model can be searched and downloaded where it is chosen (setup: Models and Memory; settings: Brain → Models): the recommended ones first, then everything in the Ollama library and on Hugging Face, with the size of each version, whether it suits the computer and the progress. On a small computer the setup no longer proposes a chat model it cannot hold, the memory's model is downloaded also when only the cloud answers, and memory models of any width work → `docs/work/2026-12-24-any-local-model/` [ext-chat]
 - Setup: on a small computer installed without the voice (Raspberry) the steps Listening and Voice are no longer there, instead of «not answering» → `docs/work/2026-12-24-any-local-model/` [ext-chat]

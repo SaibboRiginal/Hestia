@@ -6,7 +6,7 @@ services:
     container_name: hestia_iris
     restart: unless-stopped
     ports:
-      - "19012:19012"
+      - "127.0.0.1:19012:19012"
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api
       - IRIS_SERVICE_BASE_URL=http://hestia_iris:19012

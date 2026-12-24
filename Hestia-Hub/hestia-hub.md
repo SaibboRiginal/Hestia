@@ -72,12 +72,17 @@ WebUI, Telegram) and **satellites** (voice and model training near a video card)
 - **Relay mode** (the satellite's own Hub): env `HUB_UPSTREAM_URL` (central Hub API), `HUB_NODE_TOKEN`,
   `HUB_NODE_ADDRESS` (its LAN address), written by the installer on `--join`. An ASGI middleware forwards every
   `/api/*` call (except `/api/logs`) to the central, streams included; registrations get the token and their
-  addresses rewritten `http://hestia_echo:19021` → `http://<HUB_NODE_ADDRESS>:19021` (base URL and absolute URLs in
-  capabilities; compose publishes the same port). Central unreachable → `502 {"detail": "central Hub unreachable"}`,
+  addresses rewritten `http://hestia_echo:19021` → `http://<HUB_NODE_ADDRESS>:19031/host/<key>/echo` (base URL and
+  absolute URLs in capabilities). The central reaches the module through this Hub; `<key>` comes from the token
+  (`relay.host_key`) and never goes in a log. Central unreachable → `502 {"detail": "central Hub unreachable"}`,
   log `[🔄] event=hub_relay_upstream_unreachable`.
   **Programs outside Docker** (`HUB_HOST_MODULES`, `atlas:19030`): Atlas listens on its computer only, so the relay
-  registers it as `http://<HUB_NODE_ADDRESS>:19001/host/atlas` and hands `/host/atlas/*` to it; other names → 404, not
-  running → 502. No other port opens on the home network. The satellite's modules keep `HUB_API_URL=http://hestia_hub:19001/api`.
+  registers it the same way; other names → 404, not running → 502. The satellite's modules keep `HUB_API_URL=http://hestia_hub:19001/api`.
+- **Two doors** (2026-12-24, `modules/door.py`, started by `python -m src.serve`): port `19001` is published on this
+  computer only, for the containers and the programs beside them; the home network sees `19031`, where the central
+  answers to `/health`, `/api/nodes/join` and, with a linked machine's token, to `/api/*` (never `/api/nodes*`); a
+  satellite only to `/host/<key>/…`. Anything else → 403, log `event=hub_lan_refused`. The door is told by the port of
+  the socket, never by the `Host` header. A machine linked before this version must be linked again.
 - **Scollega**: `DELETE /api/nodes/{id}` revokes the token and drops that satellite's instances from the table.
 - Docker Desktop hides the caller's IP, so the token, not the source address, is what admits a satellite.
 

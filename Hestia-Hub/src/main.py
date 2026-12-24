@@ -47,6 +47,7 @@ from .modules import inside
 from .modules.nodes import NODE_HEADER, NodeError, Nodes
 from .modules.registry import NODE_FRESH_SECONDS, ServiceRegistry
 from .modules import relay
+from .modules.door import LanDoor
 from .modules.router import may_fail_over, proxy_request, target_url
 from .modules.snapshot import RegistrySnapshot
 from .modules.schemas import (
@@ -85,6 +86,7 @@ if _relay:
     app.add_middleware(relay.RelayMiddleware, cfg=_relay)
     log_event(logger, logging.INFO, "hub_relay_mode", service="hub", upstream=_relay["upstream"],
               address=_relay["address"], token_set=bool(_relay["token"]))
+app.add_middleware(LanDoor, check=nodes.check, header=NODE_HEADER, key=relay.host_key(_relay["token"]) if _relay else "")
 
 
 def _restore_registry() -> None:
@@ -161,7 +163,7 @@ def register_service(req: RegisterServiceRequest, request: Request):
         service="hub",
         register_status=register_status,
         name=req.name,
-        base_url=redact_sensitive_text(req.base_url),
+        base_url=relay.without_key(redact_sensitive_text(req.base_url)),
     )
     return {"status": "ok"}
 
@@ -178,7 +180,7 @@ def deregister_service(req: DeregisterServiceRequest):
         "service_deregistered",
         service="hub",
         name=req.name,
-        base_url=redact_sensitive_text(req.base_url),
+        base_url=relay.without_key(redact_sensitive_text(req.base_url)),
     )
     return {"status": "ok"}
 
@@ -528,7 +530,7 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
                     "service": name,
                     "status": "ok" if status_code < 400 else "error",
                     "status_code": status_code,
-                    "target": service["base_url"],
+                    "target": relay.without_key(service["base_url"]),
                     "payload": payload,
                 })
                 responded = True
@@ -643,7 +645,7 @@ def monitor_logs(
                 raw_response = {
                     "status_code": status_code,
                     "service": service_name,
-                    "target": redact_sensitive_text(str(service["base_url"])),
+                    "target": relay.without_key(redact_sensitive_text(str(service["base_url"]))),
                     "payload": payload,
                 }
 
@@ -668,7 +670,7 @@ def monitor_logs(
                     return {
                         "status_code": status_code,
                         "service": service_name,
-                        "target": redact_sensitive_text(str(service["base_url"])),
+                        "target": relay.without_key(redact_sensitive_text(str(service["base_url"]))),
                         "mode": "text",
                         "text": text,
                         "line_count": len(lines),
@@ -707,7 +709,7 @@ def monitor_logs(
                                         return {
                                             "status_code": status_code,
                                             "service": service_name,
-                                            "target": redact_sensitive_text(str(service["base_url"])),
+                                            "target": relay.without_key(redact_sensitive_text(str(service["base_url"]))),
                                             "mode": "ai",
                                             "text": ai_text,
                                             "line_count": len(lines),
@@ -719,7 +721,7 @@ def monitor_logs(
                     return {
                         "status_code": status_code,
                         "service": service_name,
-                        "target": redact_sensitive_text(str(service["base_url"])),
+                        "target": relay.without_key(redact_sensitive_text(str(service["base_url"]))),
                         "mode": "text_fallback",
                         "text": text,
                         "line_count": len(lines),

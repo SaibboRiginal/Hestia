@@ -98,6 +98,15 @@ public class TokenManager
         return Convert.ToHexStringLower(hash);
     }
 
+    /// <summary>A session opened from inside Telegram (its signed data was checked when it was issued).</summary>
+    public bool ValidateMiniApp(string token)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length < 32) return false;
+        lock (_lock) return _miniAppSessions.TryGetValue(HashToken(token), out var until) && DateTime.UtcNow <= until;
+    }
+
+    public void EndMiniApps() { lock (_lock) _miniAppSessions.Clear(); }
+
     /// <summary>Validate a token against the active token.</summary>
     public bool ValidateToken(string token)
     {

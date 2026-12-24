@@ -6,7 +6,8 @@ services:
     container_name: hestia_hub
     restart: unless-stopped
     ports:
-      - "19001:19001"  # Hub API port — must match HUB_API_URL on all other services
+      - "127.0.0.1:19001:19001"  # Hub API port — must match HUB_API_URL on all other services
+      - "19031:19031"  # Hub door of the home network: only machines linked with a pairing code
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -16,7 +17,7 @@ services:
       - LOG_HEALTH_ACCESS_MODE=off   # suppress uvicorn access logs for /health-style probes
       - PYTHONUNBUFFERED=1           # flush stdout/stderr immediately (required for Docker log streaming)
       # Satellite machine only (written by the installer on --join; empty = this Hub is the central one):
-      - HUB_UPSTREAM_URL=${HUB_UPSTREAM_URL:-}     # central Hub API, e.g. http://192.168.1.10:19001/api → relay mode
+      - HUB_UPSTREAM_URL=${HUB_UPSTREAM_URL:-}     # central Hub API, e.g. http://192.168.1.10:19031/api → relay mode
       - HUB_NODE_TOKEN=${HUB_NODE_TOKEN:-}         # secret from pairing (System → Machines), sent with registrations
       - HUB_NODE_ADDRESS=${HUB_NODE_ADDRESS:-}     # this machine's LAN address: the central routes to <it>:<module port>
       - HUB_HOST_MODULES=atlas:19030               # satellite only: programs outside Docker this Hub opens to the central (name:port)
@@ -54,7 +55,7 @@ services:
     container_name: hestia_archive
     restart: unless-stopped
     ports:
-      - "19002:19002"  # Archive REST API port
+      - "127.0.0.1:19002:19002"  # Archive REST API port
     environment:
       - DATABASE_URL=postgresql://hestia_admin:${HESTIA_DB_PASSWORD:-super_secret_local_password}@archive_db:5432/hestia_memory  # Full SQLAlchemy connection string
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
@@ -85,7 +86,7 @@ services:
     container_name: hestia_hecate
     restart: unless-stopped
     ports:
-      - "19003:19003"  # Hecate API port
+      - "127.0.0.1:19003:19003"  # Hecate API port
     env_file:
       - ./Hestia-Hecate/app/.env
     environment:
@@ -122,7 +123,7 @@ services:
     container_name: hestia_oracle
     restart: unless-stopped
     ports:
-      - "19004:19004"  # Oracle API port
+      - "127.0.0.1:19004:19004"  # Oracle API port
     extra_hosts:
       - "host.docker.internal:host-gateway"
     env_file:
@@ -170,7 +171,7 @@ services:
     container_name: hestia_hermes
     restart: unless-stopped
     ports:
-      - "19005:19005"  # Hermes API port
+      - "127.0.0.1:19005:19005"  # Hermes API port
     env_file:
       - path: ./Hestia-Hermes/src/.env                       # HERMES_KEY_* written by Hestia (Web Push pair); optional
         required: false
@@ -242,7 +243,7 @@ services:
     container_name: hestia_swagger
     restart: unless-stopped
     ports:
-      - "19000:8080"  # Swagger UI — open http://localhost:19000
+      - "127.0.0.1:19000:8080"  # Swagger UI — open http://localhost:19000
     environment:
       - URL=/swagger/swagger.yml           # Spec file served from the mounted volume
       - LAYOUT=BaseLayout
@@ -263,7 +264,7 @@ services:
     container_name: hestia_mcp
     restart: unless-stopped
     ports:
-      - "19013:19013"  # MCP Gateway API port
+      - "127.0.0.1:19013:19013"  # MCP Gateway API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service discovery
       - MCP_SERVICE_BASE_URL=http://hestia_mcp:19013         # This service's public URL as seen by Hub
@@ -287,7 +288,7 @@ services:
     container_name: hestia_scout
     restart: unless-stopped
     ports:
-      - "19006:19006"  # Scout API port — exposed for direct testing via Swagger
+      - "127.0.0.1:19006:19006"  # Scout API port — exposed for direct testing via Swagger
     env_file:
       - ./Hestia-Scout/app/.env
     environment:
@@ -324,7 +325,7 @@ services:
     container_name: hestia_chronos
     restart: unless-stopped
     ports:
-      - "19007:19007"  # Chronos API port
+      - "127.0.0.1:19007:19007"  # Chronos API port
     env_file:
       - ./Hestia-Chronos/app/.env
     environment:
@@ -358,7 +359,7 @@ services:
     container_name: hestia_iris
     restart: unless-stopped
     ports:
-      - "19012:19012"  # Iris API port
+      - "127.0.0.1:19012:19012"  # Iris API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api               # Hub base URL for service registration
       - IRIS_SERVICE_BASE_URL=http://hestia_iris:19012        # This service's public URL as seen by Hub
@@ -384,7 +385,7 @@ services:
     container_name: hestia_argus
     restart: unless-stopped
     ports:
-      - "19008:19008"  # Argus API port
+      - "127.0.0.1:19008:19008"  # Argus API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - ARGUS_SERVICE_BASE_URL=http://hestia_argus:19008     # This service's public URL as seen by Hub
@@ -415,7 +416,7 @@ services:
     container_name: hestia_athena
     restart: unless-stopped
     ports:
-      - "19009:19009"  # Athena API port
+      - "127.0.0.1:19009:19009"  # Athena API port
     env_file:
       - ./Hestia-Athena/app/.env
     environment:
@@ -452,7 +453,7 @@ services:
     container_name: hestia_metis
     restart: unless-stopped
     ports:
-      - "19014:19014"  # Metis API port
+      - "127.0.0.1:19014:19014"  # Metis API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=metis
@@ -484,7 +485,7 @@ services:
     container_name: hestia_themis
     restart: unless-stopped
     ports:
-      - "19016:19016"  # Themis API port (central settings)
+      - "127.0.0.1:19016:19016"  # Themis API port (central settings)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=themis
@@ -515,7 +516,7 @@ services:
     container_name: hestia_hercules
     restart: unless-stopped
     ports:
-      - "19019:19019"  # Hercules API port (gym coach)
+      - "127.0.0.1:19019:19019"  # Hercules API port (gym coach)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=hercules
@@ -545,7 +546,7 @@ services:
     container_name: hestia_hygieia
     restart: unless-stopped
     ports:
-      - "19018:19018"  # Hygieia API port (self care)
+      - "127.0.0.1:19018:19018"  # Hygieia API port (self care)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=hygieia
@@ -575,7 +576,7 @@ services:
     container_name: hestia_plutus
     restart: unless-stopped
     ports:
-      - "19020:19020"  # Plutus API port (expenses)
+      - "127.0.0.1:19020:19020"  # Plutus API port (expenses)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=plutus
@@ -607,7 +608,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"                 # speech programs on this computer (Speaches, Wyoming) for the setup «Voice»
     ports:
-      - "19021:19021"  # Echo API port (voice: listening and speaking)
+      - "127.0.0.1:19021:19021"  # Echo API port (voice: listening and speaking)
     env_file:
       - path: ./Hestia-Echo/app/.env                         # ECHO_KEY_<NAME> provider keys only; optional
         required: false
@@ -645,7 +646,7 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"                 # ComfyUI on this computer: http://host.docker.internal:8188
     ports:
-      - "19022:19022"  # Apollo API port (Images (remote ComfyUI))
+      - "127.0.0.1:19022:19022"  # Apollo API port (Images (remote ComfyUI))
     env_file:
       - path: ./Hestia-Apollo/app/.env                       # APOLLO_KEY_* written by Hestia (Connections); optional
         required: false
@@ -680,7 +681,7 @@ services:
     container_name: hestia_aphrodite
     restart: unless-stopped
     ports:
-      - "19023:19023"  # Aphrodite API port (Appearance (themes, characters))
+      - "127.0.0.1:19023:19023"  # Aphrodite API port (Appearance (themes, characters))
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=aphrodite
@@ -710,7 +711,7 @@ services:
     container_name: hestia_lares
     restart: unless-stopped
     ports:
-      - "19024:19024"  # Lares API port (House (Home Assistant))
+      - "127.0.0.1:19024:19024"  # Lares API port (House (Home Assistant))
     env_file:
       - path: ./Hestia-Lares/app/.env                        # LARES_KEY_* written by Hestia (Connections); optional
         required: false
@@ -746,7 +747,7 @@ services:
     container_name: hestia_hera
     restart: unless-stopped
     ports:
-      - "19025:19025"  # Hera API port (People (important people))
+      - "127.0.0.1:19025:19025"  # Hera API port (People (important people))
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=hera
@@ -776,7 +777,7 @@ services:
     container_name: hestia_demeter
     restart: unless-stopped
     ports:
-      - "19026:19026"  # Demeter API port (Nutrition)
+      - "127.0.0.1:19026:19026"  # Demeter API port (Nutrition)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=demeter
@@ -806,7 +807,7 @@ services:
     container_name: hestia_calliope
     restart: unless-stopped
     ports:
-      - "19027:19027"  # Calliope API port (Documents (PDF, Word, Excel))
+      - "127.0.0.1:19027:19027"  # Calliope API port (Documents (PDF, Word, Excel))
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=calliope
@@ -836,7 +837,7 @@ services:
     container_name: hestia_kairos
     restart: unless-stopped
     ports:
-      - "19028:19028"  # Kairos API port (Deadlines)
+      - "127.0.0.1:19028:19028"  # Kairos API port (Deadlines)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=kairos
@@ -866,7 +867,7 @@ services:
     container_name: hestia_psyche
     restart: unless-stopped
     ports:
-      - "19029:19029"  # Psyche API port (Mood: how the owner feels over time)
+      - "127.0.0.1:19029:19029"  # Psyche API port (Mood: how the owner feels over time)
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for routing and service registration
       - SERVICE_NAME=psyche
@@ -896,7 +897,7 @@ services:
     container_name: hestia_wardrobe
     restart: unless-stopped
     ports:
-      - "19017:19017"  # Wardrobe API port
+      - "127.0.0.1:19017:19017"  # Wardrobe API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=wardrobe
@@ -926,7 +927,7 @@ services:
     container_name: hestia_hephaestus
     restart: unless-stopped
     ports:
-      - "19010:19010"  # Hephaestus API port
+      - "127.0.0.1:19010:19010"  # Hephaestus API port
     env_file:
       - ./Hestia-Hephaestus/app/.env
     environment:
@@ -968,7 +969,7 @@ services:
     container_name: hestia_dummy
     restart: unless-stopped
     ports:
-      - "19011:19011"  # Dummy testing module API port
+      - "127.0.0.1:19011:19011"  # Dummy testing module API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api              # Hub base URL for service registration
       - SERVICE_NAME=dummy                                   # Registered service name on Hub
@@ -1003,7 +1004,7 @@ services:
       -m /models/${LLAMACPP_MODEL:-model.gguf} -c 16384 -fa on -ngl 99 --parallel 3
       --slot-save-path /slots --host 0.0.0.0 --port 8080
     ports:
-      - "18080:8080"  # llama-server OpenAI-compatible API (/v1) + /health + /slots
+      - "127.0.0.1:18080:8080"  # llama-server OpenAI-compatible API (/v1) + /health + /slots
     volumes:
       - ${LLAMACPP_MODELS_DIR:-./models}:/models:ro   # folder with the .gguf files (infra, see .env.example)
       - hestia_llamacpp_slots:/slots                  # saved KV caches of the chats
@@ -1037,7 +1038,8 @@ services:
       - WebUI__SecretKey=${WEBUI_SECRET_KEY:-}
       - WEBUI_ADMIN_SECRET=${WEBUI_ADMIN_SECRET:-}            # Optional: shared secret for /api/webui/admin/* (also set for telegram)
       - WEBUI_PUBLIC_HOST_SUFFIXES=.trycloudflare.com         # Hosts allowed for public-URL auto-detection; requests to them always need the token
-      # Port 19015: LAN/localhost opens without token (Themis webui.auth.local_without_token); never port-forward it on the router, outside access = Cloudflare tunnel only
+      - WEBUI_APP_ORIGINS=${WEBUI_APP_ORIGINS:-https://saibboriginal.github.io}  # Address of the phone app: the only page outside home that may call this site
+      # Port 19015: the only one open at home; every device is approved once (Devices and access). Never port-forward it on the router, outside access = Cloudflare tunnel only
       - WEBUI_ICS_KEY=${WEBUI_ICS_KEY:-}                      # Optional (>=16 chars): key of the read-only agenda ICS feed for phones; empty = feed only with the login token
       - WebUI__TokenLifetimeHours=72
       - WebUI__RateLimitPerMinute=60

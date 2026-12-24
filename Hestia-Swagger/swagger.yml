@@ -13973,7 +13973,7 @@ paths:
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{local, tokenRequired}"}
+        "200": {description: "{local, tokenRequired, deviceNeeded} (deviceNeeded: every device must be recognised, this one asks through /api/webui/devices/ask)"}
 
   /api/webui/i18n:
     get:
@@ -14036,6 +14036,24 @@ paths:
         "400": {description: initData missing}
         "401": {description: "Not allowed (bad signature, expired, other user) or Telegram not reachable"}
 
+  /api/access:
+    post:
+      tags: [Clients]
+      summary: Telegram — stopped (lost phone, stolen account) or let in again (WebUI via Hub only)
+      servers:
+        - url: http://hestia_telegram:8010
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [stopped]
+              properties:
+                stopped: {type: boolean}
+      responses:
+        "200": {description: "{status: ok, stopped}"}
+        "400": {description: "stopped must be true or false"}
   /api/webapp/verify:
     post:
       tags: [Clients]
@@ -14056,6 +14074,55 @@ paths:
         "200": {description: "{ok: true, user_id}"}
         "403": {description: "{ok: false, reason: missing | signature | expired | user}"}
 
+  /api/webui/devices/ask:
+    post:
+      tags: [WebUI]
+      summary: A new device asks to enter (no token required)
+      description: "Body {name, kind: computer|laptop|phone|tablet, client: site|app, key?: public key of the app (SPKI, base64)}. At most a few waiting requests, ten minutes each."
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{request_id, number, claim}"}
+        "429": {description: "too many devices are waiting"}
+  /api/webui/devices/ask/{id}:
+    post:
+      tags: [WebUI]
+      summary: What became of the request (no token required)
+      description: "Body {claim, code?}. code = authenticator or recovery code, when no other device can approve."
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status: waiting | refused | approved, device_id?, token?}"}
+        "403": {description: "the code is not right, or it was already used"}
+        "404": {description: "expired: ask again"}
+  /api/webui/devices:
+    get:
+      tags: [WebUI]
+      summary: Recognised devices, requests waiting, state of Telegram and of the authenticator
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, devices, waiting}"}
+  /api/webui/devices/{path}:
+    post:
+      tags: [WebUI]
+      summary: Everything else of Devices and access
+      description: >-
+        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?} · waiting/{id}/refuse ·
+        {id}/block {telegram, tunnel, others} · {id}/unblock {code} · telegram/resume {code} · ticket (one-use, 60 s, for
+        the chat's WebSocket) · authenticator {code?} · authenticator/confirm {code} → {recovery}. PUT {id} {name} renames,
+        DELETE {id} removes.
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: path, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "ok"}
+        "403": {description: "wrong or used code"}
+        "404": {description: "no such device or request"}
+        "409": {description: "do it from a recognised device"}
   /api/webui/settings:
     get:
       tags: [WebUI]

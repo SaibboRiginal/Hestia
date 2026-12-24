@@ -40,8 +40,7 @@ using Hestia.WebUI.Services;
 /// </summary>
 public class ChatHub : Hub
 {
-    private readonly TokenManager _tokenManager;
-    private readonly LocalAccess _localAccess;
+    private readonly DeviceAccess _access;
     private readonly SessionManager _sessionManager;
     private readonly OracleStreamService _oracleStream;
     private readonly HubClient _hubClient;
@@ -54,16 +53,14 @@ public class ChatHub : Hub
     private static readonly ConcurrentDictionary<string, string> _activeSessions = new();
 
     public ChatHub(
-        TokenManager tokenManager,
-        LocalAccess localAccess,
+        DeviceAccess access,
         SessionManager sessionManager,
         OracleStreamService oracleStream,
         HubClient hubClient,
         ChatQueueService chatQueue,
         ILogger<ChatHub> logger)
     {
-        _tokenManager = tokenManager;
-        _localAccess = localAccess;
+        _access = access;
         _sessionManager = sessionManager;
         _oracleStream = oracleStream;
         _hubClient = hubClient;
@@ -76,7 +73,7 @@ public class ChatHub : Hub
         var httpContext = Context.GetHttpContext();
         var token = httpContext?.Request.Query["access_token"].FirstOrDefault() ?? "";
 
-        if (!_localAccess.IsLocal(httpContext) && !_tokenManager.ValidateToken(token))
+        if (httpContext is null || await _access.EnterAsync(httpContext, token) is null)
         {
             _logger.LogWarning("event=signalr_auth_failed connection={Conn}", Context.ConnectionId);
             Context.Abort();

@@ -15,7 +15,7 @@ services:
       # Tunables (calendar backfill, Archive timeouts, auth re-check, notify cooldown) are central
       # settings (Themis, keys hecate.*) — not env vars.
     ports:
-      - "19003:19003"  # Hecate API port
+      - "127.0.0.1:19003:19003"  # Hecate API port
     env_file:
       - ./app/.env
     volumes:

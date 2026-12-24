@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -54,6 +54,18 @@ network, with every tap instant. No domain, no paid service. Each device is reco
 
 Limits told to the owner: the copy on a stolen device is erased only when it is online again; the home wifi is http,
 so who is already in the network can read the traffic; a bot cannot know from which device Telegram is used.
+
+### The other doors of the house
+
+Recognising devices is worth nothing if the rest of the house stays open: until now every module published its port on
+the home network, and the Hub (`19001`) hands over anything to whoever asks. So:
+
+- `docker-compose*.yml` publishes every port on `127.0.0.1` only. The home network sees the site (`19015`) and the Hub's
+  second door (`19031`), which answers only to machines linked with a pairing code (`Hestia-Hub/src/modules/door.py`);
+- a satellite opens no module port: the central one reaches its modules through that door, at an address with a key made
+  from the pairing token;
+- the site's internal calls (`/api/webui/admin/*`, `/api/notify`, `/api/settings/*`, `/api/ai/mcp`) answer only to
+  Hestia's own containers (`LocalAccess.IsInside`), no longer to the whole home network.
 
 ### Order
 A. Trial page at the fixed address (install, home over wifi, offline, shortcuts, notification, link from Telegram).

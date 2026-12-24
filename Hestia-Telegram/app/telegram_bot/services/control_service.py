@@ -82,6 +82,21 @@ class ControlRequestHandler(BaseHTTPRequestHandler):
             from telegram_bot.services.chat_queue import drain_async
             self._send_json(202, {"status": "started" if drain_async("chronos") else "busy"})
             return
+        if self.path == "/api/access":
+            # WebUI (via Hub): the owner lost a device, or lets this client in again.
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = json.loads(self.rfile.read(content_length).decode("utf-8") or "{}") if content_length else {}
+                if not isinstance(body, dict) or not isinstance(body.get("stopped"), bool):
+                    self._send_json(400, {"status": "error", "detail": "stopped: true or false"})
+                    return
+                core.set_stopped(body["stopped"])
+                logger.warning("event=telegram_access_changed stopped=%s", body["stopped"])
+                self._send_json(200, {"status": "ok", "stopped": body["stopped"]})
+            except Exception as e:  # noqa: BLE001
+                logger.warning("event=telegram_access_failed error=%s", e)
+                self._send_json(500, {"status": "error", "detail": "not saved"})
+            return
         if self.path == "/api/webapp/verify":
             # WebUI (via Hub): is this Mini App launch data signed by our bot for the owner?
             from telegram_bot.webapp import verify_init_data

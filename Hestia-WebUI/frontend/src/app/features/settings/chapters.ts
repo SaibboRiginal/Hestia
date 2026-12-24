@@ -34,7 +34,7 @@ export const CHAPTERS: Chapter[] = [
   { id: 'models', part: 'system', label: tr('Models and usage'), icon: 'brain', help: tr('Who thinks for me, and how much it uses.'), personal: [],
     modules: ['oracle', 'mcp', 'atlas'], pages: ['oracle.brain', 'echo.voice', 'mcp.commands'] },
   { id: 'links', part: 'system', label: tr('Connections'), icon: 'link', help: tr('Accounts, devices and services.'), personal: [],
-    keys: ['chronos.sync.'], modules: ['hecate', 'iris'], pages: ['app.connections', 'app.machines', 'app.download'] },
+    keys: ['chronos.sync.'], modules: ['hecate', 'iris'], pages: ['app.connections', 'app.devices', 'app.machines', 'app.download'] },
   { id: 'copies', part: 'system', label: tr('Updates and copies'), icon: 'refresh', help: tr('New versions, copies of your data, export and import.'), personal: ['transfer'],
     modules: ['archive', 'themis', 'webui'], pages: ['app.updates'] },
   { id: 'dev', part: 'system', label: tr('Development'), icon: 'code', help: tr('How I think on my own and how I improve.'), personal: [],

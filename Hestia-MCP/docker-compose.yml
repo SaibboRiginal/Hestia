@@ -5,7 +5,7 @@ services:
       dockerfile: Hestia-MCP/Dockerfile
     container_name: hestia_mcp
     ports:
-      - "19013:19013"
+      - "127.0.0.1:19013:19013"
     env_file:
       - path: app/.env
         required: false

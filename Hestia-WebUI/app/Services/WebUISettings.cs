@@ -38,8 +38,8 @@ public class WebUISettings
             ["type"] = "bool",
             ["default"] = true,
             ["group"] = "Access",
-            ["help"] = "At home (local network or localhost) the WebUI opens without a token. Through the Cloudflare " +
-                       "tunnel the token is always required. Turn off to ask for the token everywhere.",
+            ["help"] = "Until the first device is recognised, at home (local network or localhost) the site opens without a token; " +
+                       "from outside home it always asks. Once a device is recognised, every new one asks to enter, also at home.",
             ["apply"] = "live",
             ["scope"] = "system",
             ["oracle"] = "none",   // safety switch: the assistant can't even propose it

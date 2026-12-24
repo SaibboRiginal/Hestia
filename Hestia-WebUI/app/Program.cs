@@ -27,6 +27,8 @@ builder.Services.AddSingleton<PublicUrlService>();
 builder.Services.AddSingleton<PresencePinger>();
 builder.Services.AddSingleton<WebUISettings>();
 builder.Services.AddSingleton<LocalAccess>();
+builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
+builder.Services.AddSingleton<DeviceAccess>();
 builder.Services.AddSingleton<PluginCatalog>();
 builder.Services.AddSingleton<ChatQueueService>();
 builder.Services.AddSingleton<Texts>();
@@ -78,7 +80,8 @@ builder.Services.AddSwaggerGen(opts =>
     });
 });
 
-static bool HomePage(string origin) => Uri.TryCreate(origin, UriKind.Absolute, out var u) && LocalAccess.IsHomeHost(u.Host);
+// The phone app lives at its own fixed address: its requests are signed (DeviceAccess), never let in for being at home.
+static bool KnownPage(string origin) => DeviceAccess.AppOrigins.Contains(origin) || Uri.TryCreate(origin, UriKind.Absolute, out var u) && LocalAccess.IsHomeHost(u.Host);
 
 // ── CORS ───────────────────────────────────────────────────────────────────
 builder.Services.AddCors(opts =>
@@ -87,11 +90,11 @@ builder.Services.AddCors(opts =>
     {
         // Pages of home only (this site's own pages need no CORS): any other site open in the same browser must not
         // read the answers, that at home come without a token.
-        policy.SetIsOriginAllowed(HomePage).AllowAnyHeader().AllowAnyMethod();
+        policy.SetIsOriginAllowed(KnownPage).AllowAnyHeader().AllowAnyMethod();
     });
     opts.AddPolicy("SignalR", policy =>
     {
-        policy.SetIsOriginAllowed(HomePage)
+        policy.SetIsOriginAllowed(KnownPage)
               .AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     });
 });

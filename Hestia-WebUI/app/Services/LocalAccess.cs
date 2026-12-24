@@ -50,6 +50,9 @@ public class LocalAccess
         return "local";
     }
 
+    /// <summary>Asked through the tunnel's name.</summary>
+    public bool IsPublicHost(HttpContext context) => _publicUrl.IsPublicHost(context.Request.Host.Host);
+
     /// <summary>Request went through Cloudflare or any reverse proxy.</summary>
     public static bool HasProxyHeaders(HttpRequest req) => ProxyHeaders.Any(h => req.Headers.ContainsKey(h));
 
@@ -78,6 +81,48 @@ public class LocalAccess
         if (string.IsNullOrEmpty(origin)) return true;
         return Uri.TryCreate(origin, UriKind.Absolute, out var u) && u.Scheme is "http" or "https" && u.Host.Length > 0
             && (IsHomeHost(u.Host) || string.Equals(u.Authority, req.Host.Value, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>The networks of this container, each with the address Docker answers from (the gateway).</summary>
+    private static readonly List<(IPNetwork Net, IPAddress Gateway)> OwnNetworks =
+        Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER") != "true" ? [] :
+        System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+            .SelectMany(n => n.GetIPProperties().UnicastAddresses
+                .Where(a => a.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+                .Select(a =>
+                {
+                    var net = new IPNetwork(Masked(a.Address, a.PrefixLength), a.PrefixLength);
+                    var gateway = n.GetIPProperties().GatewayAddresses.Select(g => g.Address).FirstOrDefault(net.Contains);
+                    return (net, gateway ?? First(net));     // only one network has the way out: elsewhere Docker takes the first address
+                }))
+            .ToList();
+
+    private static IPAddress First(IPNetwork net)
+    {
+        var b = net.BaseAddress.GetAddressBytes();
+        b[3]++;
+        return new IPAddress(b);
+    }
+
+    /// <summary>This container or one beside it on Hestia's own network. Never the home network: what comes through the
+    /// published port has the address of another network, or of the gateway when Docker hides it.</summary>
+    public static bool IsInside(IPAddress? ip)
+    {
+        if (ip is null) return false;
+        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
+        if (IPAddress.IsLoopback(ip)) return true;
+        return OwnNetworks.Any(n => n.Net.Contains(ip) && !ip.Equals(n.Gateway));
+    }
+
+    private static IPAddress Masked(IPAddress ip, int prefix)
+    {
+        var b = ip.GetAddressBytes();
+        for (var i = 0; i < b.Length; i++)
+        {
+            var bits = Math.Clamp(prefix - i * 8, 0, 8);
+            b[i] &= (byte)(0xFF << (8 - bits));
+        }
+        return new IPAddress(b);
     }
 
     /// <summary>Loopback, RFC 1918 or IPv6 ULA/link-local address.</summary>

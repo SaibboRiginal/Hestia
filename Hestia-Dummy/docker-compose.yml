@@ -6,7 +6,7 @@ services:
     container_name: hestia_dummy
     restart: unless-stopped
     ports:
-      - "19011:19011"
+      - "127.0.0.1:19011:19011"
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api                 # Hub base URL for service registration
       - SERVICE_NAME=dummy                                      # Registered service name on Hub
