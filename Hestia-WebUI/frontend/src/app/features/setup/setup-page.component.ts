@@ -517,7 +517,10 @@ export class SetupPageComponent {
   /** The furthest screen reached in this run: the summary jumps back freely, forward only up to here. */
   reached = signal(0);
   /** The screens: Models, Memory, Listening and Voice are the same step (app-setup-chain) on a different module. */
-  screens = signal<Screen[]>(['welcome', 'who', 'models', 'memory', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready']);
+  private static readonly ALL: Screen[] = ['welcome', 'who', 'models', 'memory', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready'];
+  /** Where Hestia is installed without the voice (Raspberry, 2026-12-24) its two steps are not there. */
+  private withoutVoice = computed(() => this.state()?.voice_available === false);
+  screens = computed<Screen[]>(() => SetupPageComponent.ALL.filter(s => !this.withoutVoice() || (s !== 'listen' && s !== 'voice')));
   index = computed(() => Math.max(0, this.screens().indexOf(this.screen())));
   optional = computed(() => (['listen', 'voice'].includes(this.screen()) && !this.voiceQueued())
     || (['telegram', 'backup'].includes(this.screen()) && !this.stepDone(this.screen())));
@@ -906,7 +909,7 @@ export class SetupPageComponent {
   private helloWait = false;
 
   /** «All ready»: one row per choice, a tap goes back to it. */
-  recapSteps(): Screen[] { return ['who', 'models', 'memory', 'voice', 'telegram', 'backup', 'away']; }
+  recapSteps(): Screen[] { return (['who', 'models', 'memory', 'voice', 'telegram', 'backup', 'away'] as Screen[]).filter(s => this.screens().includes(s)); }
   recapText(s: Screen): string {
     const st = this.state()!;
     switch (s) {

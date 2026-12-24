@@ -11,4 +11,5 @@
 - [x] A model not on the computer is not «available» (seen on the Raspberry)
 - [x] Second PR merged (#217)
 - [x] Models that could not be read are said as such and read again (seen on the Raspberry)
-- [ ] Third PR merged
+- [x] No Listening and Voice steps where the voice is not installed (`voice_available`)
+- [ ] Third PR merged (#218)

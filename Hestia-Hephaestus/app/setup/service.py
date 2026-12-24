@@ -43,6 +43,7 @@ class SetupService:
         self.health = health
         self._lock = threading.Lock()
         self._code: dict[str, Any] = {}
+        self._voice: tuple[float, bool] = (0.0, False)
 
     # ── state ────────────────────────────────────────────────────────────
     def _load(self) -> dict[str, Any]:
@@ -84,6 +85,23 @@ class SetupService:
         """«all» (whole stack here), «central» (always-on core) or «satellite»: written by the installer."""
         return str(self.hardware_raw().get("role") or "all")
 
+    def voice_available(self) -> bool:
+        """Whether this Hestia can listen and speak. A «central» home (a small computer always on) is installed without
+        the voice: there it can only come from another computer, so it counts when it answers (asked once a minute).
+        Elsewhere it is always part of Hestia, also while it is restarting."""
+        if self.role() != "central":
+            return True
+        when, answer = self._voice
+        if when and time.monotonic() - when < 60:
+            return answer
+        try:
+            answer = self.hub_call is not None and bool(self.echo("GET", "/health", timeout=3))
+        except Exception as exc:
+            logger.info("event=setup_voice_not_here error=%s", str(exc)[:120])
+            answer = False
+        self._voice = (time.monotonic(), answer)
+        return answer
+
     def hardware_raw(self) -> dict[str, Any]:
         try:
             return json.loads((self.repo / ".hestia-install" / "hardware.json").read_text(encoding="utf-8-sig"))
@@ -100,6 +118,7 @@ class SetupService:
             "later": saved.get("later", []),
             "brain": saved.get("brain", {}),
             "voice": saved.get("voice", {}),
+            "voice_available": self.voice_available(),
             "hardware": self.hardware(),
             "telegram": {**telegram, "linked": telegram["token"] and telegram["owner"],
                          "code_active": self._code_active()},
