@@ -647,7 +647,7 @@ through Ollama's native `/api/chat` with the same window (`num_ctx` only when fo
 ignores `num_ctx`: long Forge prompts were cut silently); request/response are translated to the OpenAI shape
 (`reasoning_content`, `tool_calls`, `finish_reason=length` when the window is full). Other steps go to the provider's
 OpenAI-compatible endpoint (Gemini `…/v1beta/openai`, Anthropic `…/v1`, any `openai` or `llamacpp` provider) with its
-`ORACLE_KEY_<NAME>`. Pictures (`image_url` data parts) become Ollama's `images`. A local step waits in the LLM bus like
+`ORACLE_KEY_<NAME>`; a `claude_cli` step answers through the CLI when there are no `tools`, otherwise it is skipped. Pictures (`image_url` data parts) become Ollama's `images`. A local step waits in the LLM bus like
 every other call, with the caller's priority and deadline (504 when it gave up). `cache_prompt` and
 `chat_template_kwargs` go only to the owner's own servers: cloud services refuse unknown fields. Timeout per call: setting `oracle.timeouts.gateway_chat` (600 s). Used by Forge engine `oracle`.
 
@@ -718,6 +718,8 @@ Put them as steps of a chain (Cervello → Modelli); skipped while not configure
   personal-use grey area chosen knowingly. Claude Code's tools are off (`--tools ""`, `--strict-mcp-config`, empty
   cwd); Oracle's loop stays in charge: the filtered tools are written in the prompt and Claude answers
   `<tool_call>{"name","params"}</tool_call>` blocks, parsed into tool calls. API keys are stripped from its env.
+  Pictures and PDFs travel in the message (`--input-format stream-json`, answer in the last `result` line); `/api/llm/chat`
+  uses it only for chats without `tools`.
 - **Thinking**: chat mode quick → off, auto/thinking → low (CLI: medium), cot → high effort; the use-case setting
   `thinking = false` keeps it off. Claude's summarized reasoning is shown as `reasoning_content` (CoT also adds
   one prompt line asking a short «Steps:» recap). No embeddings on these providers.
