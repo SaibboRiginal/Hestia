@@ -200,6 +200,12 @@ jobs:
           docker ps -a --format '{{.Names}} {{.Status}}' | sort
           if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
           if docker ps --format '{{.Names}}' | grep -E '^hestia_(echo|metis)$'; then exit 1; fi
+      - name: Claude runs there (no account here, so it must answer that the sign-in is refused)
+        run: |
+          docker exec hestia_oracle claude --version
+          docker exec -e CLAUDE_CODE_OAUTH_TOKEN=not-a-real-token hestia_oracle timeout 90 claude -p hi > claude.txt 2>&1 || true
+          cat claude.txt
+          grep -Eiq '401|authenticat|invalid|oauth|log ?in' claude.txt
       - name: Every page, the characters and the page that lets an external AI in, in a browser
         run: |
           cd "$HOME/Hestia"

@@ -724,6 +724,7 @@ function Complete-Install {
     }
     Write-Host ''
     Ok (T 'Hestia is ready: {0} (the guided setup is at {1})' $WebUiUrl $SetupUrl)
+    if ($script:LanIp) { Write-Host ('         ' + (T 'From another device at home: {0}' $SetupUrl.Replace('localhost', $script:LanIp))) }
     foreach ($n in $script:Notes) { Write-Host (Expand-Text "         - $n") }
     Write-Host (T '         To update or repair: run this same command again (or Install-Hestia.cmd).')
     Write-Log "install_done version=$(if ($script:VersionTag) { $script:VersionTag } else { 'dev' }) notes=$($script:Notes.Count)"

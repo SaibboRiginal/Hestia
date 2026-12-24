@@ -51,6 +51,7 @@ Downloading {0}	Download di {0}
 Every module is on.	Tutti i moduli sono accesi.
 Free space: {0} GB. Enough for Hestia; it may not be enough for large local models.	Spazio libero: {0} GB. Basta per Hestia; per i modelli locali grandi potrebbe non bastare.
 FULL REBUILD (dependencies changed)...	RICOSTRUZIONE COMPLETA (dipendenze cambiate)...
+From another device at home: {0}	Da un altro dispositivo di casa: {0}
 git did not install: I download Hestia as an archive (updates will use git once it is there).	git non si è installato: scarico Hestia come archivio (gli aggiornamenti useranno git quando ci sarà).
 Hestia and its data have been deleted.	Hestia e i suoi dati sono stati cancellati.
 Hestia is off and the containers removed. The data stay (folder {0} and Docker volumes); --purge to delete them.	Hestia è spenta e i container rimossi. I dati restano (cartella {0} e volumi Docker); --purge per cancellarli.
