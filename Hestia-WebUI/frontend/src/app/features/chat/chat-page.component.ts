@@ -472,7 +472,9 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
 
   ngAfterViewChecked() {
     const msgs = this.chat.messages();
-    const len = msgs.length ? msgs[msgs.length - 1].content.length : 0;
+    const last = msgs[msgs.length - 1];
+    // what was done comes after the text, with its buttons: it counts as the message growing
+    const len = last ? last.content.length + (last.changes?.length ?? 0) : 0;
     this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
   }
 
