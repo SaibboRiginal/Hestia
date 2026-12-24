@@ -47,6 +47,16 @@ def _chunk_text(text: str) -> list[str]:
     return chunks[:_MAX_CHUNKS_PER_DOC]
 
 
+def chunk_vector_text(title, filename, summary, chunk) -> str:
+    """What the vector of a passage is made from: it says which document it comes from."""
+    return f"Document: {title or filename or 'Attachment'}\n{summary or ''}\n\n{chunk or ''}"
+
+
+def document_vector_text(title, filename, summary, text) -> str:
+    """What the vector of a whole document is made from."""
+    return f"{title or ''}\n{summary or ''}\n{str(text or '')[:400]}".strip()
+
+
 class DocumentArchiver:
     """Orchestrate the full document ingestion pipeline."""
 
@@ -142,11 +152,9 @@ class DocumentArchiver:
         # ── Chunking + embedding ──────────────────────────────────────────────
         extracted_text = extracted_text[:_MAX_EXTRACTED_TEXT_CHARS]
         chunks = _chunk_text(extracted_text)
-        context_prefix = f"Document: {title or filename or 'Attachment'}\n{summary or ''}\n\n"
-
         embedded_chunks = []
         for i, chunk_text in enumerate(chunks):
-            emb = self._embed(context_prefix + chunk_text)
+            emb = self._embed(chunk_vector_text(title, filename, summary, chunk_text))
             embedded_chunks.append({
                 "chunk_index": i,
                 "chunk_text": chunk_text,
@@ -154,8 +162,7 @@ class DocumentArchiver:
                 "embedding_model": getattr(emb, "model", "") or None,   # the model that made it (E2)
             })
 
-        doc_emb_text = f"{title or ''}\n{summary or ''}\n{extracted_text[:400]}".strip(
-        )
+        doc_emb_text = document_vector_text(title, filename, summary, extracted_text)
         doc_embedding = self._embed(doc_emb_text) if doc_emb_text else []
 
         body = {

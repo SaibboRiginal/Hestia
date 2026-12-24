@@ -1,22 +1,18 @@
-"""Preference domain classifier — embedding-based, no LLM.
+"""Areas of a memory (food, clothing, work…) — by meaning, no LLM.
 
-Domain categories: setting ``oracle.memory.preference_domains`` (Settings → Oracle → Memory).
-Preferences are assigned 0→N domains via embedding cosine similarity
-against domain descriptions at creation time.  No dynamic domain creation.
+The areas are the setting ``oracle.memory.preference_domains`` (Settings → Oracle → Memory). A memory goes in the area
+whose description is nearest to it, and in those as near as that one: no fixed number, because each memory model has
+its own scale (dossier docs/work/2026-12-24-memory-by-meaning). «general» = how to treat the owner and who they are.
 """
 from __future__ import annotations
 
 import logging
+import statistics
 from typing import Callable
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
-# ── Domain definitions ──────────────────────────────────────────────────────
-# { "domain_key": "description for embedding matching" } — default declared with the setting.
-
-# Domains (name → description) and the similarity threshold are central settings
-# (oracle.memory.preference_domains / oracle.memory.domain_threshold), read at use time.
-
+GENERAL = "general"
 
 def _settings():
     from core.services import oracle_settings  # lazy: settings import the provider registry
@@ -26,10 +22,6 @@ def _settings():
 def _parse_domains() -> dict[str, str]:
     """Current preference domains (setting; default = ``oracle_settings.DEFAULT_PREFERENCE_DOMAINS``)."""
     return _settings().preference_domains()
-
-
-def similarity_threshold() -> float:
-    return _settings().get_float(_settings().DOMAIN_THRESHOLD)
 
 
 # ── Cosine similarity (pure Python, no numpy dependency) ────────────────────
@@ -53,90 +45,66 @@ def cosine_similarity(a: list[float], b: list[float]) -> float:
 
 # ── Domain classifier ───────────────────────────────────────────────────────
 
-class PreferenceDomainClassifier:
-    """Assign preferences to fixed domains via embedding similarity.
+_AS_NEAR = 0.5       # deviations of the similarities: an area this close to the nearest one counts too
+_CLEARLY = 0.25       # «general» goes with every answer: it must be nearer than the others by this
+_MOST_AREAS = 3
 
-    Domain description embeddings are pre-computed once on construction.
-    Preference embeddings are computed at classification time via *embed_fn*.
-    """
+
+class PreferenceDomainClassifier:
+    """Areas of a memory. The vectors of the descriptions are kept, one set per model, and made again when the areas
+    or the model change."""
 
     def __init__(self, embed_fn: Callable[[str], list[float]],
                  embed_with_fn: Callable[[str, str], list[float]] | None = None) -> None:
         self._embed = embed_fn
-        # The domain vectors must come from the model that embedded the text (the embedding chain can fall back to
-        # another model): ``embed_with_fn(model, text)`` re-makes them with that model when it changes.
+        # The areas must be read by the model that read the memory (the embedding chain can fall back to another one).
         self._embed_with = embed_with_fn
-        self._domain_embeddings: dict[str, list[float]] = {}
+        self._domain_embeddings: dict[str, list[list[float]]] = {}      # one vector per description
         self._warmed_for: dict[str, str] = {}
         self._warmed_model = ""
-        self._warm()
 
     def _warm(self, model: str = "") -> None:
-        """Pre-compute domain description embeddings (again when the domains setting or the model changes)."""
+        """Vectors of the descriptions made by *model*."""
         domains = _parse_domains()
-        if domains == self._warmed_for and (not model or model == self._warmed_model):
+        if domains == self._warmed_for and model == self._warmed_model:
             return
-        self._domain_embeddings = {}
-        self._warmed_for = dict(domains)
-        self._warmed_model = model
+        made: dict[str, list[list[float]]] = {}
         for key in sorted(domains):
-            desc = domains.get(key, key)
+            parts = [p.strip() for p in str(domains.get(key) or key).split(";") if p.strip()]
             try:
-                vec = self._embed_with(model, desc) if model and self._embed_with else self._embed(desc)
-                if not model:
-                    self._warmed_model = getattr(vec, "model", "") or self._warmed_model
-                self._domain_embeddings[key] = vec
-                logger.debug(
-                    "event=pref_domain_embedding_cached domain=%s dims=%d",
-                    key, len(vec),
-                )
+                made[key] = [self._embed_with(model, p) if model and self._embed_with else self._embed(p) for p in parts]
             except Exception as exc:
-                logger.warning(
-                    "event=pref_domain_embedding_failed domain=%s error=%s",
-                    key, exc,
-                )
-                # No vector: the domain matches nothing now, and the next classification makes the vectors again.
-                self._domain_embeddings[key] = []
-                self._warmed_for = {}
+                logger.warning("[🔄] event=pref_domain_embedding_failed domain=%s error=%s", key, exc)
+                made[key] = []
+        self._domain_embeddings = made
+        self._warmed_model = model
+        # An area without a vector matches nothing now, and the next memory makes the vectors again.
+        self._warmed_for = dict(domains) if all(all(v) for v in made.values()) else {}
 
-    def classify(self, text: str) -> list[str]:
-        """Return 0→N domain keys matching *text* via embedding similarity."""
+    def classify(self, text: str, vector: list[float] | None = None) -> list[str]:
+        """Areas of *text*, the nearest first (*vector*: already made, with its ``model``). «general» when no model
+        answers."""
         clean = str(text or "").strip()
         if not clean:
-            return ["general"]
-
-        try:
-            vec = self._embed(clean)
-        except Exception as exc:
-            logger.warning(
-                "event=pref_embedding_failed text_preview=%s error=%s — defaulting to general",
-                clean[:100], exc,
-            )
-            return ["general"]
-
-        if not vec:
-            return ["general"]
-
-        model = getattr(vec, "model", "")
-        self._warm(model if self._embed_with else "")
-        threshold = similarity_threshold()
-        matches: list[str] = []
-        for key in sorted(self._domain_embeddings):
-            dom_vec = self._domain_embeddings.get(key, [])
-            sim = cosine_similarity(vec, dom_vec)
-            if sim >= threshold:
-                matches.append(key)
-                logger.trace(
-                    "event=pref_domain_match text_preview=%s domain=%s sim=%.3f",
-                    clean[:80], key, sim,
-                )
-
-        # "general" is always included — universal preferences
-        if "general" not in matches:
-            matches.insert(0, "general")
-
-        logger.debug(
-            "event=pref_domains_assigned text_preview=%s domains=%s",
-            clean[:120], matches,
-        )
-        return matches
+            return [GENERAL]
+        if vector is None:
+            try:
+                vector = self._embed(clean)
+            except Exception as exc:
+                logger.warning("[🔄] event=pref_embedding_failed error=%s fallback=general", exc)
+                return [GENERAL]
+        if not vector:
+            return [GENERAL]
+        self._warm(getattr(vector, "model", "") if self._embed_with else "")
+        alike = {key: max(cosine_similarity(vector, v) for v in made)
+                 for key, made in self._domain_embeddings.items() if any(made)}
+        if not alike:
+            return [GENERAL]
+        deviation = statistics.pstdev(alike.values())
+        if GENERAL in alike:
+            alike[GENERAL] -= _CLEARLY * deviation
+        ranked = sorted(alike.items(), key=lambda kv: (-kv[1], kv[0]))
+        bar = ranked[0][1] - _AS_NEAR * deviation
+        areas = [key for key, sim in ranked if sim >= bar][:_MOST_AREAS]
+        logger.debug("event=pref_domains_assigned text_len=%d domains=%s", len(clean), areas)
+        return areas

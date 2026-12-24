@@ -791,24 +791,6 @@ class TestSessionManagement:
         engine._save_history("s1", "user msg", "assistant reply")
         assert engine._hub.post.call_count >= 2
 
-    def test_load_preferences_deduplicates_by_id(self, engine):
-        """Preferences with same id across domains should be deduplicated."""
-        prefs_db = [
-            {"id": 1, "fact": "Pref A", "domain": "scout", "memory_class": "durable_user_preference"},
-            {"id": 1, "fact": "Pref A duplicate", "domain": "scout", "memory_class": "durable_user_preference"},
-            {"id": 2, "fact": "Pref B", "domain": "general", "memory_class": "durable_user_preference"},
-        ]
-        # Override the hub.get to return prefs for memory/active
-        def _hub_get(path, **kw):
-            if "/memory/active" in str(path):
-                domain = str(path).split("domain=")[-1].split("&")[0] if "domain=" in str(path) else "scout"
-                return [p for p in prefs_db if p.get("domain") == domain or p.get("domain") == "scout"]
-            return []
-        engine._hub.get.side_effect = _hub_get
-
-        prefs = engine._load_preferences(["scout", "general"])
-        assert len(prefs) == 2
-
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Question / Answer Protocol

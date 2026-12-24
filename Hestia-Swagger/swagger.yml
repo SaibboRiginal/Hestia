@@ -2338,9 +2338,32 @@ paths:
           in: query
           schema:
             type: string
+        - {name: memory_class, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, default: 1000}}
+        - {name: include_embedding, in: query, description: "true = with the vectors (768 numbers each)", schema: {type: boolean, default: false}}
       responses:
         "200":
           description: List of preferences
+
+  /api/memory/vectors:
+    put:
+      tags: [Archive — Memory]
+      summary: Vectors made again by another memory model, with the areas they give (updated_at stays)
+      servers:
+        - url: http://localhost:19002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  maxItems: 200
+                  items: {type: object, required: [id, embedding, embedding_model], properties: {id: {type: integer}, embedding: {type: array, items: {type: number}}, embedding_model: {type: string}, domains: {type: array, items: {type: string}}}}
+      responses:
+        "200": {description: "{updated}: a vector of another size is skipped"}
 
   /api/memory/{pref_id}:
     patch:
@@ -3086,6 +3109,41 @@ paths:
       responses:
         "200":
           description: List of documents
+
+  /api/documents/vectors/stale:
+    get:
+      tags: [Archive — Documents]
+      summary: Passages or documents whose vector was not made by a model, with the texts to make it again
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - {name: model, in: query, required: true, schema: {type: string}}
+        - {name: kind, in: query, schema: {type: string, enum: [chunk, document], default: chunk}}
+        - {name: after, in: query, description: Id of the last row read, schema: {type: integer, default: 0}}
+        - {name: limit, in: query, schema: {type: integer, default: 20, maximum: 100}}
+      responses:
+        "200": {description: "[{id, title, filename, summary, text}]"}
+
+  /api/documents/vectors:
+    put:
+      tags: [Archive — Documents]
+      summary: Vectors of passages or documents made again by another memory model
+      servers:
+        - url: http://localhost:19002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                kind: {type: string, enum: [chunk, document], default: chunk}
+                items:
+                  type: array
+                  maxItems: 200
+                  items: {type: object, required: [id, embedding, embedding_model], properties: {id: {type: integer}, embedding: {type: array, items: {type: number}}, embedding_model: {type: string}}}
+      responses:
+        "200": {description: "{updated}"}
 
   /api/documents/search:
     post:
@@ -4927,6 +4985,7 @@ paths:
               required: [text]
               properties:
                 text: {type: string}
+                side: {type: string, enum: [query, document], default: document, description: "something asked or something kept: many models read them with a different opening phrase"}
                 all: {type: boolean, default: false, description: "true = for a search: query_vectors from every model of the chain usable now + untagged_model"}
       responses:
         "200": {description: "{embedding, dimensions, model: provider/model that made it (store it with the vector)} + with all: {query_vectors, untagged_model}"}

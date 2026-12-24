@@ -4,7 +4,7 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import or_, text
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from .. import models, schemas, database, vectors
 
@@ -173,6 +173,42 @@ def update_document_permanent(
     doc.is_permanent = update.is_permanent
     db.commit()
     return {"document_id": document_id, "is_permanent": doc.is_permanent}
+
+
+@router.get("/vectors/stale")
+def stale_vectors(model: str, kind: str = "chunk", after: int = 0, limit: int = 20,
+                  db: Session = Depends(database.get_db)):
+    """Passages (``kind=chunk``) or documents (``kind=document``) whose vector was not made by *model*, by id from
+    *after*, with the texts Oracle needs to make it again."""
+    limit = max(1, min(limit, 100))
+    doc = models.DocumentRecord
+    if kind == "document":
+        rows = db.query(doc).options(defer(doc.embedding)).filter(
+            doc.id > after, doc.embedding_model.is_distinct_from(model)).order_by(doc.id).limit(limit).all()
+        return [{"id": d.id, "title": d.title, "filename": d.filename, "summary": d.summary,
+                 "text": (d.extracted_text or "")[:400]} for d in rows]
+    chunk = models.DocumentChunk
+    rows = (db.query(chunk.id, chunk.chunk_text, doc.title, doc.filename, doc.summary)
+            .join(doc, doc.document_id == chunk.document_id)
+            .filter(chunk.id > after, chunk.embedding_model.is_distinct_from(model))
+            .order_by(chunk.id).limit(limit).all())
+    return [{"id": i, "title": t, "filename": f, "summary": s, "text": c} for i, c, t, f, s in rows]
+
+
+@router.put("/vectors")
+def set_vectors(req: schemas.VectorUpdate, db: Session = Depends(database.get_db)):
+    """Vectors made again by another memory model; the document itself does not change."""
+    table = models.DocumentRecord if req.kind == "document" else models.DocumentChunk
+    done = 0
+    for item in req.items:
+        if not _fit_vector(item.embedding, table.embedding):
+            continue
+        values = {"embedding": item.embedding, "embedding_model": vectors.tag(item.embedding, item.embedding_model)}
+        if req.kind == "document":
+            values["updated_at"] = models.DocumentRecord.updated_at
+        done += db.query(table).filter(table.id == item.id).update(values, synchronize_session=False)
+    db.commit()
+    return {"updated": done}
 
 
 @router.post("/search", response_model=List[schemas.DocumentSearchResult])

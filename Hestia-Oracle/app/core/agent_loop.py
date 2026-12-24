@@ -565,15 +565,11 @@ def _run_agent_loop(
     _fixed = ""
 
     if preference_facts:
-        # Cap at 10 most recent — 50 preferences drown the user's message
-        _capped = preference_facts[:10]
-        pref_block = "\n".join(f"- {fact}" for fact in _capped)
-        if len(preference_facts) > 10:
-            pref_block += f"\n- … and {len(preference_facts) - 10} more saved preferences"
+        # Only the ones that count in every answer; those about this message come with it (memory_relevance).
+        pref_block = "\n".join(f"- {fact}" for fact in preference_facts)
         _fixed += prompt_config.optional_section(
             "OWNER PREFERENCES", pref_block)
-        logger.trace("event=agent_loop_preferences_injected count=%d capped=%d",
-                     len(preference_facts), len(_capped))
+        logger.trace("event=agent_loop_preferences_injected count=%d", len(preference_facts))
 
     # *conversation_style* is no longer added here: persona, style and language are the model's system prompt on
     # every path (``prompt_config.system_identity``); adding the style again paid it twice per turn.

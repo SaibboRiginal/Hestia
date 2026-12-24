@@ -210,6 +210,11 @@ It stores and serves all persistent state through generic APIs.
   (`[{model, vector}]`) + `untagged_model`: each row is compared with the query of its own model in one SQL `CASE`;
   rows of a model the query was not embedded with are left out, rows without a model use `untagged_model`'s vector.
   `query_vector` / `embedding` alone keep the old behaviour.
+- **Vectors made again** (2026-12-24, dossier `docs/work/2026-12-24-memory-by-meaning`): `PUT /api/memory/vectors`
+  (`{items: [{id, embedding, embedding_model, domains?}]}`, `updated_at` untouched), `GET /api/documents/vectors/stale?model=&kind=chunk|document&after=&limit=`
+  and `PUT /api/documents/vectors` (`{kind, items}`): Oracle replaces the vectors of another memory model.
+  `GET /api/memory/active` leaves the vectors out unless `include_embedding=true`; `search/similar` ranks up to 5000 rows and
+  says each row's `embedding_model`.
 - `POST /api/entities/search`: numeric filters (`filters_gt/lt`) evaluated over a wider window (was LIMIT 100 before
   filtering) and parsed leniently (`"350.000 €"`); unparsable values exclude the row instead of failing the search.
 - `calendar_items.meta` (JSONB, auto-migrated with `ALTER TABLE … ADD COLUMN IF NOT EXISTS`) holds assistant-agenda

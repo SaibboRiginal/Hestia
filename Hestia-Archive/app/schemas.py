@@ -180,6 +180,18 @@ class PreferenceUpdate(BaseModel):
     extra_data: Optional[dict] = None
 
 
+class VectorItem(BaseModel):
+    id: int
+    embedding: list[float]
+    embedding_model: str
+    domains: Optional[list[str]] = None      # memories only: the areas given by the new vector
+
+
+class VectorUpdate(BaseModel):
+    kind: Literal["chunk", "document"] = "chunk"      # documents only
+    items: list[VectorItem] = Field(default_factory=list, max_length=200)
+
+
 class PreferenceResponse(BaseModel):
     id: int
     fact: str
