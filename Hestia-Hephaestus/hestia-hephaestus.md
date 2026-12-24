@@ -567,4 +567,4 @@ On the phone the lists of the Development page stay inside the screen and their 
 
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
 
-**2026-12-24** (dossier `docs/work/2026-12-24-any-local-model`): `/api/setup/state` says `voice_available`: false on a «central» home (installed without the voice) unless another computer's voice answers; the setup then leaves out Listening and Voice.
+**2026-12-24** (dossier `docs/work/2026-12-24-any-local-model`): `/api/setup/state` says `voice_available`: false on a «central» home until a voice answers (homes installed up to 1.1.1 have none; later ones have Echo), then true for good; while false the setup leaves out Listening and Voice.

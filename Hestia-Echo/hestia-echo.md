@@ -51,6 +51,12 @@ Declared uses today: `echo.test.*` (page «Test»), `oracle.documents` (audio in
 `telegram.voice_note`, `telegram.answer`, `webui.voice_note`, `webui.listen`, `webui.live.listening`, `webui.live.voice`,
 `hermes.notification`.
 
+**Small computer** (under 7 GB of memory and no graphics card, e.g. a Raspberry Pi; asked to Hephaestus at start,
+`Blocks.small`): chains nobody changed become `SMALL_CHAINS`: listening = Groq (skipped without its key) → whisper `base`;
+voice = Piper Paola. The setup catalog marks `base` and Paola as recommended and the heavy ones as too heavy; they stay
+selectable. Memory measured (2026-12-24): about 110 MB with cloud only, 250 with Piper, 670 with whisper `base` too,
+1.36 GB with `small`. So a «central» home has Echo from the version after 1.1.1; only Metis is left out.
+
 ## Keeping audio (Archive)
 
 Bytes in Archive blobs (owner `echo`), index in Archive `/api/echo-store/records` (`kind=audio`, `ref_id` = message or

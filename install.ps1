@@ -114,7 +114,7 @@ $script:FreeGb = 0
 $script:Role = $Role        # all (one machine) - central (always on, no heavy modules) - satellite (voice + training)
 $script:LanIp = ''
 $SatelliteServices = @('hub', 'echo', 'metis')
-$HeavyServices = @('echo', 'metis')
+$HeavyServices = @('metis')   # the voice is light until a local model is used: it stays
 
 New-Item -ItemType Directory -Force -Path $StateDir | Out-Null
 

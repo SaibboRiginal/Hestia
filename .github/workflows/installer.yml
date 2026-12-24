@@ -169,7 +169,7 @@ jobs:
           Expect 'a release' "$release up -d hub oracle echo metis" @()
           Expect 'a release restarted' "$release restart hub oracle echo metis" @()
           Set-Content .hestia-install\hardware.json '{"role": "central"}'
-          Expect 'a central home' "$release up -d hub oracle" @()
+          Expect 'a central home' "$release up -d hub oracle echo" @()
           Set-Content .hestia-install\hardware.json '{"role": "satellite"}'
           Expect 'a satellite' "$release up -d --no-deps hub echo metis" @()
           Remove-Item -Recurse .hestia-install
@@ -195,7 +195,7 @@ jobs:
         if: failure()
         run: tail -n 200 ~/.local/state/hestia-install/install.log || true
 
-  # GitHub's ARM runner stands for a Raspberry Pi: same images, no voice and no training, the memory it takes.
+  # GitHub's ARM runner stands for a Raspberry Pi: same images, no training, the memory it takes.
   raspberry:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.raspberry }}
     runs-on: ubuntu-24.04-arm
@@ -205,14 +205,14 @@ jobs:
         run: |
           git clone --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" "$HOME/Hestia"
           bash "$HOME/Hestia/install.sh" --dir "$HOME/Hestia" --channel latest --role central --no-browser
-      - name: Every module of the central home on, voice and training not here
+      - name: Every module of the central home on, training not here
         run: |
           uname -m
           # The very first start makes the key of the browser notifications, and Hermes is started again with it once.
           sleep 30
           docker ps -a --format '{{.Names}} {{.Status}}' | sort
-          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
-          if docker ps --format '{{.Names}}' | grep -E '^hestia_(echo|metis)$'; then exit 1; fi
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|metis) ' | grep -v ' Up '; then exit 1; fi
+          if docker ps --format '{{.Names}}' | grep -E '^hestia_metis$'; then exit 1; fi
       - name: Claude runs there (no account here, so it must answer that the sign-in is refused)
         run: |
           docker exec hestia_oracle claude --version
@@ -233,7 +233,7 @@ jobs:
           for p in $(pgrep -f 'Runner|provjobd|hosted-compute'); do echo -1000 | sudo tee "/proc/$p/oom_score_adj" > /dev/null || true; done
           room() { echo "$1: $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB free"; }
           room 'Hestia off'
-          docker ps -a --format '{{.Names}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis)$' | xargs docker start > /dev/null &
+          docker ps -a --format '{{.Names}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|metis)$' | xargs docker start > /dev/null &
           for _ in $(seq 40); do awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; sleep 1; done | sort -n | sed -n '1s/$/ MB free at the lowest, while everything starts/p'
           for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015 2>/dev/null && break; sleep 5; done
           sleep 60; room 'Hestia on, at rest'
@@ -249,7 +249,7 @@ jobs:
           docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h
           ps -eo rss,comm --sort=-rss | head -n 12
           if sudo dmesg | grep -i 'out of memory'; then exit 1; fi
-          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|metis) ' | grep -v ' Up '; then exit 1; fi
           sudo umount /mnt/full
       - name: Every page, the characters and the page that lets an external AI in, in a browser
         run: |

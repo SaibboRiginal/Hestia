@@ -45,7 +45,7 @@ services() {
   grep -Eq '^TELEGRAM_BOT_TOKEN=.+' Hestia-Telegram/app/.env 2>/dev/null || skip="telegram"
   case "$(sed -n 's/.*"role": *"\([a-z]*\)".*/\1/p' .hestia-install/hardware.json 2>/dev/null || true)" in
     satellite) printf '%s\n' hub echo metis ;;
-    central) "${COMPOSE[@]}" config --services | grep -vxE "echo|metis|$skip" ;;
+    central) "${COMPOSE[@]}" config --services | grep -vxE "metis|$skip" ;;
     *) "${COMPOSE[@]}" config --services | grep -vxE "$skip" ;;
   esac
 }
