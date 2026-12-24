@@ -56,6 +56,6 @@
 - [x] «upgrade» can start from an older release (`from`); green from 1.0.3 and from 1.0.2 on 1f70ade5 (2026-12-24)
 - [x] Release images built with `try` on both architectures without publishing: all 60 green (2026-12-24)
 - [x] «published» installs 1.0.3 as the central home on an ARM machine: green (2026-12-24)
-- [ ] «raspberry» green on the final main (first run: every module of the central home on)
+- [ ] «raspberry» green on the final main (first run on the branch green 2026-12-24: every module of the central home on, 63 pages, about 3 GB used in all, 7 GB of images)
 - [ ] «upgrade» green from 1.0.3 with data, then the next version when Marko publishes it
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
