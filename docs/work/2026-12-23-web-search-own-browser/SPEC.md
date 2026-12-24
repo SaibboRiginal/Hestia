@@ -22,7 +22,8 @@ No third-party service, account or key; no new module (owner: «we already have 
 2. **Honest outcome**: `ok`, `empty` (the engine says nothing was found), `unavailable` (503). Results that share no word
    with the question are refused: Bing answered a headless browser asking for running shoes with sudoku pages.
 3. **Real Edge, minimised window**, not headless: engines refuse a headless one. The search has its own profile, so it
-   never waits for a round of listings.
+   never waits for a round of listings. Edge ignores `--start-minimized` and a new tab brings the window in front: it is
+   minimised as soon as it exists, and tabs open in the background.
 4. A result never opens an address of the home network.
 5. `POST /api/web/read` = the words of a page, now what `fetch_url` gives; `/api/fetch/html` stays for Scout.
 6. **Starts by itself**: `host.py` (standard library only) prepares the environment, keeps Atlas running and is stopped with
