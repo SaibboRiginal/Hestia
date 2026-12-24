@@ -28,7 +28,7 @@ No third-party service, account or key; no new module (owner: «we already have 
 6. **Starts by itself**: `host.py` (standard library only) prepares the environment, keeps Atlas running and is stopped with
    a request file, never by killing processes. The installer adds Python 3.12 when missing and a shortcut in the
    Startup folder (no administrator). **Nothing hidden**: named, minimised windows. The first version ran without a window and
-   put Edge off-screen; on the owner's PC the files could not be written any more (antivirus suspected, not proven). On Windows Atlas listens on this computer only.
+   put Edge off-screen; on the owner's PC the files could not be written any more: Bitdefender had stopped it for its behaviour (`Atc4.Detection`). On Windows Atlas listens on this computer only.
 7. «Do a research for me» = the same tool: several searches, five pages each, then `document_create`.
 
 Limit, told to the owner: a search engine is still asked, as when they search by hand. Considered and left out: SearXNG
