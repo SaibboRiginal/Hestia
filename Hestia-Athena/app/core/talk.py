@@ -94,21 +94,29 @@ class Talk:
         return int(routed.get("status_code", 500)), routed.get("payload")
 
     # ── what she already wrote ───────────────────────────────────────────────
-    def recent(self, days: int = 7) -> list[dict]:
+    def _read(self, days: int) -> list[dict]:
         since = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        rows = self.reader.rows(STORE_KIND, ref_id="athena", at_from=since, limit=100)
+        return [{**(r.get("data") or {}), "at": r.get("at")} for r in rows if not r.get("deleted")]
+
+    def recent(self, days: int = 7) -> list[dict]:
         try:
-            rows = self.reader.rows(STORE_KIND, ref_id="athena", at_from=since, limit=100)
+            return self._read(days)
         except Exception as exc:
             logger.warning("[🔄] event=talk_history_read_failed error=%s fallback=memory", exc)
             return list(self._sent)
-        return [{**(r.get("data") or {}), "at": r.get("at")} for r in rows if not r.get("deleted")]
 
     def _load(self, now: datetime) -> None:
         """Once a day (and at start): what was written, and when the next one may go."""
         day = local_day(now)
         if self._loaded_day == day:
             return
-        self._sent = self.recent()
+        try:
+            self._sent = self._read(7)
+        except Exception as exc:       # unknown what she wrote today: she waits rather than write twice
+            logger.warning("[🔄] event=talk_history_read_failed error=%s fallback=retry_later", exc)
+            self._next_at = now + timedelta(minutes=10)
+            return
         self._loaded_day = day
         last = _parse(self._sent[0].get("at")) if self._sent else None
         gap = timedelta(hours=get_int(S.TALK_MIN_GAP_HOURS))
@@ -330,6 +338,9 @@ def shown(reason: str) -> str:
     """A reason as the owner reads it."""
     text = re.sub(r"\(because of ([^)]*)\)", lambda m: "(because of " + ", ".join(
         tr(f"cause::{c.strip()}") for c in m.group(1).split(",")) + ")", str(reason or ""))
+    area, sep, rest = text.partition(": ")
+    if sep and area in DOMAIN_WORDS.values():
+        text = tr(area) + sep + rest
     for hidden, plain in _SHOWN:
         text = text.replace(hidden, tr(plain))
     return text

@@ -56,6 +56,9 @@ class MCPTool:
     telegram: dict | None = None
     summary: str = ""             # one sentence for people (Discover, Commands); empty = cleaned description
                                   # (hestia_common.areas.for_people)
+    # A POST that saves nothing of the owner's (advice, a proposal, a check, a sync): it runs on a question too, never
+    # waits for a yes and never shows as «Done». The others: a non-GET tool writes (hestia_common.tool_call.is_write).
+    read_only: bool = False
 
 
 async def _run_handler(handler: Callable[..., Any], params: dict) -> Any:
@@ -118,6 +121,8 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
                     desc["telegram"] = t.telegram
                 if t.summary:
                     desc["summary"] = t.summary
+                if t.read_only:
+                    desc["read_only"] = True
                 tool_descriptors.append(desc)
             return JSONResponse({
                 "jsonrpc": "2.0",
@@ -126,9 +131,9 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
             })
 
         if method == "tools/call":
-            params = body.get("params", {})
+            params = body.get("params") or {}
             tool_name = params.get("name", "")
-            arguments = params.get("arguments", {})
+            arguments = params.get("arguments") or {}
 
             tool = tool_map.get(tool_name)
             if not tool:
@@ -140,6 +145,9 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
 
             try:
                 result = await _run_handler(tool.handler, arguments)
+                ok = True
+                if isinstance(result, tuple) and len(result) == 2 and isinstance(result[0], bool):
+                    ok, result = result     # (ok, payload), like the REST route of the same handler
                 logger.info(
                     "event=mcp_tool_called service=%s tool=%s",
                     service_name, tool_name,
@@ -147,7 +155,8 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
                 return JSONResponse({
                     "jsonrpc": "2.0",
                     "id": msg_id,
-                    "result": {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}]},
+                    "result": {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
+                               **({} if ok else {"isError": True})},
                 })
             except Exception as exc:
                 logger.warning(
@@ -167,6 +176,12 @@ def create_mcp_router(tools: list[MCPTool], service_name: str) -> APIRouter:
         })
 
     return router
+
+
+def _answered_by_app(app, exc: Exception) -> bool:
+    from .input_errors import is_bad_date
+    kinds = [k for k in getattr(app, "exception_handlers", {}) if isinstance(k, type) and isinstance(exc, k)]
+    return any(k not in (Exception, ValueError) for k in kinds) or (ValueError in kinds and is_bad_date(exc))
 
 
 def mount_missing_rest_routes(app, tools: list[MCPTool], service_name: str = "") -> list[str]:
@@ -209,9 +224,13 @@ def mount_missing_rest_routes(app, tools: list[MCPTool], service_name: str = "")
                         params.update(body)
                 try:
                     result = await _run_handler(t.handler, params)
+                except HTTPException:                # the tool already chose status and words
+                    raise
                 except TypeError as exc:
                     raise HTTPException(status_code=400, detail=f"bad arguments: {exc}")
                 except Exception as exc:
+                    if _answered_by_app(app, exc):   # e.g. ``Invalid`` → 422, like on the module's own routes
+                        raise
                     logger.warning("event=mcp_rest_tool_error service=%s tool=%s error=%s",
                                    service_name, t.name, exc)
                     raise HTTPException(status_code=500, detail=str(exc))

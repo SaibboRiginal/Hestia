@@ -123,8 +123,10 @@ LISTS: dict[str, Source] = {
                           label=("name",), typed=True),
     # documents, mail, chat
     "calliope:document": Source(tool="document_created_list"),
-    "document_pin.document_id": Source(service="archive", path="api/documents", at="", value=("id",),
+    "document_pin.document_id": Source(service="archive", path="api/documents", at="", value=("document_id",),
                                        label=("filename", "title", "name")),
+    "document_created_delete.document_id": Source(service="archive", path="api/documents", at="", value=("document_id",),
+                                                  label=("filename", "title", "name")),
     "email_answer.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
     "email_done.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
     "scout_mark.house": Source(service="scout", path="api/ui/listings", args={"limit": 60}, label=("title", "address")),

@@ -52,8 +52,10 @@ logger = logging.getLogger("hestia_hephaestus.forge")
 
 ACTIVE_STATES = {"queued", "running", "reviewing", "approved", "merging"}  # "scheduled" = waiting for Claude window
 TERMINAL_STATES = {"failed", "rejected", "rolled_back", "deployed", "merged", "no_changes"}
-OPEN_STATES = ACTIVE_STATES | {"new", "proposed", "scheduled", "awaiting_review"}  # one proposal per trouble while open
+OPEN_STATES = ACTIVE_STATES | {"new", "proposed", "scheduled", "waiting_limit", "awaiting_review"}  # one proposal per trouble while open
 
+
+STARTUP_NOISE_SECONDS = 600       # a backup path seen for less than this is a start, not a fault (same rule as Argus)
 
 # Permission modes (like Claude Code / Codex), one per group:
 #   ask       → Athena/Argus tasks wait for "approve development <id>" before coding;
@@ -66,7 +68,7 @@ OPEN_STATES = ACTIVE_STATES | {"new", "proposed", "scheduled", "awaiting_review"
 MODES = ("ask", "auto", "full_auto")
 _MODE_ALIASES = {"propose": "ask", "auto_start": "auto", "yolo": "full_auto", "full": "full_auto"}
 DEFAULT_MODES = {"local": "auto", "cloud": "ask"}
-USER_SOURCES = {"user", "telegram", "ui", "oracle"}
+USER_SOURCES = {"user", "telegram", "ui", "oracle", "agenda"}      # agenda = «Scheduled development» of the calendar
 # A fix made elsewhere (external AI via MCP, forge_submit_branch): Forge fetches, tests, asks as usual.
 BRANCH_SUBMIT_STATES = {"proposed", "scheduled", "failed", "no_changes", "awaiting_review"}
 _BRANCH_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$")
@@ -111,6 +113,7 @@ class Forge:
         self._lock = threading.RLock()
         self._tasks: dict[str, dict[str, Any]] = {}
         self._queue: "queue.Queue[str]" = queue.Queue()
+        self._deploying: set[str] = set()
         self._worker: threading.Thread | None = None
         self._default_engine = "oracle"
         self._modes = dict(DEFAULT_MODES)
@@ -236,7 +239,7 @@ class Forge:
                 created = datetime.fromisoformat(str(task.get("created_at"))).timestamp()
             except ValueError:
                 continue
-            if created < since:
+            if created < since or task.get("startup_noise"):
                 continue
             if sorted(task.get("services") or []) != services:
                 continue
@@ -334,7 +337,9 @@ class Forge:
 
     def _save(self) -> None:
         with self._lock:
-            payload = {"tasks": sorted(self._tasks.values(), key=lambda t: t["created_at"])[-200:]}
+            rows = sorted(self._tasks.values(), key=lambda t: t["created_at"])
+            # The last 200, and every older one still waiting for somebody: a proposal is not lost because many came after.
+            payload = {"tasks": [t for t in rows[:-200] if t.get("state") in OPEN_STATES] + rows[-200:]}
         try:
             self.cfg.state_file.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.cfg.state_file.with_suffix(".tmp")
@@ -407,10 +412,38 @@ class Forge:
         return True, ""
 
     # ── lifecycle ───────────────────────────────────────────────────────────
+    def _retire_startup_noise(self) -> int:
+        """Proposals that Argus made from the lines of one start (before 1.1.0: the modules that found the others not
+        ready yet): nothing is broken and each one would cost a model run. Not started by the owner → thrown away."""
+        def noise(task: dict) -> bool:
+            origin = task.get("origin") or {}
+            if (task.get("source") != "argus" or origin.get("kind") != "recurring_fallback" or task.get("manual_start")
+                    or task.get("notes") or task.get("state") not in {"proposed", "scheduled", "queued", "running"}):
+                return False
+            try:
+                span = (datetime.fromisoformat(str(origin.get("last_seen")))
+                        - datetime.fromisoformat(str(origin.get("first_seen")))).total_seconds()
+            except (TypeError, ValueError):
+                return False
+            return span < STARTUP_NOISE_SECONDS
+
+        with self._lock:
+            tasks = [t for t in self._tasks.values() if noise(t)]
+            for task in tasks:
+                task["startup_noise"] = True
+        for task in tasks:
+            if task.get("worktree"):
+                self._cleanup(task, delete_branch=True)
+            self._set_state(task, "rejected", tr("Seen only while everything was starting: nothing to fix."))
+        if tasks:
+            logger.info("event=forge_startup_noise_retired tasks=%d", len(tasks))
+        return len(tasks)
+
     def start(self) -> None:
         if self._worker and self._worker.is_alive():
             return
         self._register_agenda_templates()
+        self._retire_startup_noise()
         # Resilience: resume anything interrupted by a restart.
         with self._lock:
             for task in self._tasks.values():
@@ -616,7 +649,12 @@ class Forge:
         task = self._require(task_id)
         if task.get("state") not in {"merged", "deployed"} or not task.get("merge_sha"):
             raise ForgeError(tr("This change was not released: there is nothing to undo."))
-        self._do_rollback(task, f"by {requested_by}: {reason}")
+        try:
+            self._do_rollback(task, f"by {requested_by}: {reason}")
+        except git_ops.GitError as exc:
+            logger.warning("event=forge_rollback_refused task_id=%s error=%s", task_id, str(exc)[:300])
+            raise ForgeError(tr("It can't be undone by itself: later changes touch the same lines. Ask for a new "
+                                "development that undoes it."), 409) from None
         return task
 
     def retry(self, task_id: str, requested_by: str = "user") -> dict[str, Any]:
@@ -1133,6 +1171,15 @@ class Forge:
             self._notify(task, _esc(title_of(task)[:300]) + rebuild_note, title=tr("Development applied"))
             return
 
+        with self._lock:
+            self._deploying = set(services)
+        try:
+            self._deploy_and_verify(task, services, dplan, rebuild_note)
+        finally:
+            with self._lock:
+                self._deploying = set()
+
+    def _deploy_and_verify(self, task: dict, services: list[str], dplan, rebuild_note: str) -> None:
         ok, out = self._deploy(services) if services else (True, "")
         task["deploy"] = {"ok": ok, "output_tail": out[-2000:]}
         self.artifacts.write_text(task["id"], "deploy.log", out)
@@ -1146,7 +1193,18 @@ class Forge:
             return
         why = f"deploy_ok={ok} unhealthy={unhealthy}"
         if forge_settings.get_bool(forge_settings.AUTO_ROLLBACK):
-            self._do_rollback(task, f"auto: {why}")
+            try:
+                self._do_rollback(task, f"auto: {why}")
+                return
+            except git_ops.GitError as exc:      # it stays applied, and it is said: «failed» would hide it
+                logger.warning("[🔄] event=forge_auto_rollback_refused task_id=%s error=%s fallback=owner", task["id"],
+                               str(exc)[:300])
+                with self._lock:
+                    task["error"] = f"{why}; rollback: {exc}"[:1000]
+                self._set_state(task, "merged", "the automatic undo was refused: later changes touch the same lines")
+            self._notify(task, tr("{0}\nAfter the update something does not answer, and I couldn't undo it by myself: later "
+                                  "changes touch the same lines.", _esc(title_of(task)[:300])),
+                         title=tr("Development in trouble"), level="warning")
         else:
             self._notify(task, tr("{0}\nAfter the update something does not answer.", _esc(title_of(task)[:300])),
                          title=tr("Development in trouble"), level="warning",
@@ -1182,15 +1240,11 @@ class Forge:
         return proc.returncode == 0, (proc.stdout or "") + (proc.stderr or "")
 
     def deploying_services(self) -> set[str]:
-        """Services a Forge deploy is restarting right now (merged, not yet deployed/rolled back): the immune
-        system leaves them to Forge's own health check and rollback (oracle-offline v3 B)."""
+        """Services a Forge deploy is restarting right now: the immune system leaves them to Forge's own health check
+        and rollback (oracle-offline v3 B). Only while it runs: a change that stayed «merged» (no automatic update, or
+        the update did not work) kept its services without automatic restart for ever."""
         with self._lock:
-            tasks = [dict(t) for t in self._tasks.values()] if isinstance(self._tasks, dict) else []
-        out: set[str] = set()
-        for t in tasks:
-            if t.get("state") == "merged":
-                out.update((t.get("deploy_plan") or {}).get("restart") or [])
-        return out
+            return set(self._deploying)
 
     def unhealthy(self, services: list[str]) -> list[str]:
         """Health check through Hub after the verify delay (deploys and the immune system's restarts)."""

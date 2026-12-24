@@ -88,8 +88,8 @@ def _close_rows(entry: "_BatchEntry", state: str, detail: str) -> None:
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _queue_key(subscription_id: int, channel_type: str, channel_target: str) -> tuple:
-    return (subscription_id, channel_type, channel_target)
+def _queue_key(subscription_id: int | str, channel_type: str, channel_target: str) -> tuple:
+    return (str(subscription_id), channel_type, channel_target)   # a restored row holds the id as text: same batch
 
 
 def _schedule_flush(key: tuple, entry: _BatchEntry) -> None:
@@ -132,7 +132,12 @@ def _flush(key: tuple) -> None:
         entry.channel_target,
     )
 
-    text = _narrate_entities(entry)
+    try:
+        text = _narrate_entities(entry)
+    except Exception as exc:  # noqa: BLE001 — an odd listing must not lose the whole batch
+        logger.warning("[🔄] event=batch_narration_failed error=%s", exc)
+        text = _header(entry.entities) + "\n\n" + "\n".join(
+            f"• {escape(str(e.get('title') or e.get('address') or e.get('url') or ''))}" for e in entry.entities)
     detail = "no publisher"
     ok = False
     if _publisher is not None:

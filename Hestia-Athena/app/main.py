@@ -9,6 +9,7 @@ from .core.schemas import CommitmentResolveRequest, TriggerRequest
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
 from .core.shared_imports import import_shared_symbol
 from .core.athena_settings import settings as athena_settings
+from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 setup_service_logging = import_shared_symbol(
@@ -43,9 +44,12 @@ plugin_quick_action = import_shared_symbol("hestia_common.plugin_client", "quick
 class AthenaService(HestiaServiceBase):
     def build_capabilities(self) -> dict[str, Any]:
         return {
-            "when_to_use": "the assistant's own thoughts: observations, commitments it made, today's recap",
-            "manual": "athena_thinking/athena_signals read observations; athena_commitments lists what the assistant "
-                      "promised, athena_commitment_resolve closes one; recap_today is the daily recap.",
+            "when_to_use": "the owner's day as a whole and the evening recap; the assistant's own diary, thoughts and "
+                           "commitments; what it learned about them, cleaning up the memory",
+            "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp",
+            "manual": "day_view = the owner's day; recap_today = recap of the day; athena_diary = what the assistant did "
+                      "and why; memory_learning/memory_review = what it knows about them. athena_thinking/athena_signals read observations; athena_commitments lists what the assistant "
+                      "promised, athena_commitment_resolve closes one.",
             "title": "Thoughts",
             "focus_brief_loop": True,
             "relevance_gate_fields": [
@@ -193,6 +197,7 @@ ui.webui(
 )
 
 app = FastAPI(title="Hestia Athena", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from .core import memory_api  # noqa: E402 — learning log, memory review, docs check (Cindy 8, 18, 29)
 app.include_router(memory_api.router)
 from .core.diary import Diary, build_router as diary_router, telegram_card as diary_card  # noqa: E402
@@ -535,6 +540,7 @@ try:
             title="Your day",
             method="POST",
             path="/api/athena/today/card",
+            read_only=True,
             clients=["telegram", "ui", "external"],
             response_mode="oracle_natural",
             response_prompt="What is next and what is left of the day, in time order, short.",
@@ -550,6 +556,7 @@ try:
             title="Your diary",
             method="POST",
             path="/api/athena/diary/card",
+            read_only=True,
             clients=["telegram", "ui", "external"],
             response_mode="oracle_natural",
             response_prompt="In first person: what waits for an answer first, then what was done and why. Short.",
@@ -568,6 +575,7 @@ try:
             title="Daily recap",
             method="POST",
             path="/api/athena/recap/today",
+            read_only=True,
             clients=["telegram", "ui", "external"],
             response_mode="direct",
             telegram_visible=True,
@@ -677,6 +685,7 @@ try:
             title="Review a conversation",
             method="POST",
             path="/api/athena/audit/conversation",
+            read_only=True,
             clients=["telegram", "ui"],
             response_mode="oracle_natural",
             response_prompt=(

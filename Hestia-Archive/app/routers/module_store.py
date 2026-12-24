@@ -60,6 +60,7 @@ def build_router(prefix: str, model, tag: str) -> APIRouter:
         """Upsert rows; an older row (``updated_at``) is not written and comes back in ``stale``."""
         if len(req.rows) > 5000:
             raise HTTPException(status_code=413, detail="max 5000 rows per write")
+        database.one_writer(db, model.__tablename__)
         applied, stale = [], []
         for r in req.rows:
             incoming = _utc(r.updated_at)

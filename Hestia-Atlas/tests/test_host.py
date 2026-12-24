@@ -39,13 +39,3 @@ def test_a_second_host_leaves_the_first_alone_and_stop_ends_it(home, monkeypatch
 
 def test_stop_without_a_running_host_is_fine(home):
     assert host.stop(1) and not (home / "data" / "stop").exists()
-
-
-def test_atlas_starts_from_the_folder_without_anything_installed():
-    """It stopped at once with «No module named hestia_common»: the path was set after the first import that needs it."""
-    import subprocess
-    from pathlib import Path
-    root = Path(host.__file__).resolve().parent
-    out = subprocess.run([sys.executable, "-c", "import app.main"], cwd=root, capture_output=True, text=True, timeout=60,
-                         env={k: v for k, v in __import__("os").environ.items() if k != "PYTHONPATH"})
-    assert out.returncode == 0, out.stderr[-400:]

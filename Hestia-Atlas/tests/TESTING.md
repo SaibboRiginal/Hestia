@@ -4,14 +4,11 @@
 
 ## PHASE 13 — Atlas (🟢 NORMAL)
 
-**File:** `Hestia-Atlas/tests/test_atlas_api.py`
+**File:** `Hestia-Atlas/tests/test_atlas.py`: fetch settings, blocked pages, the tools outside the endpoint, the recipes and
+the start from the folder with nothing installed.
 
-| # | Test Case | Status |
-|---|-----------|--------|
-| 13.1 | `test_health_returns_ok` | ⬜ |
-| 13.2 | `test_fetch_html_valid_url` | ⬜ |
-| 13.3 | `test_fetch_html_invalid_url_graceful` | ⬜ |
-| 13.4 | `test_hub_registration_on_startup` | ⬜ |
+By hand, on a computer with Edge: `run_host.bat` (or `./run_host.sh`), then `http://localhost:19030/health` and
+`POST /api/recipes/page/run` `{"params": {"url": "https://example.com"}}`.
 
 ## Hestia-Dummy (🟢 NORMAL)
 

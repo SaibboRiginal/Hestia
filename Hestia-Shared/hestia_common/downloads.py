@@ -44,9 +44,10 @@ class Stopped(Exception):
 class DownloadError(RuntimeError):
     """A failure with a reason a person understands (no retry when ``final``)."""
 
-    def __init__(self, message: str, final: bool = False):
+    def __init__(self, message: str, final: bool = False, status: int = 404):
         super().__init__(message)
         self.final = final
+        self.status = status      # what the HTTP door answers when an operation is refused
 
 
 def gb(n: float) -> str:
@@ -189,7 +190,7 @@ class Downloads:
         with self._lock:
             job = self._require(job_id)
             if job.data["state"] in ACTIVE:
-                raise DownloadError(tr("Stop the download first."), final=True)
+                raise DownloadError(tr("Stop the download first."), final=True, status=409)
         if job.data["source"] == "http":
             Path(job.params["dest"]).unlink(missing_ok=True)
         elif job.data["source"] in self._removers:
@@ -339,6 +340,8 @@ class Downloads:
                             fh.write(chunk)
                             done += len(chunk)
                             job.progress(done)
+                if length and done < total and not resp.headers.get("Content-Encoding"):
+                    raise DownloadError(tr("Download failed."))      # cut short: the retry goes on from here
         if p.get("sha256") and file_sha256(part) != p["sha256"].lower():
             part.unlink(missing_ok=True)
             raise DownloadError(tr("The downloaded file is damaged: I download it again."))
@@ -395,7 +398,7 @@ class Downloads:
             try:
                 return ops[op](job_id)
             except DownloadError as exc:
-                raise HTTPException(status_code=409 if exc.final and "stop" in str(exc) else 404, detail=str(exc))
+                raise HTTPException(status_code=exc.status, detail=str(exc))
 
         return router
 

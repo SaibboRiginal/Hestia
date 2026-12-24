@@ -20,11 +20,13 @@ import json
 import logging
 import time
 import uuid
+import zlib
 from datetime import datetime, timezone
 
 import requests
 
 from telegram_bot import catalog, core, ui
+from telegram_bot.inputs import human_datetime
 from telegram_bot.render import Action, Rendered
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -71,9 +73,10 @@ def encode(data: dict) -> bytes:
 def decode(raw: bytes) -> dict:
     try:
         data = json.loads(gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw)
-    except (OSError, ValueError) as exc:
+    except (OSError, EOFError, zlib.error, ValueError) as exc:        # also a file cut short
         raise TransferError(tr("This file is not a Hestia file.")) from exc
-    if not isinstance(data, dict) or data.get("hestia") != "transfer" or (data.get("format") or 1) > FORMAT:
+    if not isinstance(data, dict) or data.get("hestia") != "transfer" or data.get("format", 1) not in range(1, FORMAT + 1) \
+            or not isinstance(data.get("modules"), dict) or not all(isinstance(m, dict) for m in data["modules"].values()):
         raise TransferError(tr("This file is not from Hestia, or is from a newer version."))
     return data
 
@@ -150,18 +153,25 @@ def import_data(chat_id, args):
     return Rendered(ui.card(tr("Import preview"), [
         *_lines(reports, _labels(available)),
         ui.note(tr("Merge: adds and updates, deletes nothing. First I send you a copy of how it is now."))],
-        subtitle=tr("file of {0}", str(data.get('exported_at') or '')[:10])),
+        subtitle=tr("file of {0}", human_datetime(str(data.get('exported_at') or '')[:10]))),
         actions=[Action(tr("Import"), "import_confirm", {"token": token}, style="primary"),
                  Action(tr("Cancel"), "import_cancel", {"token": token})])
 
 
 def import_confirm(chat_id, args):
-    p = _pending.pop(str(args.get("token") or ""), None)
+    token = str(args.get("token") or "")
+    p = _pending.pop(token, None)
     if not p or p["chat_id"] != str(chat_id):
         raise TransferError(tr("This preview has expired: send me the file again."))
-    available = modules()
-    owners = [o for o in p["data"]["modules"] if o in available]
-    before = build(owners)
+    try:
+        available = modules()
+        owners = [o for o in p["data"]["modules"] if o in available]
+        before = build(owners)
+        if len(before["modules"]) < len(owners):          # the way back was promised: without it nothing is written
+            raise TransferError(tr("I couldn't make a copy of how it is now, so I imported nothing. Try again shortly."))
+    except TransferError:
+        _pending[token] = p
+        raise
     reports = run(p["data"], dry_run=False, available=available)
     logger.info("event=telegram_transfer_import modules=%d", len(owners))
     return Rendered(ui.outcome(tr("Data imported")) + "\n" + "\n".join(_lines(reports, _labels(available))) + "\n"
@@ -184,10 +194,10 @@ def restore_backup(chat_id, args):
         return Rendered(ui.card(tr("Restore a backup"), [ui.note(tr("No backup on Google Drive."))]))
     lines, actions = [], []
     for b in items[:6]:
-        when = str(b.get("created_at") or "")[:16].replace("T", " ")
-        meta = [f"{int(b.get('size') or 0) / 1048576:.0f} MB"] + (["verified"] if b.get("verified_at") else [])
+        when = human_datetime(str(b.get("created_at") or ""))
+        meta = [f"{int(b.get('size') or 0) / 1048576:.0f} MB"] + ([tr("verified")] if b.get("verified_at") else [])
         lines.append(ui.item(when, meta))
-        actions.append(Action(tr("Restore {0}", when[:10]), "restore_confirm", {"file_id": str(b["id"])},
+        actions.append(Action(tr("Restore {0}", when), "restore_confirm", {"file_id": str(b["id"])},
                               style="danger"))
     return Rendered(ui.card(tr("Restore a backup"), [*lines, ui.note(
         tr("All data goes back to how it was at that moment; today's can be brought back with «Undo restore»."))]),

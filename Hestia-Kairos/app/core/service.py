@@ -17,6 +17,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from hestia_common.display import money
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr, word_regex, word_set  # owner language; owner words per language
 
@@ -26,7 +27,7 @@ CATEGORIES = {
     "bill": ("Bill", 5, "Check the reading and that the charge went through; compare with the same month last year."),
     "insurance": ("Insurance", 30, "A month before, ask for two quotes: the automatic renewal often costs more."),
     "car_tax": ("Car tax", 15, "You pay online (PagoPA) or at the tobacconist; check the region and the amount."),
-    "inspection": ("Review", 30, "Book the centre in time; bring the logbook and the previous certificate."),
+    "inspection": ("Car inspection", 30, "Book the centre in time; bring the logbook and the previous certificate."),
     "service": ("Car service", 21, "Ask for the quote first and check what the service booklet foresees."),
     "document": ("Document", 60, "ID card and passport: the appointment at the town hall or police station can take weeks."),
     "subscription": ("Subscription", 7, "Decide whether to keep it before the renewal: cancelling afterwards costs a month."),
@@ -36,7 +37,7 @@ CATEGORIES = {
 RECURRENCES = ("none", "monthly", "bimonthly", "quarterly", "semiannual", "yearly", "biennial")
 _MONTHS = {"none": 0, "monthly": 1, "bimonthly": 2, "quarterly": 3, "semiannual": 6, "yearly": 12, "biennial": 24}
 _NUMERIC_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b")
-_AMOUNT = re.compile(r"(?:€|EUR)\s?(\d[\d.]*,\d{2}|\d+(?:\.\d{2})?)|(\d[\d.]*,\d{2})\s?(?:€|EUR|euro)", re.I)
+_AMOUNT = re.compile(r"(?:€|EUR)\s?(\d[\d.]*,\d{2}|\d+(?:\.\d{2})?)|(?<!\d)(\d[\d.]{0,15},\d{2})\s?(?:€|EUR|euro)", re.I)
 
 
 def _named_dates() -> "re.Pattern[str]":
@@ -124,9 +125,8 @@ class Deadlines:
         d = self.store.data("deadline", ref)
         if d:
             return d
-        q = str(ref or "").strip().casefold()
-        hits = [d for d in self.store.items("deadline") if d.get("status") in ("open", "proposed")
-                and q and q in d.get("title", "").casefold()]
+        hits = named(ref, (d for d in self.store.items("deadline") if d.get("status") in ("open", "proposed")),
+                     lambda d: d.get("title", ""))
         if len(hits) == 1:
             return hits[0]
         if not hits:

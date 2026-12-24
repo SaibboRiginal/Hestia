@@ -306,3 +306,23 @@ class TestMemoryClasses:
 
     def test_commitment_class_is_correct(self):
         assert MEMORY_CLASS_COMMITMENT == "assistant_commitment"
+
+
+@pytest.mark.unit
+def test_no_alert_is_compiled_beside_what_the_turn_already_made(memory_service):
+    """«avvisami quando escono bilocali a Modena» made a routine and, behind it, an alert on everything (2026-12-24)."""
+    asked = []
+    memory_service._ask = lambda prompt: (asked.append(prompt), "NONE")[1]
+    memory_service._build_conversation_context = lambda sid: ([], ["real_estate"], "")
+    memory_service.extract_and_save_preferences("avvisami quando escono bilocali a Modena", "s", done_actions=["New routine"])
+    assert not asked
+    memory_service.extract_and_save_preferences("avvisami quando escono bilocali a Modena", "s")
+    assert asked
+
+
+@pytest.mark.unit
+def test_an_alert_without_area_nor_criterion_is_dropped():
+    from core.services.memory_parsers import parse_subscription_actions
+    raw = '[{"action":"ADD","domain":"%s","filters":%s}]'
+    assert parse_subscription_actions(raw % ("general", "{}"), ["real_estate"], "s", "t") == []
+    assert len(parse_subscription_actions(raw % ("real_estate", "{}"), ["real_estate"], "s", "t")) == 1

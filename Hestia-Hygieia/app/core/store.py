@@ -108,14 +108,14 @@ class Store:
         return {**row["data"], "id": row["id"]} if row else None
 
     def all(self, kind: str, *, deleted: bool = False) -> list[dict]:
-        return [r for (k, _), r in self.rows.items() if k == kind and (deleted or not r.get("deleted"))]
+        return [r for (k, _), r in list(self.rows.items()) if k == kind and (deleted or not r.get("deleted"))]
 
     def items(self, kind: str) -> list[dict]:
         """Live rows of a kind as plain dicts (data + id + at)."""
         return [{**r["data"], "id": r["id"]} for r in self.all(kind)]
 
     def changes_since(self, cursor: int) -> list[dict]:
-        return sorted((r for r in self.rows.values() if int(r.get("seq") or 0) > cursor), key=lambda r: r["seq"])
+        return sorted((r for r in list(self.rows.values()) if int(r.get("seq") or 0) > cursor), key=lambda r: r["seq"])
 
     # ── writing ─────────────────────────────────────────────────────────────
     def write(self, rows: Iterable[dict]) -> dict:

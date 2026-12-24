@@ -357,3 +357,55 @@ def test_provider_keys_of_models_and_voice_are_saved_and_removed_from_their_page
     assert not secrets.is_set(repo, "ORACLE_KEY_GROQ")
     with pytest.raises(secrets.SecretRefused):
         secrets.set_connection_secret(repo, "echo", "ORACLE_KEY_GROQ", "k")
+
+
+def test_off_while_the_link_is_still_starting_keeps_the_door_closed(monkeypatch):
+    """Review 2026-12-23: «off» during the first download answered off, then the download ended and the link opened."""
+    import threading
+
+    from app.setup import tunnel
+    begun, go = threading.Event(), threading.Event()
+
+    class _Slow(_Docker):
+        def get(self, name):
+            if name == tunnel.IMAGE:
+                begun.set()
+                go.wait(5)
+            return super().get(name)
+    dock = _Slow()
+    monkeypatch.setattr(tunnel.requests, "get", lambda *a, **kw: (_ for _ in ()).throw(OSError("no metrics")))
+    tunnel.start(dock)
+    assert begun.wait(5)
+    assert tunnel.stop(dock)["on"] is False
+    go.set()
+    for t in threading.enumerate():
+        if t.name == "tunnel-start":
+            t.join(5)
+    assert dock.box is None and tunnel.status(dock) == {"on": False, "url": "", "phase": ""}
+
+
+def test_a_key_written_twice_changes_the_line_that_counts(tmp_path):
+    env = tmp_path / ".env"
+    env.write_text("K=old\nA=1\nK=newer\n")
+    secrets.write_env(env, "K", "x")
+    assert env.read_text() == "K=old\nA=1\nK=x\n"
+
+
+def test_a_new_image_brings_its_own_start_command():
+    """Review 2026-12-23: an update kept the old image's command, folder and variables on the new one."""
+    from unittest.mock import MagicMock
+    api = MagicMock()
+    api.inspect_image.return_value = {"Config": {"Cmd": ["old"], "WorkingDir": "/code", "Env": ["PATH=/a", "V=1"]}}
+    config = {"Cmd": ["old"], "WorkingDir": "/mine", "Env": ["PATH=/a", "V=1", "HUB_API_URL=x"], "Image": "i"}
+    secrets._leave_to_image(api, {"Image": "sha256:1"}, config)
+    assert config == {"WorkingDir": "/mine", "Env": ["HUB_API_URL=x"], "Image": "i"}
+
+
+def test_hub_away_is_said_in_words(monkeypatch):
+    from fastapi import HTTPException
+
+    from app.setup import router as r
+    monkeypatch.setattr(r.requests, "post", lambda *a, **k: (_ for _ in ()).throw(r.requests.ConnectionError("x")))
+    with pytest.raises(HTTPException) as err:
+        r.hub_caller("http://hub/api")("oracle", "/x")
+    assert err.value.status_code == 502 and "hub" not in str(err.value.detail).lower()

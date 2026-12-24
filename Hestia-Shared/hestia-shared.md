@@ -705,4 +705,25 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): `display.localized(text)`: a number written the English way («1,234.50») with the owner's separators; `number`, `money`, download sizes and chart values use it. No fixed decimal comma anywhere else.
 
+**2026-12-23 (asking before deleting)**: `locales/*/words.json` has `oracle.no_confirm` («do it without asking») and
+`oracle.ask_confirm` («ask me first»), read by Oracle in the owner's own message.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates.
+
+### Finding a thing by its name (`hestia_common.search`, 2026-12-24)
+
+`named(ref, rows, name)` finds the record a person (or a model) names: exact name, then name contained, then every content
+word whatever the article, preposition or plural («bollo dell'auto» → «Bollo auto»; glue words = `common.glue_words` of every
+`words.json`). More than one = the caller asks which. `closest(q, rows, texts, limit)` ranks rows for a loose query. Used by
+Kairos, Demeter, Hera, Lares, Calliope, Hygieia, Wardrobe and the settings search of Themis. dossier `docs/work/2026-12-24-oracle-real-ai`.
+
+### `MCPTool(read_only=True)` (2026-12-24)
+
+A POST tool that saves nothing (ideas, a check, a list to propose) says it: `readOnlyHint` for external AIs, no «Done» in the
+chat, and not refused on a question. The name rule (`search`, `list`, `suggest`…) still works by itself.
+
 **2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.

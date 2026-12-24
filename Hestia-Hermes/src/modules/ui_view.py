@@ -8,17 +8,15 @@ per-client ``deliveries`` in the payload) and the active subscriptions.
 from __future__ import annotations
 
 import logging
-import re
 from datetime import datetime
 from typing import Any
 
-from .notifications import CHANNEL, CLOSED_STATES, LISTED_STATES
+from .notifications import CHANNEL, CLOSED_STATES, LISTED_STATES, asks, plain
 
 logger = logging.getLogger("hestia_hermes.ui")
 
 ALL_STATES = sorted(set(LISTED_STATES) | set(CLOSED_STATES))
 FLAGS = ("held", "quiet", "retracted", "failed", "answered", "superseded", "pending")
-_TAG_RE = re.compile(r"<[^>]+>")
 
 
 class ArchiveUnavailable(RuntimeError):
@@ -26,8 +24,7 @@ class ArchiveUnavailable(RuntimeError):
 
 
 def _plain(text: Any, limit: int = 160) -> str:
-    out = _TAG_RE.sub("", str(text or "")).replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
-    out = " ".join(out.split())
+    out = plain(text)
     return out if len(out) <= limit else out[: limit - 1] + "…"
 
 
@@ -61,7 +58,7 @@ def delivery_view(row: dict[str, Any]) -> dict[str, Any]:
         "failed": any(c["state"] in ("failed", "dead") for c in clients.values()) or state in ("failed", "dead"),
         "answered": state == "answered" or bool(answer),
         "superseded": state == "superseded",
-        "pending": bool(n.get("actions")) and state not in CLOSED_STATES,
+        "pending": asks(n) and state not in CLOSED_STATES,
     }
     repeat = n.get("repeat") if isinstance(n.get("repeat"), dict) else None
     return {
@@ -133,9 +130,13 @@ def deliveries(archive, *, since: str = "", before: str = "", limit: int = 50, f
         items = [i for i in items if i["flags"][flag]]
     if client:
         items = [i for i in items if client in i["clients"]]
+    # More to read: after the last one shown or, when a filter left few of a full page, after the last one read.
+    if len(items) >= limit:
+        following = items[limit - 1]["created_at"]
+    else:
+        following = rows[-1].get("created_at") if len(rows) >= query["limit"] else None
     items = items[:limit]
-    return {"items": items, "summary": summarize(items),
-            "next_before": items[-1]["created_at"] if len(items) == limit else None}
+    return {"items": items, "summary": summarize(items), "next_before": following}
 
 
 def subscriptions(archive) -> dict[str, Any]:

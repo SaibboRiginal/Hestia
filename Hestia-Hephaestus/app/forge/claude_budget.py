@@ -48,7 +48,10 @@ class ClaudeSchedule:
         _parse_hhmm(self.reset_time)
         start, _, end = self.night.partition("-")
         _parse_hhmm(start), _parse_hhmm(end)
-        ZoneInfo(self.tz)
+        try:
+            ZoneInfo(self.tz)
+        except (KeyError, OSError):
+            raise ValueError(f"unknown time zone: {self.tz}")
         self.window_hours = max(1, int(self.window_hours))
         self.final_hours = max(0, min(int(self.final_hours), self.window_hours))
         self.night_max_tasks = max(0, int(self.night_max_tasks))

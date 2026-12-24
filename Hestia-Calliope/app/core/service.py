@@ -17,6 +17,7 @@ import mimetypes
 import re
 from typing import Any
 
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 
 from .parse import parse
@@ -184,9 +185,9 @@ class Documents:
         self.store.refresh()
         if self.store.data("document", ref):
             return self.find(ref)
-        rows, want = self.list(10_000), ref.casefold()
-        hit = next((d for d in rows if want in (d["title"].casefold(), d["name"].casefold())), None) \
-            or next((d for d in rows if want and want in d["title"].casefold()), None)
+        rows = self.list(10_000)
+        hit = next((d for d in rows if ref.casefold() == d["name"].casefold()), None) \
+            or next(iter(named(ref, rows, lambda d: d["title"])), None)
         if not hit:
             raise NotFound(tr("document not found"))
         return hit
@@ -266,7 +267,7 @@ class Documents:
         if self.store.data("folder", str(path or "")):
             return self._live_folder(path)
         fid = ""
-        for part in [x for x in re.split(r"\s*[/›>]\s*", str(path or "").strip()) if x]:
+        for part in [x.strip() for x in re.split(r"[/›>]", str(path or "")) if x.strip()]:
             fid = self.new_folder(part, fid)["id"]
         return fid
 

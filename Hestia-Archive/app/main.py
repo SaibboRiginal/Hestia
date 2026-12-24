@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 import requests
+from hestia_common import input_errors
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -52,6 +53,8 @@ _bootstrap_database()
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(title="Hestia-Archive Vault",
               version="3.0.0 (Entity & Vector Ready)")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
+database.refuse_impossible_rows(app)
 app.add_middleware(database.OneSeatEach)
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
@@ -250,8 +253,10 @@ _HUB_REGISTRATION_PAYLOAD = {
     "tags": ["core", "storage"],
     "topology_tags": ["layer:foundation", "domain:storage", "status:stable"],
     "capabilities": {
-        "when_to_use": "backups of the owner's data and feedback on answers",
-        "manual": "backup_status/backup_list read; backup_run only when the owner asks; feedback_submit stores a "
+        "when_to_use": "automatic alerts the owner gets (which are on, switch one off or on), backups of their data, feedback on answers",
+        "mcp_endpoint": f"{os.getenv('ARCHIVE_SERVICE_BASE_URL', 'http://hestia_archive:19002').rstrip('/')}/mcp",
+        "manual": "notifications_active = the automatic alerts that are on, notification_disable/notification_enable by "
+                  "id. backup_status/backup_list read; backup_run only when the owner asks; feedback_submit stores a "
                   "rating of an answer.",
         "title": "Backup",
         "api_prefix": "/api",

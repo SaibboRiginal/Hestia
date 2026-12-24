@@ -59,7 +59,7 @@ class ServiceRegistry:
         output = []
         with self._lock:
             for items in self._services.values():
-                output.extend(items)
+                output.extend(dict(item) for item in items)      # copies: a heartbeat rewrites the stored ones
         return output
 
     def restore(self, instances: list[dict[str, Any]]) -> int:
@@ -85,7 +85,7 @@ class ServiceRegistry:
         A satellite's copy (``node``) that answers comes before the central's own: the module runs where the
         hardware is, and the central's copy is the fallback (docs/work/2026-10-30-one-click-setup §4.0)."""
         with self._lock:
-            items = list(self._services.get(name.strip().lower(), []))
+            items = [dict(item) for item in self._services.get(name.strip().lower(), [])]
         now = time.time()
 
         def rank(it: dict[str, Any]) -> tuple[bool, float]:

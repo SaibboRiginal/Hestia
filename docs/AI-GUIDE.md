@@ -38,13 +38,13 @@ original conversation. Entry point: `CLAUDE.md`. Each module's truth: `Hestia-<N
 | Psyche | 19029 | hestia_psyche | mood («Mood»): check-ins, Oracle's quiet capture from chat, trend, insights, signals |
 | Swagger | 19000 | hestia_swagger | API docs (`Hestia-Swagger/swagger.yml`) |
 | Telegram | — | hestia_telegram | main client (bot) |
-| Atlas | host | — | web search, page reading and HTML fetch in the owner's Edge; runs on the host (`host.py`, started by the installer on Windows) |
+| Atlas | host 19030 | — | web search, page reading and HTML fetch in the owner's Edge; runs on the host (`host.py`, started by the installer on Windows) |
 
 ## 2. Request flow (chat)
 
 Client (Telegram/WebUI) → Hub → Oracle `/api/chat` (NDJSON stream: `status`, `thinking`, `token`,
-`question`, `final`, `changes`, `notice`, `error`) → classifier picks domain → agent loop calls tools (MCP tools of
-services, discovered via Hub) → answer formatted (HTML subset for Telegram) → memory extraction
+`question`, `final`, `changes`, `notice`, `error`) → classifier picks the areas → agent loop calls their tools (MCP tools of
+services, discovered via Hub; `module_manual` opens any other module in the same turn) → answer formatted (HTML subset for Telegram) → memory extraction
 (selective) → session summary to Archive.
 
 Tools: every service declares `MCPTool(name, description, parameters, method, path, clients,

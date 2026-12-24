@@ -48,6 +48,16 @@ _unhealthy_lock = threading.Lock()
 _seen_log_fingerprints: set[str] = set()
 _seen_log_order: deque[str] = deque()
 _seen_log_lock = threading.Lock()
+_log_services: set[str] = set()
+_started_at = 0.0            # set by start(); lines written before it were already seen by the previous run
+
+
+def _event_time(event: LogEvent) -> float | None:
+    try:
+        at = datetime.fromisoformat(str(event.timestamp).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).timestamp()
 
 # ── Repair follow-up in the assistant agenda ────────────────────────────────
 # A service that stays down is not forgotten: Argus plans "argus.repair.<svc>"
@@ -155,7 +165,10 @@ def _is_new_log_event(event: LogEvent) -> bool:
             return False
         _seen_log_fingerprints.add(fingerprint)
         _seen_log_order.append(fingerprint)
-        cache_size = cfg.get_int(cfg.SEEN_CACHE_SIZE, 500)
+        # At least two cycles of what the Hub serves again (every module, its last lines): with a smaller memory old
+        # lines were forgotten and counted as new.
+        cache_size = max(cfg.get_int(cfg.SEEN_CACHE_SIZE, 500),
+                         2 * len(_log_services) * cfg.get_int(cfg.HUB_LOG_LIMIT, 1))
         while len(_seen_log_order) > cache_size:
             dropped = _seen_log_order.popleft()
             _seen_log_fingerprints.discard(dropped)
@@ -171,7 +184,8 @@ def _collect_new_log_events(service_name: str) -> list[LogEvent]:
         level="WARNING",
         limit=cfg.get_int(cfg.HUB_LOG_LIMIT, 1),
     )
-    return [event for event in events if _is_new_log_event(event)]
+    _log_services.add(service_name)
+    return [event for event in events if _is_new_log_event(event) and (_event_time(event) or time.time()) >= _started_at]
 
 
 def _monitor_loop() -> None:
@@ -273,6 +287,16 @@ def _run_once() -> None:
             # An incident reloaded from the journal after an Argus restart: the service is fine now.
             health_history.note_recovered(name)
 
+    if health:       # an empty registry is the Hub down, not everything gone
+        with _unhealthy_lock:
+            gone = set(_unhealthy) - set(health)
+            for name in gone:
+                _unhealthy.pop(name, None)
+        for name in gone:
+            _close_repair(name)
+            if name != oracle_watch.ORACLE:
+                health_history.forget(name)
+
     _report_degraded()
 
     # --- Incremental log polling + log alerts ---
@@ -281,10 +305,13 @@ def _run_once() -> None:
         new_events = _collect_new_log_events(name)
 
         for event in new_events:
-            due = forge_proposer.observe(event.service, event.level, event.message)
+            at = _event_time(event)
+            due = forge_proposer.observe(event.service, event.level, event.message, at)
             if due:   # off the loop: the proposal asks the model for a title the owner can read
                 threading.Thread(target=forge_proposer.propose, args=(hub_client.HUB_API_URL, event.service, due),
                                  name="argus-forge-proposal", daemon=True).start()
+            if event.level == "WARNING" and forge_proposer.in_startup(at):
+                continue        # everything is starting: recovery paths are normal, and each notice costs a model call
             send_alert(
                 ServiceAlert(
                     service=event.service,
@@ -301,8 +328,21 @@ def _run_once() -> None:
     )
 
 
+def _load_pauses() -> None:
+    """The pauses between fix proposals live in Archive, which starts together with Argus."""
+    for wait in (5, 10, 20, 40, 60, 60, 60):
+        time.sleep(wait)
+        if forge_proposer.load_pauses(hub_client.route):
+            return
+    logger.warning("[🔄] event=argus_forge_pauses_not_loaded fallback=memory")
+
+
 def start() -> None:
     """Launch the monitoring loop in a daemon background thread."""
+    global _started_at
+    _started_at = time.time()
+    forge_proposer.mark_started(_started_at)
+    threading.Thread(target=_load_pauses, daemon=True, name="argus-forge-pauses").start()
     # Journal of notable events (incidents) from Archive, kept up to date there (v3 F).
     threading.Thread(target=health_history.start_journal, args=(hub_client.route,), daemon=True,
                      name="argus-journal-load").start()

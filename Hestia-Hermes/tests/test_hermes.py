@@ -344,7 +344,6 @@ class TestHubKeepalive:
         ok = MagicMock(status_code=200)
         with patch.object(hermes_main.requests, "post", return_value=ok), \
                 patch.object(hermes_main, "wait_for_http_ready"), \
-                patch.object(hermes_main, "wait_for_hub_services"), \
                 patch.object(hermes_main, "_bootstrap_system_subscription"), \
                 patch.object(hermes_main, "_register_agenda"), \
                 patch.object(hermes_main.threading, "Thread") as thread:

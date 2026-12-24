@@ -6,7 +6,9 @@ known keys are coerced, ids default to new UUIDs.
 """
 from __future__ import annotations
 
+import math
 import uuid
+from datetime import date
 from typing import Any
 
 from .catalog import EQUIPMENT, KINDS, MUSCLES, PATTERNS, JOINTS
@@ -30,12 +32,22 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+def day(v: Any) -> str:
+    """``YYYY-MM-DD`` of a date sent by a page or a tool; one that does not exist is refused before anything is saved."""
+    try:
+        return date.fromisoformat(str(v)[:10]).isoformat()
+    except ValueError:
+        raise Invalid(tr("invalid date: {0}", v))
+
+
 def _num(v: Any, *, lo: float | None = None, hi: float | None = None, integer: bool = False) -> float | int | None:
     if v is None or v == "":
         return None
     try:
         x = float(str(v).replace(",", "."))
     except (TypeError, ValueError):
+        raise Invalid(tr("invalid number: {0!r}", v))
+    if not math.isfinite(x):                    # «nan» and «1e999» pass every comparison below
         raise Invalid(tr("invalid number: {0!r}", v))
     if lo is not None and x < lo:
         raise Invalid(tr("{0} below the minimum {1}", v, lo))
@@ -189,6 +201,7 @@ def measurement(d: dict) -> dict:
         raise Invalid(tr("missing value"))
     if not d.get("taken_at"):
         raise Invalid(tr("missing taken_at"))
+    day(d["taken_at"])
     return {**d, "kind": kind, "value": value, "unit": _str(d.get("unit"), 10) or MEASUREMENTS.get(kind, ""),
             "taken_at": d["taken_at"], "notes": _str(d.get("notes"), 300)}
 

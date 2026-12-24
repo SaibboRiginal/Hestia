@@ -425,7 +425,7 @@ class Activities:
             note: str = "", ext: str = "") -> dict:
         """«I ran 5 km»: one done activity; a planned slot of the same kind that day becomes done.
         ``ext``: id of the same activity on a device (``garmin:<id>``), so a device sync never logs it twice."""
-        d = day or self.h.today().isoformat()
+        d = domain.day(day) if day else self.h.today().isoformat()
         k = kind_of(kind)
         for plan in self.plans():
             for s in plan.get("slots") or []:

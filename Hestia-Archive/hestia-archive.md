@@ -310,3 +310,9 @@ holding anything, and the pool has more connections than seats. Before, 250 call
 of the modules) held all the connections and all the threads against each other: 30–60 s with every module «not available». `/health` never waits.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.3)**: `GET /api/calendar/items` takes `exclude_source` (the owner's calendar = every source but `hestia`).
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `GET /api/chat-queue?state=queued` also returns what a drain took more than `stale_seconds` ago and never finished, and only one of two drains wins it. `DELETE /api/documents/prune` works (it was read as the id of a document). Search: rows without the value go last in both directions, «85 m2» is 85. An impossible row is 422 or 409, not 500. The usage per day follows the local day. A calendar time without a zone is no longer seen as moved at every sync. `GET /api/calendar/items?ongoing=true` also returns what began before `from_time` and is not over. One write at a time per module store (an advisory lock), so a mirror never misses a row. Backup: a copy cut half way is never uploaded; the rows are compared before the migration of an old copy; Google not answering does not mark a good copy as bad.
+
+### Tools within reach (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feedback can be asked in the chat (area `archive`).

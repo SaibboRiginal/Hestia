@@ -49,7 +49,10 @@
 - **Weather**: `wardrobe_suggest` and `wardrobe_packing` take `place`; when temperature/rain are left empty they use
   the Hecate forecast (today, or the trip dates; max temperature, rainy days) through `hestia_common.weather_client`.
   The UI rain toggle is three-state (sì / no / «Use the forecast») and shows the forecast line used.
-- `wardrobe_delete` never deletes: it asks through Hermes with **Elimina / Archivia / Tieni**.
+- `wardrobe_delete` without `confirmed` asks through Hermes with **Elimina / Archivia / Tieni**; in the chat Oracle asks on its
+  own card (typed «yes» works) and sends `confirmed` after the yes (2026-12-24).
+- Search filters take the owner's words for colour, style and occasion; names are found with an article or a plural
+  (`hestia_common.search.named`). `wardrobe_packing` answers the outfit of each day and says how many days have none.
 - `GET /api/module/context?budget=` → `{module, domain, updated_at, text}`: one caveman line (counts, style, laundry,
   forgotten, last outfit, goal). Hub capability `context_endpoint`, tag `context`. `&topic=<signal key>`
   (`forgotten`, `laundry_backlog`, `to_repair`) → the detail behind that signal (names, days); unknown topic → the
@@ -183,3 +186,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 **2026-12-23**: the treatment of photos (`photos.py`) moved to `hestia_common.photos`, shared with self care.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price of a garment is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). A photo from the chat that no longer exists is a 404.

@@ -83,10 +83,15 @@ def action_buttons(notification_id: str, actions: list) -> list:
 
 def _parse_ref(ref: Any) -> tuple[str, int] | None:
     try:
-        chat_id, message_id = str(ref or "").split(":", 1)
+        chat_id, message_id = str(ref or "").split("+", 1)[0].split(":", 1)
         return chat_id, int(message_id)
     except (ValueError, TypeError):
         return None
+
+
+def _other_parts(ref: Any) -> list[int]:
+    """The other messages of a notification that took several (``<chat>:<last>+<id>,<id>``)."""
+    return [int(i) for i in str(ref or "").partition("+")[2].split(",") if i.isdigit()]
 
 
 # ── Hermes → Telegram ─────────────────────────────────────────────────────────
@@ -173,6 +178,9 @@ def _deliver(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         return 502, {"delivered": False, "detail": str(exc)[:200]}
     last = sent[-1] if sent else None
     ref = f"{chat_id}:{last.message_id}" if last is not None and getattr(last, "message_id", None) else None
+    others = [str(m.message_id) for m in (sent or [])[:-1] if getattr(m, "message_id", None)]
+    if ref and others:
+        ref += "+" + ",".join(others)
     if last is not None and getattr(last, "message_id", None):
         from telegram_bot.services.chat_service import remember_notification_message
         remember_notification_message(chat_id, last.message_id, notification_id)
@@ -262,6 +270,11 @@ def _retract(body: dict[str, Any]) -> dict[str, Any]:
         return {"status": "ok", "deleted": False}
     try:
         core.bot.delete_message(target[0], target[1])
+        for other in _other_parts(body.get("ref")):
+            try:
+                core.bot.delete_message(target[0], other)
+            except Exception as exc:  # noqa: BLE001
+                logger.info("event=notification_part_retract_skipped error=%s", exc)
         return {"status": "ok", "deleted": True}
     except Exception as exc:
         # Older than 48 h or already gone: nothing else to do.

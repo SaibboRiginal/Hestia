@@ -115,10 +115,14 @@ def public_link(raw: Any) -> dict[str, Any] | None:
             "params": {str(k)[:40]: str(v)[:300] for k, v in list(params.items())[:8]}}
 
 
+_INLINE_TAG = re.compile(r"</?(?:a|b|strong|i|em|u|s|code|span)\b[^>]*>", re.IGNORECASE)
+
+
 def plain(text: Any) -> str:
-    """Text a person reads in a list: HTML tags dropped, entities decoded, spaces collapsed."""
+    """Text a person reads in a list: HTML tags dropped (a block one leaves a space), entities decoded, spaces
+    collapsed."""
     import html as _html
-    return " ".join(_html.unescape(re.sub(r"<[^>]+>", " ", str(text or ""))).split())
+    return " ".join(_html.unescape(re.sub(r"<[^>]+>", " ", _INLINE_TAG.sub("", str(text or "")))).split())
 
 
 def clip(text: str, limit: int) -> str:
@@ -324,6 +328,8 @@ class NotificationCenter:
         self.hub_api_url = (hub_api_url or os.getenv(
             "HUB_API_URL", "http://hestia_hub:19001/api")).rstrip("/")
         self._pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="hermes-notify")
+        # Speech and browser pushes are slow: on their own threads, or a few of them would hold back every delivery.
+        self._slow = ThreadPoolExecutor(max_workers=3, thread_name_prefix="hermes-slow")
         self.presence = PresenceClient("hermes", self.hub_api_url)
         self.voice = VoiceClient(self.hub_api_url)
 
@@ -382,9 +388,11 @@ class NotificationCenter:
         voice: bool = False,
         secret: dict[str, Any] | None = None,
         question: dict[str, Any] | None = None,
+        counted: bool = True,
     ) -> dict[str, Any]:
         """Store one notification and fan it out to every client.
-        ``replaces``: key of a repeat chain — never deduped, supersedes the previous open one.
+        ``replaces``: key of a repeat chain — never deduped, supersedes the previous open one
+        (``counted=False``: only replaced, without «Skipped N times»).
         ``voice``: the sending module wants it also as audio (its ``<module>.notifications.voice``): the written
         notification goes out first, the audio follows as an ``update`` with ``voice`` (voice dossier §7.3)."""
         if replaces:
@@ -426,7 +434,9 @@ class NotificationCenter:
         if held:
             spec["held"] = notify_level
         if replaces:
-            spec["repeat"] = self._advance_chain(replaces, notification_id)
+            chain = self._advance_chain(replaces, notification_id)
+            if counted:
+                spec["repeat"] = chain
         self.archive.upsert_outbound_event({
             "outbound_event_id": notification_id,
             "dedupe_key": dedupe_key or f"notification:{notification_id}",
@@ -458,8 +468,8 @@ class NotificationCenter:
                     ",".join(f"{k}:{v.get('state')}" for k, v in deliveries.items()) or "-", delivered)
         result = {"notification_id": notification_id, "deduped": False, "deliveries": delivered}
         if voice:
-            self._pool.submit(self._add_voice, notification_id, spec)
-        if replaces:
+            self._slow.submit(self._add_voice, notification_id, spec)
+        if spec.get("repeat"):
             result["repeat"] = spec["repeat"]
         return result
 
@@ -479,7 +489,7 @@ class NotificationCenter:
             if code == 200 and isinstance(current, dict):
                 self._broadcast(current, {"state": "superseded", "superseded_by": new_id})
                 if (current.get("payload") or {}).get("voice"):
-                    self._pool.submit(self.voice.forget, notification_id=str(row.get("outbound_event_id")))
+                    self._slow.submit(self.voice.forget, notification_id=str(row.get("outbound_event_id")))
                 logger.info("event=notification_superseded notification_id=%s by=%s key=%s",
                             row.get("outbound_event_id"), new_id, key)
             elif code == 409 and row is latest:
@@ -572,7 +582,7 @@ class NotificationCenter:
         if only is None and webpush.configured():
             ring = [b for name, b in bodies.items() if name == webpush.CLIENT]
             if ring and not ring[0]["silent"]:
-                self._pool.submit(webpush.send_all, self.archive, ring[0])
+                self._slow.submit(webpush.send_all, self.archive, ring[0])
         results: dict[str, dict] = {}
         for name, fut in futures.items():
             try:
@@ -670,7 +680,7 @@ class NotificationCenter:
                                     trace_id=notification_id)
         if code == 409:
             return self._finish(notification_id, answer, "already_handled",
-                                _outcome_text(payload, "Already handled"), http=409)
+                                _outcome_text(payload, tr("Already handled")), http=409)
         if 200 <= code < 300:
             return self._finish(notification_id, answer, "done",
                                 _outcome_text(payload, f"{action.get('label')} ✓"),
@@ -682,7 +692,7 @@ class NotificationCenter:
             detail=f"action failed: {code}")
         logger.warning("[🔄] event=notification_action_failed notification_id=%s service=%s status=%s",
                        notification_id, action.get("service"), code)
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("error {0}", code))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
 
     def submit_secret(self, notification_id: str, values: dict[str, Any], client: str) -> tuple[int, dict[str, Any]]:
         """Cindy 4: the owner's values go to the module that asked, through the Hub. Never stored, never logged
@@ -697,7 +707,7 @@ class NotificationCenter:
         clean = {n: str(values.get(n)) for n in names if values.get(n) not in (None, "")}
         if len(clean) != len(names):
             return 400, {"status": "missing_fields", "fields": [n for n in names if n not in clean]}
-        answer = {"action_id": "secret", "label": "Sent", "by": client, "at": _now(), "status": "pending"}
+        answer = {"action_id": "secret", "label": tr("Sent"), "by": client, "at": _now(), "status": "pending"}
         status, current = self.archive.patch_outbound_event(
             notification_id, "answered", only_if_states=ANSWERABLE_STATES,
             payload_merge={"answer": answer}, detail=f"secret form sent by {client}")
@@ -715,7 +725,7 @@ class NotificationCenter:
         self.archive.patch_outbound_event(
             notification_id, "seen", only_if_states=["answered"],
             payload_merge={"answer": {**answer, "status": "error"}}, detail=f"secret form failed: {code}")
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("error {0}", code))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
 
     def reply(self, notification_id: str, answer: Any, client: str) -> tuple[int, dict[str, Any]]:
         """The owner's answer to a notification question: first answer wins, forwarded to the module that asked."""
@@ -729,9 +739,10 @@ class NotificationCenter:
         parts = [str(p).strip() for p in parts if str(p).strip()]
         if not parts:
             return 400, {"status": "empty_answer"}
-        if question["kind"] != "multi_choice":
-            parts = parts[:1] if question["kind"] != "free_text" else ["\n".join(parts)]
         labels = {o["value"]: o["label"] for o in question.get("options") or []}
+        if question["kind"] != "multi_choice":
+            # one choice, or his own words: these stay whole, on as many lines as he wrote
+            parts = parts[:1] if parts[0] in labels else ["\n".join(parts)]
         if not question.get("allow_other") and any(p not in labels for p in parts):
             return 400, {"status": "unknown_option"}
         shown = ", ".join(labels.get(p, p) for p in parts)
@@ -752,7 +763,7 @@ class NotificationCenter:
         logger.info("event=notification_question_answered notification_id=%s client=%s kind=%s service=%s status=%s",
                     notification_id, client, question["kind"], question["service"], code)
         if code == 409:
-            return self._finish(notification_id, claim, "already_handled", _outcome_text(payload, "Already handled"),
+            return self._finish(notification_id, claim, "already_handled", _outcome_text(payload, tr("Already handled")),
                                 http=409)
         if 200 <= code < 300:
             return self._finish(notification_id, claim, "done", _outcome_text(payload, shown[:120]))
@@ -761,7 +772,7 @@ class NotificationCenter:
             payload_merge={"answer": {**claim, "status": "error"}}, detail=f"question reply failed: {code}")
         logger.warning("[🔄] event=notification_question_failed notification_id=%s service=%s status=%s",
                        notification_id, question["service"], code)
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("error {0}", code))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
 
     def remind_pending(self, now: datetime | None = None) -> dict[str, int]:
         """Cindy 5: one grouped reminder for what still waits for an answer after ``hermes.wait.recall_hours``;
@@ -793,7 +804,7 @@ class NotificationCenter:
                    + (tr("\n…and {0} more.", more) if more > 0 else ""))
         self.publish(message=message, event_type="assistant.pending_reminder", domain="assistant",
                      title=tr("To decide: {0}", len(due)), level="info", source="hermes",
-                     replaces="hermes.pending_reminder",
+                     replaces="hermes.pending_reminder", counted=False,   # not a thing he «skipped»
                      link={"module": "hermes", "page": "notifications", "params": {"filter": "pending"}})
         logger.info("event=notification_pending_reminded count=%d", len(due))
         return {"reminded": len(due)}
@@ -881,8 +892,9 @@ class NotificationCenter:
         return {"items": rows, "counts": self.counts(client)}
 
     def counts(self, client: str = "") -> dict[str, int]:
-        rows = self.archive.get_outbound_events({
-            "channel": CHANNEL, "lifecycle_states": ",".join(ANSWERABLE_STATES), "limit": 200})
+        # Two reads: the many already seen would push the older unread ones out of a single page.
+        rows = [r for states in (UNREAD_STATES, ["seen"]) for r in self.archive.get_outbound_events({
+            "channel": CHANNEL, "lifecycle_states": ",".join(states), "limit": 200})]
         views = [view(r, client) for r in rows]
         return {"unread": sum(1 for v in views if not v["read"]),
                 "pending": sum(1 for v in views if v["pending"])}
@@ -926,8 +938,14 @@ class NotificationCenter:
         for row in rows:
             stored = row.get("payload") or {}
             deliveries = dict(stored.get("deliveries") or {})
-            if not deliveries and row.get("lifecycle_state") == "failed":
-                # No client was known at publish time (Hub down): try every client now.
+            spec = stored.get("notification") or {}
+            if row.get("lifecycle_state") == "seen" and not asks(spec):
+                continue   # already read somewhere: a late ring on the other client says nothing new
+            created = _parse_ts(row.get("created_at"))
+            stuck = row.get("lifecycle_state") == "created" and created is not None \
+                and datetime.now(timezone.utc) - created > timedelta(minutes=2)
+            if not deliveries and (row.get("lifecycle_state") == "failed" or stuck):
+                # No client was known at publish time (Hub down), or Hermes stopped before delivering: every client now.
                 deliveries = {c.name: {"state": "failed", "attempts": 1} for c in self.clients.clients()}
             failing = [name for name, d in deliveries.items()
                        if (d or {}).get("state") == "failed" and int((d or {}).get("attempts") or 1) < max_attempts]
@@ -935,7 +953,6 @@ class NotificationCenter:
                     if (d or {}).get("state") == "failed" and name not in failing]
             if not failing and not dead:
                 continue
-            spec = stored.get("notification") or {}
             fresh = self._fan_out(str(row["outbound_event_id"]), spec, stored.get("event_payload"), only=failing) \
                 if failing else {}
             for name in failing:
@@ -946,8 +963,10 @@ class NotificationCenter:
             for name in dead:
                 deliveries[name] = {**(deliveries.get(name) or {}), "state": "dead"}
             state = str(row.get("lifecycle_state"))
-            if state == "failed" and any(d.get("state") == "delivered" for d in deliveries.values()):
+            if state in ("failed", "created") and any(d.get("state") == "delivered" for d in deliveries.values()):
                 state = "delivered"
+            elif state == "created":
+                state = "failed"
             elif state == "failed" and not any(d.get("state") == "failed" for d in deliveries.values()):
                 state = "dead"
             self.archive.patch_outbound_event(

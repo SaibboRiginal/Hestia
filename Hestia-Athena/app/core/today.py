@@ -32,7 +32,7 @@ FACTS_SECONDS = 15        # the page asks the facts, then the sentence: the modu
 RETRY_SECONDS = 600       # the model did not answer: the fixed sentence stays this long before trying again
 EVENING_HOUR = 17         # offers like «How are you?» belong to the evening
 OWN_PLACE = ("chronos", "hermes")   # the times come from the day, the notices have their own list: not from the pieces
-_NAMES = re.compile(r"\s*(?:,|;)\s*")
+_NAMES = re.compile(r"[,;]")
 _EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u20E3]")
 
 
@@ -49,7 +49,7 @@ def _names(text: str) -> tuple[str, list[str]]:
     head, sep, tail = text.partition(": ")
     if not sep:
         return "", [text]
-    return head + sep, [n for n in _NAMES.split(tail) if n]
+    return head + sep, [n.strip() for n in _NAMES.split(tail) if n.strip()]
 
 
 def assemble(day_items: list[dict], pieces: list[dict], *, hour: int) -> dict[str, Any]:
@@ -124,6 +124,8 @@ def _hhmm(value: Any) -> str:
 
 def fixed_sentence(facts: dict[str, Any]) -> str:
     """The sentence without the model: what comes next, or that nothing does."""
+    if facts.get("unread"):
+        return tr("I can't read the calendar right now.")
     nxt = next((i for i in facts["timeline"] if i.get("state") == "next"), None)
     if nxt:
         return tr("Next, at {0}: {1}.", _hhmm(nxt.get("at")), nxt["title"])
@@ -136,7 +138,7 @@ def fingerprint(facts: dict[str, Any], day: date, part: str) -> str:
     """The sentence is worth writing again only when one of these changes."""
     items = [(i.get("at"), i.get("title"), i.get("state") if i.get("state") in ("done", "skipped", "next") else "")
              for i in facts["timeline"]]
-    key = [day.isoformat(), part, items, len(facts["done"])]
+    key = [day.isoformat(), part, items, len(facts["done"]), *(["unread"] if facts.get("unread") else [])]
     return hashlib.sha256(json.dumps(key, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
 
 
@@ -180,7 +182,8 @@ class TodayView:
         self._sentence: tuple[str, str] = ("", "")       # (fingerprint, text)
         self._failed: tuple[str, float] = ("", 0.0)      # (fingerprint, when)
 
-    def _day_items(self, day: date) -> list[dict]:
+    def _day_items(self, day: date) -> list[dict] | None:
+        """The timed things of the day; None = the calendar did not answer (never «nothing planned»)."""
         try:
             status, payload = self.recap._route("chronos", "GET", "api/agenda/day", query={"date": day.isoformat()})
             if status < 400 and isinstance(payload, dict):
@@ -188,7 +191,7 @@ class TodayView:
             logger.warning("[🔄] event=today_agenda_failed status=%s fallback=without_times", status)
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=today_agenda_failed error=%s fallback=without_times", exc)
-        return []
+        return None
 
     def facts(self, *, fresh: bool = False) -> dict[str, Any]:
         with self._facts_lock:
@@ -198,8 +201,9 @@ class TodayView:
             day = now.date()
             with ThreadPoolExecutor(max_workers=2) as pool:
                 items, pieces = pool.submit(self._day_items, day), pool.submit(self.recap.collect, day, day)
-                out = assemble(items.result(), pieces.result(), hour=now.hour)
-            out.update(date=day.isoformat(), part=part_of_day(now.hour))
+                timed = items.result()
+                out = assemble(timed or [], pieces.result(), hour=now.hour)
+            out.update(unread=timed is None, date=day.isoformat(), part=part_of_day(now.hour))
             out["key"] = fingerprint(out, day, out["part"])
             self._facts = (time.monotonic(), out)
             return out
@@ -219,6 +223,8 @@ class TodayView:
             if self._sentence[0] == key:
                 return {"text": self._sentence[1], "written": True}
             fallback = {"text": fixed_sentence(facts), "written": False}
+            if facts.get("unread"):
+                return fallback
             if self._failed[0] == key and time.monotonic() - self._failed[1] < RETRY_SECONDS:
                 return fallback
             try:

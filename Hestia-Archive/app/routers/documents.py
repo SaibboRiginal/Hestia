@@ -91,6 +91,46 @@ def list_documents(
     return q.order_by(models.DocumentRecord.created_at.desc()).limit(max(1, min(limit, 200))).all()
 
 
+# Before the routes with {document_id}: «prune» would be read as the id of a document.
+@router.delete("/prune")
+def prune_documents(
+    req: schemas.DocumentPruneRequest,
+    db: Session = Depends(database.get_db),
+):
+    """Bulk-delete non-permanent documents that are stale and rarely accessed.
+
+    A document is pruned when is_permanent=False AND it is older than
+    idle_days AND access_count ≤ max_access_count.  Pass dry_run=true to
+    preview without committing.
+    """
+    cutoff = datetime.now(timezone.utc) - timedelta(days=req.idle_days)
+    q = db.query(models.DocumentRecord).filter(
+        models.DocumentRecord.is_permanent == False,  # noqa: E712
+        models.DocumentRecord.access_count <= req.max_access_count,
+        or_(
+            models.DocumentRecord.last_accessed_at < cutoff,
+            models.DocumentRecord.last_accessed_at.is_(None),
+        ),
+        models.DocumentRecord.created_at < cutoff,
+    )
+    candidates = q.all()
+    candidate_ids = [doc.document_id for doc in candidates]
+
+    if req.dry_run:
+        return {"dry_run": True, "would_delete": len(candidate_ids), "document_ids": candidate_ids}
+
+    if candidate_ids:
+        db.query(models.DocumentChunk).filter(
+            models.DocumentChunk.document_id.in_(candidate_ids)
+        ).delete(synchronize_session=False)
+        db.query(models.DocumentRecord).filter(
+            models.DocumentRecord.document_id.in_(candidate_ids)
+        ).delete(synchronize_session=False)
+        db.commit()
+
+    return {"dry_run": False, "deleted": len(candidate_ids), "document_ids": candidate_ids}
+
+
 @router.get("/{document_id}", response_model=schemas.DocumentRead)
 def get_document(document_id: str, db: Session = Depends(database.get_db)):
     """Return a single document by its UUID."""
@@ -212,42 +252,3 @@ def search_document_chunks(
         db.commit()
 
     return results
-
-
-@router.delete("/prune")
-def prune_documents(
-    req: schemas.DocumentPruneRequest,
-    db: Session = Depends(database.get_db),
-):
-    """Bulk-delete non-permanent documents that are stale and rarely accessed.
-
-    A document is pruned when is_permanent=False AND it is older than
-    idle_days AND access_count ≤ max_access_count.  Pass dry_run=true to
-    preview without committing.
-    """
-    cutoff = datetime.now(timezone.utc) - timedelta(days=req.idle_days)
-    q = db.query(models.DocumentRecord).filter(
-        models.DocumentRecord.is_permanent == False,  # noqa: E712
-        models.DocumentRecord.access_count <= req.max_access_count,
-        or_(
-            models.DocumentRecord.last_accessed_at < cutoff,
-            models.DocumentRecord.last_accessed_at.is_(None),
-        ),
-        models.DocumentRecord.created_at < cutoff,
-    )
-    candidates = q.all()
-    candidate_ids = [doc.document_id for doc in candidates]
-
-    if req.dry_run:
-        return {"dry_run": True, "would_delete": len(candidate_ids), "document_ids": candidate_ids}
-
-    if candidate_ids:
-        db.query(models.DocumentChunk).filter(
-            models.DocumentChunk.document_id.in_(candidate_ids)
-        ).delete(synchronize_session=False)
-        db.query(models.DocumentRecord).filter(
-            models.DocumentRecord.document_id.in_(candidate_ids)
-        ).delete(synchronize_session=False)
-        db.commit()
-
-    return {"dry_run": False, "deleted": len(candidate_ids), "document_ids": candidate_ids}

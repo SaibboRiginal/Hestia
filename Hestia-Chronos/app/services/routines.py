@@ -32,6 +32,7 @@ import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -333,15 +334,18 @@ def _run_for_owner(key: str, title: str) -> None:
         "dedupe_key": f"routine:{key}:{_now().isoformat()[:19]}", "_link": {"module": "chronos", "page": "planned"}})
 
 
-def _safe_run(key: str, context: str) -> None:
+def _safe_run(key: str, context: str) -> bool:
     try:
         run(key, by="event", context=context)
+        return True
     except Exception as exc:  # noqa: BLE001 — logged, the next event retries
         logger.warning("[🔄] event=routine_run_failed key=%s error=%s", key, str(exc)[:200])
+        return False
 
 
 # ── mail trigger (push from Iris) ────────────────────────────────────────────
 MAIL_DOMAIN = "routine_mail"
+MAIL_ATTEMPTS = 6
 
 
 def mail_rules() -> list[dict]:
@@ -363,22 +367,40 @@ def refresh_mail_subscriptions() -> None:
         logger.warning("[🔄] event=routine_mail_subscribe_failed error=%s", exc)
 
 
-def on_mail(key: str, reference_ids: list[str]) -> dict:
+def _again(key: str, reference_ids: list[str], attempt: int) -> None:
+    """The mail of a routine that could not run comes back in half an hour, each time a bit later."""
+    at = _now() + timedelta(minutes=30 * attempt)
+    try:
+        agenda.create(title=tr("Email of a routine, again"), type_="task", owner=OWNER, start_at=at.isoformat(), created_by=OWNER,
+                      key=f"chronos.mail_again.{uuid.uuid4().hex[:8]}",
+                      action={"service": "chronos", "method": "POST", "path": "/api/routines/mail", "timeout_seconds": 20,
+                              "body": {"key": key, "reference_ids": reference_ids, "attempt": attempt + 1}})
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("[🔄] event=routine_mail_retry_failed key=%s error=%s", key, exc)
+
+
+def on_mail(key: str, reference_ids: list[str], attempt: int = 1) -> dict:
     """Iris rang: the mails are raw records in Archive under ``routine_mail``; the routine reads them as its
-    trigger, then they are marked evaluated (durable: a ring lost while Chronos was down is answered next time)."""
+    trigger and only then they are marked evaluated. A run that fails (no model now) is tried again by the agenda."""
     from core import archive_client
     pending = archive_client._route_archive("GET", f"api/archive/{MAIL_DOMAIN}/unevaluated", timeout=15)
     wanted = set(reference_ids or [])
-    texts = []
+    texts, read = [], []
     for rec in pending if isinstance(pending, list) else []:
         if wanted and rec.get("reference_id") not in wanted:
             continue
         data = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
         texts.append(json.dumps({k: data.get(k) for k in ("from", "subject", "snippet", "body", "date")
                                  if data.get(k)}, ensure_ascii=False, default=str)[:2500])
-        archive_client._route_archive("PATCH", f"api/archive/{rec['id']}", body={"evaluation": {"routine": key}},
-                                      timeout=8)
-    threading.Thread(target=_safe_run, args=(key, "\n".join(texts) or "mail arrived"), daemon=True).start()
+        read.append(rec["id"])
+
+    def go() -> None:
+        if not _safe_run(key, "\n".join(texts) or "mail arrived") and attempt < MAIL_ATTEMPTS:
+            _again(key, reference_ids, attempt)
+            return
+        for rec_id in read:
+            archive_client._route_archive("PATCH", f"api/archive/{rec_id}", body={"evaluation": {"routine": key}}, timeout=8)
+    threading.Thread(target=go, daemon=True).start()
     return {"ok": True, "key": key, "mails": len(texts)}
 
 
@@ -417,9 +439,11 @@ def load_results() -> int:
 
 
 def recap_lines(day: datetime | None = None) -> list[dict]:
-    day = (day or _now()).date()
+    """The results of a day of the owner (local day)."""
+    zone = ZoneInfo(agenda._TZ_DEFAULT)
+    day = (day or datetime.now(zone)).date()
     with _lock:
-        return [r for r in _results if datetime.fromisoformat(r["at"]).date() == day]
+        return [r for r in _results if datetime.fromisoformat(r["at"]).astimezone(zone).date() == day]
 
 
 def results_since(hours: float = 24) -> list[dict]:

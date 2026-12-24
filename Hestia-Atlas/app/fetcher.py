@@ -77,14 +77,18 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, pro
                 args=_WINDOW,
             )
             try:
-                # Close all pre-existing pages that are opened on launch (e.g. startup page)
-                for p_page in context.pages:
-                    await p_page.close()
+                # The new page first, then the ones opened on launch: closing the last page quits the browser.
+                started = list(context.pages)
                 page = await context.new_page()
+                for p_page in started:
+                    await p_page.close()
                 page.set_default_timeout(timeout_seconds * 1000)
                 return await work(page)
             finally:
-                await context.close()
+                try:
+                    await context.close()
+                except Exception:  # noqa: BLE001 — already closed: the error of the work is the one to report
+                    pass
 
     with _edge_locks[profile]:
         loop = asyncio.new_event_loop()

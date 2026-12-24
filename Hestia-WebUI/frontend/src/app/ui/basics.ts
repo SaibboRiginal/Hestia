@@ -102,6 +102,7 @@ export class FieldComponent {
     p { font-size: 13px; color: var(--text-3); margin-top: 2px; }
     .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     @media (max-width: 720px) { :host { padding: 12px 14px 10px; flex-wrap: wrap; } h1 { font-size: 19px; } p { display: none; } }
+    @media (max-width: 860px) { :host { padding-left: 56px; } }   /* room for the shell's menu button */
   `],
 })
 export class PageHeaderComponent {

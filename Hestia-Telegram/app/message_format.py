@@ -148,75 +148,94 @@ def sanitize_telegram_html(text: str) -> str:
     Everything else (style attrs, self-closing tags, <br/>, <div>, etc.) is stripped.
     """
     # Remove inline style attributes (Telegram ignores them and they break parsing)
-    text = re.sub(r'\s*style\s*=\s*"[^"]*"', '', text)
-    text = re.sub(r"\s*style\s*=\s*'[^']*'", '', text)
+    text = re.sub(r'(?<!\s)\s*style\s*=\s*"[^"]*"', '', text)
+    text = re.sub(r"(?<!\s)\s*style\s*=\s*'[^']*'", '', text)
     # Fix self-closing tags: <b/> → remove, <i/> → remove, etc.
     text = re.sub(r'<(b|i|u|s|code|pre)\s*/>', '', text, flags=re.IGNORECASE)
     # <br/> and <br> are not valid in Telegram: a new line is
     text = re.sub(r'<br\s*/?>', '\n', text, flags=re.IGNORECASE)
     # Remove invalid tags: <div>, <span>, <p>, <h1>-<h6>, <ul>, <ol>, <li>
     for tag in ('div', 'span', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li'):
-        text = re.sub(rf'<{tag}[^>]*>', '', text, flags=re.IGNORECASE)
-        text = re.sub(rf'</{tag}>', '', text, flags=re.IGNORECASE)
-    return text
+        text = re.sub(rf'<{tag}\b[^>]*>', '• ' if tag == 'li' else '', text, flags=re.IGNORECASE)
+        text = re.sub(rf'</{tag}>', '' if tag == 'span' else '\n', text, flags=re.IGNORECASE)
+    return re.sub(r'\n{3,}', '\n\n', text)
+
+
+# *italics*, never the multiplications of «5 * 3 * 2»
+_ITALIC_STAR = r'(?<!\*)\*(?![\*\s])(.*?)(?<![\*\s])\*(?!\*)'
 
 
 def format_for_telegram(text: str) -> str:
     def convert_markdown_link(match: re.Match) -> str:
         label = match.group(1)
-        url = match.group(2)
-        pretty_label = prettify_link_label(label, url)
-        return f'<a href="{url}">{pretty_label}</a>'
+        url = match.group(2).split()[0].replace('"', "&quot;")     # [text](address "title"): only the address
+        aside.append(f'<a href="{url}">')                           # a * or _ of the address is not italics
+        return f"\x00{len(aside) - 1}\x00{prettify_link_label(label, url)}</a>"
 
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     # Code stays as written: put aside, so that a * inside it is not taken for italics.
-    code: list[str] = []
+    aside: list[str] = []
 
     def keep(tag: str):
-        def aside(match: re.Match) -> str:
-            code.append(f"<{tag}>{match.group(1)}</{tag}>")
-            return f"\x00{len(code) - 1}\x00"
-        return aside
+        def put(match: re.Match) -> str:
+            aside.append(f"<{tag}>{match.group(1)}</{tag}>")
+            return f"\x00{len(aside) - 1}\x00"
+        return put
 
     text = re.sub(r'```(.*?)```', keep("pre"), text, flags=re.DOTALL)
     text = re.sub(r'`([^`\n]+)`', keep("code"), text)
     # Bullets first: the * that opens a line is not the start of an italic.
     text = re.sub(r'^[*\-]\s+', '• ', text, flags=re.MULTILINE)
-    text = re.sub(r'\[([^\]]+)\]\((https?://[^\)]+)\)',
+    text = re.sub(r'\[([^\[\]]+)\]\((https?://[^\)]+)\)',
                   convert_markdown_link, text)
     text = re.sub(r'^#+\s+(.*)', r'<b>\1</b>', text, flags=re.MULTILINE)
     text = re.sub(r'\*\*(.*?)\*\*', r'<b>\1</b>', text)
-    text = re.sub(r'(?<!\*)\*(?!\*)(.*?)(?<!\*)\*(?!\*)', r'<i>\1</i>', text)
-    return re.sub(r'\x00(\d+)\x00', lambda m: code[int(m.group(1))], text)
+    text = re.sub(_ITALIC_STAR, r'<i>\1</i>', text)
+    return re.sub(r'\x00(\d+)\x00', lambda m: aside[int(m.group(1))], text)
+
+
+_TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z-]*)[^<>]*>")
+
+
+def balanced(parts: list[str]) -> list[str]:
+    """Pieces of one HTML text, each a message of its own: what a piece leaves open is closed at its end and opened
+    again in the next (Telegram refuses a message with an open tag)."""
+    out: list[str] = []
+    still_open: list[tuple[str, str]] = []
+    for part in parts:
+        text = "".join(tag for _, tag in still_open) + part
+        for match in _TAG.finditer(part):
+            name = match.group(2).lower()
+            if not match.group(1):
+                if name != "br" and not match.group(0).endswith("/>"):
+                    still_open.append((name, match.group(0)))
+            elif any(n == name for n, _ in still_open):
+                while still_open.pop()[0] != name:
+                    pass
+        out.append(text + "".join(f"</{name}>" for name, _ in reversed(still_open)))
+    return out
 
 
 def split_long_message(text: str, max_length: int = 4000) -> list[str]:
+    """At line ends when there are some, else at ``max_length``, never inside a tag or an entity."""
     if len(text) <= max_length:
         return [text]
-
-    chunks = []
+    chunks: list[str] = []
     remaining = text
     while len(remaining) > max_length:
-        split_point = remaining.rfind("\n", 0, max_length)
-        if split_point <= 0:
-            # No newline found (or newline is at the very start — would not advance).
-            # Fall back to a hard split at max_length so the loop always progresses.
+        split_point = remaining.rfind("\n", 1, max_length)
+        if split_point <= 0 or not remaining[:split_point].strip():
             split_point = max_length
-        chunk = remaining[:split_point]
-        # If we're splitting inside an unclosed <pre> block, close it here and
-        # reopen it in the next chunk so Telegram can parse entities correctly.
-        open_pre = chunk.count("<pre>")
-        close_pre = chunk.count("</pre>")
-        if open_pre > close_pre:
-            chunk = chunk + "</pre>"
-            remaining = "<pre>" + remaining[split_point:]
-        else:
-            remaining = remaining[split_point:]
-        chunks.append(chunk)
-
-    if remaining:
+            tag, entity = remaining.rfind("<", 0, split_point), remaining.rfind("&", 0, split_point)
+            if tag > remaining.rfind(">", 0, split_point) and 0 < tag and split_point - tag < 1000:
+                split_point = tag
+            elif 0 < entity and split_point - entity < 10 and ";" not in remaining[entity:split_point]:
+                split_point = entity
+        chunks.append(remaining[:split_point])
+        remaining = remaining[split_point:].lstrip("\n")
+    if remaining.strip():
         chunks.append(remaining)
-    return chunks
+    return balanced([c for c in chunks if c.strip()])
 
 
 def _split_html_link_bullets(html_text: str) -> list[str]:
@@ -245,7 +264,7 @@ def _split_html_link_bullets(html_text: str) -> list[str]:
             if not stripped:
                 continue
             messages.extend(split_long_message(stripped))
-        return [m for m in messages if m.strip()]
+        return balanced([m for m in messages if m.strip()])
 
     # Fallback: check for bullet-per-line splitting
     # Check for bullet lists - split each bullet into its own message
@@ -319,7 +338,7 @@ def build_chat_messages(raw_markdown: str) -> list[str]:
 
     text_safe = _fence_re.sub(_protect, text)
 
-    link_pattern = re.compile(r'\[([^\]]+)\]\((https?://[^\)]+)\)')
+    link_pattern = re.compile(r'\[([^\[\]]+)\]\((https?://[^\)]+)\)')
     paragraphs = [
         part.strip()
         for part in re.split(r'\n\s*\n+', text_safe)
@@ -410,15 +429,24 @@ def _convert_markdown_in_html(text: str) -> str:
     <a href>, <b>, <i> tags. This function only applies markdown-to-HTML
     conversions while preserving existing HTML markup.
     """
+    # Code and tags stay as they are: a _ or * in a link's address or in code is not formatting.
+    aside: list[str] = []
+
+    def keep(match: re.Match) -> str:
+        aside.append(match.group(0))
+        return f"\x00{len(aside) - 1}\x00"
+
+    text = re.sub(r'<(pre|code)\b[^<>]*>.*?</\1>', keep, text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r'</?[a-zA-Z][^<>]*>', keep, text)
     # Line-start - or * bullets first: that * is not the start of an italic.
     text = re.sub(r'^[ \t]*[-*][ \t]+', '• ', text, flags=re.MULTILINE)
     # Convert **bold** to <b>bold</b> (before single-* to avoid conflict)
     text = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', text)
     # Convert _italic_ to <i>italic</i>
-    text = re.sub(r'(?<!\w)_(.+?)_(?!\w)', r'<i>\1</i>', text)
+    text = re.sub(r'(?<!\w)_(?![_\s])(.+?)(?<![_\s])_(?!\w)', r'<i>\1</i>', text)
     # Convert *italic* to <i>italic</i> (single *, not at line start, not inside **)
-    text = re.sub(r'(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)', r'<i>\1</i>', text)
-    return text
+    text = re.sub(_ITALIC_STAR, r'<i>\1</i>', text)
+    return re.sub(r'\x00(\d+)\x00', lambda m: aside[int(m.group(1))], text)
 
 
 def build_delivery_messages(raw_text: str, parse_mode: str = "HTML") -> tuple[list[str], str | None]:

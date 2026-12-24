@@ -173,11 +173,16 @@ def _shape_json(data: Any, max_chars: int) -> Shaped:
     def out() -> str:
         return _dumps(box["v"])
 
-    lists = sorted(_lists(box["v"], ("v",)), key=lambda pl: len(_dumps(pl[1])), reverse=True)
-    total = len(lists[0][1]) if lists else 0
-    for path, original in lists:
-        if len(original) <= 1:
-            continue
+    def longest() -> tuple[tuple, list] | None:
+        lists = [(p, lst) for p, lst in _lists(box["v"], ("v",)) if p not in done and len(lst) > 1]
+        return max(lists, key=lambda pl: len(_dumps(pl[1])), default=None)
+
+    done: set[tuple] = set()
+    total = 0
+    while (found := longest()) is not None:   # looked up again every time: shortening a list moves what is inside it
+        path, original = found
+        done.add(path)
+        total = total or len(original)
         parent = _get(box, path[:-1])
         columns = parent.get("columns") if isinstance(parent, dict) and path[-1] == "rows" else None
         lo, hi, best = 1, len(original) - 1, 1

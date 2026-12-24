@@ -177,3 +177,11 @@ def test_an_argument_named_like_a_context_word_reaches_the_path():
         req = build_request({"service": "chronos", "method": "POST", "path": "/t/{owner}/{template_id}", **tool},
                             {"owner": "argus", "template_id": "recheck"}, {"notify_target": "owner"})
         assert req["path"] == "t/argus/recheck"
+
+
+@pytest.mark.unit
+def test_a_post_that_saves_nothing_is_not_a_write():
+    """«What do I eat tonight?» was refused («a question changes nothing») and the ideas showed as «Done» (2026-12-24)."""
+    idea = {"command": "food_ideas", "service": "demeter", "method": "POST", "path": "/api/food/tools/ideas"}
+    assert catalog_mod.to_mcp_tool(idea)["annotations"]["readOnlyHint"] is False
+    assert catalog_mod.to_mcp_tool({**idea, "read_only": True})["annotations"]["readOnlyHint"] is True

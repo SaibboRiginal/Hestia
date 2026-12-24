@@ -3,12 +3,13 @@
 Archive only stores and sums: what a module, a chain or a cost means lives in Hestia-Oracle, the only caller
 (``/api/llm/usage``). Oracle sends its retention with every write; older rows are removed then (no timer).
 """
+import os
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import case, func
+from sqlalchemy import case, func, literal_column
 from sqlalchemy.orm import Session
 
 from .. import models, database
@@ -16,6 +17,16 @@ from .. import models, database
 router = APIRouter(prefix="/api/llm-usage-store", tags=["llm-usage"])
 
 _MAX_ROWS = 500
+
+
+def _local_day():
+    """The day of a call where the owner lives: grouped in UTC, what runs after midnight went to the day before."""
+    zone = os.getenv("TZ")
+    if zone and not database.SQLALCHEMY_DATABASE_URL.startswith("sqlite"):
+        return func.date(func.timezone(literal_column(f"'{zone}'"), models.LLMUsage.at))
+    return func.date(models.LLMUsage.at)
+
+
 _GROUPS = {
     "module": (models.LLMUsage.module,),
     "session": (models.LLMUsage.session_id, models.LLMUsage.client),
@@ -23,7 +34,7 @@ _GROUPS = {
     "model": (models.LLMUsage.provider, models.LLMUsage.model),
     "step": (models.LLMUsage.use_case, models.LLMUsage.chain, models.LLMUsage.step, models.LLMUsage.provider,
              models.LLMUsage.model),
-    "day": (func.date(models.LLMUsage.at),),
+    "day": (_local_day(),),
 }
 _NAMES = {"module": ["module"], "session": ["session_id", "client"], "usecase": ["use_case", "chain"],
           "model": ["provider", "model"], "step": ["use_case", "chain", "step", "provider", "model"], "day": ["day"]}

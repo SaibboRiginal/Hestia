@@ -37,7 +37,7 @@ def _register(name: str, *, age: float = 0.0, **extra) -> None:
                                 "service_version": "2.1.0", "topology_tags": ["layer:cognition", "status:beta"],
                                 "capabilities": {}, **extra})
     if age:
-        for svc in hub_main.registry.get(name):
+        for svc in hub_main.registry._services[name]:
             svc["updated_at"] = time.time() - age
 
 

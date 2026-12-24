@@ -677,8 +677,10 @@ class MemoryService:
         # the user asked to remember it (small-model bench 2026-10-30: «my mum is called Laura» → person + memory).
         stored_by_action = bool(done_actions) and not asks_to_remember(user_message)
         should_extract_prefs = not memory_by_tool and not stored_by_action and is_memory_worthy(user_message)
-        should_extract_subs = force_notification_compiler or has_notification_intent(
-            user_message)
+        # The turn already made it («tell me when flats come up» → a routine): an alert compiled beside it is a twin the
+        # owner did not ask for (2026-12-24).
+        should_extract_subs = force_notification_compiler or (
+            has_notification_intent(user_message) and not done_actions)
 
         if not should_extract_prefs and not should_extract_subs:
             return signals

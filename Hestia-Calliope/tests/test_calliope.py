@@ -165,3 +165,13 @@ def test_explorer_endpoints(monkeypatch):
     listed = c.get(f"{api}?trash=true").json()
     assert listed["items"] == [] and len(listed["trash"]["items"]) == 1 and [f["path"] for f in listed["folders"]] == ["Work", "Work / Notes"]
     assert c.delete(f"{api}/trash").json() == {"deleted": 2}
+
+
+def test_a_folder_path_full_of_spaces_is_read_at_once():
+    """GitHub note #99: the spaces around the separator used to be read again from each of them."""
+    import time
+    _, docs = _docs()
+    start = time.monotonic()
+    fid = docs.folder_by_path("House" + " " * 60000 + "/ ›  Visits ")
+    assert time.monotonic() - start < 2
+    assert fid == docs.folder_by_path("House > Visits")

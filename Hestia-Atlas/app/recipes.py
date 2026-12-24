@@ -108,10 +108,17 @@ def bind(recipe: dict, params: dict[str, Any]) -> dict[str, str]:
         if value in (None, "") and spec.get("required"):
             raise RecipeError(f"parameter {name} required")
         values[name] = "" if value is None else str(value)
+    for step in recipe.get("steps") or []:     # a parameter used as the whole address must be a web page
+        alone = re.fullmatch(r"\{(\w+)\}", str(step.get("url") or "").strip())
+        if alone and not values.get(alone.group(1), "").strip().lower().startswith(("http://", "https://")):
+            raise RecipeError(f"parameter {alone.group(1)}: only http and https addresses")
     return values
 
 
 def _fill(template: str, values: dict[str, str], *, url: bool) -> str:
+    alone = re.fullmatch(r"\{(\w+)\}", template.strip()) if url else None
+    if alone:   # the parameter is the whole address (recipe «page»): encoded, it is no address at all
+        return values.get(alone.group(1), "").strip()
     return re.sub(r"\{(\w+)\}", lambda m: quote(values.get(m.group(1), ""), safe="") if url
                   else values.get(m.group(1), ""), template)
 
@@ -185,7 +192,11 @@ def run(name: str, params: dict[str, Any], runner: Callable[..., Any], *, recipe
         values = bind(recipe, params or {})
     except RecipeError as exc:
         return 400, {"status": "error", "error": why(exc)}
-    result = runner(lambda page: execute(page, recipe, values, timeout_seconds * 1000), timeout_seconds)
+    try:
+        result = runner(lambda page: execute(page, recipe, values, timeout_seconds * 1000), timeout_seconds)
+    except Exception as exc:  # noqa: BLE001 — Edge missing or not starting: not a fault of the recipe
+        logger.warning("[🔄] event=atlas_recipe_browser_failed recipe=%s error=%s fallback=none", name, str(exc)[:300])
+        result = None
     if result is None:
         logger.warning("[🔄] event=atlas_recipe_browser_unavailable recipe=%s fallback=none", name)
         return 503, {"status": "error", "error": tr("browser not available")}

@@ -131,10 +131,11 @@ def _documents(chat_id, args):
     docs = docs if isinstance(docs, list) else (docs or {}).get("items", []) if isinstance(docs, dict) else []
     if not docs:
         return Rendered(ui.card(tr("Saved documents"), [ui.note(tr("No documents: send me a file to save it."))]))
+    from telegram_bot.inputs import human_datetime
     lines, actions = [], []
     for d in docs[:12]:
         title = d.get("title") or d.get("filename") or tr("Document")
-        meta = ["pinned" if d.get("is_permanent") else "", str(d.get("created_at") or "")[:10]]
+        meta = [tr("kept forever") if d.get("is_permanent") else "", human_datetime(str(d.get("created_at") or "")[:10])]
         lines.append(ui.item(title, [m for m in meta if m]))
         actions.append(Action(tr("Delete {0}", ui.label(title, 14)), "document_created_delete",
                               {"document_id": str(d.get("document_id"))}))
@@ -200,7 +201,8 @@ def _pause_vote(chat_id, args):
     until = core.snooze_feedback(str(chat_id))
     if not until:
         raise ActionError(tr("I couldn't, try again shortly."))
-    return Rendered(ui.outcome(tr("No rating requests")) + "\n" + ui.note(tr("Until {0}.", until[:10])))
+    from telegram_bot.inputs import human_datetime
+    return Rendered(ui.outcome(tr("No rating requests")) + "\n" + ui.note(tr("Until {0}.", human_datetime(until[:10]))))
 
 
 def tools() -> list[catalog.Tool]:

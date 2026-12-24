@@ -2,9 +2,17 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-24
+
+- First of three review rounds before 1.1.0: a slow start of the computer no longer fills the development page with tasks, big answers of a tool reach the assistant again, a paused routine switched on again waits for its time, the page reader starts on the computer again (port 19030), a message queued while Hestia stopped is answered, a wrong date is refused in plain words everywhere, «cheapest first» no longer starts from the houses without a price; on Telegram an old button no longer acts on something else and long answers are never cut, a notification interrupted by a restart still arrives → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
+- The assistant tried in the chat with a real AI, about 300 messages in every area: she now reaches the tools of every module (nineteen, such as her diary, the recap and the backups, answered to nobody), a «yes» you write counts on every question, things are found in your own words, and what she shows under an answer says only what was really done → `docs/work/2026-12-24-oracle-real-ai/` [ext-chat]
+
 ## 2026-12-23
 
 - The assistant searches the web for real, in your own Edge and without outside services: it reads the first pages, gives their links and says so when it cannot search; on Windows it starts by itself with the computer → `docs/work/2026-12-23-web-search-own-browser/` [ext-chat]
+- «Not available» no longer stays written while the assistant answers, and the visit to a house already past is told as past, the menu button no longer covers the title of «Spaces» on phone and tablet → `docs/work/2026-12-23-clients-final-check/` [ext-chat]
+- Before deleting something you ask for in chat the assistant now asks: Yes, Yes for this chat, or No; or tell it to do it without asking. A manual mode asks before every change. The old setting was on and did nothing → `docs/work/2026-12-23-ask-before-deleting/` [ext-chat]
+- The last security note of GitHub is solved, and a very long page, mail or message no longer slows down Scout, the expenses, the documents and the chat; a year next to a price is no longer read as part of the price → `docs/work/2026-12-23-github-notices/` [ext-chat]
 - Large photos on the site are sharp again (outfits, clothes, products) and the preview of a document shows every page, not only the first: the size and the page asked were lost on the way → `docs/work/2026-12-22-pages-redesign/` [ai]
 - The check before a release opens every page of the updated Hestia, on computer and phone → `docs/work/2026-10-30-one-click-setup/` [ai]
 - A new complete review of Hestia, more than fifty faults fixed: a long chat no longer loses its old messages, «New conversation» keeps the one before on the site and on Telegram, «Regenerate» and Stop answer in the right chat, two appointments with the same title on two days are both saved, a double tap on «Confirm» in Telegram counts once, the site opens also while the assistant is off, the round button no longer covers «Send» or the last command of a page, a satellite PC with Ollama already installed is reached by the central home → `docs/work/2026-12-23-full-review/` [ext-chat]

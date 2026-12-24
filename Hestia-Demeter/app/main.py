@@ -24,7 +24,7 @@ from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import page, widget
-from hestia_common.module_kit import ModuleKit
+from hestia_common.module_kit import ModuleKit, NotFound
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
 from hestia_common.transfer import StoreSection, Transfer
 
@@ -259,6 +259,17 @@ def _supplements() -> dict:
         actions=[action(tr("Add"), "food_supplement", style="primary")])}
 
 
+def _supplement(supplement: str = "", **kw) -> dict:
+    """Edit the one he has, or add it: a new one said in ``supplement`` («I take creatine») is a new supplement."""
+    try:
+        sid = food.find_supplement(supplement)["id"] if supplement else None
+    except NotFound:
+        if kw.get("status") == "paused":        # pausing what is not there is a mistake, not a new supplement
+            raise
+        sid, kw["name"] = None, kw.get("name") or supplement
+    return food.save_supplement(kw, sid)
+
+
 IDEAS_FOR = {"breakfast": lambda: tr("Ideas for breakfast"), "lunch": lambda: tr("Ideas for lunch"), "dinner": lambda: tr("Ideas for dinner"),
              "snack": lambda: tr("Ideas for a snack")}
 
@@ -355,12 +366,12 @@ kit.tools([
     MCPTool(name="food_ideas", description=("Up to three ideas for one meal (default: the next one), fitting the diet and what was eaten; wish = what "
                                             "the user feels like or has at home; again=true for the next idea. Nothing is planned until food_plan."),
             parameters={"type": "object", "properties": {"date": S, "slot": {"type": "string", "enum": list(SLOTS)}, "wish": S, "again": B}},
-            handler=_ideas, title="Ideas for a meal", method="POST", clients=["telegram", "ui"], telegram_group=G,
+            handler=_ideas, title="Ideas for a meal", method="POST", read_only=True, clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "The week", "primary": 7}),
     MCPTool(name="food_week_ideas", description=("Propose dishes for the empty lunches and dinners of the week of date; wish = what the user asks. "
                                                  "Only a proposal: show it, then food_week_accept after the user's yes."),
             parameters={"type": "object", "properties": {"date": S, "wish": S}}, handler=_week_ideas, title="Ideas for the week",
-            method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week"}),
+            method="POST", read_only=True, clients=["telegram", "ui"], telegram_group=G, telegram={"section": "The week"}),
     MCPTool(name="food_week_accept", description="The user said yes (or no, yes=false) to the dishes proposed for the week.",
             parameters={"type": "object", "properties": {"date": S, "yes": B}}, handler=lambda date="", yes=True: {
                 "saved": True, "kept": table.answer(date, yes)["kept"]},
@@ -389,8 +400,7 @@ kit.tools([
                 "supplement": SUP, "name": S, "dose": S, "time_of_day": {"type": "string", "enum": list(TIMES)},
                 "days": {"type": "array", "items": I}, "training_days_only": B, "with_food": B,
                 "status": {"type": "string", "enum": ["active", "paused"]}}},
-            handler=lambda supplement="", **kw: food.save_supplement(
-                kw, food.find_supplement(supplement)["id"] if supplement else None),
+            handler=_supplement,
             title="Supplement", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Supplements"}),
     MCPTool(name="food_taken", description="Mark a supplement as taken (today or date).",

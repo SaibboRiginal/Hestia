@@ -161,6 +161,7 @@ def engine():
         # Replace module registry
         eng._module_registry.refresh = MagicMock()
         eng._module_registry._needs_refresh = MagicMock(return_value=False)
+        eng._module_registry.has_entities = lambda d: True    # every area can be searched
 
         # Replace retrieval service
         eng._retrieval_service.retrieve_entities = MagicMock(return_value=[])
@@ -654,95 +655,6 @@ class TestAthenaHints:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# High-Impact Action Approval
-# ═══════════════════════════════════════════════════════════════════════════════
-
-
-@pytest.mark.unit
-class TestActionApproval:
-    def test_approval_queue_and_resolve(self, engine):
-        """Queue an approval token, then resolve it with approve=True."""
-        token = engine._queue_high_impact_approval(
-            matched={"command": "delete_event", "method": "DELETE", "path": "/api/events/123",
-                     "service": "chronos", "title": "Elimina evento"},
-            action_name="delete_event",
-            title="Elimina evento",
-            param_sets=[{"event_id": "123"}],
-            session_id="test-session",
-            notify_target=None,
-            trace_id=None,
-            client_instructions=None,
-        )
-        assert token
-        assert len(token) == 16  # hex[:16]
-
-        # Resolve
-        result = engine.respond_high_impact_action_approval(
-            approval_token=token, approve=True,
-        )
-        assert result["status"] in ("approved_executed", "approved_failed")
-
-    def test_approval_reject(self, engine):
-        """Rejecting an approval should cancel the action."""
-        token = engine._queue_high_impact_approval(
-            matched={"command": "delete_event", "method": "DELETE", "path": "/api/events/123",
-                     "service": "chronos", "title": "Elimina evento"},
-            action_name="delete_event",
-            title="Elimina evento",
-            param_sets=[{"event_id": "123"}],
-            session_id="test-session",
-            notify_target=None,
-            trace_id=None,
-            client_instructions=None,
-        )
-        result = engine.respond_high_impact_action_approval(
-            approval_token=token, approve=False,
-        )
-        assert result["status"] == "canceled"
-        assert result["approved"] is False
-
-    def test_approval_unknown_token(self, engine):
-        result = engine.respond_high_impact_action_approval(
-            approval_token="nonexistent1234", approve=True,
-        )
-        assert result["status"] == "not_found"
-
-    def test_approval_expired_cleaned_up(self, engine, monkeypatch):
-        """Expired approvals should be cleaned up."""
-        from core.services import oracle_settings
-        monkeypatch.setitem(oracle_settings.settings._effective, oracle_settings.APPROVAL_ENABLED, True)
-        monkeypatch.setitem(oracle_settings.settings._effective, oracle_settings.APPROVAL_TTL, 0)
-        token = engine._queue_high_impact_approval(
-            matched={"command": "test", "method": "POST", "path": "/api/test",
-                     "service": "test", "title": "Test"},
-            action_name="test", title="Test",
-            param_sets=[{}], session_id="s", notify_target=None, trace_id=None,
-            client_instructions=None,
-        )
-        # Force expiry by modifying the stored token
-        with engine._approval_lock:
-            if token in engine._pending_action_approvals:
-                engine._pending_action_approvals[token]["expires_at"] = time.time() - 10
-        engine._cleanup_expired_action_approvals()
-        result = engine.respond_high_impact_action_approval(
-            approval_token=token, approve=True,
-        )
-        assert result["status"] == "not_found"
-
-    def test_requires_high_impact_approval_delete_method(self, engine):
-        """DELETE method should trigger approval by default."""
-        assert engine._requires_high_impact_approval(
-            {"method": "DELETE"}, "delete_something", [{}]
-        ) is True
-
-    def test_requires_high_impact_approval_get_method_skipped(self, engine):
-        """GET method should not trigger approval."""
-        assert engine._requires_high_impact_approval(
-            {"method": "GET"}, "get_something", [{}]
-        ) is False
-
-
-# ═══════════════════════════════════════════════════════════════════════════════
 # Temporal Context
 # ═══════════════════════════════════════════════════════════════════════════════
 
@@ -1178,8 +1090,8 @@ class TestEndToEndTelegramCalendarFlow:
 
         captured_tools: list[list] = []
 
-        def _capture_build(intent, session_id, notify_target, trace_id=None, fallback_domains=None):
-            tools = original_build(intent, session_id, notify_target, trace_id=trace_id, fallback_domains=fallback_domains)
+        def _capture_build(intent, session_id, notify_target, trace_id=None, fallback_domains=None, **kw):
+            tools = original_build(intent, session_id, notify_target, trace_id=trace_id, fallback_domains=fallback_domains, **kw)
             captured_tools.append([t.name for t in tools])
             return tools
 

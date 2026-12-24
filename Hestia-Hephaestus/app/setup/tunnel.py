@@ -64,7 +64,7 @@ def address(client=None, container=None) -> str:
 # ── Background start: the first time the cloudflared image is downloaded (a job on the Download page), then the
 # container starts and the address arrives. The request answers at once; the screen polls ``status``.
 _downloads = None
-_starting = {"phase": "", "error": ""}
+_starting: dict[str, Any] = {"phase": "", "error": "", "turn": 0}   # turn: «off» while it starts makes that start void
 _slock = threading.Lock()
 
 
@@ -122,8 +122,9 @@ def start(client=None, wait: float = 0) -> dict[str, Any]:
     with _slock:
         if _starting["phase"]:
             return status(client)
-        _starting.update(phase="start", error="")
-    threading.Thread(target=_start_now, args=(client,), name="tunnel-start", daemon=True).start()
+        _starting.update(phase="start", error="", turn=_starting["turn"] + 1)
+        turn = _starting["turn"]
+    threading.Thread(target=_start_now, args=(client, turn), name="tunnel-start", daemon=True).start()
     if wait:
         deadline = time.time() + wait
         while time.time() < deadline and status(client).get("phase") not in ("ready", "error"):
@@ -157,7 +158,17 @@ def compose_labels(client) -> dict[str, str]:
     return out
 
 
-def _start_now(client=None) -> None:
+class _TurnedOff(Exception):
+    """The owner turned it off while it was starting."""
+
+
+def _start_now(client=None, turn: int | None = None) -> None:
+    def phase(name: str) -> None:
+        """Next step, unless it was turned off meanwhile: a door to the outside never opens after «off»."""
+        with _slock:
+            if turn is not None and _starting["turn"] != turn:
+                raise _TurnedOff()
+            _starting["phase"] = name
     try:
         client = client or _client()
         box = _container(client)
@@ -172,8 +183,7 @@ def _start_now(client=None) -> None:
                 client.images.get(IMAGE)
             except Exception:
                 logger.info("event=setup_tunnel_pull image=%s", IMAGE)
-                with _slock:
-                    _starting["phase"] = "download"
+                phase("download")
                 if _downloads is not None:
                     _downloads.add(f"docker:{IMAGE}", tr("Link from outside home (Cloudflare)"), "docker",
                                    {"image": IMAGE}, size_hint=25_000_000)
@@ -182,25 +192,33 @@ def _start_now(client=None) -> None:
                         raise RuntimeError(job.get("error") or tr("download failed"))
                 else:
                     client.images.pull(IMAGE)
-                with _slock:
-                    _starting["phase"] = "start"
+            phase("start")
             box = client.containers.create(IMAGE, command=COMMAND, name=NAME, network=NETWORK, detach=True,
                                            restart_policy={"Name": "unless-stopped"},
                                            labels={"hestia.role": "tunnel", **group})
+        phase("start")
         if box.status != "running":
             box.start()
+        with _slock:
+            late = turn is not None and _starting["turn"] != turn
+        if late:                       # «off» arrived in the instant of the start
+            box.stop(timeout=10)
+            raise _TurnedOff()
         logger.info("event=setup_tunnel_started")
         with _slock:
             _starting.update(phase="", error="")
+    except _TurnedOff:
+        logger.info("event=setup_tunnel_start_dropped reason=turned_off")
     except Exception as exc:
         logger.warning("[🔄] event=setup_tunnel_start_failed error=%s", str(exc)[:200])
         with _slock:
-            _starting.update(phase="", error=tr("I couldn't start it: ") + str(exc)[:120])
+            if turn is None or _starting["turn"] == turn:
+                _starting.update(phase="", error=tr("I couldn't start it: ") + str(exc)[:120])
 
 
 def stop(client=None) -> dict[str, Any]:
     with _slock:
-        _starting.update(phase="", error="")
+        _starting.update(phase="", error="", turn=_starting["turn"] + 1)
     client = client or _client()
     box = _container(client)
     if box is not None and box.status not in ("exited", "created", "dead"):

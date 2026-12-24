@@ -24,7 +24,7 @@
 - **Execution**: `tools/call` builds the request with `hestia_common.tool_call` (path `$x`/`{x}`, templates
   `$session_id` · `$chat_id`/`$owner` · `$arg.x`, rest → query or JSON body) and routes it through Hub with
   `X-Session-Id`, `X-Trace-Id` and `X-Hestia-Client` (= the client the user talks from, given by the caller).
-- Read tools carry `annotations.readOnlyHint: true` (same rule Oracle used for "writes").
+- Read tools carry `annotations.readOnlyHint: true` (same rule Oracle used for "writes"; `read_only` of the tool wins).
 - **Never on the event loop** (2026-11-27): `/mcp` and `/mcp/external` run the JSON-RPC handling (the routed tool
   call, the token check) in a worker thread. Before, one slow tool stopped every other call and the health check of
   this server until it finished. The same holds for every module's own `/mcp` and handler-only REST routes
@@ -197,3 +197,5 @@ The commands page shows the choices of a field translated; the value sent stays 
 The token just created is wrapped inside its card on the phone; its title is in the owner's language.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the answer to an external AI when the archive cannot be reached no longer contains the internal address.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the checks on a token no longer stop the other calls; a tool that answers `(ok, payload)` is unwrapped and a failure is marked `isError`; the days of an access have limits.

@@ -40,6 +40,7 @@ except ModuleNotFoundError:
     if str(_shared_pkg) not in sys.path:
         sys.path.insert(0, str(_shared_pkg))
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
+from hestia_common import input_errors
 from hestia_common.plugin_client import PluginClient, page
 
 logger, log_buffer = setup_service_logging("hestia_mcp")
@@ -93,6 +94,7 @@ oauth = OAuthServer(accesses, catalog)   # OAuth 2.1 for claude.ai / ChatGPT con
 # ── App ──────────────────────────────────────────────────────────────────────
 
 app = FastAPI(title="Hestia MCP Gateway", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(mcp_settings.router())
 app.include_router(server.router())

@@ -21,6 +21,7 @@ from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from worker.runner import ScoutWorker
 from core import scout_settings
 from core.scout_settings import settings as scout_central_settings
+from hestia_common import input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -85,6 +86,7 @@ class ModuleMaintenanceResponse(BaseModel):
 
 
 api_app = FastAPI(title="Hestia Scout Tools", version="2.0.0")
+input_errors.accept(api_app)   # a wrong date or number from the caller = 422, never a crash
 api_app.add_middleware(CORSMiddleware, allow_origins=[
                        "*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -555,7 +557,7 @@ if _HAS_MCP:
                             "Use when the user wants to check for new house listings NOW.",
                 parameters={"type": "object", "properties": {}, "required": []},
                 handler=_mcp_scout_fetch,
-                title="Check house emails", method="POST", path="/api/scout/check",
+                title="Check house emails", method="POST", read_only=True, path="/api/scout/check",
                 clients=["telegram", "ui"], response_mode="oracle_natural",
                 response_prompt="Confirm the fetch cycle started and that the logs show the result.",
                 telegram_visible=True, telegram_group="houses",

@@ -73,13 +73,15 @@ def available(agent: str = "") -> tuple[bool, str]:
 
 # ── tool runs (one per turn, read by the MCP bridge through /api/agent-bridge/<token>) ───────────────────────
 
-def open_run(tools: list) -> str:
+def open_run(tools: list, inbox: list | None = None) -> str:
+    """*inbox*: tools that join the turn while it runs (a module opened with ``module_manual``)."""
     token = secrets.token_urlsafe(24)
     with _lock:
         now = time.time()
         for old in [k for k, r in _runs.items() if r["expires"] < now]:
             del _runs[old]
-        _runs[token] = {"tools": {t.name: t for t in tools}, "log": [], "expires": now + _RUN_TTL}
+        _runs[token] = {"tools": {t.name: t for t in tools}, "inbox": inbox if inbox is not None else [], "log": [],
+                        "expires": now + _RUN_TTL}
     return token
 
 
@@ -95,6 +97,13 @@ def _run(token: str) -> dict:
     if run is None or run["expires"] < time.time():
         raise KeyError("unknown or expired run")
     return run
+
+
+def _take_joined(run: dict) -> bool:
+    """Move the tools that joined the turn among the run's; True when there were some."""
+    new = {t.name: t for t in run["inbox"] if t.name not in run["tools"]}
+    run["tools"].update(new)
+    return bool(new)
 
 
 def list_tools(token: str) -> list[dict]:
@@ -125,8 +134,9 @@ def call_tool(token: str, name: str, params: dict) -> dict:
                            "ask": result.get("ask") if ok and isinstance(result, dict)
                            and isinstance(result.get("ask"), dict) else None,
                            "undo": result.get("undo") if ok and isinstance(result, dict) and result.get("undo")
-                           else None, "params": dict(params or {})})
-    return {"ok": bool(ok), "result": preview}
+                           else None, "asked": bool(ok and isinstance(result, dict) and result.get("asked")),
+                           "params": dict(params or {})})
+    return {"ok": bool(ok), "result": preview, "tools_changed": _take_joined(run)}
 
 
 def _bridge_server(token: str) -> dict:
@@ -168,7 +178,7 @@ def forget(session_id: str) -> None:
 # ── turns ────────────────────────────────────────────────────────────────────
 
 def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: str, tools: list,
-             use_case: str = "oracle.general", turn_notes: str = "") -> tuple[str, list[dict]]:
+             use_case: str = "oracle.general", turn_notes: str = "", inbox: list | None = None) -> tuple[str, list[dict]]:
     """One chat turn by the external agent with Hestia's tools. Returns (answer, tool log). *turn_notes*: what holds
     for this message only (time, presence, quoted message, voice…), so it goes with the message, resumed or not."""
     cfg = brain()
@@ -181,7 +191,7 @@ def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: 
     resume = _cached(session_id, cfg["agent"], cfg["model"])
     before = [p for p in ("" if resume else primer.strip(), turn_notes.strip()) if p]
     prompt = "\n\n".join([*before, f"USER: {user_message}"]) if before else user_message
-    token = open_run(tools)
+    token = open_run(tools, inbox)
     try:
         result = _timed(adapter, use_case, cfg, system_prompt, prompt, resume, token)
     except AgentError as exc:

@@ -173,6 +173,8 @@ SPEC `docs/work/2026-10-19-oracle-offline` (v2.0), code `app/services/oracle_wat
 - Oracle unhealthy or missing from the Hub registry for `argus.oracle.grace` s (60) → presence signal
   `oracle.offline = true` (meta `reason` unreachable/unhealthy/unregistered, `since`; refreshed every 10 min, TTL 30
   min) → Chronos overlay «⏳ Unavailable» (effect `chat.reply = queued`, proactive work deferred).
+- The first healthy check after a restart of Argus clears the signals of the run before. A module that moved is checked at
+  the address it registered last (Hub keeps the old one): until 2026-12-23 Oracle could stay «Unavailable» while it answered.
 - Same moment, one Hermes notice with fixed text (event `service.action_required`, the system subscription every
   client always has, unlike the opt-in `service.health` alerts; `replaces: "system.oracle"`, one live notice). Oracle back → signal
   cleared and the notice closed (`closes: "system.oracle"`) with «✅ Di nuovo disponibile dopo N min». Chronos then asks
@@ -310,3 +312,11 @@ One proposal per event even when more services report it: the areas already cove
 fails. The title is written without the assistant's voice, in the owner's language.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): every time in the reports and alerts carries its zone (UTC): without it a page read it as local time.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the proposals to Forge wait until the services have had time to start (a slow start of the computer gave one task per service), and what recovers by itself is not proposed. Durations are written in the owner's language and never «1 h 60 min».
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+`system_analysis` is read-only (`MCPTool(read_only=True)`): a question gets it and no «Done» appears.

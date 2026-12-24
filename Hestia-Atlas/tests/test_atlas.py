@@ -124,3 +124,61 @@ def test_the_page_reading_tool_gives_words_not_html(monkeypatch):
     tool = next(t for t in main._atlas_mcp_tools if t.name == "fetch_url")
     assert tool.handler(url="https://example.com") == (True, {"title": "T", "text": "words"})
     assert seen["s"] == 15 and tool.path == "/api/web/read"
+
+
+@pytest.mark.unit
+class TestStartsOnTheComputer:
+    """Atlas runs outside Docker, from its folder, with nothing of Hestia installed."""
+
+    def test_imports_from_the_folder_with_nothing_on_the_path(self):
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        out = subprocess.run([sys.executable, "-c", "import app.main"], cwd=root, capture_output=True, text=True,
+                             timeout=60, env={k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        assert out.returncode == 0, out.stderr[-400:]
+
+    def test_one_port_everywhere_and_nobody_else_has_it(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        code = (root / "app" / "main.py").read_text(encoding="utf-8")
+        assert 'host.docker.internal:19030"' in code and "or 19030)" in (root / "host.py").read_text(encoding="utf-8")
+        assert '"19030:' not in (root.parent / "docker-compose.global.yml").read_text(encoding="utf-8")
+
+    @pytest.mark.parametrize("url", ["file:///C:/Users/me/secret.txt", "edge://settings", "javascript:alert(1)"])
+    def test_only_web_pages_are_opened(self, url):
+        from pydantic import ValidationError
+        from schemas import FetchHtmlRequest
+        with pytest.raises(ValidationError):
+            FetchHtmlRequest(url=url)
+
+
+@pytest.mark.unit
+def test_tool_answers_are_the_answer_not_a_pair():
+    """Review 2026-12-23: a tool that gives (ok, answer) reached the assistant as «[true, {...}]»."""
+    import json
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from hestia_common.mcp_helpers import MCPTool, create_mcp_router
+    tools = [MCPTool(name=n, description="d", parameters={"type": "object", "properties": {}}, handler=h)
+             for n, h in (("good", lambda: (True, {"a": 1})), ("bad", lambda: (False, {"error": "no"})))]
+    app = FastAPI()
+    app.include_router(create_mcp_router(tools, service_name="t"))
+    call = lambda n: TestClient(app).post("/mcp", json={"id": 1, "method": "tools/call", "params": {"name": n, "arguments": None}}).json()["result"]  # noqa: E731
+    assert json.loads(call("good")["content"][0]["text"]) == {"a": 1} and "isError" not in call("good")
+    assert json.loads(call("bad")["content"][0]["text"]) == {"error": "no"} and call("bad")["isError"] is True
+
+
+@pytest.mark.api
+def test_the_recipe_tool_without_a_name_lists_them():
+    """The tool was called at ``/api/recipes/{name}/run`` with the braces still in the address: 404 for the assistant."""
+    from fastapi.testclient import TestClient
+    from app import main
+    path = next(t.path for t in main._atlas_mcp_tools if t.name == "atlas_recipe")
+    client = TestClient(main.app)
+    assert "{" not in path
+    assert {r["name"] for r in client.post(path, json={}).json()["items"]} >= {"page", "duckduckgo"}
+    assert client.post(path, json={"name": "nothing"}).status_code == 404

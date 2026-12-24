@@ -13,6 +13,7 @@ from typing import Any, AsyncIterator
 import requests
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
+from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -169,6 +170,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Hestia-Dummy",
               version=runtime.service_version, lifespan=lifespan)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 
 app.include_router(create_log_control_router("hestia_dummy"))
 

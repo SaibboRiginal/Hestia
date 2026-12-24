@@ -70,6 +70,8 @@ class AgentTools:
             return f"ERROR {exc}"
         except TypeError as exc:
             return f"ERROR bad args: {exc}"
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:   # a folder read as a file, a slow search…
+            return f"ERROR {type(exc).__name__}: {str(exc)[:200]}"
 
     def _path(self, rel: str) -> Path:
         rel = str(rel or ".").strip().lstrip("/")
@@ -77,14 +79,15 @@ class AgentTools:
         if target != self.root and self.root not in target.parents:
             raise ToolError("path outside repo")
         parts = set(target.relative_to(self.root).parts)
-        if parts & _FORBIDDEN_PARTS or target.name in _FORBIDDEN_NAMES or "data" in parts:
+        env = target.name.startswith(".env.") and not target.name.endswith(".example")
+        if parts & _FORBIDDEN_PARTS or target.name in _FORBIDDEN_NAMES or env or "data" in parts:
             raise ToolError("path forbidden")
         return target
 
     def _git_files(self) -> list[str]:
         out = subprocess.run(["git", "-c", "safe.directory=*", "-C", str(self.root), "ls-files",
                               "--cached", "--others", "--exclude-standard"],
-                             capture_output=True, text=True, timeout=30).stdout
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout
         return [line for line in out.splitlines() if line]
 
     # ── tools ──────────────────────────────────────────────────────────────
@@ -108,10 +111,10 @@ class AgentTools:
         return _clip(body + tail, 20000)
 
     def t_search(self, pattern: str, path: str = "") -> str:
-        cmd = ["git", "-c", "safe.directory=*", "-C", str(self.root), "grep", "-n", "-I", "-E", pattern]
+        cmd = ["git", "-c", "safe.directory=*", "-C", str(self.root), "grep", "-n", "-I", "-E", "-e", str(pattern)]
         if path:
             cmd += ["--", str(path).strip("/")]
-        out = subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
+        out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30).stdout
         lines = out.splitlines()
         more = f"\n...+{len(lines) - 80} more" if len(lines) > 80 else ""
         return shape_text("\n".join(lines[:80]) + more, _MAX_OUT).text or "(no match)"
@@ -156,7 +159,7 @@ def run_test_command(root: Path, template: str, paths: list[str], timeout: int =
         return None, "no test paths for changed services"
     cmd = template.replace("{test_paths}", " ".join(shlex.quote(p) for p in paths))
     try:
-        proc = subprocess.run(cmd, shell=True, cwd=str(root), capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run(cmd, shell=True, cwd=str(root), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except subprocess.TimeoutExpired:
         return False, f"tests timed out after {timeout}s"
     output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")

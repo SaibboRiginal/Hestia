@@ -36,6 +36,7 @@ from typing import Any
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 from fastapi import APIRouter, Request
+from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
@@ -130,7 +131,7 @@ def _now() -> datetime:
 class Consent(BaseModel):
     scope: str = Field("read", description="read | write")
     tools: list[str] = Field(default_factory=list, description="[] = every tool open to external AIs")
-    expires_days: int | None = Field(90, description="0 or null = no expiry")
+    expires_days: int | None = Field(90, ge=0, le=36500, description="0 or null = no expiry")
     name: str | None = Field(None, description="Name in the Accesses list (default: the client's name)")
 
 
@@ -439,7 +440,7 @@ class OAuthServer:
         async def register(request: Request):
             try:
                 body = await request.json()
-                return JSONResponse(self.register(body), status_code=201, headers={"Cache-Control": "no-store"})
+                return JSONResponse(await run_in_threadpool(self.register, body), status_code=201, headers={"Cache-Control": "no-store"})
             except ValueError:
                 return OAuthError("invalid_client_metadata", "JSON body expected").response()
             except OAuthError as exc:
@@ -458,7 +459,9 @@ class OAuthServer:
         async def token(request: Request):
             try:
                 form = await _form(request)
-                return JSONResponse(self.token(form, request.headers.get("authorization") or ""),
+                # Archive calls (seconds when it is busy): never on the event loop, it stops every other tool call.
+                auth = request.headers.get("authorization") or ""
+                return JSONResponse(await run_in_threadpool(self.token, form, auth),
                                     headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
             except OAuthError as exc:
                 if exc.error != "invalid_grant":
@@ -472,7 +475,7 @@ class OAuthServer:
         @router.post("/oauth/revoke")
         async def revoke(request: Request):
             try:
-                self.revoke_token(await _form(request))
+                await run_in_threadpool(self.revoke_token, await _form(request))
             except OAuthError as exc:
                 return exc.response()
             except AccessError as exc:

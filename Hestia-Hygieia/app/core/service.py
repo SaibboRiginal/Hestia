@@ -16,9 +16,11 @@ from zoneinfo import ZoneInfo
 
 from . import catalog
 from .catalog import LEVEL_VALUE
+from .hub import HubError
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
 from hestia_common import photos
+from hestia_common.search import named
 from hestia_common.display import number
 from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -438,7 +440,12 @@ class Hygieia:
     def from_chat_photo(self, blob_id: str) -> dict:
         """A photo sent in chat with «new cream»: read the pack, save the product with its picture. A product already in the
         cabinet only gets the picture."""
-        blob = self.store.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        try:
+            blob = self.store.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        except HubError as exc:
+            if exc.status != 404:
+                raise
+            raise NotFound(tr("file not found"))
         fields, parts = self.read_photo({"mime": blob.get("mime") or "image/jpeg", "data_b64": blob.get("data_b64") or ""})
         if not fields.get("name"):
             return {"handled": True, "text": tr("I couldn't read which product it is. Tell me its name and I'll write it down.")}
@@ -495,8 +502,9 @@ class Hygieia:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
         rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5}
-        cands = [p for p in self.items("product") if (not statuses or p.get("status") in statuses)
-                 and all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)]
+        rows = [p for p in self.items("product") if not statuses or p.get("status") in statuses]
+        cands = [p for p in rows if all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)] \
+            or named(text, rows, lambda p: p.get("name"))
         cands.sort(key=lambda p: (rank.get(p.get("status"), 9), -len(p.get("name") or "")))
         return cands[0] if cands else None
 
@@ -642,8 +650,9 @@ class Hygieia:
         if row:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
-        cands = [r for r in self.items("routine") if r.get("status") != "archived"
-                 and all(w in catalog.slug(r.get("name") or "") for w in words)]
+        rows = [r for r in self.items("routine") if r.get("status") != "archived"]
+        cands = [r for r in rows if all(w in catalog.slug(r.get("name") or "") for w in words)] \
+            or named(text, rows, lambda r: r.get("name"))
         return sorted(cands, key=lambda r: len(r.get("name") or ""))[0] if cands else None
 
     # ── planner ─────────────────────────────────────────────────────────────

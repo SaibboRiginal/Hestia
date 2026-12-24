@@ -56,6 +56,7 @@ def write_records(req: WardrobeWrite, db: Session = Depends(database.get_db)):
     ``stale`` with the stored version, so writing the same row twice is harmless (idempotent sync)."""
     if len(req.rows) > 5000:
         raise HTTPException(status_code=413, detail="max 5000 rows per write")
+    database.one_writer(db, "wardrobe_records")
     applied, stale = [], []
     for r in req.rows:
         incoming = _utc(r.updated_at)

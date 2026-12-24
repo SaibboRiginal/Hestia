@@ -107,7 +107,6 @@ def test_forge_deploy_window_does_not_use_a_try(env):
 def test_journal_written_to_archive_and_reloaded(monkeypatch):
     health_history.reset()
     store: dict[str, dict] = {}
-    monkeypatch.setattr(health_history.threading, "Thread", _SyncThread)
 
     def route(service, path, method="GET", body=None, query=None, **kw):
         assert (service, path) == ("archive", "api/argus-store/records")
@@ -122,6 +121,7 @@ def test_journal_written_to_archive_and_reloaded(monkeypatch):
     health_history.note_action("hecate", "restart", "Riavvio automatico 1/3")
     health_history.note_recovered("hecate")
     health_history.note_unhealthy("scout", "down", None)
+    _wait(lambda: len(store) == 2 and any(r["data"]["closed_at"] for r in store.values()))
     assert len(store) == 2
     saved = next(r for r in store.values() if r["ref_id"] == "hecate")
     assert saved["kind"] == "incident" and saved["data"]["closed_at"]
@@ -131,4 +131,38 @@ def test_journal_written_to_archive_and_reloaded(monkeypatch):
     assert health_history.start_journal(route) == 2
     inc = health_history.incidents(limit=10)
     assert [i["service"] for i in inc["recent"]] == ["hecate"] and health_history.is_open("scout")
+    health_history.reset()
+
+
+def _wait(ready, seconds: float = 3.0) -> None:
+    import time
+    end = time.time() + seconds
+    while not ready() and time.time() < end:
+        time.sleep(0.01)
+
+
+@pytest.mark.unit
+def test_journal_keeps_the_order_and_waits_for_archive():
+    """2026-12-23: a thread for each write let «open» land after «closed»; and at the start of the computer Archive was
+    not ready, so the page had no history until the next restart."""
+    health_history.reset()
+    written: list = []
+    answers = [False, False, True]
+    old = {"id": "scout-1", "service": "scout", "status": "down", "opened_at": 100.0, "closed_at": None, "actions": []}
+
+    def route(service, path, method="GET", body=None, query=None, **kw):
+        if method == "PUT":
+            written.extend((r["id"], bool(r["data"]["closed_at"]), len(r["data"]["actions"])) for r in body["rows"])
+            return True, {}
+        return (True, {"rows": [{"data": old}]}) if answers.pop(0) else (False, "not ready")
+
+    health_history.note_unhealthy("scout", "down", None)            # fell again before the journal was read
+    assert health_history.start_journal(route, wait=0.0) == 1
+    assert len(health_history.incidents()["open"]) == 1 and health_history.incidents()["recent"][0]["id"] == "scout-1"
+    for n in range(20):
+        health_history.note_action("scout", "restart", str(n))
+    health_history.note_recovered("scout")
+    _wait(lambda: len(written) == 22)
+    counts = [w[2] for w in written if w[0] != "scout-1"]
+    assert counts == sorted(counts) and written[-1][1] is True
     health_history.reset()

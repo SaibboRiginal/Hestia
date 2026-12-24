@@ -1,6 +1,6 @@
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class FetchHtmlRequest(BaseModel):
@@ -9,6 +9,15 @@ class FetchHtmlRequest(BaseModel):
     wait_ms: int = Field(default=3000, ge=0, le=20000)
     strategy: Literal["edge_cdp", "cdp"] = "edge_cdp"
     cdp_endpoint: Optional[str] = None
+
+    @field_validator("url")
+    @classmethod
+    def web_only(cls, url: str) -> str:
+        """The page opens in a browser of the owner's computer: a file:// address would read their files."""
+        url = url.strip()
+        if not url.lower().startswith(("http://", "https://")):
+            raise ValueError("only http and https addresses")
+        return url
 
 
 class FetchHtmlResponse(BaseModel):

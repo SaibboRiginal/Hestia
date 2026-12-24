@@ -15,7 +15,9 @@ Policy: only the owner's real Edge (no plain requests, no headless browser), wit
 - GET `/api/web/search?q=&read=3` (below)
 - POST `/api/web/read` `{url, timeout_seconds}` → `{title, url, text}`: the words of one page
 - POST `/api/fetch/html` (the HTML, for modules)
-- GET `/api/recipes` · POST `/api/recipes/{name}/run` (site recipes, below)
+- GET `/api/recipes` · POST `/api/recipes/{name}/run` · POST `/api/recipes/run` (site recipes, below)
+
+Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `http`/`https` addresses are opened.
 
 ## Web search (`app/search.py`, dossier `docs/work/2026-12-23-web-search-own-browser`)
 
@@ -74,6 +76,8 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 - Linux: `./run_host.sh` (Microsoft Edge needed).
 - `host.py` makes `.venv` (again when `requirements.txt` changes), starts Atlas, restarts it if it stops, one at a time.
   `python host.py --stop` ends it. Log: `data/atlas.log`.
+  The shared code of the repo is found by itself; the Hub is looked for on `http://localhost:19001`. `EDGE_BIN` names
+  another browser.
 
 ## Notes for Docker callers
 
@@ -117,3 +121,7 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a recipe asked with wrong parameters answers with the message of the check; the text of a library error stays in the log.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): the tool that reads a page uses the endpoint's real defaults (wait, strategy, browser address): called as a function it failed on every page.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): Atlas starts again from its folder (it did not find `hestia_common`, and its
+old port 19014 is Metis's); a parameter that is the whole address is no longer encoded; the browser no longer closes before
+the page opens; a missing browser is a 503; `atlas_recipe` without a name lists the recipes, as its description says.

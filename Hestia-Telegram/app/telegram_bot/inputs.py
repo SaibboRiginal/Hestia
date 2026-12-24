@@ -268,7 +268,8 @@ def parse_date(text: str, today: date | None = None) -> date | None:
         month = next((i for i in range(1, 13) if any(n.startswith(m[2][:3]) for n in word_set(f"date.month.{i}"))), 0)
         if month:
             try:
-                return date(int(m[3]) if m[3] else today.year, month, int(m[1]))
+                d = date(int(m[3]) if m[3] else today.year, month, int(m[1]))
+                return d if m[3] or d >= today - timedelta(days=60) else date(d.year + 1, d.month, d.day)
             except ValueError:
                 return None
     return None
@@ -288,13 +289,15 @@ def parse_datetime(text: str, today: date | None = None) -> tuple[str | None, bo
     s = str(text or "").strip()
     m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})(?::\d{2})?.*", s)
     if m:
-        return f"{m[1]}T{parse_time(m[2])}:00", True
-    parts = word_regex(r"\s+(?:(?:{0})\s+)?(?=\d{{1,2}}(?:[:.]\d{{2}})?$)", "date.time_prefix").split(s.lower(), maxsplit=1)
+        at = parse_time(m[2])
+        return (f"{m[1]}T{at}:00", True) if at and parse_date(m[1]) else (None, False)
+    parts = word_regex(r" (?:(?:{0}) )?(?=\d{{1,2}}(?:[:.]\d{{2}})?$)", "date.time_prefix").split(" ".join(s.lower().split()), maxsplit=1)
     d = parse_date(parts[0], today)
     if d and len(parts) == 2:
         t = parse_time(parts[1])
         if t:
             return f"{d.isoformat()}T{t}:00", True
+    d = d if d and len(parts) == 1 else parse_date(s, today)       # «January 5»: the 5 is the day, not the time
     if d:
         return d.isoformat(), False
     t = parse_time(s)

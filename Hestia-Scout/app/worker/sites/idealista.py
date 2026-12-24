@@ -258,7 +258,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         if og_title and og_title.get("content") and not enriched.get("title"):
             raw = str(og_title["content"]).strip()
             enriched["title"] = re.split(
-                r"\s+[—-]\s+idealista", raw, maxsplit=1, flags=re.IGNORECASE,
+                r"(?<!\s)\s+[—-]\s+idealista", raw, maxsplit=1, flags=re.IGNORECASE,
             )[0].strip() or raw
 
         if not str(enriched.get("address", "")).strip():
@@ -433,17 +433,17 @@ class IdealistaSiteHandler(BaseSiteHandler):
 
         if "surface_m2" not in specs:
             m = re.search(
-                r"(\d+(?:[\.,]\d+)?)\s*m\s*[²2]", text, re.IGNORECASE)
+                r"(?<!\d)(\d+(?:[\.,]\d+)?)\s*m\s*[²2]", text, re.IGNORECASE)
             if m:
                 specs["surface_m2"] = self._to_number(m.group(1))
 
         if "rooms" not in specs:
-            m = word_regex(r"(\d+)\s+(?:{0})", "scout.label.rooms").search(text)
+            m = word_regex(r"(?<!\d)(\d+)\s+(?:{0})", "scout.label.rooms").search(text)
             if m:
                 specs["rooms"] = int(m.group(1))
 
         if "bathrooms" not in specs:
-            m = word_regex(r"(\d+)\s+(?:{0})", "scout.label.bathrooms").search(text)
+            m = word_regex(r"(?<!\d)(\d+)\s+(?:{0})", "scout.label.bathrooms").search(text)
             if m:
                 specs["bathrooms"] = int(m.group(1))
 
@@ -636,7 +636,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         # Handles formats like "125.000 €" or "1.667 €/m²".
         if not text:
             return None
-        match = re.search(r"([\d\.]{2,})(?:\s*€)", str(text))
+        match = re.search(r"(?<![\d.])([\d.]{2,})\s*€", str(text))
         if not match:
             return None
         try:

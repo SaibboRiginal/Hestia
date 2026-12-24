@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"
 WINDOWS = os.name == "nt"
-PORT = int(os.getenv("FETCH_PORT") or 19014)
+PORT = int(os.getenv("FETCH_PORT") or 19030)
 # On Windows, Docker Desktop reaches a program that listens only on this computer: Atlas opens any address it is given,
 # so it is not offered to the home network. On Linux the containers come in from Docker's own network.
 LISTEN = os.getenv("FETCH_HOST") or ("127.0.0.1" if WINDOWS else "0.0.0.0")

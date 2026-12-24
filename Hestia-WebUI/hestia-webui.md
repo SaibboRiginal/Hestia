@@ -138,9 +138,14 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   The SDK runtime (`/plugins/_sdk/sdk.js`, one URL for every build) is network first: a cached copy is used only
   offline, so an updated module bundle never runs against an old SDK (2026-11-28: «does not provide an export named
   'tr'» after an update; caches renamed v2 to drop the old copies).
+- `webui_widgets` with words that match nothing answers the whole list; labels come in the owner's language.
 - Dashboards from the chat: Hestia reads `webui_widgets` / `webui_dashboards` and proposes `webui.dashboards`
   (Themis, layer `client:webui`); the confirm card appears in the same chat (ChatHub sends the answer with
   `client: webui`, shows the outcome as a notice) and the WebUI reloads its config (also every 60 s).
+  The same card asks before a deletion (2026-12-23): one button per answer, «chat» counts as a yes, the notice shows
+  Oracle's `action.message`.
+- `hx-page-header` leaves room for the menu button below 860 px by itself: no page repeats it (2026-12-23, on «Spaces» it
+  covered the title).
 - CSP: `script-src … blob:` (plugin modules), `img-src … https:` (module photos) and `media-src 'self' blob: data:`
   (every sound the site plays is a blob URL: without it «Ascolta», voice messages, Parla and the setup's voice try
   stayed silent, fixed 2026-11-07).
@@ -835,3 +840,5 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 
 **Log lines** (2026-12-23, `docs/work/2026-12-23-github-notices`): a value that came from a request is written in the log
 with `Services/LogText.Line`, which keeps it on one line.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once.

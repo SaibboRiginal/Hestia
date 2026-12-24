@@ -18,7 +18,7 @@ import json
 import logging
 import os
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 
@@ -73,8 +73,11 @@ class RelayMiddleware:
 
     def _forward(self, scope, body: bytes) -> tuple[int, list[tuple[bytes, bytes]], Any]:
         path = scope["path"][len("/api"):]
+        # The address as it was written: the decoded one would turn an encoded «?» of a name into a query.
+        raw = (scope.get("raw_path") or b"").decode("latin-1").split("?", 1)[0]
+        sent = raw[len("/api"):] if raw.startswith("/api/") else quote(path, safe="/:@!$&'()*+,;=~")
         query = scope.get("query_string", b"").decode()
-        url = f"{self.cfg['upstream']}{path}" + (f"?{query}" if query else "")
+        url = f"{self.cfg['upstream']}{sent}" + (f"?{query}" if query else "")
         headers = {k.decode(): v.decode() for k, v in scope.get("headers", []) if k.decode().lower() not in HOP_HEADERS}
         if path in ("/registry/register", "/registry/deregister"):
             body = self._registration(body)

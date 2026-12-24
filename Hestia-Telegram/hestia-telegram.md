@@ -157,8 +157,9 @@ together, in order. «Aggiungi ora» → Oracle `POST /api/chat/steer`: the runn
 (signal `chat.steer_taken`); a text it did not take still goes next. Dossier `docs/work/2026-11-18-real-test-problems` B.
 
 ### Confirm cards and assistant questions
-- An Oracle `question` with `question_id` (e.g. a Themis proposal made in this chat) becomes a card with two
-  buttons; the answer goes to `POST /api/chat/question-answer` (`client: telegram`).
+- An Oracle `question` with `question_id` (a Themis proposal made in this chat, something to delete) becomes a card with
+  one button per answer; the answer goes to `POST /api/chat/question-answer` (`client: telegram`) and what Oracle says of it
+  (`action.message`: done, not done, too late) is written under the card.
 - `ask_user` questions (`services/assistant_questions.py`): Sì/No, single choice, multiple choice (toggles +
   «Send»), «Other…» / free text; a question no longer open answers «this question is no longer open».
 
@@ -341,3 +342,11 @@ The `agent` frame (a module agent at work) becomes one status line «<job>: al l
 finds nothing to run, and a result closes only its own action. A final answer Telegram refuses to put in its message waits
 the time Telegram asks, else arrives as a new one. `<br>` becomes a new line, code is left as written. A question asked
 while reading a file arrives like in any other turn. `session_store` writes whole files, one thread at a time.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the button beside the message box opens Hestia (its call was wrong and it was never set). At startup the bot takes again the queued messages that a stopped run left half way. Buttons of an older card never act on the action open now; «Cancel» of a rename gives the next text back to the chat; a result written in the navigation card is not deleted by the next one; the detail of a waiting notification shows its formatted text, its question and its form; long messages are split without cutting a tag; a month in words without the year is the next one; an import writes nothing when the copy of before could not be made; a multi-message notification is withdrawn whole; the bot works with eight threads.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+The list of the assistant's planned things counts the repetitions of an entry (`times`) now that Chronos answers one row per entry.

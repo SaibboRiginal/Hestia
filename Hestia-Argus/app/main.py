@@ -10,6 +10,7 @@ import sys
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from hestia_common import input_errors
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -97,6 +98,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 
@@ -144,7 +146,7 @@ try:
             description="Run a full AI analysis of the services",
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok", "tool": "system_analysis", "params": kw},
-            title="System analysis", method="POST", path="/api/argus/analyze",
+            title="System analysis", method="POST", read_only=True, path="/api/argus/analyze",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(
                 ("Be brief and direct. ALWAYS this structure: 1) One line of overall state (e.g. 'System healthy' or 'X problems found'). 2) If there are problems: a bullet list • per issue — service, symptom, likely cause. 3) If needed: a bullet list • of suggested actions, max 3. Prefer bullets to paragraphs. No opening or closing text. Use the 'summary' field as the base (the AI analysis already done).")

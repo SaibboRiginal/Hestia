@@ -7,6 +7,7 @@ Checks:
 2) If command-contract files changed, require capability inventory and Swagger sync.
 3) Verify maintenance-eligible services each expose a *_reconcile command that
    routes to /api/module/maintenance/reconcile (Phase 5 contract enforcement).
+4) Verify every module that serves MCP tools declares where they are (capabilities.mcp_endpoint).
 """
 
 from __future__ import annotations
@@ -123,6 +124,18 @@ def check_maintenance_contracts(errors: list[str]) -> None:
             )
 
 
+def check_tools_are_reachable(errors: list[str]) -> None:
+    """A module that serves MCP tools must say where (``mcp_endpoint``): Hub reads them from there. Two modules did not,
+    and 19 of their tools (the day, the recap, the diary, the backups) never reached any client (2026-12-24)."""
+    for module in sorted(ROOT.glob("Hestia-*")):
+        sources = [p for d in ("app", "src") for p in (module / d).rglob("*.py")
+                   if "hestia_common" not in p.parts and "__pycache__" not in p.parts]
+        text = "\n".join(p.read_text(encoding="utf-8", errors="replace") for p in sources)
+        if "create_mcp_router(" in text and '"mcp_endpoint"' not in text:
+            errors.append(f"{module.name} serves tools (create_mcp_router) but does not declare capabilities.mcp_endpoint: "
+                          "nobody can see them.")
+
+
 def main() -> int:
     args = parse_args()
     if args.base:
@@ -159,6 +172,7 @@ def main() -> int:
 
     # Phase 5: maintenance contract enforcement (always runs, not diff-gated)
     check_maintenance_contracts(errors)
+    check_tools_are_reachable(errors)
 
     if errors:
         print("check_command_contracts: FAILED")

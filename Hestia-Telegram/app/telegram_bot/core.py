@@ -1,5 +1,6 @@
 import os
 import threading
+import time
 from typing import Any
 from pathlib import Path
 import sys
@@ -62,7 +63,8 @@ if _api_url := os.getenv("TELEGRAM_API_URL", "").strip().rstrip("/"):
     apihelper.API_URL = _api_url + "/bot{0}/{1}"
     apihelper.FILE_URL = _api_url + "/file/bot{0}/{1}"
 
-bot = telebot.TeleBot(TELEGRAM_TOKEN)
+# An answer keeps its thread until it ends: with the library's two, a long one and an action would freeze every button.
+bot = telebot.TeleBot(TELEGRAM_TOKEN, num_threads=8)
 
 HUB_API_URL = os.getenv(
     "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
@@ -164,7 +166,7 @@ def submit_feedback_to_archive(
             json=envelope,
             timeout=10,
         )
-        return resp.status_code < 400
+        return resp.status_code < 400 and int((resp.json() or {}).get("status_code") or 500) < 400
     except Exception:
         return False
 
@@ -254,13 +256,14 @@ def get_session_settings(chat_id: str) -> dict[str, Any]:
     return personal_settings.overlay(session_store.get_session_settings(SESSION_SETTINGS_FILE, str(chat_id)))
 
 
-def set_session_setting(chat_id: str, key: str, value: str):
+def set_session_setting(chat_id: str, key: str, value: str) -> bool:
+    """False when it was not saved (a personal setting lives in the central ones, which may not answer)."""
     from telegram_bot.services import personal_settings
     if key in personal_settings.KEYS:
-        personal_settings.set_value(key, value)
-        return
+        return personal_settings.set_value(key, value)
     session_store.set_session_setting(
         SESSION_SETTINGS_FILE, str(chat_id), key, value)
+    return True
 
 
 def reset_session_settings(chat_id: str):
@@ -285,6 +288,19 @@ def build_delivery_messages(text: str, parse_mode: str = "HTML") -> tuple[list[s
     return message_format.build_delivery_messages(text, parse_mode)
 
 
+def _send(chat_id, text: str, **kwargs):
+    """``send_message``, waiting as long as Telegram says when it asks to slow down (a list of many messages)."""
+    for attempt in range(3):
+        try:
+            return bot.send_message(chat_id, text, **kwargs)
+        except apihelper.ApiTelegramException as exc:
+            if exc.error_code != 429 or attempt == 2:
+                raise
+            wait = ((exc.result_json or {}).get("parameters") or {}).get("retry_after") or 2
+            LOGGER.info("[🔄] event=telegram_slow_down chat_id=%s wait_s=%s", chat_id, wait)
+            time.sleep(min(float(wait), 30) + 0.5)
+
+
 def send_user_message(
     chat_id: str | int,
     text: str,
@@ -295,6 +311,7 @@ def send_user_message(
     """Send (split if long); returns the sent Message objects (last one carries reply_markup)."""
     messages, normalized_parse_mode = build_delivery_messages(text, parse_mode)
     sent: list = []
+    messages = [part for part in messages if str(part).strip()]    # the last one carries the buttons
     if not messages:
         return sent
 
@@ -305,13 +322,11 @@ def send_user_message(
         normalized_parse_mode,
     )
     for i, part in enumerate(messages):
-        if not str(part).strip():
-            continue
         # Only attach reply_markup to the LAST message part
         _markup = reply_markup if i == len(messages) - 1 else None
         try:
             if normalized_parse_mode:
-                msg = bot.send_message(
+                msg = _send(
                     chat_id,
                     part,
                     parse_mode=normalized_parse_mode,
@@ -319,7 +334,7 @@ def send_user_message(
                     reply_markup=_markup,
                 )
             else:
-                msg = bot.send_message(
+                msg = _send(
                     chat_id,
                     part,
                     disable_web_page_preview=disable_web_page_preview,
@@ -338,7 +353,7 @@ def send_user_message(
             )
             fallback_text = message_format.html_to_plain_text(
                 part) or tr("[content that can't be shown]")
-            msg = bot.send_message(
+            msg = _send(
                 chat_id,
                 fallback_text,
                 disable_web_page_preview=disable_web_page_preview,

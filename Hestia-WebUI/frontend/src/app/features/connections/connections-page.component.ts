@@ -22,7 +22,6 @@ import { ConnectionsComponent } from './connections.component';
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
     .body { padding: 6px var(--page-pad, 20px) 24px; overflow: auto; }
     .wrap { max-width: 760px; }
-    @media (max-width: 860px) { hx-page-header { padding-left: 56px; } }   /* room for the shell's menu button */
   `],
 })
 export class ConnectionsPageComponent {

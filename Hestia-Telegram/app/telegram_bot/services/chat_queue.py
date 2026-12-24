@@ -78,7 +78,9 @@ def drain(reason: str = "") -> dict:
         return {"status": "busy"}
     answered = failed = 0
     try:
-        status, payload = _archive("GET", "api/chat-queue", query={"client": CLIENT, "state": "queued"})
+        # At startup nobody else is answering: what the previous run took and never finished is taken again at once.
+        stale = {"stale_seconds": 0} if reason == "startup" else {}
+        status, payload = _archive("GET", "api/chat-queue", query={"client": CLIENT, "state": "queued", **stale})
         items = (payload or {}).get("items") if isinstance(payload, dict) else None
         if status >= 400 or not items:
             return {"status": "ok", "answered": 0}
@@ -90,7 +92,7 @@ def drain(reason: str = "") -> dict:
         for chat_items in chats.values():
             claimed = []
             for item in chat_items:
-                code, got = _archive("POST", f"api/chat-queue/{item['id']}/claim")
+                code, got = _archive("POST", f"api/chat-queue/{item['id']}/claim", query=stale)
                 if code < 400 and isinstance(got, dict):
                     claimed.append(item)      # else another drain holds it
             if not claimed:
@@ -152,7 +154,7 @@ def _answer(items: list[dict]) -> tuple[bool, str]:
     queued = [{"text": str(i["text"]), "written_at": i.get("created_at")} for i in items]
     try:
         result = ask_oracle(chat_id, str(last["session_id"]), "", status_msg.message_id, queued=queued)
-        send_oracle_questions(chat_id, str(last["session_id"]), result.signals, result.questions)
+        send_oracle_questions(chat_id, str(last["session_id"]), result.questions)
         return True, ""
     except OracleUnavailable as exc:
         core.bot.edit_message_text(tr("<i>I can't answer yet: it stays in the queue.</i>"),

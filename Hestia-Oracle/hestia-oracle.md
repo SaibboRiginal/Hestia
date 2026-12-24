@@ -319,18 +319,26 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   matching «ho registrato / ho salvato / riduco gli…» (`_CLAIMED_ACTION`) is asked once more with prompt
   `quick_chat_no_claim_retry`. An answer that is only `<call:name>{…}</call:name>` is parsed as a tool call.
   `memory.search` also matches word forms (stems: «work» finds «lavora»).
+- **Asking first** (`core/services/confirmations.py`, dossier `docs/work/2026-12-23-ask-before-deleting`): in a turn written by the
+  owner a deleting tool (every module write in `manual` mode) is kept and asked with one `kind: confirm` question per turn, id
+  `confirm:…`, answers `yes` · `chat` (no more questions in this chat) · `no`; «yes»/«no» typed works too, right after the card only (a later «yes» answers something else), also on the card
+  of a module (a setting to change: first option = yes, last = no). `question-answer`
+  returns `action: {ok, approved, message}` and the outcome is added to the conversation. A tool that asks by itself says
+  «confirm…» in its description; one with a `confirmed` argument (it asks with its own notification outside the chat) is
+  asked here on Oracle's card, which sets it after the yes. A gated tool says to the model «call it at once»: it never asks in words first.
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
-  user said «ricorda» (answer `already_known`, no notice); delete/cancel tools need the user's own words for it;
+  user said «ricorda» (answer `already_known`, no notice); delete/cancel tools need the user's own words for it, or
+  a «yes» to her own question about it (a tool that asks with a card is never refused);
   `forge_develop` needs an explicit build ask or a «yes» to the proposal (else «chiedi con ask_user»); at most 6
   writes per turn. On a question a write tool called with no values passes (a read, e.g. `food_diet`). A refused
   call returns `BLOCCATO: …` to the model and is `refused` in the tool log: no «Failed» notice, no failed-write
   note. An empty streamed final answer gets one plain ask, then the turn's text (never an empty reply).
-- **Tools per turn** (small-model bench, 2026-10-30): when the classifier is sure (confidence ≥ the quick-chat
-  threshold) the agent gets only the tools of the turn's domains (`_turn_tool_domains`) plus `_ALWAYS_TOOLS`
+- **Tools per turn** (small-model bench 2026-10-30, real Claude 2026-12-24): the agent gets only the tools of the areas the
+  classifier chose (`_turn_tool_domains`), sure or not, plus `_ALWAYS_TOOLS`
   (`agenda_assistant_add`, `routine_create`, `ask_user`, `module_manual`) and Oracle's own memory/document tools;
-  unsure or unknown domain → every domain. Every tool of every module was ~250 tools / 30k tokens per call, more
+  the rest is one call away (*Opening a module* below). Every tool of every module was ~250 tools / 30k tokens per call, more
   than a small local model's context (8192 on a bare Ollama): Ollama cut the start of the prompt (rules
   and tools).
 - **No replay** (Cindy 2): when the external brain fails after it already ran tools, its tool log
@@ -353,8 +361,16 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   notices and appends a short «Obiettivo (giro n/N)» line. «ferma l'obiettivo» or `goal_stop` ends it, the model
   closes it with `goal_done`. Stored in Archive `oracle-store` kind `goal`. Only `user` turns run rounds.
 - **Module index** (Cindy 30): modules declare `capabilities.when_to_use` (one line) and `capabilities.manual` in
-  their Hub registration; the prompt gets a short «MODULI» index and the tool `module_manual(service)` loads the
+  their Hub registration; the prompt gets a short «MODULI» index and the tool `module_manual(module)` loads the
   manual only when needed.
+- **Opening a module** (dossier `docs/work/2026-12-24-oracle-real-ai`): `module_manual` also adds that module's tools to the running
+  turn (`{manual, tools_you_have_now}`), in the internal loop (`run_agent_loop(tool_inbox=)`), in the external brain
+  (`tools/list_changed` of the bridge) and in goal rounds. A wrong area is no longer a dead end («I can't do that»).
+- **Areas** (same dossier): the classifier chooses among the domains and the modules that own none but declare
+  `when_to_use` and tools (`module_registry.extra_areas`: what to do now, backups, the day and the diary…); it reads each
+  area with its `when_to_use`. `{domain}.search` exists only where a module answers searches over its records.
+- **Notices under the answer**: a write that only asked shows «needs your ok», never «Done»; a failure shows the sentence of
+  the module, never its JSON, and nothing when the next try worked; a saved memory shows what was remembered.
 - **Components** (Cindy 9, `hestia_common.ui_blocks`): for the WebUI with a capable (non-local) model the prompt
   allows ```` ```hestia-ui ```` blocks (card, stat, table, list, chart, checklist, button); Telegram turns them into
   plain text and reply buttons.
@@ -587,7 +603,7 @@ map (`agent_action_tool_policy`, overridable in the prompts file), not env.
 | Tempi | `oracle.timeouts.{foreground_chat 8, action_selection 12, action_service_route 25, memory_extraction 10, background_compaction 8, notification_formatting 12, gateway_chat 600}` s; `oracle.provider.ollama.timeout` (120 s), `.embed_timeout` (60 s); `oracle.provider.retries` (3), `.retry_delay` (1.0 s, doubles) |
 | Memoria | `oracle.memory.notice_wait` (8 s), `.domain_threshold` (0.55), `.preference_domains` (name → description, re-embedded on change), `.force_owner_target` (on); `oracle.hints.*` |
 | Domande | `oracle.ask.timeout` (24 h, 1–720): how long a question of the assistant stays open |
-| Conferme | `oracle.approval.enabled` (on), `.ttl` (600 s), `.bulk_min_count` (2), `.methods` (DELETE, PUT, PATCH), `.commands` ([]) — the assistant may only read them |
+| Conferme | `oracle.approval.mode` (`auto` asks before deleting · `manual` before every change), `.ttl` (3600 s) — the assistant may only read them |
 | Documenti | `oracle.documents.max_archive_mb` (10), `.search_threshold` (1.2), `.vision_models`, `.audio_models` (prefix lists) |
 | Esperimenti | `oracle.prompt_ab.*` (above) |
 | Diagnostica | `oracle.cache.schemas_ttl` (30 s), `.tool_registry_ttl` (120 s), `oracle.tasks.max_kept` (500), `oracle.log.level` |
@@ -953,3 +969,7 @@ The summary stays on top of the context whatever `history_messages` says. No ans
 The step «rereading the conversation» shown while the assistant works is in the owner's language like the others.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the page «Memory» is gone, the memory is shown by «What I know about you» (module of the reflection). New `POST /api/ui/memory` and `PATCH /api/ui/memory/{id}`: a correction is a new row (its embedding follows the words), the old one is retired. The search opens `athena:known`.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).

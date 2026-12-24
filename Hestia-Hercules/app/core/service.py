@@ -646,7 +646,8 @@ class Hercules:
         return {"date": d, "status": "restored"}
 
     def postpone(self, to_day: str, from_day: str | None = None, template_id: str | None = None) -> dict:
-        frm = from_day or self.today().isoformat()
+        to_day = domain.day(to_day)
+        frm = domain.day(from_day) if from_day else self.today().isoformat()
         nxt = self.next_workout(date.fromisoformat(frm))
         tid = template_id or (nxt.get("template") or {}).get("id")
         if not tid:

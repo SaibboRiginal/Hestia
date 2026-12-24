@@ -38,6 +38,7 @@ from services import coach as weekly_coach
 from services import notification_worker, sync_worker
 from services import presence as assistant_presence
 from core import presence_settings
+from hestia_common import input_errors
 from hestia_common.i18n import month_name, t as tr, weekday_name  # fixed texts in the owner's language
 
 try:
@@ -123,6 +124,7 @@ class ModuleMaintenanceResponse(BaseModel):
 
 
 app = FastAPI(title="Hestia Chronos", version="1.0.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(ui.router())   # GET /api/ui/manifest · GET /ui/webui/chronos.js
@@ -220,13 +222,14 @@ try:
                 telegram={"section": "internal"}),      # the button «New reminder» of Telegram asks for the same
         MCPTool(
             name="calendar_list_events",
-            description="List the events in a time range per calendar provider.",
+            description=("Events in a time range, with the event_id and provider that calendar_update_event and "
+                         "calendar_delete_event need (provider local = kept here)."),
             parameters={
                 "type": "object",
                 "properties": {
                     "start_datetime": {"type": "string", "description": "Start of the range, ISO 8601"},
                     "end_datetime": {"type": "string", "description": "End of the range, ISO 8601"},
-                    "target_providers": {"type": "array", "items": {"type": "string"}, "description": "Target providers"},
+                    "target_providers": {"type": "array", "items": {"type": "string"}, "description": "google | outlook | local (empty = all)"},
                     "calendar_id": {"type": "string", "description": "Calendar ID"},
                     "max_results": {"type": "integer", "description": "Max results"},
                 },
@@ -292,13 +295,14 @@ try:
             name="agenda_assistant",
             description=(
                 ("The assistant's own agenda (NOT the user's calendar): what the assistant and its modules "
-                 "planned — windows (e.g. Claude Pro at night), periodic jobs, repair tasks, events.")
+                 "planned — windows (e.g. Claude Pro at night), periodic jobs, repair tasks, events. The owner's own "
+                 "entries first; one row per entry: next time, how many times, item_id for move/skip/cancel.")
             ),
             parameters={"type": "object", "properties": {
                 "days": {"type": "integer", "description": "days ahead (default 7)"},
                 "owner": {"type": "string", "description": "module: hephaestus, scout, athena..."}}},
             handler=lambda **kw: {"status": "ok", "tool": "agenda_assistant", "params": kw},
-            title="Assistant agenda", method="GET", path="/api/agenda",
+            title="Assistant agenda", method="GET", path="/api/agenda/brief",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(("Chronological list grouped by day: time, title, module. Mark skipped occurrences. No JSON. Show "
                               "the id in brackets.")),
@@ -733,7 +737,7 @@ def health() -> dict:
         status_code, status_payload = _route_hecate(
             method="GET",
             path="/api/gateway/providers",
-            timeout_seconds=10,
+            timeout_seconds=3,
         )
     except Exception:
         status_code, status_payload = 503, {}
@@ -759,7 +763,7 @@ def _recap_with_life(day, nxt) -> dict:
     """Agenda facts + routine results kept for the recap + today's special moments."""
     from services import routines, special
     facts = day_view.recap(day, nxt)
-    for r in routines.recap_lines(datetime(day.year, day.month, day.day, tzinfo=timezone.utc)):
+    for r in routines.recap_lines(datetime(day.year, day.month, day.day)):
         facts.setdefault("handled", []).append({"text": f"{r['title']}: {r['text'][:400]}"})
     try:
         for s in special.list_special(nxt):
@@ -802,12 +806,22 @@ def create_event(req: CreateEventRequest) -> CreateEventResponse:
             "total_created": 1, "total_failed": 0})
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
-    return CreateEventResponse.model_validate(payload)
+    out = CreateEventResponse.model_validate(payload)
+    for made in out.results:
+        if made.success and made.event_id:
+            sync_worker.know(made.provider, made.event_id)
+    calendar_sync(CalendarSyncRequest(trigger="written_here"))       # on the page and in the answers at once
+    return out
 
 
 @app.post("/api/calendar/events/list", response_model=ListEventsResponse)
 def list_events(req: ListEventsRequest) -> ListEventsResponse:
-    provider = req.target_providers[0] if req.target_providers else None
+    # What lives only here is a calendar too: without a linked one the list was empty with commitments in it.
+    here = my_calendar.kept_here(req.start_datetime, req.end_datetime) if (
+        not req.target_providers or my_calendar.LOCAL in req.target_providers) else []
+    provider = next((p for p in req.target_providers if p != my_calendar.LOCAL), None)
+    if req.target_providers and not provider:
+        return ListEventsResponse(events=here)
     query = {
         "start_datetime": req.start_datetime.isoformat(),
         "end_datetime": req.end_datetime.isoformat(),
@@ -823,7 +837,9 @@ def list_events(req: ListEventsRequest) -> ListEventsResponse:
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
-    return ListEventsResponse.model_validate(payload)
+    out = ListEventsResponse.model_validate(payload)
+    out.events = sorted([*out.events, *ListEventsResponse(events=here).events], key=lambda e: str(e.start_datetime or ""))
+    return out
 
 
 @app.delete("/api/calendar/events/{event_id}")
@@ -859,6 +875,7 @@ def update_event(event_id: str, req: UpdateEventRequest) -> JSONResponse:
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
+    calendar_sync(CalendarSyncRequest(trigger="written_here"))
     return JSONResponse(payload)
 
 
@@ -932,17 +949,14 @@ def _agenda_answer(days: int, source: str | None, kind: str | None, plan: bool =
     tz = ZoneInfo(agenda_assistant._TZ_DEFAULT)
     now = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     to_time = now + timedelta(days=days)
-    items = archive_client.list_items(
-        from_time=now.isoformat(),
-        to_time=to_time.isoformat(),
-        source=source,
-        kind=kind,
-        limit=200,
-        exclude_source=None if source else agenda_assistant.SOURCE,
-    )
-    if not source:
-        # The assistant's own agenda (source=hestia) is not part of the user's calendar.
-        items = [i for i in items if i.get("source") != agenda_assistant.SOURCE and i.get("kind") != "reminder"]
+    if source == agenda_assistant.SOURCE:
+        items = archive_client.list_items(from_time=now.isoformat(), to_time=to_time.isoformat(), source=source, kind=kind,
+                                          limit=200)
+    else:      # the owner's calendar, with what began before today and still goes on
+        items = [{k: v for k, v in i.items() if not k.startswith("_")} for i in day_view.user_events(now, to_time)
+                 if (not source or i.get("source") == source) and (not kind or i.get("kind") == kind)]
+        if not source and not kind:
+            items = [i for i in items if i.get("kind") != "reminder"]
     also = _besides_events(days, plan) if not source and not kind else []
     return {
         "from": now.isoformat(),
@@ -986,13 +1000,16 @@ def agenda_display(items: list[dict], days: int, start: datetime) -> dict:
     """Telegram card of the agenda (hestia_common.display): one line per item, grouped by day when days > 1."""
     tz = start.tzinfo
     rows, last_day = [], None
-    items = sorted(items, key=lambda i: (str(i.get("start_at"))[:10], not i.get("all_day"), str(i.get("start_at"))))
-    for it in items[:30]:
+    dated = []
+    for it in items:
         try:
             at = datetime.fromisoformat(str(it.get("start_at")).replace("Z", "+00:00")).astimezone(tz)
         except (TypeError, ValueError):
             continue
-        day = at.date()
+        day = (day_view.whole_day(it.get("start_at")) if it.get("all_day") else None) or at.date()
+        dated.append((max(day, start.date()), not it.get("all_day"), at, it))      # began before = under the first day
+    dated.sort(key=lambda d: d[:3])
+    for day, _, at, it in dated[:30]:
         when = tr("all day") if it.get("all_day") else at.strftime("%H:%M")
         if days > 1 and day != last_day:
             rows.append(item(f"{weekday_name(day.weekday())[:3]} {day.day} {month_name(day.month)[:3]}".capitalize(), [when, it.get("title")]))
@@ -1106,6 +1123,31 @@ def agenda_view(days: int = Query(7, ge=1, le=400), owner: str | None = None, ty
     rows = agenda_assistant.agenda(lo, hi, owner=owner, type_=type, include_done=include_done)
     return {"from": lo.isoformat(), "to": hi.isoformat(), "days": days,
             "count": len(rows), "occurrences": rows}
+
+
+# In what order the assistant reads them: the owner's own entries, then what happens to them, then its jobs.
+_BRIEF_FIRST = {"event": 1, "task": 1, "window": 2, "job": 2}
+
+
+@app.get("/api/agenda/brief")
+def agenda_brief(days: int = Query(7, ge=1, le=400), owner: str | None = None) -> dict:
+    """The agenda for who reads it as a list (assistant, Telegram): one row per entry with its next time and how many
+    times, not one per repetition. Two weeks are ~3900 repetitions, nearly all of four jobs that run every few minutes:
+    the owner's «Gym» was cut out of the answer and another entry was moved in its place (2026-12-24)."""
+    view = agenda_view(days=days, owner=owner, type=None, past_hours=0, start=None, end=None, include_done=False)
+    rows: dict[int, dict] = {}
+    for occ in view["occurrences"]:
+        row = rows.get(occ["item_id"])
+        if row is None:
+            keep = ("item_id", "key", "title", "type", "owner", "start", "end", "occurrence", "status", "created_by")
+            row = rows[occ["item_id"]] = {**{k: occ.get(k) for k in keep}, "times": 0}
+        row["times"] += 1
+        if occ.get("skipped"):
+            row.setdefault("skipped", []).append(occ.get("start"))
+        elif row["times"] > 1 and occ.get("created_by") == "user" and len(row.setdefault("then", [])) < 6:
+            row["then"].append(occ.get("start"))
+    ordered = sorted(rows.values(), key=lambda r: (0 if r["created_by"] == "user" else _BRIEF_FIRST.get(r["type"], 2)))
+    return {"from": view["from"], "to": view["to"], "days": days, "count": len(ordered), "occurrences": ordered}
 
 
 @app.get("/api/agenda/occurrences")
@@ -1416,7 +1458,7 @@ class CalendarThing(BaseModel):
 @app.get("/api/agenda/calendar")
 def my_calendar_view(start: str, end: str | None = None, own: bool = False) -> dict:
     """The owner's calendar page: everything with a date from ``start`` to ``end`` (days, both included), in layers."""
-    first = _coach_day(start)
+    first = _coach_day(start) or weekly_coach.now().date()
     return _calendar_guard(my_calendar.view, first, _coach_day(end) or first, own)
 
 

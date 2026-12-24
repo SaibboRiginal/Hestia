@@ -46,8 +46,11 @@ _flush_timer_lock = threading.Lock()
 # Fingerprinting & cooldown
 # ---------------------------------------------------------------------------
 
-def _health_fingerprint(service: str, status: str) -> str:
-    return f"health:{service}:{status}"
+HEALTH_LEVELS = ("CRITICAL", "WARNING")      # down, degraded
+
+
+def _health_fingerprint(service: str, level: str) -> str:
+    return f"health:{service}:{level}"
 
 
 def _log_fingerprint(service: str, level: str, message: str) -> str:
@@ -204,8 +207,15 @@ def send_alert(alert: ServiceAlert) -> None:
 
 def send_recovery(service: str) -> None:
     """Send a recovery notification immediately, bypassing the batch queue."""
-    for status in ("down", "degraded"):
-        _clear(_health_fingerprint(service, status))
+    for level in HEALTH_LEVELS:        # the same keys send_alert() records: a second fall within the hour is told again
+        _clear(_health_fingerprint(service, level))
+    with _pending_lock:
+        waiting = [a for a in _pending if a.kind == "health" and a.service == service]
+        if waiting:
+            _pending[:] = [a for a in _pending if a not in waiting]
+    if waiting:      # it came back before the notice left: neither «does not answer» after the fact nor «works again»
+        logger.info("event=alert_withdrawn_recovered service=%s", service)
+        return
 
     area = _area(service)
     prompt = (f"The part «{area}» of your own system works again. Tell the owner in one short line, plain words, "

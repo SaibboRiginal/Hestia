@@ -1,13 +1,19 @@
 """Calendar item endpoints — provider-agnostic event / task / reminder store."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, database
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
+
+
+def _utc(value: Optional[datetime]) -> Optional[datetime]:
+    """A time without a zone is stored as UTC: compared as it is, it would look moved at every sync."""
+    return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 
 @router.post("/items", response_model=schemas.CalendarItemRead)
@@ -24,12 +30,12 @@ def upsert_calendar_item(
         if existing:
             # nag_enabled is the user's choice (PATCH /nag): provider syncs must not
             # re-enable it every few minutes. A moved event gets reminded again.
-            old_start = existing.start_at
+            old_start, new_start = _utc(existing.start_at), _utc(item.start_at)
             for field, value in item.model_dump(exclude={"external_id", "source", "nag_enabled"}).items():
                 if field == "meta" and value is None:
                     continue          # provider syncs don't carry meta: keep it
                 setattr(existing, field, value)
-            if old_start is not None and item.start_at is not None and old_start != item.start_at:
+            if old_start is not None and new_start is not None and old_start != new_start:
                 existing.last_notified_bucket = None
             db.commit()
             db.refresh(existing)
@@ -52,6 +58,7 @@ def list_calendar_items(
     exclude_statuses: Optional[str] = None,
     exclude_source: Optional[str] = None,
     external_ids: Optional[str] = None,
+    ongoing: bool = False,
     limit: int = 100,
     db: Session = Depends(database.get_db),
 ):
@@ -60,7 +67,7 @@ def list_calendar_items(
     ``exclude_statuses`` (comma list, e.g. ``cancelled,completed``) leaves out finished items and ``external_ids``
     (comma list) asks for given items only: the assistant agenda reads its live rules without the history of
     finished one-offs pushing them past ``limit``. ``exclude_source`` leaves one origin out: the owner's calendar
-    is every source but ``hestia``."""
+    is every source but ``hestia``. ``ongoing``: ``from_time`` also keeps what began before it and is not over yet."""
     q = db.query(models.CalendarItem)
     if source:
         q = q.filter(models.CalendarItem.source == source)
@@ -82,8 +89,9 @@ def list_calendar_items(
         q = q.filter(models.CalendarItem.nag_enabled == nag_enabled)
     if from_time:
         try:
-            q = q.filter(models.CalendarItem.start_at >=
-                         datetime.fromisoformat(from_time))
+            since = datetime.fromisoformat(from_time)
+            q = q.filter(or_(models.CalendarItem.start_at >= since, models.CalendarItem.end_at > since) if ongoing
+                         else models.CalendarItem.start_at >= since)
         except ValueError:
             raise HTTPException(
                 status_code=400, detail=f"Invalid from_time: {from_time}")

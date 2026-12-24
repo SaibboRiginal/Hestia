@@ -47,6 +47,7 @@ def discover_module_tools(registry: ServiceRegistry) -> dict[str, list[str]]:
 # ── MCP tool discovery cache ───────────────────────────────────────────────────
 _mcp_commands_cache: dict[str, tuple[float, list[dict]]] = {}
 _mcp_silent: set[str] = set()      # services whose tools could not be read at the last try (starting, or off)
+_OFF_TIMEOUT = 1.5                 # patience with a service that stopped registering
 _MCP_SILENT_TTL = 3.0              # they are asked again soon: at the start of the system nobody has answered yet
 
 
@@ -55,6 +56,7 @@ def _fetch_mcp_tools_as_commands(
     mcp_endpoint: str,
     capabilities: dict,
     timeout: float = 5.0,
+    silent_ttl: float = 3.0,
 ) -> list[dict]:
     """Fetch MCP tools/list from a service and convert to command format.
 
@@ -65,11 +67,11 @@ def _fetch_mcp_tools_as_commands(
     now = time.time()
     if cache_key in _mcp_commands_cache:
         cached_ts, cached_commands = _mcp_commands_cache[cache_key]
-        if now - cached_ts < (_MCP_SILENT_TTL if service_name in _mcp_silent else _MCP_DISCOVERY_CACHE_TTL):
+        if now - cached_ts < (silent_ttl if service_name in _mcp_silent else _MCP_DISCOVERY_CACHE_TTL):
             return cached_commands
 
     commands: list[dict] = []
-    _mcp_silent.add(service_name)
+    answered = False
     # mcp_endpoint is already the full /mcp URL (e.g. http://host:port/mcp)
     mcp_url = mcp_endpoint.rstrip("/")
     try:
@@ -83,12 +85,12 @@ def _fetch_mcp_tools_as_commands(
                 "event=mcp_discovery_non_200 service=%s endpoint=%s status=%s",
                 service_name, mcp_endpoint, resp.status_code,
             )
-            return commands
+            return _keep_tools(cache_key, service_name, now, commands, answered)
 
         data = resp.json() or {}
         tools = data.get("result", {}).get("tools", [])
         if not isinstance(tools, list):
-            return commands
+            return _keep_tools(cache_key, service_name, now, commands, answered)
 
         for tool in tools:
             if not isinstance(tool, dict):
@@ -121,6 +123,7 @@ def _fetch_mcp_tools_as_commands(
                 "telegram": tool.get("telegram") if isinstance(tool.get("telegram"), dict) else {},
                 # Full JSON Schema (enums, formats, limits): clients build their inputs from it.
                 "input_schema": tool.get("inputSchema") if isinstance(tool.get("inputSchema"), dict) else {},
+                "read_only": bool(tool.get("read_only")),       # a POST that saves nothing of the owner's
             }
             commands.append(cmd)
 
@@ -128,15 +131,36 @@ def _fetch_mcp_tools_as_commands(
             "event=mcp_tools_discovered service=%s endpoint=%s tool_count=%s",
             service_name, mcp_endpoint, len(commands),
         )
-        _mcp_silent.discard(service_name)
+        answered = True
     except Exception as exc:
         logger.debug(
             "event=mcp_discovery_failed service=%s endpoint=%s error=%s",
             service_name, mcp_endpoint, exc,
         )
 
+    return _keep_tools(cache_key, service_name, now, commands, answered)
+
+
+def _keep_tools(cache_key: str, service_name: str, now: float, commands: list[dict], answered: bool) -> list[dict]:
+    """Keep the answer, and whether there was one: until a new answer the service stays what it was at the last try."""
+    if answered:
+        _mcp_silent.discard(service_name)
+    else:
+        _mcp_silent.add(service_name)
     _mcp_commands_cache[cache_key] = (now, commands)
     return commands
+
+
+def _is_fresh(service: dict) -> bool:
+    """A heartbeat in the last minutes (modules register again every 60 s)."""
+    seen = service.get("updated_at")
+    return seen is None or time.time() - float(seen or 0) < _ONLINE_WINDOW
+
+
+def _pause(service: dict) -> tuple[float, float]:
+    """``(timeout, silent_ttl)`` for a read from ``service``: one with no recent heartbeat is off, so it is asked with
+    little patience and seldom, else every list of commands would wait for it."""
+    return (5.0, _MCP_SILENT_TTL) if _is_fresh(service) else (_OFF_TIMEOUT, _MCP_DISCOVERY_CACHE_TTL)
 
 
 def silent_services(registry: ServiceRegistry) -> list[str]:
@@ -262,10 +286,13 @@ def discover_commands(registry: ServiceRegistry, client_key: str = "") -> list[d
         # ── Source 2: MCP tools from mcp_endpoint ───────────────────────────
         mcp_endpoint = str(capabilities.get("mcp_endpoint") or "").strip()
         if mcp_endpoint:
+            timeout, silent_ttl = _pause(service)
             mcp_commands = _fetch_mcp_tools_as_commands(
                 service_name=service_name,
                 mcp_endpoint=mcp_endpoint,
                 capabilities=capabilities,
+                timeout=timeout,
+                silent_ttl=silent_ttl,
             )
             for cmd in mcp_commands:
                 name = str(cmd.get("command", "")).strip().lower()
@@ -277,7 +304,7 @@ def discover_commands(registry: ServiceRegistry, client_key: str = "") -> list[d
                     continue
 
                 key = (service_name, name)
-                cmd["_registration_ts"] = registration_ts
+                cmd = {**cmd, "_registration_ts": registration_ts}      # a copy: the cached one is shared
 
                 existing = discovered_map.get(key)
                 if not existing or registration_ts >= existing.get("_registration_ts", 0.0):
@@ -302,11 +329,18 @@ _COMMAND_CLIENT_KEY = {"webui": "ui"}
 
 # service → {"version", "fetched_at", "manifest", "ok"}; the last good manifest is kept while a module is down.
 _ui_manifest_cache: dict[str, dict] = {}
+_ui_off_asked: dict[str, float] = {}      # when a service that stopped registering was last asked for its manifest
 
 
-def _fetch_ui_manifest(service_name: str, url: str, version: str, timeout: float = 4.0) -> tuple[dict | None, bool]:
+def _fetch_ui_manifest(service_name: str, url: str, version: str, timeout: float = 4.0,
+                       fresh: bool = True) -> tuple[dict | None, bool]:
     now = time.time()
     cached = _ui_manifest_cache.get(service_name)
+    if not fresh:               # off: its last page list stays, and it is asked again only now and then
+        if now - _ui_off_asked.get(service_name, 0.0) < _MCP_DISCOVERY_CACHE_TTL:
+            return (cached["manifest"], False) if cached else (None, False)
+        _ui_off_asked[service_name] = now
+        timeout = _OFF_TIMEOUT
     if cached and cached["version"] == version and cached["ok"] and now - cached["fetched_at"] < _UI_MANIFEST_TTL:
         return cached["manifest"], True
     try:
@@ -395,7 +429,7 @@ def discover_catalog(registry: ServiceRegistry, client: str = "", types: list[st
         url = str(caps.get("ui_manifest") or "").strip()
         if not url:
             continue
-        manifest, ok = _fetch_ui_manifest(name, url, str(caps.get("ui_version") or ""))
+        manifest, ok = _fetch_ui_manifest(name, url, str(caps.get("ui_version") or ""), fresh=_is_fresh(svc))
         if manifest:
             ingest(name, manifest, fresh and ok)
 
@@ -412,7 +446,8 @@ def discover_catalog(registry: ServiceRegistry, client: str = "", types: list[st
             endpoint = str((svc.get("capabilities") or {}).get("mcp_endpoint") or "").strip()
             if not endpoint:
                 continue
-            for cmd in _fetch_mcp_tools_as_commands(svc_name, endpoint, svc.get("capabilities") or {}):
+            timeout, silent_ttl = _pause(svc)
+            for cmd in _fetch_mcp_tools_as_commands(svc_name, endpoint, svc.get("capabilities") or {}, timeout, silent_ttl):
                 add("*", "tool", {"id": f"{svc_name}.{cmd['command']}", "name": cmd["command"], "module": svc_name,
                                   "title": cmd.get("title", ""), "description": cmd.get("description", ""),
                                   "summary": cmd.get("summary", ""), "telegram_group": cmd.get("telegram_group", ""),

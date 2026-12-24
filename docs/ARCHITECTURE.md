@@ -202,7 +202,7 @@ Provider access model (single entry point):
 
 ### Hestia-Atlas 🌐
 Host-side shared web fetch gateway.
-- Runs directly on host OS (not in Docker) for browser-assisted retrieval.
+- Runs directly on host OS (not in Docker) for browser-assisted retrieval, on port **19030**: a port of its own, never one of a container (19014 is Metis).
 - Provides `/api/fetch/html` for modules that need resilient page fetching, and the web search of the assistant
   (`/api/web/search`, `/api/web/read`) in the owner's Edge. The Windows installer starts it with the computer.
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
@@ -292,6 +292,7 @@ Scope boundary:
 
 ### Hestia-Argus 👁️
 System health and log intelligence monitor.
+- Checks one address per module, the last registered on the Hub (the registry keeps the old ones).
 - Sole monitoring authority for health/log anomaly detection.
 - Aggregates service health and logs via Hub monitor APIs.
 - Emits remediation intents when auto-fix policy allows.
@@ -557,7 +558,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    whoever starts an assistant turn says so in `X-Hestia-Origin: <kind>[:<ref>]`, set by the caller's code, never by
    the model. `user` (the owner's client, or `external` = an external AI through Hestia-MCP) may do anything;
    `routine` (a Chronos rule) may write but not delete; `autonomous` (a module on its own) may only propose, notify
-   and ask. No header from a non-user client = `autonomous`. Write tools return `undo`
+   and ask. In a turn written by the owner a deletion waits for their yes, in manual mode every change does (setting
+   `oracle.approval.mode`, `Hestia-Oracle/app/core/services/confirmations.py`). No header from a non-user client = `autonomous`. Write tools return `undo`
    (`hestia_common.mcp_helpers.undo`) when they can be undone; text sent outside the house (cloud model analysis,
    Forge prompts) passes through `hestia_common.redact`. Dated rules from Marko: `docs/MARKO-RULES.md`.
    A tool call never runs on a service's event loop (`hestia_common.mcp_helpers`, Hestia-MCP: worker thread), and a
@@ -666,15 +668,16 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    The chat keeps a module's tools only when the module owns the turn's domain: `layer:domain`, or — for a core
    module with assistant tools (Themis `settings`, Echo `voice`, Argus/Hephaestus `system`, Hecate `weather`) —
    `capabilities.owns_tool_domains`. `module_tool_domains` alone does not keep them (2026-10-30, real-model bench).
-   A turn the classifier is sure about gets only its domains' tools (+ a few always-on tools: reminders, routines,
-   asking back); every tool of every module does not fit a local model's context. Oracle's turn guards refuse
+   A turn gets only the tools of the areas the classifier chose (+ a few always-on tools: reminders, routines,
+   asking back) and opens any other module with `module_manual`, which adds its tools to the running turn; every tool of every module does not fit a local model's context. Oracle's turn guards refuse
    writes the user did not ask for (question/advice, delete without asking, dev task without a yes, a copy of a
    module write into memory, more than 6 writes per turn), so safety does not depend on the model.
    Argument schemas are full JSON Schema (`items` for arrays, `enum` for choices): models read them to pick valid values.
    A write that did nothing answers an error status, not 200 `{"error": …}` (Oracle treats that as failed anyway).
    A read-or-write tool called only to read (no arguments) answers `unchanged: true` (no «Done» in the chat); a
    POST tool that only reads has a lookup word in its name (`search`, `list`, `query`, `status`, `stats`, `show`,
-   `suggest`) so it gets `readOnlyHint`. A POST/PUT/PATCH tool called with no arguments receives the body `{}`
+   `suggest`) or declares `read_only=True`, so it gets `readOnlyHint`. A module with tools must declare
+   `capabilities.mcp_endpoint`, or no client ever sees them (governance check `check_tools_are_reachable`, 2026-12-24). A POST/PUT/PATCH tool called with no arguments receives the body `{}`
    (2026-10-30, real-model bench round 2).
 3. Canonical payloads/signals remain rich at source; each client applies its own rendering policy (`minimal|compact|rich`) without mutating source semantics.
 4. **Client plugins**: a module that has a UI ships it inside the module (Web Components bundle built from
@@ -881,10 +884,13 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - a regular expression on text from outside (mail, statements, chat, notifications) must take linear time: no `\s*` or
   `.*` next to something that matches the same characters; collapse the spaces first (`" ".join(text.split())`), exclude
   the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
+  a run read from its middle too (`\d+\s*m`, `\s*,`) starts only at its beginning: `(?<!\d)\d+`, `(?<!\s)\s*`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
+- a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
+  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`; every other `ValueError` stays a fault of ours;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 

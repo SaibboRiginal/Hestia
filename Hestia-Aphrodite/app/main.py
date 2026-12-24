@@ -11,7 +11,7 @@ import logging
 import sys
 from pathlib import Path
 
-from fastapi import Body
+from fastapi import Body, Query
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -36,7 +36,7 @@ from .core.service import CLIENTS, EFFECTS, Appearance
 API = "/api/appearance"
 MAX_PICTURES = 12_000_000    # bytes of the drawings sent at once
 kit = ModuleKit("aphrodite", port=19023, api=API, domain="appearance", title="Look", store="appearance-store",
-                when_to_use="site look: holiday and season themes, effects, the assistant's figure and the pet on the site",
+                when_to_use="site look: holiday and season themes (switch on, off), effects, the assistant's figure and the pet on the site",
                 manual="The look changes by itself (birthday, holidays, seasons): look_now says what is shown and why. look_choice turns themes off (back to standard) or picks who lives on the site: the assistant's figure and the pet. look_characters lists them; look_create makes a new one from a description (drawn on the user's computer, it takes minutes: a notice says when it is ready); look_generate asks for a theme's background.")
 app = kit.app
 logger = logging.getLogger("hestia_aphrodite")
@@ -188,7 +188,7 @@ def put_choice(client: str, body: dict = Body(...)):
 
 
 @app.get(f"{API}/upcoming")
-def upcoming(days: int = 60):
+def upcoming(days: int = Query(60, ge=1, le=400)):
     return {"items": look.upcoming(days)}
 
 

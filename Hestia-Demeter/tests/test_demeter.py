@@ -84,6 +84,12 @@ def test_endpoints_and_tools(monkeypatch):
     assert c.get("/api/food/today").json()["kcal"] == 300
     assert c.post("/api/food/tools/supplement", json={"name": "Omega 3"}).json()["name"] == "Omega 3"
     assert c.post("/api/food/tools/taken", json={"supplement": "omega"}).json()["taken"] is True
+    # «I take creatine»: the model says the new one in «supplement» too, and it was an error (2026-12-24)
+    assert c.post("/api/food/tools/supplement", json={"supplement": "creatina", "dose": "5 g"}).json()["name"] == "creatina"
+    assert c.post("/api/food/tools/supplement", json={"supplement": "creatina", "dose": "3 g"}).json()["dose"] == "3 g"
+    assert [x["name"] for x in main.food.supplements()] == ["creatina", "Omega 3"]
+    c.post("/api/food/tools/supplement", json={"supplement": "zinco", "status": "paused"})   # pausing what is not there
+    assert len(main.food.supplements(True)) == 2
     assert c.get("/api/coach/needs").json()["needs"][0]["kind"] == "slot"
     assert "coach" in main.kit.registration()["tags"]
     day = main.food.today().isoformat()

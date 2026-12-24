@@ -1,5 +1,6 @@
 import os
 
+from hestia_common import input_errors
 from fastapi import FastAPI
 
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
@@ -33,6 +34,7 @@ service = TemplateService(
 )
 
 app = FastAPI(title="Hestia Template Service", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 
 
 @app.on_event("startup")

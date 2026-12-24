@@ -49,6 +49,8 @@ SPEC `docs/work/2026-10-20-hub-persistent-registry`. Code: `src/modules/snapshot
 - Provide service list.
 - Provide module-tools discovery for Oracle (`domain -> endpoint`).
 
+Each command carries `read_only` when the module declares it (a POST that saves nothing, 2026-12-24).
+
 ### Routing
 - Proxy request to target service by name and path.
 - Return structured unavailability errors when target is offline.
@@ -183,3 +185,5 @@ tools arrive the registry revision grows (reason `tools`) and the clients that k
 ### Every button (2026-12-22, dossier `docs/work/2026-12-22-every-button`)
 
 The map says how long ago in the owner's language and shows the names of the modules, not their ids.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the address of a routed call is encoded again before it leaves, so names with spaces or `#` reach the service; an envelope that is not valid is a 422; a service that is off no longer slows the list of tools of the others (1.5 s, asked again after 30 s).

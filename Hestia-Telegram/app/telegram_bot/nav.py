@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import logging
 import time
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Any
 
 from telebot.types import KeyboardButton, ReplyKeyboardMarkup
 
+from message_format import html_to_plain_text, normalize_telegram_html, sanitize_telegram_html
 from telegram_bot import catalog, core, store, ui, usage
 from hestia_common.i18n import month_name, weekday_name
 from telegram_bot.menu import model
@@ -35,12 +36,12 @@ def place(chat_id, html: str, markup=None, message_id: int | None = None, *, liv
         try:
             core.bot.edit_message_text(html, chat_id=chat_id, message_id=message_id, parse_mode="HTML",
                                        reply_markup=markup, disable_web_page_preview=not preview)
-            if live:
-                store.set_card(chat_id, message_id)
+            _keep_or_follow(chat_id, message_id, live)
             return message_id
         except Exception as exc:
             err = str(exc).lower()
             if "not modified" in err:
+                _keep_or_follow(chat_id, message_id, live)
                 return message_id
             if "parse entities" in err:
                 try:
@@ -63,6 +64,21 @@ def place(chat_id, html: str, markup=None, message_id: int | None = None, *, liv
     if live and mid:
         store.set_card(chat_id, mid)
     return mid
+
+
+def _keep_or_follow(chat_id, message_id: int, live: bool) -> None:
+    """A result written where the navigation card was is no longer that card: the next one opened must not delete it."""
+    if live:
+        store.set_card(chat_id, message_id)
+    elif (store.get_card(chat_id) or {}).get("message_id") == message_id:
+        store.drop_card(chat_id)
+
+
+def drop_buttons(chat_id, message_id: int) -> None:
+    try:
+        core.bot.edit_message_reply_markup(chat_id, message_id, reply_markup=None)
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def collapse(chat_id) -> None:
@@ -116,9 +132,17 @@ def _next_event(chat_id) -> str:
     if not ok or not isinstance(rows, list):
         return ""
     from telegram_bot.render import _item_line
+    now = datetime.now(timezone.utc)
     for row in rows:
-        if isinstance(row, dict):
-            return _item_line(row)[2:]
+        if not isinstance(row, dict):
+            continue
+        try:
+            at = datetime.fromisoformat(str(row.get("start_at") or "").replace("Z", "+00:00")).astimezone(timezone.utc)
+        except ValueError:
+            at = None
+        if at and at < now and not row.get("all_day"):
+            continue               # begun already: «Next» is what comes
+        return _item_line(row)[2:]
     return ""
 
 
@@ -146,18 +170,20 @@ def home(chat_id) -> None:
 def show_today(chat_id, message_id: int | None = None) -> None:
     menu = model.current()
     parts: list[str] = [ui.title_line(tr("Today — {0}", _today_words().lower()), marker=_emoji(menu, "day"))]
+    unread = False
     for name in menu.today.get("tools") or []:
         tool = catalog.get(name)
         if not tool:
             continue
         ok, payload = catalog.run(tool, chat_id, {}, timeout=12)
         if not ok:
+            unread = True
             continue
         body = render(payload, "", tool=tool.name).html.strip()
         if body:
             parts.append(body)
     if len(parts) == 1:
-        parts.append(ui.note(tr("Nothing planned.")))
+        parts.append(ui.note(tr("I can't read your day right now. Try again shortly.") if unread else tr("Nothing planned.")))
     # «Now» (Metis: habits, agenda, ideas, each with its reason); the fixed Today actions when it has nothing.
     now = [i for i in usage.now_items() if catalog.get(i["tool"])]
     if now:
@@ -266,7 +292,7 @@ def show_notifications(chat_id, message_id: int | None = None) -> None:
     for n in items or []:
         if not isinstance(n, dict):
             continue
-        title = n.get("title") or str(n.get("message") or "")[:60] or tr("Notification")
+        title = n.get("title") or html_to_plain_text(str(n.get("message") or ""))[:60] or tr("Notification")
         dot = ui.tone_dot(ui.LEVEL_TONE.get(str(n.get("level") or "info")))
         when = render_when(n.get("created_at"))
         lines.append(f"{dot} {ui.esc(ui.strip_emoji(title))}" + (f" · <i>{ui.esc(when)}</i>" if when else ""))
@@ -298,9 +324,23 @@ def notification_detail(chat_id, short: str, message_id: int | None = None) -> N
               ui.keyboard([[ui.button(tr(ui.BACK), "n:ntf")]]), message_id)
         return
     from telegram_bot.services.notifications import action_buttons
-    html = ui.card(item.get("title") or tr("Notification"), [ui.esc(item.get("message") or "")],
-                   tone=ui.LEVEL_TONE.get(str(item.get("level") or "info")))
+    lines = [normalize_telegram_html(sanitize_telegram_html(str(item.get("message") or "")))]
     rows = action_buttons(str(item.get("id")), item.get("actions") or [])
+    if isinstance(item.get("question"), dict):
+        from telegram_bot.services import assistant_questions
+        asked, hint = assistant_questions.notification_rows(chat_id, str(item.get("id")), item["question"])
+        rows.extend(asked)
+        if hint:
+            lines.append(ui.note(hint))
+    if isinstance(item.get("secret"), dict):
+        from telegram_bot import webapp
+        button = webapp.open_button(tr("Insert"), f"/p/hermes/notifications?secret={item.get('id')}")
+        if button:
+            rows.append([button])
+        else:
+            lines.append(tr("\n<i>To enter it open the WebUI, Notifications page: don't write it here in the chat.</i>").strip())
+    html = ui.card(item.get("title") or tr("Notification"), lines,
+                   tone=ui.LEVEL_TONE.get(str(item.get("level") or "info")))
     rows.append([ui.button(tr(ui.BACK), "n:ntf")])
     place(chat_id, html, ui.keyboard(rows), message_id)
 
@@ -406,10 +446,7 @@ def _int(parts: list[str], i: int) -> int:
 def stale(chat_id, message_id: int | None = None) -> None:
     """An old or unknown button: its menu loses the buttons, the current Areas card takes its place."""
     if message_id:
-        try:
-            core.bot.edit_message_reply_markup(chat_id, message_id, reply_markup=None)
-        except Exception:  # noqa: BLE001
-            pass
+        drop_buttons(chat_id, message_id)
     show_areas(chat_id)
 
 

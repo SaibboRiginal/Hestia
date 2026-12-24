@@ -12,7 +12,7 @@ CHAT = 12345
 
 
 def _call(data):
-    return MagicMock(data=data, id="cb", message=MagicMock(chat=MagicMock(id=CHAT), message_id=77), from_user=MagicMock(id=99999))
+    return MagicMock(data=data, id="cb", message=MagicMock(chat=MagicMock(id=CHAT), message_id=500), from_user=MagicMock(id=99999))
 
 
 @pytest.fixture
