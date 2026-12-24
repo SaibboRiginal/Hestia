@@ -198,6 +198,8 @@ jobs:
       - name: Every module of the central home on, voice and training not here
         run: |
           uname -m
+          # The very first start makes the key of the browser notifications, and Hermes is started again with it once.
+          sleep 30
           docker ps -a --format '{{.Names}} {{.Status}}' | sort
           if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
           if docker ps --format '{{.Names}}' | grep -E '^hestia_(echo|metis)$'; then exit 1; fi
