@@ -29,6 +29,10 @@ on:
         description: "Also install the published release on Linux, like a new user (ready-made images, ~5 min)"
         type: boolean
         default: false
+      from:
+        description: "«upgrade» starts from this older release, e.g. v1.0.2 (empty = the latest)"
+        type: string
+        default: ""
       upgrade:
         description: "Before a release: install the published one, fill it with data, move it to this branch built from scratch (~15 min)"
         type: boolean
@@ -205,15 +209,30 @@ jobs:
     timeout-minutes: 75
     env:
       SQL: docker exec hestia_db psql -U hestia_admin -d hestia_memory -At -c
-      KEPT: hercules_records selfcare_records wardrobe_records people_records food_records deadlines_records setting_values chat_history
+      KEPT: hercules_records selfcare_records wardrobe_records people_records food_records deadlines_records setting_values chat_history mcp_accesses
     steps:
       - name: Install the published release
         run: |
           curl -fsSL -o install.sh "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_REF_NAME}/install.sh"
           bash install.sh --dir "$HOME/Hestia" --no-browser
+      - name: Back to the older release, with new empty storage
+        if: ${{ inputs.from != '' }}
+        env:
+          FROM: ${{ inputs.from }}
+        run: |
+          cd "$HOME/Hestia"
+          files="-p hestia -f docker-compose.global.yml -f docker-compose.images.yml"
+          HESTIA_VERSION=latest docker compose $files down -v --remove-orphans
+          git checkout -q "$FROM"
+          HESTIA_VERSION="${FROM#v}" docker compose $files up -d --no-build || true   # telegram has no token
+          for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015/api/webui/plugins/catalog && break; sleep 3; done
+          sleep 20
+          docker ps --format '{{.Image}}' | grep -c -- "-${FROM#v}$"
       - name: Fill it with data
         run: |
           cd "$HOME/Hestia"
+          curl -fsS -o /dev/null -X POST http://localhost:19015/api/webui/plugins/mcp/call/api/mcp/accesses \
+            -H 'content-type: application/json' -d '{"name": "Bench", "scope": "read"}'
           python3 tools/cloud_test.py flows hercules hygieia wardrobe life > flows.txt || true   # chat steps need a model
           tail -n 1 flows.txt
           curl -fsS -X PUT http://localhost:19016/api/settings/key/themis.personal.assistant_name \
