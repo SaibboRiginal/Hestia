@@ -61,12 +61,14 @@ def test_validation_rejects_bad_recipes():
 
 def test_run_extracts_fields_and_quotes_url_params():
     recipe = recipes.load_all()["duckduckgo"]
-    page = _Page({".result__a": [_Node("Uno", {"href": "https://1"}), _Node("Due", {"href": "https://2"})],
-                  ".result__snippet": [_Node("  primo\n risultato ")]})
+    recipe = {**recipe, "extract": {"titles": {"selector": ".a", "all": True}, "links": {"selector": ".a", "attr": "href", "all": True},
+                                    "snippet": {"selector": ".s"}}}
+    page = _Page({".a": [_Node("Uno", {"href": "https://1"}), _Node("Due", {"href": "https://2"})],
+                  ".s": [_Node("  primo\n risultato ")]})
     status, out = recipes.run("duckduckgo", {"q": "a b&c"}, _runner(page), recipes={"duckduckgo": recipe})
     assert status == 200 and out["status"] == "ok"
     assert out["fields"]["titles"] == ["Uno", "Due"] and out["fields"]["links"] == ["https://1", "https://2"]
-    assert out["fields"]["snippets"] == ["primo risultato"]
+    assert out["fields"]["snippet"] == "primo risultato"
     assert page.calls[0] == ("goto", "https://html.duckduckgo.com/html/?q=a%20b%26c")
 
 
@@ -79,10 +81,10 @@ def test_missing_param_and_unknown_recipe():
 def test_broken_recipe_is_logged_for_the_monitor(caplog):
     all_ = recipes.load_all()
     with caplog.at_level(logging.WARNING, logger="hestia_atlas.recipes"):
-        status, out = recipes.run("duckduckgo", {"q": "x"}, _runner(_Page({}, fail_on=".result")), recipes=all_)
+        status, out = recipes.run("duckduckgo", {"q": "x"}, _runner(_Page({}, fail_on=".result, .no-results")), recipes=all_)
         assert status == 200 and out["status"] == "broken" and out["step"] == 1
-        status, out = recipes.run("duckduckgo", {"q": "x"}, _runner(_Page({})), recipes=all_)
-        assert out["status"] == "broken" and out["field"] == "titles"
+        status, out = recipes.run("page", {"url": "https://a.test"}, _runner(_Page({})), recipes=all_)
+        assert out["status"] == "broken" and out["field"] == "title"
     assert "event=atlas_recipe_broken" in caplog.text
 
 

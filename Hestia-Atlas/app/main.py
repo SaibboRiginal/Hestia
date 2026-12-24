@@ -1,14 +1,14 @@
 import os
+import logging
 
-import requests
-import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
 from . import recipes as site_recipes
 from .fetcher import fetch_html, run_in_edge
-from .schemas import FetchHtmlRequest, FetchHtmlResponse
+from .search import read_page, search
+from .schemas import FetchHtmlRequest, FetchHtmlResponse, ReadPageRequest
 
 from hestia_common import input_errors
 from hestia_common.logging_utils import create_log_control_router, setup_service_logging
@@ -20,42 +20,14 @@ class FetchService(HestiaServiceBase):
     def build_capabilities(self) -> dict:
         return {
             "when_to_use": "the web: search the internet, read a page, recipes from a link",
-            "manual": "web_search for searches, fetch_url to read a page the owner gave; quote what the page says, "
-                      "never invent it.",
+            "manual": "web_search for searches (it also reads the first pages), fetch_url to read one page; answer from "
+                      "what the pages say, with their links, never invent it. A search that is «unavailable» or "
+                      "«empty» is told to the owner as it is.",
             "title": "Web",
             "health_check": "/health",
             "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp",
             "module_tool_domains": ["web"],
             "fetch_html_endpoint": "/api/fetch/html",
-            "commands": [
-                {
-                    "command": "fetch_page",
-                    "title": "Read a web page",
-                    "telegram_group": "memory",
-                    "telegram": {"section": "Web", "label": "Read a page"},
-                    "description": "Fetches HTML by attaching to host Edge via CDP only",
-                    "method": "POST",
-                    "path": "/api/fetch/html",
-                    "clients": ["*"],
-                    "response_mode": "raw_json",
-                    "telegram_visible": False,
-                },
-                {
-                    "command": "web_search",
-                    "title": "Search the web",
-                    "telegram_group": "memory",
-                    "telegram": {"section": "Web"},
-                    "description": "Search via DuckDuckGo Instant Answer API",
-                    "method": "GET",
-                    "path": "/api/web/search",
-                    "clients": ["*"],
-                    "response_mode": "raw_json",
-                    "telegram_visible": False,
-                    "arguments_schema": {
-                        "q": {"type": "string", "description": "Search query", "required": True},
-                    },
-                },
-            ],
         }
 
 
@@ -94,6 +66,7 @@ service = FetchService(
 )
 
 logger, log_buffer = setup_service_logging("hestia_atlas")
+READ_CHARS = 12000
 
 app = FastAPI(title="Hestia Atlas", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
@@ -195,46 +168,29 @@ def fetch_html_endpoint(request: Request, req: FetchHtmlRequest):
 
 
 @app.get("/api/web/search")
-def web_search_endpoint(request: Request, q: str = Query(..., description="Search query")):
-    """Search via DuckDuckGo Instant Answer API (Plan 9). Free, no key required."""
-    client = request.client.host if request.client else "unknown"
-    forwarded_for = request.headers.get("x-forwarded-for", "")
-    caller = forwarded_for or client
-    
-    logger.debug("event=web_search_request caller=%s query=%s", caller, q)
-    
+def web_search_endpoint(q: str = Query(..., description="Search query"),
+                        read: int = Query(3, ge=0, le=5, description="How many of the first pages to read")):
+    """Search the web in the owner's Edge (engines of ``search.py``) and read the first pages."""
+    out = search(q, run_in_edge, read=read)
+    if out["status"] == "unavailable":      # an error, not «nothing found»: a routine must not take it for no news
+        raise HTTPException(status_code=503, detail=out)
+    return out
+
+
+@app.post("/api/web/read")
+def read_page_endpoint(req: ReadPageRequest):
+    """The words of one page (title, address, text): what the assistant reads. The HTML is ``/api/fetch/html``."""
+    url = req.url if req.url.lower().startswith(("http://", "https://")) else f"https://{req.url}"
     try:
-        resp = requests.get(
-            "https://api.duckduckgo.com/",
-            params={"q": q, "format": "json", "no_html": "1", "skip_disambig": "1"},
-            timeout=8,
-        )
-        resp.raise_for_status()
-        data = resp.json() or {}
-        results: list[dict] = []
-
-        # Abstract (instant answer)
-        abstract = str(data.get("Abstract", "") or "").strip()
-        if abstract:
-            results.append({"type": "abstract", "text": abstract, "url": data.get("AbstractURL", "")})
-
-        # Related topics
-        for topic in data.get("RelatedTopics", []) or []:
-            if isinstance(topic, dict) and topic.get("Text"):
-                results.append({
-                    "type": "related",
-                    "text": str(topic.get("Text", "")).strip(),
-                    "url": topic.get("FirstURL", ""),
-                })
-
-        result_count = len(results)
-        logger.debug("event=web_search_success caller=%s query=%s results=%s",
-                    caller, q, result_count)
-        return {"query": q, "results": results[:10]}
-    except Exception as exc:
-        logger.warning("event=web_search_failed caller=%s query=%s error=%s",
-                       caller, q, str(exc))
-        raise HTTPException(status_code=502, detail={"error": str(exc)})
+        out = run_in_edge(lambda page: read_page(page, url, READ_CHARS, req.timeout_seconds * 1000), req.timeout_seconds)
+    except Exception as exc:  # noqa: BLE001: Edge missing, or closed while reading
+        logger.warning("event=read_page_failed url=%s error=%s", url, str(exc).splitlines()[:1])
+        out = None
+    if out is None:
+        raise HTTPException(status_code=503, detail={"url": url, "error": "the browser did not start"})
+    if "error" in out:
+        raise HTTPException(status_code=502, detail=out)
+    return out
 
 
 # ── Site recipes (Cindy 12): declarative scripts in Hestia-Atlas/recipes, no model per step ──
@@ -268,34 +224,37 @@ def run_recipe(name: str, body: dict | None = None):
 _atlas_mcp_tools = [
     MCPTool(
         name="fetch_url",
-        description="Fetch web page content from a URL via host browser (Edge CDP).",
+        description=("Open one web page in the owner's browser and read its text (title, address, text). For a page the "
+                     "owner gave, or a search result that needs more than its extract."),
         parameters={
             "type": "object",
             "properties": {
-                "url": {"type": "string", "description": "URL to fetch"},
-                "timeout_seconds": {"type": "integer", "description": "Fetch timeout (default 15)"},
+                "url": {"type": "string", "description": "URL to read"},
+                "timeout_seconds": {"type": "integer", "description": "How long to wait for the page (default 15)"},
             },
             "required": ["url"],
         },
-        handler=lambda **kw: _fetch_mcp_handler(
-            url=str(kw.get("url", "")),
-            timeout=int(kw.get("timeout_seconds", 15)),
-        ),
-        title="Read a web page", method="POST", path="/api/fetch/html",
+        handler=lambda **kw: _tool(lambda: read_page_endpoint(ReadPageRequest(**kw))),
+        title="Read a web page", method="POST", path="/api/web/read", read_only=True,
         clients=["*"], response_mode="raw_json",
         telegram_visible=False, telegram_group="memory",
                 telegram={"section": "Web", "label": "Read a page"}),
     MCPTool(
         name="web_search",
-        description="Search the web via DuckDuckGo Instant Answer API (free, no key).",
+        description=("Search the web from the owner's own computer and read the first pages. Returns results (title, url, "
+                     "snippet) and pages (title, url, text). Answer from the pages and give the links you used. A small "
+                     "fact: read 1-2. A real research («look into...», comparing, choosing): several searches with "
+                     "different words, read 5, say where sources disagree, and offer to keep it as a document. status "
+                     "empty = nothing found, unavailable = the search did not work: say it, never fill in from memory."),
         parameters={
             "type": "object",
             "properties": {
-                "q": {"type": "string", "description": "Search query"},
+                "q": {"type": "string", "description": "Search query, few precise words in the language of the best sources"},
+                "read": {"type": "integer", "description": "How many of the first pages to read, 0-5 (default 3)"},
             },
             "required": ["q"],
         },
-        handler=lambda **kw: _web_search_mcp_handler(q=str(kw.get("q", ""))),
+        handler=lambda **kw: _tool(lambda: web_search_endpoint(str(kw.get("q", "")), int(kw.get("read", 3)))),
         title="Search the web", method="GET", path="/api/web/search",
         clients=["*"], response_mode="raw_json",
         telegram_visible=False, telegram_group="memory",
@@ -326,36 +285,12 @@ def _recipe_mcp_handler(name: str, params: dict) -> tuple[bool, dict]:
     return (status < 400, result)
 
 
-def _fetch_mcp_handler(url: str, timeout: int = 15) -> tuple[bool, dict]:
+def _tool(call):
+    """Same answer on the module's own MCP door as on the REST path Hestia-MCP calls."""
     try:
-        # Same defaults as the endpoint; the page is opened in the owner's browser.
-        req = FetchHtmlRequest(url=url, timeout_seconds=max(3, min(120, int(timeout or 30))))
-        result = fetch_html(url=req.url, timeout_seconds=req.timeout_seconds, wait_ms=req.wait_ms,
-                            strategy=req.strategy, cdp_endpoint=req.cdp_endpoint)
-        return (True, result)
-    except Exception as exc:
-        return (False, {"error": str(exc)})
-
-
-def _web_search_mcp_handler(q: str) -> tuple[bool, dict]:
-    try:
-        resp = requests.get(
-            "https://api.duckduckgo.com/",
-            params={"q": q, "format": "json", "no_html": "1", "skip_disambig": "1"},
-            timeout=8,
-        )
-        resp.raise_for_status()
-        data = resp.json() or {}
-        results: list[dict] = []
-        abstract = str(data.get("Abstract", "") or "").strip()
-        if abstract:
-            results.append({"type": "abstract", "text": abstract, "url": data.get("AbstractURL", "")})
-        for topic in data.get("RelatedTopics", []) or []:
-            if isinstance(topic, dict) and topic.get("Text"):
-                results.append({"type": "related", "text": str(topic["Text"]).strip(), "url": topic.get("FirstURL", "")})
-        return (True, {"query": q, "results": results[:10]})
-    except Exception as exc:
-        return (False, {"error": str(exc)})
+        return (True, call())
+    except HTTPException as exc:
+        return (False, exc.detail)
 
 
 try:
@@ -364,13 +299,3 @@ try:
 except Exception as exc:
     logger.warning("event=mcp_router_mount_failed service=atlas error=%s", exc)
 
-
-if __name__ == "__main__":
-    host = os.getenv("FETCH_HOST", "0.0.0.0")
-    port = int(os.getenv("FETCH_PORT", "19030"))
-    uvicorn.run(
-        app,
-        host=host,
-        port=port,
-        log_level=os.getenv("LOG_LEVEL", "INFO").lower(),
-    )

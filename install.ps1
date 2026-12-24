@@ -707,6 +707,57 @@ function Wait-Healthy {
     }
 }
 
+# -- 9b. Atlas: the web search and the listings, read with this computer's Edge (outside Docker) --------------------
+# Its own minimised window and a shortcut in the Startup folder, both with its name: nothing hidden from the owner.
+$AtlasLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Hestia - Atlas.lnk'
+
+function Find-Python {   # a real Python 3.10-3.13 (not the Microsoft Store placeholder); empty = none
+    $probe = 'import sys; print(sys.executable if (3, 10) <= sys.version_info[:2] <= (3, 13) else 1/0)'
+    foreach ($try in @(@('py', '-3.12'), @('py', '-3'), @('python'), @("$env:LOCALAPPDATA\Programs\Python\Python312\python.exe"))) {
+        if (-not (Test-Command $try[0])) { continue }
+        $rest = @($try | Select-Object -Skip 1) + @('-c', $probe)
+        try { $found = [string](& $try[0] @rest 2>$null | Select-Object -Last 1) } catch { continue }
+        if ($LASTEXITCODE -eq 0 -and $found -and (Test-Path $found)) { return $found }
+    }
+    return ''
+}
+
+function Start-Atlas {
+    # On every role: on a satellite its Hub hands the calls of the central home to it (HUB_HOST_MODULES).
+    $hostFile = Join-Path $Dir 'Hestia-Atlas\host.py'
+    if (-not $DryRun -and -not (Test-Path $hostFile)) { return }   # a version from before this step
+    Say (T 'Preparing the web search with your Edge...')
+    if ($DryRun) { Write-Host '  [dry-run] Atlas: python, environment, start with Windows'; return }
+    $python = Find-Python
+    if (-not $python) {
+        Invoke-Retry (T 'Installing Python') { Install-Winget 'Python.Python.3.12' } | Out-Null
+        $python = Find-Python
+    }
+    if (-not $python) { Note (T 'Python did not install: the web search and the reading of house listings stay off. Install Python 3.12 from https://python.org and run again.'); return }
+    # The running one is stopped first: it would keep the previous version's code.
+    Invoke-Step $python @($hostFile, '--stop') | Out-Null
+    if (-not (Invoke-Retry (T 'Preparing the web search') { Invoke-Step $python @($hostFile, '--prepare') })) {
+        Note (T 'The web search is not ready yet: it tries again by itself every time Windows starts.')
+    }
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($AtlasLink)
+    $link.TargetPath = $python
+    $link.Arguments = "`"$hostFile`""
+    $link.WorkingDirectory = Split-Path $hostFile
+    $link.WindowStyle = 7   # minimised
+    $link.Description = 'Hestia: web search and page reading'
+    $link.Save()
+    Start-Process $AtlasLink | Out-Null
+    Write-Log 'atlas_started'
+}
+
+function Stop-Atlas {
+    if ($DryRun) { return }
+    Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
+    $hostFile = Join-Path $Dir 'Hestia-Atlas\host.py'
+    $python = Find-Python
+    if ($python -and (Test-Path $hostFile)) { Invoke-Step $python @($hostFile, '--stop') | Out-Null }
+}
+
 # -- 10. browser + shortcut ---------------------------------------------------------------------------------------
 function Complete-Install {
     if ($script:Role -eq 'satellite') {
@@ -739,12 +790,14 @@ function Remove-Hestia {
         $word = T 'DELETE'
         $typed = if (Test-Interactive) { Read-Host (T '[Hestia] Type {0} to confirm' $word) } else { '' }
         if ($typed -cne $word) { Stop-Install (T 'I deleted nothing (no confirmation).') }
+        Stop-Atlas
         Invoke-Compose down -v --remove-orphans | Out-Null
         # Windows does not delete the folder a program stands in (the installer is usually launched from there).
         if (-not $DryRun) { Set-Location $env:USERPROFILE; [Environment]::CurrentDirectory = $env:USERPROFILE }
         if (-not $DryRun) { Remove-Item $Dir -Recurse -Force; Remove-Item $StateDir -Recurse -Force -ErrorAction SilentlyContinue }
         Ok (T 'Hestia and its data have been deleted.')
     } else {
+        Stop-Atlas
         Invoke-Compose down --remove-orphans | Out-Null
         Ok (T 'Hestia is off and the containers removed. The data stay (folder {0} and Docker volumes); -Purge to delete them.' $Dir)
     }
@@ -767,4 +820,5 @@ Initialize-Env;          Set-StepDone 'env'
 Connect-Machine
 Start-Stack;             Set-StepDone 'started'
 Wait-Healthy;            Set-StepDone 'healthy'
+Start-Atlas;             Set-StepDone 'atlas'
 Complete-Install

@@ -175,3 +175,8 @@ Other Hestia stopped: its data stays where it was.	Altra Hestia fermata: i suoi 
 ready	pronto
 not downloaded	non scaricato
 I cannot delete the folder {0}: delete it by hand.	Non riesco a cancellare la cartella {0}: cancellala a mano.
+Preparing the web search with your Edge...	Preparo la ricerca sul web con il tuo Edge...
+Installing Python	Installazione di Python
+Preparing the web search	Preparazione della ricerca sul web
+Python did not install: the web search and the reading of house listings stay off. Install Python 3.12 from https://python.org and run again.	Python non si è installato: la ricerca sul web e la lettura degli annunci di case restano spente. Installa Python 3.12 da https://python.org e rilancia.
+The web search is not ready yet: it tries again by itself every time Windows starts.	La ricerca sul web non è ancora pronta: riprova da sola a ogni avvio di Windows.

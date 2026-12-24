@@ -6,5 +6,6 @@ One JSON file per recipe (shape and ops: `app/recipes.py` docstring). Recipes ar
 
 | Recipe | Site | Params | Fields |
 |---|---|---|---|
-| `duckduckgo` | html.duckduckgo.com | `q` | titles, links, snippets |
+| `duckduckgo` | html.duckduckgo.com | `q` | results (title, url, snippet), none |
+| `bing` | www.bing.com | `q` | results (title, url, snippet), none |
 | `page` | any | `url` | title, description, headings, text |
