@@ -176,7 +176,7 @@ OLLAMA_TOOL_MODE = "oracle.provider.ollama.tool_call_mode"
 THINKING_FAMILIES = "oracle.provider.ollama.thinking_families"
 # Memory
 NOTICE_WAIT = "oracle.memory.notice_wait"
-DOMAIN_THRESHOLD = "oracle.memory.domain_threshold"
+MEMORIES_PER_ANSWER = "oracle.memory.per_answer"
 PREFERENCE_DOMAINS = "oracle.memory.preference_domains"
 FORCE_OWNER_TARGET = "oracle.memory.force_owner_target"
 # High-impact approval gate (safety: the assistant may only read these)
@@ -199,16 +199,24 @@ AB_SURFACES = {"alert_formatter": ("oracle.prompt_ab.alert", "Notifications"),
                "planner_behavior": ("oracle.prompt_ab.planner", "Planner")}
 
 DEFAULT_PREFERENCE_DOMAINS = {
-    "general": "Universal preferences, default catch-all for anything not fitting other domains",
-    "calendar": "Scheduling, time management, appointments, events, deadlines, agenda, reminders",
-    "real_estate": "Housing, property, apartments, listings, buying, selling, renting homes, real estate market",
-    "email": "Messages, communication, inbox, correspondence, mail, letters, notifications",
-    "system": "Technology, services, monitoring, software, hardware, tech infrastructure, servers",
-    "food": "Cuisine, restaurants, dietary preferences, cooking, eating, food, meals, recipes",
-    "work": "Professional life, projects, career, workplace, business, job, office, employment",
-    "health": "Medical, fitness, wellness, exercise, healthcare, doctor, gym, nutrition",
-    "travel": "Trips, transportation, locations, navigation, commuting, vacations, flights, hotels",
-    "finance": "Money, budgeting, purchases, banking, investments, savings, expenses, payments",
+    "general": "The user is called by this name; How to talk to the user: tone, formal or informal, jokes, emoji; "
+               "How to answer the user: short or long answers, no questions; "
+               "How to explain things to the user: simply, step by step; The user is this old",
+    "calendar": "Appointments, events, deadlines, schedule, agenda, reminders",
+    "clothing": "Clothes, shoes, outfits, sizes, colours to wear, style",
+    "email": "How to contact people: calls, messages, email",
+    "entertainment": "Films, music, books, games, hobbies, free time",
+    "finance": "Money, budget, rent, bills, subscriptions, savings, purchases",
+    "food": "Food, drinks, meals, diet, allergies, cooking, restaurants",
+    "health": "Health, body, doctor, pain, sleep, medicines, mood, skin care, fitness and gym",
+    "home": "House, appliances, repairs, keys, furniture, garden",
+    "people": "Family, friends, partner, birthdays, relationships",
+    "pets": "Pets, animals, vet",
+    "real_estate": "Looking for a house or an apartment to buy or rent, property listings",
+    "system": "Computers, phones, software, internet, wifi, devices",
+    "travel": "Trips, holidays, flights, hotels, destinations, commuting",
+    "vehicle": "Car, motorbike, insurance, inspection, fuel",
+    "work": "Job, office, colleagues, boss, projects, career, study",
 }
 _DEFAULT_THINKING_FAMILIES = ["gemma4", "gemma3", "gemma", "qwen3", "deepseek-r1", "llama4", "phi4", "llama",
                               "llama2", "llama3"]
@@ -301,12 +309,13 @@ _MEMORY = [
     setting(NOTICE_WAIT, "Wait for memory notices", "float", 8.0, group="Memory", min=0, max=60,
             unit="s", order=0, advanced=True,
             help="After the answer I wait at most this long to tell you what I memorised.", technical=True),
-    setting(DOMAIN_THRESHOLD, "Similarity to assign an area", "float", 0.55, group="Memory", min=0.1,
-            max=0.99, order=1, advanced=True,
-            help="A preference goes into an area (food, work…) if it resembles it at least this much. Higher = stricter.", technical=True),
+    setting(MEMORIES_PER_ANSWER, "Memories used in an answer", "int", 8, group="Memory", min=1, max=50, order=1,
+            advanced=True,
+            help="Of everything I remember about you, at most this many of the memories that fit your message come "
+                 "with it. I remember the others too and look for them when they are needed."),
     setting(PREFERENCE_DOMAINS, "Preference areas", "object", DEFAULT_PREFERENCE_DOMAINS, group="Memory",
             order=2, advanced=True,
-            help="Area name → description (in English) used to recognise it. «general» is always there.", technical=True),
+            help="Area name → description (in English) used to recognise it. A memory goes in the nearest one; «;» separates several descriptions of the same area. «general» = how to treat you: those memories count in every answer.", technical=True),
     setting(FORCE_OWNER_TARGET, "Subscription alerts always to you", "bool", True, group="Memory",
             order=3, advanced=True,
             help="The alerts you ask for in chat («tell me when…») always come to you, ignoring other destinations the model proposes."),

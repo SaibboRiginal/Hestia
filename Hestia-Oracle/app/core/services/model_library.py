@@ -164,8 +164,8 @@ def _search_hf(q: str) -> list[dict[str, Any]]:
 
 
 #: Shown first when nothing is typed (their size is read live). The chat ones are the setup's (``llm_setup.CATALOG``).
-#: Memory ones: compared on Italian and English memories, 2026-12-24. Not here on purpose: embeddinggemma-2 and granite
-#: r2 find everything similar to everything, so every memory would land in every area (``oracle.memory.domain_threshold``).
+#: Memory ones: compared on Italian and English memories, 2026-12-24. Any other
+#: model works too: how alike two texts are for it is measured on the spot (``memory_relevance.Scales``).
 RECOMMENDED_MEMORY = [
     {"model": "embeddinggemma:300m-qat-q4_0", "size_gb": 0.24, "good": "Light and fast, good in Italian and English."},
     {"model": "embeddinggemma:300m", "size_gb": 0.62, "good": "The same model at full precision."},

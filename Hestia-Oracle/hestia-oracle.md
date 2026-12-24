@@ -613,7 +613,7 @@ map (`agent_action_tool_policy`, overridable in the prompts file), not env.
 | Agente | `oracle.agent.max_turns` (25), `.max_tokens` (0 = no limit), `.early_exit_no_tool_turns` (2), `.max_parallel_tools` (8); loop guard `oracle.agent.rounds.{ripetizioni 4, finestra 12, attesa_secondi 30, verifiche 3}`; goal `oracle.goal.rounds` (8), `.giri_per_risposta` (3) |
 | Contesto | `oracle.context.history_messages` (6), `.history_message_chars` (500), `.entities` (12), `.entity_field_chars` (280), `.compact_trigger_messages` (20), `.compact_keep_recent` (6), `.today_agenda` (on); `oracle.chat.awareness_lines` (3); `oracle.provider.ollama.tool_call_mode` (auto/native/text), `.thinking_families` (gemma4, gemma3, qwen3…); `oracle.provider.llamacpp.slots` (3) |
 | Tempi | `oracle.timeouts.{foreground_chat 8, action_selection 12, action_service_route 25, memory_extraction 10, background_compaction 8, notification_formatting 12, gateway_chat 600}` s; `oracle.provider.ollama.timeout` (120 s), `.embed_timeout` (60 s); `oracle.provider.retries` (3), `.retry_delay` (1.0 s, doubles) |
-| Memoria | `oracle.memory.notice_wait` (8 s), `.domain_threshold` (0.55), `.preference_domains` (name → description, re-embedded on change), `.force_owner_target` (on); `oracle.hints.*` |
+| Memoria | `oracle.memory.notice_wait` (8 s), `.per_answer` (8: memories that fit a message), `.preference_domains` (name → description, «;» separates several of the same area, re-embedded on change), `.force_owner_target` (on); `oracle.hints.*` |
 | Domande | `oracle.ask.timeout` (24 h, 1–720): how long a question of the assistant stays open |
 | Conferme | `oracle.approval.mode` (`auto` asks before deleting · `manual` before every change), `.ttl` (3600 s) — the assistant may only read them |
 | Documenti | `oracle.documents.max_archive_mb` (10), `.search_threshold` (1.2), `.vision_models`, `.audio_models` (prefix lists) |
@@ -1018,3 +1018,19 @@ The step «rereading the conversation» shown while the assistant works is in th
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): every memory counts, not the first 10.
+- `memory_service.choose(message, previous, areas)` → the memories of a turn: the «general» ones (how to treat the owner,
+  who they are; at most 15) in the fixed part of the prompt, those that **fit the message** next to it with the count of the
+  others. Fitting (`memory_relevance.py`) = similarity ranked by Archive; the bar is measured on the memory model in use with
+  ten built-in pairs (`Scales`), never a fixed number. The areas Oracle saw in the message are read with it («what do I put
+  on» + wardrobe), a message of a few words with the one before it. Quick answers, the external agent and the module agents
+  use the same choice.
+- No model answering: by words, then the most important ones (`[🔄] event=memories_by_words`).
+- `memory.search` / `memory_recall`: by meaning first, then by words.
+- Areas (`preference_domains.py`): the nearest description, plus those as near; `oracle.memory.domain_threshold` is gone.
+- Opening phrases (`embedding_phrases.py`): a question and a text go to the model with the phrase its authors publish; the
+  vectors made with them are tagged `provider/model#p1`. `POST /api/embed` takes `side`: `query` | `document`.
+- `memory_vectors.VectorKeeper`: memories, passages and documents without a vector of the model in use get it in background
+  (start of Oracle, a chat turn; no timer), so the model can be changed at any time. It stops when the model does not answer
+  (`[🔄] event=memory_vectors_paused`) and goes on at the next turn. Skills learned by Athena keep their vector.

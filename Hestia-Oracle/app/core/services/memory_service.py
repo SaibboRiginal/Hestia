@@ -13,6 +13,7 @@ import logging
 import time
 
 import requests
+from typing import Iterable
 from urllib.parse import urlparse, parse_qs
 
 from core.services.memory_intent import (
@@ -27,7 +28,7 @@ from core.services.memory_parsers import (
     parse_preference_actions,
     parse_subscription_actions,
 )
-from core.services import prompt_config
+from core.services import memory_relevance, prompt_config
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
@@ -44,6 +45,7 @@ MEMORY_CLASS_COMMITMENT = "assistant_commitment"
 NOTE_MAX_FACTS = 10
 NOTE_MAX_CHARS = 300
 RECALL_MAX = 20
+SIMILAR_MAX = 5000
 
 
 def fact_key(text: str) -> str:
@@ -80,7 +82,13 @@ class MemoryService:
         Optional PreferenceDomainClassifier for embedding-based domain assignment.
         When provided, ``save_memory`` auto-assigns domains via cosine similarity
         instead of trusting the LLM-supplied domain.
+    embed_fn / query_fn:
+        Vector of a memory (with its ``model``) / of a question for Archive's search (``query_vectors``). Without them
+        memories are found by words only.
     """
+
+    _embed = _query = _scales = None
+    keeper = None      # memory_vectors.VectorKeeper, set by the engine
 
     def __init__(
         self,
@@ -89,12 +97,18 @@ class MemoryService:
         scribe_agent,
         context_builder,
         pref_domain_classifier=None,
+        embed_fn=None,
+        query_fn=None,
+        scales=None,
     ) -> None:
         self.archive_url = archive_url
         self.hub_api_url = hub_api_url.rstrip("/")
         self.scribe = scribe_agent
         self.context_builder = context_builder
         self.pref_domain_classifier = pref_domain_classifier
+        self._embed = embed_fn
+        self._query = query_fn
+        self._scales = scales
 
     # ── Private HTTP helpers ──────────────────────────────────────────────────
 
@@ -171,8 +185,22 @@ class MemoryService:
         }
         if extra_fields:
             payload.update(extra_fields)
+        if memory_class == MEMORY_CLASS_PREFERENCE:
+            self._add_meaning(payload)
         created = self._route_archive("POST", "/memory", body=payload)
         return created is not None
+
+    def _add_meaning(self, payload: dict) -> None:
+        """Vector and areas of a memory about to be saved. Without a model it is saved all the same: the keeper adds
+        them later."""
+        vector = self._embed(payload["fact"]) if self._embed else []
+        if not vector:
+            return
+        payload["embedding"] = list(vector)
+        payload["embedding_model"] = getattr(vector, "model", "") or None
+        if not payload.get("domains") and self.pref_domain_classifier is not None:
+            payload["domains"] = self._classify(payload["fact"], vector)
+            payload["domain"] = payload["domains"][0]
 
     def _append_interaction_ledger(
         self,
@@ -495,40 +523,68 @@ class MemoryService:
                 "event=memory_tool_save_failed error=%s", exc)
             return (False, f"Memory save error: {exc}")
 
-    def search_memories(self, query: str) -> tuple[bool, list[dict]]:
-        """Search active user memories by keyword. Usable as an agent loop tool handler.
+    # ── Which memories count now (memory_relevance) ───────────────────────
 
-        Returns (ok, list_of_memory_dicts).
-        """
-        clean_query = str(query or "").strip().lower()
+    def _similar(self, question: str) -> tuple[list[dict], str]:
+        """Every memory with how alike it is to *question*, and the model that read it. ([], "") = no model answers."""
+        query = self._query(question) if self._query and question else {}
+        vectors = query.get("query_vectors") or []
+        if not vectors:
+            return [], ""
+        rows = self._route_archive("POST", "/memory/search/similar", body={
+            **query, "memory_class": MEMORY_CLASS_PREFERENCE, "limit": SIMILAR_MAX})
+        return (rows, str(vectors[0].get("model") or "")) if isinstance(rows, list) else ([], "")
+
+    def choose(self, message: str, previous: str = "", areas: Iterable[str] = ()) -> memory_relevance.Chosen:
+        """The memories for an answer to *message* (*previous*: the owner's message before it, *areas*: what Oracle
+        saw it is about)."""
         try:
-            all_memories = self._get_active_memory(
-                memory_class=MEMORY_CLASS_PREFERENCE) or []
+            rows = by_importance(self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE))
+        except MemoryUnavailable as exc:
+            logger.warning("[🔄] event=memories_unavailable error=%s fallback=none", exc)
+            return memory_relevance.Chosen()
+        if not rows:
+            return memory_relevance.Chosen()
+        question = memory_relevance.question_of(message, previous, areas)
+        similar, tag = self._similar(question)
+        if not similar:
+            logger.warning("[🔄] event=memories_by_words memories=%d reason=%s", len(rows),
+                           "no_vectors" if tag else "model_away")
+        from core.services import oracle_settings  # lazy: settings import the provider registry
+        chosen = memory_relevance.choose(
+            rows, question, similar=similar, tag=tag, scale=self._scales.known(tag) if self._scales else None,
+            limit=oracle_settings.get_int(oracle_settings.MEMORIES_PER_ANSWER, 1))
+        if self.keeper is not None:
+            self.keeper.look(rows)
+        logger.info("event=memories_chosen general=%d fitting=%d others=%d model=%s", len(chosen.general),
+                    len(chosen.fitting), chosen.others, tag)
+        return chosen
+
+    def general_facts(self) -> list[str]:
+        """The memories that count in every answer."""
+        try:
+            rows = by_importance(self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE))
+        except MemoryUnavailable:
+            return []
+        return [str(r.get("fact") or "") for r in rows if memory_relevance.is_general(r)][:memory_relevance.GENERAL_MAX]
+
+    def search_memories(self, query: str) -> tuple[bool, list[dict]]:
+        """Active memories that match *query*, the best first: by words and by meaning. Usable as an agent loop tool
+        handler. Returns (ok, list_of_memory_dicts)."""
+        clean_query = " ".join(str(query or "").split())
+        try:
+            rows = self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or []
             if not clean_query:
-                return (True, all_memories[:20])
-
-            # Simple relevance: keyword overlap on fact text
-            scored: list[tuple[int, dict]] = []
-            for mem in all_memories:
-                if not isinstance(mem, dict):
-                    continue
-                fact_text = str(mem.get("fact", "")).strip().lower()
-                if not fact_text:
-                    continue
-                # Stemmed words: «working» finds «The user works…» (bench 2026-10-30: «forget where I work»
-                # found nothing, so nothing was forgotten).
-                score = sum(1 for word in clean_query.split() if word in fact_text) + len(
-                    _fact_tokens(clean_query) & _fact_tokens(fact_text))
-                if score > 0:
-                    scored.append((score, mem))
-
-            scored.sort(key=lambda item: item[0], reverse=True)
-            results = [mem for _, mem in scored[:15]]
-            logger.info(
-                "event=memory_tool_search query=%s results=%s",
-                clean_query,
-                len(results),
-            )
+                return (True, rows[:20])
+            similar, tag = self._similar(clean_query)
+            by_id = {str(r.get("id")): r for r in rows}
+            alike = {str(r.get("id")): float(r.get("_similarity") or 0) for r in similar
+                     if r.get("embedding_model") == tag}
+            wanted = memory_relevance.fitting_ids(alike, self._scales.known(tag) if self._scales else None, 10)
+            wanted += [str(r.get("id")) for r in memory_relevance.by_words(clean_query, rows)]
+            results = [by_id[i] for i in dict.fromkeys(wanted) if i in by_id][:15]
+            logger.info("event=memory_tool_search query_len=%d results=%d by_meaning=%s", len(clean_query), len(results),
+                        bool(alike))
             return (True, results)
         except Exception as exc:
             logger.warning(
@@ -537,11 +593,11 @@ class MemoryService:
 
     # ── Notes from external AIs (memory_note / memory_recall) ───────────────
 
-    def _classify(self, fact: str) -> list[str]:
+    def _classify(self, fact: str, vector: list[float] | None = None) -> list[str]:
         if self.pref_domain_classifier is None:
             return ["general"]
         try:
-            return self.pref_domain_classifier.classify(fact) or ["general"]
+            return self.pref_domain_classifier.classify(fact, vector) or ["general"]
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=memory_note_classify_failed error=%s", exc)
             return ["general"]
@@ -592,7 +648,7 @@ class MemoryService:
         return (True, {"saved": saved, "skipped": skipped})
 
     def recall(self, query: str = "") -> tuple[bool, list[dict] | str]:
-        """What Hestia knows about the user (keyword match), compact rows for an external AI."""
+        """What Hestia knows about the user on a topic, compact rows for an external AI."""
         ok, rows = self.search_memories(query)
         if not ok:
             return (False, rows)

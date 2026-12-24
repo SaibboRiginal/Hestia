@@ -299,6 +299,12 @@ flowchart LR
 ### Memory learning and performance flow (same dossier, W3)
 - Athena consolidation → Archive memory + `athena-store` learning row; «Cancel» → Athena → Archive PATCH memory.
   Memory review → proposals → Hermes card → Athena apply/dismiss.
+
+### Memories that fit a message (dossier `docs/work/2026-12-24-memory-by-meaning`)
+- Chat turn → Oracle embeds the message → Hub → Archive `/api/memory/active` + `/api/memory/search/similar` → the «general»
+  memories and those that fit → prompt.
+- Start of Oracle or a turn that finds something missing → background thread: Archive `/api/memory/active`,
+  `/api/documents/vectors/stale` → memory model → `PUT /api/memory/vectors`, `PUT /api/documents/vectors`.
 - Argus monitor cycle → performance sample (Docker socket read-only, Hub `/health`, Archive `/api/blobs/usage` via
   Hub) → alert worker → Hermes. Atlas recipe broken → WARNING log → Argus log alert / Forge proposal.
 - Telegram export/import: Telegram → Hub → each module `/api/transfer/*` (the client orchestrates, like the WebUI).

@@ -329,7 +329,7 @@ class SkillCurator:
         try:
             all_skills = self._route_archive(
                 "GET", "/api/memory/active", query={
-                    "memory_class": "skill", "limit": "200",
+                    "memory_class": "skill", "limit": "200", "include_embedding": "true",
                 }) or []
             if not isinstance(all_skills, list):
                 return {}

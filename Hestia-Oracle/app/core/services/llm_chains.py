@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from typing import Any, Iterator
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
-from core.services import llm_bus
+from core.services import embedding_phrases, llm_bus
 
 logger = logging.getLogger("hestia_oracle.llm_chains")
 
@@ -252,6 +252,11 @@ def models_state(use_case: str = GENERAL) -> dict:
 def step_tag(step: dict) -> str:
     """``provider/model``: the name a stored vector keeps of the model that made it."""
     return f"{step.get('provider', '')}/{step.get('model', '')}"
+
+
+def vector_tag(step: dict) -> str:
+    """The name kept with a vector: ``step_tag`` plus the mark of the opening phrases it was made with."""
+    return step_tag(step) + embedding_phrases.mark(step)
 
 
 def last_answered() -> dict | None:
@@ -526,7 +531,7 @@ class ChainAgent:
             with self._usage(index, step) as usage:
                 try:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
-                        result = agent.embed(*args, **kwargs)
+                        result = agent.embed(embedding_phrases.apply(step, *args, **kwargs))
                     else:
                         result = _in_line(step["provider"], self.use_case,
                                           lambda: getattr(agent, method)(*args, **kwargs))
@@ -600,45 +605,53 @@ class ChainAgent:
     # A vector is only comparable with vectors of the same model: what is stored records its model
     # (``embed_tagged``), a search embeds the query with every model it can reach (``embed_all``) and Archive
     # compares each row with the query of its own model. Rows stored before models were recorded belong to the
-    # chain's first model (``primary_tag``).
+    # chain's first model (``primary_tag``). Models read a question and a text with different opening phrases
+    # (``embedding_phrases``): vectors made with them carry a mark (``vector_tag``).
     def primary_tag(self) -> str:
+        """Model of the rows stored before models were recorded (they had no phrases)."""
         steps = chain_steps(self.use_case)
         return step_tag(steps[0]) if steps else ""
 
-    def embed_tagged(self, text: str) -> tuple[list[float], str]:
+    def current_tag(self) -> str:
+        """Tag of the vectors made now by the chain's first model."""
+        steps = chain_steps(self.use_case)
+        return vector_tag(steps[0]) if steps else ""
+
+    def embed_tagged(self, text: str, side: str = embedding_phrases.DOCUMENT) -> tuple[list[float], str]:
         """Vector of the first step that answers, with the model that made it (``provider/model``)."""
-        vector = self._call("embed", text)
+        vector = self._call("embed", text, side=side)
         answered = last_answered() or {}
-        return vector, step_tag(answered) if answered.get("provider") else ""
+        return vector, vector_tag(answered) if answered.get("provider") else ""
 
     def embed_all(self, text: str) -> list[dict]:
-        """``[{model, vector}]`` from every step usable now (a search compares each stored row with its own model)."""
+        """``[{model, vector}]`` of a question from every step usable now (a search compares each stored row with its
+        own model). A model with phrases also answers for its rows made without them, until they are made again."""
         from core.services import llm_usage
         out: list[dict] = []
         errors: list[str] = []
         for index, step, agent in self.steps():
             with self._usage(index, step) as usage:
                 try:
-                    vector = agent.embed(text)
+                    vector = agent.embed(embedding_phrases.apply(step, text, embedding_phrases.QUERY))
                 except Exception as exc:
                     self._failed(step, exc, errors, usage)
                     continue
             llm_usage.finish(usage)
             if vector:
-                out.append({"model": step_tag(step), "vector": vector})
+                out.extend({"model": tag, "vector": vector} for tag in dict.fromkeys((vector_tag(step), step_tag(step))))
         if not out:
             raise self._exhausted(errors)
         note_outcome(self.use_case, 0)
         return out
 
-    def embed_with(self, tag: str, text: str) -> list[float]:
-        """Vector made by one given model of the chain (``provider/model``); [] when it is not usable now."""
+    def embed_with(self, tag: str, text: str, side: str = embedding_phrases.DOCUMENT) -> list[float]:
+        """Vector made by one given model of the chain (``vector_tag``); [] when it is not usable now."""
         for index, step, agent in self.steps():
-            if step_tag(step) != tag:
+            if vector_tag(step) != tag:
                 continue
             with self._usage(index, step) as usage:
                 try:
-                    vector = agent.embed(text)
+                    vector = agent.embed(embedding_phrases.apply(step, text, side))
                 except Exception as exc:
                     self._failed(step, exc, [], usage)
                     return []

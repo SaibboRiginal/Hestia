@@ -176,7 +176,8 @@ class TestContextStats:
         eng._hub.get_history.return_value = [{"role": "user", "content": "ciao"}]
         eng._mcp = MagicMock()
         eng._mcp.list_tools.return_value = [{"name": "t"}] * 3
-        eng._load_preferences = lambda *_a, **_k: []
+        eng._memory_service = MagicMock()
+        eng._memory_service.general_facts.return_value = []
         eng._agents = MagicMock()
         eng._agents.generic.provider, eng._agents.generic.model_name = provider, model
         return eng

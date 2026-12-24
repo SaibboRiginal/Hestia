@@ -8,7 +8,7 @@ from typing import Iterator, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from .. import models, schemas, database, vectors
 
@@ -37,6 +37,7 @@ def get_active_preferences(
     domain: Optional[str] = None,
     memory_class: Optional[str] = None,
     limit: int = 1000,
+    include_embedding: bool = False,
     db: Session = Depends(database.get_db),
 ):
     """Return active memories, optionally scoped to a domain (includes 'general')
@@ -47,15 +48,43 @@ def get_active_preferences(
 
     The rows of the domain ``user_controls`` (a JSON written by Oracle up to 1.0.3, read by nobody) are not memories:
     they come only to who asks for that domain, never in the lists the owner reads or a clean-up works on.
+
+    The vectors stay in the database (768 numbers each) unless ``include_embedding=true`` (Athena's skill curator).
     """
-    q = db.query(models.UserPreference).filter(models.UserPreference.is_active == True)  # noqa: E712
+    q = db.query(models.UserPreference)
+    if include_embedding is not True:
+        q = q.options(defer(models.UserPreference.embedding))
+    q = q.filter(models.UserPreference.is_active == True)  # noqa: E712
     if domain:
         q = q.filter(models.UserPreference.domain.in_([domain, "general"]))
     else:
         q = q.filter(models.UserPreference.domain.is_distinct_from(CONTROL_DOMAIN))
     if memory_class:
         q = q.filter(models.UserPreference.memory_class == memory_class)
-    return q.order_by(models.UserPreference.id.desc()).limit(max(1, min(limit, 5000))).all()
+    rows = q.order_by(models.UserPreference.id.desc()).limit(max(1, min(limit, 5000))).all()
+    if include_embedding is True:
+        return rows
+    fields = [f for f in schemas.PreferenceResponse.model_fields if f != "embedding"]
+    return [{f: getattr(r, f, None) for f in fields} for r in rows]
+
+
+@router.put("/api/memory/vectors")
+def set_memory_vectors(req: schemas.VectorUpdate, db: Session = Depends(database.get_db)):
+    """Vectors made again (another memory model), with the areas they give. The memory itself did not change: its
+    ``updated_at`` stays, so an undo or an import does not take it for edited."""
+    done = 0
+    for item in req.items:
+        if not vectors.fits(item.embedding, models.UserPreference.embedding):
+            logger.warning("[🔄] event=memory_vector_dim_mismatch id=%s got=%d (skipped)", item.id, len(item.embedding))
+            continue
+        values = {"embedding": item.embedding, "embedding_model": vectors.tag(item.embedding, item.embedding_model),
+                  "updated_at": models.UserPreference.updated_at}
+        if item.domains:
+            values.update(domains=item.domains, domain=item.domains[0])
+        done += db.query(models.UserPreference).filter(models.UserPreference.id == item.id).update(
+            values, synchronize_session=False)
+    db.commit()
+    return {"updated": done}
 
 
 @router.get("/api/memory/{pref_id}", response_model=schemas.PreferenceResponse)
@@ -135,7 +164,7 @@ def _similar(db: Session, distance_expr, body: dict) -> list[dict]:
     """Top active memories by *distance_expr* (filters memory_class / domain from *body*)."""
     memory_class = body.get("memory_class")
     domain = body.get("domain")
-    limit = max(1, min(int(body.get("limit", 5)), 20))
+    limit = max(1, min(int(body.get("limit", 5)), 5000))
 
     distance = distance_expr.label("distance")
     q = db.query(models.UserPreference, distance).filter(
@@ -166,6 +195,7 @@ def _similar(db: Session, distance_expr, body: dict) -> list[dict]:
             "is_active": row.is_active,
             "memory_class": row.memory_class,
             "domains": row.domains,
+            "embedding_model": row.embedding_model,
             "extra_data": row.extra_data,
             "created_at": row.created_at.isoformat() if row.created_at else None,
             "updated_at": row.updated_at.isoformat() if row.updated_at else None,

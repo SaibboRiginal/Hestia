@@ -49,7 +49,7 @@ def test_the_control_state_is_no_memory():
 
     def asked(call) -> str:                 # the conditions given to the database, whatever the vector column is
         q = MagicMock()
-        q.filter.return_value = q
+        q.filter.return_value = q.options.return_value = q
         call(MagicMock(query=MagicMock(return_value=q)))
         return " ".join(str(a) for c in q.filter.call_args_list for a in c.args)
 
@@ -100,5 +100,61 @@ def test_ranking_filters_and_similarity_on_postgres():
         db.rollback()
         db.execute(text("DELETE FROM user_preferences WHERE fact LIKE 'simtest:%'"))
         db.commit()
+        db.close()
+        engine.dispose()
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not URL, reason="needs ARCHIVE_TEST_PG_URL")
+def test_vectors_made_again_change_nothing_else_on_postgres():
+    """Another memory model: memories, passages and documents get its vector, the rest of the row stays as it is."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+
+    from app import models, schema, schemas
+    from app.routers.documents import set_vectors, stale_vectors
+    from app.routers.memory import get_active_preferences, set_memory_vectors
+
+    engine = create_engine(URL)
+    schema.migrate(engine)
+    db = sessionmaker(bind=engine)()
+    doc_id = "vectest-doc"
+
+    def clean():
+        db.rollback()
+        db.query(models.UserPreference).filter(models.UserPreference.fact == "vectest:memory").delete()
+        db.query(models.DocumentChunk).filter(models.DocumentChunk.document_id == doc_id).delete()
+        db.query(models.DocumentRecord).filter(models.DocumentRecord.document_id == doc_id).delete()
+        db.commit()
+    try:
+        clean()
+        memory = models.UserPreference(fact="vectest:memory", domain="general", memory_class="vectest", is_active=True)
+        db.add(memory)
+        db.add(models.DocumentRecord(document_id=doc_id, session_id="vectest", mime_type="text/plain", title="Bill", extracted_text="x" * 900, embedding=_vec(1.0),
+                                     embedding_model="old"))
+        db.flush()
+        db.add(models.DocumentChunk(document_id=doc_id, chunk_index=0, chunk_text="part", embedding=_vec(1.0),
+                                    embedding_model="new"))
+        db.commit()
+        before = memory.updated_at
+
+        item = {"embedding": _vec(1.0), "embedding_model": "new"}
+        assert set_memory_vectors(schemas.VectorUpdate(items=[
+            {**item, "id": memory.id, "domains": ["clothing", "work"]},
+            {**item, "id": memory.id, "embedding": [1.0]}]), db=db) == {"updated": 1}     # the wrong size is refused
+        db.refresh(memory)
+        assert (memory.domain, memory.domains, memory.embedding_model) == ("clothing", ["clothing", "work"], "new")
+        assert memory.updated_at == before
+        row = get_active_preferences(memory_class="vectest", db=db)[0]
+        assert row["embedding_model"] == "new" and "embedding" not in row
+
+        assert [r for r in stale_vectors("new", "chunk", db=db) if r["title"] == "Bill"] == []
+        old = [r for r in stale_vectors("new", "document", limit=100, db=db) if r["title"] == "Bill"]
+        assert len(old) == 1 and len(old[0]["text"]) == 400
+        assert set_vectors(schemas.VectorUpdate(kind="document", items=[{**item, "id": old[0]["id"]}]),
+                           db=db) == {"updated": 1}
+        assert [r for r in stale_vectors("new", "document", limit=100, db=db) if r["title"] == "Bill"] == []
+    finally:
+        clean()
         db.close()
         engine.dispose()

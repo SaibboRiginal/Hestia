@@ -505,3 +505,5 @@ Athena declares `capabilities.mcp_endpoint`: until then its 15 tools (the day, t
 learned, the memory review, the docs check) reached no client. Its area in the chat is `athena`.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): the skill curator asks Archive for the skills with their vectors (`include_embedding=true`), which the list of memories now leaves out. A memory Athena saves has no vector or area: Oracle adds them at the next turn.
