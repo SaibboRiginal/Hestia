@@ -14312,6 +14312,8 @@ paths:
       parameters:
         - {name: module, in: path, required: true, schema: {type: string}}
         - {name: path, in: path, required: true, schema: {type: string}}
+        - {name: X-Hestia-Op, in: header, required: false, schema: {type: string, maxLength: 64}, description: "name of a write that waited on a device: sent again, it is done once ({already_done: true})"}
+        - {name: X-Hestia-At, in: header, required: false, schema: {type: string, format: date-time}, description: "when it really happened (at most 60 days back)"}
       responses:
         "200": {description: module answer (status code passed through)}
         "403": {description: path outside the module's api_prefix}

@@ -23,7 +23,7 @@ from hestia_common.agenda_client import job_rule, tells
 from hestia_common.display import action, display, item, number
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
-from hestia_common.plugin_client import page, quick_action, widget
+from hestia_common.plugin_client import on_device, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings
 from hestia_common.settings_client import setting
 from hestia_common.signals_client import Signals, signals_rule
@@ -277,7 +277,8 @@ kit.agenda_rules(lambda: [
     signals_rule("psyche", tr("Mood"), path=f"{API}/signals/run", tz=kit.tz),
 ])
 kit.on_warm(signals.changed)
-kit.webui(icon="smile", color="yellow", description="How you are over time: days, energy, trend.",
+kit.webui(offline=on_device(writes=[
+            f"POST {API}", f"POST {API}/tap", f"POST {API}/checkin"]), icon="smile", color="yellow", description="How you are over time: days, energy, trend.",
           pages=[page("mood", "Mood", element="psyche-mood", icon="smile", order=240, inside="Today",
                       help="How you feel day by day. When you say how you are in chat («today I'm tired») the assistant records it by itself; here you see it, fix it or remove it."),
                  page("trend", "How I'm doing", element="psyche-trend", detail=True, parent="mood"),

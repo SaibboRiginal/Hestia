@@ -39,6 +39,7 @@ export class HygieiaJournal extends HestiaElement {
     this.saving = true;
     const r = await call(this.host, 'POST', `${API}/journal`, { body: { date: this.date, entries: [{ area: this.area, scores: this.scores, tags: this.tags, note: this.note }] } });
     this.saving = false;
+    if (r.status === 202) { this.scores = {}; this.tags = []; this.note = ''; }        // no network: it waits on the device
     if (r.ok) { this.host.toast(tr('Noted in the diary'), 'success'); this.scores = {}; this.tags = []; this.note = ''; this.load(); }
   }
   private async drop(id: string) {

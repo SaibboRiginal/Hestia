@@ -146,6 +146,19 @@ def search(id: str, label: str, path: str, *, icon: str = "", order: int = 100) 
     return {"id": id, "label": label, "path": path, "icon": icon, "order": int(order)}
 
 
+def on_device(*, hide: list[str] | None = None, paths: list[str] | None = None, prices: bool = False,
+              writes: list[str] | None = None) -> dict:
+    """What a device may keep of this module, to open its pages without network. ``hide`` = fields never written on the
+    device (money: prices, amounts); ``paths`` = only the answers under these addresses (empty = all the module's);
+    ``prices`` = the sums written in its texts are not the owner's money (the price of a house) and may stay;
+    ``writes`` = «POST /api/x/*/done»: what the owner may do without network (``*`` = one piece of the address). It waits
+    on the device and leaves by itself, once, with the time it happened (``hestia_common.occurred``). Only things that
+    are still right hours later: never a command (a light, a send) or something whose answer the page needs.
+    Expenses, costs and bank data never stay on a device: a module that has only those declares nothing."""
+    return {"hide": sorted(set(hide or [])), "paths": list(paths or []), **({"prices": True} if prices else {}),
+            "writes": list(writes or [])}
+
+
 class PluginClient:
     """Builds the module's manifest, serves it and the bundle files, and gives the Hub capabilities."""
 
@@ -175,6 +188,9 @@ class PluginClient:
             raise ValueError("api_prefix must look like /api/<something>/")
         block: dict[str, Any] = {"entry": f"/ui/{client}/{entry}" if entry else "", "api_prefix": api_prefix,
                                  "sdk": SDK_VERSION}
+        keep = contributions.pop("offline", None)
+        if keep:
+            block["offline"] = keep
         for key, items in contributions.items():
             kind = key[:-1] if key.endswith("s") else key
             if kind not in UI_KINDS:
@@ -186,10 +202,15 @@ class PluginClient:
 
     def webui(self, *, entry: str, api_prefix: str = "/api/ui/", pages: list | None = None,
               widgets: list | None = None, quick_actions: list | None = None,
-              settings_panels: list | None = None, searches: list | None = None) -> "PluginClient":
+              settings_panels: list | None = None, searches: list | None = None,
+              offline: dict | None = None) -> "PluginClient":
+        """``offline`` = :func:`on_device` when the owner's devices may keep this module's answers (dossier
+        ``2026-12-24-app-on-phone-and-tablet``). Without it nothing of the module stays on a device."""
         extra = {"settings_panel": settings_panels} if settings_panels else {}
         if searches:
             extra["search"] = searches
+        if offline:
+            extra["offline"] = offline
         return self.client("webui", entry=entry, api_prefix=api_prefix, page=pages or [],
                            widget=widgets or [], quick_action=quick_actions or [], **extra)
 

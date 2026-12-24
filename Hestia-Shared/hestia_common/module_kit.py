@@ -29,6 +29,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
 import requests
+from hestia_common import occurred
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language; owner words per language
 from hestia_common.typed_numbers import typed_number
 
@@ -49,7 +50,7 @@ class StoreUnavailable(RuntimeError):
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return occurred.now().isoformat()
 
 
 def parse_dt(value: Any) -> datetime | None:
@@ -389,6 +390,7 @@ class ModuleKit:
         app = FastAPI(title=f"Hestia-{name.capitalize()}", version=self.version)
         input_errors.accept(app)
         accept_home_pages(app)
+        occurred.accept(app)     # a thing marked without network keeps its own time
 
         @app.exception_handler(Invalid)
         async def _invalid(_: Request, exc: Invalid):
@@ -464,14 +466,14 @@ class ModuleKit:
         self._searches.append(_provider(id, label, path, icon=icon, order=order))
 
     def webui(self, *, icon: str, color: str, description: str, pages: list, widgets: list | None = None,
-              quick_actions: list | None = None) -> Any:
+              quick_actions: list | None = None, offline: dict | None = None) -> Any:
         """The module's WebUI plugin (bundle ``ui/`` → ``<dist>/webui/<name>.js``, built in the image): manifest
         router + Hub capabilities. ``<NAME>_UI_DIST`` overrides the folder (default ``/code/ui/dist``)."""
         from .plugin_client import PluginClient
         ui = PluginClient(self.name, title=self.title, icon=icon, color=color, description=description,
                           dist=os.getenv(f"{self.name.upper()}_UI_DIST", "/code/ui/dist"), version=self.version)
         ui.webui(entry=f"{self.name}.js", api_prefix=f"{self.api}/", pages=pages, widgets=widgets or [],
-                 quick_actions=quick_actions or [], searches=list(self._searches))
+                 quick_actions=quick_actions or [], searches=list(self._searches), offline=offline)
         self.app.include_router(ui.router())
         self.capabilities(lambda: ui.capabilities(self.base_url))
         self.ui = ui

@@ -32,7 +32,7 @@ from hestia_common.typed_numbers import typed_number
 from hestia_common.display import action, display, item, localized
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common import search as finder
-from hestia_common.plugin_client import PluginClient, page, quick_action, search, widget
+from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
@@ -855,6 +855,7 @@ ui = PluginClient("hercules", title="Training", icon="dumbbell", color="red",
                   description="Programs, live workout even offline, records and progress.", dist=UI_DIST,
                   version=SERVICE_VERSION)
 ui.webui(
+    offline=on_device(),
     entry="hercules.js", api_prefix=f"{API}/",
     searches=[search("workouts", "Workouts", f"{API}/search/workouts", icon="dumbbell", order=50)],
     pages=[page("training", "Training", element="hercules-week", icon="dumbbell", order=30, inside="This week",

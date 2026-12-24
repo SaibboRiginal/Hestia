@@ -78,3 +78,5 @@ Near dates are said as «today», «tomorrow», «in N days» in the cards.
 A person is found in the owner's words (`hestia_common.search.named`).
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the date of a contact is checked and an older one never replaces a newer; with «hear from them every N days» and no contact yet the days count from when it was asked (``contact_since``); the same date label is changed, not added twice; a deleted person takes along their contacts.
+
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; what is done in the house can be marked without network and leaves later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).

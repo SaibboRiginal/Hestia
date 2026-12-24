@@ -66,6 +66,7 @@ export class KairosList extends Base {
   }
   private async save() {
     const r = await call(this.host, 'POST', '', this.draft);
+    if (r.status === 202) { this.adding = false; this.draft = {}; }        // no network: it waits on the device
     if (r.ok) { this.adding = false; this.draft = {}; this.host.toast(tr('Deadline saved, it\'s also in the calendar'), 'success'); this.load(); }
   }
   private async act(d: any, what: 'done' | 'confirm' | 'dismiss' | 'snooze') {

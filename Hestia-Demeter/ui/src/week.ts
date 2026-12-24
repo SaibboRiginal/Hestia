@@ -44,9 +44,9 @@ export class DemeterWeek extends HestiaElement {
   private async buy(x: any) {
     this.shop = { ...this.shop, items: this.shop.items.map((i: any) => i.id === x.id ? { ...i, done: !x.done } : i) };
     const r = await call(this.host, 'PUT', `/shopping/${x.id}`, { done: !x.done });
-    if (!r.ok) await this.load();
+    if (!r.ok && r.status !== 202) await this.load();
   }
-  private async put(e: Event) { e.preventDefault(); const r = await call(this.host, 'POST', '/shopping', { text: this.add }); if (r.ok) { this.add = ''; this.shop = r.data; } }
+  private async put(e: Event) { e.preventDefault(); const r = await call(this.host, 'POST', '/shopping', { text: this.add }); if (r.ok || r.status === 202) this.add = ''; if (r.ok) this.shop = r.data; }
   private async drop(x: any) { const r = await call(this.host, 'DELETE', `/shopping/${x.id}`); if (r.ok) await this.load(); }
 
   // ── words ───────────────────────────────────────────────────────────

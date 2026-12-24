@@ -40,8 +40,17 @@ export class HestiaElement extends LitElement {
     this.addEventListener('hxk-seat', (e: Event) => { e.stopPropagation(); this.host?.seat?.((e as CustomEvent).detail); });
   }
 
+  /** An element that reads with `load()` and says nothing else reads again when its data changed meanwhile
+   *  (the page opens with the copy kept on the device, the true answer comes after). */
+  protected firstUpdated(_changed?: unknown): void {
+    const me = this as unknown as { load?: () => unknown };
+    if (typeof me.load === 'function' && !this._told.has('refresh')) this.onHost('refresh', () => void me.load!());
+  }
+  private _told = new Set<HostEvent>();
+
   /** Subscribe to a host event for the element's lifetime. */
   protected onHost(event: HostEvent, cb: () => void): void {
+    this._told.add(event);
     if (this.host) this._offs.push(this.host.on(event, cb));
   }
 
@@ -57,6 +66,7 @@ export class HestiaElement extends LitElement {
     super.disconnectedCallback();
     this._offs.forEach(off => off());
     this._offs = [];
+    this._told.clear();
   }
 }
 

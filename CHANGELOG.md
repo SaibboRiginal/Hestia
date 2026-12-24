@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- The pages open at once also without network, with the last copy kept on the phone, tablet or computer, and what you mark meanwhile waits there and leaves by itself with its own time, once. Expenses, prices and bank data are never kept → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - Devices and access: a new phone, tablet or computer enters only when you approve it and both show the same number, an authenticator app and recovery codes protect who enters from outside home, a lost device is blocked together with Telegram and the way from outside; the inner doors of Hestia no longer answer to everybody on the home wifi → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - The assistant remembers everything you tell her, no longer only ten things at a time: each memory has its area and only those that fit what you ask come up (no food when you ask about clothes), found by meaning in any language; with another memory model everything is read again by itself → `docs/work/2026-12-24-memory-by-meaning/` [ext-chat]
 - The voice works on a small computer too (Raspberry): it is installed there, with a cloud service or light local models recommended, a link to get each service's key, and a clear message when it does not answer → `docs/work/2026-12-24-any-local-model/` [ext-chat]

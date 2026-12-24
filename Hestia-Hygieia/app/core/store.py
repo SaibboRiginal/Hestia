@@ -11,6 +11,8 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
+from hestia_common import occurred
+
 from .hub import Hub, HubError
 
 logger = logging.getLogger("hestia_hygieia.store")
@@ -19,7 +21,7 @@ KINDS = ("product", "event", "routine", "version", "log", "journal", "option", "
 
 
 def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return occurred.now().isoformat()
 
 
 def parse_dt(value: Any) -> datetime | None:

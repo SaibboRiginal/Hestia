@@ -38,7 +38,7 @@ from .modules.service import HermesService, StorageUnavailable
 from .modules import ui_view, webpush
 from .modules.notifications import public_voice as notifications_public_voice
 from hestia_common import input_errors
-from hestia_common.plugin_client import PluginClient, page, widget
+from hestia_common.plugin_client import PluginClient, on_device, page, widget
 from hestia_common.voice_usecases import capabilities as voice_capabilities
 from .modules.notifications import VOICE_USECASES
 from hestia_common import recap
@@ -70,7 +70,7 @@ service = HermesService()
 ui = PluginClient("hermes", title="Notifications", icon="bell", color="teal", kind="core", dist=UI_DIST,
                   description="Notifications and where they arrived: held back, silent, withdrawn, answered.",
                   version=SERVICE_VERSION)
-ui.webui(entry="hermes.js", api_prefix="/api/ui/",
+ui.webui(offline=on_device(), entry="hermes.js", api_prefix="/api/ui/",
          pages=[page("notifications", "Notifications", element="hermes-inbox", icon="bell", order=140, place="notifications",
                      badge={"source": "/api/ui/inbox/counts", "field": "unread"},
                      help="The list of notifications, the same on every client (read here = read on Telegram): to read, to answer, all; the buttons answer the module that asked."),

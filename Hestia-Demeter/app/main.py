@@ -23,7 +23,7 @@ from hestia_common import recap
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
-from hestia_common.plugin_client import page, widget
+from hestia_common.plugin_client import on_device, page, widget
 from hestia_common.module_kit import ModuleKit, NotFound
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
 from hestia_common.transfer import StoreSection, Transfer
@@ -429,7 +429,10 @@ kit.caps.update({**recap.capabilities(), **llm_capabilities([
     usecase(MENU_USE, "Nutrition · ideas for meals", chain="fast",
             help="Finds dishes for the next meal and for the empty meals of the week, and what to buy for them.")])})
 kit.capabilities(transfer.capabilities)
-kit.webui(icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
+kit.webui(offline=on_device(writes=[
+            f"POST {API}/meals", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
+            f"PUT {API}/plan", f"DELETE {API}/plan", f"POST {API}/shopping", f"PUT {API}/shopping/*",
+            f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
           pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today",
                       help="What you ate today and what is left, an idea for the next meal, the supplements to take."),
                  page("week", "The week at the table", element="demeter-week", icon="calendar", order=81, parent="today", detail=True,

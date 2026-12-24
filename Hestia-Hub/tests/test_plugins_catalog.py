@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from hestia_common.plugin_client import PluginClient, page, quick_action, widget
+from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
 import modules.discovery as disc
 from modules.registry import ServiceRegistry
 
@@ -179,3 +179,20 @@ def test_search_helper_matches_words_without_accents_and_ranks_titles():
     assert finder.matches("cafe anna", "Café of Anna") and not finder.matches("", "anything")
     assert finder.results("  ", rows, title=lambda r: r["name"], link="x") == {"items": []}
     assert len(finder.results("a", rows, title=lambda r: r["name"], link="x", limit=1)["items"]) == 1
+
+
+@pytest.mark.unit
+class TestKeptOnTheDevice:
+    """Dossier 2026-12-24-app-on-phone-and-tablet: a module says what the owner's phone may keep; without a word, nothing."""
+
+    def test_only_who_declares_it(self, ui, tmp_path):
+        assert "offline" not in ui.manifest()["clients"]["webui"]
+        ui.webui(entry="scout.js", offline=on_device(hide=["price", "price"], paths=["/api/ui/houses"]))
+        assert ui.manifest()["clients"]["webui"]["offline"] == {"hide": ["price"], "paths": ["/api/ui/houses"], "writes": []}
+
+    def test_money_modules_keep_nothing(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[2]
+        for name in ("Plutus", "Iris", "Calliope", "Archive", "Hecate"):       # expenses, mail, papers, data, accounts
+            for f in (root / f"Hestia-{name}").rglob("*.py"):
+                assert "on_device" not in f.read_text(encoding="utf-8"), f

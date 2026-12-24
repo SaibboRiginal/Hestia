@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -26,12 +26,15 @@ network, with every tap instant. No domain, no paid service. Each device is reco
 2. **Connection state** always visible (at home · from outside · not connected, how many things wait), one action
    «Connect me»: home, then the last tunnel, else Telegram with a ready start command; the new address arrives by
    link and by Web Push, signed with the key exchanged when the device was approved. The home address can be edited.
-3. **Shared local copy and queue** in `webui-sdk`: pages read the device first, network after. A write carries an id
-   made on the device (sending twice does nothing) and the time it really happened. Deleted rows leave the device.
-   Limit 500 MB by default, reduced pictures. Hercules moves onto it.
+3. **Shared local copy and queue** in the WebUI's one door for module calls (`PluginsService.call`), so no page is
+   rewritten: with a slow or missing network a page opens with the last answer kept on the device and reads itself
+   again when the real one arrives. A write the module lists waits on the device and leaves by itself, in order, with
+   an id (sending twice does it once) and the time it really happened. What was not opened for longest leaves first,
+   over 500 MB (fixed). Hercules keeps its own copy of a live session, which already works this way.
    The owner's look (theme, style, characters, favourites, order) lives in Themis and is part of the copy, read before
    the first drawing: every device looks the same at once.
-   **Never kept on the device: expenses, costs, bank data**; a module declares what may be kept.
+   **Never kept on the device: expenses, costs, bank data**; a module declares what may be kept, and without a
+   declaration nothing of it is. Prices inside the other modules are taken out before writing.
 4. **Devices**: a key pair made on the device, not exportable; the server keeps the public part. List with client
    type (app, site, Telegram), place, last access, permissions; block and remove. A new device is approved with a
    matching number, once, at home too; from outside, or when approving from Telegram, also with the code of an
@@ -75,7 +78,7 @@ If the trial fails on a real phone: the same pages inside an Android app.
 
 ## 4. New feature checklist
 1. Real job: use the day's pages from the phone, anywhere. 2. Owner module: WebUI (devices, connection); each module
-declares its offline data. 3. Themis: space limit, length of the access. 4. Push (Web Push) for the new address.
+declares its offline data. 3. Themis: length of the access. 4. Push (Web Push) for the new address.
 5. The owner approves devices; the assistant never does. 6. WebUI page «Devices», Telegram «connettimi».
 7. Block and reactivate; every queued write has an undo. 8. hestia-webui.md, SETUP.md, swagger. 9. `tr` + catalog.
 

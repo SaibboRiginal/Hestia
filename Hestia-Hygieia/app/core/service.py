@@ -20,6 +20,7 @@ from .catalog import LEVEL_VALUE
 from .hub import HubError
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
+from hestia_common import occurred
 from hestia_common import photos
 from hestia_common.search import named
 from hestia_common.display import number
@@ -127,10 +128,10 @@ class Hygieia:
         return default if v is None else v
 
     def now(self) -> datetime:
-        return datetime.now(timezone.utc)
+        return occurred.now(timezone.utc)
 
     def today(self) -> date:
-        return datetime.now(self.tz).date()
+        return occurred.now(self.tz).date()
 
     def week_start(self) -> int:
         return 6 if self.setting(WEEK_START_KEY, "monday") == "sunday" else 0

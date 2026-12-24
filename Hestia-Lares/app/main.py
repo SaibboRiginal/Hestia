@@ -24,7 +24,7 @@ from hestia_common.connections import AddressConnector, Connections
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
-from hestia_common.plugin_client import page, quick_action, widget
+from hestia_common.plugin_client import on_device, page, quick_action, widget
 from hestia_common.presence_client import PresenceClient
 from hestia_common.settings_client import setting
 from hestia_common.transfer import StoreSection, Transfer
@@ -210,7 +210,7 @@ kit.capabilities(transfer.capabilities)
 kit.on_warm(ha_card.apply_now)          # Themis values are there once the module is warm
 kit.on_warm(lambda: threading.Thread(target=_listen, daemon=True, name="lares-ha-ws").start())
 app.include_router(connections.router())
-kit.webui(icon="home", color="teal", description="The house on Home Assistant: lights, shutters, climate, scenes, quick actions.",
+kit.webui(offline=on_device(), icon="home", color="teal", description="The house on Home Assistant: lights, shutters, climate, scenes, quick actions.",
           pages=[page("home", "Home", element="lares-home", icon="home", order=230,
                       help="The house now, the quick actions and all Home Assistant devices by type.")],
           widgets=[widget("home", "Home", element="lares-widget", sizes=["s", "m", "l"], size="m", auto=True,

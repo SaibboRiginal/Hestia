@@ -407,7 +407,8 @@ def discover_catalog(registry: ServiceRegistry, client: str = "", types: list[st
             # A module with connections but no page still needs its api_prefix known (WebUI proxy guard): empty entry.
             if block.get("entry") or block.get("connection"):
                 add(cl, "bundle", {"id": name, "module": name, "entry": block.get("entry") or "", "api_prefix": block.get("api_prefix", ""),
-                                   "sdk": block.get("sdk", ""), "version": manifest.get("version", ""), "online": online})
+                                   "sdk": block.get("sdk", ""), "version": manifest.get("version", ""), "online": online,
+                                   **({"offline": block["offline"]} if isinstance(block.get("offline"), dict) else {})})
             for kind in UI_TYPES:
                 if kind not in wanted:
                     continue

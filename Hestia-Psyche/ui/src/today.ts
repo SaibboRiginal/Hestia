@@ -39,6 +39,7 @@ export class PsycheMood extends HestiaElement {
     if (c) { if (await this.put(c.id, { mood })) this.host.toast(tr('Changed'), 'success', { label: tr('Undo'), run: () => this.put(c.id, { mood: c.mood }) }); }
     else {
       const r = await call(this.host, 'POST', '', { ...this.draft, mood, source: 'webui', date: this.day });
+      if (r.status === 202) { this.draft = {}; this.fresh = false; }        // no network: it waits on the device
       if (r.ok) {
         const kept = this.draft;
         this.draft = {}; this.fresh = false; this.host.event?.('mood_logged', { score: mood }); await this.load();

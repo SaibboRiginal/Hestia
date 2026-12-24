@@ -37,6 +37,7 @@ LLM_USECASES = [
     llm_usecase("athena.reflection", "Athena · reflection on your life", chain="strong",
                 help="Reads the signals of the areas and the links across weeks and writes the observations of the evening recap."),
 ]
+plugin_on_device = import_shared_symbol("hestia_common.plugin_client", "on_device")
 plugin_page = import_shared_symbol("hestia_common.plugin_client", "page")
 plugin_widget = import_shared_symbol("hestia_common.plugin_client", "widget")
 plugin_quick_action = import_shared_symbol("hestia_common.plugin_client", "quick_action")
@@ -174,6 +175,7 @@ ui = plugin_client("athena", title="Thoughts", icon="zap", color="amber", kind="
                    description="What {assistant} thinks on {g:her|his} own: observes, proposes, filters with the score, acts.",
                    version=SERVICE_VERSION)
 ui.webui(
+    offline=plugin_on_device(paths=["/api/athena/today"], hide=["headline"]),
     entry="athena.js", api_prefix=f"{API}/",
     pages=[plugin_page("diary", "Diary", element="athena-diary", icon="note", order=100, place="assistant",
                        help="What the assistant did, told you, learned and noticed, day by day, with the reason. Her questions wait on top: you answer there."),
