@@ -12,6 +12,8 @@ from __future__ import annotations
 import base64
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 import requests
@@ -37,7 +39,7 @@ from hestia_common.settings_client import SettingsClient, setting
 from .core import audio
 from .core.blocks import (CHAINS_KEY, COOLDOWN_KEY, DEFAULT_CHAINS, DEFAULT_PROVIDERS, EXTERNAL_KEY,
                           EXTERNAL_MODEL_KEY, FALLBACK_KEY, MODE_KEY, PROVIDERS_KEY, USECASES_KEY, Blocks,
-                          ChainExhausted)
+                          ChainExhausted, is_small)
 from .core.hub import Hub, HubError
 from .core.dictionary import Dictionary
 from .core.keep import Keep
@@ -146,6 +148,20 @@ def _notify(event: dict) -> None:
 
 
 blocks = Blocks(settings.get, _registry)
+
+
+def _know_the_computer(tries: int = 40, wait: float = 15) -> None:
+    """Small or not (Hephaestus says it, and may start after Echo): it changes the chains nobody touched."""
+    from hestia_common import model_fit
+    for _ in range(tries):
+        hw = model_fit.hardware(hub)
+        if hw:
+            blocks.small = is_small(hw)
+            logger.info("event=voice_computer_known small=%s ram_gb=%s", blocks.small, hw.get("ram_gb"))
+            return
+        time.sleep(wait)
+
+
 keep = Keep(hub, settings.get, _notify)
 dictionary = Dictionary(keep, settings.get)
 voiceprint = Voiceprint(keep, settings.get)
@@ -551,7 +567,7 @@ def models_prefetch():
 def _prefetch(chains: dict | None = None) -> dict:
     """``chains`` = the ones just written (Themis pushes the new value back a moment later)."""
     providers = settings.get(PROVIDERS_KEY, DEFAULT_PROVIDERS) or {}
-    chains = chains or settings.get(CHAINS_KEY, DEFAULT_CHAINS) or {}
+    chains = chains or blocks.chains()
     queued: list[str] = []
     for name in ("listen", "voice"):
         for step in (chains.get(name) or {}).get("steps") or []:
@@ -706,4 +722,5 @@ def startup():
     from hestia_common.startup_utils import start_hub_keepalive
     start_hub_keepalive(_register, logger=logger, name="echo-hub-keepalive")
     settings.start()
+    threading.Thread(target=_know_the_computer, name="echo-computer", daemon=True).start()
     agenda.register_async(_agenda_rules)

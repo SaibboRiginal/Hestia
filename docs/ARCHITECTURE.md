@@ -628,8 +628,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    in relay mode (`HUB_UPSTREAM_URL`, `HUB_NODE_TOKEN`, `HUB_NODE_ADDRESS`) and registers its modules (voice,
    training) on the central with a pairing token, through that Hub's door on the home network: `<satellite LAN address>:19031/host/<key>/<module>` (Atlas, outside Docker, too). A satellite's module
    answers first, the central's own copy is the fallback. The brain's local models can run on a satellite's video
-   card (Oracle provider `ollama` → `http://<satellite>:11434`). Roles from the installer: `all`, `central`,
-   `satellite`. Detail: `Hestia-Hub/hestia-hub.md` «Machines».
+   card (Oracle provider `ollama` → `http://<satellite>:11434`). Roles from the installer: `all`, `central`
+   (everything but Metis: the voice stays, with cloud or light local models on a small computer), `satellite`. Detail: `Hestia-Hub/hestia-hub.md` «Machines».
    Updates: Hephaestus moves `/repo` to the next tag (or `main`) and applies it to the running containers with a
    health check and an automatic way back («Aggiorna Hestia»); host software and satellites update by rerunning
    the installer.

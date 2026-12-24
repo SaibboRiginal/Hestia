@@ -52,7 +52,7 @@ JOIN_CODE=""
 CENTRAL_URL=""
 LAN_IP=""
 SATELLITE_SERVICES="hub echo metis"
-HEAVY_SERVICES="echo metis"
+HEAVY_SERVICES="metis"          # the voice weighs about 110 MB until a local model is used: it stays, with the cloud or a light voice
 
 # ── language ───────────────────────────────────────────────────────────────────────────────────────────────────
 # Messages are English, in the language of the computer (or --lang / HESTIA_LANG) when Hestia has a catalog for it:
@@ -124,7 +124,7 @@ Hestia installer (Linux, macOS)
   --dry-run             only print what it would do
   --no-browser          do not open the browser at the end
   --role all            everything on this machine (default)
-  --role central        always-on home, e.g. Raspberry Pi: everything but voice and training
+  --role central        always-on home, e.g. Raspberry Pi: everything but training
   --role satellite      voice and training here, near the graphics card; the rest stays on the central one
   --join CODE --central IP   link this machine as a satellite (code from System -> Machines on the central one)
 TXT

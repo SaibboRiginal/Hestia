@@ -10582,5 +10582,15 @@
   "There is already a recognised device: approve this one from there": "C'è già un dispositivo riconosciuto: approva questo da lì",
   "Do it from a recognised device": "Fallo da un dispositivo riconosciuto",
   "Telegram does not answer: try again": "Telegram non risponde: riprova",
-  "This device is no longer in the list": "Questo dispositivo non è più nella lista"
+  "This device is no longer in the list": "Questo dispositivo non è più nella lista",
+  "Understands what you say on this computer, but slowly: a cloud service answers sooner.": "Capisce quello che dici su questo computer, ma lentamente: un servizio cloud risponde prima.",
+  "The most natural voice, but too slow on this computer.": "La voce più naturale, ma troppo lenta su questo computer.",
+  "Very light and instant. Recommended for this computer.": "Leggerissima e immediata. Consigliata per questo computer.",
+  "The best one for this computer.": "Il più adatto a questo computer.",
+  "Free up to a daily limit. Recommended for listening.": "Gratis fino a un limite al giorno. Consigliato per l'ascolto.",
+  "Free up to a monthly limit, but it asks for a card.": "Gratis fino a un limite al mese, ma chiede una carta.",
+  "Very natural voices. About 10 minutes a month for free.": "Voci molto naturali. Circa 10 minuti al mese gratis.",
+  "Paid by use.": "A pagamento in base all'uso.",
+  "Too heavy for this computer.": "Troppo pesante per questo computer.",
+  "The voice doesn't answer right now: I'm trying again by myself. To go on without it press «Later».": "La voce ora non risponde: riprovo da sola. Per andare avanti senza premi «Più tardi»."
 }

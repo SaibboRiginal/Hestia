@@ -699,7 +699,7 @@ dossier `docs/work/2026-12-24-any-local-model`) shows under the list the recomme
 library and Hugging Face, each version with its size and whether it suits the computer, «Download» with its progress and
 «Stop»; the one downloaded becomes the choice at once. Ascolto and Voce have it too, on Echo (`library` = `listen` | `voice`):
 any faster-whisper model, the voices other people publish; «Search again» there keeps what was chosen. When the models cannot be read (a module restarting) the step says so and reads them again by itself, instead of «no program found». Ascolto and Voce are not among the steps when
-`voice_available` is false (Hephaestus: a «central» home is installed without the voice and no other computer gives it). «Cloud» = one row per service that
+`voice_available` is false (Hephaestus: a «central» home installed up to 1.1.1 has no voice). Notes and «Recommended» come from Echo, which knows whether the computer is small; each cloud service links to its key page. «Cloud» = one row per service that
 opens in place: key typed once and tried in a second (a saved key is checked by itself), «The key works» with
 the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key (or
 the Claude code) is already saved, in every step. Modelli lists only chat models and has a tab per mode

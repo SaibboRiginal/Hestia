@@ -29,6 +29,9 @@ const KEY_LINKS: Record<string, string> = {
   deepseek: 'https://platform.deepseek.com/api_keys',
   anthropic: 'https://console.anthropic.com/settings/keys',
   openai: 'https://platform.openai.com/api-keys',
+  groq: 'https://console.groq.com/keys',
+  elevenlabs: 'https://elevenlabs.io/app/settings/api-keys',
+  google: 'https://console.cloud.google.com/apis/credentials',
 };
 const SCREEN_KEY = 'hestia_setup_screen';
 /** Other computers of the house to look on for models and speech programs. */
@@ -590,7 +593,7 @@ export class SetupPageComponent {
       this.voicePicks.set(picks);
       this.voiceRank.set(rank);
     } catch (e) {
-      this.voiceError.set(setupError(e));
+      this.voiceError.set(tr("The voice doesn't answer right now: I'm trying again by myself. To go on without it press «Later»."));
       setTimeout(() => { if (this.voiceDir() && !this.voiceCat()) void this.loadVoice(); }, 5000);   // read again by itself while its step is open
     }
   }
@@ -656,17 +659,17 @@ export class SetupPageComponent {
     const out: PickItem[] = [];
     for (const p of (cat?.[dir].providers || []).filter(x => x.local)) {
       const many = (cat?.[dir].providers || []).filter(x => x.local).length > 1;
-      this.optionsOf(p, dir).forEach((o, i) => out.push({
+      this.optionsOf(p, dir).forEach(o => out.push({
         id: `${p.name}|${o.id}`, title: many ? `${this.engineName(p)} · ${o.label}` : o.label, group: many ? this.engineName(p) : '',
         lang: o.lang, langLabel: o.lang_label,
         note: o.note || (p.state === 'ready' ? '' : tr('I download it when you confirm.')),
-        tag: dir === 'voice' && p.type === 'kokoro' && i === 0 ? tr('Recommended') : '' }));
+        tag: o.recommended ? tr('Recommended') : '' }));
     }
     return out;
   }
   voiceCloudRows(dir: VoiceDir): ServiceRow[] {
     return (this.voiceCat()?.[dir].providers || []).filter(p => !p.local).map(p => ({
-      name: p.name, label: p.label, kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '' }));
+      name: p.name, label: p.label, kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
   }
   private voiceTesters: Partial<Record<VoiceDir, (name: string, key: string) => Promise<ServiceCheck>>> = {};
   /** «Try» of a voice service (a typed key is saved first, then its list is read: nothing spent). */

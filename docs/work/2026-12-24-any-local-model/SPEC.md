@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **Source** | user via external chat (Marko 2026-12-24, on the Memory step of the setup of his Raspberry: «Deve essere dinamico. Se io voglio scaricare un modello, deve scaricarmi quel modello. Punto.») |
 | **Status** | Approved by Marko 2026-12-24, in progress |
 
@@ -49,6 +49,9 @@ they suit this computer, and downloads one there, with its progress.
 - **Listening and Voice** (v1.2): Echo has the same doors (`/api/voice/library…`), so the same element draws them. All Piper
   voices are in the list; the search adds faster-whisper models and voices published by others. The id says where the
   files come from. «Does it suit» is shared (`hestia_common.model_fit`).
+- **Voice on a small computer** (v1.6): only local speech models are heavy, so a «central» home installs Echo too. There the
+  untouched chains are light ones after the cloud, the setup recommends what suits the computer, each cloud service has a
+  link to its key page and one line on its cost, and a voice that does not answer is said with what to do («Later»).
 - LM Studio, Jan, llama.cpp and vLLM download from their own window: their models stay listed as before.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)

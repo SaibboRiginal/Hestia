@@ -46,6 +46,20 @@ ENGINE_NOTES = {
 WHISPER_NOTES = {"tiny": "The lightest, makes more mistakes.", "base": "Light.",
                  "small": "Good balance: recommended.", "medium": "More accurate, slower.",
                  "large-v3": "The most accurate, needs a good graphics card."}
+#: The same on a small computer without a graphics card (``Blocks.small``).
+SMALL_ENGINE_NOTES = {
+    "whisper_local": "Understands what you say on this computer, but slowly: a cloud service answers sooner.",
+    "kokoro": "The most natural voice, but too slow on this computer.",
+    "piper": "Very light and instant. Recommended for this computer.",
+}
+SMALL_WHISPER_NOTES = {"tiny": "The lightest, makes more mistakes.", "base": "The best one for this computer."}
+#: Cloud services: what they cost, in one line.
+CLOUD_NOTES = {
+    "groq": "Free up to a daily limit. Recommended for listening.",
+    "google": "Free up to a monthly limit, but it asks for a card.",
+    "elevenlabs": "Very natural voices. About 10 minutes a month for free.",
+    "openai": "Paid by use.",
+}
 
 
 # Speech programs that may run at home, on their usual port. Seen from the container, this computer is
@@ -198,6 +212,9 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
     that answered at home and becomes a block when chosen (its ``url`` comes back with the step)."""
     chains = blocks.chains()
     found = found_programs(blocks, hosts)
+    small = bool(blocks.small)
+    engine_notes = {**ENGINE_NOTES, **SMALL_ENGINE_NOTES} if small else ENGINE_NOTES
+    first = {"listen": ("whisper_local", "base"), "voice": ("piper", "it_IT-paola-medium")} if small else PREFERRED
     out: dict[str, Any] = {}
     for direction in DIRECTIONS:
         rows = []
@@ -210,10 +227,17 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             models = _items(std.models(p)) if ready and direction == "listen" else []
             voices = _items(std.voices(p, language)) if ready and direction == "voice" else []
             if p["type"] == "whisper_local":
-                models = [{**m, "note": WHISPER_NOTES.get(m["id"], "")} for m in models]
+                models = [{**m, "note": (SMALL_WHISPER_NOTES.get(m["id"], tr("Too heavy for this computer.") if m["id"] in std.SIZES else "")
+                                         if small else WHISPER_NOTES.get(m["id"], ""))} for m in models]
+            if small and p["type"] == "kokoro":
+                voices = [{**v, "note": tr("Too heavy for this computer.")} for v in voices]
+            if p["type"] == first[direction][0]:       # the one to pick when nothing was chosen yet
+                rec = first[direction][1]
+                models, voices = ([{**r, **({"recommended": True} if (r["id"] == rec if rec else not i) else {})}
+                                   for i, r in enumerate(rows_)] for rows_ in (models, voices))
             home = p["type"] in LOCAL_TYPES or (p["type"] in ("openai", "wyoming") and is_home(p.get("url") or ""))
             rows.append({"name": p["name"], "label": p["label"], "type": p["type"], "local": home,
-                         "note": ENGINE_NOTES.get(p["type"], "") if home else "",
+                         "note": engine_notes.get(p["type"], "") if home else CLOUD_NOTES.get(p["name"], ""),
                          "needs_key": bool(std.needs_key) or state == "no_key", "key": bool(p["key"]),
                          "state": state, "models": models, "voices": voices})
         for f in found:
@@ -223,7 +247,7 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             rows.append({"name": f["name"], "label": f["label"], "type": f["type"], "local": True, "found": True,
                          "url": f["url"], "note": tr("{0} Found on {1}.", ENGINE_NOTES[f['type']], f['where']),
                          "needs_key": False, "key": False, "state": "ready", "models": models, "voices": voices})
-        rows.sort(key=lambda r: (not r["local"], r["type"] != PREFERRED[direction][0]))
+        rows.sort(key=lambda r: (not r["local"], r["type"] != first[direction][0]))
         chain = chains.get(direction) or {"steps": []}
         steps = [{"provider": s.get("provider", ""), "model": s.get("model", ""), "voice": s.get("voice", "")}
                  for s in chain.get("steps") or [] if s.get("provider")]
