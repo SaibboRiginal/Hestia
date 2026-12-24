@@ -29,6 +29,10 @@ on:
         description: "Also install the published release on Linux, like a new user (ready-made images, ~5 min)"
         type: boolean
         default: false
+      raspberry:
+        description: "Also install this branch on an ARM machine as the always-on home, like on a Raspberry Pi (~20 min)"
+        type: boolean
+        default: false
       from:
         description: "«upgrade» starts from this older release, e.g. v1.0.2 (empty = the latest)"
         type: string
@@ -180,15 +184,52 @@ jobs:
         if: failure()
         run: tail -n 200 ~/.local/state/hestia-install/install.log || true
 
+  # GitHub's ARM runner stands for a Raspberry Pi: same images, no voice and no training, the memory it takes.
+  raspberry:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.raspberry }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 75
+    steps:
+      - name: Install this branch as the central home
+        run: |
+          git clone --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" "$HOME/Hestia"
+          bash "$HOME/Hestia/install.sh" --dir "$HOME/Hestia" --channel latest --role central --no-browser
+      - name: Every module of the central home on, voice and training not here
+        run: |
+          uname -m
+          docker ps -a --format '{{.Names}} {{.Status}}' | sort
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
+          if docker ps --format '{{.Names}}' | grep -E '^hestia_(echo|metis)$'; then exit 1; fi
+      - name: Every page, the characters and the page that lets an external AI in, in a browser
+        run: |
+          cd "$HOME/Hestia"
+          python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
+          "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
+          "$HOME/venv/bin/python" tools/cloud_test.py flows release
+      - name: Memory and disk it takes
+        if: always()
+        run: |
+          docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h | tail -n 12
+          free -m; docker system df
+      - name: Log on failure
+        if: failure()
+        run: tail -n 200 ~/.local/state/hestia-install/install.log || true
+
   published-linux:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.published }}
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, role: all}
+          - {os: ubuntu-24.04-arm, role: central}   # a Raspberry Pi
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - name: Install the latest release from an empty folder
         run: |
           curl -fsSL -o install.sh "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/main/install.sh"
-          bash install.sh --dir "$HOME/Hestia" --no-browser
+          bash install.sh --dir "$HOME/Hestia" --role ${{ matrix.role }} --no-browser
       - name: The newest tag, on ready-made images, and it answers
         run: |
           cd "$HOME/Hestia"

@@ -46,7 +46,7 @@ being downloaded (brain models, voices) is in Sistema → **Download**: progress
 to free space; a download checks the free disk before starting and resumes after an interruption. Reopen it any time at
 `/setup`.
 
-**Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role centrale`;
+**Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role central`;
 on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
 command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
 model training plus a small Hub that passes everything to the central one; its Ollama listens on the home network

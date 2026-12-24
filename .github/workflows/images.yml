@@ -14,6 +14,10 @@ on:
       tag:
         description: "Existing tag to (re)build, e.g. v1.0.0"
         required: true
+      try:
+        description: "Only build, publish nothing (tag may be a branch, e.g. main): run it before asking for a tag"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -56,7 +60,7 @@ jobs:
         arch: [amd64, arm64]
     # An image that does not build on ARM must not block the PC release: the manifest step keeps what exists and
     # the installer builds the missing one locally.
-    continue-on-error: ${{ matrix.arch == 'arm64' }}
+    continue-on-error: ${{ matrix.arch == 'arm64' && !inputs.try }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -72,7 +76,7 @@ jobs:
           context: .
           file: ${{ matrix.item.dockerfile }}
           platforms: linux/${{ matrix.arch }}
-          push: true
+          push: ${{ !inputs.try }}
           provenance: false
           tags: ${{ needs.plan.outputs.package }}:${{ matrix.item.service }}-${{ needs.plan.outputs.version }}-${{ matrix.arch }}
           labels: |
@@ -83,7 +87,7 @@ jobs:
 
   manifest:
     needs: [plan, build]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -127,6 +131,7 @@ jobs:
 
   release:
     needs: [plan, manifest]
+    if: ${{ success() && !inputs.try }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
