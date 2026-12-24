@@ -291,6 +291,7 @@ Scope boundary:
 
 ### Hestia-Argus 👁️
 System health and log intelligence monitor.
+- Checks one address per module, the last registered on the Hub (the registry keeps the old ones).
 - Sole monitoring authority for health/log anomaly detection.
 - Aggregates service health and logs via Hub monitor APIs.
 - Emits remediation intents when auto-fix policy allows.
@@ -556,7 +557,8 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    whoever starts an assistant turn says so in `X-Hestia-Origin: <kind>[:<ref>]`, set by the caller's code, never by
    the model. `user` (the owner's client, or `external` = an external AI through Hestia-MCP) may do anything;
    `routine` (a Chronos rule) may write but not delete; `autonomous` (a module on its own) may only propose, notify
-   and ask. No header from a non-user client = `autonomous`. Write tools return `undo`
+   and ask. In a turn written by the owner a deletion waits for their yes, in manual mode every change does (setting
+   `oracle.approval.mode`, `Hestia-Oracle/app/core/services/confirmations.py`). No header from a non-user client = `autonomous`. Write tools return `undo`
    (`hestia_common.mcp_helpers.undo`) when they can be undone; text sent outside the house (cloud model analysis,
    Forge prompts) passes through `hestia_common.redact`. Dated rules from Marko: `docs/MARKO-RULES.md`.
    A tool call never runs on a service's event loop (`hestia_common.mcp_helpers`, Hestia-MCP: worker thread), and a
@@ -880,6 +882,7 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - a regular expression on text from outside (mail, statements, chat, notifications) must take linear time: no `\s*` or
   `.*` next to something that matches the same characters; collapse the spaces first (`" ".join(text.split())`), exclude
   the opening character from the repeated class (`<[^<>]+>`), or use `find`/`split`;
+  a run read from its middle too (`\d+\s*m`, `\s*,`) starts only at its beginning: `(?<!\d)\d+`, `(?<!\s)\s*`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error

@@ -129,7 +129,7 @@ Provider keys live only in Oracle (`ORACLE_KEY_<NAME>`). (Previously Scout embed
 | `PATCH` | `/api/ui/listings/{key}` | `{flag?: favorite\|discarded\|'', status?: ListingStatus}` |
 | `GET` | `/api/ui/overview` | Numbers of the side bar, what the owner looks for, their places |
 | `PUT` | `/api/ui/wish` | What the owner looks for: `{towns, price_max, rooms_min, surface_min, must}` → settings `scout.wish.*` |
-| `POST/DELETE` | `/api/ui/listings/{key}/visit` | `{at}`: the visit on the house and in the calendar (agenda event `scout.visit.<key>`); DELETE removes both |
+| `POST/DELETE` | `/api/ui/listings/{key}/visit` | `{at}`: the visit on the house and in the calendar (agenda event `scout.visit.<key>`); DELETE removes both. Once past, the page says «The visit was on…» and offers a new one |
 | `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?}` |
 | `POST/DELETE` | `/api/ui/listings/{key}/favorite` | Quick action "Preferita" and its undo |
 | `GET` | `/api/ui/stats?city=` | KPI, new per week (8), by status, price by city, cities |
@@ -386,3 +386,5 @@ and the one line of the card. Price changes are kept in `payload.price_history` 
 Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles), `listing.ts` (one house), `wish.ts` (sentence, window, side bar).
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a cycle that fails keeps in its state the message of an error raised on purpose, or only its kind; the whole text is in the log.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

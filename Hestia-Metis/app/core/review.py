@@ -72,7 +72,7 @@ needs_owner=true. The placeholders <PERSON_1>, <EMAIL_1>… stay identical."""
 
 # ── masking ─────────────────────────────────────────────────────────────────
 _PATTERNS = [
-    ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
+    ("EMAIL", re.compile(r"[\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+")),
     ("IBAN", re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b")),
     ("TEL", re.compile(r"(?<![\w])(?:\+\d{1,3}[\s.-]?)?(?:\d[\s.-]?){8,12}\d(?![\w])")),
     ("ADDRESS", word_regex(r"\b(?:{0})\s+[^\W\d_][\w'.]*(?:\s+[^\W\d_][\w'.]*){{0,3}}(?:,?\s*\d+[a-zA-Z]?)?",

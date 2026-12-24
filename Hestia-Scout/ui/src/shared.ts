@@ -61,6 +61,7 @@ export function where(l: Listing): string {
   return [[street, l.city].filter(Boolean).join(', '), l.surface_m2 ? `${num(l.surface_m2)} m²` : '', floor].filter(Boolean).join(' · ');
 }
 /** «Friday 26 at 18:00». */
+export const past = (iso: string) => new Date(iso).getTime() < Date.now();
 export const visitDay = (iso: string) => { const d = new Date(iso); return tr('{0} at {1}', d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }), d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })); };
 
 const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -24 96 72' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'/%3E%3C/svg%3E";

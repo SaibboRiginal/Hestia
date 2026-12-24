@@ -87,8 +87,8 @@ def _duration(s: str) -> timedelta:
         return timedelta(minutes=60)
     if s.isdigit():
         return timedelta(seconds=int(s))
-    h = re.search(r"(\d+)\s*h", s)
-    m = re.search(r"(\d+)\s*m", s)
+    h = re.search(r"(?<!\d)(\d+)\s*h", s)
+    m = re.search(r"(?<!\d)(\d+)\s*m", s)
     return timedelta(hours=int(h.group(1)) if h else 0, minutes=int(m.group(1)) if m else 0) or timedelta(minutes=60)
 
 

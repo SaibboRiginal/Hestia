@@ -705,4 +705,11 @@ module's `requirements.txt` (Wardrobe, Hygieia); without it the photo stays as i
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): `display.localized(text)`: a number written the English way («1,234.50») with the owner's separators; `number`, `money`, download sizes and chart values use it. No fixed decimal comma anywhere else.
 
+**2026-12-23 (asking before deleting)**: `locales/*/words.json` has `oracle.no_confirm` («do it without asking») and
+`oracle.ask_confirm` («ask me first»), read by Oracle in the owner's own message.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns of `redact` and `areas` take linear time also on very long texts.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-clients-final-check`): the Italian catalog has the two texts of a visit already past (Scout).
+
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): `input_errors.accept(app)`, right after `FastAPI(...)` in every service: a date or a number that cannot be, sent by a caller, is a 422 in plain words; every other `ValueError` stays a 500. A tool called over REST keeps the status its module chose. `compact_output` no longer breaks on lists inside lists (big answers of a tool were lost to the model). `downloads` tells a cut download, `signals_client` no longer loses a change made while it evaluates.

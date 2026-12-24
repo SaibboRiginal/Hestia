@@ -185,3 +185,5 @@ The recap piece says when, why and where for the payments written down by itself
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.8)**: pages redrawn. `summary` also gives `coming` (confirmed recurring payments still to leave this month; up to a week late still counts), `coming_total`, `free` (what is left after them), `per_day`, `days_left`. `learn` on a transaction also files the others of the same merchant still to review. The side bar of the space is drawn by `moneySide` (`ui/src/util.ts`); «What was it?» and the amount of an envelope are `ui/src/what.ts`.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): amounts in the notices and the recap are written with the language's separators (`hestia_common.display.localized`).
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

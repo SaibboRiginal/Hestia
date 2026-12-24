@@ -319,6 +319,11 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   matching «ho registrato / ho salvato / riduco gli…» (`_CLAIMED_ACTION`) is asked once more with prompt
   `quick_chat_no_claim_retry`. An answer that is only `<call:name>{…}</call:name>` is parsed as a tool call.
   `memory.search` also matches word forms (stems: «work» finds «lavora»).
+- **Asking first** (`core/services/confirmations.py`, dossier `docs/work/2026-12-23-ask-before-deleting`): in a turn written by the
+  owner a deleting tool (every module write in `manual` mode) is kept and asked with one `kind: confirm` question per turn, id
+  `confirm:…`, answers `yes` · `chat` (no more questions in this chat) · `no`; «yes»/«no» typed works too. `question-answer`
+  returns `action: {ok, approved, message}` and the outcome is added to the conversation. A tool that asks by itself says
+  «confirm…» in its description or has a `confirmed` argument.
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
@@ -587,7 +592,7 @@ map (`agent_action_tool_policy`, overridable in the prompts file), not env.
 | Tempi | `oracle.timeouts.{foreground_chat 8, action_selection 12, action_service_route 25, memory_extraction 10, background_compaction 8, notification_formatting 12, gateway_chat 600}` s; `oracle.provider.ollama.timeout` (120 s), `.embed_timeout` (60 s); `oracle.provider.retries` (3), `.retry_delay` (1.0 s, doubles) |
 | Memoria | `oracle.memory.notice_wait` (8 s), `.domain_threshold` (0.55), `.preference_domains` (name → description, re-embedded on change), `.force_owner_target` (on); `oracle.hints.*` |
 | Domande | `oracle.ask.timeout` (24 h, 1–720): how long a question of the assistant stays open |
-| Conferme | `oracle.approval.enabled` (on), `.ttl` (600 s), `.bulk_min_count` (2), `.methods` (DELETE, PUT, PATCH), `.commands` ([]) — the assistant may only read them |
+| Conferme | `oracle.approval.mode` (`auto` asks before deleting · `manual` before every change), `.ttl` (3600 s) — the assistant may only read them |
 | Documenti | `oracle.documents.max_archive_mb` (10), `.search_threshold` (1.2), `.vision_models`, `.audio_models` (prefix lists) |
 | Esperimenti | `oracle.prompt_ab.*` (above) |
 | Diagnostica | `oracle.cache.schemas_ttl` (30 s), `.tool_registry_ttl` (120 s), `oracle.tasks.max_kept` (500), `oracle.log.level` |
@@ -953,3 +958,5 @@ The summary stays on top of the context whatever `history_messages` says. No ans
 The step «rereading the conversation» shown while the assistant works is in the owner's language like the others.
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the page «Memory» is gone, the memory is shown by «What I know about you» (module of the reflection). New `POST /api/ui/memory` and `PATCH /api/ui/memory/{id}`: a correction is a new row (its embedding follows the words), the old one is retired. The search opens `athena:known`.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.

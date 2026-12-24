@@ -195,3 +195,16 @@ def test_the_period_of_the_logs_reads_days():
     from services.analysis_service import _since_to_timedelta as since
     assert since("1d") == timedelta(days=1) and since("2 hours") == timedelta(hours=2)
     assert since("1h30m") == timedelta(minutes=90) and since("boh") == timedelta(minutes=30)
+
+
+@pytest.mark.unit
+def test_a_module_that_moved_is_checked_at_its_new_address_only():
+    """The registry keeps the old address: checked last, it made Oracle «Not available» while it answered (2026-12-23)."""
+    from core import hub_client
+
+    rows = [{"name": "oracle", "base_url": "http://new:19004", "updated_at": 200.0},
+            {"name": "oracle", "base_url": "http://old:19004", "updated_at": 100.0},
+            {"name": "iris", "base_url": "http://iris:19012", "updated_at": 50.0}]
+    with patch("core.hub_client.requests.get") as get:
+        get.return_value.json.return_value = {"services": rows}
+        assert [s["base_url"] for s in hub_client.discover_services()] == ["http://new:19004", "http://iris:19012"]

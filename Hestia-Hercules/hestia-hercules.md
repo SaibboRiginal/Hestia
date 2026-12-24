@@ -235,4 +235,6 @@ every client. An exercise is found by name or by id.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): in the running workout a weight typed but not confirmed follows its set when warm-ups are added or removed, and is dropped when the exercise is replaced; weights are written with the language's decimal separator.
 
+**2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is refused before anything is saved (a run with a wrong date was saved and then failed); a file that is neither Strong nor Hevy answers with the reason instead of an error.

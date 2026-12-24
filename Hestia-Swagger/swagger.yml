@@ -596,20 +596,6 @@ components:
           default: ""
           description: "Language code of the text (it, en…). Empty = the owner's personal language (themis.personal.language)"
 
-    ActionApprovalResponseRequest:
-      type: object
-      required: [approval_token, approve]
-      properties:
-        approval_token:
-          type: string
-        approve:
-          type: boolean
-        actor:
-          type: string
-          nullable: true
-        client_instructions:
-          type: string
-          nullable: true
 
     AthenaHintIngestRequest:
       type: object
@@ -6827,26 +6813,6 @@ paths:
                     $ref: "#/components/schemas/TaskLifecycleRecord"
         "404":
           description: task not found
-
-  /api/actions/approval/respond:
-    post:
-      tags: [Oracle]
-      summary: Approve or cancel a pending high-impact action
-      servers:
-        - url: http://localhost:19004
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ActionApprovalResponseRequest"
-      responses:
-        "200":
-          description: Approval response result
-        "400":
-          description: Invalid payload
-        "404":
-          description: Approval token not found or expired
 
   /api/athena/hints:
     post:
