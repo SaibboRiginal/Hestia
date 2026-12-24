@@ -18,6 +18,7 @@ a hint go through ``tr``. Matching ignores case and accents, and every word of t
 """
 from __future__ import annotations
 
+import re
 import unicodedata
 from typing import Any, Callable, Iterable
 
@@ -43,6 +44,55 @@ def matches(q: str, *texts: Any) -> bool:
         return False
     hay = " ".join(fold(t) for t in _flat(texts))
     return all(w in hay for w in ws)
+
+
+# ── names said in one's own words ─────────────────────────────────────────────────────────────
+def tokens(text: Any) -> list[str]:
+    """The words that carry meaning: no articles or prepositions (``common.glue_words``), no accents or apostrophes."""
+    from hestia_common.i18n import word_set
+    found = re.findall(r"\w+", fold(text))
+    glue = word_set("common.glue_words")
+    return [w for w in found if w not in glue] or found
+
+
+def _root(word: str) -> str:
+    """Singular and plural, masculine and feminine are one word here."""
+    return word[:-1] if len(word) >= 4 and word[-1] in "aeious" else word
+
+
+def named(ref: Any, rows: Iterable[Any], name: Getter = lambda r: r["name"]) -> list[Any]:
+    """The rows whose name is what the owner (or the assistant) calls ``ref``: the best group only, so one row = found,
+    more = ask which. The same name first, then a piece of it, then its words in any form or order («the car's tax» is
+    «Car tax»), then a longer way of saying it («the electricity bill of the house» is «Electricity bill»)."""
+    want, rows = fold(ref).strip(), list(rows)
+    if not want:
+        return []
+    names = [(r, fold(name(r)).strip()) for r in rows]
+    for test in (lambda n: n == want, lambda n: want in n):
+        hits = [r for r, n in names if n and test(n)]
+        if hits:
+            return hits
+    said = {_root(w) for w in tokens(ref)}
+    roots = [(r, {_root(w) for w in tokens(n)}) for r, n in names if n]
+    hits = [r for r, ws in roots if said <= ws]
+    if hits:
+        return hits
+    inside = [(r, len(ws)) for r, ws in roots if ws <= said]
+    best = max((size for _, size in inside), default=0)
+    return [r for r, size in inside if size == best]
+
+
+def closest(q: Any, rows: Iterable[Any], texts: Callable[[Any], Iterable[Any]], limit: int = 10) -> list[Any]:
+    """The rows that share most words with ``q``, best first; a word of the first text (the title) counts more. For a
+    search written by a model, which says it its own way: one word that does not fit does not empty the answer."""
+    want = {_root(w) for w in tokens(q)}
+    scored = []
+    for i, row in enumerate(rows):
+        parts = [{_root(w) for w in tokens(t)} for t in texts(row) if t]
+        score = sum(3 if parts and w in parts[0] else 1 for w in want if any(w in p for p in parts))
+        if score:
+            scored.append((-score, i, row))
+    return [row for _, _, row in sorted(scored, key=lambda x: x[:2])[:limit]]
 
 
 def rank(q: str, title: Any) -> int:

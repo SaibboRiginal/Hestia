@@ -113,8 +113,27 @@ def test_too_late_a_failure_and_the_tools_left_alone():
     qid = t.handler(id="1")[1]["confirm"]["question_id"]
     c._waiting[qid]["expires"] = 0
     assert c.answer(qid, "yes")["expired"] and len(calls) == 1
-    for kw in ({"name": "look_delete", "props": ("id", "confirmed")}, {"name": "wardrobe_delete", "description": "Sends a confirmation."},
+    for kw in ({"name": "x_delete", "description": "Sends a confirmation."},
                {"name": "mood_delete", "origin": {"level": "routine"}}, {"name": "x_delete", "writes": False}):
         t, calls = gated(**kw)
         t.handler(id="1")
         assert calls
+
+
+@pytest.mark.unit
+def test_a_tool_that_asks_elsewhere_asks_here_on_the_same_card():
+    """«Butta la camicia», «sì»: the module sent a notification, the yes in the chat did nothing (2026-12-24)."""
+    t, calls = gated(name="wardrobe_delete", props=("piece", "confirmed"))
+    assert "confirmed" not in t.parameters["properties"] and t.asks_owner
+    t.handler(piece="shirt", confirm_text="Blue shirt")
+    assert not calls and c.typed("s", "sì")["approved"]
+    assert calls == [("wardrobe_delete", {"piece": "shirt", "confirmed": True})]
+
+
+@pytest.mark.unit
+def test_a_yes_given_later_to_something_else_deletes_nothing():
+    t, calls = gated(name="mood_delete")
+    qid = t.handler(id="1")[1]["confirm"]["question_id"]
+    c.note_words("s", "che tempo fa domani?")
+    assert c.typed("s", "sì") is None and not calls
+    assert c.answer(qid, "yes")["ok"] and calls                        # the card itself still works

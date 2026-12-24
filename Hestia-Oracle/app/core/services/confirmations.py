@@ -25,9 +25,10 @@ from hestia_common.i18n import t as tr, word_regex
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
 ARG = "confirm_text"
+CONFIRMED = "confirmed"      # argument of a tool that asks by itself outside the chat: here the card is Oracle's, set after the yes
 YES, CHAT, NO = "yes", "chat", "no"
-_ARG_SCHEMA = {"type": "string", "description": ("What is deleted or changed, as the owner calls it (name, date), in their "
-                                                 "language: they read it on the card before saying yes.")}
+_ARG_SCHEMA = {"type": "string", "description": ("Only the name of what is deleted or changed, as the owner calls it, with the "
+                                                 "date if it helps («dinner of 3 May»): no verb. They read it on the card.")}
 _DELETES = re.compile(r"(?:^|[_.])(?:delete|remove|forget|unlink|purge)(?:$|[_.])")   # tool names
 _ASKS_ITSELF = re.compile(r"confirm|propose", re.IGNORECASE)                      # said in its description
 _PROPOSES = frozenset({"settings_propose", "forge_develop", "ask_user"})
@@ -49,6 +50,10 @@ def _setting() -> tuple[str, int]:
 def note_words(session_id: str, message: str) -> None:
     """The owner's own words choose for this chat. Read from what they wrote, never decided by the model: a mail or a
     page read during the turn cannot switch the questions off."""
+    with _lock:      # the talk went on: a later «yes» answers something else, the card stays for the tap
+        for waiting in _waiting.values():
+            if waiting["session_id"] == session_id:
+                waiting["last"] = False
     text = str(message or "")
     choice = "manual" if _MANUAL.search(text) else "auto" if _AUTO.search(text) else ""
     if choice and session_id:
@@ -57,12 +62,15 @@ def note_words(session_id: str, message: str) -> None:
         logger.info("event=confirm_choice session_id=%s choice=%s by=words", session_id, choice)
 
 
+def asks_by_itself(tool: Any) -> bool:
+    """The module asks the owner before it does it (its own card, a notification with the buttons)."""
+    props = (getattr(tool, "parameters", None) or {}).get("properties") or {}
+    return CONFIRMED not in props and bool(_ASKS_ITSELF.search(str(getattr(tool, "description", "") or "")))
+
+
 def needed(tool: Any, session_id: str, mode: str) -> bool:
     name = str(getattr(tool, "name", "") or "")
-    if not getattr(tool, "writes", False) or name in _PROPOSES:
-        return False
-    props = (getattr(tool, "parameters", None) or {}).get("properties") or {}
-    if "confirmed" in props or _ASKS_ITSELF.search(str(getattr(tool, "description", "") or "")):
+    if not getattr(tool, "writes", False) or name in _PROPOSES or asks_by_itself(tool):
         return False
     with _lock:
         choice = _chats.get(session_id, "")
@@ -71,19 +79,31 @@ def needed(tool: Any, session_id: str, mode: str) -> bool:
     return choice != "auto" and bool(_DELETES.search(name))
 
 
-def gate(tools: list, session_id: str, origin: dict) -> None:
-    """Put the question in front of the tools that need it, for this turn."""
+def gate(tools: list, session_id: str, origin: dict, turn: dict | None = None) -> None:
+    """Put the question in front of the tools that need it, for this turn. *turn* = ``{"id": ""}`` shared by the
+    calls of one turn (tools of a module opened later): one card for everything the turn asks."""
     if (origin or {}).get("level") != "user" or not session_id:
         return
     mode, ttl = _setting()
-    turn = {"id": ""}                # one card for everything this turn asks
+    turn = {"id": ""} if turn is None else turn
     for t in tools:
         if not needed(t, session_id, mode):
+            t.asks_owner = bool(getattr(t, "writes", False)) and asks_by_itself(t)
             continue
+        t.asks_owner = True
+        t.description = f"{t.description} Call it at once when they want it: a card asks for their yes, never ask in words."
         schema = dict(t.parameters or {"type": "object"})
-        t.parameters = {**schema, "properties": {**(schema.get("properties") or {}), ARG: _ARG_SCHEMA},
+        props = {k: v for k, v in (schema.get("properties") or {}).items() if k != CONFIRMED}
+        t.parameters = {**schema, "properties": {**props, ARG: _ARG_SCHEMA},
                         "required": [*(schema.get("required") or []), ARG]}
-        t.handler = _asking(t, t.handler, session_id, ttl, turn)
+        run = t.handler
+        if CONFIRMED in (schema.get("properties") or {}):
+            run = _confirmed(run)
+        t.handler = _asking(t, run, session_id, ttl, turn)
+
+
+def _confirmed(run):
+    return lambda **params: run(**{**params, CONFIRMED: True})
 
 
 def _asking(tool: Any, run, session_id: str, ttl: int, turn: dict):
@@ -101,7 +121,7 @@ def _asking(tool: Any, run, session_id: str, ttl: int, turn: dict):
             card = _waiting.get(turn["id"])
             if card is None:
                 turn["id"] = f"confirm:{uuid.uuid4().hex[:12]}"
-                card = _waiting[turn["id"]] = {"session_id": session_id, "calls": [], "expires": now + ttl}
+                card = _waiting[turn["id"]] = {"session_id": session_id, "calls": [], "expires": now + ttl, "last": True}
             card["calls"].append((title, text, lambda: run(**params)))
         logger.info("event=confirm_asked session_id=%s tool=%s question_id=%s", session_id, tool.name, turn["id"])
         return True, {"waiting_confirmation": True, "done": False,
@@ -155,12 +175,17 @@ def answer(question_id: str, value: str) -> dict:
                 "alt::Done: {0}", ", ".join(text or title for title, text, _ in waiting["calls"]))}
 
 
+def yes_or_no(message: str) -> str:
+    """The whole message is a yes or a no ("" = anything else)."""
+    return YES if _YES.match(str(message or "")) else NO if _NO.match(str(message or "")) else ""
+
+
 def typed(session_id: str, message: str) -> dict | None:
-    """«Yes» or «no» written (or spoken) instead of tapped, while something waits in this chat; None = a normal message."""
-    value = YES if _YES.match(str(message or "")) else NO if _NO.match(str(message or "")) else ""
+    """«Yes» or «no» written (or spoken) instead of tapped, right after the card; None = a normal message."""
+    value = yes_or_no(message)
     if not value:
         return None
     with _lock:
         now = time.time()
-        ids = [k for k, w in _waiting.items() if w["session_id"] == session_id and w["expires"] > now]
+        ids = [k for k, w in _waiting.items() if w["session_id"] == session_id and w["last"] and w["expires"] > now]
     return answer(ids[-1], value) if ids else None

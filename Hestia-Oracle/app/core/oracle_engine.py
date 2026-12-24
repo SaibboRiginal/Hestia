@@ -25,7 +25,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Iterator, Optional
+from typing import TYPE_CHECKING, Any, Callable, Iterator, Optional
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -105,12 +105,17 @@ _CLAIMED_ACTION = word_regex(r"(?:{0})", "oracle.claimed_action")
 _ALWAYS_TOOLS = frozenset({"agenda_assistant_add", "routine_create", "ask_user", "module_manual"})
 
 def _turn_tool_domains(available_domains: list[str], intent) -> list[str]:
-    """Domains whose tools the agent gets this turn: the classified ones (+ ``_ALWAYS_TOOLS``) when the classifier
-    is sure, else every domain. Every tool of every module is ~250 tools / 30k tokens per call, more than a local
-    model's whole context (bench 2026-10-30)."""
-    every = [d for d in available_domains if d != "general"]
-    turn = [d for d in (intent.valid_domains or []) if d in every]
-    return turn if turn and intent.confidence >= QUICK_CHAT_CONFIDENCE_THRESHOLD else every
+    """Areas whose tools the agent gets this turn: the classified ones (+ ``_ALWAYS_TOOLS``); none when the classifier
+    named none. A wrong or missing area is not a dead end: ``module_manual`` opens a module and its tools join the
+    turn. Never every module: ~290 tools / 30-60k tokens per call, more than a local model's whole context
+    (bench 2026-10-30, real-model run 2026-12-24)."""
+    return [d for d in (intent.valid_domains or []) if d in available_domains and d != "general"]
+
+
+def _last_assistant_message(history_text: str) -> str:
+    """What she said just before this message (end of the compacted history), "" when it was not her."""
+    last = str(history_text or "").rstrip().rsplit(f"\n{prompt_config.assistant_label()}: ", 1)
+    return last[1] if len(last) == 2 and "\nUser" not in last[1] else ""
 
 
 _NUMERIC_SHORTHAND_PATTERN = re.compile(
@@ -230,6 +235,18 @@ def external_agent_system_prompt(preference_facts: list[str], client_instruction
     return "\n\n".join(p.strip() for p in parts if p and p.strip())
 
 
+def _plain_error(preview: Any) -> str:
+    """The sentence of a failed call for the notice under the answer: never the raw JSON the tool answered."""
+    text = str(preview or "").strip()
+    if text.startswith("{"):
+        found = re.search(r'"(?:error|detail|message)"\s*:\s*"((?:[^"\\]|\\.)*)', text)
+        try:
+            text = json.loads(f'"{found.group(1)}"') if found else ""
+        except ValueError:
+            text = ""
+    return text[:160]
+
+
 def _error_payload_fails(outcome: tuple[bool, Any]) -> tuple[bool, Any]:
     """A module answering 200 with ``{"error": …}`` (e.g. «nothing to move») did not do it: not ok, so the
     chat never shows «Done» nor lists it under «I did» (bench with a real model, 2026-10-30)."""
@@ -341,6 +358,7 @@ class OracleEngine:
         # Future: persist to Archive for multi-process / restart resilience.
         self._pending_questions: dict[str, dict] = {}
         self._questions_lock = threading.Lock()
+        self._last_card: dict[str, str] = {}        # session → card of a module shown by the last answer
         self._questions_checked: set[str] = set()   # sessions whose Archive questions were looked at
         # session → client (webui, telegram…) of its last chat turn: tool calls carry it to the modules
         # (X-Hestia-Client), so e.g. a Themis proposal made in a chat is confirmed in that same chat.
@@ -703,6 +721,27 @@ class OracleEngine:
             logger.warning("[🔄] event=question_action_failed question_id=%s result=%s", question_id, str(result)[:200])
         return {"ok": bool(ok), "result": result if isinstance(result, (dict, list)) else str(result)[:300]}
 
+    def _typed_on_card(self, session_id: str, message: str) -> dict | None:
+        """«Yes» or «no» written right after the card of a module (a setting to change): same as the tap. The first
+        option of those cards is the yes, the last the no. Any other message leaves the card to the tap."""
+        qid = self._last_card.pop(session_id, "")
+        value = confirmations.yes_or_no(message) if qid else ""
+        if not value:
+            return None
+        with self._questions_lock:
+            entry = self._pending_questions.get(qid) or {}
+            options = [str(o.get("value") or "") for o in entry.get("options") or []]
+        if entry.get("resolved") or len(options) < 2:
+            return None
+        approved = value == confirmations.YES
+        answer = options[0] if approved else options[-1]
+        self.answer_question(qid, answer)
+        out = self.run_question_action(qid, answer)
+        if out is None:
+            return None
+        done = tr("alt::Done: {0}", str(entry.get("prompt") or "").splitlines()[0]) if approved else tr("Not done, as you asked")
+        return {**out, "approved": approved, "message": done if out["ok"] else tr("It did not work: {0}", entry.get("prompt") or "")}
+
     def question_resume_message(self, question_id: str, answer: str) -> str | None:
         """For a question the model asked (ask_user): the next chat message that carries the answer."""
         with self._questions_lock:
@@ -893,13 +932,16 @@ class OracleEngine:
             session_id,
             trace_id=trace_id,
         )
+        # Areas the classifier chooses among: the domains, and the modules that own none (what to do now, backups…).
+        available_domains = [*available_domains, *(a for a in self._module_registry.extra_areas()
+                                                   if a not in available_domains)]
         # His message is saved now, not with the answer: if he leaves or the turn fails half way it is still in the
         # conversation (docs/work/2026-11-27-chat-turn-survives). After the history load: never twice in the prompt.
         user_saved = bool(save_history) and self._save_user_message(session_id, user_message, trace_id=trace_id)
 
         # «Yes» or «no» written to a question about something waiting (docs/work/2026-12-23-ask-before-deleting).
         if origin["level"] == "user":
-            settled = confirmations.typed(session_id, user_message)
+            settled = confirmations.typed(session_id, user_message) or self._typed_on_card(session_id, user_message)
             if settled:
                 if save_history:
                     self._save_history(session_id, user_message, settled["message"], trace_id=trace_id, user_saved=user_saved)
@@ -1118,16 +1160,14 @@ class OracleEngine:
         build_domains = ([d for d in available_domains if d != "general"] if agents_mode
                          else _turn_tool_domains(available_domains, intent))
         if not build_domains:
-            logger.warning(
-                "event=chat_no_domain_tools_available session_id=%s available_domains=%s",
-                session_id, available_domains,
-            )
+            logger.info("event=chat_no_area_chosen session_id=%s available_domains=%s", session_id, available_domains)
         domain_tools = self._build_domain_tools(
             intent,
             session_id,
             notify_target,
             trace_id=trace_id,
             fallback_domains=build_domains,
+            every=agents_mode,
         )
         logger.info(
             "event=chat_tools_built trace_id=%s session_id=%s tools=%s domains=%s available=%s action_intent=%s",
@@ -1139,10 +1179,27 @@ class OracleEngine:
             intent.action_intent,
         )
 
-        domain_tools += self._turn_tools(session_id, origin)
-        self._apply_origin_gate(domain_tools, origin)
-        confirmations.gate(domain_tools, session_id, origin)   # deleting (or every change) waits for the owner's tap
-        TurnGuards(user_message).wrap(domain_tools)   # fixed rules on writes, whatever the model decides
+        guards = TurnGuards(user_message, asked=_last_assistant_message(history_text))
+        confirm_turn = {"id": ""}
+        opened: list[ToolDefinition] = []             # tools of the modules the model opens while it works
+
+        def _gated(tools: list[ToolDefinition]) -> list[ToolDefinition]:
+            self._apply_origin_gate(tools, origin)
+            confirmations.gate(tools, session_id, origin, confirm_turn)   # deleting (or every change) waits for the tap
+            guards.wrap(tools)                        # fixed rules on writes, whatever the model decides
+            return tools
+
+        def _open_module(name: str) -> list[str]:
+            services = set(self._module_registry.services_of(name))
+            have = {t.name for t in domain_tools} | {t.name for t in opened}
+            found = [t for t in self._build_domain_tools(intent, session_id, notify_target, trace_id=trace_id,
+                                                         services=services) if t.service in services] if services else []
+            opened.extend(_gated([t for t in found if t.name not in have]))
+            logger.info("event=module_opened session_id=%s module=%s tools=%d", session_id, name, len(found))
+            return [t.name for t in found]
+
+        domain_tools += self._turn_tools(session_id, origin, _open_module)
+        _gated(domain_tools)
 
         # ── Module agents: module tools go to their agents, the main brain keeps Oracle's own + one per agent ──
         _live_q: "queue.Queue[str] | None" = None
@@ -1164,7 +1221,9 @@ class OracleEngine:
             agent_loop_client_instructions_parts.append(module_agents.main_instructions())
         if _module_index:
             agent_loop_client_instructions_parts.append(
-                "MODULES (when to use them; module_manual(module) for the manual):\n" + _module_index)
+                "MODULES (when to use them). The tools you have now are only those of the area this message seems about: "
+                "if the right one is missing, module_manual(module) gives you that module's tools at once. Only after "
+                "that, say or propose that something is missing:\n" + _module_index)
         _goal = conversation_goal.active(self._hub, session_id)
         if _goal:
             agent_loop_client_instructions_parts.append(f"GOAL of this conversation: {_goal['text']}")
@@ -1264,7 +1323,7 @@ class OracleEngine:
                 answer, tool_log = external_agent.run_turn(
                     session_id=session_id, user_message=user_message,
                     system_prompt=external_agent_system_prompt(preference_facts, agent_loop_client_instructions),
-                    primer=history_text, tools=domain_tools, use_case=chat_use_case,
+                    primer=history_text, tools=domain_tools, inbox=opened, use_case=chat_use_case,
                     turn_notes=agent_loop_turn_notes)
                 tokens = [answer]
             except external_agent.AgentError as exc:
@@ -1285,6 +1344,7 @@ class OracleEngine:
                 history_text=history_text,
                 preference_facts=preference_facts,
                 tools=domain_tools,
+                tool_inbox=opened,
                 ask_fn=lambda p: self._ask_analyst(p, thinking=_think_level, agent=agent),
                 ask_tools_fn=_ask_tools_bound,
                 stream_fn=_stream_final,
@@ -1319,7 +1379,7 @@ class OracleEngine:
                 session_id=session_id, preference_facts=preference_facts,
                 history_text=(f"{history_text.rstrip()}\nUser: {user_message}\n"
                               f"{prompt_config.assistant_label()}: {answer}\n\n"),   # what was just said
-                tools=domain_tools, ask_tools=_ask_tools_bound, think_level=_think_level,
+                tools=domain_tools + opened, inbox=opened, ask_tools=_ask_tools_bound, think_level=_think_level,
                 instructions=agent_loop_client_instructions, turn_notes=agent_loop_turn_notes, agent=agent)
             thinking_ndjson_lines.extend(_goal_frames)
             if _goal_answer:
@@ -1408,22 +1468,26 @@ class OracleEngine:
         if tool_log:
             yield stream_emitter.emit_tool_summary(tool_log)
             # Standard notices for real effects: one per mutating tool call.
-            for entry in tool_log:
+            for at, entry in enumerate(tool_log):
                 if not entry.get("writes") or entry.get("unchanged") or entry.get("refused"):
                     continue
+                if not entry.get("ok") and any(e.get("ok") and e.get("tool") == entry.get("tool") for e in tool_log[at + 1:]):
+                    continue        # tried again and done: the first try is nothing the owner must read
                 tname = str(entry.get("tool") or "")
                 kind = "memory.saved" if tname == "memory.save" else "memory.removed" if tname == "memory.forget" else (
                     "action.done" if entry.get("ok") else "action.failed")
                 # Agenda / Forge effects get their own kind so clients refresh calendar / Development.
-                if entry.get("ok") and entry.get("confirm"):
+                if entry.get("ok") and (entry.get("confirm") or entry.get("asked")):
                     kind = "action.needs_approval"   # a proposal (Themis): nothing is done until the user confirms
                 elif entry.get("ok") and "agenda_assistant" in tname:
                     kind = "agenda.planned"
                 elif entry.get("ok") and "forge_develop" in tname:
                     kind = "forge.task"
                 detail = str(entry.get("title") or entry.get("tool") or "")
+                if tname == "memory.save" and (entry.get("params") or {}).get("fact"):
+                    detail = str(entry["params"]["fact"])[:200]      # what was remembered, not «Memory»
                 if not entry.get("ok"):
-                    detail = f"{detail}: {str(entry.get('result_preview') or '')[:160]}"
+                    detail = ": ".join(t for t in (detail, _plain_error(entry.get("result_preview"))) if t)
                 yield stream_emitter.emit_notice(kind, detail=detail, data={"tool": entry.get("tool")})
             # Module-made confirmations (e.g. Themis proposal from this chat): a question card here, the
             # answer routes the module's own action (client plugins SPEC §4.6) — no Hermes round trip.
@@ -1439,6 +1503,7 @@ class OracleEngine:
                                                 options=card["options"])
                     continue
                 if isinstance(card, dict) and card.get("question_id"):
+                    self._last_card[session_id] = str(card["question_id"])
                     yield self.ask_question(
                         session_id, str(card["question_id"]), str(card.get("header") or tr("Confirm?")),
                         str(card.get("prompt") or ""), kind="confirm", options=card.get("options") or None,
@@ -1960,6 +2025,7 @@ class OracleEngine:
             available_domains,
             schemas,
             current_datetime_context=current_datetime_context,
+            hints=self._module_registry.area_hints(available_domains),
         )
         # Ensure explicit_domain is surfaced first in valid_domains
         if explicit_domain and explicit_domain not in valid_domains:
@@ -2283,11 +2349,16 @@ class OracleEngine:
         notify_target: str | None,
         trace_id: str | None = None,
         fallback_domains: list[str] | None = None,
+        services: set[str] | None = None,
+        every: bool = False,
     ) -> list[ToolDefinition]:
-        """Build ToolDefinitions for the agentic loop from registered module tools.
+        """Build ToolDefinitions for the agentic loop from registered module tools. *services*: only the tools of these
+        modules (a module opened during the turn), whatever the message was about. *every*: the tools of all modules
+        (module agents: each agent then holds only its own); also when nothing says which module has what (Hub's
+        registry not read), because then the model could not open any.
 
         Domain filtering (rulebook 1.2 — organ model):
-        - Only domains with a ``layer:domain`` owner get a ``{domain}.search`` tool.
+        - Only domains whose module answers searches over its records get a ``{domain}.search`` tool.
         - Hub command tools are filtered to domain-owning services only.
         - Domains with no canonical owner log a warning and are skipped —
           the LLM still has ``memory.*`` + ``documents.search`` tools.
@@ -2299,11 +2370,11 @@ class OracleEngine:
         if self._module_registry._needs_refresh():
             self._module_registry.refresh()
 
-        domains = fallback_domains if fallback_domains else intent.valid_domains
+        domains = [] if services else fallback_domains if fallback_domains is not None else intent.valid_domains
 
         # _relevant_services = all services with layer:domain that own at
         # least one of the intent's domains.  Used to filter command tools.
-        _relevant_services: set[str] = set()
+        _relevant_services: set[str] = set(services or ())
         _owned_domains: list[str] = []
         _unowned_domains: list[str] = []
 
@@ -2315,7 +2386,8 @@ class OracleEngine:
                 _owned_domains.append(domain)
                 _domain_owner[domain] = str(sorted(owners)[0]).lower()
             else:
-                _unowned_domains.append(domain)
+                if domain != "general":
+                    _unowned_domains.append(domain)
 
         if _unowned_domains:
             logger.warning(
@@ -2327,6 +2399,8 @@ class OracleEngine:
 
         # ── Build {domain}.search tools for OWNED domains only ──────────────
         for domain in _owned_domains:
+            if not self._module_registry.has_entities(domain):
+                continue          # nothing to search: an empty answer read as «you have none»
             _domain = domain
 
             def _domain_search_handler(
@@ -2402,6 +2476,7 @@ class OracleEngine:
         # ── Hub Action Commands — filtered to domain-owning services ────────
         all_commands = [as_command(t) for t in self._mcp.list_tools()]
         _filtered_cmds = 0
+        every = every or not (_relevant_services or self._module_registry.guides())
         for cmd in all_commands:
             cmd_name = cmd.get("command")
             if not cmd_name:
@@ -2410,7 +2485,7 @@ class OracleEngine:
             # Domain-gate: only include commands from domain-owning services.
             # memory.* / documents.* tools are added separately below.
             cmd_service = str(cmd.get("service", "") or "").strip()
-            if _relevant_services and cmd_service not in _relevant_services and cmd_name not in _ALWAYS_TOOLS:
+            if not every and cmd_service not in _relevant_services and cmd_name not in _ALWAYS_TOOLS:
                 _filtered_cmds += 1
                 continue
 
@@ -2486,7 +2561,7 @@ class OracleEngine:
             },
             handler=_memory_save_handler,
             writes=True,
-            title="💾 Memory",
+            title=tr("Memory"),
         ))
 
         def _memory_forget_handler(id: int | str = 0) -> tuple[bool, dict | str]:
@@ -2673,20 +2748,22 @@ class OracleEngine:
             return ""
         return f"{o['kind']}:{o.get('ref') or ''}".rstrip(":")
 
-    def _turn_tools(self, session_id: str, origin: dict) -> list[ToolDefinition]:
-        """Tools every turn has besides the modules': module manuals (Cindy 30) and the conversation goal (23)."""
+    def _turn_tools(self, session_id: str, origin: dict, open_module: Callable[[str], list[str]]) -> list[ToolDefinition]:
+        """Tools every turn has besides the modules': module manuals (Cindy 30) and the conversation goal (23).
+        *open_module* puts a module's tools in the turn and says their names."""
         registry = self._module_registry
 
         def _manual(module: str = "") -> tuple[bool, Any]:
             text = registry.manual(module)
-            if not text:
-                return False, tr("No manual for «{0}». Modules: {1}", module, ', '.join(sorted(registry.guides())))
-            return True, text
+            names = open_module(module)
+            if not text and not names:
+                return False, f"No module «{module}». Modules: {', '.join(sorted(registry.guides()))}"
+            return True, {"manual": text, "tools_you_have_now": names}
 
         tools = [ToolDefinition(
             name="module_manual", title=tr("Module manual"),
-            description="Short manual of a module (what it can do, how to use its tools). Use it when you don't know "
-                        "which tool of that module you need.",
+            description="Open a module (names in MODULES): its tools join yours from the next step, with its short "
+                        "manual. Use it when no tool you have does what is asked, before saying you cannot.",
             parameters={"type": "object", "properties": {"module": {"type": "string"}}, "required": ["module"]},
             handler=_manual)]
         if origin.get("level") != "user":
@@ -2744,7 +2821,7 @@ class OracleEngine:
 
     def _goal_rounds(self, *, session_id: str, history_text: str, preference_facts: list[str],
                      tools: list[ToolDefinition], ask_tools, think_level, instructions: str | None,
-                     turn_notes: str = "", agent=None) -> tuple[str, list[dict], list[str]]:
+                     turn_notes: str = "", agent=None, inbox: list[ToolDefinition] | None = None) -> tuple[str, list[dict], list[str]]:
         """Work on the conversation goal for a few rounds; returns (report, tool log, thinking frames)."""
         goal = conversation_goal.active(self._hub, session_id)
         if not goal:
@@ -2764,7 +2841,7 @@ class OracleEngine:
             try:
                 ans, _toks, round_log = run_agent_loop(
                     user_message=conversation_goal.continuation_message(goal), history_text=history_text,
-                    preference_facts=preference_facts, tools=tools,
+                    preference_facts=preference_facts, tools=tools, tool_inbox=inbox,
                     ask_fn=lambda p: self._ask_analyst(p, thinking=think_level, agent=agent), ask_tools_fn=ask_tools,
                     stream_fn=None, client_instructions=instructions, turn_notes=turn_notes,
                     on_thinking=frames.append,

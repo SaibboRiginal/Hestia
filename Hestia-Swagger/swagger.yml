@@ -5624,6 +5624,18 @@ paths:
       responses:
         "200": {description: "{from, days, count, occurrences[{item_id, key, type, owner, title, start, end, occurrence, skipped, moved, status, recurring, created_by, run:{ok, detail, at, duration_ms}|null}]} — run = result of that occurrence (Chronos per-occurrence run log, last 50 per item)"}
 
+  /api/agenda/brief:
+    get:
+      tags: [Chronos]
+      summary: Assistant agenda, one row per entry (tool agenda_assistant)
+      servers:
+        - url: http://localhost:19007
+      parameters:
+        - {name: days, in: query, schema: {type: integer, default: 7}}
+        - {name: owner, in: query, schema: {type: string}}
+      responses:
+        "200": {description: "{from, to, days, count, occurrences[{item_id, key, title, type, owner, start, end, occurrence, status, created_by, times, then?[], skipped?[]}]} — the owner's own entries first, start = the next time, then = the following ones"}
+
   /api/agenda/templates:
     get:
       tags: [Chronos]

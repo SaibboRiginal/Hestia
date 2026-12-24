@@ -7,7 +7,9 @@ do not depend on the model (bench with real and small models, 2026-10-30, docs/w
    forge_develop excepted: they only propose, the user confirms).
 2. One thing, one place: once a module stored what the user said, memory.save does not copy it (unless the user
    said «remember»).
-3. Deleting or cancelling needs the user's own words for it (delete, remove, cancel… in any language).
+3. Deleting or cancelling needs the user's own words for it (delete, remove, cancel… in any language), or their yes
+   to a question of the assistant about it. A tool that asks the owner by itself, or behind a confirmation card
+   (``confirmations.gate``), is not refused: the owner decides on the card, whatever words they used.
 4. forge_develop starts only when the user asked to build something or said yes to the proposal.
 5. At most ``MAX_WRITES`` writes per turn: more is a runaway loop, the model asks first.
 
@@ -53,11 +55,13 @@ def _has_values(params: dict | None) -> bool:
 class TurnGuards:
     """State of one turn; ``check(tool)`` → None (go on) or the reason the call is refused."""
 
-    def __init__(self, user_message: str):
+    def __init__(self, user_message: str, asked: str = ""):
+        """*asked*: the assistant's previous message; a «yes» to its question about deleting is the user's word."""
         self.message = str(user_message or "")
         self.question = is_question_or_advice(self.message)
         self.remember = asks_to_remember(self.message)
-        self.delete_ok = bool(_DESTRUCTIVE_ASK.search(self.message)) or has_deprecate_intent(self.message)
+        self.delete_ok = (bool(_DESTRUCTIVE_ASK.search(self.message)) or has_deprecate_intent(self.message)
+                          or bool(_YES.match(self.message) and _DESTRUCTIVE_ASK.search(str(asked or ""))))
         self.build_ok = bool(_BUILD_ASK.search(self.message)) or bool(_YES.match(self.message))
         self.module_writes = 0
         self.writes = 0
@@ -74,7 +78,8 @@ class TurnGuards:
         if self.question and _has_values(params):   # a write tool with no values only reads (food_diet)
             return ("BLOCKED: the user asked a question or advice, not to save or change "
                     "anything. Answer without writing.")
-        if _DESTRUCTIVE_NAME.search(name) and name != "memory.forget" and not self.delete_ok:
+        if _DESTRUCTIVE_NAME.search(name) and name != "memory.forget" and not self.delete_ok \
+                and not getattr(tool, "asks_owner", False):
             return "BLOCKED: the user did not ask to delete or cancel anything. Don't."
         if name == "memory.save" and self.module_writes and not self.remember:
             return ("ALREADY SAVED by this turn's action: don't copy it into memory too. Answer the user.")

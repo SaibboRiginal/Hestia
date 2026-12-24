@@ -330,6 +330,23 @@
   "rd\\.",
   "ave\\."
  ],
+ "common.glue_words": [
+  "the",
+  "a",
+  "an",
+  "of",
+  "for",
+  "my",
+  "to",
+  "in",
+  "on",
+  "with",
+  "at",
+  "and",
+  "s",
+  "that",
+  "this"
+ ],
  "common.greeting": [
   "hi",
   "hello",
@@ -1442,7 +1459,16 @@
   "forget",
   "unsubscribe",
   "unlink",
-  "stop"
+  "stop",
+  "throw away",
+  "throw out",
+  "get rid",
+  "turn off",
+  "switch off",
+  "disable",
+  "no longer need",
+  "don't need",
+  "don't want"
  ],
  "oracle.documents_hint": [
   "document",

@@ -494,3 +494,8 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): the nightly consolidation reads the conversations as they were written (`GET /api/chat/history/{id}?full=true`), not their summary; decimals on the pages follow the language.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+### Tools within reach (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+Athena declares `capabilities.mcp_endpoint`: until then its 15 tools (the day, the diary, the recap, thoughts, commitments, what was
+learned, the memory review, the docs check) reached no client. Its area in the chat is `athena`.

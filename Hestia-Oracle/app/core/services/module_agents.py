@@ -24,6 +24,7 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from core.agent_loop import ToolDefinition
+from hestia_common.areas import module_label
 
 logger = logging.getLogger("hestia_oracle.module_agents")
 
@@ -54,7 +55,7 @@ class AgentSpec:
 
     @property
     def label(self) -> str:
-        return self.title or self.module.capitalize()
+        return self.title or module_label(self.module)       # «Expenses», never the name of the module
 
 
 class TurnBoard:

@@ -183,7 +183,9 @@ def _card(d: dict) -> dict:
 
 def _list(days: int | None = None, category: str = "", status: str = "open") -> dict:
     items = deadlines.list(status, days, category)
-    return {"count": len(items), "items": [{"id": d["id"], "title": d["title"], "due": d["due"], "in_days": d["in_days"],
+    # «none in the next 7 days» was told as «no open deadlines», with two a month away
+    more = {"later": len(deadlines.list(status, None, category)) - len(items)} if days is not None else {}
+    return {"count": len(items), **more, "items": [{"id": d["id"], "title": d["title"], "due": d["due"], "in_days": d["in_days"],
                                             "amount": d.get("amount"), "status": d["status"]} for d in items],
             "display": display(tr("Deadlines"), items=[item(d["title"], [_when(d)] + ([money(d['amount'])]
                                                                                if d.get("amount") else []))
@@ -229,7 +231,7 @@ CAT = {"type": "string", "enum": list(CATEGORIES)}
 REC = {"type": "string", "enum": list(RECURRENCES)}
 G = "deadlines"
 kit.tools([
-    MCPTool(name="deadlines_list", description="The open deadlines (days = within how many days; category; status open|proposed|done).",
+    MCPTool(name="deadlines_list", description="The open deadlines (days = only within so many days, later = how many come after; category; status open|proposed|done).",
             parameters={"type": "object", "properties": {"days": I, "category": CAT, "status": S}}, handler=_list,
             title="Deadlines", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Deadlines", "primary": 1}),
     MCPTool(name="deadlines_get", description="One deadline with tip and amount.",
@@ -251,13 +253,14 @@ kit.tools([
             telegram={"section": "Deadlines"}),
     MCPTool(name="deadlines_done", description="Mark paid/done: recurring ones move to the next date.",
             parameters={"type": "object", "properties": {"deadline": D}, "required": ["deadline"]},
-            handler=lambda deadline: (lambda d: {"saved": True, "status": d["status"], "next_due": d["due"],
+            handler=lambda deadline: (lambda d: {"saved": True, "title": d["title"], "status": d["status"], "next_due": d["due"],
                                                  "display": _card(d)})(deadlines.done(deadline)),
             title="Done", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Deadlines", "primary": 3}),
     MCPTool(name="deadlines_snooze", description="Postpone the reminder by a few days (days, default 3).",
             parameters={"type": "object", "properties": {"deadline": D, "days": I}, "required": ["deadline"]},
-            handler=lambda deadline, days=3: {"saved": True, "until": deadlines.snooze(deadline, days)["snoozed_until"]},
+            handler=lambda deadline, days=3: (lambda d: {"saved": True, "title": d["title"], "until": d["snoozed_until"]})(
+                deadlines.snooze(deadline, days)),
             title="Postpone notice", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Deadlines"}),
     MCPTool(name="deadlines_delete", description="Delete a deadline (and from the calendar).",
@@ -266,7 +269,7 @@ kit.tools([
             clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Deadlines"}),
     MCPTool(name="deadlines_advice", description="A practical tip on this deadline (saved on its card).",
             parameters={"type": "object", "properties": {"deadline": D}, "required": ["deadline"]}, handler=_advice,
-            title="Tip", method="POST", clients=["telegram", "ui"], telegram_group=G,
+            title="Tip", method="POST", read_only=True, clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Deadlines", "primary": 4}),
 ], prefix="deadlines_")
 

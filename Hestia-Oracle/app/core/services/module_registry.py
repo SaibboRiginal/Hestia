@@ -82,8 +82,10 @@ class ModuleToolRegistry:
                             str(d).strip().lower() for d in (capabilities.get("owns_tool_domains") or [])
                             if str(d).strip()}
                         when = str(capabilities.get("when_to_use") or "").strip()
-                        if when and service_name:
-                            guides[service_name] = {"when": when[:160],
+                        # A module without tools (a messenger, a store) is nothing the assistant can open.
+                        has_tools = bool(capabilities.get("mcp_endpoint") or capabilities.get("commands"))
+                        if when and service_name and has_tools:
+                            guides[service_name] = {"when": when[:240],
                                                     "manual": str(capabilities.get("manual") or "").strip()[:6000],
                                                     # Short English name of the module's job (module agents' frame
                                                     # label; clients translate it at the edge).
@@ -146,9 +148,33 @@ class ModuleToolRegistry:
         rows = sorted(self.guides().items())[:limit]
         return "\n".join(f"- {name}: {g['when']}" for name, g in rows)
 
-    def manual(self, service: str) -> str:
-        g = self.guides().get(str(service or "").strip().lower()) or {}
-        return g.get("manual") or g.get("when") or ""
+    def manual(self, name: str) -> str:
+        """The manual of a module, asked by its name or by the area it owns («presence» is nobody's: empty)."""
+        guides = self.guides()
+        found = [guides[s] for s in self.services_of(name) if s in guides]
+        return "\n".join(t for t in (g.get("manual") or g.get("when") or "" for g in found) if t)
+
+    # ── Areas: what the classifier chooses among and what module_manual opens ─────────────────
+    def extra_areas(self) -> list[str]:
+        """Modules that say when to use them and own no domain (what to do now, backups, home page boxes…): they are an
+        area under their own name. Without it no turn ever had their tools (real-model run, 2026-12-24)."""
+        guides = self.guides()
+        owners = {s for d in self._domain_to_services for s in self._owners(d)}
+        return sorted(set(guides) - owners)
+
+    def services_of(self, name: str) -> list[str]:
+        """Modules behind *name*: an area (its owners) or a module."""
+        key = str(name or "").strip().lower()
+        return self.get_domain_owners(key) or ([key] if key in self._service_topology else [])
+
+    def area_hints(self, areas: list[str]) -> dict[str, str]:
+        """``{area: what it is for}`` (the modules' ``when_to_use``), for the classifier."""
+        guides = self.guides()
+        return {a: "; ".join(guides[s]["when"] for s in self.services_of(a) if s in guides) for a in areas}
+
+    def has_entities(self, domain: str) -> bool:
+        """A module answers searches over its records of *domain* (``capabilities.module_tool_endpoint``)."""
+        return bool(self.get_urls_for_domain(domain))
 
     def get_services_for_domain(self, domain: str) -> list[str]:
         if self._needs_refresh():
@@ -168,6 +194,10 @@ class ModuleToolRegistry:
         if self._needs_refresh():
             self.refresh()
         domain_key = str(domain).strip().lower()
+        found = self._owners(domain_key)
+        return found or ([domain_key] if domain_key in self._service_guides and domain_key in self.extra_areas() else [])
+
+    def _owners(self, domain_key: str) -> list[str]:
         candidates = self._domain_to_services.get(domain_key, [])
         return [
             svc for svc in candidates

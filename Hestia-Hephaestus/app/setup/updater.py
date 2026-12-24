@@ -143,7 +143,10 @@ class Updater:
             tags = [t for t in self._git("tag", "-l", "v*.*.*", "--sort=-v:refname").splitlines() if parse(t)]
             newest = tags[0] if tags else ""
             mine = parse(current["tag"]) or (0, 0, 0)
-            if newest and parse(newest) > mine:
+            # A copy newer than the last version (built from the code) has no tag of its own: the version is already in it.
+            behind = "" if current["tag"] else self._git("merge-base", newest or "HEAD", "HEAD", check=False)
+            inside = bool(newest and behind) and behind == self._git("rev-list", "-n1", newest, check=False)
+            if newest and parse(newest) > mine and not inside:
                 available = {"ref": newest, "label": newest[1:],
                              "major": bool(current["tag"]) and parse(newest)[0] > mine[0]}
         if available:
