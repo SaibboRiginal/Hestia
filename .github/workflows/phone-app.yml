@@ -17,6 +17,8 @@ concurrency:
 
 jobs:
   publish:
+    # Pages not turned on yet: skipped, not failed (started by hand it always runs).
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
