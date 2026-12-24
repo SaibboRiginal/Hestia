@@ -730,9 +730,6 @@ Kairos, Demeter, Hera, Lares, Calliope, Hygieia, Wardrobe and the settings searc
 A POST tool that saves nothing (ideas, a check, a list to propose) says it: `readOnlyHint` for external AIs, no «Done» in the
 chat, and not refused on a question. The name rule (`search`, `list`, `suggest`…) still works by itself.
 
-<<<<<<< HEAD
-**2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.
-=======
 ### Numbers and mistakes of the caller (2026-12-24)
 
 `module_kit.number(value, what, whole=, low=, high=)` reads what a person or a model typed as a number and refuses the rest with
@@ -742,4 +739,5 @@ number goes. `search.named` finds nobody for a text made only of signs.
 The catalog of the texts holds the names of the export sections too («Appointments and reminders», «Activities»): the label is
 written in plain English in the module and translated where it is shown.
 `transfer` answers the same way for a section that cannot be described.
->>>>>>> origin/main
+
+**2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.

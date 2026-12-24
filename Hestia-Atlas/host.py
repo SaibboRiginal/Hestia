@@ -4,7 +4,7 @@ Atlas works outside Docker because it opens the owner's Edge. This file needs on
 module's own environment (``.venv``, again when ``requirements.txt`` changes), starts it and starts it again if it
 stops. The installer puts it among the programs that open with Windows, minimised and with its name: a program that hides
 and drives a browser is what an antivirus looks for, and the owner must see what runs on their computer.
- ``run_host.bat`` / ``run_host.sh`` run it by hand.
+``run_host.bat`` / ``run_host.sh`` run it by hand.
 
     python host.py            prepare and keep running (does nothing when it is already running)
     python host.py --prepare  only prepare the environment
