@@ -56,7 +56,7 @@ def _candidates(items: list[dict], local: list[dict]) -> dict[str, dict]:
         key, options = str(row.get("key") or ""), row.get("options")
         if key and key not in out and (row.get("type") == "bool" or isinstance(options, list)):
             out[key] = {"key": key, "label": str(row.get("label") or key)[:80], "help": str(row.get("help") or "")[:200],
-                        "type": "bool" if row.get("type") == "bool" else "enum", "value": row.get("value"), "options": (options or [])[:60]}
+                        "type": "bool" if row.get("type") == "bool" else "enum", "value": row.get("value"), "options": [o for o in options or [] if isinstance(o, dict)][:60]}
     return out
 
 

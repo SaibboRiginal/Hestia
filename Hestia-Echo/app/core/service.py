@@ -22,7 +22,8 @@ from . import lang
 from .blocks import Blocks, ChainExhausted
 from .keep import Keep
 from .standards import STANDARDS
-from hestia_common.i18n import identity_now, t as tr  # fixed texts in the owner's language
+from hestia_common.typed_numbers import typed_number
+from hestia_common.i18n import current, identity_now, t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_echo.service")
 
@@ -44,6 +45,11 @@ def _b64(value: str) -> bytes:
         return base64.b64decode(str(value or "").split(",", 1)[-1], validate=False)
     except (binascii.Error, ValueError):
         raise Invalid(tr("invalid audio (base64)"))
+
+
+def _price(value: Any) -> float:
+    """A price as typed in the settings; words there cost nothing, they never stop a voice that already spoke."""
+    return typed_number(value) or 0.0
 
 
 def _opts(std, provider: dict, step: dict, direction: str) -> dict:
@@ -70,21 +76,22 @@ class Echo:
 
     def speak_language(self, text: str, override: str | None = None) -> str:
         """The language to read ``text`` in: the caller's, else the text's own (Marko 2026-11-07: an English reply is
-        spoken in English by an English voice), else the configured one (Italian when it is «auto»)."""
+        spoken in English by an English voice), else the configured one (the owner's when it is «auto»)."""
         if override:
             return str(override)
         base = self.language()
-        return lang.detect(text, "it" if base == "auto" else base)
+        return lang.detect(text, current() if base == "auto" else base)
 
     # ── bookkeeping ──────────────────────────────────────────────────────────
     def _record(self, kind: str, info: dict, *, ms: int, ok: bool, seconds: float = 0.0, chars: int = 0,
                 error: str = "") -> None:
-        pricing = self.get("echo.pricing", {}) or {}
+        pricing = self.get("echo.pricing", {})
+        pricing = pricing if isinstance(pricing, dict) else {}
         price = pricing.get(f"{info.get('provider')}/{info.get('model') or info.get('voice')}") or \
             pricing.get(str(info.get("provider") or "")) or {}
         cost = 0.0
         if isinstance(price, dict):
-            cost = seconds / 60.0 * float(price.get("minute") or 0) + chars / 1e6 * float(price.get("mchars") or 0)
+            cost = seconds / 60.0 * _price(price.get("minute")) + chars / 1e6 * _price(price.get("mchars"))
         row = {"kind": kind, "use_case": info.get("use_case"), "chain": info.get("chain"), "mode": info.get("mode"),
                "step": info.get("step"), "provider": info.get("provider"),
                "model": info.get("model") or info.get("voice"), "seconds": round(seconds, 2), "chars": chars,
@@ -168,7 +175,12 @@ class Echo:
             raise Invalid(tr("empty audio"))
         mime = str(body.get("mime_type") or "audio/ogg").split(";")[0].strip().lower()
         uc = str(body.get("use_case") or "echo.test.listening")
-        result, info, _ = self._heard(raw, mime, uc, self.language(body.get("language")))
+        try:
+            result, info, _ = self._heard(raw, mime, uc, self.language(body.get("language")))
+        except ChainExhausted:
+            # What the owner said cannot be made again: the recording stays even when no engine understood it now.
+            self._keep(body.get("keep"), "recording", raw, mime, {"use_case": uc})
+            raise
         blob_id = self._keep(body.get("keep"), "recording", raw, mime,
                              {"use_case": uc, "duration_s": result["duration_s"], "text": result["text"],
                               "provider": info["provider"]})
@@ -409,8 +421,8 @@ class Echo:
             self._streams.pop(sid, None)
         if body and body.get("delta"):
             st["text"] += str(body["delta"])
-            st["cutter"].feed(str(body["delta"]))
-        blocks = self._say_blocks(st, st["cutter"].flush())
+        last = st["cutter"].feed(str(body["delta"])) if body and body.get("delta") else []
+        blocks = self._say_blocks(st, [*last, *st["cutter"].flush()])
         blob_id = None
         keep = (body or {}).get("keep") or st.get("keep")
         if keep and st["pcm"]:

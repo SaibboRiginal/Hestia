@@ -147,3 +147,21 @@ def test_routes_exist():
     paths = main.app.openapi()["paths"]
     for p in ("/api/voice/dictionary", "/api/voice/dictionary/learn", "/api/voice/voiceprint"):
         assert p in paths
+
+
+def test_a_short_name_is_a_word_and_nothing_is_not(world):
+    d = Dictionary(world["keep"], lambda k, default=None: default)
+    assert d.add("Bo")["word"] == "Bo" and d.add("Анна")["word"] == "Анна"
+    with pytest.raises(ValueError):
+        d.add("  ")
+
+
+def test_the_archive_being_away_never_stops_listening(world):
+    vp = Voiceprint(world["keep"], lambda k, default=None: ["x"], engine=FakeSpeaker())
+    world["archive"].down = True
+    wav = tones((1, 300))
+    assert vp.filter(wav, "x") == (wav, {"applied": False, "error": "archive down"})
+
+
+def test_seconds_of_voice_in_a_recording():
+    assert audio.speech_seconds(tones((2, 300), (5, 0))) == 2.0

@@ -18,7 +18,8 @@ from zoneinfo import ZoneInfo
 
 from hestia_common.display import money
 from hestia_common.search import named
-from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
+from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
+from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr, word_regex, word_set  # owner language; owner words per language
 
 logger = logging.getLogger("hestia_kairos.service")
@@ -37,7 +38,10 @@ CATEGORIES = {
 RECURRENCES = ("none", "monthly", "bimonthly", "quarterly", "semiannual", "yearly", "biennial")
 _MONTHS = {"none": 0, "monthly": 1, "bimonthly": 2, "quarterly": 3, "semiannual": 6, "yearly": 12, "biennial": 24}
 _NUMERIC_DATE = re.compile(r"\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})\b")
-_AMOUNT = re.compile(r"(?:€|EUR)\s?(\d[\d.]*,\d{2}|\d+(?:\.\d{2})?)|(?<!\d)(\d[\d.]{0,15},\d{2})\s?(?:€|EUR|euro)", re.I)
+_FIGURE = r"\d{1,3}(?:\.\d{3}){1,4}(?:,\d{2})?(?!\d)|\d{1,3}(?:,\d{3}){1,4}(?:\.\d{2})?(?!\d)|\d{1,9}(?:[.,]\d{2})?(?!\d)"   # 1.250,50 · 1,250.50 · 82,50
+_AMOUNT = re.compile(rf"(?:€|EUR)\s?({_FIGURE})|(?<![\d.,])({_FIGURE})\s?(?:€|EUR|euro)", re.I)
+RECURRENCE_WORDS = {"monthly": "every month", "bimonthly": "every 2 months", "quarterly": "every 3 months",
+                    "semiannual": "every 6 months", "yearly": "every year", "biennial": "every 2 years"}   # through tr
 
 
 def _named_dates() -> "re.Pattern[str]":
@@ -84,12 +88,9 @@ def find_amount(text: str) -> float | None:
     m = _AMOUNT.search(text or "")
     if not m:
         return None
-    raw = (m.group(1) or m.group(2)).replace(".", "").replace(",", ".") if "," in (m.group(1) or m.group(2)) \
-        else (m.group(1) or m.group(2))
-    try:
-        return round(float(raw), 2)
-    except ValueError:
-        return None
+    raw = m.group(1) or m.group(2)
+    n = typed_number(raw.replace(",", "") if re.fullmatch(r"\d{1,3}(?:,\d{3}){1,4}", raw) else raw)
+    return round(n, 2) if n is not None else None
 
 
 class Deadlines:
@@ -149,12 +150,15 @@ class Deadlines:
         recurrence = body.get("recurrence") or old.get("recurrence") or "none"
         if recurrence not in RECURRENCES:
             raise Invalid(tr("recurrence: ") + ", ".join(RECURRENCES))
-        amount = body.get("amount", old.get("amount"))
+        amount = number(body.get("amount", old.get("amount")), tr("amount"), low=0, high=100_000_000)
+        lead = number(body.get("lead_days"), tr("notice days"), whole=True, low=0, high=365)
+        anchor = old.get("day") if old.get("due") == due.isoformat() else None      # the 31st stays the 31st after February
         data = {**{k: v for k, v in old.items() if k != "id"}, "title": title, "due": due.isoformat(),
                 "category": category, "recurrence": recurrence,
-                "amount": round(float(amount), 2) if amount not in (None, "") else None,
-                "lead_days": int(body["lead_days"]) if body.get("lead_days") not in (None, "") else old.get("lead_days"),
-                "notes": str(body.get("notes", old.get("notes") or ""))[:1000],
+                "amount": round(amount, 2) if amount is not None else None,
+                "day": anchor or due.day,
+                "lead_days": lead if lead is not None else old.get("lead_days"),
+                "notes": str(body.get("notes", old.get("notes")) or "")[:1000],
                 "status": old.get("status") or status, "source": old.get("source") or source,
                 "mail_ref": body.get("mail_ref") or old.get("mail_ref"), "updated_at": now_iso()}
         did = old.get("id") or new_id("d")
@@ -170,7 +174,7 @@ class Deadlines:
             return
         start = datetime.combine(date.fromisoformat(d["due"]), datetime.min.time().replace(hour=9), self.tz)
         self.agenda.show(f"kairos.{d['id']}", tr("Deadline: {0}", d['title']), start,
-                         description=(f"{money(d['amount'])}. " if d.get("amount") else "") + (d.get("advice") or ""),
+                         description=(f"{money(d['amount'])}. " if d.get("amount") else "") + tr(d.get("advice") or ""),
                          end_at=start + timedelta(minutes=30), params={
                              "deadline_id": d["id"], "calendar": {"layer": "deadlines", "label": d["title"], "page": f"deadline/{d['id']}",
                                                                   "detail": money(d["amount"]) if d.get("amount") else ""}})
@@ -182,7 +186,9 @@ class Deadlines:
         data = {**{k: v for k, v in d.items() if k != "id"}, "last_done": self.today().isoformat(),
                 "updated_at": now_iso(), "notified": {}}
         if months:
-            data["due"] = add_months(date.fromisoformat(d["due"]), months).isoformat()
+            due = date.fromisoformat(d["due"])
+            after = add_months(due.replace(day=1), months)
+            data["due"] = after.replace(day=min(d.get("day") or due.day, _cal.monthrange(after.year, after.month)[1])).isoformat()
         else:
             data["status"] = "done"
         self.store.upsert("deadline", d["id"], data, at=f"{data['due']}T12:00:00+00:00")
@@ -196,7 +202,7 @@ class Deadlines:
         d = self.find(ref)
         # «In N days» = remind again then: the stage already notified must fire once more after the pause
         data = {**{k: v for k, v in d.items() if k != "id"}, "snoozed_until":
-                (self.today() + timedelta(days=max(1, int(days)))).isoformat(), "notified": {},
+                (self.today() + timedelta(days=number(days, tr("days"), whole=True, low=1, high=365) or 3)).isoformat(), "notified": {},
                 "updated_at": now_iso()}
         self.store.upsert("deadline", d["id"], data, at=f"{d['due']}T12:00:00+00:00")
         return self.view({**data, "id": d["id"]})
@@ -271,19 +277,19 @@ class Deadlines:
             if not stage or (d.get("notified") or {}).get(stage) == d["due"]:
                 continue
             when = tr("today") if d["in_days"] == 0 else (tr("f::expired") if d["in_days"] < 0 else tr("in {0} days", d['in_days']))
-            if self.hub:
-                self.hub.notify({"event_type": "service.action_required", "domain": "deadlines",
+            if self.hub and not self.hub.notify({"event_type": "service.action_required", "domain": "deadlines",
                                  "entity_id": f"kairos-{d['id']}",
                                  "payload": {"kind": "kairos.due", "service": "kairos", "_source": tr("Deadlines"),
                                              "_title": f"{d['title']} {when}", "target": "owner", "icon": "clock",
                                              "level": "warning" if stage == "today" else "info",
-                                             "_message": d.get("advice") or "", "replaces": f"kairos.{d['id']}",
+                                             "_message": tr(d.get("advice") or ""), "replaces": f"kairos.{d['id']}",
                                              "_actions": [{"id": "done", "label": tr("Done"), "style": "primary",
                                                            "service": "kairos", "path": f"/api/deadlines/{d['id']}/done",
                                                            "body": {}, "resolves": True},
                                                           {"id": "later", "label": tr("In 3 days"), "service": "kairos",
                                                            "path": f"/api/deadlines/{d['id']}/snooze",
-                                                           "body": {"days": 3}}]}})
+                                                           "body": {"days": 3}}]}}):
+                continue                    # not delivered: told tomorrow, never marked as said
             raw = self.store.data("deadline", d["id"]) or {}
             raw["notified"] = {**(raw.get("notified") or {}), stage: d["due"]}
             self.store.upsert("deadline", d["id"], {k: v for k, v in raw.items() if k != "id"},

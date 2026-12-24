@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from .catalog import CONFLICTS, families
+from hestia_common.display import number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 DONE_STATUSES = ("done", "partial")
@@ -91,7 +92,7 @@ def goal_state(cadence: dict | None, done_days: list[date], today: date, week_st
         st = "done" if done_today else ("due" if today_on else "off")
         nxt = next(((today + timedelta(days=i)) for i in range(1, 8) if (today + timedelta(days=i)).weekday() in c["days"]), None)
         return {**base, "state": st, "done": done_today, "times": 1, "per": "day", "behind": st == "due",
-                "hint": tr("done today") if done_today else ("today" if today_on else (tr("next {0}", nxt.strftime('%d/%m')) if nxt else ""))}
+                "hint": tr("done today") if done_today else (tr("today") if today_on else (tr("next {0}", nxt.strftime('%d/%m')) if nxt else ""))}
     if mode == "as_needed":
         return {**base, "state": "done" if done_today else "rest", "done": done_today, "times": 0, "per": "",
                 "hint": tr("done today") if done_today else (tr("last {0} d ago", since) if since is not None else tr("never done")),
@@ -219,7 +220,7 @@ class Day:
         g = goal_state(r.get("cadence"), days, self.day, self.week_start, done_today=len(today_logs))
         state, reason = g["state"], ""
         if r.get("status") == "paused":
-            state, reason = "paused", "paused"
+            state, reason = "paused", tr("paused")
         elif state != "done":
             done_ids = {l.get("routine_id") for l in self.today_logs}
             for oid, why in self.implicit_partners(r).items():
@@ -235,7 +236,7 @@ class Day:
                         last_dt = datetime.fromisoformat(last.replace("Z", "+00:00"))
                         hours = (self.now - last_dt).total_seconds() / 3600
                         if hours < float(gap):
-                            state, reason = "blocked", tr("done {0} h ago (minimum {1} h)", int(hours), int(gap))
+                            state, reason = "blocked", tr("done {0} h ago (minimum {1} h)", int(hours), number(gap))
                     except ValueError:
                         pass
         steps = self.plan_steps(r, today_logs[-1] if today_logs else None)
@@ -323,7 +324,7 @@ class Day:
         if not s:
             return ""
         p = self.products.get(s.get("product_id") or "") or {}
-        return s.get("label") or p.get("name") or "step"
+        return s.get("label") or p.get("name") or tr("step")
 
     def plan(self, include_inactive: bool = False) -> list[dict]:
         out = []

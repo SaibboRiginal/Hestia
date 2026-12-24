@@ -324,7 +324,7 @@ export class HygieiaRoutine extends HestiaElement {
         <div class="between"><h2>${tr("Versions")}</h2>${(r.versions || []).length > 1 ? html`<hxk-button size="sm" icon="undo" @click=${() => this.undoVersion()}>${tr("Back to the previous one")}</hxk-button>` : nothing}</div>
         ${(r.versions || []).map((v: any) => html`<div class="ver">
           <b class="tnum">v${v.version}</b>
-          <div class="grow"><div class="small">${dayLabel(v.valid_from, false)}${v.by && v.by !== 'webui' ? tr(" · from {0}", v.by === 'assistant' ? 'assistant' : v.by) : ''}</div>
+          <div class="grow"><div class="small">${dayLabel(v.valid_from, false)}${v.by && v.by !== 'webui' ? tr(" · from {0}", v.by === 'assistant' ? tr('assistant') : v.by) : ''}</div>
             ${v.diff ? html`<div class="small muted">${v.diff}</div>` : nothing}
             ${v.reason ? html`<div class="small">«${v.reason}»</div>` : nothing}</div></div>`)}
       </div>

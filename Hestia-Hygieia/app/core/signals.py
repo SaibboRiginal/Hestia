@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal, week_start
 
+from .catalog import DIARY_AREAS
 from .planner import DONE_STATUSES, norm_cadence
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -21,15 +22,11 @@ if TYPE_CHECKING:
     from .service import Hygieia
 
 WEEKS = 12              # weekly series length (current week included)
+DROP_FROM_DAY = 3       # Thursday: the first days of a week say nothing yet
 DROP_POINTS = 20        # adherence drop (this week vs mean of the previous 4) that makes a signal
 STREAK_MILESTONES = (4, 8, 12, 26, 52)
 
 
-def _first_day(h: "Hygieia", r: dict) -> date | None:
-    """When a routine started to count: its first version, or an older logged day (imported / back-filled)."""
-    days = [v.get("valid_from") for v in h.versions(r["id"]) if v.get("valid_from")]
-    days += [l["date"] for l in h.items("log") if l.get("routine_id") == r["id"] and l.get("date")]
-    return date.fromisoformat(min(days)) if days else None
 
 
 def _need(cadence: dict, start: date, end: date) -> float:
@@ -57,10 +54,14 @@ def week_adherence(h: "Hygieia", week: str, today: date) -> dict:
     for r in h.items("routine"):
         if r.get("status") != "active":
             continue
-        first = _first_day(h, r)
+        first = h.begun(r["id"])
         if not first or first >= end:
             continue
-        need = _need(r.get("cadence"), max(start, first), end)
+        c, open_days = norm_cadence(r.get("cadence")), (start + timedelta(days=7) - end).days
+        if c["mode"] == "target" and c["per"] == "week" and open_days > 0 and first <= start:
+            need = float(max(0, c["times"] - open_days))          # what the days still to come could not make up for
+        else:
+            need = _need(c, max(start, first), min(end, today))    # today can still be done
         if need <= 0:
             continue
         done = sum(1 for l in logs if l["routine_id"] == r["id"] and start.isoformat() <= l["date"] < end.isoformat())
@@ -84,7 +85,7 @@ def evaluate(h: "Hygieia", today: date | None = None) -> tuple[list[dict], list[
     before = [adherence[w]["percent"] for w in weeks[-5:-1] if adherence[w]["percent"] is not None]
     if now is not None and before:
         mean = round(sum(before) / len(before))
-        if mean - now >= DROP_POINTS:
+        if mean - now >= DROP_POINTS and (today - week_start(weeks[-1])).days >= DROP_FROM_DAY:
             out.append(signal("adherence_drop", tr("Routines kept {0}% this week, before {1}%", now, mean),
                               kind="trend", severity="warning", metrics={"percent": now, "previous": mean},
                               period=weeks[-1], page="stats"))
@@ -124,7 +125,7 @@ def weekly_metrics(h: "Hygieia", weeks: list[str], adherence: dict[str, dict]) -
     """Adherence % (weeks with a goal to meet) and journal score averages per area/metric (weeks with entries)."""
     out = [metric("selfcare.adherence", w, adherence[w]["percent"], tr("Routines kept %"))
            for w in weeks if adherence[w]["percent"] is not None]
-    areas = {a["value"]: a["label"] for a in h.options("areas")}
+    areas = {a["value"]: a["label"] for a in h.options("areas") + DIARY_AREAS}
     labels = {(area, m["value"]): m["label"] for area, ms in h.options("metrics").items() for m in ms}
     scores: dict[tuple[str, str], dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     first = weeks[0]
@@ -151,7 +152,7 @@ def detail(h: "Hygieia", topic: str, today: date | None = None) -> str | None:
     kind, _, ref = (topic or "").partition(":")
     if topic == "diary":
         told = _told(h, today)
-        return tr("Diary of the day ({0}): {1}", today.isoformat(), told.get('note')) if told else None
+        return tr("Diary of the day ({0}): {1}", today.strftime("%d/%m"), told.get('note')) if told else None
     if topic == "adherence_drop":
         weeks = last_weeks(5, today)
         cur = week_adherence(h, weeks[-1], today)

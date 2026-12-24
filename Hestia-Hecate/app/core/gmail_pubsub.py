@@ -18,7 +18,6 @@ import json
 import logging
 import os
 import threading
-import time
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -70,6 +69,7 @@ class PubSubListener:
                                       "watch_renewed_at": None}
         self._thread: threading.Thread | None = None
         self._future: Any = None
+        self._wake = threading.Event()
 
     def status(self) -> dict:
         return {**self.state, "configured": configured(), "topic": topic() or None}
@@ -94,6 +94,7 @@ class PubSubListener:
             except Exception as exc:  # noqa: BLE001
                 logger.warning("[🔄] event=gmail_pubsub_cancel_failed error=%s", exc)
         self.state.update(active=False, error=None)
+        self._wake.set()              # waiting before a retry: with the new values it goes at once
         return self.start()
 
     def _callback(self, message) -> None:
@@ -120,12 +121,16 @@ class PubSubListener:
                 logger.info("event=gmail_pubsub_listening subscription=%s", subscription())
                 backoff = 30
                 future.result()          # blocks while the stream is open (restart() cancels it)
+                self._wake.wait(5)       # closed without an error: a pause, never a tight loop
+                self._wake.clear()
             except Exception as exc:
                 self.state.update(active=False, error=str(exc)[:300])
                 logger.warning("[🔄] event=gmail_pubsub_stream_failed error=%s retry_in=%ss", exc, backoff)
                 if not configured():
                     break
-                time.sleep(backoff)
+                if self._wake.wait(backoff):
+                    backoff = 15
+                self._wake.clear()
                 backoff = min(backoff * 2, 1800)
         self.state.update(active=False)
         logger.info("event=gmail_pubsub_stopped reason=not_configured")

@@ -5,7 +5,7 @@
  */
 import { HestiaElement, html, css, nothing, locale, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { careSide, careStyles, picture, refreshSide } from './care';
-import { API, STATUS_TONE, WEEKDAYS, addDays, call, dayLabel, eventIcon, hygieiaStyles, icon, meta, money, productName, relDays, today } from './util';
+import { API, STATUS_TONE, WEEKDAYS, addDays, call, dayLabel, eventIcon, hygieiaStyles, icon, label, meta, money, productName, relDays, today } from './util';
 
 export class HygieiaStats extends HestiaElement {
   static properties = { ...HestiaElement.properties, days: { state: true }, st: { state: true }, tl: { state: true },
@@ -29,7 +29,7 @@ export class HygieiaStats extends HestiaElement {
     .adh { width: 70px; height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; flex: none; }
     .adh > span { display: block; height: 100%; background: var(--success); }
   `];
-  constructor() { super(); this.days = 90; this.st = undefined; this.tl = undefined; this.day = addDays(today(), -30); this.period = null; this.m = null; }
+  constructor() { super(); this.days = 90; this.st = undefined; this.tl = undefined; this.day = addDays(today(), -30); this.period = undefined; this.m = null; }
   connectedCallback() {
     super.connectedCallback();
     careSide(this.host, 'stats');
@@ -102,14 +102,14 @@ export class HygieiaStats extends HestiaElement {
     return html`<div class="card col">
       <div class="row wrap"><span>${tr("What I used on")}</span><input class="in" type="date" max=${today()} .value=${this.day}
         @change=${(e: any) => { this.day = e.target.value; this.load(); }}></div>
-      ${!p ? html`<hxk-state kind="loading"></hxk-state>` : html`
+      ${p === undefined ? html`<hxk-state kind="loading"></hxk-state>` : p === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
         <h3>${tr("Routine")}</h3>
         ${p.routines.length ? p.routines.map((r: any) => html`<div><b>${r.name}</b> <span class="small muted">v${r.version}</span><div class="small">${r.steps.join(' → ') || '—'}</div></div>`)
           : html`<div class="empty">${tr("No routine on that date.")}</div>`}
         <h3>${tr("Opened products")}</h3>
         ${p.products.length ? html`<div class="chips">${p.products.map((x: any) => html`<span class="pill click" @click=${() => this.host.navigate('products/' + x.id)}>${productName(x)}</span>`)}</div>`
           : html`<div class="empty">${tr("None.")}</div>`}
-        ${p.journal.length ? html`<h3>${tr("Diary (± 7 days)")}</h3>${p.journal.map((j: any) => html`<div class="small"><span class="muted">${dayLabel(j.date, false)}</span> · ${j.area}: ${Object.entries(j.scores || {}).map(([k, v]) => `${k} ${v}`).join(', ')}${j.note ? ' — ' + j.note : ''}</div>`)}` : nothing}`}
+        ${p.journal.length ? html`<h3>${tr("Diary (± 7 days)")}</h3>${p.journal.map((j: any) => html`<div class="small"><span class="muted">${dayLabel(j.date, false)}</span> · ${label(this.m?.diary_areas, j.area)}: ${Object.entries(j.scores || {}).map(([k, v]) => `${label(this.m?.metrics?.[j.area] || this.m?.metrics?.['*'], k)} ${v}`).join(', ')}${j.note ? ' — ' + j.note : ''}</div>`)}` : nothing}`}
     </div>`;
   }
   render() {
@@ -158,7 +158,7 @@ export class HygieiaShopping extends HestiaElement {
         ${any(d.repurchase) ? this.section(tr('Finished, to buy again'), d.repurchase, 'repurchase', tr('Mark «I\'d buy it again» on a finished product to see it here.')) : nothing}
         ${any(d.wishlist) || !d.count ? this.section(tr('Wishes'), d.wishlist, 'stock', tr('No wishes.')) : nothing}`}
       <hxk-say placeholder=${tr('I want to try a vitamin C under 20 euros…')} .hints=${{ page: 'selfcare shopping' }}></hxk-say>
-      ${this.form ? html`<hygieia-product-form .host=${this.host} .product=${{ status: 'wishlist' }} @close=${() => { this.form = false; this.load(); }}></hygieia-product-form>` : nothing}
+      ${this.form ? html`<hygieia-product-form .host=${this.host} .product=${{ status: 'wishlist' }} @close=${() => { this.form = false; void refreshSide(this.host, 'groceries'); this.load(); }}></hygieia-product-form>` : nothing}
     </div>`;
   }
 }

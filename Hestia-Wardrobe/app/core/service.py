@@ -8,6 +8,7 @@ import base64
 import json
 import logging
 import re
+import unicodedata
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
@@ -36,9 +37,7 @@ class NotFound(LookupError):
 
 
 def _norm(text: Any) -> str:
-    s = str(text or "").lower()
-    for a, b in (("à", "a"), ("è", "e"), ("é", "e"), ("ì", "i"), ("ò", "o"), ("ù", "u")):
-        s = s.replace(a, b)
+    s = "".join(c for c in unicodedata.normalize("NFD", str(text or "").lower()) if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", s)
 
 
@@ -116,9 +115,22 @@ class Wardrobe:
                 out.append(k)
         return out
 
+    def _known(self, name: str, value: Any) -> Any:
+        """A word of the owner (in any language) → the key of the vocabulary; an unknown word stays as written."""
+        if not isinstance(value, str) or not value.strip():
+            return value
+        key = (self.vocab_keys(name, [value]) or [""])[0]
+        return key if key in self.vocab_map(name) else value
+
     def _tag_keys(self, data: dict) -> dict:
-        return {**data, **{f: self.vocab_keys(n, data[f]) for f, n in (("occasions", "occasion"), ("styles", "style"))
-                           if data.get(f) is not None}}
+        out = {**data, **{f: self.vocab_keys(n, data[f]) for f, n in (("occasions", "occasion"), ("styles", "style"))
+                          if data.get(f) is not None}}
+        out.update({f: self._known(n, data[f]) for f, n in (("category", "category"), ("subcategory", "category"),
+                                                            ("pattern", "pattern"), ("fit", "fit"), ("location", "location"))
+                    if data.get(f)})
+        if isinstance(data.get("colors"), list):
+            out["colors"] = [self._known("color", c) for c in data["colors"]]
+        return out
 
     def vocabularies(self) -> dict:
         return {n: self.vocab(n) for n in domain.DEFAULT_VOCABULARIES}
@@ -155,8 +167,8 @@ class Wardrobe:
     def get(self, kind: str, id: str) -> dict:
         row = self.store.data(kind, id)
         if not row:
-            raise NotFound({"piece": "piece", "outfit": "outfit", "wear": "sign", "collection": "list",
-                            "photo": "photos"}.get(kind, kind) + tr(" not found"))
+            raise NotFound({"piece": tr("item not found"), "outfit": tr("outfit not found"), "collection": tr("list not found"),
+                            "photo": tr("photo not found")}.get(kind) or tr("nothing to undo"))
         return row
 
     def _decorate(self, p: dict, use: dict[str, dict], cats: dict[str, dict]) -> dict:
@@ -185,8 +197,9 @@ class Wardrobe:
         cut = (self.today() - timedelta(days=not_worn_days)).isoformat() if not_worn_days else None
         terms = [t for t in _norm(q).split(" ") if t]
         # The assistant fills the filters with the owner's words: the vocabulary's keys.
-        color, style, occasion = ((self.vocab_keys(n, [v]) or [""])[0] if v else ""
-                                  for n, v in (("color", color), ("style", style), ("occasion", occasion)))
+        color, style, occasion, category = ((self.vocab_keys(n, [v]) or [""])[0] if v else ""
+                                            for n, v in (("color", color), ("style", style), ("occasion", occasion),
+                                                         ("category", category)))
         for p in raw:
             if kinds and p.get("kind") not in kinds:
                 continue
@@ -272,6 +285,10 @@ class Wardrobe:
             raise NotFound(tr("item not found"))
         data = self._tag_keys(data)
         merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None}} if partial else data
+        if partial and data.get("category"):          # another category: its own type, and no subcategory of the old one
+            for k in ("kind", "subcategory"):
+                if not data.get(k):
+                    merged.pop(k, None)
         if partial and "purchase" in data and isinstance(data["purchase"], dict):
             merged["purchase"] = {**(current or {}).get("purchase", {}), **data["purchase"]}
         clean = domain.piece(merged, cats, self.vocab_map("color"))
@@ -350,6 +367,7 @@ class Wardrobe:
         pieces = {p["id"]: p for p in self.store.items("piece")}
         last, counts = self._outfit_usage()
         terms = [t for t in _norm(q).split(" ") if t]
+        style, occasion = ((self.vocab_keys(n, [v]) or [""])[0] if v else "" for n, v in (("style", style), ("occasion", occasion)))
         rows = []
         for o in self.store.items("outfit"):
             if not include_archived and o.get("status") == "archived":
@@ -376,7 +394,7 @@ class Wardrobe:
         rows.sort(key=keys.get(sort, keys["recent"]), reverse=sort in ("recent", "worn", "rating"))
         if sort == "favorites":
             rows.sort(key=lambda o: not o.get("favorite"))
-        return {"total": len(rows), "items": rows[offset: offset + max(1, min(limit, 1000))]}
+        return {"total": len(rows), "items": rows[max(0, offset): max(0, offset) + max(1, min(limit, 1000))]}
 
     def _outfit_usage(self) -> tuple[dict[str, str], dict[str, int]]:
         last: dict[str, str] = {}
@@ -418,8 +436,11 @@ class Wardrobe:
         if id and partial and not current:
             raise NotFound(tr("outfit not found"))
         data = self._tag_keys(data)
-        merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None}} if partial else data
+        # an empty rating is the owner taking the stars away
+        merged = {**(current or {}), **{k: v for k, v in data.items() if v is not None or k == "rating"}} if partial else data
         pieces = {p["id"]: p for p in self._pieces_raw()}
+        for s in (current or {}).get("slots") or []:     # an item deleted since: the outfit stays «to review», not locked
+            pieces.setdefault(s["piece_id"], {"id": s["piece_id"], "name": "?"})
         clean = domain.outfit(merged, pieces)
         clean["photos"] = [p for p in clean["photos"] if self.store.get("photo", p)]
         oid = id or domain.new_id()
@@ -433,6 +454,8 @@ class Wardrobe:
         if not hard:
             self.save_outfit({"status": "archived"}, id, partial=True)
             return {"id": id, "archived": True, "name": o["name"]}
+        for ph in o.get("photos") or []:
+            self._drop_photo(ph)
         self.store.delete("outfit", id)
         return {"id": id, "deleted": True, "name": o["name"]}
 
@@ -459,8 +482,8 @@ class Wardrobe:
         pieces = {p["id"]: p for p in self.store.items("piece")}
         outfits = {o["id"]: o for o in self.store.items("outfit")}
         clean = domain.wear(data, pieces, outfits, self.today())
-        dup = next((w for w in self._wears() if w["date"] == clean["date"] and clean["outfit_id"]
-                    and w.get("outfit_id") == clean["outfit_id"]), None)
+        dup = next((w for w in self._wears() if w["date"] == clean["date"] and w.get("outfit_id") == clean["outfit_id"]
+                    and (clean["outfit_id"] or set(w.get("piece_ids") or []) == set(clean["piece_ids"]))), None)
         if dup:                                       # tapping twice the same day is one mark
             return {**dup, "already": True, "label": self._wear_label(dup, outfits, pieces)}
         clean["created_at"] = now_iso()
@@ -522,7 +545,7 @@ class Wardrobe:
         days_left = (self._period_next(start, g["per"]) - today).days
         return {**g, "done": done, "remaining": remaining, "met": done >= g["times"], "days_left": days_left,
                 "behind": remaining > 0 and remaining >= days_left, "marked_today": today.isoformat() in days,
-                "hint": f"{done}/{g['times']} {PER_LABEL[g['per']]}"}
+                "hint": f"{done}/{g['times']} {tr(PER_LABEL[g['per']])}"}
 
     # ── suggestions ────────────────────────────────────────────────────────
     def suggester(self) -> Suggester:
@@ -585,11 +608,11 @@ class Wardrobe:
         s = self.stats()
         t = s["totals"]
         laundry = [p for p in self.store.items("piece") if p.get("status") == "laundry"]
-        styles = s["by_style"][:2]
+        styles, names = s["by_style"][:2], self.vocab_map("style")
         last = (self.wears(limit=1)["items"] or [None])[0]
         parts = [tr("{0} garments, {1} shoes, {2} accessories, {3} outfits", t['garments'], t['shoes'], t['accessories'], t['outfits'])]
         if styles:
-            parts.append(tr("style ") + "/".join(x["key"].replace("_", " ") for x in styles))
+            parts.append(tr("style ") + "/".join(tr((names.get(x["key"]) or {}).get("label") or x["key"].replace("_", " ")).lower() for x in styles))
         if laundry:
             parts.append(tr("in the laundry {0}", len(laundry)))
         if s["forgotten"]:
@@ -600,7 +623,7 @@ class Wardrobe:
         if g:
             parts.append(tr("goal {0}", g['hint']))
         if t["wishlist"]:
-            parts.append(f"wishlist {t['wishlist']}")
+            parts.append(tr('{0} wished', t["wishlist"]))
         return {"text": " · ".join(parts), "totals": t, "laundry": [p["name"] for p in laundry][:10],
                 "forgotten": [f["name"] for f in s["forgotten"][:8]], "gaps": s["gaps"], "goal": g,
                 "favorite_outfits": [o["name"] for o in self.outfits(favorite=True, limit=8)["items"]]}
@@ -685,7 +708,7 @@ class Wardrobe:
         if topic == "forgotten":
             items = f["forgotten"]
             text = (tr("Not worn for {0}+ days: {1}. E.g. ", self.FORGOTTEN_DAYS, len(items))
-                    + ", ".join(f"{x['name']} ({x['days']}g)" if x.get("days") else tr("{0} (never)", x['name'])
+                    + ", ".join(tr("{0} ({1} days)", x['name'], x['days']) if x.get("days") else tr("{0} (never)", x['name'])
                                 for x in items[:8]))
         elif topic == "laundry_backlog":
             items = f["laundry"]
@@ -701,7 +724,7 @@ class Wardrobe:
         """Favourite outfits first (least recently marked first), then today's best suggestion."""
         today = self.today().isoformat()
         g = self.goal_progress()
-        marked = {w.get("outfit_id") for w in self._wears() if w["date"] == today}
+        marked = {w.get("outfit_id") or "s:" + ",".join(sorted(w.get("piece_ids") or [])) for w in self._wears() if w["date"] == today}
         favs = [o for o in self.outfits(favorite=True, sort="least_recent", limit=limit)["items"] if o["available"]]
         chips = [{"id": o["id"], "label": o["name"], "icon": "check" if o["id"] in marked else "star",
                   "state": "done" if o["id"] in marked else "todo", "favorite": True,
@@ -714,7 +737,7 @@ class Wardrobe:
             for s in sugg:
                 if s.get("outfit_id") and s["outfit_id"] in {c["id"] for c in chips}:
                     continue
-                cid = s["outfit_id"] or "s:" + ",".join(x["piece_id"] for x in s["slots"])
+                cid = s["outfit_id"] or "s:" + ",".join(sorted(x["piece_id"] for x in s["slots"]))
                 chips.append({"id": cid, "label": s["name"], "icon": "sparkle", "state": "done" if cid in marked else "todo",
                               "hint": tr("suggested today") + (f" · {g['hint']}" if g else "")})
         return chips[:limit]
@@ -794,6 +817,8 @@ class Wardrobe:
 
     def remove_photo(self, owner_kind: str, owner_id: str, photo_id: str) -> dict:
         owner = self.get(owner_kind, owner_id)
+        if photo_id not in (owner.get("photos") or []):       # a photo of something else is never touched
+            raise NotFound(tr("photo not found"))
         saver = self.save_piece if owner_kind == "piece" else self.save_outfit
         item = saver({"photos": [p for p in owner.get("photos") or [] if p != photo_id]}, owner_id, partial=True)
         self._drop_photo(photo_id)
@@ -878,11 +903,14 @@ class Wardrobe:
         for k, vocab in (("pattern", "pattern"), ("fit", "fit")):
             if domain.slug(guess.get(k)) in self.vocab_map(vocab):
                 fields[k] = domain.slug(guess[k])
-        colors = [domain.slug(c) for c in guess.get("colors") or [] if isinstance(c, str)]
+        for k in ("colors", "styles", "seasons", "materials"):       # a model may write one word instead of a list
+            v = guess.get(k)
+            guess[k] = re.split(r"[,;]", v) if isinstance(v, str) else [x for x in v if isinstance(x, str)] if isinstance(v, list) else []
+        colors = [domain.slug(c) for c in guess["colors"]]
         fields["colors"] = [c for c in colors if c in self.vocab_map("color")][:3]
-        fields["styles"] = [s for s in (domain.slug(x) for x in guess.get("styles") or []) if s in self.vocab_map("style")][:3]
-        fields["seasons"] = [s for s in guess.get("seasons") or [] if s in domain.SEASONS]
-        fields["materials"] = [{"name": str(m).lower()[:40]} for m in guess.get("materials") or [] if isinstance(m, str)][:4]
+        fields["styles"] = [s for s in (domain.slug(x) for x in guess["styles"]) if s in self.vocab_map("style")][:3]
+        fields["seasons"] = [s for s in (domain.slug(x) for x in guess["seasons"]) if s in domain.SEASONS]
+        fields["materials"] = [{"name": m.strip().lower()[:40]} for m in guess["materials"] if m.strip()][:4]
         for k in ("warmth", "formality"):
             try:
                 fields[k] = max(1, min(5, int(guess.get(k))))
@@ -905,10 +933,12 @@ class Wardrobe:
                   "data_b64": blob.get("data_b64") or ""}
         guess = self.describe_photo(upload)
         fields = guess.get("fields") or {}
+        if not guess.get("ok"):
+            return {"handled": True, "text": tr("I can't look at photos right now. Tell me what item it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
         if not fields.get("category"):
             return {"handled": True, "text": tr("I couldn't tell what item it is from the photo. Tell me what it is (for example «light blue shirt») and I'll add it to the wardrobe.")}
-        fields.setdefault("name", self.vocab_map("category").get(fields.get("subcategory") or fields["category"],
-                                                                   {}).get("label") or tr("New garment"))
+        label = self.vocab_map("category").get(fields.get("subcategory") or fields["category"], {}).get("label")
+        fields.setdefault("name", tr(label) if label else tr("New garment"))
         created = self.save_piece(fields)
         created = self.add_photo("piece", created["id"], upload, cover=True)["item"]
         colors = self.vocab_map("color")
@@ -936,13 +966,14 @@ class Wardrobe:
         return {"total": len(rows), "items": rows}
 
     def _collection_view(self, c: dict, pieces: dict, outfits: dict) -> dict:
-        total = len(c.get("piece_ids") or []) + len(c.get("outfit_ids") or []) + len(c.get("items") or [])
+        there = {*(p for p in c.get("piece_ids") or [] if p in pieces), *(o for o in c.get("outfit_ids") or [] if o in outfits),
+                 *(i["id"] for i in c.get("items") or [])}            # what was deleted since is no longer to pack
         return {**c, "type_label": domain.COLLECTION_TYPES.get(c.get("type") or "", ""),
                 "pieces": [{"id": p, "name": pieces[p]["name"], "photo": (pieces[p].get("photos") or [None])[0],
                             "checked": p in (c.get("checked") or [])} for p in c.get("piece_ids") or [] if p in pieces],
                 "outfits": [{"id": o, "name": outfits[o]["name"], "checked": o in (c.get("checked") or [])}
                             for o in c.get("outfit_ids") or [] if o in outfits],
-                "progress": {"checked": len(c.get("checked") or []), "total": total}}
+                "progress": {"checked": len(there & set(c.get("checked") or [])), "total": len(there)}}
 
     def collection_detail(self, id: str) -> dict:
         c = self.get("collection", id)
@@ -1014,6 +1045,30 @@ class Wardrobe:
                 "text": json.dumps({"module": "wardrobe", "version": 1, "exported_at": now_iso(), "data": data},
                                    ensure_ascii=False, indent=1)}
 
+    def _importable(self, kind: str, item: dict) -> dict | None:
+        """A row of a file as the module writes it, or None when it cannot be read."""
+        try:
+            if kind == "piece":
+                clean = domain.piece(item, self.vocab_map("category"), self.vocab_map("color"))
+            elif kind in ("outfit", "wear", "collection"):
+                pieces = {p["id"]: p for p in self._pieces_raw()}
+                refs = [s.get("piece_id") for s in item.get("slots") or []] + list(item.get("piece_ids") or [])
+                for pid in refs:                      # an item deleted since: the row says so by itself («to review»)
+                    if pid:
+                        pieces.setdefault(str(pid), {"id": str(pid), "name": "?"})
+                if kind == "outfit":
+                    clean = domain.outfit(item, pieces)
+                elif kind == "wear":
+                    oid = item.get("outfit_id")
+                    clean = domain.wear(item, pieces, {str(oid): {}} if oid else {}, self.today())
+                else:
+                    clean = domain.collection(item, pieces, {o["id"]: o for o in self.store.items("outfit")})
+            else:
+                clean = {}
+        except (Invalid, AttributeError, TypeError, KeyError, ValueError):
+            return None
+        return {**item, **clean}
+
     def import_json(self, text: str) -> dict:
         """Merge an export (same ids replace, new ids are added). Photos keep only their metadata rows."""
         try:
@@ -1024,13 +1079,19 @@ class Wardrobe:
         if not isinstance(data, dict):
             raise Invalid(tr("export file not recognised"))
         counts = {}
-        for name, values in (data.get("taxonomy") or {}).items():
-            if name in domain.DEFAULT_VOCABULARIES:
+        taxonomy = data.get("taxonomy") if isinstance(data.get("taxonomy"), dict) else {}
+        for name, values in taxonomy.items():
+            if name in domain.DEFAULT_VOCABULARIES and isinstance(values, list):
                 self.store.upsert("taxonomy", name, {"values": domain.vocabulary(name, values)})
         for kind in ("photo", "piece", "outfit", "collection", "wear"):
             rows = []
-            for item in data.get(kind) or []:
+            items = data.get(kind)
+            for item in items if isinstance(items, list) else []:
                 if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                item = self._importable(kind, item)
+                if item is None:                  # one broken row must not break every page that lists the others
+                    logger.warning("event=wardrobe_import_row_skipped kind=%s", kind)
                     continue
                 rows.append({"kind": kind, "id": str(item["id"]), "data": {k: v for k, v in item.items() if k != "id"}})
             if rows:

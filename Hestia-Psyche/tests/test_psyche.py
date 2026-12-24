@@ -223,3 +223,11 @@ def test_the_five_weeks_begin_on_a_monday(ps):
     p.log({"mood": 5})
     t = p.trend()
     assert date.fromisoformat(t["from"]).weekday() == 0 and p.today().isoformat() in t["days"] and len(t["weekdays"]) == 7
+
+
+def test_a_quiet_capture_never_empties_the_note(ps):
+    p = ps[0] if isinstance(ps, tuple) else ps
+    p.capture({"mood": 3, "note": "esame passato", "quote": "ho passato l'esame"})
+    assert p.capture({"mood": 4, "note": "", "quote": "che bello"})["note"] == "esame passato"
+    with pytest.raises(Invalid):
+        p.capture({"mood": "inf"})

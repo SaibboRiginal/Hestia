@@ -53,7 +53,7 @@ def _level(value: Any, field: str, required: bool = False) -> int | None:
         return None
     try:
         n = int(round(float(str(value).replace(",", "."))))
-    except ValueError as exc:
+    except (ValueError, OverflowError) as exc:
         raise Invalid(tr("{0}: a number from 1 to 5 is needed", field)) from exc
     if not 1 <= n <= 5:
         raise Invalid(tr("{0}: a number from 1 to 5 is needed", field))
@@ -191,6 +191,8 @@ class Psyche:
                           "causes": list(dict.fromkeys((last.get("causes") or [])
                                                        + _vocab(body.get("causes"), CAUSES, "cause"))),
                           "quote": quote[-QUOTE_MAX:]}
+                if not str(body.get("note") or "").strip():
+                    merged.pop("note", None)                     # nothing new to say: what was noted before stays
                 for f in ("energy", "stress"):
                     if merged.get(f) in (None, ""):
                         merged[f] = last.get(f)

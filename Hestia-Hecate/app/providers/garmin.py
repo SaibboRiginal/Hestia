@@ -176,7 +176,13 @@ class GarminService:
                 return self._client
             if self.has_tokens():
                 c = self.factory()
-                c.login(str(self.dir))
+                try:
+                    c.login(str(self.dir))
+                except GarminError:
+                    raise
+                except Exception as exc:
+                    logger.warning("[🔄] event=garmin_token_login_failed error=%s", exc)
+                    raise GarminError(self.explain(exc)) from exc
                 self._client = c
                 return c
         email, password = self.env("GARMIN_EMAIL"), self.env("GARMIN_PASSWORD")
@@ -194,10 +200,15 @@ class GarminService:
         iso = d.isoformat()
         out: dict[str, Any] = {"date": iso, "source": "garmin"}
 
+        read, failed = [], []
+
         def part(name: str, fn: Callable[[], Any]) -> Any:
             try:
-                return fn()
+                value = fn()
+                read.append(name)
+                return value
             except Exception as exc:  # noqa: BLE001 — one missing part never drops the day
+                failed.append(exc)
                 logger.warning("[🔄] event=garmin_part_failed part=%s date=%s error=%s fallback=skip", name, iso, exc)
                 return None
 
@@ -221,5 +232,9 @@ class GarminService:
         if isinstance(ready, dict):
             out["readiness"] = _num(ready.get("score"), True)
         acts = part("activities", lambda: c.get_activities_by_date(iso, iso)) or []
+        if not read:                    # nothing answered: not an empty day (Garmin away, access expired)
+            with self._lock:
+                self._client = None     # signs in again next time
+            raise GarminError(self.explain(failed[-1]))
         out["activities"] = [normalise_activity(a) for a in acts if isinstance(a, dict)]
         return {k: v for k, v in out.items() if v not in (None, {}, [])} | {"activities": out["activities"]}

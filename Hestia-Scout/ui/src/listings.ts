@@ -59,7 +59,7 @@ export class ScoutListings extends HestiaElement {
   private get flag() { return this.ctx?.query?.flag ?? ''; }
 
   connectedCallback() {
-    this.map = this.host.config.get('map', false); this.sort = this.host.config.get('sort', 'best'); this.q = this.ctx.query?.city ?? '';
+    this.map = this.host.config.get('map', false); this.sort = this.ctx.query?.sort ?? this.host.config.get('sort', 'best'); this.q = this.ctx.query?.city ?? '';
     super.connectedCallback();
     if (this.ctx.query?.wish) this.wishing = true;
     for (const e of ['refresh', 'online', 'visible'] as const) this.onHost(e, () => void this.load());

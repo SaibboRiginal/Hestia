@@ -92,3 +92,5 @@ The average mood is written with the decimal mark of the owner's language (`disp
 ### Words of a captured mood (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 `capture` answers `words`, the feelings in the owner's language, for the notice under the chat answer.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a quiet capture without a note keeps the note already written; «inf» is refused as any wrong number.

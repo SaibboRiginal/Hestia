@@ -5,7 +5,7 @@ import requests
 from datetime import datetime, timezone
 
 from core import scout_settings
-from core.archive_client import ArchiveClient
+from core.archive_client import ArchiveClient, ArchiveDown
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
 from domain.places import city_of
@@ -559,7 +559,11 @@ class ScoutWorker:
         # ── 3. Load all known entity IDs from Archive ────────────────
         logger.info(
             "event=dedup_loading_known_entity_ids [DEDUP] Loading known entity IDs from Archive...")
-        known_entities = self.vault.get_entity_map(domain=self.target_domain)
+        try:
+            known_entities = self.vault.get_entity_map(domain=self.target_domain)
+        except ArchiveDown:         # with an empty list every known house would be read again and told as new
+            logger.warning("[🔄] event=scout_known_houses_unreadable waiting=%d", len(pending_records))
+            return len(pending_records)
         known_entity_ids = set(known_entities)
         logger.info(
             "event=dedup_entities_already_archive Existing entities loaded from Archive | count=%s",
@@ -661,6 +665,7 @@ class ScoutWorker:
                         failures = self._llm_failures.get(record["id"], 0) + 1
                         self._llm_failures[record["id"]] = failures
                         if outcome == "unreadable" and failures >= MAX_UNREADABLE_ATTEMPTS:
+                            self._llm_failures.pop(record["id"], None)
                             continue        # the model never gives a readable answer for it: stop retrying
                         keep_waiting.add(record["id"])
                 if outcome == "model_unavailable":
@@ -670,8 +675,9 @@ class ScoutWorker:
                         keep_waiting.update(r["id"] for r in later)
                     logger.warning("[🔄] event=scout_llm_unavailable_emails_kept waiting=%d", len(keep_waiting))
                     break
-                for record in batch:
-                    self._llm_failures.pop(record["id"], None)
+                if outcome == "ok":
+                    for record in batch:
+                        self._llm_failures.pop(record["id"], None)
 
                 logger.info(
                     "event=cooling_down Cooling down for RPM limits | seconds=%s",
@@ -736,8 +742,8 @@ class ScoutWorker:
                     "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))
         if not self.vault.upsert_entity(body):
             return False
-        if is_discarded(payload):
-            return True                             # the owner said no to this house: no notification
+        if is_discarded(payload) or payload.get("listing_status") in GONE:
+            return True                             # the owner said no to this house, or it is gone: no notification
         if not self._publish_entity_event(entity_id=house.entity_id, payload=payload):
             # Mark as pending notification so reconcile can retry when Hermes / Hub recovers.
             pending = self._set_step_pending(payload, "event_dispatch", True, legacy_key="hermes_notified")
@@ -755,8 +761,9 @@ class ScoutWorker:
     ) -> str:
         """Run LLM extraction on one batch of email records.
 
-        Returns ``"ok"``, ``"model_unavailable"`` (no answer: the caller stops and the emails wait) or
-        ``"unreadable"`` (an answer that is not the JSON asked: the emails are retried a few times).
+        Returns ``"ok"``, ``"model_unavailable"`` (no answer: the caller stops and the emails wait),
+        ``"unreadable"`` (an answer that is not the JSON asked: the emails are retried a few times) or
+        ``"not_stored"`` (Archive refused a house: the emails wait).
         """
         t_batch = time.perf_counter()
         combined_text_to_read = ""
@@ -808,6 +815,7 @@ class ScoutWorker:
             # Links of these emails: what the model answers is checked against them.
             links = {u: rid for rid in batch_ids for u in (parsed.record_id_to_urls.get(rid) or [])} if parsed else {}
             stored: set[str] = set()
+            lost = 0
             for item in extracted_data:
                 if not isinstance(item, dict):
                     continue
@@ -828,6 +836,8 @@ class ScoutWorker:
                         payload["price"] = pick_price(amounts)
                 if self._store_house(entity_id, payload, known_entities.get(entity_id)):
                     found_entities += 1
+                else:
+                    lost += 1
 
             # Houses of these emails the model left out: stored from the email's own words, never lost.
             for url, record_id in links.items():
@@ -837,6 +847,8 @@ class ScoutWorker:
                 if self._store_house(url, payload_from_text(url, parsed.url_text.get((record_id, url), ""),
                                                             parsed.url_amounts.get((record_id, url)) or []), None):
                     found_entities += 1
+                else:
+                    lost += 1
 
             logger.info(
                 "event=extracted_entities_using Extracted entities | count=%s model=%s",
@@ -862,5 +874,4 @@ class ScoutWorker:
                 batch_index + 1,
             )
             return "unreadable"
-
-        return "ok"
+        return "not_stored" if lost else "ok"

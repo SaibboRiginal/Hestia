@@ -19,8 +19,11 @@ def _number(defn: dict, value: Any, cast) -> Any:
     if isinstance(value, bool):
         raise SettingValueError(tr("number expected"))
     try:
-        number = cast(value)
-    except (TypeError, ValueError):
+        # «1,5» as it is written in Italian; never «nan»/«inf», which no answer could carry
+        number = cast(value.strip().replace(",", ".") if isinstance(value, str) else value)
+        if number != number or number in (float("inf"), float("-inf")):
+            raise ValueError("not a finite number")
+    except (TypeError, ValueError, OverflowError):
         raise SettingValueError(tr("number expected"))
     if cast is int and isinstance(value, float) and value != int(value):
         raise SettingValueError(tr("whole number expected"))

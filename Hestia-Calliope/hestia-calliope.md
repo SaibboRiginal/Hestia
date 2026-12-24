@@ -76,3 +76,5 @@ Provider «Documents» for the WebUI «Search everything» box: `GET /api/office
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 A document is found in the owner's words (`hestia_common.search.named`); more than one match is listed back.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the same bytes are one file in Archive: a file goes only with the last document that holds it; PDFs write every European letter (Liberation fonts in the image) and skip pictograms; a cell can hold paragraphs, loose HTML is read; phone and card numbers stay as written in Excel and «650,00» passes the final check; a table taller than a page is split; downloads keep any letter in the file name; old Windows texts are read.

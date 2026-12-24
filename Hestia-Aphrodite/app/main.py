@@ -102,7 +102,7 @@ def update_character(cid: str, body: dict = Body(...)):
         return look.studio.edit(cid, body)
     before = look.characters.get(cid)
     out = look.characters.save(_with_sheet(body), cid)
-    look.studio.forget([before.get("sheet")])
+    look.studio.forget([before.get("sheet"), *(before.get("pictures") or [])])
     return out
 
 

@@ -64,6 +64,7 @@ METRICS: dict[str, list[dict]] = {
               {"value": "ingrown_hairs", "label": "Ingrown hairs", "lower_better": True}],
     "body": [{"value": "dryness", "label": "Dryness", "lower_better": True},
               {"value": "irritation", "label": "Irritation", "lower_better": True}],
+    "sleep": [{"value": "quality", "label": "Quality"}],
     "*": [{"value": "status", "label": "General state"}],
 }
 
@@ -98,15 +99,18 @@ VERDICTS = {"repurchase": "I'd buy it again", "maybe": "Maybe", "never": "Never 
 UNITS = ["ml", "g", "pcs", "applications"]
 CADENCE_MODES = {"daily": "Every day", "fixed_days": "Fixed days", "target": "At least N times",
                  "as_needed": "When it happens"}
+# What the diary keeps besides the body: the day told by voice, the night from the watch.
+DIARY_AREAS: list[dict] = [{"value": "day", "label": "My day"}, {"value": "sleep", "label": "Sleep"}]
 PERIODS = {"week": "week", "month": "month"}
 EVENT_TYPES = ("bought", "opened", "level_changed", "finished", "discarded", "rated", "replaced", "note", "status")
 LISTS = ("areas", "categories", "actives", "metrics", "conflicts", "tags")
 
 
 def slug(text: str) -> str:
-    t = unicodedata.normalize("NFD", (text or "").lower())
-    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
-    return re.sub(r"[^a-z0-9]+", "_", t).strip("_")
+    """A key from a name: accents fall, letters of every alphabet stay (a name in Greek keeps a key of its own)."""
+    t = unicodedata.normalize("NFD", str(text or "").lower())
+    t = unicodedata.normalize("NFC", "".join(c for c in t if unicodedata.category(c) != "Mn"))
+    return re.sub(r"[\W_]+", "_", t).strip("_")
 
 
 def product_key(brand: str, name: str) -> str:
@@ -115,12 +119,12 @@ def product_key(brand: str, name: str) -> str:
 
 
 def families(actives: list[str], options: list[dict] | None = None) -> set[str]:
-    """Active slugs → conflict families (retinoid, aha…), custom actives included."""
+    """Active slugs → themselves and their conflict family (retinoid, aha…): a pair written by the owner names the active."""
     fam = {a["value"]: a.get("family") or "" for a in ACTIVES}
     for o in options or []:
         fam.setdefault(o["value"], o.get("family") or "")
     out = set()
     for a in actives:
         f = fam.get(a) or ""
-        out.add(f or a)
+        out |= {x for x in (f, a) if x}
     return out

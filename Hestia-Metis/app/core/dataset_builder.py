@@ -36,13 +36,13 @@ def _file(name: str) -> Path:
 def _store() -> dict[str, dict[str, Any]]:
     global _loaded
     if not _loaded:
-        _loaded = True
         for path in sorted(_dir().glob("*.json")) if _dir().is_dir() else []:
             try:
                 ds = json.loads(path.read_text(encoding="utf-8"))
                 _datasets.setdefault(ds["metadata"]["name"], ds)
             except Exception as exc:  # noqa: BLE001 — one bad file never hides the others
                 logger.warning("[🔄] event=dataset_load_failed file=%s error=%s fallback=skip", path.name, exc)
+        _loaded = True
     return _datasets
 
 

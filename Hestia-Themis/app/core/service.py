@@ -412,6 +412,13 @@ class Themis:
                 "next_offset": offset + limit if offset + limit < len(out) else None,
                 "scanned": len(rows), "keep_per_key": HISTORY_KEEP}
 
+    def owner_target(self, key: str) -> tuple[str, str]:
+        """Where the owner's choice for this setting lives: the system, a client's own layer, or his profile."""
+        d = self.registry.definition(key) or {}
+        if d.get("scope") != "user":
+            return "system", ""
+        return ("client", d["module"]) if d.get("module") in CLIENT_MODULES else ("profile", PROFILE_ID)
+
     def undo(self, key: str, *, scope: str = "system", scope_id: str = "", actor: str = "user") -> dict:
         """Restore the value before the last change (as a new change, so undo is undoable)."""
         rows = self.history(key, scope=scope, scope_id=scope_id, limit=1)
@@ -565,12 +572,15 @@ class Themis:
             raise
         self._bump(f"proposal_{status}:{proposal['proposal_id']}")
         if notify:
-            outcome = {"approved": tr("alt::Approved"), "rejected": tr("alt::Rejected"), "expired": tr("alt::Expired")}.get(status, status)
-            self._emit("settings.proposal_closed", f"settings.proposal_closed:{proposal['proposal_id']}",
-                       {"proposal_id": proposal["proposal_id"], "decision": status, "key": proposal.get("key"),
-                        "closes": f"settings.proposal:{proposal['proposal_id']}",
-                        "outcome_text": f"{outcome} ({by})" if by != "themis" else outcome})
+            self._tell_closed(proposal, status, by)
         return row or {}
+
+    def _tell_closed(self, proposal: dict, status: str, by: str) -> None:
+        outcome = {"approved": tr("alt::Approved"), "rejected": tr("alt::Rejected"), "expired": tr("alt::Expired")}.get(status, status)
+        self._emit("settings.proposal_closed", f"settings.proposal_closed:{proposal['proposal_id']}",
+                   {"proposal_id": proposal["proposal_id"], "decision": status, "key": proposal.get("key"),
+                    "closes": f"settings.proposal:{proposal['proposal_id']}",
+                    "outcome_text": f"{outcome} ({by})" if by != "themis" else outcome})
 
     def decide(self, proposal_id: str, approve: bool, *, by: str = "user") -> dict:
         found = [p for p in self.proposals(proposal_id=proposal_id) if p.get("proposal_id") == proposal_id]
@@ -583,8 +593,20 @@ class Themis:
         if not approve:
             self._close(proposal, "rejected", by, notify=True)
             return {"status": "rejected", "proposal_id": proposal_id}
-        self._close(proposal, "approved", by, notify=True)
-        result = self._apply_approved(proposal, by)
+        if not self.registry.definition(str(proposal.get("key") or "")):
+            raise ThemisError(tr("unknown setting {0}", proposal.get("key")), 404)
+        self._close(proposal, "approved", by, notify=False)
+        try:
+            result = self._apply_approved(proposal, by)
+        except Exception as exc:              # «approved» but not written: it waits again, so the tap can be repeated
+            logger.warning("[🔄] event=themis_proposal_not_applied id=%s error=%s fallback=pending", proposal_id, exc)
+            try:
+                self.hub.ok("archive", "PATCH", f"api/settings-store/proposals/{proposal_id}",
+                            body={"status": "pending", "decided_by": None, "only_if_status": "approved"})
+            except Exception as again:
+                logger.warning("[🔄] event=themis_proposal_not_reopened id=%s error=%s", proposal_id, again)
+            raise
+        self._tell_closed(proposal, "approved", by)
         return {"status": "approved", "proposal_id": proposal_id, **result}
 
     def _apply_approved(self, proposal: dict, by: str) -> dict:

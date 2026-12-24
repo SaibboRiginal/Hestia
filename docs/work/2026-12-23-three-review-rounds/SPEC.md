@@ -116,6 +116,117 @@ Numbered by round in the table; the final report counts them.
 | 1.88 | Athena, recap | Hermes away at 21:30: the recap of the day was lost | sent again for half an hour |
 | 1.89 | Athena, today | «A free day: nothing planned» when the calendar did not answer | says it cannot read it |
 | 1.90 | Athena, texts | the area of a reason in English («Expenses: …»), field names in bold not read, a mark out of scale lost the whole audit | translated; read; brought into the scale |
+| 1.91 | Hecate, Google | one connection shared by every thread: a mail search during the mail watch could mix or break the two answers | each thread has its own |
+| 1.92 | Hecate, start without internet | Google, Gmail and Outlook stayed off until the next restart, and the owner was told to link an account that was linked | tried again every minute; a missing network is never «link again» |
+| 1.93 | Hecate, access taken back by Google | the saved access was deleted and nothing said so any more | remembered until linked again, and told |
+| 1.94 | Hecate, Hub up later than Hecate | the periodic check of the accounts never started | it starts in any case |
+| 1.95 | Hecate, Outlook | access expires after about an hour and was never renewed; repeated events only once; events across the edge of the window lost; HTML in the notes; times shifted when the event had an offset | renewed at the first refusal; calendar view; plain text; time on the event's clock |
+| 1.96 | Hecate, calendar times | a time without offset was read as UTC while the event said Europe/Rome | read on the event's clock |
+| 1.97 | Hecate, change or delete an event | an event already deleted (410) was an error, an id containing «404» hid real errors, a provider's error was a bare 500 | 404 = not there, 502 = the provider said no |
+| 1.98 | Hecate, calendar import | a calendar that did not answer was «0 events, success»; «past days to sync» had no effect; all-day events never marked | error; used; marked |
+| 1.99 | Hecate, Gmail search | «from:(x)» lost its bracket, «seen» in a sentence became a filter; accents of old mails lost | kept; capitals only; the mail's own charset |
+| 1.100 | Hecate, mail watch | a very long history skipped what was past the last page; state files could be cut by a stop, and a cut one stopped the service from starting | goes on from the last page read; written whole; an unreadable one is started again |
+| 1.101 | Hecate, Garmin | a day on which nothing answered was saved as an empty day | an error, and it signs in again |
+| 1.102 | Hecate, connections and phone | times shown in UTC; «true»/«1» from the phone's apps not understood; linking Google again said «done» at once | the owner's clock; understood; waits for the new consent |
+| 1.103 | Hecate, Gmail push | a stream closed without error was reopened without a pause; new values waited up to 30 minutes | a pause; at once |
+| 1.104 | Iris, start | mail that arrived before the rules of the modules were known was taken and given to nobody | offered again until the rules are read |
+| 1.105 | Iris, one mail that cannot be stored | deleted meanwhile, or refused by the archive: every later mail waited behind it for ever | left out, the others go on |
+| 1.106 | Iris, answers | the answer went to the «From» address also when the sender asks for another one («Reply-To»); writing again after a mail of ours went to ourselves | the right address |
+| 1.107 | Iris, conversation | «open the conversation» with its id always said not found (it searched the id in the subjects) | read from the mailbox |
+| 1.108 | Iris, new mail | every new mail downloaded up to 200 whole emails for each rule with a search | headers only |
+| 1.109 | Iris, page | a new mail while writing an answer changed the open email and the words were lost; the first group could not be closed; one failed search hid the whole mailbox; a revoked access said «I try again by myself» | stays open; closes; the others are shown; «link Google again» |
+| 1.110 | Themis, numbers | «1,5» refused, «nan» and «inf» accepted (every later answer broke) or an error 500 | read; refused |
+| 1.111 | Themis, approved proposal | closed as approved and announced before being written: a failure left it approved and never applied | written first; if it fails it waits again |
+| 1.112 | Themis, undo asked in the chat | «nothing to undo» for every personal choice of the chat (tone, style): it looked only at the system's | looks where the choice lives |
+| 1.113 | Themis, log page | names of the settings and modules in English | the owner's language |
+| 1.114 | Kairos `save`, `snooze` | «82,50» as an amount, or words where a number goes, ended in an internal error | shared `module_kit.number` |
+| 1.115 | Kairos `done` | a deadline of the 31st became of the 28th for ever after February | the original day is kept |
+| 1.116 | Kairos `find_amount` | «€ 1.250» in an email was read as 1.25 | thousands in both styles |
+| 1.117 | Kairos `daily` | a notice not delivered was marked as told: never said again | marked only when Hermes took it |
+| 1.118 | Kairos texts | tip and recurrence in English in notices, calendar and Telegram card | `tr` |
+| 1.119 | Hera `contact` | a wrong date was stored and then the whole list of people failed; an older date replaced a newer one | checked, the newest wins |
+| 1.120 | Hera `view` | «hear from them every N days» never reminded until a first contact was written | counts from the day it was asked |
+| 1.121 | Hera `save` | changing the birthday reset the notice days; the same date added twice; contacts of a deleted person stayed | kept, replaced, deleted |
+| 1.122 | Psyche `capture` | a second capture of the evening emptied the note of the first | kept when there is nothing new |
+| 1.123 | Apollo `run_next` | ComfyUI closed in the middle of a job: the job was lost with a raw error | back in the queue, 3 tries |
+| 1.124 | Lares `listen` | a line that died in silence was never noticed; «connected» stayed true with old states | probe every minute, `lost`, new read |
+| 1.125 | Lares `command` | shutters with on/off, locks with toggle/open, thermostats with open: services that do not exist | table of services per kind |
+| 1.126 | Lares `home.present` | the signal expired after a day at home without moving | said again every 6 hours |
+| 1.127 | Lares undo | «Undo» after a change of temperature switched the heating off | no undo there |
+| 1.128 | Calliope blobs | copying a document and deleting the original destroyed the file of the copy | a file goes with its last document |
+| 1.129 | Calliope PDF | «č», «ž», Greek and Cyrillic came out as empty squares and the check refused the document | Liberation fonts in the image |
+| 1.130 | Calliope download | a title with a letter outside Western Europe gave an internal error | `filename*=UTF-8` |
+| 1.131 | Calliope Excel | phone and card numbers lost zeros or digits; «650,00» among the texts to check always failed; two long equal titles could loop for ever | kept as text, compared as numbers, counter |
+| 1.132 | Calliope HTML | a paragraph inside a cell made an extra empty column; CSS of a page ended in the text | parser rewritten for cells, hidden tags skipped |
+| 1.133 | Shared `coerce` | a number typed on Telegram as «1.250,50» reached the tool as text | `typed_number` |
+| 1.134 | Kairos page | after «Done» on a deadline, «Save» wrote the old due day back | the form follows |
+| 1.135 | Calliope trash | a thrown folder said «empty» with files inside | counts sent with it |
+| 1.136 | Hera page | the relation «Colleague» was written «Link» in English | right text |
+| 1.137 | Apollo page | leaving the page while an image was being made kept asking for it for ever | stops with the page |
+| 1.138 | Every module | words where a number goes ended in an error 500 | `input_errors.is_bad_number` answers 422 in plain words |
+| 1.139 | Every search by name | «???» matched every row and took the first | `search.named` answers nothing when no word is left |
+| 1.140 | Demeter meals | editing the text of a meal kept the calories of the old one; the estimate written late covered an edit made meanwhile | the estimate falls with the text and re-reads the meal before saving |
+| 1.141 | Demeter goals and supplements | a goal could not be taken away, an unknown moment of the day was kept, the review counted supplements not due | explicit empty = cleared, moment validated, only what was due |
+| 1.142 | Aphrodite drawings | a failed first drawing left an empty character behind and said nothing | it is removed and the owner is told why |
+| 1.143 | Aphrodite drawings | a character deleted while a pose was being drawn came back half made | the drawing is dropped |
+| 1.144 | Aphrodite sheets | a ready sheet was merged with old drawings, a picture of impossible size raised OverflowError | the sheet replaces them, size refused with 422 |
+| 1.145 | Aphrodite profile | the built-in name changed with the language, dates could not be removed, colours not touched were not saved | kept, removable, defaults saved |
+| 1.146 | Metis nightly review | one turn that could not be judged stopped the review for ever | set aside after three failures |
+| 1.147 | Metis ideas | a wrong import wrote them in English | right import |
+| 1.148 | Metis dataset | two loads at once lost rows, the filters by score and date were ignored | one lock, filters applied |
+| 1.149 | Metis training | a job that failed was marked finished | status from the exit code |
+| 1.150 | Plutus statements | a payment notified by the phone was counted again when the statement arrived | the two are linked |
+| 1.151 | Plutus statements | an import could not be undone, «yes» without a statement failed | undo, plain answer |
+| 1.152 | Plutus amounts | «1.250» typed in the page became 1,25; infinite amounts were accepted | `typed_number`, finite only |
+| 1.153 | Plutus mail | a mail not readable for a moment was lost, a day near midnight went to the day before | it stays in line, day in the owner's zone |
+| 1.154 | Plutus categories | a name in another alphabet gave an empty key, the owner's rule lost against a built-in one | keys in every alphabet, owner first |
+| 1.155 | Plutus links | a movement could be linked to itself or in a circle | refused |
+| 1.156 | Plutus recurring | the next charge drifted by days, the budget notice said «exceeded» before it was | same day of the month, exact wording |
+| 1.157 | Wardrobe outfits | an outfit with a deleted garment could no longer be edited or archived; deleting one left its photos | «to review» stays editable, photos go |
+| 1.158 | Wardrobe marks | the same garments marked twice counted twice, and «undo» took away the older mark | one mark, no undo when already there |
+| 1.159 | Wardrobe filters | only the internal keys worked, so words of the owner found nothing | read through the lists |
+| 1.160 | Wardrobe photos | a photo of another garment could be removed; «I can't look now» was said as «not recognised» | checked, two answers |
+| 1.161 | Wardrobe import | one broken row broke the page of the list | row checked, skipped with a log |
+| 1.162 | Wardrobe form | saving lost material percentages, own colours, care and weather not shown | kept |
+| 1.163 | Echo listening | when every engine failed the recording was lost | kept, can be tried again |
+| 1.164 | Echo listening | with the voiceprint on and Archive away nothing was heard at all | it listens without the check |
+| 1.165 | Echo speaking | the text arrived with the end of the stream was never spoken; pieces of code across two sentences were read aloud | cut and spoken, code skipped |
+| 1.166 | Echo speaking | an Italian Google voice read English texts and the call failed; the fallback language was always Italian | voice only for its language, owner's language |
+| 1.167 | Echo prices | a price written in words stopped every answer by voice | read as zero |
+| 1.168 | Echo dictionary | an empty word was accepted, a two-letter name refused | the other way round |
+| 1.169 | Echo Piper | the pause between sentences was ignored | applied, zero included |
+| 1.170 | Echo voiceprint | a silent or half-second recording became the owner's voice | refused before it is kept |
+| 1.171 | Echo set-up | the check of a Wyoming server said yes without asking it | it is really asked |
+| 1.172 | WebUI live talk | a lost piece of audio lost the sentence; without a voice the mode stayed on «thinking» | the whole recording is sent at the end; back to listening |
+| 1.173 | Hygieia routines | deleting a product made every routine using it impossible to save | its step stays by name |
+| 1.174 | Hygieia statistics | a routine made today showed 8% kept: it was judged on twelve weeks before it existed | judged from its first day |
+| 1.175 | Hygieia signals | on Monday morning «Routines kept 0% this week, before 90%» | only from Thursday, and only what could already be done |
+| 1.176 | Hygieia products | a finished product taken up again kept its end date, so «What works» stopped there | end date cleared |
+| 1.177 | Hygieia products | months after opening or years out of range broke every list | refused with 422 |
+| 1.178 | Hygieia photo | «50 ml» or one word instead of a list made the reading of the pack fail | read as far as possible |
+| 1.179 | Hygieia actives | a pair written by the owner («retinol» + …) never matched, because only the family was compared | both are |
+| 1.180 | Hygieia names | every product in another alphabet shared one empty key; «???» found the first product | keys in every alphabet |
+| 1.181 | Hygieia log | «saltata» written in words was logged as done, optional steps too when one was skipped, skipping twice counted two | read as said, one skip, no day to come |
+| 1.182 | Hygieia tools | days named without a mode were ignored («Monday and Thursday» became once a week) | they are the frequency |
+| 1.183 | Hygieia diary | the day told by voice and the nights of the watch were on no page; recordings were left out of the export | shown and exported |
+| 1.184 | Hygieia today | a page left open past midnight wrote on the day before; a wait stopped and started again rang early | moves to today, one timer |
+| 1.185 | Hygieia texts | «expires in about to end», «expires in 1 days», English words in history and past day | fixed |
+| 1.186 | Scout, prices in the emails | the space between thousands also matched a new line | «€ 250.000» followed by «120 m²» on the next line became 250.000.120 €; dots or same-line spaces only |
+| 1.187 | Scout, waiting emails | the count of failed tries was cleared after every try | an email the model can never read was sent to it for ever; now left after three tries, as designed |
+| 1.188 | Scout, houses not stored | Archive refusing a house was only counted | the email was marked read and the house lost; the email now waits |
+| 1.189 | Scout, known houses | when Archive did not answer the list of known houses was empty | every known house was read again by the model and told as new; the emails now wait |
+| 1.190 | Scout, Archive down | the page, the search and the cycle answered «no houses» / «no emails» and closed the planned retry | the error is told and another try is planned |
+| 1.191 | Scout, listing pages | the handlers changed the stored house in place, then only what differs from it was saved | energy, costs and agency found by a later reading were never stored |
+| 1.192 | Scout, Immobiliare pages | heating and the number of the listing were written on a copy that was thrown away | kept |
+| 1.193 | Scout, Immobiliare pages | «85.5 m²» read as 855, two amounts side by side joined in one | one reader of numbers and amounts for both portals |
+| 1.194 | Scout, idealista pages | «1.667,50 €» read as 50 € | same shared reader |
+| 1.195 | Scout, state from an email | the whole house of some minutes before was written back | only the state is written: marks given meanwhile stay |
+| 1.196 | Scout, notices | a house whose page is already gone was told as new | no notice |
+| 1.197 | Scout, search | sold houses among «Available houses»; typed «200.000» read as 200 € | left out; read as typed |
+| 1.198 | Scout, model answer | words or a fence around the JSON made it unreadable | the JSON is taken out |
+| 1.199 | Scout, page | search needed the words in the exact order; «New houses» opened with another order; price history without a date showed «Invalid Date»; a marker did not answer the keyboard after a drag | fixed |
+| 1.200 | Scout, prices | written the Italian way in every language, «1.5M €» in chat | one writer, the owner's language |
+| 1.201 | Scout, map service | a place it does not know was asked again at every round | asked once |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

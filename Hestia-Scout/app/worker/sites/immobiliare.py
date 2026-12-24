@@ -13,7 +13,7 @@ from typing import Optional
 from bs4 import BeautifulSoup
 
 from domain.listing_url import normalize_listing_url
-from worker.sites.base import BaseSiteHandler
+from worker.sites.base import BaseSiteHandler, money_in, number_in
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
 
@@ -45,7 +45,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
             soup, enriched, specs, extras)
         enriched, extras = self._extract_price_and_costs(
             soup, enriched, extras)
-        enriched, extras = self._extract_energy_block(soup, enriched, extras)
+        enriched, extras = self._extract_energy_block(soup, enriched, specs, extras)
         enriched, extras = self._extract_reference_and_people(
             soup, enriched, extras)
         enriched, extras = self._extract_structured_characteristics(
@@ -90,8 +90,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
             enriched["url"] = normalized
             match = re.search(r"/annunci/(\d+)", normalized)  # external-name: the site's own address
             if match:
-                enriched.setdefault("extras", {})
-                enriched["extras"]["listing_id"] = match.group(1)
+                enriched["extras"] = {**(enriched.get("extras") or {}), "listing_id": match.group(1)}
 
         if not enriched.get("price"):
             for candidate in [
@@ -190,7 +189,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
                 specs["balcony_or_terrace"] = yes_value(value)
             elif has("terrace", key) and not specs.get("balcony_or_terrace"):
                 specs["balcony_or_terrace"] = yes_value(value)
-            elif has("parking", key) or has("parking", key):
+            elif has("parking", key):
                 specs["garage_or_parking"] = not none_value(value)
                 extras["parking_details"] = value
             elif has("heating", key) and "heating" not in specs:
@@ -249,6 +248,7 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         self,
         soup: BeautifulSoup,
         enriched: dict,
+        specs: dict,
         extras: dict,
     ) -> tuple[dict, dict]:
         for li in soup.select("ul[class*='Energy_wrapper'] li"):
@@ -270,9 +270,8 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
                 extras["property_state"] = val
                 enriched.setdefault("energy", {})["property_state"] = val
             elif has("heating", key):
-                enriched.setdefault("specs", {})
-                if not enriched["specs"].get("heating"):
-                    enriched["specs"]["heating"] = val
+                if not specs.get("heating"):
+                    specs["heating"] = val
                 enriched.setdefault("energy", {})["heating"] = val
             elif has("air_conditioning", key):
                 extras["climatization"] = val
@@ -493,39 +492,13 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         if has("partly_furnished", lowered):
             extras.setdefault("furnished", text)
 
-    @staticmethod
-    def _extract_money_int(text: str) -> Optional[int]:
-        if not text:
-            return None
-        match = re.search(r"€\s*([\d\.\s,]{2,})", str(text))
-        if not match:
-            match = re.search(r"(?<![\d.\s,])([\d.\s,]{2,})€", str(text))
-        if not match:
-            return None
-        try:
-            raw = match.group(1).replace(".", "").replace(" ", "")
-            if "," in raw:
-                raw = raw.split(",", 1)[0]
-            return int(raw)
-        except Exception:
-            return None
+    _extract_money_int = staticmethod(money_in)
+    _extract_number = staticmethod(number_in)
 
     @staticmethod
     def _extract_int(text: str) -> Optional[int]:
         match = re.search(r"\d+", str(text or ""))
         return int(match.group(0)) if match else None
-
-    @staticmethod
-    def _extract_number(text: str) -> Optional[float | int]:
-        match = re.search(r"(\d+(?:[\.,]\d+)?)", str(text or ""))
-        if not match:
-            return None
-        raw = match.group(1).replace(".", "").replace(",", ".")
-        try:
-            num = float(raw)
-            return int(num) if num.is_integer() else num
-        except Exception:
-            return None
 
     @staticmethod
     def _prefer_summary(current: str, candidate: str, min_len: int = 80) -> str:

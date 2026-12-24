@@ -232,3 +232,41 @@ def test_dish_numbers_written_as_text_are_read(tb):
     hub.llm = lambda prompt, **kw: json.dumps({"meals": [{"n": "2", "text": "Risotto"}, {"n": "9", "text": "Fuori"}, {"n": None, "text": "No"}]})
     day = table.food.today()
     assert [(i, d["text"]) for i, d in table._ask([(day, "lunch"), (day, "dinner")])] == [(1, "Risotto")]
+
+
+# ── three review rounds (docs/work/2026-12-23-three-review-rounds) ────────────
+def test_numbers_as_people_type_them_and_goals_that_can_be_cleared(nf):
+    food, hub, _ = nf
+    assert food.add_meal("Pasta", kcal="640,0", protein="24")["kcal"] == 640
+    with pytest.raises(Invalid):
+        food.add_meal("Pasta", kcal="tante")
+    food.set_diet({"kcal": "2200", "protein": 140})
+    assert food.set_diet({"notes": "ciao"})["kcal"] == 2200
+    assert food.set_diet({"kcal": "", "protein": None})["kcal"] is None and food.diet()["protein"] is None
+
+
+def test_an_estimate_never_covers_what_happened_meanwhile(nf):
+    food, hub, _ = nf
+    a = food.add_meal("Pasta")
+    hub.llm = lambda prompt, **kw: (food.update_meal(a["id"], {"kcal": 500}), '{"kcal": 640}')[1]
+    assert food.estimate(a["id"])["kcal"] == 500
+    b = food.add_meal("Riso")
+    hub.llm = lambda prompt, **kw: (food.delete_meal(b["id"]), '{"kcal": 640}')[1]
+    food.estimate(b["id"])
+    assert b["id"] not in [m["id"] for m in food.meals()]
+    c = food.add_meal("Mela")
+    hub.llm = lambda prompt, **kw: '{"kcal": 80}'
+    food.estimate(c["id"])
+    changed = food.update_meal(c["id"], {"text": "Torta"})
+    assert changed["kcal"] is None and changed["estimated"] is False
+
+
+def test_only_due_supplements_are_counted(nf):
+    food, hub, events = nf
+    a, b = food.save_supplement({"name": "Zinco"}), food.save_supplement({"name": "Creatina", "training_days_only": True})
+    food.take(a["id"])
+    food.take(b["id"])
+    with pytest.raises(ValueError):
+        food.take(a["id"], "2026-13-40")
+    out = food.review(food.today(), food.today() + timedelta(days=1))
+    assert out["done"] == 1 and out["missed"] == 0 and out["adherence"] == 1

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import math
 import re
 from hestia_common.i18n import is_yes
+from hestia_common.typed_numbers import typed_number
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -129,8 +131,8 @@ class HouseEntity(BaseModel):
             payload_copy.get("location"), dict) else None
         if location:
             payload_copy["location"] = {
-                "lat": _to_float(location.get("lat")),
-                "lon": _to_float(location.get("lon")),
+                "lat": _to_degrees(location.get("lat")),
+                "lon": _to_degrees(location.get("lon")),
                 "query": _to_str_or_none(location.get("query")),
                 "source": _to_str_or_none(location.get("source")),
             }
@@ -350,7 +352,7 @@ def _to_int_or_none(value) -> Optional[int]:
     if isinstance(value, int):
         return value
     if isinstance(value, float):
-        return int(value)
+        return int(value) if math.isfinite(value) else None
     # «€ 250.000» / «250 000» / «1'200»: thousands separators first, or the price became 250.
     text = re.sub(r"(?<=\d)[.\s'’](?=\d{3}(?!\d))", "", str(value))
     match = re.search(r"\d+", text)
@@ -368,14 +370,18 @@ def _to_float(value) -> Optional[float]:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return float(value) if math.isfinite(value) else None
+    match = re.search(r"\d[\d.,]*", str(value))             # «82,5 m²», «1.200»
+    return typed_number(match.group(0).strip(".,")) if match else None
 
-    text = str(value).strip().replace(" ", "")
-    text = text.replace(".", "").replace(",", ".") if "," in text else text
+
+def _to_degrees(value) -> Optional[float]:
+    """A coordinate: always a decimal point («45.464» is not forty-five thousand)."""
     try:
-        return float(text)
-    except Exception:
+        number = float(value) if not isinstance(value, bool) else math.nan
+    except (TypeError, ValueError):
         return None
+    return number if math.isfinite(number) else None
 
 
 def _to_bool(value) -> bool:

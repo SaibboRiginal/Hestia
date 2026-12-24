@@ -20,7 +20,7 @@ from zoneinfo import ZoneInfo
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
 from . import catalog, paypal, phone
-from .store import Store, now_iso
+from .store import Store, now_iso, parse_dt
 from hestia_common.display import localized
 from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
@@ -57,13 +57,24 @@ def _d(value: Any) -> date | None:
         m = re.match(r"(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})", str(value))
         if m:
             y = int(m.group(3))
-            return date(y + 2000 if y < 100 else y, int(m.group(2)), int(m.group(1)))
+            try:
+                return date(y + 2000 if y < 100 else y, int(m.group(2)), int(m.group(1)))
+            except ValueError:
+                return None                          # 31/02: written like a date, but it does not exist
         return None
 
 
 def _month_add(d: date, months: int) -> date:
     y, m = divmod(d.month - 1 + months, 12)
     return date(d.year + y, m + 1, 1)
+
+
+def _next(last: date, period: str) -> date:
+    """The same day of the week, of the month or of the year (the 31st becomes the last day there is)."""
+    if period == "weekly":
+        return last + timedelta(days=7)
+    first = _month_add(last, 12 if period == "yearly" else 1)
+    return first.replace(day=min(last.day, (_month_add(first, 1) - first).days))
 
 
 def _json_from(text: str | None) -> Any:
@@ -109,6 +120,10 @@ class Plutus:
 
     def month_range(self, ref: date | str | None = None) -> tuple[date, date]:
         """[start, end) of the budget month containing ``ref`` (month starts on ``plutus.month_start_day``)."""
+        if ref and isinstance(ref, str):
+            asked, ref = ref, _d(f"{ref}-01" if re.fullmatch(r"\d{4}-\d{2}", ref) else ref)
+            if not ref:                              # never the numbers of this month for another one
+                raise Invalid(tr("month written as YYYY-MM: «{0}» is not one", asked[:30]))
         ref = _d(ref) or self.today()
         start_day = max(1, min(28, int(self.setting("plutus.month_start_day", 1) or 1)))
         start = ref.replace(day=start_day) if ref.day >= start_day else _month_add(ref, -1).replace(day=start_day)
@@ -153,18 +168,18 @@ class Plutus:
         if not value:
             return None
         cats = self.category_map()
-        key = catalog.slug(value)
+        key, typed = catalog.slug(value), str(value).strip().casefold()
         if key in cats:
             return key
-        for c in cats.values():
-            if catalog.slug(c.get("label")) == key or key and key in catalog.slug(c.get("label")):
+        for c in cats.values():                      # as written first: a name in another alphabet has no slug
+            if str(c.get("label") or "").strip().casefold() == typed or key and catalog.slug(c.get("label")) == key:
                 return c["id"]
-        return None
+        return next((c["id"] for c in cats.values() if key and key in catalog.slug(c.get("label"))), None)
 
     def save_category(self, body: dict, id: str | None = None) -> dict:
         label = str(body.get("label") or "").strip()
         current = self.store.data("category", id) if id else None
-        if not label and not current:
+        if not label and (not current or "label" in body):
             raise Invalid(tr("category name missing"))
         cid = id or catalog.slug(label) or _id("cat")
         if not id and self.store.data("category", cid):
@@ -175,6 +190,9 @@ class Plutus:
         if data.get("kind") not in ("expense", "income", "transfer"):
             raise Invalid(tr("category type: expense, income or transfer"))
         data.pop("id", None)
+        data["label"] = str(data["label"]).strip()[:60]
+        if not isinstance(data.get("order"), (int, float)):
+            data["order"] = 50
         return self.store.upsert("category", cid, data)
 
     def accounts(self) -> list[dict]:
@@ -188,12 +206,14 @@ class Plutus:
         for a in self.accounts():
             if a["id"] == key or catalog.slug(a.get("name")) == key:
                 return a["id"]
+        if not key:
+            return "cash"
         self.store.upsert("account", key, {"name": str(value).strip()[:40], "kind": "bank"})
         return key
 
     def rules(self) -> list[dict]:
         self.store.refresh()
-        return sorted(self.store.items("rule"), key=lambda r: (-len(r.get("pattern") or ""), r.get("pattern", "")))
+        return sorted(self.store.items("rule"), key=lambda r: (-len(r.get("pattern") or ""), r.get("source") != "user", r.get("pattern") or ""))
 
     def categorize(self, merchant: str | None, description: str | None = None) -> str | None:
         hay = f" {catalog.norm_merchant(merchant)} {str(description or '').lower()} "
@@ -243,7 +263,10 @@ class Plutus:
             amount = -abs(amount)
         elif kind == "income":
             amount = abs(amount)
-        when = _d(body.get("date")) or self.today()
+        when = _d(body.get("date"))
+        if body.get("date") and not when:
+            raise Invalid(tr("invalid date"))
+        when = when or self.today()
         external_ref = str(body.get("external_ref") or "").strip()
         existing = self.find_ref(external_ref)
         if existing:
@@ -258,11 +281,11 @@ class Plutus:
             category = "income" if amount > 0 else "other"
             status = "to_review" if source in ("email", "statement", "phone") else "confirmed"
         data = {"date": when.isoformat(), "amount": round(amount, 2),
-                "currency": str(body.get("currency") or self.currency()).upper()[:3],
+                "currency": self._currency(body.get("currency")),
                 "merchant": merchant, "description": description, "category": category,
                 "account": self.resolve_account(body.get("account")), "source": source if source in SOURCES else "manual",
                 "external_ref": external_ref, "linked_to": None, "notes": str(body.get("notes") or "")[:500],
-                "tags": [str(t)[:30] for t in body.get("tags") or []][:8], "status": body.get("status") or status,
+                "tags": [str(t)[:30] for t in (body.get("tags") if isinstance(body.get("tags"), list) else [])][:8], "status": body.get("status") or status,
                 "import_id": body.get("import_id"), "mail_ref": body.get("mail_ref"), "created_at": now_iso()}
         tid = body.get("id") or _id("tx")
         out = self.store.upsert("tx", tid, data, ref_id=external_ref or None, at=f"{when.isoformat()}T12:00:00+00:00")
@@ -294,11 +317,20 @@ class Plutus:
             data["date"] = when.isoformat()
         if "account" in body:
             data["account"] = self.resolve_account(body["account"])
-        for k in ("merchant", "description", "notes", "status", "tags", "currency"):
+        for k, longest in (("merchant", 120), ("description", 300), ("notes", 500)):
             if k in body:
-                data[k] = body[k]
+                data[k] = str(body[k] or "").strip()[:longest]
+        if body.get("status") in ("confirmed", "to_review"):
+            data["status"] = body["status"]
+        if isinstance(body.get("tags"), list):
+            data["tags"] = [str(t)[:30] for t in body["tags"]][:8]
+        if body.get("currency"):
+            data["currency"] = self._currency(body["currency"])
         if "linked_to" in body:
-            data["linked_to"] = body["linked_to"] or None
+            target = body["linked_to"] or None
+            if target and (target == id or self.get("tx", target).get("linked_to")):
+                raise Invalid(tr("this transaction cannot be linked to that one"))     # neither would count any more
+            data["linked_to"] = target
             data["link_manual"] = True
         self.store.upsert("tx", id, data, ref_id=data.get("external_ref") or None, at=f"{data['date']}T12:00:00+00:00")
         return self.tx_view({**data, "id": id})
@@ -317,9 +349,17 @@ class Plutus:
         self.store.delete("tx", id)
         for other in self._tx_rows():                # whoever was linked to it counts again
             if other.get("linked_to") == id:
-                self.store.upsert("tx", other["id"], {**{k: v for k, v in other.items() if k != "id"},
-                                                      "linked_to": None})
+                self._again(other, linked_to=None)
         return {"deleted": True, "id": id, "label": tr("{0} deleted", tx.get('merchant') or tr('Transaction'))}
+
+    def _again(self, t: dict, **changes) -> dict:
+        """The same row with some fields changed: its id outside and its day stay on it."""
+        return self.store.upsert("tx", t["id"], {**{k: v for k, v in t.items() if k != "id"}, **changes},
+                                 ref_id=t.get("external_ref") or None, at=f"{t['date']}T12:00:00+00:00")
+
+    def _currency(self, value: Any) -> str:
+        code = str(value or "").strip().upper()
+        return catalog.CURRENCY_SYMBOLS.get(code, code[:3]) or self.currency()
 
     def tx_view(self, t: dict) -> dict:
         cats = self.category_map()
@@ -362,8 +402,9 @@ class Plutus:
     # ── linking (no double counting) ─────────────────────────────────────────
     def link_pass(self, fresh: list[dict] | None = None) -> int:
         """Bank/card rows that are the money side of a PayPal payment → ``linked_to`` the PayPal row (detail kept,
-        counted once). Same amount, within ``plutus.link.window_days``, bank text mentions PayPal."""
-        window = int(self.setting("plutus.link.window_days", 3) or 3)
+        counted once). Same amount, within ``plutus.link.window_days``, bank text mentions PayPal. In the same way a row of a
+        statement is the payment that the phone told on that day."""
+        window = max(0, int(self.setting("plutus.link.window_days", 3)))
         rows = self._tx_rows()
         paypal_rows = [t for t in rows if t.get("account") == "paypal" and not t.get("linked_to")]
         taken = {t.get("linked_to") for t in rows if t.get("linked_to")}
@@ -385,10 +426,28 @@ class Plutus:
             if best:
                 p = best[1]
                 taken.add(p["id"])
-                self.store.upsert("tx", t["id"], {**{k: v for k, v in t.items() if k != "id"}, "linked_to": p["id"]},
-                                  ref_id=t.get("external_ref") or None, at=f"{t['date']}T12:00:00+00:00")
+                self._again(t, linked_to=p["id"], status="confirmed")      # it does not count: nothing to ask about it
                 linked += 1
                 logger.info("event=plutus_linked bank=%s paypal=%s amount=%s", t["id"], p["id"], t["amount"])
+        return linked + self._link_phone(window, taken)
+
+    def _link_phone(self, window: int, taken: set) -> int:
+        linked, rows = 0, self._tx_rows()
+        told = [t for t in rows if t.get("source") == "phone" and t["id"] not in taken]
+        for t in rows if told else []:
+            if t.get("source") != "statement" or t.get("linked_to") or t.get("link_manual"):
+                continue
+            day = _d(t["date"])
+            near = sorted((abs((_d(p["date"]) - day).days), i) for i, p in enumerate(told)
+                          if abs(p["amount"] - t["amount"]) <= 0.01 and p.get("currency") == t.get("currency"))
+            if not near or near[0][0] > window:
+                continue
+            p = told.pop(near[0][1])
+            if p.get("status") == "to_review" and t.get("status") == "confirmed":
+                self._again(p, category=t["category"], status="confirmed")
+            self._again(t, linked_to=p["id"], status="confirmed")
+            linked += 1
+            logger.info("event=plutus_linked bank=%s phone=%s amount=%s", t["id"], p["id"], t["amount"])
         return linked
 
     # ── budgets ──────────────────────────────────────────────────────────────
@@ -398,7 +457,7 @@ class Plutus:
                 if float(b.get("amount") or 0) > 0}
 
     def set_budget(self, category: str, amount: Any) -> dict:
-        target = "total" if (catalog.slug(category) or "") in {"", *word_set("plutus.total")} else self.resolve_category(category)
+        target = "total" if not str(category or "").strip() or catalog.slug(category) in word_set("plutus.total") else self.resolve_category(category)
         if not target:
             raise Invalid(tr("unknown category «{0}»", category))
         value = catalog.parse_amount(amount)
@@ -536,7 +595,7 @@ class Plutus:
                 continue
             rid = f"rec_{catalog.slug(key)}"
             prev = known.get(rid) or {}
-            nxt = _d(rows[-1]["date"]) + timedelta(days={"weekly": 7, "monthly": 30, "yearly": 365}[period])
+            nxt = _next(_d(rows[-1]["date"]), period)
             data = {"merchant": rows[-1]["merchant"], "amount": round(mid, 2), "period": period,
                     "category": rows[-1].get("category"), "last": rows[-1]["date"], "next": nxt.isoformat(),
                     "count": len(rows), "status": prev.get("status") or "suggested",
@@ -564,13 +623,24 @@ class Plutus:
         parsed = phone.parse(str(item.get("app") or ""), str(item.get("title") or ""), str(item.get("text") or ""))
         if not parsed:
             return {"status": "ignored"}
-        when = _d(item.get("at")) or self.today()
+        when = self._local(item.get("at"))
         tx = self.add_tx({"amount": parsed["amount"], "type": parsed["kind"], "currency": parsed["currency"],
                           "merchant": parsed["merchant"], "description": f"{item.get('app')}: {item.get('title') or ''}"[:200],
-                          "date": when.isoformat(), "external_ref": phone.ref(item), "status": "to_review"},
+                          "date": when.isoformat(), "account": self._app_account(item.get("app")), "external_ref": phone.ref(item), "status": "to_review"},
                          source="phone")
         logger.info("event=plutus_phone_processed status=%s", "duplicate" if tx.get("duplicate") else "added")
         return {"status": "duplicate" if tx.get("duplicate") else "added", "tx_id": tx["id"], "amount": tx["amount"]}
+
+    def _local(self, at: Any) -> date:
+        """The owner's day of a moment: a payment half an hour after midnight is of the new day."""
+        moment = parse_dt(at) if "T" in str(at or "") else None
+        return moment.astimezone(self.tz).date() if moment else _d(at) or self.today()
+
+    def _app_account(self, app: Any) -> str:
+        """The account of the app that told it, when there is one with its name."""
+        name = f"_{catalog.slug(app)}_"
+        return next((a["id"] for a in self.accounts() if a.get("kind") != "cash" and catalog.slug(a.get("name"))
+                     and f"_{catalog.slug(a.get('name'))}_" in name), "cash")
 
     # ── PayPal mails (pushed by Iris) ────────────────────────────────────────
     def process_mail(self, record: dict) -> dict:
@@ -585,9 +655,11 @@ class Plutus:
         how = "parser"
         if not parsed and paypal.looks_like_money(subject, body):
             parsed, how = self._llm_mail(subject, body), "oracle"
+            if parsed == "later":                    # nobody could read it now: it stays in line
+                return {"status": "later", "how": how}
         result: dict[str, Any] = {"status": "ignored", "how": how}
         if parsed and parsed.get("amount"):
-            when = _d(payload.get("timestamp")) or self.today()
+            when = self._local(payload.get("timestamp"))
             ext = f"paypal:{parsed['txn_id']}" if parsed.get("txn_id") else f"mail:{payload.get('gmail_id') or ref}"
             tx = self.add_tx({"amount": parsed["amount"], "currency": parsed.get("currency"),
                               "merchant": parsed.get("merchant"), "description": subject[:200], "date": when.isoformat(),
@@ -601,14 +673,17 @@ class Plutus:
         logger.info("event=plutus_mail_processed status=%s how=%s", result["status"], how)
         return result
 
-    def _llm_mail(self, subject: str, body: str) -> dict | None:
+    def _llm_mail(self, subject: str, body: str) -> dict | str | None:
         if not self.llm:
             return None
         flat = re.sub(r"\s+", " ", body)[:2500]
         prompt = ("PayPal email. Extract ONLY JSON {\"kind\": payment|refund|received|other, \"amount\": positive number, "
                   "\"currency\": EUR|USD|..., \"merchant\": who, \"txn_id\": transaction id or \"\"}. "
                   f"Subject: {subject[:200]}\nText: {flat}")
-        data = _json_from(self.llm(prompt))
+        answer = self.llm(prompt)
+        if answer is None:
+            return "later"
+        data = _json_from(answer)
         if not isinstance(data, dict) or data.get("kind") not in ("payment", "refund", "received"):
             return None
         amount = catalog.parse_amount(data.get("amount"))
@@ -643,7 +718,7 @@ class Plutus:
                           "pct": round(100 * s["spent"] / s["budget"]) if s["budget"] else None})
         for c in items:
             pct = c.get("pct") or 0
-            level = 100 if pct >= 100 else threshold if pct >= threshold else 0
+            level = 100 if c["spent"] >= c["budget"] else threshold if pct >= threshold else 0
             if not level:
                 continue
             text = (tr("{0}: you spent {1:.2f} {2} of {3:.2f} ({4}%)", c['label'], c['spent'], cur, c['budget'], pct)

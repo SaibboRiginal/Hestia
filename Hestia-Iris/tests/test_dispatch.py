@@ -180,6 +180,7 @@ class TestEndpoints:
         import main
         hub = FakeHub()
         hub.down.add("archive")
+        hub.mails["1"] = mail("1", "s@paypal.it", "x")
         disp = Dispatcher(hub)
         disp.subs = {"plutus:paypal": {**PLUTUS, "owner": "plutus", "id": "plutus:paypal"}}
         disp.loaded = True

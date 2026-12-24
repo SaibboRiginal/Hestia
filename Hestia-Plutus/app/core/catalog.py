@@ -2,6 +2,7 @@
 money parsing that understands both decimal formats (1.234,56 and 1,234.56)."""
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 
@@ -60,7 +61,7 @@ def parse_amount(text: str | float | int | None) -> float | None:
     if text is None:
         return None
     if isinstance(text, (int, float)):
-        return round(float(text), 2)
+        return round(float(text), 2) if math.isfinite(text) else None
     s = str(text).replace("−", "-").replace(" ", " ")
     m = _AMOUNT_RE.search(s)
     if not m:
@@ -73,7 +74,7 @@ def parse_amount(text: str | float | int | None) -> float | None:
     elif "," in raw:
         head, _, tail = raw.rpartition(",")
         raw = f"{head.replace(',', '')}.{tail}" if len(tail) in (1, 2) else raw.replace(",", "")
-    elif raw.count(".") == 1 and len(raw.rpartition(".")[2]) == 3:
+    elif "." in raw and len(raw.rpartition(".")[2]) == 3:
         raw = raw.replace(".", "")            # 1.234 = thousands
     try:
         value = round(float(raw), 2)

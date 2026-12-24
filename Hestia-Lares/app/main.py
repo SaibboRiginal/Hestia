@@ -70,7 +70,7 @@ kit.health_extra = lambda: {"configured": ha.configured, "connected": home.conne
 
 
 def _listen() -> None:
-    ha.listen(lambda new: home.changed(new), on_connect=home.load)
+    ha.listen(lambda new: home.changed(new), on_connect=home.listening, on_lost=home.lost)
 
 
 # ── REST (WebUI plugin) ──────────────────────────────────────────────────────
@@ -155,6 +155,8 @@ def _devices(domain: str = "", query: str = "") -> dict:
 
 def _command(device: str, command: str = "toggle", value: float | None = None) -> dict:
     out = home.command(device, command, value)
+    if not out.pop("reversible"):
+        return out
     back = {"on": "off", "off": "on", "open": "close", "close": "open", "lock": "unlock", "unlock": "lock",
             "toggle": "toggle"}[command]
     return {**out, "undo": undo("home_command", device=device, command=back)}

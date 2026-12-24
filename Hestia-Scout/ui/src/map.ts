@@ -109,7 +109,7 @@ export class ScoutMap extends LitElement {
     const k = this.gap() / this.spread;
     if (k > 1.6 || k < 0.62) { const [a, b] = [...this.fingers.values()]; this.zoom(k > 1 ? 1 : -1, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); this.spread = this.gap(); }
   }
-  private up(e: PointerEvent) { this.fingers.delete(e.pointerId); }
+  private up(e: PointerEvent) { this.fingers.delete(e.pointerId); if (!this.fingers.size) setTimeout(() => (this.moved = false)); }  // after the click that ends a drag
   private key(e: KeyboardEvent) {
     const step: Record<string, [number, number]> = { ArrowLeft: [-80, 0], ArrowRight: [80, 0], ArrowUp: [0, -80], ArrowDown: [0, 80] };
     if (step[e.key]) { this.x += step[e.key][0]; this.y += step[e.key][1]; } else if (e.key === '+') this.zoom(1); else if (e.key === '-') this.zoom(-1); else return;

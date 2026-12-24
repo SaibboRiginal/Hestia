@@ -167,7 +167,8 @@ export class LiveVoiceService {
         if (!this.listenId) return;
         const r = await this.voice.post<any>(`listen/${this.listenId}/chunk`, { seq, audio_b64: await blobToB64(chunk) })
           .catch(() => null);
-        if (r?.partial && this.state() === 'hearing') this.partial.set(r.partial);
+        if (!r) { this.listenId = ''; return; }       // a hole in the stream spoils the rest: the whole recording is sent at the end
+        if (r.partial && this.state() === 'hearing') this.partial.set(r.partial);
       });
     };
     rec.start(CHUNK_MS);
@@ -185,9 +186,9 @@ export class LiveVoiceService {
     const blob = new Blob(this.parts, { type: this.mime });
     let text = '';
     try {
-      const out = this.listenId
-        ? await this.voice.post<any>(`listen/${this.listenId}/end`, { keep: { kind: 'recording', message_id: id } })
-        : await this.voice.transcribe(blob, this.mime, id, 'webui.live.listening');
+      const heard = this.listenId
+        ? await this.voice.post<any>(`listen/${this.listenId}/end`, { keep: { kind: 'recording', message_id: id } }).catch(() => null) : null;
+      const out = heard ?? await this.voice.transcribe(blob, this.mime, id, 'webui.live.listening');
       text = String(out?.text || '').trim();
     } catch { text = ''; }
     this.partial.set('');
@@ -238,7 +239,11 @@ export class LiveVoiceService {
   private pushSay(step: 'text' | 'end', delta: string, keepId = ''): void {
     const answerId = this.answerId;
     this.sayChain = this.sayChain.then(async () => {
-      if (!this.sayId || answerId !== this.answerId) return;
+      if (answerId !== this.answerId) return;
+      if (!this.sayId) {                              // no voice: the answer is on the page, he can speak again
+        if (step === 'end') { this.sayDone = true; this.playNext(); }
+        return;
+      }
       const body: any = step === 'text' ? { delta } : { keep: { kind: 'generated', message_id: keepId } };
       const r = await this.voice.post<any>(`say/${this.sayId}/${step}`, body).catch(() => null);
       if (answerId !== this.answerId) return;
@@ -252,7 +257,7 @@ export class LiveVoiceService {
     if (this.audio || !this.on) return;
     const next = this.queue.shift();
     if (!next) {
-      if (this.sayDone && this.state() === 'speaking') this.state.set('listening');
+      if (this.sayDone && (this.state() === 'speaking' || this.state() === 'thinking')) this.state.set('listening');
       return;
     }
     this.state.set('speaking');

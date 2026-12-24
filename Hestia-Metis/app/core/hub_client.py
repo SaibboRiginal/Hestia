@@ -39,10 +39,12 @@ class HubClient:
         query_parts = [f"limit={max(1, min(limit, 5000))}"]
         if quality_label:
             query_parts.append(f"quality_label={quality_label}")
-        if since:
-            query_parts.append(f"since={since}")
-        query = "&".join(query_parts)
-        return self._route_get(f"archive/api/feedback?{query}")
+        rows = self._route_get(f"archive/api/feedback?{'&'.join(query_parts)}")
+        if not isinstance(rows, list):
+            return rows
+        # Archive filters by label only: the score and the day are checked here.
+        return [r for r in rows if isinstance(r, dict) and int(r.get("quality_score") or 0) >= int(min_score or 0)
+                and (not since or str(r.get("created_at") or "") >= str(since))]
 
     def fetch_chat_history(
         self, session_id: str, limit: int = 20

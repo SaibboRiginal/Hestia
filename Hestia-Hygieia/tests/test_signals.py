@@ -25,6 +25,8 @@ def hy():
 def cared(hy):
     """A daily routine done every day for 11 weeks and never this week (adherence drop), a weekly one done in each of
     the last 4 weeks (streak 4), a 7-per-week one never done (goal behind), journal scores in two weeks."""
+    friday = week_start(last_weeks(1, hy.today())[0]) - timedelta(days=3)
+    hy.today = lambda: friday                                         # the same day of the week whenever the tests run
     today = hy.today()
     weeks = last_weeks(12, today)
     daily = hy.save_routine({"name": "Viso sera", "cadence": {"mode": "daily"}, "steps": [{"label": "Detergente"}]})
@@ -146,3 +148,14 @@ def test_writes_ask_for_reevaluation_and_agenda_rule(api, cared):
     client.post(f"/api/selfcare/routines/{cared._ids['weekly']}/done", json={})
     assert {"method": "changed"} in calls
     assert "hygieia.signals" in str(main._agenda_rules())
+
+
+@pytest.mark.unit
+def test_a_monday_morning_is_not_a_drop(cared):
+    monday = cared.today() + timedelta(days=3)
+    cared.today = lambda: monday
+    d = monday - timedelta(days=7)
+    while d < monday:                                                 # the week before was kept too
+        cared.log_routine(cared._ids["daily"], d.isoformat())
+        d += timedelta(days=1)
+    assert "adherence_drop" not in {s["key"] for s in cared.signals()[0]}

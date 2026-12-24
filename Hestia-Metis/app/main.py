@@ -622,7 +622,9 @@ try:
 
             def _wait_trainer(p=proc, log=log_file, key=f"metis.training.{job_id}"):
                 try:
-                    p.wait()
+                    code = p.wait()
+                    _save_job({"job_id": job_id, "status": "failed" if code else "finished",
+                               "updated_at": time.strftime("%Y-%m-%dT%H:%M:%S")})
                 finally:
                     log.close()
                     presence.activity_stop(key)

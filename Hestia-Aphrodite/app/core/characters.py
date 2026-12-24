@@ -73,7 +73,7 @@ def check_sheet(role: str, body: dict) -> dict:
             if name in ANIMATIONS[role]:
                 anims[name] = {"row": max(0, int(a["row"])), "frames": min(24, max(1, int(a["frames"]))),
                                "fps": min(30.0, max(.5, float(a.get("fps") or 6))), "loop": bool(a.get("loop", True))}
-    except (TypeError, ValueError, KeyError, AttributeError):
+    except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
         raise Invalid(tr("the pictures of the character are not readable")) from None
     if "idle" not in anims:
         raise Invalid(tr("at least the still pose is needed"))
@@ -126,7 +126,8 @@ class Characters:
         data: dict[str, Any] = {k: v for k, v in old.items() if k not in ("id", "builtin")}
         data.update({"name": name, "role": role, "look": str(body.get("look", old.get("look") or ""))[:300], "updated_at": now_iso()})
         if body.get("sheet"):
-            data.update(check_sheet(role, body), sheet=str(body["sheet"]))
+            # A ready sheet takes the place of the drawings: the next change must not build the old one again.
+            data.update(check_sheet(role, body), sheet=str(body["sheet"]), poses={}, pictures=[], mirror=[])
         if not data.get("sheet"):
             raise Invalid(tr("at least the still pose is needed"))
         cid = old.get("id") or self.new_id()

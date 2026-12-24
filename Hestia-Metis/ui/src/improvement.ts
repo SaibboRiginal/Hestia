@@ -14,7 +14,7 @@ const API = '/api/metis';
 const JOB: Record<string, { label: string; tone: string }> = {
   scheduled: { label: tr('planned'), tone: 'info' },
   running: { label: tr('running'), tone: 'accent' },
-  finished: { label: tr('finished'), tone: 'success' },
+  finished: { label: tr('finished'), tone: 'success' }, failed: { label: tr('not finished'), tone: 'danger' },
   no_training_script: { label: tr('training script missing'), tone: 'warning' },
   schedule_failed: { label: tr('agenda unreachable'), tone: 'danger' },
 };
@@ -95,7 +95,7 @@ export class MetisImprovement extends HestiaElement {
           <div class="top"><b class="grow">${w.domain}</b><hxk-badge tone="warning">${w.bad} ${tr("negatives")}</hxk-badge></div>
           <div class="tags">${pairs(w.labels).map(([k, v]) => html`<hxk-badge>${k} · ${v}</hxk-badge>`)}</div>
           ${(w.samples || []).map((s: any) => html`<div class="sample">
-            ${s.user ? html`<div><span class="muted">Tu:</span> ${s.user}</div>` : nothing}
+            ${s.user ? html`<div><span class="muted">${tr('You:')}</span> ${s.user}</div>` : nothing}
             ${s.assistant ? html`<div><span class="muted">${tr('{assistant}:')}</span> ${s.assistant}</div>` : nothing}
             ${s.note ? html`<div class="muted">${tr("Note:")} ${s.note}</div>` : nothing}</div>`)}
         </div>`)
@@ -173,7 +173,7 @@ export class MetisImprovement extends HestiaElement {
       ${items.length ? items.map((x: any) => html`<div class="item">
         <div class="top"><div class="grow small muted">${when(x.at)}${x.reasons?.length ? tr(' · rules {0}', x.reasons.join(', ')) : ''}</div>
           <hxk-badge tone=${x.needs_owner ? 'warning' : 'info'}>${x.needs_owner ? tr('needs you') : pct(x.confidence)}</hxk-badge></div>
-        <div class="sample"><div><span class="muted">Tu:</span> ${x.user}</div>
+        <div class="sample"><div><span class="muted">${tr('You:')}</span> ${x.user}</div>
           <div class=${x.fixed ? 'was' : ''}><span class="muted">${tr('{assistant}:')}</span> ${x.answer}</div>
           ${x.fixed ? html`<div><span class="muted">${tr("Fixed:")}</span> ${x.fixed}</div>` : nothing}
           ${x.remove?.length ? html`<div class="muted">${tr("To remove:")} ${x.remove.join(', ')}</div>` : nothing}</div>
@@ -193,7 +193,7 @@ export class MetisImprovement extends HestiaElement {
 
   private renderDatasets() {
     if (!this.datasets.length) return nothing;
-    return html`<hxk-card heading=${tr("Dataset")} subtitle=${tr("Good examples collected for training (until the next restart)")}>
+    return html`<hxk-card heading=${tr("Dataset")} subtitle=${tr("Good examples collected for training")}>
       ${this.datasets.map(d => html`<div class="item">
         <div class="top"><b class="grow">${d.name}</b><span class="small muted">${when(d.created_at)}</span></div>
         <div class="small muted">${d.total_kept ?? 0} ${tr("examples kept out of")} ${d.total_fetched ?? 0}

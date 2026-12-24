@@ -15,10 +15,11 @@ import random
 import threading
 from typing import Any, Callable
 
-from hestia_common.module_kit import Invalid, NotFound, StoreUnavailable, new_id, now_iso
+from hestia_common.module_kit import Invalid, NotFound, StoreUnavailable, new_id, now_iso, number
 
 from . import ready
 from .comfy import ComfyError
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_apollo.service")
@@ -27,6 +28,7 @@ PURPOSES = {"generic": "Generic image", "portrait": "Portrait", "background": "B
             "icon": "Icon", "illustration": "Illustration"}
 INPUTS = ("prompt", "negative", "width", "height", "seed", "image", "strength")
 MODEL = "apollo.comfyui.model"
+TRIES = 3                     # a job interrupted because ComfyUI went away starts again, not for ever
 MAX_IMAGE = 10_000_000        # bytes of a picture to start from
 
 
@@ -147,15 +149,15 @@ class Images:
         if not prompt:
             raise Invalid(tr("describe the image"))
         purpose = purpose if purpose in PURPOSES else "generic"
-        for v in (width, height):
-            if v is not None and not 64 <= int(v) <= 2048:
-                raise Invalid(tr("width and height between 64 and 2048"))
+        width, height = (number(v, tr("width and height"), whole=True, low=64, high=2048) for v in (width, height))
+        seed = number(seed, "seed", whole=True, low=0, high=2 ** 53)
+        strength = number(strength, tr("strength"), low=0, high=1)
         jid = new_id("job")
         if image_b64:
             image = self._start_from(image_b64, jid)
         job = {"prompt": prompt, "negative": str(negative or "")[:1000], "purpose": purpose, "width": width,
                "height": height, "seed": seed, "status": "queued", "blob_ids": [], "error": "", "by": by,
-               "image": str(image or ""), "strength": min(1.0, max(.05, float(strength or .6))) if image else None,
+               "image": str(image or ""), "strength": max(.05, .6 if strength is None else strength) if image else None,
                "ref": str(ref or "")[:120], "notify": bool(notify), "created_at": now_iso(),
                "callback": callback if isinstance(callback, dict) and callback.get("service") and callback.get("path")
                else None}
@@ -230,6 +232,7 @@ class Images:
                       "seed": j["seed"] if j["seed"] is not None else random.randint(1, 2 ** 31)}
             try:
                 j["workflow_id"], graph, inputs = self._workflow(j)
+                j["tries"] = int(j.get("tries") or 0) + 1
                 self.store.upsert("job", jid, {**j, "status": "running"})
                 if j.get("image"):
                     values.update(image=self._upload(j["image"]), strength=j["strength"])
@@ -239,10 +242,14 @@ class Images:
             except StoreUnavailable:
                 raise
             except (ComfyError, Invalid) as exc:
+                if isinstance(exc, ComfyError) and not exc.status and j.get("tries", 0) < TRIES and not self.comfy.ping():
+                    logger.warning("[🔄] event=apollo_generator_gone job=%s tries=%d fallback=wait_in_queue", jid, j["tries"])
+                    self.store.upsert("job", jid, {**j, "status": "queued"})
+                    return False
                 self._finish(jid, j, error=str(exc))
             except Exception as exc:
                 logger.warning("[🔄] event=apollo_job_failed error=%s", exc)
-                self._finish(jid, j, error=tr("unexpected error: {0}", exc))
+                self._finish(jid, j, error=tr("unexpected error: {0}", why(exc)))
             return True
 
     def _upload(self, blob_id: str) -> str:

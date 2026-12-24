@@ -19,7 +19,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 
-from .hub import Hub
+from .hub import Hub, HubError
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_echo.keep")
@@ -98,7 +98,12 @@ class Keep:
         return None
 
     def read(self, blob_id: str) -> tuple[bytes, str]:
-        out = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30)
+        try:
+            out = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30)
+        except HubError as exc:
+            if exc.status != 404:
+                raise
+            raise LookupError(blob_id) from exc
         return base64.b64decode(out["data_b64"]), str(out.get("mime") or "audio/ogg")
 
     def touch(self, row: dict) -> None:
@@ -127,8 +132,11 @@ class Keep:
                 gone += 1
         return gone
 
+    def one(self, blob_id: str) -> dict | None:
+        return next((r for r in self._rows(kind="audio", limit=20000) if r.get("id") == blob_id), None)
+
     def list(self, cls: str = "", limit: int = 200) -> list[dict]:
-        rows = self._rows(kind="audio", order="-at", limit=5000)
+        rows = self._rows(kind="audio", order="-at", limit=max(5000, limit))
         if cls:
             rows = [r for r in rows if (r.get("data") or {}).get("class") == cls]
         return rows[:limit]

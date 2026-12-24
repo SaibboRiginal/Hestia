@@ -147,15 +147,15 @@ def parse_verdict(raw: str | None, steps: int) -> dict | None:
         conf = max(0.0, min(1.0, float(data.get("confidence") or 0)))
     except (TypeError, ValueError):
         conf = 0.0
-    remove = sorted({int(i) for i in (data.get("remove_steps") or []) if str(i).lstrip("-").isdigit()
-                     and 0 <= int(i) < steps})
+    listed = {k: data[k] if isinstance(data.get(k), list) else [] for k in ("remove_steps", "reasons")}
+    remove = sorted({int(i) for i in listed["remove_steps"] if str(i).isdecimal() and int(i) < steps})
     answer = str(data.get("answer") or "").strip()
     needs = bool(data.get("needs_owner"))
     if verdict == "fix" and not answer and not remove:
         needs = True                       # a fix with nothing to apply
     return {"verdict": verdict, "confidence": round(conf, 2), "answer": answer if verdict == "fix" else "",
             "remove_steps": remove if verdict == "fix" else [],
-            "reasons": [str(r)[:40] for r in (data.get("reasons") or [])][:8], "needs_owner": needs}
+            "reasons": [str(r)[:40] for r in listed["reasons"]][:8], "needs_owner": needs}
 
 
 class Review:
@@ -166,6 +166,7 @@ class Review:
         self.auto_accept = auto_accept
         self.batch = batch
         self.people = people or self._hera_people
+        self._away = False                   # the last turn got no answer at all
 
     # ── Archive ───────────────────────────────────────────────────────────
     def _rows(self, **query) -> list[dict]:
@@ -230,7 +231,10 @@ class Review:
             out = self.review_one(row, signals, names)
             if out is None:
                 failed += 1
-                break                       # the teacher is away: stop here, the next run starts from this turn
+                if self._away or failed >= 3:
+                    break                   # the teacher is away: stop here, the next run starts from this turn
+                last_at = row.get("at")     # a turn it cannot judge: gone past, or every night would stop at it
+                continue
             counts[out["status"]] += 1
             last_at = row.get("at")
         if last_at:
@@ -244,6 +248,7 @@ class Review:
 
     def review_one(self, row: dict, signals: list[dict], names: list[str]) -> dict | None:
         d = row.get("data") or {}
+        self._away = False
         steps = d.get("steps") or []
         masker = Masker(names)
         try:
@@ -260,7 +265,9 @@ class Review:
             steps="\n".join(f"{s['i']}: {s['tool']} {json.dumps(s['params'], ensure_ascii=False)} ok={s['ok']} → "
                             f"{s['result']}" for s in m["steps"]) or "none",
             answer=m["answer"], context=m["context"])
-        verdict = parse_verdict(self.llm(prompt, use_case=USE_CASE, max_tokens=1200, temperature=0.1), len(steps))
+        raw = self.llm(prompt, use_case=USE_CASE, max_tokens=1200, temperature=0.1)
+        self._away = raw is None
+        verdict = parse_verdict(raw, len(steps))
         if verdict is None:
             logger.info("[🔄] event=review_teacher_unusable trace_id=%s", row["id"])
             return None

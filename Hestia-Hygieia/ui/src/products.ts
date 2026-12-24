@@ -5,7 +5,7 @@
  */
 import { HestiaElement, LitElement, html, css, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import type { Upload } from '@hestia/webui-sdk';
-import { bar, careSide, careStyles, howLong, lasting, picture, refreshSide } from './care';
+import { bar, careSide, careStyles, expiresIn, howLong, lasting, picture, refreshSide } from './care';
 import { API, call, dayLabel, dropMeta, eventIcon, hygieiaStyles, icon, inDays, label, meta, money, productName, relDays, search } from './util';
 
 const EMPTY = { name: '', brand: '', line: '', category: '', areas: [] as string[], actives: [] as any[], size: null, unit: 'ml', price: null,
@@ -77,7 +77,7 @@ export class HygieiaProductForm extends LitElement {
   }
   render() {
     const v = this.v, m = this.m;
-    const cats = (m?.categories || []).filter((c: any) => !v.areas.length || !c.area || v.areas.includes(c.area));
+    const cats = (m?.categories || []).filter((c: any) => !v.areas.length || !c.area || v.areas.includes(c.area) || c.value === v.category);
     const activeOpts = (m?.actives || []).filter((a: any) => this.activeQ && a.label.toLowerCase().includes(this.activeQ.toLowerCase())
       && !v.actives.some((x: any) => x.name === a.value)).slice(0, 8);
     return html`<hxk-dialog open size="lg" heading=${this.product?.id ? tr('Edit product') : tr('New product')} @close=${() => this.close()}><div class="col">
@@ -246,7 +246,7 @@ export class HygieiaProduct extends HestiaElement {
         ${back}<hxk-button @click=${() => (this.form = true)}>${tr("Edit")}</hxk-button></hxk-hero>
       <div class="top"><button class="pic" title=${tr('Change the photo')} @click=${() => this.photo()}>${p.photo ? html`<img alt=${p.name} src=${this.host.image(`${API}/products/${p.id}/photo?size=medium&v=${p.photo}`)}>` : html`<span style="display:grid;justify-items:center;gap:6px"><hxk-icon name="camera" size="26"></hxk-icon><span class="small">${tr('Take a photo')}</span></span>`}${bar(p)}</button>
         <div class="card sec"><div class="big">${this.much(p)}</div>
-          <div class="muted small">${[fe?.basis, p.expiry ? p.expires_in < 0 ? tr('alt::expired {0} d ago', -p.expires_in) : tr('alt::expires in {0}', howLong(p.expires_in)) : '', p.last_used ? tr('last {0}', relDays(p.last_used)) : ''].filter(Boolean).join(' · ')}</div>
+          <div class="muted small">${[fe?.basis, p.expiry ? expiresIn(p.expires_in) : '', p.last_used ? tr('last {0}', relDays(p.last_used)) : ''].filter(Boolean).join(' · ')}</div>
           ${p.status === 'in_use' ? html`<div class="chips">${Object.entries(m?.levels || {}).map(([k, l]) => html`<button class="chip" aria-pressed=${p.level === k} @click=${() => this.act('level', { level: k }, tr('Level updated'))}>${l}</button>`)}</div>` : nothing}
           ${p.photo ? html`<div><button class="link small" @click=${() => this.unphoto()}>${tr('Remove the photo')}</button></div>` : nothing}</div></div>
       <div class="row wrap">
@@ -260,7 +260,7 @@ export class HygieiaProduct extends HestiaElement {
         <hxk-button variant="ghost" icon="star" @click=${() => call(this.host, 'PUT', `${API}/products/${this.rid}`, { body: { favorite: !p.favorite } }).then(() => this.load())}>${p.favorite ? tr('Remove from favorites') : tr('Favourite')}</hxk-button>
       </div>
       <hxk-stat .items=${[{ label: tr('Uses'), value: p.uses || 0, hint: p.last_used ? tr('last {0}', relDays(p.last_used)) : '' },
-        { label: tr('Opened by'), value: p.days_open ?? '–', unit: p.days_open !== null && p.days_open !== undefined ? tr('days') : '' },
+        { label: tr('Open for'), value: p.days_open ?? '–', unit: p.days_open !== null && p.days_open !== undefined ? tr('days') : '' },
         { label: tr('Deadline'), value: p.expiry ? dayLabel(p.expiry, false) : '–', hint: inDays(p.expires_in), tone: p.expires_in !== null && p.expires_in < 0 ? 'danger' : p.expires_in !== null && p.expires_in <= 30 ? 'warning' : '' },
         ...(p.price ? [{ label: tr('Price'), value: money(p.price, p.currency), hint: p.price_per_use ? tr("{0} per use", money(p.price_per_use, p.currency)) : '' }] : [])]}></hxk-stat>
       <div class="cut">${(p.actives || []).length ? html`<div class="card sec"><h2>${tr("pl::Active")}</h2><div class="chips">${p.actives.map((a: any) => html`<span class="pill">${label(m?.actives, a.name)}${a.percent ? ` ${a.percent}%` : ''}</span>`)}</div></div>` : nothing}
@@ -278,7 +278,7 @@ export class HygieiaProduct extends HestiaElement {
           <div class="small muted">${s.days_open !== null && s.days_open !== undefined ? tr("lasted {0} days", s.days_open) : ''}${s.price ? ` · ${money(s.price, s.currency)}` : ''}</div></div></div>`)}</div></div>` : nothing}
       <div class="card sec"><h2>${tr("alt::History")}</h2>
         ${(p.events || []).map((e: any) => html`<div class="ev"><span>${eventIcon(e.type)}</span><span class="muted tnum" style="min-width:70px">${dayLabel(e.date, false)}</span><span>${e.text}</span></div>`)}
-        ${p.url ? html`<a class="link small" href=${p.url} target="_blank" rel="noopener">${tr("Product page ›")}</a>` : nothing}
+        ${p.url ? html`<a class="link small" href=${/^https?:\/\//i.test(p.url) ? p.url : 'https://' + p.url} target="_blank" rel="noopener">${tr("Product page ›")}</a>` : nothing}
         ${p.inci ? html`<details><summary class="small muted">${tr("INCI")}</summary><div class="small" style="white-space:pre-wrap">${p.inci}</div></details>` : nothing}
       </div>
       </div><div><hxk-button variant="ghost" icon="trash" @click=${() => this.drop()}>${tr("Delete")}</hxk-button></div>

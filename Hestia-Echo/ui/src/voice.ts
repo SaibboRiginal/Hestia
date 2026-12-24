@@ -58,6 +58,7 @@ export class EchoVoice extends HestiaElement {
     super.connectedCallback();
     const tab = String(this.ctx?.query?.tab || '');   // «Change the voice engines» in Settings opens the Engines tab
     if (TABS.some(t => t.id === tab)) this.tab = tab;
+    this.loadTab();
     this.onHost('refresh', () => this.loadTab());
   }
   disconnectedCallback() { super.disconnectedCallback(); this.playing?.pause(); if (this.recording) this.rec.stop(); }
@@ -181,7 +182,7 @@ export class EchoVoice extends HestiaElement {
     const t = u.totals || {};
     const rows = (obj: Record<string, any>) => Object.entries<any>(obj || {}).sort((a, b) => b[1].calls - a[1].calls)
       .map(([k, v]) => html`<div class="row"><span class="grow preview">${k}</span>
-        <span class="num small muted">${v.calls} · ${secs(v.seconds)} · ${v.chars} car.${v.errors ? html` · <span style="color:var(--danger)">${v.errors} ${tr("errors")}</span>` : nothing}</span>
+        <span class="num small muted">${v.calls} · ${secs(v.seconds)} · ${tr("{0} characters", v.chars)}${v.errors ? html` · <span style="color:var(--danger)">${v.errors} ${tr("errors")}</span>` : nothing}</span>
         <span class="num">${money(v.cost)}</span></div>`);
     return html`
       <div class="actions" style="justify-content:flex-start;margin:0 0 12px">
@@ -197,7 +198,7 @@ export class EchoVoice extends HestiaElement {
       <hxk-card heading=${tr("Latest operations")} style="margin-top:16px">
         ${(u.recent || []).slice(0, 20).map((r: any) => html`<div class="row">
           <span class="num small muted">${when(r.at)}</span>
-          <span class="grow preview">${r.kind === 'transcribe' ? tr('Listening') : tr('Voice')} · ${r.use_case || '–'}</span>
+          <span class="grow preview">${r.kind === 'listen' ? tr('Listening') : tr('Voice')} · ${r.use_case || '–'}</span>
           <span class="small muted preview">${r.provider || '–'}${r.model ? ` · ${r.model}` : ''}</span>
           ${r.ok ? (r.fallback ? html`<hxk-badge tone="warning">${tr("fallback")}</hxk-badge>` : nothing) : html`<hxk-badge tone="danger" title=${r.error || ''}>${tr("error")}</hxk-badge>`}
         </div>`)}

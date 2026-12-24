@@ -188,4 +188,4 @@ The recap piece says when, why and where for the payments written down by itself
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
-**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). amounts are read as typed (`1.250` = 1250) and must be finite; a phone payment and its line in the statement are one expense; the PayPal mail kind comes from the subject; a mail not read stays in line; days are the owner's; the owner's rules win ties.

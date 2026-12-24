@@ -202,7 +202,7 @@ def detail_view(record: dict) -> dict:
         "summary": p.get("summary") or "",
         "images": [i for i in (media.get("images") or []) if isinstance(i, str) and i.startswith("http")][:24],
         "features": [str(f) for f in (p.get("additional_features") or [])][:40],
-        "characteristics": {str(k): str(v) for k, v in (p.get("characteristics") or {}).items()} if isinstance(p.get("characteristics"), dict) else {},
+        "characteristics": {tr("Other") if k == "Other" else str(k): str(v) for k, v in (p.get("characteristics") or {}).items()} if isinstance(p.get("characteristics"), dict) else {},
         "heating": (p.get("specs") or {}).get("heating") if isinstance(p.get("specs"), dict) else None,
         "year_built": energy.get("year_built"), "property_state": energy.get("property_state"),
         "condo_fees": pricing.get("condo_fees_monthly_eur") or pricing.get("condo_fees"),
@@ -301,7 +301,7 @@ class ListingStore:
         with self._lock:
             if fresh or time.time() - self._at > CACHE_SECONDS or not self._records:
                 rows = self.archive.get_entity_records(domain=self.domain, status="active", limit=2000,
-                                                       include_embedding=False)
+                                                       include_embedding=False, strict=not self._records)
                 if rows or not self._records:
                     self._records = [r for r in rows if isinstance(r, dict)]
                     self._at = time.time()
@@ -377,7 +377,7 @@ def filter_views(views: list[dict], *, q: str = "", city: str = "", status: str 
             continue                                       # a sold favourite stays among the favourites only
         if flag == "outside" and (gone or v.get("fits", True)):
             continue
-        if q and q not in f"{v['title']} {v['address']} {v['city']}".lower():
+        if q and not all(word in f"{v['title']} {v['address']} {v['city']}".lower() for word in q.split()):
             continue
         if city and v["city"].lower() != city:
             continue
@@ -404,7 +404,7 @@ def compute_stats(views: list[dict], city: str = "") -> dict:
     by_status = Counter(v["status"] for v in active)
     favorites = sum(1 for v in active if v["flag"] == "favorite")
     active = [v for v in active if v["status"] != "sold"]      # a sold favourite is history: not in counts and averages
-    now = datetime.now(timezone.utc)
+    now = datetime.now().astimezone()              # the weeks of the owner's calendar
     new = [v for v in active if (_ts(v["created_at"]) or now - timedelta(days=999)) >= now - timedelta(days=NEW_DAYS)]
     prices = [v["price"] for v in active if v["price"]]
     ppm2 = [v["price_per_m2"] for v in active if v["price_per_m2"]]
@@ -483,7 +483,7 @@ def recap_facts(views: list[dict], day) -> dict:
     names = []
     for v in new[:2]:
         bits = [str(v.get("title") or tr("Listing"))[:48], v.get("city") or "",
-                f"€ {v['price']:,}".replace(",", ".") if v.get("price") else ""]
+                money(v["price"]) if v.get("price") else ""]
         names.append(", ".join(b for b in bits if b))
     text = (tr("1 new listing: ") if len(new) == 1 else tr("{0} new listings: ", len(new))) + "; ".join(names)
     if len(new) > 2:
@@ -598,7 +598,7 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         items.sort(key=SORTS["new"][0], reverse=True)
         chips = []
         for v in items[:limit]:
-            hint = " · ".join(x for x in (v["city"], f"€ {v['price']:,}".replace(",", ".") if v["price"] else "",
+            hint = " · ".join(x for x in (v["city"], money(v["price"]) if v["price"] else "",
                                           f"{v['surface_m2']:g} m²" if v["surface_m2"] else "") if x)
             chips.append({"id": v["id"], "label": str(v["title"])[:48], "icon": "home", "state": "todo", "hint": hint})
         return chips

@@ -3463,6 +3463,19 @@ paths:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
 
+  /api/gateway/email/threads/{thread_id}:
+    get:
+      tags: [Hecate]
+      summary: "A whole conversation of the mailbox, oldest message first"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, thread_id, count, messages[]} (messages with body)"}
+        "404": {description: no such conversation}
+        "503": {description: Google not linked or not reachable}
+
   /api/gateway/mail/send:
     post:
       tags: [Hecate]
@@ -4191,7 +4204,7 @@ paths:
   /api/email/threads/{thread_id}:
     get:
       tags: [Iris]
-      summary: Get one email thread
+      summary: "Get one email thread (id of the conversation; else the mails with that subject)"
       servers:
         - url: http://localhost:19012
       parameters:
@@ -7302,6 +7315,7 @@ paths:
             schema: {type: object}
       responses:
         "200": {description: "{ok, id}"}
+        "502": {description: The storage did not answer, not subscribed}
     delete:
       tags: [Hermes]
       summary: "Web Push: drop a browser subscription {endpoint}"
@@ -12319,7 +12333,7 @@ paths:
   /api/selfcare/meta:
     get:
       tags: [Hygieia]
-      summary: "Lists: areas, categories, actives (with conflict family), journal metrics, conflicts, tags, slots, statuses, levels, cadence modes"
+      summary: "Lists: areas, categories, actives (with conflict family), journal metrics, conflicts, tags, slots, statuses, levels, cadence modes, diary_areas"
       servers:
         - url: http://localhost:19018
       responses:

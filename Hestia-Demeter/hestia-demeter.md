@@ -69,3 +69,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 `food_supplement` creates the supplement when it does not exist yet, whichever field its name comes in; dishes, foods and
 supplements are found in the owner's words. `food_ideas` and `food_week_ideas` are read-only: a question gets them.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): amounts are read as people write them, a goal can be cleared, the estimate reads the meal again after the model and is redone when the text changes, the review counts only the supplements due.

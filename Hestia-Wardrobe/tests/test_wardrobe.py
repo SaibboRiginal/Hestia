@@ -581,3 +581,54 @@ def test_shop_photo_is_framed_and_a_real_photo_is_left_alone():
 def test_a_price_as_it_is_typed(text, price):
     from app.core import domain
     assert domain._float(text) == price
+
+
+@pytest.mark.unit
+def test_an_item_changes_category_with_its_type_and_in_the_owners_words(wd):
+    p = wd.save_piece({"name": "Adidas", "category": "tshirt"})
+    p = wd.save_piece({"category": "sneakers"}, p["id"], partial=True)
+    assert (p["kind"], p["category"], p["subcategory"]) == ("shoes", "shoes", "sneakers")
+    p = wd.save_piece({"category": "bottom"}, p["id"], partial=True)
+    assert (p["kind"], p["category"], p["subcategory"]) == ("garment", "bottom", "")
+    q = wd.save_piece({"name": "Oxford", "category": "camicia", "colors": ["azzurro"], "pattern": "A righe"})
+    assert q["subcategory"] == "shirt" and q["colors"][0]["key"] == "light_blue" and q["pattern"] == "striped"
+
+
+@pytest.mark.unit
+def test_an_outfit_survives_a_deleted_item_and_stars_can_be_taken_away(wd):
+    tee, jeans, sneak, _ = _basics(wd)
+    o = wd.save_outfit({"piece_ids": [tee["id"], jeans["id"], sneak["id"]], "rating": 4})
+    wd.delete_piece(sneak["id"], hard=True)
+    assert wd.save_outfit({"favorite": True}, o["id"], partial=True)["complete"] is False
+    assert wd.save_outfit({"rating": None}, o["id"], partial=True)["rating"] is None
+    assert wd.delete_outfit(o["id"])["archived"]
+
+
+@pytest.mark.unit
+def test_the_same_items_twice_in_a_day_are_one_mark(wd):
+    tee, jeans, *_ = _basics(wd)
+    chip = "s:" + ",".join(sorted([tee["id"], jeans["id"]]))
+    wd.quick_mark(chip)
+    assert wd.quick_mark(chip).get("already") and wd.wears()["total"] == 1
+    assert wd.quick_undo(chip)["deleted"] and wd.wears()["total"] == 0
+
+
+@pytest.mark.unit
+def test_a_photo_of_another_item_is_never_removed(wd):
+    tee, jeans, *_ = _basics(wd)
+    with pytest.raises(NotFound):
+        wd.remove_photo("piece", tee["id"], "photo-of-the-jeans")
+
+
+@pytest.mark.unit
+def test_a_broken_row_of_a_file_does_not_break_the_wardrobe(wd):
+    out = wd.import_json('{"data": {"taxonomy": [], "piece": [{"id": "a"}, {"id": "b", "name": "Polo", "category": "polo"}], '
+                         '"wear": [{"id": "w", "date": "ieri", "piece_ids": ["b"]}, {"id": "x", "date": "2026-01-02", "piece_ids": ["gone"]}]}}')
+    assert out["imported"]["piece"] == 1 and out["imported"]["wear"] == 1
+    assert [p["name"] for p in wd.pieces()["items"]] == ["Polo"] and wd.stats()["totals"]["pieces"] == 1
+
+
+@pytest.mark.unit
+def test_a_label_in_another_alphabet_keeps_a_key():
+    from app.core import domain
+    assert [v["key"] for v in domain.vocabulary("style", [{"label": "Праздник"}, {"label": "Più caldo"}])] == ["праздник", "piu_caldo"]
