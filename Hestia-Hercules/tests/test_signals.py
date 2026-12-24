@@ -52,7 +52,7 @@ def trained(hc):
         _workout(hc, _at(today - timedelta(days=7 * k)), sets)
     _workout(hc, (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat(), [(SQUAT, 110, 5)])
     for i in range(3):
-        hc.checkin({"energy": 1, "sleep": 2, "at": (datetime.now(timezone.utc) - timedelta(hours=1 + 20 * i)).isoformat()})
+        hc.checkin({"energy": 1, "sleep": 2, "at": (datetime.now(timezone.utc) - timedelta(hours=1 + 24 * i)).isoformat()})
     return hc
 
 
