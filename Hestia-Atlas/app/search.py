@@ -17,6 +17,7 @@ from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
 from . import recipes as site_recipes
+from .fetcher import background_tab
 
 logger = logging.getLogger("hestia_atlas.search")
 
@@ -174,7 +175,7 @@ async def _search(page: Any, query: str, read: int, chars: int, recipes: dict[st
         return {"status": "empty" if answered else "unavailable", "query": query, "results": []}
     pages: list[dict] = []
     if read:
-        tabs = [await page.context.new_page() for _ in results[:read]]
+        tabs = [await background_tab(page) for _ in results[:read]]
         pages = list(await asyncio.gather(*(read_page(t, r["url"], chars) for t, r in zip(tabs, results))))
     return {"status": "ok", "query": query, "engine": engine, "results": results,
             "pages": [p for p in pages if p.get("text")]}

@@ -7,7 +7,9 @@ Named after Atlas, conveying strength and support for shared fetching.
 
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
 Primary use case: bypass bot protection by delegating to a real host Edge browser session.
-Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised.
+Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised: `run_in_edge` minimises it as soon
+as it exists and other tabs open with `background_tab`, never `new_page`, which brings the window in front of the owner's
+work (`tests/edge_window_check.py` measures it on Windows).
 
 ## Endpoints
 

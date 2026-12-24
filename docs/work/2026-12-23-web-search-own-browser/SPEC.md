@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat, 2026-12-23 |
 | **Status** | Built, owner's run pending |
 
