@@ -215,13 +215,16 @@ jobs:
           docker ps -q | xargs docker stop -t 5 > /dev/null
           curl -fsS http://localhost:11434/api/pull -d '{"model": "qwen3-embedding:0.6b"}' | tail -n 1
           sudo systemctl restart ollama
-          # A file in memory that cannot be swapped takes the rest: 3700 MB are left to the system and Hestia together.
+          # A file in memory that cannot be swapped takes the rest. A 4 GB Raspberry has 3.6 GB, and its system without a
+          # screen takes about 0.4: 3200 MB are left to Hestia (this machine's own system is heavier, so it is not counted).
           sudo mkdir -p /mnt/full && sudo mount -t ramfs ramfs /mnt/full
-          total=$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
-          sudo dd if=/dev/zero of=/mnt/full/x bs=1M count=$((total - 3700)) status=none
+          free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
+          sudo dd if=/dev/zero of=/mnt/full/x bs=1M count=$((free - 3200)) status=none
+          for p in $(pgrep -f 'Runner|provjobd|hosted-compute'); do echo -1000 | sudo tee "/proc/$p/oom_score_adj" > /dev/null || true; done
           room() { echo "$1: $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB free"; }
           room 'Hestia off'
-          docker ps -a --format '{{.Names}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis)$' | xargs docker start > /dev/null
+          docker ps -a --format '{{.Names}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis)$' | xargs docker start > /dev/null &
+          for _ in $(seq 40); do awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; sleep 1; done | sort -n | sed -n '1s/$/ MB free at the lowest, while everything starts/p'
           for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015 2>/dev/null && break; sleep 5; done
           sleep 60; room 'Hestia on, at rest'
           curl -fsS -o /dev/null http://localhost:11434/api/embed -d '{"model": "qwen3-embedding:0.6b", "input": "hello"}'
@@ -232,6 +235,7 @@ jobs:
           for _ in $(seq 24); do awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; sleep 0.5; done | sort -n | sed -n '1s/$/ MB free at the lowest, with three Claude programs starting/p'
           wait
           room 'afterwards'
+          sudo dmesg | grep -iE 'out of memory|oom-kill' | tail -n 5 || true
           docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h
           ps -eo rss,comm --sort=-rss | head -n 12
           if sudo dmesg | grep -i 'out of memory'; then exit 1; fi
