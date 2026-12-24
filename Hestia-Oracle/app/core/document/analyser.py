@@ -88,7 +88,7 @@ class DocumentAnalyser:
             full_prompt += f"\n\nCLIENT_INSTRUCTIONS:\n{str(client_instructions).strip()}"
 
         final_answer = ""
-        failed: list[str] = []       # why there is no answer about the file: then nothing goes in the archive
+        failed: list[str] = []       # why there is no answer about the file: that text never goes in the archive
 
         handed = None if (is_audio or is_video) else self._try_handoff(
             file_bytes, mime_type, user_message, session_id, filename)
@@ -121,12 +121,14 @@ class DocumentAnalyser:
         # Archive document in background
         document_id = uuid.uuid4().hex
         max_bytes = _max_archive_bytes()
-        if failed:
+        # No model answered, but the words of the file can be read: it is kept, to be asked about later.
+        kept_text = final_answer if not failed else ""
+        if failed and not extract_text(file_bytes, mime_type).strip():
             logger.warning("[🔄] event=analyser_not_archived mime=%s reason=%s", mime_type, failed[0])
         elif len(file_bytes) <= max_bytes:
             threading.Thread(
                 target=self._archiver.archive,
-                args=(file_bytes, mime_type, final_answer, document_id,
+                args=(file_bytes, mime_type, kept_text, document_id,
                       session_id, notify_target, filename, analyst_model_name),
                 daemon=True,
             ).start()

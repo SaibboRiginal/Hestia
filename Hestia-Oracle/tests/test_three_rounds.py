@@ -75,6 +75,15 @@ def test_a_file_nobody_could_read_is_not_archived_as_if_it_was():
     assert not any(x.get("event") == "document_saved" for x in lines)
 
 
+def test_a_readable_file_is_kept_also_when_no_model_answers():
+    analyst, archiver = MagicMock(), MagicMock()
+    analyst.ask_with_attachment.side_effect = analyst.ask.side_effect = RuntimeError("down")
+    out = "".join(_analyser(analyst, archiver).analyse(b"rent ends in March", "text/plain", "When?", "s1"))
+    lines = [json.loads(x) for x in out.splitlines()]
+    assert any(x.get("event") == "document_saved" for x in lines)
+    assert archiver.archive.call_args.args[2] == ""        # never her «I can't» as the content
+
+
 def test_a_search_of_documents_that_could_not_run_raises_for_who_asked():
     hub = MagicMock()
     hub.post.side_effect = RuntimeError("archive down")
