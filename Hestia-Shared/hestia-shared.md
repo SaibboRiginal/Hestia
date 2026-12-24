@@ -735,3 +735,6 @@ chat, and not refused on a question. The name rule (`search`, `list`, `suggest`�
 `module_kit.number(value, what, whole=, low=, high=)` reads what a person or a model typed as a number and refuses the rest with
 a sentence; the numeric parameters of the module tools accept «1.250,50» too. `input_errors` answers 422 also to words where a
 number goes. `search.named` finds nobody for a text made only of signs.
+
+The catalog of the texts holds the names of the export sections too («Appointments and reminders», «Activities»): the label is
+written in plain English in the module and translated where it is shown.

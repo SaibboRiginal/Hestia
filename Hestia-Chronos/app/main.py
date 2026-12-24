@@ -138,9 +138,9 @@ app.include_router(life_api.router)
 
 # ── export / import (hestia_common.transfer): the user's own agenda decisions ────────────────────────────
 from hestia_common.transfer import Transfer
-from services.agenda_transfer import AgendaSection
+from services.agenda_transfer import AgendaSection, KeptHereSection
 
-transfer = Transfer("chronos", sections=[AgendaSection()])
+transfer = Transfer("chronos", sections=[AgendaSection(), KeptHereSection()])
 app.include_router(transfer.router())
 
 # ─────────────────────────────────────────────────────────────────────

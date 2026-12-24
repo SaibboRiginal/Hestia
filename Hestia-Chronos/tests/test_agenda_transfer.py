@@ -54,3 +54,36 @@ def test_agenda_export_and_import():
     assert home["hercules.reminder"]["meta"]["attempts"] == 2          # run state of home kept
     assert home["user:abc"]["title"] == "Palestra"
     assert home["user:old"]["status"] == "cancelled"
+
+
+@pytest.mark.unit
+def test_appointments_and_reminders_written_here_travel():
+    """They exist in no linked calendar: a move to another PC lost them without a word."""
+    from core import archive_client as C
+    from hestia_common.transfer import Transfer
+    from services.agenda_transfer import KeptHereSection
+    at = "2026-12-24T10:00:00+00:00"
+    old = {"a1": {"external_id": "a1", "source": "local", "kind": "reminder", "title": "Gift", "all_day": False,
+                  "start_at": "2026-12-25T09:00:00Z", "status": "confirmed", "nag_enabled": True, "updated_at": at}}
+    new: dict = {}
+
+    def route(rows):
+        def call(method, path, body=None, query=None, timeout=10):
+            if method == "GET":
+                assert query["source"] == "local"
+                return list(rows.values())
+            if method == "DELETE":
+                return rows.pop(path.rsplit("/", 1)[-1])
+            rows[body["external_id"]] = {**body, "updated_at": at}
+            return rows[body["external_id"]]
+        return patch.object(C, "_route_archive", side_effect=call)
+
+    t = Transfer("chronos", sections=[KeptHereSection()])
+    with route(old):
+        data = json.loads(json.dumps(t.export()))
+    with route(new):
+        assert t.import_(data, mode="merge", dry_run=False)["sections"]["kept_here"]["added"] == 1
+        assert new["a1"]["title"] == "Gift" and new["a1"]["kind"] == "reminder"
+        new["b2"] = {**new["a1"], "external_id": "b2"}
+        assert t.import_(data, mode="replace", dry_run=False)["sections"]["kept_here"]["deleted"] == 1
+    assert list(new) == ["a1"]

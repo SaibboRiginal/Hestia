@@ -52,9 +52,9 @@ class ClaudeSchedule:
             ZoneInfo(self.tz)
         except (KeyError, OSError):
             raise ValueError(f"unknown time zone: {self.tz}")
-        self.window_hours = max(1, int(self.window_hours))
+        self.window_hours = max(1, min(int(self.window_hours), 168))      # the reset is weekly: a week at most
         self.final_hours = max(0, min(int(self.final_hours), self.window_hours))
-        self.night_max_tasks = max(0, int(self.night_max_tasks))
+        self.night_max_tasks = max(0, min(int(self.night_max_tasks), 1000))
         return self
 
 

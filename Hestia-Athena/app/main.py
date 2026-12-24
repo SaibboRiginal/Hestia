@@ -323,7 +323,7 @@ def resolve_athena_commitment(brief_id: str, request: CommitmentResolveRequest) 
     )
     if not row:
         raise HTTPException(
-            status_code=404, detail=f"commitment '{brief_id}' not found")
+            status_code=404, detail=tr("This one is no longer open."))
     return {
         "status": "ok",
         "commitment": row,

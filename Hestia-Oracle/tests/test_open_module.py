@@ -80,6 +80,18 @@ def test_the_loop_uses_the_tools_that_joined():
     assert "metis_now" not in seen[0] and "metis_now" in seen[1]
 
 
+def test_a_tool_called_by_name_opens_its_module():
+    """Round 3: the model calls a tool it remembers from the conversation, its module was not opened for this message."""
+    inbox, asked, answers = [], [], [{"tool_call": {"name": "metis_now", "params": {}}}, {"text": "Walk."}]
+
+    def open_tool(name):
+        asked.append(name)
+        inbox.append(_tool("metis_now"))
+    _, _, log = run_agent_loop("what now?", "", [], [_tool("ask_user")], ask_fn=lambda p: "Walk.",
+                               ask_tools_fn=lambda p, m: answers.pop(0), tool_inbox=inbox, open_tool=open_tool, max_turns=6)
+    assert asked == ["metis_now"] and [(e["tool"], e["ok"]) for e in log] == [("metis_now", True)]
+
+
 def test_the_external_brain_gets_them_and_is_told():
     inbox: list = []
     opener = _tool("module_manual", lambda **_: (inbox.append(_tool("metis_now")), (True, "ok"))[1])

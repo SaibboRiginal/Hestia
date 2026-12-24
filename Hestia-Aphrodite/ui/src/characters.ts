@@ -207,7 +207,7 @@ export class AphroditeCast extends HestiaElement {
             : html`<hxk-icon name=${failed[n] ? 'alert' : 'camera'} size="22"></hxk-icon>`}</div>
           <div class="small">${ANIMATION[n] ?? n}${drawn[n]?.length > 1 ? html` <span class="muted">×${drawn[n].length}</span>` : nothing}</div>
           <div class="tools">
-            ${can.includes(n) && c.look ? html`<hxk-button size="sm" variant="ghost" icon="refresh" title=${tr('Draw it again')} aria-label=${tr('Draw it again')} ?disabled=${this.busy}
+            ${can.includes(n) && c.look && (n === 'idle' || drawn['idle']) ? html`<hxk-button size="sm" variant="ghost" icon="refresh" title=${tr('Draw it again')} aria-label=${tr('Draw it again')} ?disabled=${this.busy}
               @click=${() => this.send('POST', `/${c.id}/draw`, { poses: [n] })}></hxk-button>` : nothing}
             <hxk-button size="sm" variant="ghost" icon="upload" title=${tr('Use a drawing of mine')} aria-label=${tr('Use a drawing of mine')} @click=${() => this.own(c.id, n)}></hxk-button>
             ${drawn[n] ? html`<hxk-button size="sm" variant="ghost" icon="repeat" title=${tr('Turn it the other way')} aria-label=${tr('Turn it the other way')} @click=${() => mirror(n)}></hxk-button>` : nothing}

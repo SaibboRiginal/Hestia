@@ -488,11 +488,13 @@ def _run_agent_loop(
     loop_label: str = "chat",
     turn_notes: str = "",
     tool_inbox: list[ToolDefinition] | None = None,
+    open_tool: Callable[[str], None] | None = None,
 ) -> tuple[str, list[str], list[dict]]:
     """Run the ReAct agent loop.
 
     *tool_inbox*: tools that arrive while the loop runs (``module_manual`` opens a module: its tools join the turn);
-    read after every step.
+    read after every step. *open_tool*: called with the name of a tool the turn does not have (the model remembers it from
+    the conversation): it opens that tool's module, and the call goes on instead of failing.
 
     *turn_notes*: what changes at every message (time, hints, this message's intent): placed after the history, so
     the fixed part and the history stay byte-identical between messages and the model server reuses its cache.
@@ -595,6 +597,18 @@ def _run_agent_loop(
     system_prompt = _preamble + _fixed
     if trace_out is not None:
         trace_out.update(system=system_prompt, tools=tools_manifest)
+
+    def _join_new_tools(turn: int) -> None:
+        nonlocal tools, tool_map, tool_names, tools_manifest, tools_json, _tools_native_chars, _preamble, system_prompt
+        joined = [t for t in tool_inbox or [] if t.name not in tool_map]
+        if not joined:
+            return
+        (tools, tool_map, tool_names, tools_manifest, tools_json, _tools_native_chars,
+         _preamble) = _compile_tools([*tools, *joined])
+        system_prompt = _preamble + _fixed
+        if trace_out is not None:
+            trace_out.update(system=system_prompt, tools=tools_manifest)
+        logger.info("event=agent_loop_tools_joined turn=%d count=%d total=%d", turn, len(joined), len(tools))
 
     # Scratchpad: ephemeral tool-call/result messages for this session turn only
     scratchpad: list[ScratchMessage] = []
@@ -851,6 +865,10 @@ def _run_agent_loop(
         _all_repeated = False
         for tc in tool_calls_list or []:
             tc["name"] = _resolve_tool_name(tc.get("name", ""), tool_map)
+            if open_tool is not None and tc["name"] and tc["name"] not in tool_map:
+                open_tool(tc["name"])
+                _join_new_tools(turn)
+                tc["name"] = _resolve_tool_name(tc["name"], tool_map)
         if tool_calls_list:
             # The very same call that already failed: not run again (bench 2026-10-30: four identical
             # weather_forecast calls on a dead geocoder).
@@ -1026,14 +1044,7 @@ def _run_agent_loop(
             # each other. Removed.)
 
             # Tools that joined the turn (a module opened with module_manual): the next step has them.
-            _joined = [t for t in tool_inbox or [] if t.name not in tool_map]
-            if _joined:
-                (tools, tool_map, tool_names, tools_manifest, tools_json, _tools_native_chars,
-                 _preamble) = _compile_tools([*tools, *_joined])
-                system_prompt = _preamble + _fixed
-                if trace_out is not None:
-                    trace_out.update(system=system_prompt, tools=tools_manifest)
-                logger.info("event=agent_loop_tools_joined turn=%d count=%d total=%d", turn, len(_joined), len(tools))
+            _join_new_tools(turn)
 
             # Loop guard (Cindy 1): same calls again and again → next turn is the final answer.
             for _tc in tool_calls_list:

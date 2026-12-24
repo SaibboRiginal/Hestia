@@ -174,6 +174,10 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | A training plan built on words, weights that became zero, a session moved on the same day lost | Hercules `test_three_rounds.py` | Values of the caller used as they came |
 | 2026-12-24 | Pages of any site could call the modules from the browser | Oracle `test_web_origin.py` | CORS with `*` and no check of where a script runs |
 | 2026-12-24 | A mail without a date broke the Email page and was taken again at every turn | Iris `test_letters.py` | No date = older than everything |
+| 2026-12-24 | A tool remembered from the conversation, of an area not opened by this message, was «Unknown tool» | `Hestia-Oracle/tests/test_open_module.py` | Only the tools of the opened areas were looked up |
+| 2026-12-24 | An alert turned off could not be turned on again from Telegram | `Hestia-Telegram/tests/test_review_rounds.py` | The list held only the alerts already on |
+| 2026-12-24 | Reminders and runs were lost moving to a new PC | `Hestia-Chronos/tests/test_agenda_transfer.py`, `Hestia-Hercules/tests/test_review_rounds.py` | Kinds added after the export was written, no test compared the two lists |
+| 2026-12-24 | `up-all` on an installed release rebuilt every module, on a satellite started the whole home | `.github/workflows/installer.yml` (up-all.bat with a stand-in Docker) | It ignored how Hestia had been installed |
 | 2026-12-24 | `up-all.bat` stopped with «cannot find the batch label» for a month; the Raspberry stack could not be built | `tools/governance/check_launchers.py` | No test starts a launcher: three sections were cut out unseen |
 | 2026-12-24 | A repeating rule moved in the agenda went on running at the old hour | Chronos `test_review_rounds.py` | The hour inside the repetition was not moved with the start |
 | 2026-12-24 | An address of Hestia ending with «/» never connected Claude, in silence | `claude plugin test claude-plugins/hestia` | `<address>/mcp` became `//mcp` |

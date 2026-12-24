@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.6 |
 | **Source** | user via external chat |
 | **Status** | In progress |
 
@@ -370,6 +370,21 @@ Numbered by round in the table; the final report counts them.
 | 2.30 | Chronos `_route_hecate`, Hephaestus `hub_own`, Hermes `ui_view` | 500 when the gateway or the Hub does not answer (a new event, the list of calendars, the machines, the deliveries) | 502 with a sentence |
 | 2.31 | Argus `/api/argus/status` | with the Hub off «0 of 0, everything works» | 502 |
 | 2.32 | Iris `/api/email/messages` | the reason shown to the owner began with the name of a module | only the reason |
+| 3.1 | Oracle `agent_loop` | a tool the assistant remembered from the conversation, of an area this message had not opened, was «Unknown tool» | its module opens and the call goes on |
+| 3.2 | Telegram, Archive: turn an alert on again | only the alerts already on were offered, so one turned off could never come back; names like «entity.upserted» | the ones off, with the names of their list (`state=off`) |
+| 3.3 | Telegram, Athena: close a commitment | the owner had to write its code; the refusal said «try again» | chosen from the list; «no longer open» |
+| 3.4 | Hephaestus `container_restart` | a program of the computer (the page reader) was restarted three times as a container that does not exist, then «it does not restart by itself» | refused at once |
+| 3.5 | Hephaestus `ClaudeSchedule` | an enormous number of hours stopped the registration of the agenda at every start | a week at most |
+| 3.6 | Aphrodite page | «Draw it again» on a pose with no still drawing yet always answered with a refusal | the button shows only once the still pose exists |
+| 3.7 | Backup from a terminal | «restore --file» and «decrypt» left a copy of the backup in the container for ever; the opened file, with all the data in clear, was readable by every user of the PC | the copy goes at the end; the opened file belongs to its user only |
+| 3.8 | Export and import (Chronos) | appointments and reminders written with no linked calendar were neither exported nor named as missing: lost on a new PC | own section `kept_here` |
+| 3.9 | Export and import (Hercules) | runs, swims and the other activities were not in the file | own section `activities` |
+| 3.10 | Installers (`install.sh`, `install.ps1`) | with a Hestia running from another folder the check of the ports was skipped: 32 modules were downloaded and then the start stopped on «name already in use» | the check looks at the folder the running one was started from; it asks to stop it and frees the names |
+| 3.11 | `up-all` on an installed release | it knew nothing of the ready-made images nor of the project name: a simple restart rebuilt every module on the PC, and in a folder not called Hestia it could not start | it reads both from the running hub |
+| 3.12 | `up-all` on a satellite, on a central home, without Telegram | it started every module of the home on the satellite, and Telegram without its token, that restarts for ever | only the modules of the machine's role; Telegram only with its token |
+| 3.13 | `up-all.sh --build <name>` | it switched the whole Hestia off to rebuild one module (the Windows one did not) | the others keep running |
+| 3.14 | Key files written by the installer | readable by every account of the computer | only by who runs Hestia |
+| 3.15 | Installer without a terminal | a raw «/dev/tty: No such device» in the middle of the messages | it asks only when someone can answer |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

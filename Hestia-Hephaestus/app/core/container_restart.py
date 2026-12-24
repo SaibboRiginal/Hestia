@@ -26,6 +26,9 @@ def restart(service: str, forge, reason: str = "", attempt: int = 0) -> dict[str
     if forge is not None and service in forge.deploying_services():
         logger.info("event=immune_restart_skipped service=%s reason=forge_deploy", service)
         return {"status": "skipped", "service": service, "detail": "a Forge deploy owns this service now"}
+    if not deployer.has_container(service):     # e.g. the page reader on the computer: nobody here can start it again
+        logger.info("event=immune_restart_refused service=%s reason=no_container", service)
+        return {"status": "refused", "service": service, "detail": "no container of this name"}
     ok, out = deployer.restart_containers([service])
     healthy = False
     if ok and forge is not None:

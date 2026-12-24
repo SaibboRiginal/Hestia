@@ -4,7 +4,7 @@ import json
 import logging
 import math
 import uuid
-from typing import Iterator, List, Optional
+from typing import Iterator, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -206,12 +206,13 @@ def get_active_subscriptions(
     domain: Optional[str] = None,
     event_type: Optional[str] = None,
     owner: Optional[str] = None,
+    state: Literal["on", "off", "all"] = "on",
     db: Session = Depends(database.get_db),
 ):
-    """Return active subscriptions with optional domain / event_type / owner filters."""
-    q = db.query(models.AlertSubscription).filter(
-        models.AlertSubscription.is_active == True  # noqa: E712
-    )
+    """Active subscriptions with optional domain / event_type / owner filters; ``state``: also (or only) the ones off."""
+    q = db.query(models.AlertSubscription)
+    if state != "all":
+        q = q.filter(models.AlertSubscription.is_active == (state == "on"))
     if domain:
         q = q.filter(models.AlertSubscription.domain == domain)
     if event_type:
