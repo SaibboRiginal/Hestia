@@ -38,3 +38,4 @@
 - v2.34 — 2026-12-22 — workflow «upgrade» also opens the browser on the moved installation: ready characters with their picture and drawn on the page, an external AI allowed from the consent page (`flows release`) — in 1.0.1 and 1.0.2 that page was «Page not found» and no release check looked at it — Hestia AI
 - v2.35 — 2026-12-23 — §4.5: the Mac check runs on an Intel runner — Apple-silicon runners were often not available and the run failed without having run — user via external chat
 - v2.36 — 2026-12-23 — workflow «upgrade» opens every page on computer and phone after the move and counts the chat messages too: the version after 1.0.3 redraws the pages of the spaces — Hestia AI
+- v2.37 — 2026-12-24 — workflow «upgrade» can start from an older release (`from`), and counts the accesses of the external AIs too: not everybody installs every version, the owner goes from 1.0.2 to 1.1.0 — Hestia AI

@@ -45,7 +45,7 @@ both in English (default) and Italian (`--lang it` / `HESTIA_LANG=it`),
 `docker-compose.images.yml` in step with compose, generated secrets idempotent. A real install of the whole stack
 runs by hand: Actions → Installer → Run workflow → «real_run» (builds main) or «published» (the latest release with its
 ready-made images, like a new user: run it after every release) or «upgrade» (before a release: the published
-version filled with data moves to the branch with images built from scratch; also lists the libraries that changed and, in a browser, opens every page on
+version filled with data moves to the branch with images built from scratch; `from` = an older release to start from; also lists the libraries that changed and, in a browser, opens every page on
 computer and phone, looks at the characters (they leave «Send» free) and lets an external AI in, `flows release`). Windows end to end (Docker Desktop, WSL2 reboot):
 Marko. Satellites: Hub unit/api tests (`Hestia-Hub/tests/test_hub_nodes.py`: pairing, token, address check, relay
 rewrite, satellite-first routing); a two-machine run (central + PC with `--join`) is Marko's. «Aggiorna Hestia»:
