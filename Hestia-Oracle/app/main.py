@@ -16,6 +16,7 @@ from core.services import turn_trace
 from core.services.memory_service import MemoryUnavailable
 from core.services.user_control_service import ControlsUnavailable
 from hestia_common import input_errors
+from hestia_common.errors import why
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 try:
@@ -48,7 +49,7 @@ def _search_documents(query: str) -> tuple[bool, object]:
         return True, engine._doc_rag.search_relevant_chunks(query, None, None, strict=True)
     except Exception as exc:
         logger.warning("[🔄] event=documents_search_failed error=%s", str(exc)[:200])
-        return False, f"Document search failed: {str(exc)[:200]}"
+        return False, f"Document search failed: {why(exc)[:200]}"
 
 
 # ── MCP tools — Oracle's own agent tools exposed via MCP standard ─────────
@@ -1284,7 +1285,7 @@ async def chat_document_endpoint(
     except Exception as exc:
         logger.exception(
             "event=unhandled_error_document_endpoint Unhandled error in document endpoint")
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=why(exc))
 
 
 class DocumentJsonRequest(BaseModel):
@@ -1764,7 +1765,7 @@ def llm_generate_endpoint(req: dict, request: Request):
         raise HTTPException(status_code=503, detail=str(exc))
     except Exception as exc:
         logger.exception("event=unhandled_error_llm_generate_endpoint use_case=%s", use_case)
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=why(exc))
     step = llm_chains.last_answered() or {}
     return {"response": text, "model": step.get("model", ""), "provider": step.get("provider", ""),
             "use_case": use_case, "chain": step.get("chain", "")}

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat |
 | **Status** | Done |
 
@@ -68,3 +68,8 @@ No new setting or endpoint.
 
 - All checks green on the PR, Mac included, and no «Node.js 20» warning.
 - Test reports still published by the test job.
+
+### Analysis before 1.1.0 (2026-12-24, after the three review rounds)
+Whole main analysed again (4 languages): one new medium note, the raw error in the answer of Oracle's document search. The same in the
+answers GitHub does not list: two of Oracle, Microsoft link (Hecate), entity search (Archive, it could carry the SQL), start of the
+tunnel (Hephaestus), list of the exportable sections (Shared). All with `hestia_common.errors.why`.

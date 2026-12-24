@@ -229,6 +229,9 @@ def test_store_down_is_said_by_the_pages(main_mod):
         assert c.get("/api/ui/memory").status_code == 502
         assert c.get("/api/documents/search", params={"query": "rent"}).status_code == 503
         assert c.patch("/api/ui/memory/9", json={"fact": "x"}).status_code == 404
+        engine._doc_rag.search_relevant_chunks.side_effect = ConnectionError("http://hestia_hub:19001 refused")
+        answer = c.get("/api/documents/search", params={"query": "rent"})
+        assert answer.status_code == 503 and "19001" not in answer.text        # the address stays in the log
 
 
 @pytest.mark.api

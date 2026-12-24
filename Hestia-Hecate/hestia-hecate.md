@@ -477,3 +477,5 @@ in the log. The same when Google fails for another reason: «Google does not ans
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for the chat: they fetch, they change nothing of the owner's.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
