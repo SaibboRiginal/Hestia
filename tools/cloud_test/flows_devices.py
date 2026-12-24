@@ -19,7 +19,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
 
 BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:19015").rstrip("/")
 API = "/api/webui/devices"
@@ -124,6 +124,14 @@ def main():
     token = http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[1]["token"]
     check("the laptop enters from outside", http("GET", API, headers={**OUTSIDE, "X-Access-Token": token})[0] == 200)
     check("its secret is handed over once", http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[0] == 404)
+
+    word = secrets.token_hex(16)
+    code, out, _ = http("GET", f"/api/webui/app/about?ask={word}")
+    said, r = json.loads(out["signed"]), base64.b64decode(out["sign"])
+    der = encode_dss_signature(int.from_bytes(r[:32], "big"), int.from_bytes(r[32:], "big"))
+    serialization.load_der_public_key(base64.b64decode(out["key"])).verify(der, out["signed"].encode(), ec.ECDSA(hashes.SHA256()))
+    check("Hestia proves who she is, at the address asked", code == 200 and said["ask"] == word and said["host"] == BASE.split("//")[1], said)
+    check("the way from outside only for who is in", http("GET", "/api/webui/app/way")[0] == 401 and app.call("GET", "/api/webui/app/way")[0] == 200)
 
     code, out, _ = http("POST", f"{API}/{app.id}/block", {"telegram": True, "tunnel": False}, pc)
     check("lost phone: blocked at once", code == 200 and app.call("GET", API)[0] == 401, out)

@@ -204,7 +204,11 @@ export class DevicesPageComponent {
   }
 
   approve(w: WaitingDevice) {
-    const run = (code = '') => this.api.post(`waiting/${w.id}/approve`, { code });
+    const run = async (code = '') => {
+      // The first approval closes the house: this device enters first, or it would find itself outside.
+      if (!this.state()?.closed) this.auth.recognised((await this.api.post<{ token: string }>('first', this.api.here())).token);
+      return this.api.post(`waiting/${w.id}/approve`, { code });
+    };
     if (!w.needs_code) return void this.act(run, tr('Approved: it can enter.'));
     if (!this.state()?.authenticator) return this.toasts.error(tr('Link an authenticator app first'));
     this.withCode(tr('Approve the device'), tr('Approve'), tr('Approved: it can enter.'), run);

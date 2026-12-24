@@ -357,3 +357,5 @@ while reading a file arrives like in any other turn. `session_store` writes whol
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 The list of the assistant's planned things counts the repetitions of an entry (`times`) now that Chronos answers one row per entry.
+
+**«Connect me»** (2026-12-24, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): written in the chat (words `telegram.connect`), `/connect`, from the menu, or the link `t.me/<bot>?start=connect` of the app → WebUI `admin/connect` opens the way from outside home; the answer has «Open the app» with the signed address, and the app gets it by push too. `GET /api/access` → {stopped, bot}.

@@ -1,4 +1,5 @@
 import { Injectable, computed, signal } from '@angular/core';
+import { phoneApp } from '../core/phone-app';
 
 /**
  * Whether Hestia answers, not whether there is a network: with mobile data on and nobody answering, the browser says
@@ -9,12 +10,20 @@ import { Injectable, computed, signal } from '@angular/core';
 export class ConnectionService {
   readonly online = signal(typeof navigator === 'undefined' || navigator.onLine);
   /** home = the home network · outside = through the way from outside · off = not connected. */
-  readonly place = computed<'home' | 'outside' | 'off'>(() => !this.online() ? 'off' : homeHost(location.hostname) ? 'home' : 'outside');
+  readonly place = computed<'home' | 'outside' | 'off'>(() => !this.online() ? 'off' : phoneApp ? this.found() : homeHost(location.hostname) ? 'home' : 'outside');
+  private found = signal(phoneApp?.place ?? 'off');
   private looking: Promise<boolean> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private tries = 0;
 
   constructor() {
+    if (phoneApp) {                     // the app knows by itself where Hestia answers, and tells
+      window.addEventListener('hestia-place', e => { this.found.set((e as CustomEvent).detail); this.set(this.found() !== 'off'); });
+      this.online.set(phoneApp.place !== 'off');
+      if (!this.online()) this.again();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden && !this.online()) void this.look(); });
+      return;
+    }
     window.addEventListener('offline', () => this.set(false));
     window.addEventListener('online', () => void this.look());
     document.addEventListener('visibilitychange', () => { if (!document.hidden && !this.online()) void this.look(); });
@@ -25,7 +34,7 @@ export class ConnectionService {
   look(): Promise<boolean> {
     return this.looking ??= (async () => {
       let ok = false;
-      try { ok = (await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(3000) })).ok; } catch { /* nobody */ }
+      if (phoneApp) { ok = await phoneApp.look(); this.found.set(phoneApp.place); } else try { ok = (await fetch('/health', { cache: 'no-store', signal: AbortSignal.timeout(3000) })).ok; } catch { /* nobody */ }
       this.looking = null;
       this.set(ok);
       return ok;

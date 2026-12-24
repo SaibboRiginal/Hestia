@@ -18,6 +18,9 @@ public class DeviceAccess
     public static readonly string[] AppOrigins = (Environment.GetEnvironmentVariable("WEBUI_APP_ORIGINS") ?? "https://saibboriginal.github.io")
         .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
+    /// <summary>Where the owner opens the app.</summary>
+    public static readonly string AppUrl = Environment.GetEnvironmentVariable("WEBUI_APP_URL") ?? "https://saibboriginal.github.io/Hestia/";
+
     private readonly DeviceRegistry _devices;
     private readonly TokenManager _tokens;
     private readonly LocalAccess _local;

@@ -14,7 +14,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
   return next(req).pipe(catchError((err: HttpErrorResponse) => {
     if (err.status === 401 && !req.url.includes('/auth/login') && !req.url.includes('/auth/telegram')) {
-      auth.logout();
+      auth.logout(false);
       router.navigate(['/login']);
     }
     return throwError(() => err);

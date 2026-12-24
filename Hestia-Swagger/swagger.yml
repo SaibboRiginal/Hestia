@@ -7438,6 +7438,15 @@ paths:
       responses:
         "200": {description: "{enabled, public_key}"}
 
+  /api/push/send:
+    post:
+      tags: [Hermes]
+      summary: "Web Push: one push to every subscribed device, outside the list of notifications {title, message, link}"
+      servers:
+        - url: http://localhost:19005
+      responses:
+        "200": {description: "{sent}: how many devices took it"}
+
   /api/push/subscribe:
     post:
       tags: [Hermes]
@@ -14096,6 +14105,13 @@ paths:
         "401": {description: "Not allowed (bad signature, expired, other user) or Telegram not reachable"}
 
   /api/access:
+    get:
+      tags: [Clients]
+      summary: Telegram — stopped or not, and the bot's name (WebUI via Hub only)
+      servers:
+        - url: http://hestia_telegram:8010
+      responses:
+        "200": {description: "{status, stopped, bot}"}
     post:
       tags: [Clients]
       summary: Telegram — stopped (lost phone, stolen account) or let in again (WebUI via Hub only)
@@ -14132,6 +14148,51 @@ paths:
       responses:
         "200": {description: "{ok: true, user_id}"}
         "403": {description: "{ok: false, reason: missing | signature | expired | user}"}
+
+  /api/webui/app/about:
+    get:
+      tags: [WebUI]
+      summary: "Phone app: Hestia proves who she is; open"
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: ask, in: query, required: true, schema: {type: string, minLength: 16, maxLength: 64}}
+      responses:
+        "200": {description: "{signed, sign, key}; signed = JSON {kind: here, ask, host, version, time}"}
+
+  /api/webui/app/files:
+    get:
+      tags: [WebUI]
+      summary: "Phone app: the site's own files, signed list; open"
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{signed, sign, key}; signed = JSON {kind: files, version, files: [[path, sha256, size]]}"}
+
+  /api/webui/app/way:
+    get:
+      tags: [WebUI]
+      summary: "Phone app: signed address of the way from outside home (null = closed) and the bot's name"
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{way: {signed, sign} | null, bot}"}
+    post:
+      tags: [WebUI]
+      summary: "Phone app: opens the way from outside home (waits up to 40 s)"
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{way: {signed, sign} | null, bot}"}
+
+  /api/webui/admin/connect:
+    post:
+      tags: [WebUI]
+      summary: "«Connect me» of Telegram: opens the way from outside home and tells the devices (admin guard)"
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{ready, link, told}"}
 
   /api/webui/devices/ask:
     post:

@@ -764,3 +764,5 @@ written in plain English in the module and translated where it is shown.
   without network is written at the moment of the tap (header `X-Hestia-At`, at most 60 days back). `module_kit` uses it.
 - SDK: a component with `load()` and no `refresh` handler of its own reads itself again on `refresh`. A write may answer
   `status` 202 (it waits on the device): close the form, do not read the result.
+
+**2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): words `telegram.connect` («connect me») and the Italian texts of the page «Connection».

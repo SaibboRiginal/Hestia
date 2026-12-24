@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { UI } from '../../ui';
+import { phoneApp } from '../../core/phone-app';
 import { Asked, DevicesService, deviceError } from '../../services/devices.service';
 import { assistantName, tr, TrPipe } from '../../core/i18n';
 
@@ -83,8 +84,8 @@ export class LoginPageComponent {
     if (!a || (this.asking && !code)) return;
     this.asking = true;
     try {
-      const r = await this.devices.post<{ status: string; token: string }>(`ask/${a.request_id}`, { claim: a.claim, code });
-      if (r.status === 'approved') { this.asked.set(null); this.auth.recognised(r.token); await this.router.navigateByUrl(this.next); }
+      const r = await this.devices.post<{ status: string; token: string; device_id: string }>(`ask/${a.request_id}`, { claim: a.claim, code });
+      if (r.status === 'approved') { this.asked.set(null); this.auth.recognised(r.token, r.device_id); await this.router.navigateByUrl(this.next); }
       else if (r.status === 'refused') { this.asked.set(null); this.error.set(tr('The request was refused.')); }
     } catch (e: any) {
       if (e?.status === 404) this.asked.set(null);
@@ -94,7 +95,8 @@ export class LoginPageComponent {
 
   private async askToEnter() {
     try {
-      this.asked.set(await this.devices.post<Asked>('ask', { ...this.devices.here(), name: this.deviceName, client: 'site' }));
+      this.asked.set(await this.devices.post<Asked>('ask', { ...this.devices.here(), name: this.deviceName,
+        ...(phoneApp ? { client: 'app', key: await phoneApp.key() } : { client: 'site' }) }));
     } catch (e) { this.error.set(deviceError(e)); }
   }
 

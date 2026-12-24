@@ -29,6 +29,7 @@ export const routes: Routes = [
       { path: 'updates', loadComponent: () => import('./features/updates/updates-page.component').then(m => m.UpdatesPageComponent), title: tr('Updates · {assistant}') },
       { path: 'machines', loadComponent: () => import('./features/machines/machines-page.component').then(m => m.MachinesPageComponent), title: tr('Machines · {assistant}') },
       { path: 'connections', loadComponent: () => import('./features/connections/connections-page.component').then(m => m.ConnectionsPageComponent), title: tr('Connections · {assistant}') },
+      { path: 'connection', loadComponent: () => import('./features/connection/connection-page.component').then(m => m.ConnectionPageComponent), title: tr('Connection · {assistant}') },
       { path: 'devices', loadComponent: () => import('./features/devices/devices-page.component').then(m => m.DevicesPageComponent), title: tr('Devices and access · {assistant}') },
       { path: 'p/webui/devices', redirectTo: 'devices' },   // the link of the notice «A new device asks to enter»
       { path: 'p/hecate/devices', redirectTo: 'connections' },

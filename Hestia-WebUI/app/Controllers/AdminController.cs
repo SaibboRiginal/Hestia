@@ -64,17 +64,20 @@ public class AdminController : ControllerBase
     private readonly TokenManager _tokenManager;
     private readonly HubClient _hubClient;
     private readonly PublicUrlService _publicUrl;
+    private readonly WayFromOutside _way;
     private readonly ILogger<AdminController> _logger;
 
     public AdminController(
         TokenManager tokenManager,
         HubClient hubClient,
         PublicUrlService publicUrl,
+        WayFromOutside way,
         ILogger<AdminController> logger)
     {
         _tokenManager = tokenManager;
         _hubClient = hubClient;
         _publicUrl = publicUrl;
+        _way = way;
         _logger = logger;
     }
 
@@ -120,6 +123,17 @@ public class AdminController : ControllerBase
             remaining_seconds = status.RemainingSeconds,
             remaining_hours = status.RemainingHours,
         });
+    }
+
+    /// <summary>«Connect me» on Telegram: opens the way from outside home, tells the devices, gives the link for the app.
+    /// <c>ready</c> false = still opening (the first time it downloads a program).</summary>
+    [HttpPost("connect")]
+    public async Task<IActionResult> Connect()
+    {
+        var url = await _way.OpenAsync(TimeSpan.FromSeconds(45));
+        if (url.Length == 0) return Ok(new { ready = false, link = "", told = false });
+        var word = _way.Word(url);
+        return Ok(new { ready = true, link = $"{DeviceAccess.AppUrl}#way={word}", told = await _way.TellDevicesAsync(word) });
     }
 
     /// <summary>Get the current public-facing URL (auto-detected from Cloudflare tunnel).</summary>

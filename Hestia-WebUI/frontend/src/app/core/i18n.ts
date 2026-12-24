@@ -1,4 +1,5 @@
 import { Pipe, PipeTransform } from '@angular/core';
+import { pagePath } from './phone-app';
 
 /** Fixed texts in the owner's language (dossier docs/work/2026-11-14-english-backend).
  *
@@ -67,7 +68,7 @@ export function followIdentity(key: string, value: unknown): void {
   const now = key === IDENTITY_KEYS[0] ? assistantName() : (c.gender || 'she');
   if ((v || (key === IDENTITY_KEYS[0] ? 'Hestia' : 'she')) === now) return;
   if (key === IDENTITY_KEYS[0]) c.assistant = v || 'Hestia'; else c.gender = v === 'he' ? 'he' : 'she';
-  if (location.pathname.startsWith('/setup')) return;
+  if (pagePath().startsWith('/setup')) return;
   reloading = true;
   setTimeout(() => location.reload(), 400);
 }

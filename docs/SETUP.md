@@ -142,6 +142,16 @@ Hestia from outside home, and keep the recovery codes away from the phone. Lost 
 perso: blocca». Locked out of everything: on the computer where Hestia runs, `docker exec hestia_webui rm
 /app/data/devices.json` and `docker restart hestia_webui` open it again at home.
 
+## The app on phone and tablet
+
+On the computer open *Altro* → **Collegamento** and scan the code with the phone, on the home wifi: «Collega», accept the
+permission for the local network, then approve the number it shows in **Dispositivi e accessi**. «Metti l'icona sulla schermata»
+makes it an app (Chrome on Android). It opens with your pages also without network; what you mark leaves by itself later.
+Outside home: «Collegami» in the app, then «Avvia» in the Telegram chat; or write «connettimi» to the bot. Expenses, costs and
+bank data are never kept on the device.
+
+## Ports
+
 The ports of the modules answer only on the computer where Hestia runs; from the other ones at home use the site
 (`:19015`). After an update, run the installer once to close the ports of an older version.
 

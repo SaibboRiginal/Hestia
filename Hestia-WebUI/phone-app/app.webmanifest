@@ -41,7 +41,7 @@
   "shortcuts": [
     {
       "name": "Wardrobe",
-      "url": "./?from=shortcut&page=wardrobe",
+      "url": "./p/wardrobe/what-to-wear",
       "icons": [
         {
           "src": "./icon-192.png",
@@ -51,7 +51,7 @@
     },
     {
       "name": "Face",
-      "url": "./?from=shortcut&page=face",
+      "url": "./p/hygieia/today",
       "icons": [
         {
           "src": "./icon-192.png",
@@ -61,7 +61,7 @@
     },
     {
       "name": "Training",
-      "url": "./?from=shortcut&page=training",
+      "url": "./p/hercules/training",
       "icons": [
         {
           "src": "./icon-192.png",
@@ -71,7 +71,7 @@
     },
     {
       "name": "Food",
-      "url": "./?from=shortcut&page=food",
+      "url": "./p/demeter/today",
       "icons": [
         {
           "src": "./icon-192.png",

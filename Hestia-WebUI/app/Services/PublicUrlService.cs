@@ -90,6 +90,9 @@ public class PublicUrlService
         }
     }
 
+    /// <summary>The owner's own fixed address (a named tunnel), or null: then the quick one is opened when needed.</summary>
+    public string? FixedUrl { get { lock (_lock) return _manual ? _publicUrl : null; } }
+
     /// <summary>Get the current public URL, or null if not detected.</summary>
     public string? GetPublicUrl()
     {

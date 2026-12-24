@@ -1,6 +1,7 @@
 import { Injectable, inject, signal } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
 import { AuthService } from './auth.service';
+import { phoneApp } from '../core/phone-app';
 import { Subject, Observable } from 'rxjs';
 import { ServerEvent, ClientMessage } from '../models/chat.models';
 import { tr, localize } from '../core/i18n';
@@ -54,7 +55,9 @@ export class SignalRService {
     this.connectionState.set('connecting');
 
     this.hub = new signalR.HubConnectionBuilder()
-      .withUrl(`/hubs/chat?access_token=${encodeURIComponent(token ?? '')}`)   // home network: empty is fine
+      // The app: straight to the socket (no other transport fits it), each time with a new way in used once.
+      .withUrl(phoneApp ? '/hubs/chat' : `/hubs/chat?access_token=${encodeURIComponent(token ?? '')}`,   // home network: empty is fine
+        phoneApp ? { skipNegotiation: true, transport: signalR.HttpTransportType.WebSockets, accessTokenFactory: () => phoneApp!.ticket() } : {})
       // never gives up: an update or a night without network must not leave a dead page
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: c => [0, 2000, 5000, 10000][c.previousRetryCount] ?? 30000 })
       .configureLogging(signalR.LogLevel.Warning)

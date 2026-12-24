@@ -25,11 +25,12 @@ export const SYSTEM_APP_PAGES: NavLink[] = [
   { id: 'app.system', label: tr('Overview'), icon: 'grid', link: '/system', online: true, badge: 0, color: '' },
   { id: 'app.connections', label: tr('Connections'), icon: 'link', link: '/connections', online: true, badge: 0, color: '' },
   { id: 'app.updates', label: tr('Updates'), icon: 'refresh', link: '/updates', online: true, badge: 0, color: '' },
+  { id: 'app.connection', label: tr('Connection'), icon: 'cloud', link: '/connection', online: true, badge: 0, color: '' },
   { id: 'app.devices', label: tr('Devices and access'), icon: 'lock', link: '/devices', online: true, badge: 0, color: '' },
   { id: 'app.machines', label: tr('Machines'), icon: 'host', link: '/machines', online: true, badge: 0, color: '' },
   { id: 'app.download', label: tr('alt::Download'), icon: 'download', link: '/download', online: true, badge: 0, color: '' },
 ];
-const SETTINGS_ROUTES = ['/settings', '/system', '/updates', '/connections', '/devices', '/machines', '/download', '/d/system'];
+const SETTINGS_ROUTES = ['/settings', '/system', '/updates', '/connections', '/devices', '/connection', '/machines', '/download', '/d/system'];
 
 /**
  * The navigation model (docs/work/2026-11-27-webui-rethink §3, piece 1), read by the rail, the context panel, the

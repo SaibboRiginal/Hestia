@@ -5,6 +5,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+/// <summary>Words of Hestia with its signature: who has its public key knows they were not made or changed by others.</summary>
+public record Sealed(string Signed, string Sign, string Key = "") { public Sealed With(string key) => this with { Key = key }; }
+
 /// <summary>
 /// The owner's recognised devices (docs/work/2026-12-24-app-on-phone-and-tablet §3.4): who may enter, with what.
 /// - the phone app (https page) holds a P-256 key that cannot be read out; every request is signed and used once;
@@ -53,6 +56,7 @@ public class DeviceRegistry
         public List<string> Recovery { get; set; } = new();   // hashes, each used once
         public bool Closed { get; set; }                      // true from the first recognised device on
         public bool TelegramStopped { get; set; }
+        public string SignKey { get; set; } = "";             // Hestia's own key (PKCS8): the app knows it is really her
     }
     public class Device
     {
@@ -84,6 +88,27 @@ public class DeviceRegistry
     public int RecoveryLeft { get { lock (_lock) return _state.Recovery.Count; } }
     public List<Device> Devices { get { lock (_lock) return JsonSerializer.Deserialize<List<Device>>(JsonSerializer.Serialize(_state.Devices))!; } }
     public List<Request> Pending { get { lock (_lock) { Clean(); return _pending.Values.Where(r => r.Status == "pending").ToList(); } } }
+
+    // ── Being recognised by the app ────────────────────────────────────────
+    private ECDsa? _own;
+    private ECDsa Own()
+    {
+        lock (_lock)
+        {
+            if (_own is not null) return _own;
+            var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            if (_state.SignKey.Length > 0) key.ImportPkcs8PrivateKey(Convert.FromBase64String(_state.SignKey), out _);
+            else { _state.SignKey = Convert.ToBase64String(key.ExportPkcs8PrivateKey()); Save(); }
+            return _own = key;
+        }
+    }
+    public string PublicKey { get { var own = Own(); lock (_lock) return Convert.ToBase64String(own.ExportSubjectPublicKeyInfo()); } }
+    public Sealed Seal(object what)
+    {
+        var text = JsonSerializer.Serialize(what);
+        var own = Own();
+        lock (_lock) return new Sealed(text, Convert.ToBase64String(own.SignData(Encoding.UTF8.GetBytes(text), HashAlgorithmName.SHA256)));
+    }
 
     // ── Entering ───────────────────────────────────────────────────────────
     /// <summary>The device of a site secret (<c>d.id.secret</c>) or of a one-use ticket; null = not recognised.</summary>

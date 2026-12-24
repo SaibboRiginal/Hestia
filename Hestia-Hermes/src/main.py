@@ -520,6 +520,19 @@ def push_key():
     return {"enabled": webpush.configured(), "public_key": webpush.public_key()}
 
 
+class PushSendRequest(BaseModel):
+    title: str
+    message: str
+    link: dict[str, Any] | None = None
+
+
+@app.post("/api/push/send")
+def push_send(req: PushSendRequest):
+    """One push to every subscribed device, outside the list of notifications: only for what a device must get by
+    itself (the new address of the way from outside home). ``sent`` = how many took it."""
+    return {"sent": webpush.send_all(service.archive, {"title": req.title, "message": req.message, "link": req.link})}
+
+
 @app.post("/api/push/subscribe")
 def push_subscribe(req: PushSubscribeRequest):
     try:
