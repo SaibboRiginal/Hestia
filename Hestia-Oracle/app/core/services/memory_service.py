@@ -51,6 +51,13 @@ def fact_key(text: str) -> str:
     return " ".join("".join(c if c.isalnum() else " " for c in str(text or "").lower()).split())
 
 
+def by_importance(prefs: list[dict]) -> list[dict]:
+    """The most important first (Athena raises what comes back often, lowers what is not confirmed for months), then the
+    newest."""
+    return sorted(prefs, key=lambda p: (float(p["weight"]) if p.get("weight") is not None else 1.0,
+                                        int(p["id"]) if str(p.get("id") or "").isdigit() else 0), reverse=True)
+
+
 class MemoryUnavailable(RuntimeError):
     """The store of the memories did not answer: nothing can be said about what is known."""
 

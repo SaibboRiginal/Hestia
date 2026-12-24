@@ -157,8 +157,7 @@ class TestAthenaCommitments:
         }
         runtime._register_commitment(brief=brief, score=0.9, trace_id="t4")
         # Artificially expire
-        with runtime._commitments_lock:
-            runtime._open_commitments["b4"]["expires_at"] = time.time() - 1
+        runtime.commitments._rows["b4"]["expires_at"] = time.time() - 1
         active = runtime.list_commitments()
         assert not any(c["brief_id"] == "b4" for c in active)
 

@@ -11,7 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from core.services import awareness, prompt_config, reaction_marker
-from core.services.user_control_service import UserControlService, looks_like_control
 
 
 def _frames(lines):
@@ -42,30 +41,6 @@ def test_persona_is_a_person_short_and_keeps_rules():
 def test_voice_contract_forbids_lists_and_markup():
     text = prompt_config.voice_turn_contract()
     assert "1-2 spoken sentences" in text and "lists" in text and "markdown" in text
-
-
-# ── F2 controls gate ───────────────────────────────────────────────────────────
-
-@pytest.mark.unit
-@pytest.mark.parametrize("message,expected", [
-    ("ciao come stai", False), ("quanto ho speso ieri?", False), ("ho fatto palestra", False),
-    ("non mandarmi notifiche di notte", True), ("smetti di chiedermi del meteo", True),
-    ("ricordami meno spesso le cose", True), ("dalle 22 silenzio", True), ("basta con i promemoria", True),
-])
-def test_control_hint(message, expected):
-    assert looks_like_control(message) is expected
-
-
-@pytest.mark.unit
-def test_controls_extraction_skips_the_llm_without_a_hint():
-    scribe = MagicMock()
-    svc = UserControlService(MagicMock(), scribe)
-    with patch.object(svc, "_ask") as ask:
-        assert svc.extract_and_save_controls("che tempo fa domani?") == []
-        ask.assert_not_called()
-        ask.return_value = "NONE"
-        assert svc.extract_and_save_controls("non scrivermi di notte") == []
-        ask.assert_called_once()
 
 
 # ── F3 awareness ───────────────────────────────────────────────────────────────

@@ -186,3 +186,49 @@ def test_a_memory_that_does_not_answer_is_said_and_nothing_is_proposed_again():
         assert client.post("/api/athena/memory/review").status_code == 502
         with pytest.raises(StoreDown):
             memory_api.learning.log()
+
+
+def _promise(key, **more):
+    import time
+    return {"brief_id": key, "title": key, "expires_at": time.time() + 600, "resolved": False, **more}
+
+
+def test_commitments_survive_a_restart(kept_rows):
+    from core.kept import Commitments, StoreDown
+    down = kept_rows[1]
+    before = Commitments("http://hub/api")
+    before.add(_promise("a"))
+    before.add(_promise("b"))
+    before.close("b", "resolved", None)
+    after = Commitments("http://hub/api")
+    assert {r["brief_id"]: r["resolved"] for r in after.all()} == {"a": False, "b": True}
+    down.append(1)                                   # storage away: added all the same, written later
+    after.add(_promise("c"))
+    down.clear()
+    after.all()
+    assert {r["brief_id"] for r in Commitments("http://hub/api").all()} == {"a", "b", "c"}
+    down.append(1)
+    with pytest.raises(StoreDown):                   # never «no commitments» when they cannot be read
+        Commitments("http://hub/api").all()
+
+
+def test_an_expired_commitment_leaves_the_storage_too(kept_rows):
+    from core.kept import Commitments
+    rows = kept_rows[0]
+    Commitments("http://hub/api").add(_promise("old", expires_at=1))
+    assert Commitments("http://hub/api").all() == [] and rows[("commitment", "old")]["deleted"] is True
+
+
+def test_what_was_done_today_is_not_done_again_after_a_restart(kept_rows):
+    from core.kept import DayState
+    down, state = kept_rows[1], {"skills": ""}
+    first = DayState("http://hub/api", lambda: dict(state), state.update)
+    assert first.recall() is True
+    state["skills"] = "2026-12-24"
+    first.save()
+    state["skills"] = ""
+    second = DayState("http://hub/api", lambda: dict(state), state.update)
+    down.append(1)
+    assert second.recall() is False and state["skills"] == ""
+    down.clear()
+    assert second.recall() is True and state["skills"] == "2026-12-24"

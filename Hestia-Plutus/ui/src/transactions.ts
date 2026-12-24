@@ -4,7 +4,7 @@
  * <plutus-tx-form>      — add / edit window (event 'close', detail = saved row or null); `preset` = category chosen already.
  */
 import { HestiaElement, css, html, nothing, locale, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { API, SOURCE, addMonths, call, catIcon, dayLabel, diary, meta, money, moneySide, plutusStyles, today, txRow } from './util';
+import { API, SOURCE, addMonths, call, catIcon, dayLabel, diary, meta, money, moneySide, plutusStyles, spentText, today, txRow } from './util';
 
 export class PlutusTxForm extends HestiaElement {
   static properties = { ...HestiaElement.properties, tx: { attribute: false }, preset: {}, m: { state: true }, f: { state: true }, busy: { state: true } };
@@ -96,10 +96,9 @@ export class PlutusTransactions extends HestiaElement {
   }
   render() {
     const cur = this.m?.currency || 'EUR', items = this.items || [];
-    const spent = -items.filter(t => t.counted && t.amount < 0).reduce((a, t) => a + t.amount, 0);
     const count = plural(items.length, 'transaction', 'transactions');
     return html`<div class="page">
-      <hxk-hero kicker=${tr('All the expenses')} heading=${this.items === undefined ? tr('Just a moment…') : this.review ? items.length ? tr('{0}: tell me what they were.', count) : tr('Nothing to ask you.') : items.length ? tr('{0}, {1} spent.', count, money(spent, cur)) : tr('No expense like this.')}
+      <hxk-hero kicker=${tr('All the expenses')} heading=${this.items === undefined ? tr('Just a moment…') : this.review ? items.length ? tr('{0}: tell me what they were.', count) : tr('Nothing to ask you.') : items.length ? tr('{0}, {1} spent.', count, spentText(items, cur) || money(0, cur)) : tr('No expense like this.')}
         sub=${tr('Look for a shop, a note or a category.')}></hxk-hero>
       <div class="f"><input type="search" aria-label=${tr('Search')} placeholder=${tr("Search merchant or note")} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
         <select aria-label=${tr('When')} @change=${(e: any) => { this.review = e.target.value === 'ask'; this.month = this.review ? '' : e.target.value; void this.load(); }}>

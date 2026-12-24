@@ -20,7 +20,6 @@ from core.services.memory_service import MemoryService, MemoryUnavailable
 from core.services.module_registry import ModuleToolRegistry
 from core.oracle_engine import OracleEngine
 from core.services.retrieval_service import RetrievalService
-from core.services.user_control_service import ControlsUnavailable, UserControlService
 from hestia_common import file_kinds
 
 pytestmark = pytest.mark.unit
@@ -127,24 +126,6 @@ def test_only_memories_of_the_owner_count_as_memories():
 def test_facts_in_any_alphabet():
     assert is_fact_grounded_in_message("Живёт в Москве", "Я живу в Москве")
     assert same_fact("Работает в больнице", "Работает в больнице города")
-
-
-def test_controls_are_not_replaced_by_the_defaults_when_they_cannot_be_read():
-    hub = MagicMock()
-    hub.get.side_effect = lambda _e, default=None, **_k: default
-    svc = UserControlService(hub, MagicMock())
-    with pytest.raises(ControlsUnavailable):
-        svc.update_controls({"proactive_enabled": False})
-    hub.post.assert_not_called()
-
-
-def test_a_new_control_retires_the_old_rows():
-    hub = MagicMock()
-    hub.get.side_effect = lambda *_a, **_k: [{"id": 7, "fact": '[CONTROL] {"reminder_aggressiveness": "low"}'},
-                                             {"id": 6, "fact": "Likes tea"}]
-    controls, saved = UserControlService(hub, MagicMock()).update_controls({"proactive_enabled": False})
-    assert saved and controls["reminder_aggressiveness"] == "low" and controls["proactive_enabled"] is False
-    assert [c.args[1] for c in hub.route_to_service.call_args_list] == ["api/memory/7"]
 
 
 # ── modules, records, conversations ────────────────────────────────────────────
@@ -286,3 +267,11 @@ def test_an_archive_that_is_down_does_not_close_a_question():
     hub.route_to_service.return_value = (False, "away")
     with pytest.raises(ConnectionError):
         user_questions.load(hub, "ask_1")
+
+
+def test_the_preferences_that_matter_most_come_first():
+    """The prompt keeps only the first ones: a preference that lost importance goes last (docs/work/2026-12-24-nothing-lost)."""
+    from core.services.memory_service import by_importance
+    rows = [{"id": 3, "fact": "old habit", "weight": 0.49}, {"id": 2, "fact": "new", "weight": 1.0},
+            {"id": 1, "fact": "often said", "weight": 1.3}, {"id": 4, "fact": "newest", "weight": None}]
+    assert [p["id"] for p in by_importance(rows)] == [1, 4, 2, 3]

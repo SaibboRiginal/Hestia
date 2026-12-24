@@ -163,8 +163,6 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
   tokens, `final.reply` and the saved history; a marker-only answer → `final.reaction_only: true`, `reply: ""`.
   The owner's reactions to her messages: `POST /api/chat/reaction {session_id, emoji, text}` saves one history line
   «(reazione 👍 al tuo messaggio «…»)» (empty emoji = taken away). No LLM call.
-- **Controls extraction gate** (`user_control_service.looks_like_control`): the background controls LLM call runs
-  only for messages about notifications, reminders, quiet hours, «non chiedermi», «smetti»… (was every turn).
 
 ### Session Management
 - Each interface (e.g. Telegram) has one active session at a time.
@@ -812,7 +810,7 @@ num_ctx there). llama-server example: `llama-server -m model.gguf -c 16384 -fa -
 One section `memories` (`core/services/memory_transfer.py`): active long-term memories (preferences, facts, skills,
 commitments) — never `conversational_history`, chats or sessions (Marko 2026-10-20). Archive ids differ between two
 Hestia, so a memory is matched by class + normalized fact; imported ones are marked `extra_data.imported`.
-The copy also holds when and how the assistant writes (domain `user_controls`), which Archive leaves out of the memories.
+Rows of the domain `user_controls` in a copy made up to 1.0.3 are skipped: nothing ever read them.
 «Replace» deactivates the memories that are only here. Settings travel through Themis.
 
 ## Claude Code / Codex CLIs in the image
@@ -974,5 +972,7 @@ The step «rereading the conversation» shown while the assistant works is in th
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The type of an attached file comes from `hestia_common.file_kinds` (name first when the browser or the phone does not know it), for the chat, the Documents page and Telegram. A model that reads only text gets the words of the file (`with_file_text`) or refuses: never an answer about a file it did not open; a file nobody could read is not archived, and the Documents page says which one. `documents.search` in the chat looks in every document kept, whatever the conversation it came from. A store that does not answer is an error (memories, documents, records, controls), never «nothing known». The owner's controls keep one active row; `[CONTROL]` rows are never shown or used as memories. Module map: when the Hub does not answer the last known one stays. The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the standalone compose of the module builds again (from the repository: the shared code lives outside its folder). No model available = 503 on every endpoint that needs one; a card whose action failed stays open; `cancel` tools ask like the deleting ones. `GET /api/feedback` and its export are 502 when the Archive does not answer. A tool called by its name opens its module when the message had not (`run_agent_loop(open_tool=…)`).
+
+**2026-12-24** (dossier `docs/work/2026-12-24-nothing-lost`): the preferences reach the model with the most important first (`memory_service.by_importance`). The «user controls» (service, prompt, `/api/user/controls`) are gone: they were saved with a model call and read by nobody; when the assistant may write is «Do not disturb» and her agenda, both from the chat.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.

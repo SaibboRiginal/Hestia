@@ -437,18 +437,6 @@ _DEFAULT_PROMPTS: dict[str, str] = {
         "SEGMENT:\n{history_text}\n\n"
         "SUMMARY (bullets only):"
     ),
-    "user_control_extract_template": (
-        "Extract ONLY lasting changes to how the assistant may contact the owner. No clear change -> NONE.\n\n"
-        "Schema (a partial object is fine):\n"
-        "{{\"proactive_enabled\": true|false,"
-        " \"allowed_categories\": [\"alerts\",\"tasks\",\"reminders\",\"insights\"],"
-        " \"quiet_hours\": {{\"enabled\": true|false, \"start\": \"HH:MM\", \"end\": \"HH:MM\"}},"
-        " \"reminder_aggressiveness\": \"low\"|\"normal\"|\"high\","
-        " \"dont_ask_again\": [\"topic\"],"
-        " \"reset_scope\": \"primary\"|\"branch\"}}\n"
-        "Rules: ONLY JSON or NONE. No fields outside the schema. 24h times HH:MM.\n\n"
-        "USER MESSAGE:\n{user_message}"
-    ),
     # The assistant writes first («talk to you»): Athena brings the reasons, this is how the sentence is written.
     "opener_instruction": (
         "NOW YOU WRITE FIRST to {owner}: nobody asked you anything, the way a person who cares would.\n"
