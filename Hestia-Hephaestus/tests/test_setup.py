@@ -147,6 +147,8 @@ def test_a_small_home_without_the_voice_says_so(tmp_path):
     assert SetupService(repo, tmp_path / "data", hub_call=off).state()["voice_available"] is False
     other_pc = SetupService(repo, tmp_path / "data", hub_call=lambda *a, **k: {"status": "ok"})
     assert other_pc.state()["voice_available"] is True
+    other_pc.hub_call = off
+    assert other_pc.state()["voice_available"] is True      # restarting: the steps stay
 
 
 def test_hardware_from_installer_file(tmp_path):

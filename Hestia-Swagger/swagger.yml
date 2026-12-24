@@ -8642,7 +8642,7 @@ paths:
   /api/setup/state:
     get:
       tags: [Hephaestus]
-      summary: "Guided setup state: completed, steps left for later, brain choice, detected hardware, voice_available (false = installed without the voice), which secrets are set (never their values)"
+      summary: "Guided setup state: completed, steps left for later, brain choice, detected hardware, voice_available (false = a central home installed up to 1.1.1, without the voice), which secrets are set (never their values)"
       servers:
         - url: http://localhost:19010
       responses:

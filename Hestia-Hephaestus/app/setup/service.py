@@ -86,13 +86,13 @@ class SetupService:
         return str(self.hardware_raw().get("role") or "all")
 
     def voice_available(self) -> bool:
-        """Whether this Hestia can listen and speak. A «central» home (a small computer always on) is installed without
-        the voice: there it can only come from another computer, so it counts when it answers (asked once a minute).
-        Elsewhere it is always part of Hestia, also while it is restarting."""
+        """Whether this Hestia can listen and speak. A «central» home installed up to 1.1.1 has no voice of its own, so
+        there it counts from the first time it answers (asked at most every 20 seconds until then; a restart later does
+        not take the steps away). Elsewhere it is always part of Hestia."""
         if self.role() != "central":
             return True
         when, answer = self._voice
-        if when and time.monotonic() - when < 60:
+        if answer or (when and time.monotonic() - when < 20):
             return answer
         try:
             answer = self.hub_call is not None and bool(self.echo("GET", "/health", timeout=3))

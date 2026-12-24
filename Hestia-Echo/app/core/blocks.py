@@ -60,6 +60,25 @@ DEFAULT_CHAINS: dict[str, dict] = {
         _step("piper", voice="it_IT-paola-medium")]},
 }
 
+#: The same chains on a small computer without a graphics card (a Raspberry Pi, Marko 2026-12-24): the heavy local
+#: models would take its memory and answer late, so the cloud comes first (skipped without its key) and then light ones.
+SMALL_CHAINS: dict[str, dict] = {
+    "listen": {"label": "Listening", "direction": "listen", "steps": [
+        _step("groq", "whisper-large-v3-turbo"), _step("whisper-locale", "base")]},
+    "listening-precise": {"label": "Precise listening", "direction": "listen", "steps": [
+        _step("groq", "whisper-large-v3"), _step("whisper-locale", "base")]},
+    "voice": {"label": "Voice", "direction": "voice", "steps": [_step("piper", voice="it_IT-paola-medium")]},
+    "voice-natural": {"label": "Natural voice", "direction": "voice", "steps": [
+        _step("google", voice="it-IT-Neural2-A"), _step("piper", voice="it_IT-paola-medium")]},
+}
+SMALL_RAM_GB = 7
+
+
+def is_small(hardware: dict | None) -> bool:
+    hw = hardware or {}
+    return 0 < float(hw.get("ram_gb") or 0) < SMALL_RAM_GB and not float(hw.get("vram_gb") or 0)
+
+
 # Echo's own uses (the plugin's test box); callers declare theirs.
 ECHO_USECASES = {
     "echo.test.listening": {"label": "Test · listening", "direction": "listen", "chain": "listen",
@@ -93,6 +112,7 @@ class Blocks:
     def __init__(self, get: Callable[[str, Any], Any], registry: Callable[[], list[dict]] | None = None):
         self.get = get
         self._registry = registry or (lambda: [])
+        self.small = False                       # a small computer (``is_small``), set by main once it is known
         self._lock = threading.Lock()
         self._exhausted: dict[tuple[str, str], float] = {}
         self._unavailable_logged: dict[tuple[str, str], str] = {}
@@ -132,6 +152,8 @@ class Blocks:
     def chains(self) -> dict[str, dict]:
         raw = self.get(CHAINS_KEY, None)
         raw = raw if isinstance(raw, dict) and raw else DEFAULT_CHAINS
+        if self.small and raw == DEFAULT_CHAINS:          # never changed by the owner
+            raw = SMALL_CHAINS
         out = {}
         for name, c in raw.items():
             if not isinstance(c, dict) or c.get("direction") not in DIRECTIONS:
