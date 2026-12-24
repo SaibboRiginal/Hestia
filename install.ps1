@@ -273,7 +273,10 @@ function Test-Preflight {
     $script:RamGb = $ramGb; $script:FreeGb = $freeGb
     Write-Log "preflight ram_gb=$ramGb free_gb=$freeGb"
     if ($ramGb -lt 8) { Note (T 'You have {0} GB of RAM: Hestia works, but local models need at least 16. Use cloud models.' $ramGb) }
-    if ($freeGb -lt 20) { Stop-Install (T 'at least 20 GB free (better 30) are needed on drive {0}:, there are {1}. Free some space.' ${drive} $freeGb) }
+    # Once Hestia runs here its modules are already on the disk: an update or a repair needs at most the new ones.
+    $installed = (Test-StepDone 'healthy') -and (Test-Path (Join-Path $Dir 'docker-compose.global.yml'))
+    if ($installed -and $freeGb -lt 8) { Stop-Install (T 'at least {0} GB free are needed on {1} to update, there are {2}. Free some space.' 8 "${drive}:" $freeGb) }
+    if (-not $installed -and $freeGb -lt 20) { Stop-Install (T 'at least 20 GB free (better 30) are needed on drive {0}:, there are {1}. Free some space.' ${drive} $freeGb) }
     if ($freeGb -lt 30) { Note (T 'Free space: {0} GB. Enough for Hestia; it may not be enough for large local models.' $freeGb) }
     $probe = "$($RepoUrl -replace '\.git$', '').git/info/refs?service=git-upload-pack"
     $online = Invoke-Retry (T 'Internet connection') { (Invoke-WebRequest -ErrorAction Stop -Uri $probe -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200 }

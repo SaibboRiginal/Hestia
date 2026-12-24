@@ -640,7 +640,7 @@ No library change.
 
 **2026-11-27 (installer download progress, same dossier v2.27)**: Italian of «ready» / «not downloaded» added to `locales/it/installer.tsv`. No library change.
 
-**2026-12-24 (address for the other devices, same dossier v2.38)**: Italian of «From another device at home: {0}» added to `locales/it/installer.tsv`. No library change.
+**2026-12-24 (address for the other devices, same dossier v2.38)**: Italian of «From another device at home: {0}» and of the space needed to update (v2.40) added to `locales/it/installer.tsv`. No library change.
 
 **2026-11-27 (Google with one button, dossier `docs/work/2026-10-30-one-click-setup` v2.30)**: Italian of «Use your own Google app» and the «app not verified» hint added to `locales/it/messages.json`. No library change.
 

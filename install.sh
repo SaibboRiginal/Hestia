@@ -217,7 +217,11 @@ preflight() {
   FREE_GB=$(( $(df -Pk "$parent" | awk 'NR==2 {print $4}') / 1024 / 1024 ))
   log "preflight ram_gb=$RAM_GB free_gb=$FREE_GB"
   [ "$RAM_GB" -lt 8 ] && note "$(t "You have {0} GB of RAM: Hestia works, but local models need at least 16. Use cloud models." "${RAM_GB}")"
-  if [ "$FREE_GB" -lt 20 ]; then
+  # Once Hestia runs here its modules are already on the disk: an update or a repair needs at most the new ones.
+  local need=20
+  grep -qx healthy "$STATE_FILE" 2>/dev/null && [ -f "$HESTIA_DIR/docker-compose.global.yml" ] && need=8
+  if [ "$FREE_GB" -lt "$need" ]; then
+    if [ "$need" = 8 ]; then fail "$(t "at least {0} GB free are needed on {1} to update, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"; fi
     fail "$(t "at least 20 GB free (better 30) are needed on {0}, there are {1}. Free some space." "$parent" "${FREE_GB}")"
   fi
   [ "$FREE_GB" -lt 30 ] && note "$(t "Free space: {0} GB. Enough for Hestia; it may not be enough for large local models." "${FREE_GB}")"

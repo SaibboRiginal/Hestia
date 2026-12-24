@@ -60,5 +60,7 @@
 - [x] «raspberry» green on the final main, with the memory of a 4 GB Raspberry Pi: 680 MB free at the lowest (2026-12-24)
 - [x] «upgrade» green from 1.0.3 and 1.0.2; v1.1.0 published by Marko (2026-12-24, 2184ee37) and checked: 30 images for both architectures, «published» green on both
 - [x] «upgrade» green from 1.1.0; v1.1.1 published by Marko (2026-12-24, b86c089d) and checked the same way
-- [ ] First install on Marko's Raspberry Pi 4 (4 GB), then his PC
+- [x] First install on Marko's Raspberry Pi 4 (4 GB): 1.1.1, 29 of 30 containers on (Telegram waits for its token), 1.7 GB of memory and 15 GB of disk left
+- [x] Installer run again with less than 20 GB free where Hestia already runs
+- [ ] Raspberry: guided setup, Claude sign-in, a chat, a restart; then his PC
 - Left to Marko: real Linux run (Actions → Installer → real_run), two-machine run, real tunnel, .NET build
