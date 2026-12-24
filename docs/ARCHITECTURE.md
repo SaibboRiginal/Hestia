@@ -948,8 +948,8 @@ the app reaches Hestia at home (`http://hestia.local:19015`, browser permission 
 Expenses, costs and bank data are never kept on a device. Every device is recognised once (WebUI, «Devices and access»).
 A module declares what a device may keep and what may be done without network (`on_device` in its manifest); without it
 nothing stays. A module whose writes may wait takes «now» and «today» from `hestia_common.occurred`, never from the clock.
+Pictures of the modules that declare it are kept too (300 MB, the oldest leave first), and leave the device at logout.
 The app of phone and tablet takes its pages from the installed Hestia and follows only addresses signed by her
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»).
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
 Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
-Pictures of those modules only are kept too (300 MB, the oldest leave first), and leave the device at logout.
