@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -36,6 +36,19 @@ network, with every tap instant. No domain, no paid service. Each device is reco
    authenticator app (TOTP, checked here). Recovery codes. «I lost a device» blocks it, stops Telegram commands and
    closes the tunnel; blocking asks no code, reactivating does.
 5. The home page of the app and the pages of the day belong to the task «the day in one tap».
+
+### Access, how it works (step B)
+- **The app** (https address): ECDSA P-256 key made with WebCrypto, not exportable, in IndexedDB. Every request is signed
+  (method, path, body hash, time, one-use number): nothing copied from the wifi can be used again. The chat's WebSocket
+  opens with a one-use ticket asked with a signed request; pictures are fetched signed, then shown.
+- **The site at `http://hestia.local`**: the browser has no WebCrypto on plain http, so that device gets a long random
+  secret of its own instead of a key (only its hash is stored). Weaker than the app: said on the devices page.
+- `DeviceRegistry` in the WebUI backend, stored next to `token_state.json`; used by `TokenAuthMiddleware` and `ChatHub`
+  in place of «home = free». The link of Telegram approves the device that opens it (with the code), it no longer is a
+  token for everybody. Mini App sessions stay.
+- CORS and Local Network Access: the fixed address becomes an allowed origin, always with a signed request.
+- First device ever, or no device left: approved from the machine Hestia runs on (installer) or with a recovery code,
+  so an update never locks the owner out.
 
 Limits told to the owner: the copy on a stolen device is erased only when it is online again; the home wifi is http,
 so who is already in the network can read the traffic; a bot cannot know from which device Telegram is used.
