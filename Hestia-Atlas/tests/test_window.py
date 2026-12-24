@@ -1,9 +1,9 @@
-"""Edge must not come in front of the owner's work: window minimised at once, tabs opened in the background."""
+"""Edge must not come in front of the owner's work: window minimised at once (one tab: ``test_search.py``)."""
 import asyncio
 
 import pytest
 
-from app.fetcher import _minimise, background_tab
+from app.fetcher import _minimise
 
 
 class _Cdp:
@@ -20,32 +20,12 @@ class _Cdp:
         pass
 
 
-class _Coming:
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *_):
-        return False
-
-    @property
-    def value(self):
-        async def page():
-            return "background tab"
-        return page()
-
-
 class _Context:
     def __init__(self, fails=False):
         self.calls, self.fails = [], fails
 
     async def new_cdp_session(self, page):
         return _Cdp(self.calls, self.fails)
-
-    def expect_page(self, timeout=None):
-        return _Coming()
-
-    async def new_page(self):
-        return "tab in front"
 
 
 class _Page:
@@ -61,14 +41,5 @@ def test_window_is_minimised():
 
 
 @pytest.mark.unit
-def test_other_tabs_open_in_the_background():
-    context = _Context()
-    assert asyncio.run(background_tab(_Page(context))) == "background tab"
-    assert context.calls == [("Target.createTarget", {"url": "about:blank", "background": True})]
-
-
-@pytest.mark.unit
 def test_a_refusal_never_stops_the_reading():
-    page = _Page(_Context(fails=True))
-    asyncio.run(_minimise(page))
-    assert asyncio.run(background_tab(page)) == "tab in front"
+    asyncio.run(_minimise(_Page(_Context(fails=True))))

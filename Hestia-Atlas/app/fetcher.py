@@ -57,7 +57,7 @@ _edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Loc
 # Edge is the owner's real browser, not a headless one (search engines and portals answer those with nothing or with
 # nonsense). Its window stays minimised in the taskbar, where they can see it, and out of the way of what they are doing.
 # Edge ignores «--start-minimized»: the window is minimised as soon as it exists (measured on Windows: less than a tenth
-# of a second on the screen), and a tab opened the usual way would bring it back in front until the end.
+# of a second on the screen), and any new tab would bring it back in front until the end: one tab does all the work.
 _WINDOW = ["--no-first-run"]
 
 
@@ -69,20 +69,6 @@ async def _minimise(page: Any) -> None:
         await cdp.detach()
     except Exception as exc:  # noqa: BLE001 — the page is read anyway
         logger.warning("[🔄] event=atlas_window_not_minimised error=%s", str(exc)[:200])
-
-
-async def background_tab(page: Any) -> Any:
-    """Another tab next to ``page`` that leaves the window where it is (``new_page`` brings it in front)."""
-    context = page.context
-    try:
-        cdp = await context.new_cdp_session(page)
-        async with context.expect_page(timeout=5000) as coming:
-            await cdp.send("Target.createTarget", {"url": "about:blank", "background": True})
-        await cdp.detach()
-        return await coming.value
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("[🔄] event=atlas_background_tab_failed fallback=new_page error=%s", str(exc)[:200])
-        return await context.new_page()
 
 
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:

@@ -12,12 +12,12 @@ import base64
 import ipaddress
 import logging
 import re
+import time
 import unicodedata
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
 
 from . import recipes as site_recipes
-from .fetcher import background_tab
 
 logger = logging.getLogger("hestia_atlas.search")
 
@@ -29,6 +29,7 @@ MAX_PAGES = 5
 _ENGINE_SECONDS = 7
 _PAGE_MS = 7000
 _BUDGET_SECONDS = 26
+_READ_SECONDS = 21      # no page is started after this, so what was read always arrives
 
 # The words of a page as a person reads them: its article or main part, without menus, footers and cookie banners.
 READ_PAGE_JS = r"""() => {
@@ -170,13 +171,19 @@ async def _ask_engines(page: Any, query: str, recipes: dict[str, dict]) -> tuple
 
 
 async def _search(page: Any, query: str, read: int, chars: int, recipes: dict[str, dict]) -> dict:
+    started = time.monotonic()
     engine, results, answered = await _ask_engines(page, query, recipes)
     if not results:
         return {"status": "empty" if answered else "unavailable", "query": query, "results": []}
     pages: list[dict] = []
-    if read:
-        tabs = [await background_tab(page) for _ in results[:read]]
-        pages = list(await asyncio.gather(*(read_page(t, r["url"], chars) for t, r in zip(tabs, results))))
+    # One after the other in the same tab: on Windows every new tab, a background one too, brings the minimised window
+    # back in front of the owner until the end.
+    for result in results[:read]:
+        left = _READ_SECONDS - (time.monotonic() - started)
+        if left < 1:
+            logger.info("event=web_search_out_of_time read=%d of=%d", len(pages), read)
+            break
+        pages.append(await read_page(page, result["url"], chars, int(min(_PAGE_MS, left * 1000))))
     return {"status": "ok", "query": query, "engine": engine, "results": results,
             "pages": [p for p in pages if p.get("text")]}
 

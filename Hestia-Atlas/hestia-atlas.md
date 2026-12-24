@@ -8,7 +8,7 @@ Named after Atlas, conveying strength and support for shared fetching.
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
 Primary use case: bypass bot protection by delegating to a real host Edge browser session.
 Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised: `run_in_edge` minimises it as soon
-as it exists and other tabs open with `background_tab`, never `new_page`, which brings the window in front of the owner's
+as it exists and works in that one tab: a new tab, a background one too, brings the window in front of the owner's
 work (`tests/edge_window_check.py` measures it on Windows).
 
 ## Endpoints
@@ -24,7 +24,7 @@ Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `
 ## Web search (`app/search.py`, dossier `docs/work/2026-12-23-web-search-own-browser`)
 
 - Tool `web_search(q, read?)`: the engines are recipes (`duckduckgo`, then `bing`) opened in Edge; the first `read` pages
-  (default 3, max 5) are read together as text. No account, key or service in the middle.
+  (default 3, max 5) are read as text, one after the other. No account, key or service in the middle.
 - `status`: `ok`; `empty` = nothing was found (the engine says so, or every engine
   answered only about something else); `unavailable` (HTTP 503) = nobody could search. The next
   engine is tried when one is blocked, too slow, unreadable (`event=atlas_recipe_broken`) or off topic

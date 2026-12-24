@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from playwright.async_api import async_playwright  # noqa: E402
-from app.fetcher import _edge_bin, fetch_html  # noqa: E402
+from app.fetcher import _edge_bin, fetch_html, run_in_edge  # noqa: E402
 from app.search import search  # noqa: E402
 
 user32 = ctypes.windll.user32
@@ -104,7 +104,7 @@ async def _created() -> str:
 
 
 def searched() -> str:
-    out = search("best running shoes 2026")
+    out = search("best running shoes 2026", run_in_edge)
     return f"{out['status']} results={len(out['results'])} pages={len(out.get('pages') or [])}"
 
 
