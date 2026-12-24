@@ -78,3 +78,9 @@ Provider «Documents» for the WebUI «Search everything» box: `GET /api/office
 A document is found in the owner's words (`hestia_common.search.named`); more than one match is listed back.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the same bytes are one file in Archive: a file goes only with the last document that holds it; PDFs write every European letter (Liberation fonts in the image) and skip pictograms; a cell can hold paragraphs, loose HTML is read; phone and card numbers stay as written in Excel and «650,00» passes the final check; a table taller than a page is split; downloads keep any letter in the file name; old Windows texts are read.
+
+**2026-12-24** (dossier `docs/work/2026-12-24-photos-to-the-right-place`): papers photographed or sent in chat. Oracle sees that it is a
+bill, a contract, a warranty, a medical report… and reads the fields; `POST /api/office/attachments` (`core/papers.py`) keeps the original in the
+folder of its kind (made when missing), with `facts` {kind, from, date, amount, currency, due, summary} on the `document` record: shown beside the
+preview, given by `document_read` and `document_created_list`, found by the search. A date ahead → the answer offers «Remind me on …» (`reminder_add`, two
+days before at 9). The very same file is not kept twice. Undo deletes it for good.

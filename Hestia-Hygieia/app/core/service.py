@@ -492,13 +492,16 @@ class Hygieia:
             raise NotFound(tr("file not found"))
         fields, parts = self.read_photo({"mime": blob.get("mime") or "image/jpeg", "data_b64": blob.get("data_b64") or ""})
         if not fields.get("name"):
-            return {"handled": True, "text": tr("I couldn't read which product it is. Tell me its name and I'll write it down.")}
+            return {"handled": True, "read": False, "text": tr("I couldn't read which product it is. Tell me its name and I'll write it down.")}
         key = catalog.product_key(fields.get("brand", ""), fields["name"])
         old = next((p for p in self.items("product") if p.get("product_key") == key and p.get("status") in ("in_use", "stock", "paused", "wishlist")), None)
         p = old or self.save_product({**fields, "status": "stock"}, source="assistant")
+        undo = {"method": "DELETE", "path": f"/api/selfcare/products/{p['id']}" + ("/photo" if old else "")}
+        if old and any(old.get(k) for k in PHOTO_KEYS):
+            undo = None                              # the picture it had is replaced: it could not come back
         self.add_photo(p["id"], {}, parts)
         full = " ".join(filter(None, (p.get("brand"), p["name"])))
-        return {"handled": True, "product_id": p["id"], "text":
+        return {"handled": True, "product_id": p["id"], "title": full, "undo": undo, "text":
                 tr("I put the picture on {0}. [product {1}]", full, p["id"]) if old else
                 tr("{0} is among your products, in stock. If something is wrong tell me. [product {1}]", full, p["id"])}
 

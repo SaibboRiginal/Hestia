@@ -47,6 +47,7 @@ export class ChatService {
   waiting = signal<WaitingText[]>([]);
   /** Session and mode of the running answer: the waiting texts go there. */
   private stopped = false;
+  private filesLeft = 0;
   private running: { sessionId: string; mode: string; model: string; context?: string } | null = null;
   /** Where the answer to the assistant's own question goes on (same chat, mode and page context). */
   private resumeTarget: { sessionId: string; mode: string; context?: string } | null = null;
@@ -181,9 +182,19 @@ export class ChatService {
     return text;
   }
 
-  /** Upload a file for analysis: POST /api/webui/chat/document, NDJSON streamed back. */
-  async sendDocument(file: File, text: string, sessionId: string, mode = 'auto'): Promise<void> {
-    if (this.isStreaming()) return;
+  /** Several files: one at a time, each with its own answer; the words are for all. «Stop» or another conversation ends
+   * it; a text waiting goes after the last one. */
+  async sendDocuments(files: File[], text: string, sessionId: string, mode = 'auto'): Promise<void> {
+    for (let i = 0; i < files.length; i++) {
+      this.filesLeft = files.length - 1 - i;
+      if (!(await this.sendDocument(files[i], text, sessionId, mode))) break;
+    }
+    this.filesLeft = 0;
+  }
+
+  /** Upload a file for analysis (false = interrupted): POST /api/webui/chat/document, NDJSON streamed back. */
+  async sendDocument(file: File, text: string, sessionId: string, mode = 'auto'): Promise<boolean> {
+    if (this.isStreaming()) return false;
     this.signalR.claim(this.channel);
     this.signalR.send({ type: 'detach' }).catch(() => {});   // late frames of the answer before are not this one's
     this.isStreaming.set(true);
@@ -222,7 +233,7 @@ export class ChatService {
         const { value, done } = await reader.read();
         if (done) break;
         // Stopped and something new asked, or another conversation opened: these frames have no place any more.
-        if (this.lastAssistantId !== streamId) { void reader.cancel().catch(() => {}); return; }
+        if (this.lastAssistantId !== streamId) { void reader.cancel().catch(() => {}); return false; }
         buf += decoder.decode(value, { stream: true });
         let nl: number;
         while ((nl = buf.indexOf('\n')) >= 0) {
@@ -242,6 +253,7 @@ export class ChatService {
         if (!this.stopped && !this.isStreaming()) this.flushWaiting();
       }
     }
+    return !this.stopped && this.lastAssistantId === streamId;
   }
 
   /** «Stop»: the server stops the answer and the chat is free at once — never wait for a frame that may not come
@@ -283,6 +295,7 @@ export class ChatService {
 
   /** The answer ended: what waits goes as one next message (several texts = one turn, written in order). */
   private flushWaiting(): void {
+    if (this.filesLeft && !this.stopped) return;
     const items = this.waiting();
     const target = this.running;
     if (!items.length || !target) return;

@@ -2,7 +2,8 @@
 
 - **changes** frame: the writes made in this turn, «Done» with one «Undo: …» button per change that has an
   undo tool. The button is a normal tool button (``t:``, ``actions.tool_button``) with the undo arguments preset,
-  so it runs like every other action (confirm card for a delete, same errors, same stale handling).
+  so it runs like every other action (confirm card for a delete, same errors, same stale handling). A file put away
+  also has ``more`` (next steps) and ``places`` (the other areas): tool buttons too.
 - **buttons** of the ``hestia-ui`` components: a tap (``ux:<id>``) sends their ``send`` text as the next chat
   message, shown in the chat (a button never runs a tool by itself).
 """
@@ -29,6 +30,14 @@ def _line(item: dict) -> str:
     return f"• {escape(title)}" + (f" — <i>{escape(detail[:120])}</i>" if detail else "")
 
 
+def _next_steps(menu, steps, before: str = "", each_row: int = 1, answer: str = "new") -> list:
+    """One-tap steps of a change: ``more`` («Remind me on …») and ``places`` (another area for a file)."""
+    from telegram_bot import actions
+    buttons = [actions.tool_button(menu, str(s["tool"]), args={**(s.get("args") or {}), actions.NOW: answer}, text=f"{before}{s.get('label') or s['tool']}", limit=40)
+               for s in steps or [] if isinstance(s, dict) and s.get("tool")]
+    return [buttons[i:i + each_row] for i in range(0, len(buttons), each_row)]
+
+
 def changes_view(frame: dict) -> tuple[str, object]:
     """``(html, keyboard)`` of a ``changes`` frame (keyboard None when nothing can be undone)."""
     from telegram_bot import actions
@@ -37,12 +46,16 @@ def changes_view(frame: dict) -> tuple[str, object]:
     menu = model.current()
     rows = []
     for item in items:
+        rows += _next_steps(menu, item.get("more"))
         undo = item.get("undo") if isinstance(item.get("undo"), dict) else None
-        if not undo or not undo.get("tool"):
-            continue
-        title = str(item.get("title") or item.get("tool"))
-        rows.append([actions.tool_button(menu, str(undo["tool"]), args=dict(undo.get("args") or {}),
-                                         text=f"{undo.get('label') or ui.CANCEL}: {title}", limit=40)])
+        if undo and undo.get("tool"):
+            title = str(item.get("title") or item.get("tool"))
+            rows.append([actions.tool_button(menu, str(undo["tool"]), args={**(undo.get("args") or {}),
+                                             **({actions.NOW: "same"} if item.get("places") is not None else {})},
+                                             text=f"{undo.get('label') or ui.CANCEL}: {title}", limit=40)])
+        rows += _next_steps(menu, item.get("places"), "→ ", 2, "same")
+    if items and all(i.get("places") and not i.get("undo") for i in items):      # not put away yet: it is a question
+        return "\n".join(f"<b>{escape(str(i.get('title') or ''))}</b>" for i in items), ui.keyboard(rows)
     return tr("<b>Done</b>\n") + "\n".join(_line(i) for i in items), ui.keyboard(rows)
 
 

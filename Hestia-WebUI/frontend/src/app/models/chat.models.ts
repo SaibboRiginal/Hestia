@@ -37,11 +37,16 @@ export interface ChatMessage {
 }
 
 /** One write of an answer: `undo` runs a tool through Hestia-MCP («Undo»); `done` once undone. */
+export interface ChatStep { tool: string; args?: Record<string, unknown>; label: string; done?: boolean; }
+
 export interface ChatChange {
   tool: string;
   title: string;
   detail: string;
   undo: { tool: string; args: Record<string, unknown>; label: string } | null;
+  /** One-tap next steps («Remind me on …») and, for a file put away, the other areas («Change place»). */
+  more?: ChatStep[];
+  places?: ChatStep[];
   done?: boolean;
 }
 

@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- Send a photo or a file, also without a word: the assistant sees what it is and puts it in its place. A receipt becomes an expense with its picture (never counted twice), a bill or a contract goes in its folder of Documents with a one-tap reminder, a garment in the Wardrobe, a cream in Self care; under the answer «Undo» and «Change place», when she is not sure she asks; several photos together too → `docs/work/2026-12-24-photos-to-the-right-place/` [ext-chat]
 - Ready for an always-on Raspberry Pi: the installer also says the address to open from the other devices at home, a home name like `hestia.local` works for linking an external AI, and the release checks run on an ARM machine too → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
 - Nothing lost, nothing without an answer: the assistant's commitments survive a restart, expenses in other currencies stay apart from the euros, a statement with the balance column is read right, positions, contacts, stickers and everything else sent on Telegram get an answer, a memory not confirmed for months counts less but never disappears → `docs/work/2026-12-24-nothing-lost/` [ext-chat]
 - The check before a release can start from an older version too, for who skipped one → `docs/work/2026-10-30-one-click-setup/` [ai]

@@ -2,6 +2,7 @@
 import { html, locale, tr } from '@hestia/webui-sdk';
 
 export interface Doc { id: string; title: string; name: string; format: string; mime: string; size: number; folder: string; by: string;
+  facts?: { from?: string; date?: string; amount?: number; currency?: string; due?: string; summary?: string };
   blob_id: string; readable: boolean; created_at: string; updated_at: string; trashed_at?: string; }
 export interface Folder { id: string; name: string; parent: string; path: string; files: number; folders: number; updated_at?: string; trashed_at?: string; }
 
@@ -17,6 +18,11 @@ export const folderIcon = (size = 20) => html`<svg width=${size} height=${size} 
 export const fileIcon = (f: string, size = 20) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.500h8.500L19 7v12.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z" fill=${colorOf(f)}/><path d="M14.500 2.500V7H19z" fill="#fff" opacity=".55"/><path d="M7.500 12h8M7.500 15h8M7.500 18h5" stroke="#fff" stroke-width="1.400"/></svg>`;
 
 export const weight = (n: number): string => n >= 1048576 ? `${(n / 1048576).toLocaleString(locale(), { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`;
+
+export const day = (iso: string): string => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
+export const amount = (n: number, currency = 'EUR'): string => {
+  try { return n.toLocaleString(locale(), { style: 'currency', currency }); } catch { return `${n} ${currency}`; }
+};
 
 /** «today, 18:40», «15 December», «3 March 2025». */
 export function when(iso?: string): string {

@@ -448,6 +448,24 @@ _DEFAULT_MSG = {"audio": "Transcribe and summarise this audio.", "voice": "Trans
                 "animation": "React to this animation (GIF), as in a chat: one short sentence."}
 
 
+def _caption(message) -> str:
+    """The words sent with a file; in an album only one photo carries them, and they are for all."""
+    text = str(message.caption or "").strip()
+    group = getattr(message, "media_group_id", None)
+    if not group:
+        return text
+    key = f"album:{message.chat.id}:{group}"
+    if text:
+        store.put_pending(key, {"caption": text})
+        return text
+    for _ in range(5):                 # the photos of an album arrive together, in any order
+        got = store.get_pending(key)
+        if got:
+            return str(got.get("caption") or "")
+        time.sleep(0.2)
+    return ""
+
+
 def _default_request(content_type: str) -> str:
     from hestia_common import i18n, identity
     return (_DEFAULT_MSG.get(content_type, "Analyse this file.")
@@ -527,7 +545,8 @@ def handle_file_as_document(message) -> None:
         core.bot.reply_to(message, ui.error(tr("I don't read this format"),
                                             tr("Send me photos, PDFs, audio, video, Word or LibreOffice documents, Excel sheets, text, JSON or CSV.")), parse_mode="HTML")
         return
-    user_text = (message.caption or "").strip() or _default_request(message.content_type)
+    # No words with a photo or a document: none are made up, the assistant looks at it and puts it where it belongs.
+    user_text = _caption(message) or (_default_request(message.content_type) if message.content_type in _DEFAULT_MSG else "")
     status_msg = core.bot.reply_to(message, tr("<i>Reading the file…</i>"), parse_mode="HTML")
     stop_typing = _typing(chat_id)
     accepted = False

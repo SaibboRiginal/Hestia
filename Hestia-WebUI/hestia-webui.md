@@ -246,6 +246,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - **Answer parts** (`features/chat/answer-blocks.component.ts`): ```` ```hestia-ui ```` blocks (also when the answer
   arrived as HTML `<pre><code class=language-hestia-ui>`) become card, stat, table, list, checklist, chart (SVG bars or
   line) and button (sends its text as your message); tone = role colours of the theme.
+- **Files** (dossier `docs/work/2026-12-24-photos-to-the-right-place`): several can be chosen, sent one at a time, the words are for all. A file put
+  in its area shows «Undo», «Change place» (item `places`) and the next steps (`more`, «Remind me on …»); when the assistant is not sure, the areas are buttons.
 - **Ho fatto** (Oracle `changes` frame, Cindy 13; .NET `OracleEvent.items`): the writes of the answer with
   «Cancel» = the inverse tool through Hestia-MCP `POST /api/mcp/ui/tools/call`; undone rows are struck through.
 - **Origin** (Cindy 6; `final.origin`, .NET `OracleEvent.origin`): a small label above an answer started by a

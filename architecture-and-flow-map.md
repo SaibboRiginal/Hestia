@@ -81,6 +81,7 @@ flowchart LR
     IR -->|doorbell for subscribed mail| SC
     IR -->|doorbell for subscribed mail| PL
     OR -->|chat attachment hand-off| PL
+    OR -->|papers sent in chat| NEW5
     IR -->|doorbell for subscribed mail| NEW5
     CH -->|special_moment push| NEW5
 
@@ -167,7 +168,10 @@ flowchart LR
 1. A file sent in chat (Telegram/WebUI) → Oracle `/api/chat/document`. Its type is settled by `hestia_common.file_kinds.mime_of` (name first when the declared type says too little); not readable = 415.
 2. Oracle checks modules' `attachment_handlers` (Hub capabilities: mime + words). Match → file stored as Archive blob
    (`owner_module=chat`) → `POST route/<module>/<path>` with the blob id → the module's `{handled, text}` is the reply.
-3. No match or failure → normal document analysis. Example: Hype statement PDF → Plutus preview → user confirms;
+3. No words matched → one look of the documents chain sorts the image or PDF among the handlers with `about` (receipt → Plutus, paper →
+   Calliope, garment → Wardrobe, self care product → Hygieia), reads their `fields`, hands it over. Saved at once, with «Undo» and «Change
+   place» (`changes` frame, tools `file_undo`/`file_move`, filing kept in `oracle-store`); unsure → the owner chooses the area.
+4. No place or failure → normal document analysis. Example: Hype statement PDF → Plutus preview → user confirms;
    photo with «aggiungi al guardaroba» → Wardrobe recognises and saves the piece with its photo.
 
 ### Self-development flow (Forge)

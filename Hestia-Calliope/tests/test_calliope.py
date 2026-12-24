@@ -226,3 +226,52 @@ def test_download_with_any_letters(monkeypatch):
     out = docs.create("Dopis Vidić č", "<p>x</p>", "docx")
     r = TestClient(main.app).get(f"/api/office/{out['id']}/file")
     assert r.status_code == 200 and "UTF-8''Dopis-Vidi" in r.headers["content-disposition"]
+
+
+# ── papers sent in chat (docs/work/2026-12-24-photos-to-the-right-place) ──────────
+def _papers(monkeypatch=None):
+    from datetime import date
+
+    from app.core.papers import Papers
+    hub = FakeArchive()
+    hub.blobs["chat"] = {"mime": "image/jpeg", "data_b64": base64.b64encode(b"photo").decode()}
+    docs = Documents(Store(hub, "office-store", min_refresh_seconds=0), hub)
+    return Papers(docs, hub, today=lambda: date(2027, 1, 2)), docs, hub
+
+
+def test_a_bill_goes_in_its_folder_with_facts_and_a_reminder():
+    papers, docs, hub = _papers()
+    out = papers.add("chat", {"title": "Bolletta luce Enel", "kind": "bill", "from": "Enel", "amount": "84,20", "due": "2027-01-15",
+                              "summary": "Consumi di novembre."})
+    d = docs.find(out["document_id"])
+    assert docs.folders()[0]["name"] == "Bollette e fatture" and d["folder"] == docs.folders()[0]["id"]
+    assert d["facts"]["amount"] == 84.2 and docs.file(d["id"])[1] == b"photo" and d["by"] == "owner"
+    assert "84,20" in out["text"] and "15 gennaio 2027" in out["text"]
+    step = out["more"][0]
+    assert step["tool"] == "reminder_add" and step["args"]["start"] == "2027-01-13T09:00:00" and "13 gennaio" in step["label"]
+    assert out["undo"]["path"] == f"/api/office/{d['id']}"
+    assert docs.text("Bolletta luce Enel")["facts"]["from"] == "Enel"
+
+
+@pytest.mark.parametrize("due,on", [("2027-01-03", "2027-01-03"), ("2027-01-02", None), ("2026-12-01", None), ("boh", None)])
+def test_the_reminder_is_never_in_the_past(due, on):
+    papers, *_ = _papers()
+    more = papers.add("chat", {"title": "Bollo", "kind": "public", "due": due})["more"]
+    assert (more[0]["args"]["start"][:10] if more else None) == on
+
+
+def test_a_paper_nobody_can_read_or_already_here_is_not_kept():
+    papers, docs, hub = _papers()
+    assert papers.add("chat", {})["read"] is False and not docs.list()
+    first = papers.add("chat", {"title": "Contratto", "kind": "strano"})
+    assert docs.find(first["document_id"])["facts"]["kind"] == "other"
+    hub._blob = lambda method, path, body, base=hub._blob: {"blob_id": "b1"} if method == "POST" else base(method, path, body)
+    again = papers.add("chat", {"title": "Contratto affitto"})
+    assert "undo" not in again and len(docs.list()) == 1
+
+
+@pytest.mark.api
+def test_the_assistant_knows_what_papers_are():
+    from app import main
+    h = main.kit.registration()["capabilities"]["attachment_handlers"][0]
+    assert h["keep"] and h["about"] and "bill" in h["fields"] and h["path"] == "/api/office/attachments"

@@ -726,6 +726,10 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    `attachment_handlers: [{mime, match, min_hits, path, label}]`. On a match (mime + words in the file text or message)
    Oracle stores the file as an Archive blob (`owner_module=chat`) and calls `POST route/<module>/<path>` with the blob
    id; the module answers `{handled, text}` (the chat reply). No match or failure → normal document analysis.
+   With `about` (what belongs there, English) it also receives files sent without its words: Oracle looks at the file, chooses the
+   area, reads the `fields` the module asks for, and shows what was done with «Undo» and «Change place» (the module answers `undo
+   {method, path, query}`). Places today: Expenses (receipts), Documents (papers), Wardrobe, Self care. When unsure the owner chooses.
+   `docs/work/2026-12-24-photos-to-the-right-place/`.
 8. **Mail is push, never poll**: a module that wants emails subscribes with `hestia_common.mail_client`
    (`MailClient(owner).subscribe_async(rules)`, idempotent by key) and exposes the `path` Iris rings. Hecate is the
    only mailbox watcher, Iris the only dispatcher; each mail is stored in Archive (subscriber's domain) **before** the

@@ -121,6 +121,25 @@ _oracle_mcp_tools = [
         clients=["telegram", "ui"], response_mode="oracle_natural",
         telegram_visible=False, telegram_group="memory",
                 telegram={"section": "Documents", "primary": 3}),
+    # ── Files put in their area (docs/work/2026-12-24-photos-to-the-right-place) ─────────
+    MCPTool(
+        name="file_move",
+        description=("Put a photo or file the user sent in chat in another area («no, it's an expense»): read again there, "
+                     "taken away from where it was. No file = the last one of today."),
+        parameters={"type": "object", "properties": {
+            "place": {"type": "string", "description": "Area name: Expenses, Wardrobe, Self care, Documents"},
+            "file": {"type": "string", "description": "File id, only when known"}}, "required": ["place"]},
+        handler=lambda **kw: engine.filing.move(place=str(kw.get("place") or ""), file=str(kw.get("file") or "")),
+        title="Change place", method="POST", clients=["telegram", "ui"], response_mode="direct",
+        telegram_visible=False, telegram_group="memory", telegram={"section": "Documents"}),
+    MCPTool(
+        name="file_undo",
+        description=("Undo what was saved from a photo or file the user sent in chat («undo, I didn't want to save it»). "
+                     "No file = the last one of today."),
+        parameters={"type": "object", "properties": {"file": {"type": "string", "description": "File id, only when known"}}},
+        handler=lambda **kw: engine.filing.undo(file=str(kw.get("file") or "")),
+        title="Undo the last file", method="POST", clients=["telegram", "ui"], response_mode="direct",
+        telegram_visible=False, telegram_group="memory", telegram={"section": "Documents"}),
     # ── Conversations: tags and list (Cindy 26, dossier 2026-10-24-whole-cindy-brainstorm W7) ─────────
     MCPTool(
         name="chat_tag", description=chat_sessions.TAG_DESCRIPTION, parameters=chat_sessions.TAG_PARAMETERS,
@@ -1261,6 +1280,7 @@ async def chat_document_endpoint(
                 file_bytes=file_bytes,
                 mime_type=content_type,
                 user_message=message.strip() or default_message,
+                own_words=message.strip(),
                 session_id=current_session,
                 notify_target=notify_target,
                 client_instructions=_with_personal_settings(client_instructions, client, current_session,
@@ -1269,7 +1289,7 @@ async def chat_document_endpoint(
             ), llm_bus.for_origin(_origin.parse({}, client or "")))
         # Like a chat turn: it ends and is saved even when the client leaves (docs/work/2026-11-27-chat-turn-survives).
         turn = live_turns.start(current_session, stream, client=client or "", kind="document",
-                                user_message=f"[File: {resolved_filename or content_type}] {message.strip() or default_message}")
+                                user_message=f"[File: {resolved_filename or content_type}] {message.strip()}".strip())
         return StreamingResponse(live_turns.follow(turn), media_type="application/x-ndjson",
                                  headers={"X-Hestia-Turn": turn.id})
     except Exception as exc:

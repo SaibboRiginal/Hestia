@@ -229,9 +229,11 @@ def read_photo(body: dict = Body(...)):
     return {"fields": hygieia.read_photo(body.get("photo") or body)[0]}
 
 
-# A photo sent in chat with these words in its caption comes here (Oracle attachment hand-off, Telegram and WebUI).
+# A photo sent in chat comes here (Oracle attachment hand-off, Telegram and WebUI): with these words in its caption, or
+# without words when Oracle sees that it shows what ``about`` says.
 ATTACHMENT_HANDLERS = [{"mime": ["image/jpeg", "image/png", "image/webp"], "label": "Self care product",
-                        "path": f"{API}/attachments", "match": list(words("selfcare.attachment_hint"))}]
+                        "path": f"{API}/attachments", "match": list(words("selfcare.attachment_hint")),
+                        "about": "the pack of a product for skin, face, body, hair or teeth: cream, serum, shampoo, perfume, make-up"}]
 
 
 @app.post(f"{API}/attachments")

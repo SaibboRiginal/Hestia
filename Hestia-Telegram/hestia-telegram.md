@@ -275,6 +275,9 @@ message is the answer (`notifications.answer_by_reply`). «Open» stays under th
 - ```` ```hestia-ui ```` components in an answer are shown as plain text (`ui_blocks.to_text`); their buttons
   become an inline keyboard «Choose» whose tap sends the button's text as the next chat message (callback `uisend:`).
 - `final.origin` not from the owner (`routine`, `autonomous`) adds its label in italics above the answer.
+- A photo or a document without words goes with no words: the assistant puts it in its area (dossier `docs/work/2026-12-24-photos-to-the-right-place`).
+  The caption of an album is for all its photos. Under the answer: next steps («Remind me on …»), «Cancel» and the other areas («→ Expenses»);
+  these buttons already say all, so they run at once (preset `_now`), never for a destructive tool.
 - The `changes` frame becomes «📝 I did it» with one «↩️ Cancel…» button per change that has an undo; the tap
   (callback `undo:`, same chat only, 24 h) runs the undo tool through Hestia-MCP; on failure the button stays.
 - `goal.progress` notices («🎯 Goal») follow the normal notice settings.

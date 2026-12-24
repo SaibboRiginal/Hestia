@@ -28,8 +28,8 @@ logger = logging.getLogger("hestia_plutus.service")
 
 CURRENCY_KEY = "themis.personal.currency"
 TX_FIELDS = ("date", "amount", "currency", "merchant", "description", "category", "account", "source",
-             "external_ref", "linked_to", "notes", "tags", "status", "import_id", "mail_ref")
-SOURCES = ("manual", "chat", "email", "statement", "quick", "phone")
+             "external_ref", "linked_to", "notes", "tags", "status", "import_id", "mail_ref", "receipt")
+SOURCES = ("manual", "chat", "email", "statement", "quick", "phone", "receipt")
 
 
 class Invalid(ValueError):
@@ -286,7 +286,7 @@ class Plutus:
                 "account": self.resolve_account(body.get("account")), "source": source if source in SOURCES else "manual",
                 "external_ref": external_ref, "linked_to": None, "notes": str(body.get("notes") or "")[:500],
                 "tags": [str(t)[:30] for t in (body.get("tags") if isinstance(body.get("tags"), list) else [])][:8], "status": body.get("status") or status,
-                "import_id": body.get("import_id"), "mail_ref": body.get("mail_ref"), "created_at": now_iso()}
+                "import_id": body.get("import_id"), "mail_ref": body.get("mail_ref"), "receipt": body.get("receipt") or None, "created_at": now_iso()}
         tid = body.get("id") or _id("tx")
         out = self.store.upsert("tx", tid, data, ref_id=external_ref or None, at=f"{when.isoformat()}T12:00:00+00:00")
         if link:
@@ -350,7 +350,18 @@ class Plutus:
         for other in self._tx_rows():                # whoever was linked to it counts again
             if other.get("linked_to") == id:
                 self._again(other, linked_to=None)
+        self.drop_receipt(tx)
         return {"deleted": True, "id": id, "label": tr("{0} deleted", tx.get('merchant') or tr('Transaction'))}
+
+    def drop_receipt(self, t: dict) -> None:
+        """The picture goes with the last expense that shows it."""
+        bid = t.get("receipt")
+        if not bid or any(x.get("receipt") == bid for x in self._tx_rows()):
+            return
+        try:
+            self.store.hub.ok("archive", "DELETE", f"api/blobs/{bid}", timeout=10)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[🔄] event=plutus_receipt_left blob=%s error=%s fallback=orphan_blob", bid, exc)
 
     def _again(self, t: dict, **changes) -> dict:
         """The same row with some fields changed: its id outside and its day stay on it."""
@@ -423,7 +434,7 @@ class Plutus:
     def link_pass(self, fresh: list[dict] | None = None) -> int:
         """Bank/card rows that are the money side of a PayPal payment → ``linked_to`` the PayPal row (detail kept,
         counted once). Same amount, within ``plutus.link.window_days``, bank text mentions PayPal. In the same way a row of a
-        statement is the payment that the phone told on that day."""
+        statement is the payment that the phone told, or that a photographed receipt shows, on that day."""
         window = max(0, int(self.setting("plutus.link.window_days", 3)))
         rows = self._tx_rows()
         paypal_rows = [t for t in rows if t.get("account") == "paypal" and not t.get("linked_to")]
@@ -453,22 +464,29 @@ class Plutus:
         return linked + self._link_phone(window, taken)
 
     def _link_phone(self, window: int, taken: set) -> int:
+        """Phone notices → the receipt photographed for them; then statement rows → the notice or the receipt (the row that
+        counts: a notice already linked leads to its receipt)."""
         linked, rows = 0, self._tx_rows()
-        told = [t for t in rows if t.get("source") == "phone" and t["id"] not in taken]
-        for t in rows if told else []:
-            if t.get("source") != "statement" or t.get("linked_to") or t.get("link_manual"):
-                continue
-            day = _d(t["date"])
-            near = sorted((abs((_d(p["date"]) - day).days), i) for i, p in enumerate(told)
-                          if abs(p["amount"] - t["amount"]) <= 0.01 and p.get("currency") == t.get("currency"))
-            if not near or near[0][0] > window:
-                continue
-            p = told.pop(near[0][1])
-            if p.get("status") == "to_review" and t.get("status") == "confirmed":
-                self._again(p, category=t["category"], status="confirmed")
-            self._again(t, linked_to=p["id"], status="confirmed")
-            linked += 1
-            logger.info("event=plutus_linked bank=%s phone=%s amount=%s", t["id"], p["id"], t["amount"])
+        root = {t["id"]: t.get("linked_to") or t["id"] for t in rows}
+        in_bank = {t["linked_to"] for t in rows if t.get("source") == "statement" and t.get("linked_to")}
+        for source, others, days in (("phone", ("receipt",), min(window, 1)), ("statement", ("phone", "receipt"), window)):
+            told = [t for t in rows if t.get("source") in others and t["id"] not in taken and root[t["id"]] not in in_bank]
+            for t in rows if told else []:
+                if t.get("source") != source or t.get("linked_to") or t.get("link_manual"):
+                    continue
+                day = _d(t["date"])
+                near = sorted((abs((_d(p["date"]) - day).days), i) for i, p in enumerate(told)
+                              if abs(p["amount"] - t["amount"]) <= 0.01 and p.get("currency") == t.get("currency"))
+                if not near or near[0][0] > days:
+                    continue
+                p = told.pop(near[0][1])
+                if p.get("status") == "to_review" and t.get("status") == "confirmed" and root[p["id"]] == p["id"]:
+                    self._again(p, category=t["category"], status="confirmed")
+                root[t["id"]] = root[p["id"]]
+                taken.add(root[p["id"]])
+                self._again(t, linked_to=root[p["id"]], status="confirmed")
+                linked += 1
+                logger.info("event=plutus_linked from=%s to=%s amount=%s", t["id"], root[p["id"]], t["amount"])
         return linked
 
     # ── budgets ──────────────────────────────────────────────────────────────

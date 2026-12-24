@@ -37,11 +37,14 @@ class FakeArchive:
         if path == "api/finance-store/records":
             return self._records(method, body, query)
         if path == "api/blobs" and method == "POST":
-            bid = f"b{len(self.blobs) + 1}"
+            self.saved = getattr(self, "saved", 0) + 1
+            bid = f"b{self.saved}"
             self.blobs[bid] = body["data_base64"]
             return {"blob_id": bid}
         if path.startswith("api/blobs/") and path.endswith("/base64"):
             return {"data_b64": self.blobs[path.split("/")[2]]}
+        if path.startswith("api/blobs/") and method == "DELETE":
+            return {"status": "deleted" if self.blobs.pop(path.split("/")[2], None) else "absent"}
         if path == "api/archive/finance/unevaluated":
             return [m for m in self.mails if m["id"] not in self.patched]
         if method == "PATCH" and path.startswith("api/archive/"):
@@ -376,6 +379,7 @@ def api(monkeypatch):
     monkeypatch.setattr(main, "plutus", p)
     monkeypatch.setattr(main.coach, "p", p)
     monkeypatch.setattr(main, "statements", Statements(p, fake))
+    monkeypatch.setattr(main, "receipts", main.Receipts(p, fake))
     monkeypatch.setattr(main, "_llm", lambda prompt: None)
     monkeypatch.setattr(main, "signals", _QuietSignals())
     return TestClient(main.app), main, fake
@@ -749,3 +753,70 @@ def test_the_balance_after_a_movement_is_not_its_amount():
 def test_a_number_in_the_text_is_not_a_movement():
     rows = parse_rows("12/10/2026 POS 12.10 -25,40\n13/10/2026 Lotto 3,50 -7,00")
     assert [r["amount"] for r in rows] == [-25.4, -7.0] and rows[1]["description"] == "Lotto 3,50"
+
+
+# ── photographed receipts (docs/work/2026-12-24-photos-to-the-right-place) ─────────────
+def _receipt(p, **fields):
+    from app.core.receipts import Receipts
+    hub = p.store.hub
+    hub.blobs["chat"] = "anBn"
+    return Receipts(p, hub).add("chat", {"shop": "Trattoria Sole", "total": "38,50", "currency": "EUR",
+                                         "date": p.today().isoformat(), "category": "restaurants", **fields})
+
+
+def test_a_receipt_becomes_an_expense_and_undo_leaves_nothing(pl):
+    out = _receipt(pl)
+    t = pl.get("tx", out["transaction_id"])
+    assert (t["amount"], t["merchant"], t["category"], t["source"]) == (-38.5, "Trattoria Sole", "restaurants", "receipt")
+    assert "38,50" in out["text"] and pl.store.hub.blobs[t["receipt"]] == "anBn"
+    assert out["undo"]["path"].endswith(t["id"])
+    pl.delete_tx(t["id"])
+    assert list(pl.store.hub.blobs) == ["chat"]
+
+
+def test_a_receipt_without_a_total_saves_nothing(pl):
+    out = _receipt(pl, total="")
+    assert out["read"] is False and not pl.transactions() and list(pl.store.hub.blobs) == ["chat"]
+
+
+def test_a_receipt_of_a_payment_already_known_goes_on_that_row(pl):
+    from app.core.receipts import Receipts
+    told = pl.add_tx({"amount": 38.5, "description": "cena"}, source="chat")
+    out = _receipt(pl)
+    assert out["transaction_id"] == told["id"] and len(pl.transactions()) == 1
+    assert pl.get("tx", told["id"])["merchant"] == "Trattoria Sole"
+    again = _receipt(pl)                                    # the same photo twice
+    assert "undo" not in again and len(pl.transactions()) == 1
+    Receipts(pl, pl.store.hub).remove(told["id"])            # undo: the expense stays, the picture goes
+    assert not pl.get("tx", told["id"])["receipt"] and list(pl.store.hub.blobs) == ["chat"]
+
+
+def test_two_purchases_of_the_same_price_are_two(pl):
+    day = pl.today() - timedelta(days=1)
+    pl.add_tx({"amount": 1.2, "merchant": "Bar Luna", "date": day.isoformat()}, source="chat")
+    _receipt(pl, shop="Bar Sole", total=1.2)
+    assert len([t for t in pl.transactions() if t["counted"]]) == 2
+    _receipt(pl, shop="Edicola", total=1.2)                  # the first has its own receipt: another purchase
+    assert len([t for t in pl.transactions() if t["counted"]]) == 3
+
+
+def test_receipt_then_phone_then_statement_count_once(pl):
+    day = pl.today().isoformat()
+    root = _receipt(pl)["transaction_id"]
+    phone = pl.add_tx({"amount": -38.5, "merchant": "SUMUP *TR SOLE", "date": day}, source="phone")
+    bank = pl.add_tx({"amount": -38.5, "merchant": "POS 1234", "date": day}, source="statement")
+    assert phone["linked_to"] == bank["linked_to"] == root
+    assert [t["id"] for t in pl.transactions() if t["counted"]] == [root]
+    other = pl.add_tx({"amount": -38.5, "merchant": "ALTRO", "date": day}, source="statement")
+    assert not other["linked_to"]                            # already told by the bank: this one is another payment
+
+
+@pytest.mark.api
+def test_api_receipt_and_its_file(api):
+    c, main, fake = api
+    fake.blobs["chat"] = "anBn"
+    out = c.post("/api/finance/receipts", json={"blob_id": "chat", "fields": {"shop": "Bar", "total": 3}}).json()
+    assert c.get(out["undo"]["path"] + "/receipt").json()["data_b64"] == "anBn"
+    assert c.delete(out["undo"]["path"]).status_code == 200
+    h = main.ATTACHMENT_HANDLERS[1]
+    assert h["about"] and "restaurants" in h["fields"] and "application/pdf" in h["mime"]
