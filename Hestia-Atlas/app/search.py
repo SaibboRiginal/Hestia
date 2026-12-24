@@ -36,9 +36,17 @@ READ_PAGE_JS = r"""() => {
   if (!pick) return '';
   const skip = 'nav, footer, aside, header, form, script, style, noscript, dialog, [role=dialog], [aria-hidden=true],'
     + ' [id*=cookie i], [class*=cookie i], [id*=consent i], [class*=consent i]';
-  const hidden = [...pick.querySelectorAll(skip)];
-  hidden.forEach(n => { n.style.setProperty('display', 'none', 'important'); });
-  return pick.innerText;
+  const whole = pick.innerText;
+  const hide = n => n.style.setProperty('display', 'none', 'important');
+  pick.querySelectorAll(skip).forEach(hide);
+  // A menu without a name for it: a block made almost only of links.
+  pick.querySelectorAll('ul, ol, div, section').forEach(n => {
+    const links = [...n.querySelectorAll('a')];
+    const all = n.innerText.trim().length;
+    if (links.length >= 6 && all && links.reduce((sum, a) => sum + a.innerText.trim().length, 0) / all > 0.8) hide(n);
+  });
+  const words = pick.innerText;
+  return words.trim().length >= 200 ? words : whole;      // a page that is a list of links stays readable
 }"""
 
 
@@ -131,7 +139,7 @@ async def read_page(page: Any, url: str, limit: int, timeout_ms: int = _PAGE_MS)
 
 async def _ask_engines(page: Any, query: str, recipes: dict[str, dict]) -> tuple[str, list[dict], bool]:
     """``(engine, results, answered)``: ``answered`` False = every engine refused."""
-    answered = ""
+    answered, off_topic, refused = "", "", False
     for name in ENGINES:
         try:
             out = await asyncio.wait_for(
@@ -141,10 +149,12 @@ async def _ask_engines(page: Any, query: str, recipes: dict[str, dict]) -> tuple
         if out["status"] != "ok":
             logger.warning("[🔄] event=web_search_engine_failed engine=%s step=%s error=%s fallback=next_engine",
                            name, out.get("step"), str(out.get("error") or "").splitlines()[:1])
+            refused = True
             continue
         results = tidy(out["fields"]["results"])
         if results and not on_topic(query, results):
             logger.warning("[🔄] event=web_search_off_topic engine=%s results=%d fallback=next_engine", name, len(results))
+            off_topic = off_topic or name
             continue
         if results:
             return name, results, True
@@ -152,6 +162,9 @@ async def _ask_engines(page: Any, query: str, recipes: dict[str, dict]) -> tuple
             answered = answered or name
         else:       # a page without results that does not say so: the engine changed its page
             logger.warning("event=atlas_recipe_broken recipe=%s step=extract field=results error=no_results_read", name)
+            refused = True
+    if off_topic and not refused:       # they all answered and nobody has anything on it: that is «nothing found»
+        answered = answered or off_topic
     return answered, [], bool(answered)
 
 

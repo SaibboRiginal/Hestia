@@ -23,7 +23,8 @@ Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `
 
 - Tool `web_search(q, read?)`: the engines are recipes (`duckduckgo`, then `bing`) opened in Edge; the first `read` pages
   (default 3, max 5) are read together as text. No account, key or service in the middle.
-- `status`: `ok`; `empty` = the engine says nothing was found; `unavailable` (HTTP 503) = nobody could search. The next
+- `status`: `ok`; `empty` = nothing was found (the engine says so, or every engine
+  answered only about something else); `unavailable` (HTTP 503) = nobody could search. The next
   engine is tried when one is blocked, too slow, unreadable (`event=atlas_recipe_broken`) or off topic
   (`event=web_search_off_topic`: results without a word of the question).
 - Everything fits in 26 s, because the assistant waits 30 for a tool. Own profile `data/search_profile`: a search never waits

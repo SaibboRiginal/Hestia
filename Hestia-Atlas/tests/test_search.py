@@ -98,6 +98,11 @@ def test_results_about_something_else_are_refused():
     assert out["status"] == "unavailable" and "error" in out
 
 
+def test_engines_that_only_know_something_else_found_nothing():
+    other = [_Node("The Daily SuDoku", "https://sudoku.example/")]
+    assert _run(_Page({"duckduckgo.com": other, "bing.com": other}), "zxqvbnmtrw")["status"] == "empty"
+
+
 def test_nothing_found_is_not_the_same_as_not_working():
     nothing = _Page({"duckduckgo.com": [], "bing.com": []})
     assert _run(nothing)["status"] == "unavailable"         # an engine page nobody can read any more
