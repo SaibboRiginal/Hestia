@@ -6,7 +6,8 @@ services:
     container_name: hestia_hub
     restart: unless-stopped
     ports:
-      - "19001:19001"
+      - "127.0.0.1:19001:19001"
+      - "19031:19031"  # Hub door of the home network: only machines linked with a pairing code
     environment:
       - HUB_HEALTHCHECK_TIMEOUT=3
       - LOG_HEALTH_ACCESS_MODE=off
@@ -23,7 +24,7 @@ services:
     container_name: hestia_archive
     restart: unless-stopped
     ports:
-      - "19002:19002"
+      - "127.0.0.1:19002:19002"
     environment:
       - DATABASE_URL=${ARCHIVE_DATABASE_URL}
       - HUB_API_URL=http://hestia_hub:19001/api
@@ -47,7 +48,7 @@ services:
     container_name: hestia_hecate
     restart: unless-stopped
     ports:
-      - "19003:19003"
+      - "127.0.0.1:19003:19003"
     env_file:
       - ./Hestia-Hecate/app/.env
     environment:
@@ -74,7 +75,7 @@ services:
     container_name: hestia_oracle
     restart: unless-stopped
     ports:
-      - "19004:19004"
+      - "127.0.0.1:19004:19004"
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Ollama on host (required by rulebook §8)
     env_file:
@@ -102,7 +103,7 @@ services:
     container_name: hestia_hermes
     restart: unless-stopped
     ports:
-      - "19005:19005"
+      - "127.0.0.1:19005:19005"
     env_file:
       - path: ./Hestia-Hermes/src/.env          # HERMES_KEY_* (Web Push pair) written by Hestia; optional
         required: false
@@ -152,7 +153,7 @@ services:
     container_name: hestia_themis
     restart: unless-stopped
     ports:
-      - "19016:19016"
+      - "127.0.0.1:19016:19016"
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api
       - SERVICE_NAME=themis
@@ -177,7 +178,7 @@ services:
     container_name: hestia_dummy
     restart: unless-stopped
     ports:
-      - "19011:19011"
+      - "127.0.0.1:19011:19011"
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api
       - SERVICE_NAME=dummy

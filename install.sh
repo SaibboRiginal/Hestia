@@ -260,8 +260,8 @@ ports_check() {
     [ -z "$from" ] || [ "$(real_dir "$from")" = "$(real_dir "$HESTIA_DIR")" ] && return 0
   fi
   local busy="" others="" hestia="" port holder
-  local ports="19001 19002 19015 5432"
-  [ "$ROLE" = satellite ] && ports="19001 19021 19014"
+  local ports="19001 19031 19002 19015 5432"
+  [ "$ROLE" = satellite ] && ports="19001 19031"
   for port in $ports; do
     if { has ss && grep -q "[:.]$port " < <(ss -ltn 2>/dev/null); } || \
        { has lsof && lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; }; then
@@ -451,10 +451,10 @@ ollama_bind_all() {
   fi
   if has ufw && grep -q "Status: active" < <($SUDO ufw status 2>/dev/null); then
     run $SUDO ufw allow from 172.16.0.0/12 to any port 11434 proto tcp || true
-    if [ "$ROLE" = satellite ]; then   # the central one reaches this machine's modules and Ollama over the LAN
+    if [ "$ROLE" = satellite ]; then   # the central one reaches this machine's Hub door and Ollama over the LAN
       local p
-      for p in 11434 19021 19014; do run $SUDO ufw allow from 192.168.0.0/16 to any port "$p" proto tcp || true; done
-      for p in 11434 19021 19014; do run $SUDO ufw allow from 10.0.0.0/8 to any port "$p" proto tcp || true; done
+      for p in 11434 19031; do run $SUDO ufw allow from 192.168.0.0/16 to any port "$p" proto tcp || true; done
+      for p in 11434 19031; do run $SUDO ufw allow from 10.0.0.0/8 to any port "$p" proto tcp || true; done
     fi
   else
     note "$(t "Ollama now also listens on the home network (port 11434): do not open that port on the router.")"
@@ -865,10 +865,10 @@ parse_args() {
     [ -n "$CENTRAL_URL" ] || fail "$(t "--join also needs --central (the address of the central home, e.g. 192.168.1.10).")"
     JOIN_CODE="$(printf '%s' "$JOIN_CODE" | tr -cd '0-9')"
   fi
-  if [ -n "$CENTRAL_URL" ]; then   # 192.168.1.10 → http://192.168.1.10:19001
+  if [ -n "$CENTRAL_URL" ]; then   # 192.168.1.10 → http://192.168.1.10:19031
     CENTRAL_URL="${CENTRAL_URL%/}"; CENTRAL_URL="${CENTRAL_URL%/api}"
     case "$CENTRAL_URL" in http://*|https://*) ;; *) CENTRAL_URL="http://$CENTRAL_URL" ;; esac
-    case "${CENTRAL_URL#*://}" in *:*) ;; *) CENTRAL_URL="$CENTRAL_URL:19001" ;; esac
+    case "${CENTRAL_URL#*://}" in *:*) ;; *) CENTRAL_URL="$CENTRAL_URL:19031" ;; esac
   fi
   return 0
 }

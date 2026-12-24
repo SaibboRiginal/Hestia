@@ -6,7 +6,8 @@ using Hestia.WebUI.Services;
 /// Middleware that validates the WebUI access token on EVERY request.
 /// Token is extracted from X-Access-Token header or ?token= query param.
 /// Applied to all /api/webui/* paths. WebSocket auth is handled in the Hub.
-/// Home network requests (see <see cref="LocalAccess"/>) need no token; the Cloudflare tunnel always does.
+/// Who enters is decided by <see cref="DeviceAccess"/>: recognised devices, Telegram's Mini App and, until the first
+/// device is recognised, the home network.
 /// </summary>
 public class TokenAuthMiddleware
 {
@@ -17,8 +18,8 @@ public class TokenAuthMiddleware
         _next = next;
     }
 
-    public async Task InvokeAsync(HttpContext context, TokenManager tokenManager, PresencePinger presence,
-        LocalAccess localAccess)
+    public async Task InvokeAsync(HttpContext context, PresencePinger presence,
+        DeviceAccess access)
     {
         // Skip paths that don't require auth
         // Routing is case-insensitive: compare lowercase, or "/API/webui/…" would skip the check.
@@ -41,7 +42,9 @@ public class TokenAuthMiddleware
         if (((path == "/api/webui/auth/login" || path == "/api/webui/auth/telegram") && context.Request.Method == "POST")
             || (path == "/api/webui/auth/access" && HttpMethods.IsGet(context.Request.Method))
             || ((path == "/api/webui/i18n" || path == "/api/webui/i18n.js" || path == "/api/webui/manifest.webmanifest")
-                && HttpMethods.IsGet(context.Request.Method)))
+                && HttpMethods.IsGet(context.Request.Method))
+            // A device not recognised yet asks to enter and looks at its own request.
+            || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/")) && HttpMethods.IsPost(context.Request.Method)))
         {
             await _next(context);
             return;
@@ -73,7 +76,8 @@ public class TokenAuthMiddleware
                     ?? context.Request.Query["token"].FirstOrDefault()
                     ?? "";
 
-        if (!localAccess.IsLocal(context) && !tokenManager.ValidateToken(token))
+        var entry = await access.EnterAsync(context, token);
+        if (entry is null)
         {
             context.Response.StatusCode = 401;
             context.Response.ContentType = "application/json";
@@ -81,6 +85,8 @@ public class TokenAuthMiddleware
                 """{"detail":"Invalid or missing access token"}""");
             return;
         }
+
+        context.Items[DeviceAccess.Item] = entry;
 
         // A user action (not a page view) counts as an interaction for the assistant presence.
         if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)

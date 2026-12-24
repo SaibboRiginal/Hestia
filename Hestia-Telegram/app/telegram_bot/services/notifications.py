@@ -97,6 +97,8 @@ def _other_parts(ref: Any) -> list[int]:
 # ── Hermes → Telegram ─────────────────────────────────────────────────────────
 
 def handle_notify(body: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    if core.stopped():       # lost phone or stolen account: nothing private reaches it, the other clients have it
+        return 200, {"status": "skipped", "reason": "stopped"}
     kind = str(body.get("kind") or "notification")
     if kind == "update":
         return 200, _apply_update(body)

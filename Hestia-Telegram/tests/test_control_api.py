@@ -208,3 +208,22 @@ class TestControlApiSettings:
         assert status == 200
         assert body["applied"] == ["telegram.feedback.prompt_rate"]
         assert telegram_settings.settings.get(telegram_settings.FEEDBACK_PROMPT_RATE) == 0.5
+
+
+@pytest.mark.unit
+class TestLostDevice:
+    """The owner lost the phone: the site stops this client (dossier 2026-12-24-app-on-phone-and-tablet)."""
+
+    def test_stopped_answers_nobody_and_receives_nothing(self, tmp_path, monkeypatch):
+        from telegram_bot import core
+        from telegram_bot.services import notifications
+        monkeypatch.setattr(core, "STOPPED_FILE", str(tmp_path / "x" / "stopped"))
+        monkeypatch.setattr(core, "ALLOWED_USER_ID", "7")
+        assert core.is_allowed_user(7)
+        assert _FakeRequestHandler("/api/access", "POST", b'{"stopped": true}').response()[0] == 200
+        assert core.stopped() and not core.is_allowed_user(7)
+        assert notifications.handle_notify({"title": "secret"}) == (200, {"status": "skipped", "reason": "stopped"})
+        assert _FakeRequestHandler("/api/access", "POST", b'{"stopped": "no"}').response()[0] == 400
+        assert core.stopped()
+        assert _FakeRequestHandler("/api/access", "POST", b'{"stopped": false}').response()[0] == 200
+        assert core.is_allowed_user(7)

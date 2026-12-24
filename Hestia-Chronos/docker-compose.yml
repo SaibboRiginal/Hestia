@@ -6,7 +6,7 @@ services:
     container_name: hestia_chronos
     restart: unless-stopped
     ports:
-      - "19007:19007"  # Chronos API port
+      - "127.0.0.1:19007:19007"  # Chronos API port
     env_file:
       - ./app/.env
     environment:

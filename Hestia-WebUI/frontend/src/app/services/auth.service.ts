@@ -11,6 +11,8 @@ export class AuthService {
   token = signal<string | null>(localStorage.getItem('hestia_token'));
   /** Opened from the home network: the server needs no token (never through the Cloudflare tunnel). */
   local = signal(false);
+  /** Every device must be recognised: a new one asks to enter (docs/work/2026-12-24-app-on-phone-and-tablet). */
+  deviceNeeded = signal(false);
   isAuthenticated = computed(() => this.local() || (this.token() !== null && this.token()!.length >= 32));
 
   /** Telegram's signed launch data when the page was opened as a Mini App (read once: the router drops the hash). */
@@ -44,9 +46,10 @@ export class AuthService {
   /** Asks the server once whether this browser needs the token. Error → token required. */
   checkAccess(): Promise<boolean> {
     this.accessCheck ??= firstValueFrom(
-      this.http.get<{ local: boolean; tokenRequired: boolean }>(`${this.apiBase}/auth/access`)
+      this.http.get<{ local: boolean; tokenRequired: boolean; deviceNeeded?: boolean }>(`${this.apiBase}/auth/access`)
     ).then(async r => {
       if (r?.tokenRequired && this.telegramInitData) await this.telegramLogin();
+      this.deviceNeeded.set(!!r?.deviceNeeded);
       const local = !!r?.local && !r.tokenRequired;
       if (local) localStorage.setItem('hestia_local', '1'); else localStorage.removeItem('hestia_local');
       return local;
@@ -76,6 +79,16 @@ export class AuthService {
       if (status === 0 || status >= 500) return null;
     }
     return false;
+  }
+
+  /** This browser is a recognised device now: its own token replaces whatever let it in before. Kept like the
+   *  login one: on plain http the browser has no key store (the app at the https address uses a key instead). */
+  recognised(token: string): void {
+    this.token.set(token);
+    localStorage.setItem('hestia_token', token);
+    this.local.set(false);
+    this.deviceNeeded.set(false);
+    this.accessCheck = null;
   }
 
   logout(): void {

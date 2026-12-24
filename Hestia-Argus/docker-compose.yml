@@ -6,7 +6,7 @@ services:
     container_name: hestia_argus
     restart: unless-stopped
     ports:
-      - "19008:19008"  # Argus API port
+      - "127.0.0.1:19008:19008"  # Argus API port
     environment:
       - HUB_API_URL=http://hestia_hub:19001/api          # Hub base URL for service registration
       - ARGUS_SERVICE_BASE_URL=http://hestia_argus:19008  # This service's public URL as seen by Hub

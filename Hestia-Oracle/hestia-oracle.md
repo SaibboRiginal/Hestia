@@ -1017,6 +1017,8 @@ The step «rereading the conversation» shown while the assistant works is in th
 
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
 
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): every memory counts, not the first 10.
 - `memory_service.choose(message, previous, areas)` → the memories of a turn: the «general» ones (how to treat the owner,
   who they are; at most 15) in the fixed part of the prompt, those that **fit the message** next to it with the count of the

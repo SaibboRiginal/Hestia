@@ -4,29 +4,33 @@ On a satellite the modules keep their usual ``HUB_API_URL`` (``http://hestia_hub
 about machines. This Hub, started with ``HUB_UPSTREAM_URL`` (the central's Hub API), ``HUB_NODE_TOKEN`` (from
 pairing) and ``HUB_NODE_ADDRESS`` (this machine's LAN address):
 
-- forwards each registration to the central with the token, rewriting the module's address
-  (``http://hestia_echo:19021`` → ``http://<HUB_NODE_ADDRESS>:19021``: compose publishes the same port), so the
-  central routes to it over the LAN;
-- opens the way to the programs that run on this computer outside Docker (``HUB_HOST_MODULES``, today Atlas with the
-  owner's Edge): they listen on this computer only, so they register as ``http://<HUB_NODE_ADDRESS>:19001/host/<name>``
-  and this Hub hands them the calls. Only the names and ports listed there: never another program of the computer;
-- forwards everything else (routes, streams, discovery, long polls) to the central as it is: the central decides,
+- forwards each registration to the central with the token and a new address for the module:
+  ``http://hestia_echo:19021`` → ``http://<HUB_NODE_ADDRESS>:19031/host/<key>/echo``. The central reaches it through this
+  Hub: no port of a module opens on the home network, and the key (made from the token) is known only to the two Hubs;
+- the same way opens the programs that run on this computer outside Docker (``HUB_HOST_MODULES``, today Atlas with the
+  owner's Edge). Only the names and ports listed there: never another program of the computer;
+- forwards everything else (routes, streams, discovery, long polls) to the central as it is, with the token: it decides,
   including the way back to this machine's own modules.
 
 The central down → the satellite's calls fail as they would with Hub down (the existing «Unavailable» path).
 """
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import logging
 import os
+import re
 from typing import Any
-from urllib.parse import quote, urlsplit, urlunsplit
+from urllib.parse import quote, urlsplit
 
 import requests
 
+from .door import LAN_PORT
+
 HOST = "host.docker.internal"
-HUB_PORT = 19001
+OUTSIDE = (HOST, "localhost", "127.0.0.1")   # the computer itself: only the programs of HUB_HOST_MODULES
 HOST_PATH = "/host/"
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
@@ -51,13 +55,14 @@ def host_modules(text: str) -> dict[str, int]:
     return {name: int(port) for name, _, port in pairs if name and port.isdigit()}
 
 
-def rewrite(base_url: str, address: str) -> str:
-    """The module's container address → the same port at this machine's LAN address."""
-    parts = urlsplit(base_url)
-    if not address or not parts.hostname:
-        return base_url
-    netloc = f"{address}:{parts.port}" if parts.port else address
-    return urlunsplit((parts.scheme or "http", netloc, parts.path, parts.query, parts.fragment))
+def host_key(token: str) -> str:
+    """The part of the address that opens a satellite's modules: who does not have the token cannot make it."""
+    return hmac.new(token.encode(), b"hestia-host", hashlib.sha256).hexdigest()[:40]
+
+
+def without_key(url: str) -> str:
+    """For the logs."""
+    return re.sub(r"(/host/)[0-9a-f]{40}/", r"\1…/", url)
 
 
 class RelayMiddleware:
@@ -67,6 +72,8 @@ class RelayMiddleware:
         self.app = app
         self.cfg = cfg
         self.session = requests.Session()
+        self.key = host_key(cfg.get("token", ""))
+        self.modules: dict[str, str] = {}    # name → its address inside this machine (registered again every minute)
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
@@ -94,7 +101,7 @@ class RelayMiddleware:
         headers = _headers(scope)
         if path in ("/registry/register", "/registry/deregister"):
             body = self._registration(body)
-            headers[NODE_HEADER] = self.cfg["token"]
+        headers[NODE_HEADER] = self.cfg["token"]
         try:
             resp = self._send(scope, self.cfg["upstream"] + sent, body, headers)
         except requests.RequestException as exc:
@@ -105,14 +112,15 @@ class RelayMiddleware:
         return _answer(resp)
 
     def _to_host(self, scope, body: bytes) -> tuple[int, list[tuple[bytes, bytes]], Any]:
-        """``/host/<name>/<path>`` → that program on this computer, when it is one of the listed ones."""
+        """``/host/<key>/<name>/<path>`` → that module of this machine, or a listed program outside Docker."""
         raw = (scope.get("raw_path") or b"").decode("latin-1").split("?", 1)[0] or quote(scope["path"])
-        name, _, rest = raw[len(HOST_PATH):].partition("/")
-        port = self.cfg.get("host_modules", {}).get(name)
-        if not port:
+        key, _, rest = raw[len(HOST_PATH):].partition("/")
+        name, _, rest = rest.partition("/")
+        base = self.modules.get(name)
+        if not hmac.compare_digest(key.encode(), self.key.encode()) or not base:
             return _error(404, "no such module on this machine")
         try:
-            return _answer(self._send(scope, f"http://{HOST}:{port}/{rest}", body, _headers(scope)))
+            return _answer(self._send(scope, f"{base}/{rest}", body, _headers(scope)))
         except requests.RequestException as exc:
             logger.warning("[🔄] event=hub_relay_host_module_unreachable name=%s error=%s", name, str(exc)[:200])
             return _error(502, f"{name} is not running on this machine")
@@ -130,12 +138,12 @@ class RelayMiddleware:
         if isinstance(data, dict) and data.get("base_url"):
             old = str(data["base_url"]).rstrip("/")
             name = str(data.get("name") or "")
-            port = self.cfg.get("host_modules", {}).get(name)
             parts = urlsplit(old)
-            if port and self.cfg["address"] and (parts.hostname, parts.port) == (HOST, port):
-                new = f"http://{self.cfg['address']}:{HUB_PORT}{HOST_PATH}{name}"
-            else:
-                new = rewrite(old, self.cfg["address"])
+            outside = parts.hostname in OUTSIDE and parts.port != self.cfg.get("host_modules", {}).get(name)
+            if not self.cfg["address"] or not re.fullmatch(r"[\w-]{1,60}", name) or outside:
+                return json.dumps(data).encode()         # not a module of this machine: the central refuses the address
+            self.modules[name] = old
+            new = f"http://{self.cfg['address']}:{LAN_PORT}{HOST_PATH}{self.key}/{name}"
             data = _replace_prefix(data, old, new)      # base_url and absolute URLs in capabilities (mcp, ui)
         return json.dumps(data).encode()
 

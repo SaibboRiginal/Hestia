@@ -753,4 +753,6 @@ written in plain English in the module and translated where it is shown.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.
 
+**Icons** (2026-12-24): the SDK set also has `lock`, `phone`, `tablet`, `laptop`, the same as the WebUI.
+
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): translations of the memory settings («Memories used in an answer», the areas with several descriptions).

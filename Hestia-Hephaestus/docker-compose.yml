@@ -6,7 +6,7 @@ services:
     container_name: hestia_hephaestus
     restart: unless-stopped
     ports:
-      - "19010:19010"
+      - "127.0.0.1:19010:19010"
     env_file:
       - ./app/.env
     environment:

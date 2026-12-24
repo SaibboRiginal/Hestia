@@ -26,7 +26,7 @@ services:
     container_name: hestia_archive
     restart: always
     ports:
-      - "19002:19002"  # Archive REST API port
+      - "127.0.0.1:19002:19002"  # Archive REST API port
     environment:
       DATABASE_URL: postgresql://hestia_admin:${HESTIA_DB_PASSWORD:-super_secret_local_password}@db:5432/hestia_memory  # Full SQLAlchemy connection string
       HUB_API_URL: http://hestia_hub:19001/api      # Hub base URL for service registration

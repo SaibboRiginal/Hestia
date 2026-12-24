@@ -11,7 +11,7 @@ using Hestia.WebUI.Services;
 /// Admin guard. Port 19015 is published and tunneled by Cloudflare, so "internal only"
 /// must be enforced: with <c>WEBUI_ADMIN_SECRET</c> set, the header
 /// <c>X-WebUI-Admin-Secret</c> must match; without it, only direct requests from
-/// loopback/private addresses (Docker network, LAN, the tunnel script on the host)
+/// this container or the ones beside it (never the home network: 19015 is open there)
 /// that did not come through a proxy/tunnel are accepted.
 /// </summary>
 public sealed class AdminGuardAttribute : ActionFilterAttribute
@@ -29,18 +29,16 @@ public sealed class AdminGuardAttribute : ActionFilterAttribute
         }
         else
         {
-            allowed = !LocalAccess.HasProxyHeaders(req) && LocalAccess.SameOrHomeOrigin(req) && IsPrivate(context.HttpContext.Connection.RemoteIpAddress);
+            allowed = !LocalAccess.HasProxyHeaders(req) && LocalAccess.SameOrHomeOrigin(req) && LocalAccess.IsInside(context.HttpContext.Connection.RemoteIpAddress);
         }
         if (!allowed)
             context.Result = new ObjectResult(new { error = "admin endpoint: forbidden" }) { StatusCode = 403 };
     }
-
-    internal static bool IsPrivate(IPAddress? ip) => LocalAccess.IsPrivate(ip);
 }
 
 /// <summary>
 /// Internal-network guard for service-to-service callbacks reached through Hub (e.g. Hermes
-/// → <c>/api/notify</c>): only direct requests from loopback/private addresses that did not
+/// → <c>/api/notify</c>): only direct requests from the containers of Hestia that did not
 /// come through a proxy/tunnel. No shared secret (Hub routes plain envelopes).
 /// </summary>
 public sealed class InternalNetworkGuardAttribute : ActionFilterAttribute
@@ -48,7 +46,7 @@ public sealed class InternalNetworkGuardAttribute : ActionFilterAttribute
     public override void OnActionExecuting(ActionExecutingContext context)
     {
         var req = context.HttpContext.Request;
-        if (LocalAccess.HasProxyHeaders(req) || !LocalAccess.SameOrHomeOrigin(req) || !AdminGuardAttribute.IsPrivate(context.HttpContext.Connection.RemoteIpAddress))
+        if (LocalAccess.HasProxyHeaders(req) || !LocalAccess.SameOrHomeOrigin(req) || !LocalAccess.IsInside(context.HttpContext.Connection.RemoteIpAddress))
             context.Result = new ObjectResult(new { error = "internal endpoint: forbidden" }) { StatusCode = 403 };
     }
 }

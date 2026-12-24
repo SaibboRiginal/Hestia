@@ -10,13 +10,15 @@ public class AuthController : ControllerBase
 {
     private readonly TokenManager _tokenManager;
     private readonly LocalAccess _localAccess;
+    private readonly DeviceRegistry _devices;
     private readonly HubClient _hub;
     private readonly ILogger<AuthController> _logger;
 
-    public AuthController(TokenManager tokenManager, LocalAccess localAccess, HubClient hub, ILogger<AuthController> logger)
+    public AuthController(TokenManager tokenManager, LocalAccess localAccess, DeviceRegistry devices, HubClient hub, ILogger<AuthController> logger)
     {
         _tokenManager = tokenManager;
         _localAccess = localAccess;
+        _devices = devices;
         _hub = hub;
         _logger = logger;
     }
@@ -28,12 +30,13 @@ public class AuthController : ControllerBase
     [HttpGet("access")]
     public IActionResult Access()
     {
-        var reason = _localAccess.Reason(HttpContext);
+        // From the first recognised device on, being at home is not enough: the browser asks to be recognised.
+        var reason = _devices.Closed ? "device_needed" : _localAccess.Reason(HttpContext);
         var local = reason == "local";
         _logger.LogInformation("event=webui_access_checked local={Local} reason={Reason} peer={Peer} host={Host}",
             local, reason, HttpContext.Connection.RemoteIpAddress, HttpContext.Request.Host.Host);
         // reason = local | setting_off | proxied | public_host | public_address (diagnosis, no secrets)
-        return Ok(new { local, tokenRequired = !local, reason });
+        return Ok(new { local, tokenRequired = !local, reason, deviceNeeded = _devices.Closed });
     }
 
     [HttpPost("login")]
@@ -43,7 +46,7 @@ public class AuthController : ControllerBase
         if (string.IsNullOrEmpty(token))
             return BadRequest(new { detail = "Token is required" });
 
-        if (!_tokenManager.ValidateToken(token))
+        if (_devices.Closed || !_tokenManager.ValidateToken(token))
         {
             _logger.LogWarning("event=webui_login_failed ip={Ip}",
                 HttpContext.Connection.RemoteIpAddress);
@@ -65,6 +68,7 @@ public class AuthController : ControllerBase
     [HttpPost("telegram")]
     public async Task<IActionResult> TelegramLogin([FromBody] TelegramLoginRequest request, CancellationToken ct)
     {
+        if (_devices.TelegramStopped) return Unauthorized(new { detail = "Invalid or expired token" });
         var initData = request.InitData?.Trim() ?? "";
         if (initData.Length == 0 || initData.Length > 4096)
             return BadRequest(new { detail = "initData is required" });

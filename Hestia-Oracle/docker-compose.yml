@@ -6,7 +6,7 @@ services:
     container_name: hestia_oracle
     restart: always
     ports:
-      - "19004:19004"  # Oracle API port
+      - "127.0.0.1:19004:19004"  # Oracle API port
     extra_hosts:
       - "host.docker.internal:host-gateway"  # Ollama on host (required by rulebook §8)
     environment:

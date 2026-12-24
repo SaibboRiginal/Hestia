@@ -69,35 +69,37 @@ def test_satellite_copy_answers_first_then_central_is_fallback():
 
 @pytest.mark.unit
 class TestRelay:
-    def test_rewrite_keeps_port_and_path(self):
-        assert relay.rewrite("http://hestia_echo:19021", "192.168.1.20") == "http://192.168.1.20:19021"
-        assert relay.rewrite("http://hestia_echo:19021/mcp", "pc.local") == "http://pc.local:19021/mcp"
+    CFG = {"upstream": "http://c:19031/api", "token": "t", "address": "10.0.0.2"}
+    DOOR = "http://10.0.0.2:19031/host/" + relay.host_key("t")
 
-    def test_registration_rewrites_base_and_capability_urls(self):
-        m = relay.RelayMiddleware(None, {"upstream": "http://c:19001/api", "token": "t", "address": "10.0.0.2"})
+    def test_registration_gives_the_address_of_this_hub(self):
+        m = relay.RelayMiddleware(None, self.CFG)
         body = json.dumps({"name": "echo", "base_url": "http://hestia_echo:19021",
                            "capabilities": {"mcp_endpoint": "http://hestia_echo:19021/mcp", "voice": {"api": "/api/voice"},
                                             "ui": ["http://hestia_echo:19021/ui/webui/echo.js"]}}).encode()
         out = json.loads(m._registration(body))
-        assert out["base_url"] == "http://10.0.0.2:19021"
-        assert out["capabilities"]["mcp_endpoint"] == "http://10.0.0.2:19021/mcp"
-        assert out["capabilities"]["ui"] == ["http://10.0.0.2:19021/ui/webui/echo.js"]
+        assert out["base_url"] == self.DOOR + "/echo"             # the satellite's address: the central admits it
+        assert out["capabilities"]["mcp_endpoint"] == self.DOOR + "/echo/mcp"
+        assert out["capabilities"]["ui"] == [self.DOOR + "/echo/ui/webui/echo.js"]
         assert out["capabilities"]["voice"] == {"api": "/api/voice"}
+        assert m.modules == {"echo": "http://hestia_echo:19021"}
+        assert relay.host_key("t") not in relay.without_key(out["base_url"])
 
     def test_program_outside_docker_registers_through_this_hub(self):
-        m = relay.RelayMiddleware(None, {"upstream": "http://c:19001/api", "token": "t", "address": "10.0.0.2",
-                                         "host_modules": relay.host_modules("atlas:19030, ,broken:x")})
+        m = relay.RelayMiddleware(None, {**self.CFG, "host_modules": relay.host_modules("atlas:19030, ,broken:x")})
         def registered(name, base):
             return json.loads(m._registration(json.dumps(
                 {"name": name, "base_url": base, "capabilities": {"mcp_endpoint": base + "/mcp"}}).encode()))
         out = registered("atlas", "http://host.docker.internal:19030")
-        assert out["base_url"] == "http://10.0.0.2:19001/host/atlas"      # the satellite's address: the central admits it
-        assert out["capabilities"]["mcp_endpoint"] == "http://10.0.0.2:19001/host/atlas/mcp"
+        assert out["base_url"] == self.DOOR + "/atlas"
+        assert out["capabilities"]["mcp_endpoint"] == self.DOOR + "/atlas/mcp"
         # another name or another port of the computer gets no way through this Hub
-        assert registered("other", "http://host.docker.internal:19030")["base_url"] == "http://10.0.0.2:19030"
-        assert registered("atlas", "http://host.docker.internal:445")["base_url"] == "http://10.0.0.2:445"
+        for name, port in (("other", 19030), ("atlas", 445)):
+            base = f"http://host.docker.internal:{port}"
+            assert registered(name, base)["base_url"] == base
+        assert list(m.modules) == ["atlas"]
 
-    def test_calls_for_a_program_outside_docker_reach_it(self, monkeypatch):
+    def test_calls_for_a_program_outside_docker_reach_it(self):
         import threading
         from http.server import BaseHTTPRequestHandler, HTTPServer
         from fastapi import FastAPI
@@ -117,16 +119,16 @@ class TestRelay:
 
         server = HTTPServer(("127.0.0.1", 0), Atlas)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        monkeypatch.setattr(relay, "HOST", "127.0.0.1")
         app = FastAPI()
-        app.add_middleware(relay.RelayMiddleware, cfg={"upstream": "http://127.0.0.1:1/api", "token": "", "address": "",
-                                                       "host_modules": {"atlas": server.server_port, "off": 1}})
-        client = TestClient(app)
-        got = client.post("/host/atlas/api/web/read?a=1%202", json={"url": "x"})
+        relayed = relay.RelayMiddleware(app, {"upstream": "http://127.0.0.1:1/api", "token": "t", "address": ""})
+        relayed.modules = {"atlas": f"http://127.0.0.1:{server.server_port}", "off": "http://127.0.0.1:1"}
+        client, door = TestClient(relayed), "/host/" + relay.host_key("t")
+        got = client.post(door + "/atlas/api/web/read?a=1%202", json={"url": "x"})
         assert got.status_code == 200 and got.json()["path"] == "/api/web/read?a=1%202"
         assert json.loads(got.json()["body"]) == {"url": "x"}
-        assert client.get("/host/ssh/").status_code == 404
-        assert client.get("/host/off/health").status_code == 502
+        assert client.get(door + "/ssh/").status_code == 404
+        assert client.get("/host/wrong/atlas/").status_code == 404
+        assert client.get(door + "/off/health").status_code == 502
         server.shutdown()
 
 
@@ -161,3 +163,51 @@ class TestNodesApi:
         self.client.post("/api/nodes/pair")
         resp = self.client.post("/api/nodes/join", json={"code": "nope", "name": "PC", "address": "10.9.9.9"})
         assert resp.status_code == 403
+
+
+@pytest.mark.unit
+class TestHomeNetworkDoor:
+    """The port open on the home network answers only to linked machines (dossier 2026-12-24-app-on-phone-and-tablet)."""
+
+    @staticmethod
+    def _asked(port, path, token="", key="", kind="http"):
+        import asyncio
+        from src.modules.door import LanDoor
+        sent = []
+
+        async def inside(scope, receive, send):
+            sent.append("in")
+
+        async def send(message):
+            sent.append(message.get("status") or message["type"])
+
+        door = LanDoor(inside, check=lambda t: t == "good", header="X-Hestia-Node-Token", key=key)
+        headers = [(b"host", b"localhost:19001"), (b"x-hestia-node-token", token.encode())]
+        asyncio.run(door({"type": kind, "server": ("10.0.0.2", port), "path": path, "headers": headers}, None, send))
+        return sent[0]
+
+    def test_central(self):
+        assert self._asked(19001, "/api/route/archive/x") == "in"
+        assert self._asked(19031, "/api/route/archive/x") == 403
+        assert self._asked(19031, "/api/route/archive/x", "bad") == 403
+        assert self._asked(19031, "/api/route/archive/x", "good") == "in"
+        assert self._asked(19031, "/api/nodes/join") == "in" and self._asked(19031, "/health") == "in"
+        assert self._asked(19031, "/api/nodes/pair", "good") == 403          # only from the central's own pages
+        assert self._asked(19031, "/ui/webui/hub.js", "good") == 403
+        assert self._asked(19031, "/x", "good", kind="websocket") == "websocket.close"
+
+    def test_satellite(self):
+        assert self._asked(19031, "/host/k/echo/health", key="k") == "in"
+        for path in ("/host/other/echo/health", "/api/route/archive/x", "/api/nodes/join"):
+            assert self._asked(19031, path, "good", key="k") == 403
+
+
+@pytest.mark.unit
+def test_only_the_site_and_the_guarded_door_are_open_on_the_home_network():
+    import re
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2]
+    for name in ("docker-compose.global.yml", "docker-compose.rpi.yml"):
+        published = re.findall(r'^\s+- "([\d.:]+:\d+)"', (root / name).read_text(encoding="utf-8"), re.M)
+        assert len(published) > 5
+        assert {p for p in published if not p.startswith("127.0.0.1:")} <= {"19015:19015", "19031:19031"}, name

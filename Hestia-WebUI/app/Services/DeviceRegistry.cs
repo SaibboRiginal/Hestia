@@ -1,0 +1,352 @@
+namespace Hestia.WebUI.Services;
+
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+/// <summary>
+/// The owner's recognised devices (docs/work/2026-12-24-app-on-phone-and-tablet §3.4): who may enter, with what.
+/// - the phone app (https page) holds a P-256 key that cannot be read out; every request is signed and used once;
+/// - the site on plain http has no WebCrypto: it holds a long random secret of its own (only its hash is kept here).
+/// A new device waits for the approval of a recognised one; from outside home the authenticator's code is needed too.
+/// Until the first device is recognised the home network enters as before; from then on every device needs approval.
+/// Kept in <c>devices.json</c> next to the token state, never in Archive (readable by the assistant's tools).
+/// </summary>
+public class DeviceRegistry
+{
+    public const int MaxPending = 5;
+    public static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
+    public static readonly TimeSpan ClockSlack = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan TicketLife = TimeSpan.FromSeconds(60);
+    private const int MaxVisits = 10, MaxNonces = 50_000, WrongCodes = 5;
+
+    private readonly ILogger<DeviceRegistry> _logger;
+    private readonly string _file;
+    private readonly Func<DateTime> _now;
+    private readonly object _lock = new();
+    private State _state = new();
+    private readonly Dictionary<string, Request> _pending = new();
+    private readonly Dictionary<string, (string Device, DateTime Until)> _tickets = new();
+    private readonly ConcurrentDictionary<string, DateTime> _nonces = new();
+    private readonly List<DateTime> _wrong = new();
+    private string _newSecret = "";          // authenticator being linked, not confirmed yet
+    private DateTime _savedVisits = DateTime.MinValue;
+
+    public DeviceRegistry(ILogger<DeviceRegistry> logger, string? file = null, Func<DateTime>? now = null)
+    {
+        _logger = logger;
+        _now = now ?? (() => DateTime.UtcNow);
+        _file = file ?? Environment.GetEnvironmentVariable("WEBUI_DEVICES_FILE") ?? "/app/data/devices.json";
+        if (!File.Exists(_file)) return;
+        // An unreadable file stops the start: opening the house to everybody because of it would be worse.
+        _state = JsonSerializer.Deserialize<State>(File.ReadAllText(_file)) ?? throw new InvalidDataException(_file);
+        _logger.LogInformation("event=devices_loaded count={Count}", _state.Devices.Count);
+    }
+
+    // ── What is kept ───────────────────────────────────────────────────────
+    public class State
+    {
+        public List<Device> Devices { get; set; } = new();
+        public string Authenticator { get; set; } = "";       // TOTP secret, base32
+        public long LastStep { get; set; }                    // a code works once
+        public List<string> Recovery { get; set; } = new();   // hashes, each used once
+        public bool Closed { get; set; }                      // true from the first recognised device on
+        public bool TelegramStopped { get; set; }
+    }
+    public class Device
+    {
+        public string Id { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Kind { get; set; } = "computer";        // phone | tablet | computer
+        public string Client { get; set; } = "site";          // app | site
+        public string Key { get; set; } = "";                 // public key (SPKI, base64) of the app
+        public string Secret { get; set; } = "";              // hash of the site's secret
+        public bool Blocked { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public List<Visit> Visits { get; set; } = new();      // newest first
+    }
+    public class Visit { public DateTime At { get; set; } public DateTime Until { get; set; } public bool Home { get; set; } }
+    public class Request
+    {
+        public string Id = "", Claim = "", Number = "", Name = "", Kind = "", Client = "", Key = "", Device = "", Token = "";
+        public bool Home;
+        public string Status = "pending";                     // pending | approved | refused
+        public DateTime Until;
+    }
+    public record Asked(string RequestId, string Claim, string Number, int ExpiresInSeconds);
+
+    // ── Reading ────────────────────────────────────────────────────────────
+    /// <summary>From the first recognised device on, the home network alone is not enough.</summary>
+    public bool Closed { get { lock (_lock) return _state.Closed; } }
+    public bool TelegramStopped { get { lock (_lock) return _state.TelegramStopped; } }
+    public bool HasAuthenticator { get { lock (_lock) return _state.Authenticator.Length > 0; } }
+    public int RecoveryLeft { get { lock (_lock) return _state.Recovery.Count; } }
+    public List<Device> Devices { get { lock (_lock) return JsonSerializer.Deserialize<List<Device>>(JsonSerializer.Serialize(_state.Devices))!; } }
+    public List<Request> Pending { get { lock (_lock) { Clean(); return _pending.Values.Where(r => r.Status == "pending").ToList(); } } }
+
+    // ── Entering ───────────────────────────────────────────────────────────
+    /// <summary>The device of a site secret (<c>d.id.secret</c>) or of a one-use ticket; null = not recognised.</summary>
+    public string? FromToken(string? token, bool home)
+    {
+        if (string.IsNullOrEmpty(token) || token.Length > 300) return null;
+        lock (_lock)
+        {
+            if (token.StartsWith("t.") && _tickets.Remove(Hash(token), out var t))
+                return t.Until >= _now() && Active(t.Device) is { } owner ? Seen(owner, home) : null;
+            var parts = token.Split('.');
+            if (parts.Length != 3 || parts[0] != "d" || Active(parts[1]) is not { Secret.Length: > 0 } d) return null;
+            return Same(d.Secret, Hash(parts[2])) ? Seen(d, home) : null;
+        }
+    }
+
+    /// <summary>The known, not blocked device with a key: asked before its request's body is read.</summary>
+    public bool HasKey(string id) { lock (_lock) return Active(id) is { Key.Length: > 0 }; }
+
+    /// <summary>A signed request of the app: right key, right moment, never seen before.</summary>
+    public string? FromSignature(string id, string time, string nonce, string sign, string method, string path, byte[] bodyHash, bool home)
+    {
+        string key;
+        lock (_lock) { if (Active(id) is not { Key.Length: > 0 } d) return null; key = d.Key; }
+        if (nonce.Length is < 16 or > 64 || !long.TryParse(time, out var ms)) return null;
+        var now = _now();
+        var off = ms - new DateTimeOffset(now, TimeSpan.Zero).ToUnixTimeMilliseconds();
+        if (Math.Abs((double)off) > ClockSlack.TotalMilliseconds) return null;
+        try
+        {
+            using var ec = ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(Convert.FromBase64String(key), out _);
+            if (!ec.VerifyData(Encoding.UTF8.GetBytes(SignedText(id, method, path, bodyHash, time, nonce)), Convert.FromBase64String(sign), HashAlgorithmName.SHA256))
+                return null;
+        }
+        catch (Exception e) when (e is FormatException or CryptographicException) { return null; }
+        // Remembered only after the signature is right: strangers cannot fill this list.
+        if (_nonces.Count > MaxNonces / 2)
+            foreach (var old in _nonces.Where(n => n.Value < now).Select(n => n.Key).ToList()) _nonces.TryRemove(old, out _);
+        if (_nonces.Count >= MaxNonces || !_nonces.TryAdd(id + nonce, now + 2 * ClockSlack)) return null;
+        lock (_lock) return Active(id) is { } device ? Seen(device, home) : null;
+    }
+
+    public static string SignedText(string id, string method, string path, byte[] bodyHash, string time, string nonce) =>
+        string.Join('\n', "hestia-1", id, method.ToUpperInvariant(), path, Convert.ToHexStringLower(bodyHash), time, nonce);
+
+    /// <summary>One entry in the next minute, for what cannot be signed (the chat's WebSocket).</summary>
+    public string Ticket(string deviceId)
+    {
+        var ticket = "t." + Random();
+        lock (_lock) { Clean(); _tickets[Hash(ticket)] = (deviceId, _now() + TicketLife); }
+        return ticket;
+    }
+
+    // ── A new device ───────────────────────────────────────────────────────
+    /// <summary>A device asks to enter; null = too many waiting, or a key that is not one.</summary>
+    public Asked? Ask(string name, string kind, string client, string key, bool home)
+    {
+        client = client == "app" ? "app" : "site";
+        if (client == "app" && !IsKey(key)) return null;
+        lock (_lock)
+        {
+            Clean();
+            if (_pending.Count >= MaxPending) return null;
+            string number;
+            do number = RandomNumberGenerator.GetInt32(10, 100).ToString(); while (_pending.Values.Any(p => p.Number == number));
+            var claim = Random();
+            var r = new Request
+            {
+                Id = Random()[..16], Claim = Hash(claim), Number = number, Home = home, Client = client, Until = _now() + PendingLife,
+                Name = Clip(name), Kind = kind is "phone" or "tablet" ? kind : "computer", Key = client == "app" ? key : "",
+            };
+            _pending[r.Id] = r;
+            _logger.LogInformation("event=device_asked client={Client} home={Home}", r.Client, home);
+            return new Asked(r.Id, claim, number, (int)PendingLife.TotalSeconds);
+        }
+    }
+
+    /// <summary>What became of a request, only for who made it. The site's secret is handed over once.</summary>
+    public (string Status, string Device, string Token)? Answer(string requestId, string claim)
+    {
+        lock (_lock)
+        {
+            Clean();
+            if (!_pending.TryGetValue(requestId, out var r) || !Same(r.Claim, Hash(claim))) return null;
+            if (r.Status != "pending") _pending.Remove(requestId);
+            return (r.Status, r.Device, r.Token);
+        }
+    }
+
+    public Request? Find(string requestId) { lock (_lock) { Clean(); return _pending.GetValueOrDefault(requestId); } }
+
+    public bool Approve(string requestId)
+    {
+        lock (_lock)
+        {
+            Clean();
+            if (!_pending.TryGetValue(requestId, out var r) || r.Status != "pending") return false;
+            (r.Device, r.Token) = Add(r.Name, r.Kind, r.Client, r.Key);
+            r.Status = "approved";
+            return true;
+        }
+    }
+
+    public bool Refuse(string requestId)
+    {
+        lock (_lock)
+        {
+            if (!_pending.TryGetValue(requestId, out var r) || r.Status != "pending") return false;
+            r.Status = "refused";
+            return true;
+        }
+    }
+
+    /// <summary>The very first device, from the home network that still enters freely; null once the house is closed.</summary>
+    public (string Device, string Token)? First(string name, string kind)
+    {
+        lock (_lock) return _state.Closed ? null : Add(Clip(name), kind is "phone" or "tablet" ? kind : "computer", "site", "");
+    }
+
+    private (string, string) Add(string name, string kind, string client, string key)
+    {
+        var d = new Device { Id = Random()[..16], Name = name, Kind = kind, Client = client, Key = key, CreatedAt = _now() };
+        var token = "";
+        if (client == "site") { var secret = Random(); d.Secret = Hash(secret); token = $"d.{d.Id}.{secret}"; }
+        _state.Devices.Add(d);
+        _state.Closed = true;
+        Save();
+        _logger.LogInformation("event=device_added client={Client} kind={Kind}", client, kind);
+        return (d.Id, token);
+    }
+
+    // ── Changing ───────────────────────────────────────────────────────────
+    public bool Rename(string id, string name) => Change(id, d => d.Name = Clip(name));
+    public bool SetBlocked(string id, bool blocked) => Change(id, d => d.Blocked = blocked);
+    public bool Remove(string id) { lock (_lock) { if (_state.Devices.RemoveAll(d => d.Id == id) == 0) return false; Save(); return true; } }
+    public void BlockAllBut(string id) { lock (_lock) { foreach (var d in _state.Devices.Where(d => d.Id != id)) d.Blocked = true; Save(); } }
+    public void StopTelegram(bool stop) { lock (_lock) { _state.TelegramStopped = stop; Save(); } }
+
+    private bool Change(string id, Action<Device> how)
+    {
+        lock (_lock)
+        {
+            if (_state.Devices.FirstOrDefault(d => d.Id == id) is not { } found) return false;
+            how(found);
+            Save();
+            return true;
+        }
+    }
+
+    // ── Authenticator app (TOTP, RFC 6238) and recovery codes ──────────────
+    public string NewAuthenticator() { lock (_lock) return _newSecret = Base32(RandomNumberGenerator.GetBytes(20)); }
+
+    /// <summary>The first right code links the app and gives the recovery codes, shown once; null = wrong code.</summary>
+    public List<string>? ConfirmAuthenticator(string code)
+    {
+        lock (_lock)
+        {
+            if (_newSecret.Length == 0 || TooManyWrong()) return null;
+            var step = Step(_newSecret, code, 0);
+            if (step == 0) { _wrong.Add(_now()); return null; }
+            var codes = Enumerable.Range(0, 8).Select(_ => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(5))).ToList();
+            (_state.Authenticator, _state.LastStep, _newSecret) = (_newSecret, step, "");
+            _state.Recovery = codes.Select(Hash).ToList();
+            Save();
+            return codes.Select(c => c[..5] + "-" + c[5..]).ToList();
+        }
+    }
+
+    /// <summary>A code of the authenticator, or a recovery code; each works once, five wrong ones stop for a while.</summary>
+    public bool CheckCode(string? code)
+    {
+        var clean = new string((code ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        lock (_lock)
+        {
+            if (clean.Length == 0 || TooManyWrong()) return false;
+            if (_state.Authenticator.Length > 0 && Step(_state.Authenticator, clean, _state.LastStep) is > 0 and var step)
+                _state.LastStep = step;
+            else if (!_state.Recovery.Remove(Hash(clean))) { _wrong.Add(_now()); return false; }
+            Save();
+            return true;
+        }
+    }
+
+    private bool TooManyWrong() { _wrong.RemoveAll(t => t < _now() - ClockSlack); return _wrong.Count >= WrongCodes; }
+
+    private long Step(string secret, string code, long after)
+    {
+        var now = new DateTimeOffset(_now(), TimeSpan.Zero).ToUnixTimeSeconds() / 30;
+        long found = 0;
+        for (var s = now - 1; s <= now + 1; s++) if (s > after && Same(Code(secret, s), code)) found = s;
+        return found;
+    }
+
+    public static string Code(string secret, long step)
+    {
+        var counter = BitConverter.GetBytes(step);
+        if (BitConverter.IsLittleEndian) Array.Reverse(counter);
+        var h = HMACSHA1.HashData(FromBase32(secret), counter);
+        var o = h[^1] & 15;
+        return ((((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3]) % 1_000_000).ToString("D6");
+    }
+
+    private const string Letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+    private static string Base32(byte[] data)
+    {
+        var bits = string.Concat(data.Select(b => Convert.ToString(b, 2).PadLeft(8, '0')));
+        return string.Concat(Enumerable.Range(0, bits.Length / 5).Select(i => Letters[Convert.ToInt32(bits.Substring(i * 5, 5), 2)]));
+    }
+    private static byte[] FromBase32(string text)
+    {
+        var bits = string.Concat(text.Select(c => Convert.ToString(Letters.IndexOf(c), 2).PadLeft(5, '0')));
+        return Enumerable.Range(0, bits.Length / 8).Select(i => Convert.ToByte(bits.Substring(i * 8, 8), 2)).ToArray();
+    }
+
+    // ── Inside ─────────────────────────────────────────────────────────────
+    private Device? Active(string id) => _state.Devices.FirstOrDefault(d => d.Id == id && !d.Blocked);
+
+    /// <summary>One visit per place while the pauses stay under an hour; written at most every few minutes.</summary>
+    private string Seen(Device d, bool home)
+    {
+        var now = _now();
+        if (d.Visits.Count > 0 && d.Visits[0].Home == home && now - d.Visits[0].Until < TimeSpan.FromHours(1)) d.Visits[0].Until = now;
+        else
+        {
+            d.Visits.Insert(0, new Visit { At = now, Until = now, Home = home });
+            if (d.Visits.Count > MaxVisits) d.Visits.RemoveRange(MaxVisits, d.Visits.Count - MaxVisits);
+        }
+        if (now - _savedVisits > ClockSlack)
+            try { Save(); } catch (IOException e) { _logger.LogWarning("[🔄] event=devices_visit_not_saved error={Error}", e.Message); }
+        return d.Id;
+    }
+
+    private void Clean()
+    {
+        var now = _now();
+        foreach (var id in _pending.Where(p => p.Value.Until < now).Select(p => p.Key).ToList()) _pending.Remove(id);
+        foreach (var t in _tickets.Where(t => t.Value.Until < now).Select(t => t.Key).ToList()) _tickets.Remove(t);
+    }
+
+    /// <summary>Written aside and moved over: a power cut never leaves half a file.</summary>
+    private void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
+        var tmp = _file + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(_state));
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        File.Move(tmp, _file, overwrite: true);
+        _savedVisits = _now();
+    }
+
+    private static bool IsKey(string key)
+    {
+        try
+        {
+            using var ec = ECDsa.Create();
+            ec.ImportSubjectPublicKeyInfo(Convert.FromBase64String(key), out _);
+            return ec.KeySize == 256;
+        }
+        catch (Exception e) when (e is FormatException or CryptographicException) { return false; }
+    }
+    private static string Clip(string? s) { s = new string((s ?? "").Where(c => !char.IsControl(c)).ToArray()).Trim(); return s.Length > 60 ? s[..60] : s; }
+    private static string Random() => Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
+    private static string Hash(string s) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(s)));
+    private static bool Same(string a, string b) => CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(a), Encoding.UTF8.GetBytes(b));
+}

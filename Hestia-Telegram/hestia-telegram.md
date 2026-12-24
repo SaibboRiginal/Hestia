@@ -221,6 +221,7 @@ the personal setting `themis.personal.language` (`docs/work/2026-11-14-personal-
 |---|---|---|
 | `POST` | `/api/notify` | Hermes notification client (notification / update / retract, see Notifications) |
 | `POST` | `/api/webapp/verify` | WebUI via Hub: `{init_data}` → `{ok: true, user_id}` or 403 `{ok: false, reason}` (Mini App login) |
+| `POST` | `/api/access` | WebUI via Hub: `{stopped: true\|false}`. Lost phone or stolen account: the bot answers nobody, sends nothing and the Mini App no longer enters, until it is let in again from a recognised device (file `data/stopped`, survives restarts) |
 | `POST` | `/api/events/registry-changed` | Hub: tools changed → catalog refresh |
 | `POST` | `/api/chat-queue/drain` | Chronos: Oracle is back, answer queued messages |
 | `GET` | `/health` | Service health |

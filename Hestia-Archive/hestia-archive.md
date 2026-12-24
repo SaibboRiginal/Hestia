@@ -325,3 +325,5 @@ of the modules) held all the connections and all the threads against each other:
 Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feedback can be asked in the chat (area `archive`).
 
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
+
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).

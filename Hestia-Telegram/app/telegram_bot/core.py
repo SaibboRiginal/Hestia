@@ -41,7 +41,25 @@ ALLOWED_USER_ID = os.getenv("ALLOWED_USER_ID")
 # answers nobody (it can command Forge to change Hestia's own code).
 def is_allowed_user(user_id) -> bool:
     allowed = {x.strip() for x in str(ALLOWED_USER_ID or "").split(",") if x.strip()}
-    return bool(allowed) and str(user_id) in allowed
+    return not stopped() and bool(allowed) and str(user_id) in allowed
+
+
+# Lost phone or stolen account (dossier 2026-12-24-app-on-phone-and-tablet): the site stops this client, the bot obeys
+# and tells nobody anything until the owner lets it back in from a recognised device. A file, so a restart keeps it.
+STOPPED_FILE = os.getenv("TELEGRAM_STOPPED_FILE", "data/stopped")
+
+
+def stopped() -> bool:
+    return os.path.exists(STOPPED_FILE)
+
+
+def set_stopped(value: bool) -> None:
+    if value:
+        os.makedirs(os.path.dirname(STOPPED_FILE) or ".", exist_ok=True)
+        with open(STOPPED_FILE, "w", encoding="utf-8"):
+            pass
+    elif os.path.exists(STOPPED_FILE):
+        os.remove(STOPPED_FILE)
 
 
 # Notification alias: other services send target "owner" (or nothing) and only

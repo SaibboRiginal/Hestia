@@ -320,3 +320,5 @@ fails. The title is written without the assistant's voice, in the owner's langua
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 `system_analysis` is read-only (`MCPTool(read_only=True)`): a question gets it and no «Done» appears.
+
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).

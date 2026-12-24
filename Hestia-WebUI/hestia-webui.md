@@ -55,12 +55,14 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 | POST | `/api/webui/auth/login` | Validate access token |
 | POST | `/api/webui/auth/telegram` | Mini App login: `{initData}` (Telegram's signed launch data) → Telegram verifies it via Hub (`/api/webapp/verify`, owner only, ≤ 24 h) → `{status, token, expiresInSeconds}` (12-hour session token next to the main token; no token needed to call it) |
 | GET | `/api/webui/auth/status` | Token status |
-| GET | `/api/webui/auth/access` | `{local, tokenRequired}` — asked by the browser at start, no token needed |
+| GET | `/api/webui/auth/access` | `{local, tokenRequired, deviceNeeded}` — asked by the browser at start, no token needed |
 | GET | `/api/webui/plugins/catalog` | Client plugins (Hub catalog `client=webui`), 15 s cache |
 | GET | `/api/webui/plugins/{module}/bundle/{file}` | Module WebUI bundle file (via Hub) |
 | ANY | `/api/webui/plugins/{module}/call/{path}` | Plugin → its own module; 403 outside its `api_prefix` (the prefix without its last `/` is allowed) |
 | GET | `/api/ai/widgets?q=` · `/api/ai/dashboards` | Assistant tools `webui_widgets` / `webui_dashboards` (internal, via Hub) |
 | POST | `/api/ai/mcp` | Same tools as MCP JSON-RPC (`capabilities.mcp_endpoint`, domains system/settings); was `/mcp` before 2026-10-18 |
+| POST | `/api/webui/devices/ask` · `ask/{id}` | A new device asks to enter `{name, kind, client, key?}` → `{request_id, number, claim}`; then looks at its request `{claim, code?}` → `waiting` / `refused` / `approved` + token. The only two open to whoever is not recognised |
+| GET · POST · PUT · DELETE | `/api/webui/devices…` | Devices and access: list, `first`, `waiting/{id}/approve\|refuse`, rename, `{id}/block`, `{id}/unblock`, remove, `telegram/resume`, `ticket`, `authenticator`, `authenticator/confirm` (see «Devices and access») |
 | POST | `/mcp` | **Public MCP door for external AIs** (`McpDoorController`): body + `Authorization: Bearer` → Hub → Hestia-MCP `/mcp/external` (token, scope, rate limit there); no WebUI login, always a token, also at home. GET/DELETE → 405 |
 | GET | `/.well-known/oauth-protected-resource[/mcp]` · `/.well-known/oauth-authorization-server` | OAuth metadata (`OAuthDoorController` → Hub → Hestia-MCP, with `X-Hestia-Public-Base`) |
 | POST | `/oauth/register` · `/oauth/token` · `/oauth/revoke` | OAuth 2.1 for claude.ai / ChatGPT connectors (form or JSON body + `Authorization` forwarded) |
@@ -571,6 +573,23 @@ docker compose -f Hestia-WebUI/docker-compose.yml up --build -d
 Multi-stage build: Angular (node) → .NET SDK → ASP.NET runtime.
 Built Angular app served as static files from `wwwroot/`.
 
+## Devices and access
+
+Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `DevicesController`, dossier
+`docs/work/2026-12-24-app-on-phone-and-tablet`. State in `/app/data/devices.json` (`WEBUI_DEVICES_FILE`), secrets as hashes.
+
+- **Closed or open**: until a first device is recognised the house works as before (open at home, token from outside).
+  «Recognise this device» closes it: from then on every device asks once, at home too, and Telegram's old login link no
+  longer enters. Sessions opened inside Telegram stay.
+- **Entering**: the new device shows a two-digit number; a recognised one sees the same number and approves (a notice
+  says it). From outside home the approval also needs the authenticator's code. With no other device: a recovery code.
+- **Who is who**: the site keeps a random secret of its own (`d.<id>.<secret>`, stored as a hash); the app at the fixed
+  https address signs every request with a key that never leaves the device (ECDSA P-256; time and one-use number inside,
+  so a copied request is refused). Chat over WebSocket enters with a one-use ticket of 60 seconds.
+- **Authenticator**: TOTP of six digits, checked here, no service; 8 recovery codes shown once. A code works once; five
+  wrong ones stop the check for five minutes. The QR code is drawn by `core/qr.ts`.
+- **Lost device**: blocked at once; with it, if asked, Telegram stops (`/api/access`) and the way from outside closes.
+
 ## Security
 
 - Single-user, single-active-token policy
@@ -583,6 +602,8 @@ Built Angular app served as static files from `wwwroot/`.
 - Public URL: set explicitly by `cloudflare-tunnel.bat` (wins); Host-header auto-detection only for real
   Cloudflare traffic (`Cf-Connecting-Ip`) on allowed suffixes — an arbitrary Host could redirect the login
   link (and the token) to another domain
+- Internal calls (`/api/webui/admin/*`, `/api/notify`, `/api/settings/*`, `/api/ai/mcp`) answer only to Hestia's own
+  containers (`LocalAccess.IsInside`: same Docker network, not its gateway), never to the home network
 - Admin API guarded (see Endpoints); Telegram mints tokens only through it (no local fallback, no token in Archive memory)
 - Rate limiting TBD
 - Token state = SHA-256(token + salt) with its own persisted salt in `/app/data/token_state.json`

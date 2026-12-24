@@ -314,7 +314,7 @@ function Test-Ports {
         if (-not $from -or $from.Replace('/', '\').TrimEnd('\') -eq ([string]$Dir).Replace('/', '\').TrimEnd('\')) { return }
     }
     $busy = @(); $hestia = @(); $others = @()
-    $ports = if ($script:Role -eq 'satellite') { @(19001, 19021, 19014) } else { @(19001, 19002, 19015, 5432) }
+    $ports = if ($script:Role -eq 'satellite') { @(19001, 19031) } else { @(19001, 19031, 19002, 19015, 5432) }
     foreach ($port in $ports) {
         if (-not (Get-NetTCPConnection -State Listen -LocalPort $port -ErrorAction SilentlyContinue)) { continue }
         $busy += $port
@@ -556,11 +556,11 @@ function Resolve-Role {
     Write-Log "role role=$($script:Role) lan_ip=$($script:LanIp)"
 }
 
-function Get-CentralUrl {   # 192.168.1.10 -> http://192.168.1.10:19001
+function Get-CentralUrl {   # 192.168.1.10 -> http://192.168.1.10:19031
     $url = $Central.Trim().TrimEnd('/')
     if ($url.EndsWith('/api')) { $url = $url.Substring(0, $url.Length - 4) }
     if ($url -notmatch '^https?://') { $url = "http://$url" }
-    if (($url -replace '^https?://', '') -notmatch ':') { $url = "${url}:19001" }
+    if (($url -replace '^https?://', '') -notmatch ':') { $url = "${url}:19031" }
     return $url
 }
 

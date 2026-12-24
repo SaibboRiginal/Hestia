@@ -143,3 +143,5 @@ Going over the last days again without a mailbox that answers says what to check
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 The area also names the letters still waiting for an answer.
+
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).

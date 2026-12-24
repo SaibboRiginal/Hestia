@@ -6,7 +6,7 @@ services:
     container_name: hestia_hermes
     restart: always
     ports:
-      - "19005:19005"  # Hermes API port
+      - "127.0.0.1:19005:19005"  # Hermes API port
     env_file:
       - ./src/.env
     environment:
