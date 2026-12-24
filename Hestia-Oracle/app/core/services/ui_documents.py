@@ -14,21 +14,14 @@ import logging
 import threading
 import uuid
 from typing import Any
+from hestia_common import file_kinds
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_oracle.ui_documents")
 
+_FAILED_KEPT = 30
+_failed: dict[str, str] = {}    # files added from the page that could not be read or kept: {document_id: name}
 SESSION = "webui-documents"   # Archive needs a session id: documents added from the page share this one
-_ACCEPTED_PREFIXES = ("image/", "audio/", "video/", "text/")
-_ACCEPTED = {
-    "application/pdf", "application/json", "application/xml", "application/yaml", "application/x-yaml",
-    "application/msword", "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
-    "application/vnd.oasis.opendocument.presentation",
-}
 
 
 class DocumentError(Exception):
@@ -36,10 +29,6 @@ class DocumentError(Exception):
         super().__init__(detail)
         self.status = status
         self.detail = detail
-
-
-def accepted(mime: str) -> bool:
-    return mime.startswith(_ACCEPTED_PREFIXES) or mime in _ACCEPTED
 
 
 def _archive(engine, method: str, path: str, body: dict | None = None, query: dict | None = None,
@@ -76,6 +65,7 @@ def list_documents(engine, limit: int = 100, domain: str = "", permanent: bool |
     rows = _archive(engine, "GET", "api/documents", query=query) or []
     docs = [_row(d) for d in rows if isinstance(d, dict)]
     return {"status": "ok", "count": len(docs), "documents": docs,
+            "failed": [{"document_id": i, "name": n} for i, n in list(_failed.items())],   # added here, not readable
             "domains": sorted({d["domain"] for d in docs})}
 
 
@@ -83,7 +73,11 @@ def search(engine, query: str, limit: int = 8) -> dict:
     q = (query or "").strip()
     if not q:
         raise DocumentError(400, "query required")
-    chunks = engine._doc_rag.search_relevant_chunks(q, None, None, limit=max(1, min(int(limit or 8), 20))) or []
+    try:
+        chunks = engine._doc_rag.search_relevant_chunks(q, None, None, limit=max(1, min(int(limit or 8), 20)),
+                                                        strict=True) or []
+    except Exception as exc:
+        raise DocumentError(502, tr("The search did not work, try again")) from exc
     return {"status": "ok", "query": q, "count": len(chunks), "chunks": chunks}
 
 
@@ -101,8 +95,8 @@ def set_permanent(engine, document_id: str, permanent: bool) -> dict:
 
 def ingest(engine, name: str, mime: str, data_b64: str, max_bytes: int) -> dict:
     """Start archiving one file (background, like a chat attachment). The document appears in the list when done."""
-    mime = (mime or "application/octet-stream").split(";")[0].strip().lower()
-    if not accepted(mime):
+    mime = file_kinds.mime_of(name, mime)
+    if not file_kinds.readable(mime):
         raise DocumentError(415, tr("File type not supported: {0}", mime))
     raw = data_b64.split(",", 1)[1] if data_b64.startswith("data:") and "," in data_b64 else data_b64
     try:
@@ -115,9 +109,19 @@ def ingest(engine, name: str, mime: str, data_b64: str, max_bytes: int) -> dict:
         raise DocumentError(413, tr("File too large: maximum {0} MB", max_bytes // (1024 * 1024)))
     document_id = uuid.uuid4().hex
     model = getattr(getattr(engine, "_agents", None), "generic_model_name", "") or ""
-    threading.Thread(target=engine._archiver.archive,
-                     args=(file_bytes, mime, "", document_id, SESSION, None, name or None, model),
-                     daemon=True).start()
+
+    def run() -> None:
+        try:
+            kept = engine._archiver.archive(file_bytes, mime, "", document_id, SESSION, None, name or None, model)
+        except Exception as exc:
+            logger.warning("[🔄] event=ui_document_ingest_failed id=%s error=%s", document_id, str(exc)[:200])
+            kept = False
+        if kept is False:
+            _failed[document_id] = name or mime
+            for old in list(_failed)[:-_FAILED_KEPT]:
+                _failed.pop(old, None)
+
+    threading.Thread(target=run, daemon=True).start()
     logger.info("event=ui_document_ingest_started id=%s mime=%s size=%d", document_id, mime, len(file_bytes))
     return {"status": "ingesting", "document_id": document_id, "filename": name, "mime_type": mime,
             "file_size_bytes": len(file_bytes)}

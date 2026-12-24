@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 
-from .catalog import MUSCLE_GROUPS
+from .catalog import MUSCLE_GROUPS, MUSCLES
 from .records import Data, is_hard, local_date, period_next, period_start
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -77,6 +77,7 @@ def label(goal: dict, data: Data | None = None, templates: dict | None = None) -
     if scope == "any":
         return (tr("Workout once {0}", per) if times == 1 else tr("Workout {0} times {1}", times, per))
     if scope == "muscle":
-        return f"{(goal.get('target_id') or '').capitalize()} {times} {per}"
+        target = str(goal.get("target_id") or "")
+        return f"{tr(MUSCLES.get(target) or target.capitalize())} {times} {per}"
     name = (templates or {}).get(goal.get("target_id"), {}).get("name") or tr("Workout plan")
     return f"{name} {times} {per}"

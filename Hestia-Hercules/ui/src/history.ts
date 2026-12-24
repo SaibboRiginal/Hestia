@@ -5,7 +5,7 @@
 import { HestiaElement, html, css, nothing, plural, locale, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, nowIso, uuid } from './data';
 import { LocalPage } from './templates';
-import { FEEDBACK_TAGS, SET_TYPE_LABEL, dayLabel, herculesStyles, kg, minutes, num, parseNum, relDays, setLabel, timeLabel, usesWeight } from './util';
+import { FEEDBACK_TAGS, SET_TYPE_LABEL, dayLabel, e1rm, herculesStyles, kg, localDay, minutes, num, parseNum, relDays, setLabel, timeLabel, usesWeight } from './util';
 
 function summary(L: any, s: any) {
   const sets = L.setsOf(s.id).filter((x: any) => x.type !== 'warmup' && x.completed !== false);
@@ -65,7 +65,7 @@ export class HerculesHistory extends LocalPage {
           const sm = summary(L, s);
           return html`${head}<div class="li" @click=${() => this.host.navigate('history/' + s.id)}>
             <div class="d small muted"><b>${d.getDate()}</b>${d.toLocaleDateString(locale(), { weekday: 'short' })}</div>
-            <div class="grow"><div class="truncate">${s.name}${s.source === 'quick' ? html` <span class="pill">${tr("recorded")}</span>` : s.source === 'import' ? html` <span class="pill">${tr("imported")}</span>` : nothing}</div>
+            <div class="grow"><div class="truncate">${s.name}${s.source === 'quick' ? html` <span class="pill">${tr("recorded")}</span>` : ['import', 'strong', 'hevy'].includes(s.source) ? html` <span class="pill">${tr("imported")}</span>` : nothing}</div>
               <div class="small muted">${plural(sm.exercises, 'exercise', 'exercises')} · ${sm.sets} ${tr("sets")}${sm.volume ? ` · ${num(sm.volume)} kg` : ''}${sm.minutes ? ` · ${minutes(sm.minutes)}` : ''}</div></div>
             ${s.perceived_effort ? html`<span class="pill">${tr("RPE")} ${s.perceived_effort}</span>` : nothing}</div>`;
         })}
@@ -74,7 +74,7 @@ export class HerculesHistory extends LocalPage {
       <div class="card col"><h3>${tr("Import and export")}</h3>
         <div class="small muted">${tr("Import the history from Strong or Hevy (CSV exported from the app). Importing the same file again creates no duplicates.")}</div>
         <div class="row wrap">
-          <label class="chip">${tr("Choose CSV file")}<input type="file" accept=".csv,text/csv" hidden @change=${(e: any) => e.target.files?.[0] && this.preview(e.target.files[0])}></label>
+          <label class="chip">${tr("Choose CSV file")}<input type="file" accept=".csv,text/csv" hidden @change=${(e: any) => { const f = e.target.files?.[0]; if (f) this.preview(f); e.target.value = ''; }}></label>
           <hxk-button size="sm" variant="ghost" @click=${() => this.download('csv')}>${tr("Export CSV")}</hxk-button>
           <hxk-button size="sm" variant="ghost" @click=${() => this.download('json')}>${tr("Export JSON")}</hxk-button>
         </div>
@@ -156,7 +156,7 @@ export class HerculesSession extends LocalPage {
       ${prs.length ? html`<div class="card col"><h3><hxk-icon name="trophy" size=${16} tone="warning"></hxk-icon> ${tr("Records")}</h3>${prs.map(p => html`<div class="row"><hxk-badge tone="success">PR</hxk-badge><span class="grow">${p.exercise}: ${p.label}</span>
         <span class="tnum">${kg(p.value)}${p.previous ? html` <span class="muted small">${tr("(before")} ${kg(p.previous)})</span>` : nothing}</span></div>`)}</div>` : nothing}
       ${this.editing ? html`<div class="card row wrap"><label class="small row">${tr("Date")}
-          <input class="in" type="date" .value=${s.started_at.slice(0, 10)} @change=${(e: any) => this.moveDate(e.target.value)}></label>
+          <input class="in" type="date" .value=${localDay(s.started_at)} @change=${(e: any) => this.moveDate(e.target.value)}></label>
           <span class="grow"></span><hxk-button variant="danger" icon="trash" @click=${() => this.removeIt()}>${tr("Delete workout")}</hxk-button></div>` : nothing}
       ${(s.exercises || []).map((b: any) => {
         const ex = exs.get(b.exercise_id);
@@ -175,7 +175,7 @@ export class HerculesSession extends LocalPage {
               <hxk-button size="sm" variant="ghost" icon="x" @click=${() => L.remove('set', x.id)}></hxk-button>`)}</div>
               <div><hxk-button size="sm" variant="ghost" icon="plus" @click=${() => this.addSet(b, mine)}>${tr('One more set')}</hxk-button></div>`
             : html`<div class="sets">${mine.map(x => html`<span class="n">${x.type === 'warmup' ? 'R' : ++n}</span><span>${setLabel(x, ex?.kind)}${x.rpe ? html` <span class="muted small">@${x.rpe}</span>` : nothing}</span>
-              <span class="small muted">${weight && x.reps && x.weight_kg && x.type !== 'warmup' ? '1RM ' + kg(Math.round(x.weight_kg * (1 + x.reps / 30) * 10) / 10) : ''}</span>`)}</div>`}
+              <span class="small muted">${ex?.kind === 'weight_reps' && x.type !== 'warmup' && e1rm(x.weight_kg, x.reps) ? '1RM ' + kg(Math.round(e1rm(x.weight_kg, x.reps, L.settings.e1rm_formula)! * 10) / 10) : ''}</span>`)}</div>`}
         </div>`;
       })}
       ${s.notes ? html`<div class="card"><h3>${tr("Notes")}</h3><div>${s.notes}</div></div>` : nothing}
@@ -196,9 +196,11 @@ export class HerculesSession extends LocalPage {
   private moveDate(day: string) {
     if (!day) return;
     const s = this.s;
-    const shift = Date.parse(day + s.started_at.slice(10)) - Date.parse(s.started_at);
+    const at = new Date(s.started_at), [y, m, d] = day.split('-').map(Number);
+    at.setFullYear(y, m - 1, d);                                   // the same hour of the clock, on the other day
+    const shift = at.getTime() - Date.parse(s.started_at);
     if (isNaN(shift) || !shift) return;
-    const started = new Date(Date.parse(s.started_at) + shift).toISOString();
+    const started = at.toISOString();
     const ended = s.ended_at ? new Date(Date.parse(s.ended_at) + shift).toISOString() : null;
     this.L.put('session', s.id, { ...s, started_at: started, ended_at: ended });
     for (const x of this.L.setsOf(s.id)) this.L.put('set', x.id, { ...x, session_at: started });

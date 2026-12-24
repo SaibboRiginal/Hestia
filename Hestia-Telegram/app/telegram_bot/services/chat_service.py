@@ -19,6 +19,7 @@ import requests
 from telegram_bot import catalog, core, store, ui
 from telegram_bot.services import assistant_questions, chat_queue, chat_wait, reactions, stickers, voice_service
 from telegram_bot.services.reply_renderer import ReplyRenderer
+from hestia_common import file_kinds
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_telegram.chat_service")
@@ -441,20 +442,6 @@ def handle_confirmation(call) -> None:
 # ── files, voice notes ───────────────────────────────────────────────────────
 
 _PHOTO_MIME = "image/jpeg"
-ACCEPTED_MIMES = {
-    "image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif", "image/heic", "image/heif", "image/bmp",
-    "image/tiff", "application/pdf",
-    "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg", "audio/vorbis", "audio/flac", "audio/aac",
-    "audio/x-aac", "audio/m4a", "audio/mp4",
-    "video/mp4", "video/mpeg", "video/webm", "video/ogg", "video/quicktime", "video/x-msvideo",
-    "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/msword",
-    "application/vnd.oasis.opendocument.text", "application/vnd.oasis.opendocument.spreadsheet",
-    "application/vnd.oasis.opendocument.presentation",
-    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.ms-excel",
-    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    "text/plain", "text/csv", "text/markdown", "text/html", "application/json", "application/xml", "text/xml",
-    "application/x-yaml", "application/yaml",
-}
 # A file with no caption: hidden request for the model (English); the answer follows the owner's language.
 _DEFAULT_MSG = {"audio": "Transcribe and summarise this audio.", "voice": "Transcribe this voice message.",
                 "video": "Transcribe and summarise this video.", "video_note": "Transcribe this video message."}
@@ -523,7 +510,7 @@ def _file_info(message) -> tuple[str, str, str | None] | None:
                "document": "application/octet-stream"}.get(ct, "application/octet-stream")
     mime = (getattr(obj, "mime_type", None) or default).split(";")[0].strip().lower()
     name = getattr(obj, "file_name", None) or (f"{ct}.{mime.split('/')[-1]}" if ct != "document" else None)
-    return obj.file_id, mime, name
+    return obj.file_id, file_kinds.mime_of(name, mime), name
 
 
 def handle_file_as_document(message) -> None:
@@ -535,9 +522,7 @@ def handle_file_as_document(message) -> None:
         core.bot.reply_to(message, ui.error(tr("I don't read this file type"), ""), parse_mode="HTML")
         return
     file_id, mime_type, filename = info
-    is_text_like = mime_type.startswith("text/") or mime_type in (
-        "application/json", "application/xml", "application/yaml", "application/x-yaml")
-    if mime_type not in ACCEPTED_MIMES and not is_text_like:
+    if not file_kinds.readable(mime_type):
         core.bot.reply_to(message, ui.error(tr("I don't read this format"),
                                             tr("Send me photos, PDFs, audio, video, Word or LibreOffice documents, Excel sheets, text, JSON or CSV.")), parse_mode="HTML")
         return

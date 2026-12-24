@@ -3,7 +3,7 @@
  * .env as ORACLE_KEY_<NAME>), reusable chains of provider/model steps (order = fallback, quota state per step),
  * every use case declared by a module → chain / mode / thinking. Saves through Themis (PUT /api/ui/models/<part>).
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
 import { API } from './util';
 
 type Opt = { value: string; label: string };
@@ -11,13 +11,13 @@ type Opt = { value: string; label: string };
 function when(iso: string): string {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return iso;
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
   return d.toDateString() === new Date().toDateString() ? tr('at {0}', time)
-    : tr('on {0} at {1}', d.toLocaleDateString([], { day: '2-digit', month: '2-digit' }), time);
+    : tr('on {0} at {1}', d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' }), time);
 }
 
 const THINKING: Opt[] = [{ value: '', label: tr('As suggested') }, { value: 'auto', label: tr('Automatic') },
-  { value: 'true', label: tr('Yes') }, { value: 'false', label: 'No' }];
+  { value: 'true', label: tr('Yes') }, { value: 'false', label: tr('No') }];
 
 function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v ?? {})); }
 
@@ -176,10 +176,15 @@ export class OracleModels extends HestiaElement {
     </hxk-card>`;
   }
 
+  /** Why a typed name was not taken (nothing said when the owner left the box empty). */
+  private refuse(raw: string | null, name: string) {
+    if (raw?.trim()) this.host.toast(name ? tr('This name is already used') : tr('Use letters a-z or numbers in the name'), 'warning');
+  }
+
   private async addProvider() {
     const raw = window.prompt(tr('Name of the new provider (e.g. openrouter). Save it, then type its key on its card.'));
     const name = slug(raw || '');
-    if (!name || this.providers[name]) return;
+    if (!name || this.providers[name]) { this.refuse(raw, name); return; }
     this.providers = { ...this.providers, [name]: { type: 'openai', label: raw!.trim(), url: '' } };
     this.touch('providers');
   }
@@ -216,7 +221,7 @@ export class OracleModels extends HestiaElement {
   private addChain() {
     const raw = window.prompt(tr('Name of the new chain (e.g. cheap)'));
     const name = slug(raw || '');
-    if (!name || this.chains[name]) return;
+    if (!name || this.chains[name]) { this.refuse(raw, name); return; }
     this.chains = { ...this.chains, [name]: { label: raw!.trim(), steps: [] } };
     this.touch('chains');
   }
@@ -232,9 +237,9 @@ export class OracleModels extends HestiaElement {
   // ── use cases ──────────────────────────────────────────────────────────
   private ucRow(u: any) {
     const o = this.overrides[u.id] || {};
-    const chainOpts: Opt[] = [{ value: '', label: tr("Suggested ({0})", u.chain || 'general') },
+    const chainOpts: Opt[] = [{ value: '', label: tr("Suggested ({0})", this.chains[u.chain || 'general']?.label || u.chain || 'general') },
       ...Object.entries<any>(this.chains).map(([n, c]) => ({ value: n, label: c.label || n }))];
-    const modeOpts: Opt[] = [{ value: '', label: tr("Suggested ({0})", u.mode || 'follow') }, ...(this.data?.modes || [])];
+    const modeOpts: Opt[] = [{ value: '', label: tr("Suggested ({0})", (this.data?.modes || []).find((m: Opt) => m.value === (u.mode || 'follow'))?.label || u.mode || 'follow') }, ...(this.data?.modes || [])];
     const set = (k: string, v: string) => {
       const next = { ...o, [k]: v }; if (!v) delete next[k];
       const all: Record<string, any> = { ...this.overrides, [u.id]: next }; if (!Object.keys(next).length) delete all[u.id];

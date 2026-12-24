@@ -88,6 +88,7 @@ class DocumentAnalyser:
             full_prompt += f"\n\nCLIENT_INSTRUCTIONS:\n{str(client_instructions).strip()}"
 
         final_answer = ""
+        failed: list[str] = []       # why there is no answer about the file: then nothing goes in the archive
 
         handed = None if (is_audio or is_video) else self._try_handoff(
             file_bytes, mime_type, user_message, session_id, filename)
@@ -107,11 +108,11 @@ class DocumentAnalyser:
 
         if needs_local_audio:
             final_answer = yield from self._answer_via_transcript(
-                file_bytes, mime_type, user_message, client_instructions
+                file_bytes, mime_type, user_message, client_instructions, failed
             )
         else:
             final_answer = self._answer_via_llm(
-                file_bytes, mime_type, full_prompt)
+                file_bytes, mime_type, full_prompt, failed)
 
         # Persist chat turn
         self._save_history(session_id, filename or mime_type,
@@ -120,7 +121,9 @@ class DocumentAnalyser:
         # Archive document in background
         document_id = uuid.uuid4().hex
         max_bytes = _max_archive_bytes()
-        if len(file_bytes) <= max_bytes:
+        if failed:
+            logger.warning("[🔄] event=analyser_not_archived mime=%s reason=%s", mime_type, failed[0])
+        elif len(file_bytes) <= max_bytes:
             threading.Thread(
                 target=self._archiver.archive,
                 args=(file_bytes, mime_type, final_answer, document_id,
@@ -170,11 +173,13 @@ class DocumentAnalyser:
         mime_type: str,
         user_message: str,
         client_instructions: str | None,
+        failed: list[str],
     ) -> Generator[str, None, str]:
         """Transcribe audio (voice module) then answer via text LLM. Yields status lines."""
         yield stream_emitter.emit_status(tr("🔊 Transcribing..."))
         transcript = transcription.transcribe_audio(file_bytes, mime_type)
         if not transcript:
+            failed.append("no_transcript")
             return tr("⚠️ I can't transcribe the audio. Try sending a file in a supported format (mp3, wav, ogg, m4a).")
 
         text_prompt = (
@@ -192,7 +197,7 @@ class DocumentAnalyser:
         except Exception:
             return tr("📝 Transcript:\n\n{0}", transcript[:2000])
 
-    def _answer_via_llm(self, file_bytes: bytes, mime_type: str, full_prompt: str) -> str:
+    def _answer_via_llm(self, file_bytes: bytes, mime_type: str, full_prompt: str, failed: list[str]) -> str:
         """Send file to the analyst chain, then local-text last resort."""
         try:
             return self._analyst.ask_with_attachment(
@@ -214,6 +219,7 @@ class DocumentAnalyser:
             except Exception:
                 pass
 
+        failed.append("no_answer")
         return tr("⚠️ I can't analyse the document right now.")
 
     def _save_user(self, session_id: str, file_label: str, user_message: str) -> bool:

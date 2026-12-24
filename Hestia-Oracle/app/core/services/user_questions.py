@@ -66,13 +66,13 @@ def resume_message(entry: dict, answer: str) -> str:
     prompt = str(entry.get("prompt") or "").strip()
     answer = str(answer or "").strip()
     if entry.get("kind") == "confirm":
-        answer = {"yes": "Yes", "no": "No"}.get(answer.lower(), answer)
+        answer = {"yes": tr("Yes"), "no": tr("No")}.get(answer.lower(), answer)
     if entry.get("kind") == "multi_choice":
         parts = [p.strip() for p in answer.split("\n") if p.strip()]
         answer = ", ".join(parts) if parts else answer
     if not answer:
-        return f"(No answer to the question «{prompt}»: choose the safest option yourself.)"
-    return f"Answer to your question «{prompt}»: {answer}"
+        return tr("(No answer to the question «{0}»: choose the safest option yourself.)", prompt)
+    return tr("Answer to your question «{0}»: {1}", prompt, answer)
 
 
 def expires_at(hours: int) -> str:

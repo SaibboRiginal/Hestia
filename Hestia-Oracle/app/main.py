@@ -14,6 +14,8 @@ from typing import Any, Literal, Optional
 from core.oracle_engine import OracleEngine
 from core.services import assistant_profile, chat_sessions
 from core.services import turn_trace
+from core.services.memory_service import MemoryUnavailable
+from core.services.user_control_service import ControlsUnavailable
 from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
@@ -39,6 +41,16 @@ widen_threadpool(app)   # a call waiting for a model or a routed reply never sta
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 engine = OracleEngine()
+
+
+def _search_documents(query: str) -> tuple[bool, object]:
+    """Passages of every document kept, whatever the conversation it came from; a search that failed says so."""
+    try:
+        return True, engine._doc_rag.search_relevant_chunks(query, None, None, strict=True)
+    except Exception as exc:
+        logger.warning("[🔄] event=documents_search_failed error=%s", str(exc)[:200])
+        return False, f"Document search failed: {str(exc)[:200]}"
+
 
 # ── MCP tools — Oracle's own agent tools exposed via MCP standard ─────────
 
@@ -105,8 +117,7 @@ _oracle_mcp_tools = [
             },
             "required": ["query"],
         },
-        handler=lambda **kw: (True, engine._doc_rag.search_relevant_chunks(
-            str(kw.get("query", "")), None, None)),
+        handler=lambda **kw: _search_documents(str(kw.get("query") or "")),
         title="Search the documents", method="GET", path="/api/documents/search",
         clients=["telegram", "ui"], response_mode="oracle_natural",
         telegram_visible=False, telegram_group="memory",
@@ -200,7 +211,7 @@ _oracle_mcp_tools = [
         handler=lambda **kw: engine.query_logs(
             level=str(kw.get("level", "") or "").strip() or None,
             contains=str(kw.get("contains", "") or "").strip() or None,
-            limit=int(kw.get("limit", 50)),
+            limit=int(kw.get("limit") or 50),
         ),
         title="Model logs", method="GET", path="/api/logs",
         clients=["telegram", "ui"], response_mode="raw_json",
@@ -503,10 +514,17 @@ def _ui_doc(fn, *args, **kwargs):
         raise HTTPException(status_code=exc.status, detail=exc.detail)
 
 
+def _known_memories() -> list[dict]:
+    try:
+        return engine._memory_service.list_memories()
+    except MemoryUnavailable as exc:     # never «I know nothing about you» because the store did not answer
+        raise HTTPException(status_code=502, detail=tr("Memory not reachable")) from exc
+
+
 @app.get("/api/ui/memory")
 def ui_memory():
     """Memory page: what the assistant remembers about the user and where each memory came from."""
-    return {"memories": engine._memory_service.list_memories()}
+    return {"memories": _known_memories()}
 
 
 @app.get("/api/ui/search/memory")
@@ -515,7 +533,7 @@ def ui_search_memory(q: str = "", limit: int = 5):
     from hestia_common import search as _search
     if not _search.words(q):
         return {"items": []}
-    return _search.results(q, engine._memory_service.list_memories(), limit=limit, title=lambda m: m.get("fact"),
+    return _search.results(q, _known_memories(), limit=limit, title=lambda m: m.get("fact"),
                            more=lambda m: [m.get("topic"), m.get("domains")], hint=lambda m: m.get("topic") or "",
                            icon="bookmark", link="athena:known")
 
@@ -528,8 +546,8 @@ def ui_search_files(q: str = "", limit: int = 5):
         return {"items": []}
     try:
         docs = ui_documents.list_documents(engine, limit=200)["documents"]
-    except ui_documents.DocumentError:
-        return {"items": []}
+    except ui_documents.DocumentError as exc:
+        raise HTTPException(status_code=502, detail=exc.detail) from exc
     return _search.results(q, docs, limit=limit, title=lambda d: d.get("title") or d.get("filename"),
                            more=lambda d: [d.get("filename"), d.get("summary"), d.get("tags")],
                            hint=lambda d: d.get("filename") or "", icon="file", link="documents")
@@ -544,6 +562,8 @@ def ui_memory_add(body: MemoryFact):
     """«What I know about you» → add: one sentence of the owner."""
     ok, out = engine._memory_service.save_note([body.fact])
     if not ok:
+        if "Archive" in str(out):
+            raise HTTPException(status_code=502, detail=tr("Memory not reachable"))
         raise HTTPException(status_code=422, detail=tr("Not saved: write one short sentence."))
     return {"status": "ok", **out}
 
@@ -552,7 +572,13 @@ def ui_memory_add(body: MemoryFact):
 def ui_memory_correct(memory_id: int, body: MemoryFact):
     if not body.fact.strip():
         raise HTTPException(status_code=422, detail=tr("Not saved: write one short sentence."))
-    if not engine._memory_service.correct(memory_id, body.fact):
+    try:
+        saved = engine._memory_service.correct(memory_id, body.fact)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=tr("This memory is no longer there")) from exc
+    except MemoryUnavailable:
+        saved = False
+    if not saved:
         raise HTTPException(status_code=502, detail=tr("Memory not reachable"))
     return {"status": "ok", "id": memory_id}
 
@@ -624,9 +650,9 @@ def ui_search_chats(q: str = "", limit: int = 5):
         return {"items": []}
     try:
         rows = chat_sessions.list_chats(_chat_route, q=q, limit=max(1, min(int(limit or 5), _search.MAX_LIMIT)))
-    except chat_sessions.ChatSessionsError:
-        return {"items": []}
-    return {"items": [_search.hit(c.get("title"), hint=str(c.get("last_at") or "")[:10], icon="chat",
+    except chat_sessions.ChatSessionsError as exc:
+        raise HTTPException(status_code=502, detail=exc.detail) from exc
+    return {"items": [_search.hit(c.get("title"), hint=chat_sessions.local_time(c.get("last_at"))[:10], icon="chat",
                                   link=f"chat:{c.get('session_id')}") for c in rows.get("items") or []]}
 
 
@@ -1207,45 +1233,14 @@ async def chat_document_endpoint(
     otherwise.
     """
     presence_state = _mark_user_activity(notify_target, client)
-    ACCEPTED_MIMES = {
-        # Images
-        "image/jpeg", "image/jpg", "image/png", "image/webp",
-        "image/gif", "image/heic", "image/heif", "image/bmp",
-        "image/tiff", "image/svg+xml",
-        # PDFs
-        "application/pdf",
-        # Audio
-        "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav",
-        "audio/ogg", "audio/vorbis", "audio/flac", "audio/aac",
-        "audio/x-aac", "audio/m4a", "audio/mp4",
-        # Video
-        "video/mp4", "video/mpeg", "video/webm", "video/ogg",
-        "video/quicktime", "video/x-msvideo",
-        # Office docs
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/msword",
-        "application/vnd.oasis.opendocument.text",
-        "application/vnd.oasis.opendocument.spreadsheet",
-        "application/vnd.oasis.opendocument.presentation",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "application/vnd.ms-excel",
-        "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        # Text / code / data
-        "text/plain", "text/csv", "text/markdown", "text/html",
-        "text/xml", "application/xml",
-        "application/json",
-        "application/x-yaml", "application/yaml",
-    }
-    content_type = (file.content_type or "").split(";")[0].strip().lower()
-    # Accept unknown subtypes of text/ and application/ gracefully
-    is_text_like = content_type.startswith("text/") or content_type in (
-        "application/json", "application/xml", "application/yaml", "application/x-yaml"
-    )
-    if content_type not in ACCEPTED_MIMES and not is_text_like:
+    from hestia_common import file_kinds
+    content_type = file_kinds.mime_of(filename or file.filename, file.content_type)
+    if not file_kinds.readable(content_type):
         raise HTTPException(
             status_code=415,
             detail=f"Unsupported file type: '{content_type}'. Send images, PDFs, audio, video, or office/text documents.",
         )
+
     try:
         file_bytes = await file.read()
         current_session = session_id if session_id else str(uuid.uuid4())
@@ -1308,8 +1303,8 @@ async def chat_document_json_endpoint(req: DocumentJsonRequest):
     mime = (req.mime_type or "").split(";")[0].strip().lower()
     if not raw and req.data_uri and "," in req.data_uri:
         header, raw = req.data_uri.split(",", 1)
-        if header.startswith("data:") and not req.mime_type:
-            mime = header[5:].split(";")[0].lower()
+        if header.startswith("data:") and mime in ("", "application/octet-stream"):
+            mime = header[5:].split(";")[0].strip().lower()
     try:
         file_bytes = base64.b64decode(raw, validate=False)
     except (binascii.Error, ValueError):
@@ -1511,6 +1506,8 @@ def get_user_controls_endpoint():
     """Read durable user controllability settings."""
     try:
         return {"controls": engine.get_user_controls()}
+    except ControlsUnavailable as e:
+        raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
         logger.exception(
             "event=unhandled_error_get_user_controls Unhandled error in get user controls endpoint")
@@ -1526,6 +1523,8 @@ def update_user_controls_endpoint(req: UserControlsPatch):
             source="api",
         )
         return {"updated": bool(saved), "controls": controls}
+    except ControlsUnavailable as e:
+        raise HTTPException(status_code=502, detail=str(e))
     except Exception as e:
         logger.exception(
             "event=unhandled_error_update_user_controls Unhandled error in update user controls endpoint")
@@ -1660,7 +1659,9 @@ def assistant_profile_endpoint(client: str = "claude"):
 
 @app.get("/api/documents/search")
 def documents_search_endpoint(query: str):
-    chunks = engine._doc_rag.search_relevant_chunks(query, None, None) or []
+    ok, chunks = _search_documents(query)
+    if not ok:
+        raise HTTPException(status_code=503, detail=chunks)
     return {"count": len(chunks), "chunks": chunks}
 
 

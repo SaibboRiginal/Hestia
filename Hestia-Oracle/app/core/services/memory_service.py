@@ -51,6 +51,10 @@ def fact_key(text: str) -> str:
     return " ".join("".join(c if c.isalnum() else " " for c in str(text or "").lower()).split())
 
 
+class MemoryUnavailable(RuntimeError):
+    """The store of the memories did not answer: nothing can be said about what is known."""
+
+
 class MemoryService:
     """Coordinate user-preference and alert-subscription lifecycle.
 
@@ -133,12 +137,8 @@ class MemoryService:
         return result
 
     def _get_active_memory(self, domain: str | None = None, memory_class: str | None = None) -> list[dict]:
-        """Load active memory rows with optional class/domain filters.
-
-        Compatibility note:
-        Archive may not yet enforce/filter on memory_class. We still send it,
-        then defensively post-filter client-side when possible.
-        """
+        """Active memory rows with optional class/domain filters. ``MemoryUnavailable`` when Archive does not answer:
+        an empty list means «nothing known»."""
         query_parts = []
         if domain:
             query_parts.append(f"domain={domain}")
@@ -146,18 +146,13 @@ class MemoryService:
             query_parts.append(f"memory_class={memory_class}")
         query = "&".join(query_parts)
         endpoint = "/memory/active" + (f"?{query}" if query else "")
-        rows = self._api_get(endpoint, default_val=[]) or []
+        parsed = urlparse(endpoint)
+        rows = self._route_archive("GET", parsed.path, query={k: v[0] for k, v in parse_qs(parsed.query).items()})
         if not isinstance(rows, list):
-            return []
-
-        if memory_class:
-            # If Archive ignores unknown query params, keep backward-compat by
-            # accepting untyped rows too (legacy data), but prefer typed rows.
-            typed = [r for r in rows if str(
-                r.get("memory_class", "")).strip() == memory_class]
-            if typed:
-                return typed
-        return rows
+            raise MemoryUnavailable("Archive did not answer")
+        # The assistant's own settings («[CONTROL] {…}») live in the same table: they are not a memory of the owner.
+        return [r for r in rows if not str(r.get("fact") or "").startswith("[CONTROL]")
+                and (not memory_class or str(r.get("memory_class") or "").strip() == memory_class)]
 
     def _save_memory_fact(self, fact: str, domain: str, memory_class: str, extra_fields: dict | None = None) -> bool:
         """Persist a typed memory fact row."""
@@ -448,7 +443,10 @@ class MemoryService:
         clean_fact = str(fact or "").strip()
         if not clean_fact:
             return (False, "Cannot save empty memory fact.")
-        known = self.find_same(clean_fact)
+        try:
+            known = self.find_same(clean_fact)
+        except MemoryUnavailable as exc:     # not known whether it is there already: a second copy is worse
+            return (False, f"Memory not saved: {exc}")
         if known:
             logger.info("event=memory_tool_already_known id=%s fact_preview=%s", known.get("id"), clean_fact[:120])
             return (True, {"already_known": True, "id": known.get("id"), "fact": known.get("fact"),
@@ -560,8 +558,11 @@ class MemoryService:
         if too_long:
             return (False, f"Each fact must be at most {NOTE_MAX_CHARS} characters.")
 
-        existing = {fact_key(str(m.get("fact") or "")): m for m in
-                    self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or [] if isinstance(m, dict)}
+        try:
+            existing = {fact_key(str(m.get("fact") or "")): m for m in
+                        self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or [] if isinstance(m, dict)}
+        except MemoryUnavailable as exc:
+            return (False, f"Note not saved: {exc}.")
         access = str(access or "").strip()
         origin = {"source": "external" if access else "chat", "access": access,
                   "topic": str(topic or "").strip()[:120],
@@ -605,11 +606,14 @@ class MemoryService:
         return out
 
     def correct(self, memory_id: int, fact: str) -> bool:
-        """The owner's own words replace a memory: a new row (its embedding follows the words), the old one retired."""
+        """The owner's own words replace a memory: a new row (its embedding follows the words), the old one retired.
+        ``LookupError`` = that memory is no longer there; False = not saved."""
         fact = " ".join(str(fact or "").split())[:NOTE_MAX_CHARS]
         old = next((r for r in self._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE) or []
                     if isinstance(r, dict) and r.get("id") == int(memory_id)), None)
-        if not fact or old is None:
+        if old is None:
+            raise LookupError(f"memory {memory_id}")
+        if not fact:
             return False
         if fact == old.get("fact"):
             return True

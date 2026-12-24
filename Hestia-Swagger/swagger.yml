@@ -4535,6 +4535,7 @@ paths:
       responses:
         "200":
           description: "{controls}"
+        "502": {description: The controls could not be read}
     post:
       tags: [Oracle]
       summary: Patch durable user controllability settings
@@ -5268,6 +5269,7 @@ paths:
         - url: http://localhost:19004
       responses:
         "200": {description: "{memories: [{id, fact, domains, source: chat|external, access, topic, created_at}]}"}
+        "502": {description: "The memories could not be read (never an empty list)"}
 
     post:
       tags: [Oracle]
@@ -5290,7 +5292,8 @@ paths:
       requestBody: {content: {application/json: {schema: {type: object, required: [fact], properties: {fact: {type: string}}}}}}
       responses:
         "200": {description: "{status: ok, id}"}
-        "502": {description: not found or Archive refused}
+        "404": {description: That memory is no longer there}
+        "502": {description: Archive refused}
     delete:
       tags: [Oracle]
       summary: Forget a memory (Archive is_active=false)
@@ -5313,7 +5316,7 @@ paths:
         - {name: domain, in: query, schema: {type: string}}
         - {name: permanent, in: query, schema: {type: boolean}}
       responses:
-        "200": {description: "{status, count, documents: [{document_id, filename, title, summary, mime_type, file_size_bytes, domain, tags[], is_permanent, chunk_count, access_count, created_at, last_accessed_at}], domains}"}
+        "200": {description: "{status, count, documents: [{document_id, filename, title, summary, mime_type, file_size_bytes, domain, tags[], is_permanent, chunk_count, access_count, created_at, last_accessed_at}], domains, failed: [{document_id, name}]}; failed = files added from the page that could not be read or kept"}
         "502": {description: Archive not reachable}
     post:
       tags: [Oracle]

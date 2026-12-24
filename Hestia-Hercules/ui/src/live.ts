@@ -89,7 +89,8 @@ export class HerculesLive extends LocalPage {
       const w = this.value(sess, b, i, 'weight_kg');
       if (this.setAt(sess, b, i) || !w || p.type === 'warmup') return p;
       this.drafts.delete(this.draftKey(b, i));
-      return { ...p, weight_kg: Math.max(inc, Math.min(w - inc, Math.round(w * .9 / inc) * inc)) };
+      const less = Math.min(w - inc, Math.round(w * .9 / inc) * inc);
+      return { ...p, weight_kg: less > 0 ? less : Math.round(w * 9) / 10 };        // a light dumbbell never becomes heavier, nor nothing
     });
     this.updateBlock(sess, b.id, { planned });
     this.L.put('feedback', uuid(), { session_id: sess.id, exercise_id: b.exercise_id, tags: ['too_heavy'], at: nowIso(), text: '' });
@@ -212,10 +213,17 @@ export class HerculesLive extends LocalPage {
     } else {
       const blk = (sess.exercises || []).find((b: any) => b.id === this.picker!.block);
       if (blk) {
-        for (const s of this.L.setsOf(sess.id).filter(s => s.session_exercise_id === blk.id)) this.L.remove('set', s.id);
+        const done = this.L.setsOf(sess.id).filter(s => s.session_exercise_id === blk.id), all = (blk.planned || []) as any[];
+        const kept = all.filter((_, i) => done.some(s => (s.position ?? 0) === i)), left = all.filter(p => !kept.includes(p));
+        const fresh = (left.length ? left : all.slice(-1)).map(p => ({ ...p, weight_kg: p.type === 'warmup' ? null : w }));
         this.clearDrafts(blk);                                   // the weight typed was for the other exercise
-        this.updateBlock(sess, blk.id, { exercise_id: ex.id, replaced_from: blk.exercise_id,
-          planned: (blk.planned || []).map((p: any) => ({ ...p, weight_kg: p.type === 'warmup' ? null : w })) });
+        if (!done.length) this.updateBlock(sess, blk.id, { exercise_id: ex.id, replaced_from: blk.exercise_id, planned: fresh });
+        else {                                                   // the sets already done stay where they were done
+          done.forEach((s, i) => { if ((s.position ?? 0) !== i) this.L.put('set', s.id, { ...s, position: i }); });
+          const next = { ...blk, id: uuid(), exercise_id: ex.id, replaced_from: blk.exercise_id, planned: fresh };
+          this.saveSession(sess, { exercises: (sess.exercises || []).flatMap((b: any) => (b.id === blk.id ? [{ ...b, planned: kept }, next] : [b])) });
+          this.show(next.id);
+        }
       }
     }
     this.picker = null; this.more = false;
@@ -247,7 +255,7 @@ export class HerculesLive extends LocalPage {
   /** PRs computed on the device when finishing offline (heaviest weight and best e1RM vs history). */
   private localPrs(sess: any): any[] {
     const out: any[] = [];
-    const exs = this.L.exercises();
+    const exs = this.L.exercises(), formula = this.L.settings.e1rm_formula;
     const mine = this.L.setsOf(sess.id).filter(s => s.type !== 'warmup' && s.completed !== false);
     const others = this.L.list('set').filter(s => s.session_id !== sess.id && s.type !== 'warmup');
     const doneIds = new Set(this.L.doneSessions().map(s => s.id));
@@ -258,7 +266,7 @@ export class HerculesLive extends LocalPage {
       const name = exs.get(exId)?.name || '?';
       const w = best(mine.filter(s => s.exercise_id === exId), s => s.weight_kg), wh = best(hist, s => s.weight_kg);
       if (w > wh) out.push({ exercise: name, label: tr('Maximum weight'), value: w });
-      const e = best(mine.filter(s => s.exercise_id === exId), s => e1rm(s.weight_kg, s.reps)), eh = best(hist, s => e1rm(s.weight_kg, s.reps));
+      const e = best(mine.filter(s => s.exercise_id === exId), s => e1rm(s.weight_kg, s.reps, formula)), eh = best(hist, s => e1rm(s.weight_kg, s.reps, formula));
       if (e > eh) out.push({ exercise: name, label: tr('estimated 1RM'), value: Math.round(e * 10) / 10 });
     }
     return out;
@@ -330,7 +338,7 @@ export class HerculesLive extends LocalPage {
       ${this.renderRest()}
       <div class="tt"><h2 @click=${() => this.host.navigate('exercises/' + b.exercise_id)}>${ex?.name || tr('Exercise')}</h2>
         <hxk-button variant="ghost" title=${tr('More')} aria-expanded=${this.more} @click=${() => (this.more = !this.more)}>${tr('Adjust')}</hxk-button></div><p class="mu">${muscleText(ex)}</p>
-      ${planned.length ? html`<div class="big">${time ? type('duration_s', fmtDuration(this.value(sess, b, i, 'duration_s')), tr('Time'))
+      ${planned.length ? html`<div class="big">${time ? html`${type('duration_s', fmtDuration(this.value(sess, b, i, 'duration_s')), tr('Time'))}${weight ? html`<span>×</span>${type('weight_kg', w === null ? '' : kg(w), tr('Weight'))}<span>kg</span>` : nothing}`
         : html`${type('reps', String(reps ?? ''), tr('Reps'), 'numeric')}${weight ? html`<span>×</span>${type('weight_kg', w === null ? '' : kg(w), tr('Weight'))}<span>kg</span>` : html`<small>${tr('reps')}</small>`}`}
         <small>${p.type === 'warmup' ? tr('warm-up') : tr('set {0}', nth.toLocaleString(locale()))}${p.type === 'drop' || p.type === 'failure' ? ` ${SET_TYPES[p.type]}` : ''}</small></div>` : nothing}
       ${ex?.equipment === 'barbell' && w ? this.renderPlates(w) : nothing}

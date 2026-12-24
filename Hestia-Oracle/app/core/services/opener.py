@@ -72,7 +72,7 @@ def clean(answer: str) -> str:
     from core.services import reaction_marker
     _, text = reaction_marker.strip(str(answer or ""))
     text = _TAG.sub("", text).strip().strip('"«»').strip()      # plain text: every client shows it its own way
-    if not text or text.upper().rstrip(".!") == NOTHING or text.upper().startswith(NOTHING):
+    if not text or text.upper().rstrip(".!") == NOTHING or re.match(rf"{NOTHING}\b", text):
         return ""
     return text[:MAX_CHARS].strip()
 

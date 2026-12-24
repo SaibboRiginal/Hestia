@@ -243,7 +243,8 @@ def _gemini_models(name: str, use: str = "") -> list[str]:
     if not key:
         return curated
     try:
-        resp = requests.get(f"{url(name).rstrip('/')}/v1beta/models", params={"key": key, "pageSize": 1000}, timeout=8)
+        resp = requests.get(f"{url(name).rstrip('/')}/v1beta/models", params={"pageSize": 1000},
+                            headers={"x-goog-api-key": key}, timeout=8)
         resp.raise_for_status()
         out = []
         for m in (resp.json() or {}).get("models") or []:

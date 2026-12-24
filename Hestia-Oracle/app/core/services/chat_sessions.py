@@ -8,6 +8,7 @@ inside the turn of that conversation.
 from __future__ import annotations
 
 import logging
+from datetime import datetime
 from typing import Any, Callable
 
 from hestia_common.display import display, item
@@ -50,6 +51,16 @@ class ChatSessionsError(Exception):
     def __init__(self, status: int, detail: str):
         super().__init__(detail)
         self.status, self.detail = status, detail
+
+
+def local_time(at: Any) -> str:
+    """«2026-12-24 09:30» on the owner's clock (Archive keeps UTC); what is no date stays as it is."""
+    text = str(at or "").strip()
+    try:
+        when = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return text[:16].replace("T", " ")
+    return (when.astimezone() if when.tzinfo else when).strftime("%Y-%m-%d %H:%M")
 
 
 def _need(out: Any) -> Any:
@@ -115,7 +126,7 @@ def _words(v: Any) -> list[str]:
 
 # ── tools ──────────────────────────────────────────────────────────────────────
 
-def tool_tag(route: Route, tags: Any = "", remove: Any = "", title: str = "", pinned: Any = None,
+def tool_tag(route: Route, tags: Any = "", remove: Any = "", title: str | None = None, pinned: Any = None,
              session_id: str = "", color: str = "", replace: Any = None, training_off: Any = None) -> dict:
     """``chat_tag``: tags (and maybe a title / pinned) on this conversation; ``replace`` (list) sets the tags
     exactly (used by «Undo»); returns ``undo`` back to the previous ones."""
@@ -130,8 +141,8 @@ def tool_tag(route: Route, tags: Any = "", remove: Any = "", title: str = "", pi
         body["tags"] = replace
     if _words(remove):
         body["remove_tags"] = _words(remove)
-    if str(title or "").strip():
-        body["title"] = str(title).strip()
+    if str(title or "").strip() or (title is not None and isinstance(replace, list)):     # «Undo» gives back also «no title of its own»
+        body["title"] = str(title or "").strip()
     if pinned not in (None, ""):
         body["pinned"] = is_yes(pinned)
     if training_off not in (None, ""):
@@ -156,4 +167,4 @@ def tool_list(route: Route, tag: str = "", query: str = "", limit: int = 10) -> 
     return {**out, "display": display(
         tr("Conversations"), subtitle=sub, lines=[] if items else [tr("No conversations.")],
         items=[item(i["title"], [", ".join(t["name"] for t in i.get("tags") or []) or tr("without labels"),
-                                 str(i.get("last_at") or "")[:16].replace("T", " ")]) for i in items])}
+                                 local_time(i.get("last_at"))]) for i in items])}

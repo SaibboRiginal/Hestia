@@ -23,9 +23,10 @@ export function cost(usd: number | null | undefined): string {
 
 export function ms(n: number | null | undefined): string {
   const v = Number(n || 0);
-  if (v < 1000) return `${v} ms`;
-  if (v < 60000) return `${(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
-  return `${Math.floor(v / 60000)} min ${Math.round((v % 60000) / 1000)} s`;
+  if (v < 1000) return `${Math.round(v)} ms`;
+  if (v < 59950) return `${(v / 1000).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} s`;
+  const s = Math.round(v / 1000);
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
 }
 
 /** Epoch seconds → "14:03" today, "12 ott 14:03" otherwise. */
@@ -40,8 +41,8 @@ export function when(ts: number | null | undefined): string {
 export function ago(seconds: number | null | undefined): string {
   if (seconds == null) return tr('no chat since the last start');
   if (seconds < 60) return tr('just now');
-  if (seconds < 3600) return `${Math.floor(seconds / 60)} min fa`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)} h fa`;
+  if (seconds < 3600) return tr('{0} min ago', Math.floor(seconds / 60));
+  if (seconds < 86400) return tr('{0} h ago', Math.floor(seconds / 3600));
   return tr("{0} days ago", Math.floor(seconds / 86400));
 }
 

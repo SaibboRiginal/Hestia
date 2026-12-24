@@ -6,6 +6,8 @@ stays the text the user wrote, so history and memory hold no copies.
 """
 from __future__ import annotations
 
+from core.services.chat_sessions import local_time
+
 MAX_CHARS = 1200    # a quoted notification or a long answer: the start is enough to know what the user means
 WHO = {"assistant": "your message", "user": "their own message", "notification": "your notification"}
 
@@ -20,7 +22,7 @@ def instruction(quoted: dict | None) -> str:
     if len(text) > MAX_CHARS:
         text = text[:MAX_CHARS].rsplit(" ", 1)[0] + "…"
     who = WHO.get(str(quoted.get("from") or "").lower(), "a message")
-    at = str(quoted.get("at") or "")[:16].replace("T", " ")
+    at = local_time(quoted.get("at"))
     head = f"THEY ARE REPLYING TO {who}" + (f" ({at})" if at else "")
     return f"{head}: «{text}». Their message refers to this."
 

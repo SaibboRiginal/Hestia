@@ -88,21 +88,17 @@ class LLMProvider:
 
     def ask_with_attachment(self, model: str, system: str, file_bytes: bytes, mime_type: str,
                             prompt: str, thinking: Any = None) -> str:
-        if mime_type == "application/pdf":
-            text = extract_pdf_text(file_bytes)
-            prompt = f"[Attached document content]\n{text}\n\n[User instruction]\n{prompt}"
-        return self.ask(model, system, prompt, thinking)
+        return self.ask(model, system, with_file_text(file_bytes, mime_type, prompt), thinking)
 
     def embed(self, model: str, text: str) -> list[float]:
         raise RuntimeError(f"{self.TYPE}: embeddings not supported")
 
 
-def extract_pdf_text(file_bytes: bytes) -> str:
-    """Plain text of a PDF (pypdf); empty string when scanned/unreadable."""
-    try:
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(file_bytes))
-        return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
-    except Exception:
-        return ""
+def with_file_text(file_bytes: bytes, mime_type: str, prompt: str) -> str:
+    """The request with the words of the file in it, for a model that takes only text. A file without readable words
+    raises: the model would answer as if it had read it."""
+    from core.document.extractor import extract_text
+    text = extract_text(file_bytes, mime_type).strip()
+    if not text:
+        raise RuntimeError(f"this model cannot open {mime_type} and the file holds no readable text")
+    return f"[Attached document content]\n{text}\n\n[User instruction]\n{prompt}"

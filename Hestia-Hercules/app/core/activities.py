@@ -14,11 +14,14 @@ The slot picker (``score_hour`` / ``pick_slots``) is pure; ``Activities`` wires 
 from __future__ import annotations
 
 import logging
+import math
+import threading
 from datetime import date, datetime, timedelta
 from typing import Any, Callable
 
 from . import domain
 from .store import now_iso
+from hestia_common.display import number
 from hestia_common.i18n import t as tr, weekday_name, word_set  # owner language; owner words per language
 
 logger = logging.getLogger("hestia_hercules.activities")
@@ -47,6 +50,14 @@ RAIN_AT = {"run": "Rain at {0} for the run", "bike": "Rain at {0} for the ride",
            "swim": "Rain at {0} for the swim", "other": "Rain at {0} for the activity"}
 
 
+def _deg(t: Any) -> str:
+    return f"{number(t, 1)}°"
+
+
+def _km(v: Any) -> str:
+    return f"{number(v, 2)} km"
+
+
 def label(kind: str) -> str:
     return tr(KINDS.get(kind, "Activity"))
 
@@ -64,14 +75,14 @@ def norm_plan(d: dict) -> dict:
         slots.append({**s, "id": s.get("id") or domain.new_id(), "status": status})
     return {**d, "kind": kind_of(d.get("kind")), "times": 1 if times is None else times,
             "minutes": domain._num(d.get("minutes"), lo=10, hi=600, integer=True) or 45,
-            "place": domain._str(d.get("place"), 120), "week_from": domain._str(d.get("week_from"), 10),
-            "week_to": domain._str(d.get("week_to"), 10), "status": d.get("status") or "proposed", "slots": slots}
+            "place": domain._str(d.get("place"), 120), "week_from": domain.day(d.get("week_from")),
+            "week_to": domain.day(d.get("week_to")), "status": d.get("status") or "proposed", "slots": slots}
 
 
 def norm_activity(d: dict) -> dict:
     if not d.get("date"):
         raise domain.Invalid(tr("missing date"))
-    return {**d, "kind": kind_of(d.get("kind")), "date": domain._str(d.get("date"), 10),
+    return {**d, "kind": kind_of(d.get("kind")), "date": domain.day(d["date"]),
             "minutes": domain._num(d.get("minutes"), lo=1, hi=1440, integer=True),
             "km": domain._num(d.get("km"), lo=0, hi=1000), "note": domain._str(d.get("note"), 300),
             "status": d.get("status") or "done"}
@@ -97,19 +108,19 @@ def score_hour(h: dict, *, sunrise: str = "", sunset: str = "", kind: str = "run
     lo, hi = (8, 20) if kind in ("run", "walk") else (12, 24)
     if t is not None:
         if t < lo - 8 or t > hi + 10:
-            return 0, [tr("{0}° too cold", t) if t < lo else tr("{0}° too hot", t)]
+            return 0, [tr("{0}° too cold", number(t)) if t < lo else tr("{0}° too hot", number(t))]
         if t < lo:
             score -= int((lo - t) * 4)
-            why.append(tr("cool ({0}°)", t))
+            why.append(tr("cool ({0}°)", number(t)))
         elif t > hi:
             score -= int((t - hi) * 4)
-            why.append(tr("hot ({0}°)", t))
+            why.append(tr("hot ({0}°)", number(t)))
         else:
-            why.append(f"{t}°")
+            why.append(_deg(t))
     wind = h.get("wind_kmh") or 0
     if wind > 30:
         score -= min(40, int((wind - 30) * 2))
-        why.append(tr("wind {0} km/h", wind))
+        why.append(tr("wind {0} km/h", number(wind, 0)))
     if rain < 30:
         why.append(tr("dry"))
     if hh in (7, 8, 17, 18, 19):          # usual training hours: a small preference, never a rule
@@ -138,10 +149,9 @@ def best_of_day(day: str, hours: list[dict], *, minutes: int, busy: list[tuple[d
         if _overlaps(start, end, busy):
             continue
         sc, why = score_hour(h, sunrise=sunrise, sunset=sunset, kind=kind)
-        nxt = rows[i + 1] if i + 1 < len(rows) and minutes > 60 else None
-        if nxt:
-            sc2, _ = score_hour(nxt, sunrise=sunrise, sunset=sunset, kind=kind)
-            sc = min(sc, sc2 + 10)
+        for later in rows[i + 1:i + math.ceil(minutes / 60)]:          # every hour it lasts, not only the next
+            sc2, _ = score_hour(later, sunrise=sunrise, sunset=sunset, kind=kind)
+            sc = min(sc, sc2 + 10) if sc2 else 0
         if sc and (best is None or sc > best["score"]):
             best = {"start": start.isoformat(), "end": end.isoformat(), "score": sc, "why": why,
                     "weather": {k: h.get(k) for k in ("temp_c", "condition", "icon", "rain_prob")}}
@@ -170,7 +180,7 @@ def slot_text(slot: dict) -> str:
     w = slot.get("weather") or {}
     out = tr("{0} {1} at {2:%H:%M}", weekday_name(s.weekday()), s.day, s)
     if w.get("temp_c") is not None:
-        out += f", {w['temp_c']}°"
+        out += f", {_deg(w['temp_c'])}"
     if w.get("condition"):
         out += f" {w['condition']}"
     return out
@@ -184,6 +194,7 @@ class Activities:
         self.call = call
         self.agenda = agenda
         self.api = api
+        self._syncing = threading.Lock()
         self.on_event: Callable[[str, str, str | None], None] | None = None   # (done|changed, need_id, at) → weekly plan
 
     def _emit(self, event: str, plan_id: str = "", at: str | None = None) -> None:
@@ -197,6 +208,14 @@ class Activities:
     @property
     def tz(self):
         return self.h.tz
+
+    def _when(self, text: Any) -> datetime:
+        """A moment chosen by the owner, in their zone; words that are not one are refused before anything changes."""
+        try:
+            at = datetime.fromisoformat(str(text).strip().replace("Z", "+00:00"))
+        except ValueError:
+            raise domain.Invalid(tr("invalid date: {0}", text))
+        return at.astimezone(self.tz) if at.tzinfo else at.replace(tzinfo=self.tz)
 
     def _now(self) -> datetime:
         return datetime.now(self.tz)
@@ -237,7 +256,8 @@ class Activities:
                 s, t = str(e.get("start_datetime") or ""), str(e.get("end_datetime") or "")
                 if len(s) <= 10:              # all-day events do not block an hour
                     continue
-                out.append((datetime.fromisoformat(s.replace("Z", "+00:00")), datetime.fromisoformat(t.replace("Z", "+00:00"))))
+                both = [datetime.fromisoformat(x.replace("Z", "+00:00")) for x in (s, t)]
+                out.append(tuple(x if x.tzinfo else x.replace(tzinfo=self.tz) for x in both))
             except ValueError:
                 continue
         for p in self.h.store.items("activity_plan"):
@@ -319,14 +339,13 @@ class Activities:
         if slots is None:
             keep = proposed
         else:
-            for x in slots:
+            for x in slots if proposed or plan.get("status") != "confirmed" else []:      # pressed twice: already done
                 xs = str(x).strip()
                 hit = next((s for i, s in enumerate(proposed) if xs in (s["id"], str(i + 1))), None)
                 if hit:
-                    keep.append(hit)
-                elif len(xs) >= 13:            # an explicit time from the user: «Thursday at 7pm»
-                    start = datetime.fromisoformat(xs)
-                    start = start if start.tzinfo else start.replace(tzinfo=self.tz)
+                    keep += [hit] if hit not in keep else []
+                else:                          # an explicit time from the user: «Thursday at 7pm»
+                    start = self._when(xs)
                     keep.append({"id": domain.new_id(), "start": start.isoformat(), "why": [tr("chosen by you")],
                                  "end": (start + timedelta(minutes=int(plan.get("minutes") or 45))).isoformat()})
         kept_ids = {s["id"] for s in keep}
@@ -353,8 +372,7 @@ class Activities:
         """«Plan» from the morning message or the plugin: a new planned slot (default: best today)."""
         plan = self.h.get("activity_plan", plan_id)
         if start:
-            st = datetime.fromisoformat(start)
-            st = st if st.tzinfo else st.replace(tzinfo=self.tz)
+            st = self._when(start)
             slot = {"id": domain.new_id(), "start": st.isoformat(), "why": [tr("chosen by you")],
                     "end": (st + timedelta(minutes=int(plan.get("minutes") or 45))).isoformat()}
         else:
@@ -363,9 +381,12 @@ class Activities:
             if not cands:
                 return {"error": tr("today I see no good moment")}
             slot = {**cands[0], "id": domain.new_id()}
+        same = next((s for s in plan.get("slots") or [] if s.get("status") == "planned" and s["start"] == slot["start"]), None)
+        if same:                               # pressed twice: one outing, one event
+            return {"planned": slot_text(same), "plan_id": plan_id, "slot_id": same["id"]}
         slot["status"] = "planned"
         plan["slots"] = [*(plan.get("slots") or []), slot]
-        if plan.get("status") == "proposed":
+        if plan.get("status") != "confirmed":
             plan["status"] = "confirmed"
         plan = self.h.save("activity_plan", plan, id=plan_id)
         self._schedule(plan, slot)
@@ -399,6 +420,9 @@ class Activities:
 
     def slot_missed(self, plan_id: str, slot_id: str) -> dict:
         plan, slot = self._slot(plan_id, slot_id)
+        for a in self.logs():                  # «done» pressed by mistake: the outing it had written goes too
+            if a.get("slot_id") == slot_id:
+                self.h.delete("activity", a["id"])
         plan = self._set_slot(plan, slot_id, status="missed")
         self._event_title(plan, slot, done=False)
         self._close_question(slot_id, tr("Not done"))
@@ -407,6 +431,10 @@ class Activities:
     def slot_moved(self, plan_id: str, slot_id: str, to: str = "") -> dict:
         """Moved: the old slot goes, a new one is planned (``to`` or the best one left this week)."""
         plan, slot = self._slot(plan_id, slot_id)
+        if slot.get("status") == "moved":      # pressed twice
+            return {"moved": True, "planned": None}
+        if to:
+            self._when(to)
         plan = self._set_slot(plan, slot_id, status="moved")
         self._unschedule(plan, slot)
         self._close_question(slot_id, tr("Moved"))
@@ -422,7 +450,7 @@ class Activities:
         return {"moved": True, **self.add_slot(plan_id, best["start"])}
 
     def log(self, kind: str = "run", day: str = "", minutes: int | None = None, km: float | None = None,
-            note: str = "", ext: str = "") -> dict:
+            note: str = "", ext: str = "", at: str = "") -> dict:
         """«I ran 5 km»: one done activity; a planned slot of the same kind that day becomes done.
         ``ext``: id of the same activity on a device (``garmin:<id>``), so a device sync never logs it twice."""
         d = domain.day(day) if day else self.h.today().isoformat()
@@ -432,10 +460,10 @@ class Activities:
                 if s.get("status") == "planned" and s["start"][:10] == d and plan.get("kind") == k:
                     return {**self.slot_done(plan["id"], s["id"], minutes=minutes, km=km, ext=ext),
                             "slot": slot_text(s)}
-        a = self.h.save("activity", {"kind": k, "date": d, "at": now_iso(), "minutes": minutes, "km": km,
+        a = self.h.save("activity", {"kind": k, "date": d, "at": at or now_iso(), "minutes": minutes, "km": km,
                                      "note": note, "source": "device" if ext else "log",
                                      **({"ext": ext} if ext else {})})
-        self._history_event_for_log(a)
+        self._history_event_for_log(a, at)
         open_plan = next((p for p in self.plans(open_only=True) if p.get("kind") == k
                           and p["week_from"] <= d <= p["week_to"]), None)
         if open_plan:
@@ -454,7 +482,7 @@ class Activities:
                 continue
             day = str(act.get("start") or item.get("date") or "")[:10]
             out.append(self.log(act["kind"], day, act.get("minutes"), act.get("km"), str(act.get("name") or ""),
-                                ext=ext))
+                                ext=ext, at=str(act.get("start") or "") if len(str(act.get("start") or "")) > 10 else ""))
             seen.add(ext)
         if out:
             logger.info("event=activities_from_wearable count=%d", len(out))
@@ -481,13 +509,13 @@ class Activities:
         return r.get("calendar_id") if r.get("status") == "ok" else None
 
     def _create_event(self, link_id: str, title: str, start: str, end: str, *, location: str = "",
-                      description: str = "", reminders: list[int] | None = None) -> None:
+                      description: str = "", reminders: list[int] | None = None) -> bool:
         if self.h.store.data("calendar_link", link_id):
-            return
+            return False
         cal = self._calendar()
         if not cal:
             logger.warning("[🔄] event=hercules_calendar_sync_failed link=%s reason=no_calendar fallback=next_write", link_id)
-            return
+            return False
         r = self._hecate("POST", "api/gateway/calendar/events", timeout=15, body={
             "event": {"title": title, "start_datetime": start, "end_datetime": end, "location": location or None,
                       "description": description or None, "timezone": str(self.tz),
@@ -496,10 +524,15 @@ class Activities:
         ok = next((x for x in r.get("results") or [] if x.get("success")), None)
         if not ok:
             logger.warning("[🔄] event=hercules_calendar_sync_failed link=%s fallback=next_write", link_id)
-            return
+            return False
         self.h.store.write([{"kind": "calendar_link", "id": link_id, "at": now_iso(),
                              "data": {"event_id": ok["event_id"], "calendar_id": cal, "provider": "google"}}])
         logger.info("event=hercules_calendar_event_created link=%s", link_id)
+        return True
+
+    def session_removed(self, session_id: str) -> None:
+        """A gym session deleted (or its «Mark done» undone): its event leaves the calendar too."""
+        self._delete_event(f"session:{session_id}")
 
     def _update_event(self, link_id: str, updates: dict) -> None:
         link = self.h.store.data("calendar_link", link_id)
@@ -519,7 +552,7 @@ class Activities:
 
     def _schedule(self, plan: dict, slot: dict) -> None:
         w = slot.get("weather") or {}
-        desc = tr("Planned by {assistant}") + (tr(" · forecast {0}°, {1}", w.get('temp_c'), w.get('condition')) if w else "")
+        desc = tr("Planned by {assistant}") + (tr(" · forecast {0}°, {1}", w.get('temp_c'), w.get('condition') or "") if w.get("temp_c") is not None else "")
         self._create_event(f"slot:{slot['id']}", label(plan["kind"]), slot["start"], slot["end"],
                            location=plan.get("place") or "", description=desc, reminders=[30])
         if self.agenda:
@@ -551,15 +584,21 @@ class Activities:
         except Exception as exc:
             logger.warning("[🔄] event=hercules_question_close_failed error=%s fallback=expires_on_its_own", exc)
 
-    def _history_event_for_log(self, a: dict) -> None:
-        start = datetime.fromisoformat(f"{a['date']}T{datetime.now(self.tz):%H:%M}").replace(tzinfo=self.tz)
+    def _history_event_for_log(self, a: dict, at: str = "") -> None:
+        """The event ends now («I ran»), or starts when the watch says."""
         minutes = int(a.get("minutes") or 45)
-        title = f"{label(a['kind'])} ✓" + (f" {a['km']} km" if a.get("km") else "")
+        start = self._when(at) + timedelta(minutes=minutes) if at else \
+            datetime.fromisoformat(f"{a['date']}T{datetime.now(self.tz):%H:%M}").replace(tzinfo=self.tz)
+        title = f"{label(a['kind'])} ✓" + (f" {_km(a['km'])}" if a.get("km") else "")
         self._create_event(f"activity:{a['id']}", title, (start - timedelta(minutes=minutes)).isoformat(),
                            start.isoformat())
 
     def sync_sessions(self, days: int = 14) -> int:
         """Finished gym sessions → events in «Workouts» (history). Idempotent through ``calendar_link``."""
+        with self._syncing:                    # two workouts closed together never write the same event twice
+            return self._sync_sessions(days)
+
+    def _sync_sessions(self, days: int) -> int:
         since = (self.h.today() - timedelta(days=days)).isoformat()
         n = 0
         for s in self.h.store.items("session"):
@@ -568,9 +607,8 @@ class Activities:
             if self.h.store.data("calendar_link", f"session:{s['id']}"):
                 continue
             end = s.get("ended_at") or s.get("started_at")
-            self._create_event(f"session:{s['id']}", s.get("name") or tr("Gym"), s["started_at"], end,
-                               description=tr("Workout logged in {assistant}"))
-            n += 1
+            n += self._create_event(f"session:{s['id']}", s.get("name") or tr("Gym"), s["started_at"], end,
+                                    description=tr("Workout logged in {assistant}"))
         return n
 
     # ── questions to Marko (Hermes) ─────────────────────────────────────────
@@ -608,10 +646,13 @@ class Activities:
             if todays:
                 slot = todays[0]
                 hour = next((h for d in f["days"] for h in d.get("hours") or [] if h["time"][:13] == slot["start"][:13]), None)
-                if hour and score_hour(hour, kind=plan["kind"])[0] >= 40:
-                    continue                              # the planned slot still holds: nothing to say
+                score, why = score_hour(hour, kind=plan["kind"]) if hour else (100, [])
+                if score >= 40:
+                    continue                              # the planned slot still holds, or nothing is known: nothing to say
                 alt = cands[0] if cands else None
-                text = tr(RAIN_AT.get(plan["kind"], RAIN_AT["other"]), slot['start'][11:16])
+                wet = (hour.get("rain_prob") or 0) >= 30 or (hour.get("rain_mm") or 0) >= 1
+                text = tr(RAIN_AT.get(plan["kind"], RAIN_AT["other"]), slot['start'][11:16]) if wet else \
+                    tr("{0} at {1}, the weather is not on your side: {2}", label(plan["kind"]), slot['start'][11:16], ", ".join(why))
                 actions = []
                 if alt and alt["start"][:13] != slot["start"][:13]:
                     text += tr(": better at {0}?", alt['start'][11:16])
@@ -620,7 +661,7 @@ class Activities:
                                     "path": f"{base}/slots/{slot['id']}/moved", "body": {"to": alt["start"]},
                                     "resolves": True})
                 else:
-                    text += tr(": today I see no dry windows. Shall we move to another day?")
+                    text += tr(": today I see no better moment. Shall we move to another day?")
                     actions.append({"id": "move", "label": tr("Another day"), "style": "primary", "service": "hercules",
                                     "method": "POST", "path": f"{base}/slots/{slot['id']}/moved", "body": {},
                                     "resolves": True})
@@ -633,7 +674,7 @@ class Activities:
             best = cands[0]
             w = best.get("weather") or {}
             text = (tr(GREAT_DAY.get(plan['kind'], GREAT_DAY_ANY), best['start'][11:16], best['end'][11:16])
-                    + (f", {w['temp_c']}°" if w.get("temp_c") is not None else "")
+                    + (f", {_deg(w['temp_c'])}" if w.get("temp_c") is not None else "")
                     + (f", {w['condition']}" if w.get("condition") else "") + f" · {prog['hint']}")
             actions = [{"id": "plan", "label": tr("alt::Plan"), "style": "primary", "service": "hercules", "method": "POST",
                         "path": f"{base}/slots", "body": {"start": best["start"]}, "resolves": True},
@@ -651,7 +692,7 @@ class Activities:
         d, n = day.isoformat(), nxt.isoformat()
         done = []
         for a in self.logs(day, day):
-            extra = ", ".join(x for x in (f"{a['km']:g} km" if a.get("km") else "",
+            extra = ", ".join(x for x in (_km(a["km"]) if a.get("km") else "",
                                           f"{a['minutes']} min" if a.get("minutes") else "") if x)
             done.append({"text": label(a["kind"]) + (f": {extra}" if extra else ""), "tone": "success"})
         missed, upcoming = [], []
@@ -667,7 +708,7 @@ class Activities:
                 elif s["start"][:10] == n and s.get("status") == "planned":
                     w = s.get("weather") or {}
                     upcoming.append({"text": tr("{0} at {1}", label(p['kind']), when)
-                                     + (f" · {w['temp_c']}°" if w.get("temp_c") is not None else ""), "at": s["start"]})
+                                     + (f" · {_deg(w['temp_c'])}" if w.get("temp_c") is not None else ""), "at": s["start"]})
         return {"done": done, "missed": missed, "next": upcoming}
 
     # ── views ───────────────────────────────────────────────────────────────
@@ -691,6 +732,8 @@ class Activities:
         for s in plan.get("slots") or []:
             if s.get("status") == "planned":
                 self._unschedule(plan, s)
+                if s["end"] < self._now().isoformat():         # its «Did you do it?» may be waiting for an answer
+                    self._close_question(s["id"], tr("Cancelled"))
         plan["slots"] = [{**s, "status": "cancelled"} if s.get("status") in ("planned", "proposed") else s
                          for s in plan.get("slots") or []]
         plan["status"] = "cancelled"

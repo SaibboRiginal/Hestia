@@ -137,7 +137,7 @@ class OpenAICompatProvider(LLMProvider):
                     args = json.loads(args) if args.strip() else {}
                 except ValueError:
                     args = {}
-            calls.append({"name": str(fn.get("name") or ""), "params": dict(args or {})})
+            calls.append({"name": str(fn.get("name") or ""), "params": args if isinstance(args, dict) else {}})
         return tool_result(calls, text=str(msg.get("content") or "").strip(), reasoning=self._reasoning(msg))
 
     def ask_stream(self, model: str, system: str, prompt: str, thinking: Any = None) -> Iterator[str]:

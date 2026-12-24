@@ -587,6 +587,7 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 - No runtime dependencies beyond Python stdlib + common third-party packages.
 
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
+- `hestia_common.file_kinds`: `mime_of(name, declared)` = the type to treat a file as (the extension decides when the declared one says too little), `readable(mime)` = the assistant can read it. One list for chat, Documents page and Telegram.
 - `hestia_common.typed_numbers.typed_number(text)`: a number as a person writes it («82,5», «350.000 €», «1.250,50») → float, `None`
   when it is not one. Use it for every typed number; values from the model keep the dot as decimal.
 - `hestia_common.errors.why(exc)`: what an answer may say about an exception. An error raised on purpose (our own classes,

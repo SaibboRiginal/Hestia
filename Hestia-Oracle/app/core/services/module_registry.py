@@ -40,6 +40,7 @@ class ModuleToolRegistry:
     def refresh(self):
         mapping: dict[str, list[str]] = {}
         service_mapping: dict[str, list[str]] = {}
+        urls_read = services_read = not self.hub_api_url      # what was read; the rest keeps the last known answer
         if self.hub_api_url:
             try:
                 response = requests.get(
@@ -47,6 +48,7 @@ class ModuleToolRegistry:
                 if response.status_code == 200:
                     hub_mapping = response.json().get("mapping", {}) or {}
                     if isinstance(hub_mapping, dict):
+                        urls_read = True
                         for domain, urls in hub_mapping.items():
                             normalized_domain = str(domain).strip().lower()
                             if not normalized_domain:
@@ -99,6 +101,7 @@ class ModuleToolRegistry:
                     self._service_topology = topo_cache
                     self._service_owned_domains = owned_cache
                     self._service_guides = guides
+                    services_read = True
             except Exception as error:
                 logger.warning(
                     "event=hub_services_registry_lookup_failed Hub services registry lookup failed: %s", error)
@@ -131,8 +134,10 @@ class ModuleToolRegistry:
         for domain, services in service_mapping.items():
             service_mapping[domain] = list(dict.fromkeys(services))
 
-        self._domain_to_urls = mapping
-        self._domain_to_services = service_mapping
+        # Hub restarting for a moment: without this every module's tools vanished until the next refresh.
+        self._domain_to_urls = mapping if urls_read or not self._domain_to_urls else {**self._domain_to_urls, **mapping}
+        if services_read or not self._domain_to_services:
+            self._domain_to_services = service_mapping
         self._last_refresh = time.time()
         logger.info("event=module_registry_cache_refreshed Module registry cache refreshed: %s",
                     self._domain_to_urls)

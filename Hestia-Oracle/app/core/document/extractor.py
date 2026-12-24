@@ -16,8 +16,10 @@ logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
 
 def _plain_text(file_bytes: bytes) -> str:
-    """Decode plain text with encoding fallback (utf-8, latin-1, cp1252)."""
-    for enc in ("utf-8", "utf-8-sig", "latin-1", "cp1252"):
+    """Decode plain text with encoding fallback (utf-8 with or without BOM, utf-16, cp1252, latin-1)."""
+    if file_bytes[:2] in (b"\xff\xfe", b"\xfe\xff"):       # Windows «Unicode» text
+        return file_bytes.decode("utf-16", errors="replace")
+    for enc in ("utf-8-sig", "cp1252", "latin-1"):
         try:
             return file_bytes.decode(enc)
         except (UnicodeDecodeError, ValueError):
@@ -28,10 +30,10 @@ def _plain_text(file_bytes: bytes) -> str:
 def _json_text(file_bytes: bytes) -> str:
     """Pretty-print JSON for readable embedding."""
     try:
-        data = json.loads(file_bytes.decode("utf-8", errors="replace"))
+        data = json.loads(_plain_text(file_bytes))
         return json.dumps(data, ensure_ascii=False, indent=2)
     except Exception:
-        return file_bytes.decode("utf-8", errors="replace")
+        return _plain_text(file_bytes)
 
 
 def _html_text(file_bytes: bytes) -> str:
@@ -175,6 +177,11 @@ _EXTRACTOR_REGISTRY: dict[str, Callable[[bytes], str]] = {
 
 
 def extract_text(file_bytes: bytes, mime_type: str) -> str:
+    """The words of a file; "" when there are none to read. Never a NUL character: the database refuses the row."""
+    return _extract(file_bytes, mime_type).replace("\x00", "")
+
+
+def _extract(file_bytes: bytes, mime_type: str) -> str:
     """Dispatch *file_bytes* to the appropriate extractor for *mime_type*.
 
     Returns extracted plain text, or an empty string if no extractor matched

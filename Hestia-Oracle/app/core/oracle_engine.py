@@ -1038,8 +1038,7 @@ class OracleEngine:
             yield stream_emitter.emit_status(tr("💬 Quick conversation..."))
             extra_context = ""
             if self._doc_rag.message_is_about_docs(user_message):
-                extra_context = self._doc_rag.list_user_docs_brief(
-                    chat_id=notify_target, session_id=session_id)
+                extra_context = self._doc_rag.list_user_docs_brief(chat_id=None, session_id=None)
             _quick_trace = {}
             answer = self._quick_answer(
                 user_message,
@@ -2451,9 +2450,8 @@ class OracleEngine:
         doc_rag = self._doc_rag
 
         def _doc_search_handler(query: str = "") -> tuple[bool, str]:
-            try:
-                chunks = doc_rag.search_relevant_chunks(
-                    query, notify_target, session_id)
+            try:       # every document kept: also those of other conversations and of the Documents page
+                chunks = doc_rag.search_relevant_chunks(query, None, None, strict=True)
                 if not chunks:
                     return (True, "No relevant document chunks found.")
                 return (True, DocumentRAG.format_chunks_for_prompt(chunks))
@@ -3331,12 +3329,12 @@ class OracleEngine:
         seen: set[str] = set()
         search_domains = set(valid_domains) | {"general"}
 
-        for domain in search_domains:
+        for domain in sorted(search_domains):
             rows = self._hub.get(
                 f"/memory/active?domain={domain}&memory_class=durable_user_preference") or []
-            if not rows:
-                rows = self._hub.get(f"/memory/active?domain={domain}") or []
             for pref in rows:
+                if str(pref.get("fact") or "").startswith("[CONTROL]"):      # her own settings, not a preference
+                    continue
                 pid = str(pref.get("id") or "")
                 if pid and pid in seen:
                     continue
@@ -3347,6 +3345,8 @@ class OracleEngine:
                     if not search_domains.intersection(pref_domains):
                         continue  # no domain overlap — skip
                 all_prefs.append(pref)
+        all_prefs.sort(key=lambda p: int(p.get("id") or 0) if str(p.get("id") or "0").isdigit() else 0,
+                       reverse=True)       # newest first: the prompt keeps only the first ones
 
         logger.trace(
             "event=preferences_loaded valid_domains=%s total=%d",
