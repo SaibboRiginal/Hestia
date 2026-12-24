@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from types import SimpleNamespace
 
 import pytest
 
@@ -90,7 +91,7 @@ def test_pages_are_read_one_by_one_and_slow_ones_do_not_lose_the_others(monkeypa
     out = _run(_Page({"duckduckgo.com": rows}, texts), read=3)
     assert [p["text"] for p in out["pages"]] == ["text 0", "text 1", "text 2"]
     clock = iter([0, 5, 12, 20.5])
-    monkeypatch.setattr(search.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(search, "time", SimpleNamespace(monotonic=lambda: next(clock)))
     out = _run(_Page({"duckduckgo.com": rows}, texts), read=4)
     assert out["status"] == "ok" and len(out["pages"]) == 2
 
