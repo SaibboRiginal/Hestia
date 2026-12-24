@@ -43,19 +43,19 @@ def test_wrong_size_or_zero_vector_returns_nothing_without_query():
 
 
 @pytest.mark.unit
-def test_the_control_state_is_no_memory(monkeypatch):
+def test_the_control_state_is_no_memory():
     """«Active preferences» and «What do you remember» showed the JSON of when and how the assistant writes."""
-    from sqlalchemy.dialects import postgresql
-    from sqlalchemy.orm import Query, Session
+    from app.routers.memory import _similar, get_active_preferences
 
-    from app.routers.memory import get_active_preferences
-    asked = []
-    monkeypatch.setattr(Query, "all", lambda q: asked.append(
-        str(q.statement.compile(dialect=postgresql.dialect()))) or [])
-    get_active_preferences(limit=5, db=Session())
-    search_similar_memories({"embedding": _vec(1.0)}, db=Session())
-    get_active_preferences(domain="user_controls", limit=5, db=Session())
-    assert ["domain IS DISTINCT FROM" in sql for sql in asked] == [True, True, False]
+    def asked(call) -> str:                 # the conditions given to the database, whatever the vector column is
+        q = MagicMock()
+        q.filter.return_value = q
+        call(MagicMock(query=MagicMock(return_value=q)))
+        return " ".join(str(a) for c in q.filter.call_args_list for a in c.args)
+
+    assert "domain IS DISTINCT FROM" in asked(lambda db: get_active_preferences(limit=5, db=db))
+    assert "domain IS DISTINCT FROM" in asked(lambda db: _similar(db, MagicMock(), {}))
+    assert "DISTINCT" not in asked(lambda db: get_active_preferences(domain="user_controls", limit=5, db=db))
 
 
 @pytest.mark.integration
