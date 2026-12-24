@@ -1955,7 +1955,7 @@ def _initiate_microsoft_oauth() -> dict:
         raise
     except Exception as exc:
         logger.error("event=microsoft_oauth_initiate_error error=%s", exc)
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail=why(exc))
 
 
 def _poll_microsoft_oauth() -> dict:

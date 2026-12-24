@@ -35,6 +35,7 @@ import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 from urllib.parse import quote
+from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_common.transfer")
@@ -305,7 +306,7 @@ class Transfer:
             except Exception as exc:
                 logger.warning("[🔄] event=transfer_describe_failed module=%s section=%s error=%s",
                                self.module, s.id, exc)
-                out.append({"id": s.id, "label": tr(s.label), "icon": s.icon, "count": None, "error": str(exc),
+                out.append({"id": s.id, "label": tr(s.label), "icon": s.icon, "count": None, "error": why(exc),
                             "depends_on": s.depends_on, "has_files": s.has_files, "schema": s.schema})
         return {"module": self.module, "format": FORMAT, "sections": out}
 
