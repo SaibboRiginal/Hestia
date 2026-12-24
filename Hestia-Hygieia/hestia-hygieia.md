@@ -50,11 +50,10 @@ with something already done or due today) · `paused`. A target routine is behin
   status / reminder / favorite, always with a reason), `undo_routine`, `journal_add`,
   `stats`, `timeline`, `period`, `check`, `shopping` (all prefixed `selfcare_`).
 - `GET /api/module/context?budget=&topic=`: short caveman lines (left today, goals behind, alerts). With
-  `topic=<signal key>` the text explains that signal (`adherence_drop` → this week per routine done/needed, skipped,
-  the routines behind and the 4 weeks before; `goal:<routine>` / `streak:<routine>` → hint, last done, streak,
+  `topic=<signal key>` the text explains that signal (`adherence_drop` → this week per routine done/needed
+  and the 4 weeks before; `goal:<routine>` / `streak:<routine>` → hint, last done, streak,
   adherence and the last 4 periods); an unknown topic answers the normal line. Same shape, cut to `budget`.
-- `GET /api/module/recap?day=&next=`: piece «Self care» of the daily recap (routines done, products used, daily
-  routines not done, skipped, due next; alerts as note). Capability `recap_endpoint`.
+- `GET /api/module/recap?day=&next=`: piece «Self care» of the daily recap (routines done, products used, due next; alerts as note). Capability `recap_endpoint`.
 - Every step change keeps a version; `POST /routines/{id}/undo` goes back.
 
 ## Reflection signals (`app/core/signals.py`, docs/work/2026-10-20-layered-reflection)
@@ -221,3 +220,7 @@ The timeline names areas and scores of the diary in the owner's language, scores
 Products and routines are found in the owner's words (`hestia_common.search.named`).
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without prices and budget; routines and diary can be marked without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`app/core/day.py`: `GET /tile` (steps of this part of the day on a ring) and one step per routine (`GET /api/module/day`), the face before everything else, done in one tap.
+The recap no longer says what was not done or skipped.

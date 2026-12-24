@@ -166,7 +166,7 @@ export function search(items: any[], q: string): any[] {
 export function trainSide(host: HestiaHost, here: string, plans?: number) {
   const item = (page: string, label: string, icon: string, count?: number): SideItem => ({ page, label, icon, count, active: here === page });
   host.side?.([
-    { items: [item('training', tr('This week'), 'calendar'), item('plans', tr('Workout plans'), 'list', plans), item('exercises', tr('Exercises'), 'dumbbell')] },
+    { items: [item('training', tr('This week'), 'calendar'), item('done', tr('How did it go?'), 'check-circle'), item('plans', tr('Workout plans'), 'list', plans), item('exercises', tr('Exercises'), 'dumbbell')] },
     { label: tr("How I'm doing"), items: [item('progress', tr('Progress'), 'chart'), item('history', tr('Workouts done'), 'history'), item('body', tr('Weight and measurements'), 'scale')] }]);
 }
 

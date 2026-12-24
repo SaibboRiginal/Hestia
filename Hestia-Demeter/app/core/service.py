@@ -61,6 +61,7 @@ class Nutrition:
         self.tz = ZoneInfo(tz_name)
         self.hub = hub
         self.on_event = on_event or (lambda *_: None)
+        self.dishes = None                   # the dishes he eats (core/dishes.py), told of every meal
 
     def now(self) -> datetime:
         return occurred.now(self.tz)
@@ -92,22 +93,31 @@ class Nutrition:
 
     # ── meals ───────────────────────────────────────────────────────────────
     def add_meal(self, text: str, *, slot: str = "", day: str = "", kcal: Any = None, protein: Any = None,
-                 source: str = "manual") -> dict:
+                 source: str = "manual", place: str = "", mid: str = "", when: datetime | None = None) -> dict:
         text = str(text or "").strip()[:500]
         if not text:
             raise Invalid(tr("what did you eat?"))
-        now = self.now()
+        now = when or self.now()
         try:
             d = date.fromisoformat(day[:10]) if day else now.date()
         except ValueError:
             raise Invalid(tr("date YYYY-MM-DD")) from None
         slot = slot if slot in SLOTS else guess_slot(now)
         kcal, protein = _amount(kcal, "kcal", 10_000), _amount(protein, tr("protein"), 1_000)
+        place = str(place or "").strip()[:60]
+        known = self.dishes.known(text, place) if self.dishes and kcal is None else None      # told once, it keeps its numbers
         meal = {"date": d.isoformat(), "slot": slot, "text": text,
                 "kcal": kcal, "protein": protein,
                 "estimated": False, "source": source, "at": now_iso()}
-        mid = new_id("m")
+        if known and known.get("kcal") is not None:
+            meal.update(kcal=known["kcal"], protein=known.get("protein") if protein is None else protein, estimated=bool(known.get("estimated")))
+        if place:
+            meal["place"] = place
+        if d == now.date():
+            meal["eaten_at"] = now.isoformat(timespec="seconds")
+        mid = mid or new_id("m")
         self.store.upsert("meal", mid, meal, at=f"{d.isoformat()}T12:00:00+00:00")
+        self._remember(meal)
         logger.info("event=meal_logged slot=%s has_kcal=%s", slot, meal["kcal"] is not None)
         return {**meal, "id": mid}
 
@@ -126,7 +136,12 @@ class Nutrition:
             return {**(now or meal), "id": mid}
         meal = {**now, **out, "estimated": True}
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
+        self._remember(meal, 0)
         return {**meal, "id": mid}
+
+    def _remember(self, meal: dict, n: int = 1) -> None:
+        if self.dishes:
+            self.dishes.remember(meal, n)
 
     def mark_estimated(self, mid: str) -> dict:
         """The numbers come from the assistant (a planned dish), not from the owner."""
@@ -138,6 +153,7 @@ class Nutrition:
         meal = self.store.data("meal", mid)
         if not meal:
             raise NotFound(tr("meal not found"))
+        before = dict(meal)
         if body.get("slot") in SLOTS:
             meal["slot"] = body["slot"]
         text = str(body.get("text") or "").strip()[:500]
@@ -150,11 +166,18 @@ class Nutrition:
                 meal[k] = _amount(body[k], tr("protein") if k == "protein" else k, 10_000)
                 meal["estimated"] = False
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
+        if (before["text"], before["slot"]) != (meal["text"], meal["slot"]):
+            self._remember(before, -1)
+            self._remember(meal)
+        else:
+            self._remember(meal, 0)
         return {**meal, "id": mid}
 
     def delete_meal(self, mid: str) -> dict:
-        if not self.store.delete("meal", mid):
+        meal = self.store.data("meal", mid)
+        if not meal or not self.store.delete("meal", mid):
             raise NotFound(tr("meal not found"))
+        self._remember(meal, -1)
         return {"deleted": True}
 
     def meals(self, day: str = "", days: int = 1) -> list[dict]:
@@ -273,7 +296,7 @@ class Nutrition:
             if logged:
                 avg = sum(x["kcal"] for x in logged) / len(logged)
                 notes.append(f"average {avg:.0f} kcal over {len(logged)} days (goal {diet['kcal']})")
-        return {"done": done, "missed": max(0, due - done), "adherence": round(done / due, 2) if due else None,
+        return {"done": done, "adherence": round(done / due, 2) if due else None,
                 "notes": notes}
 
     def recap(self, day: date, nxt: date) -> dict:

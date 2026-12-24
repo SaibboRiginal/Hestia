@@ -9,7 +9,6 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from app.core import catalog
-from app.core import signals as sig
 from app.core.service import Hercules
 from app.core.store import Store
 
@@ -42,7 +41,7 @@ def hc():
 @pytest.fixture
 def trained(hc):
     """11 weekly bench sessions at the same load (stall), squat 11 weeks ago and a heavier squat today (PR), a weekly
-    program on every day (missed in a row since the last bench), three low-energy check-ins this week."""
+    program on every day (nothing done since the last bench), three low-energy check-ins this week."""
     today = hc.today()
     tpl = hc.save_template({"name": "Full", "items": [{"exercise_id": BENCH, "sets": [{"reps_min": 6, "reps_max": 8}]}]})
     hc.save("program", {"name": "Ogni giorno", "mode": "weekly", "active": True,
@@ -63,7 +62,7 @@ def test_signals_keys_on_fake_data(trained):
     assert f"stall:{BENCH}" in by_key and by_key[f"stall:{BENCH}"]["severity"] == "warning"
     assert by_key[f"stall:{BENCH}"]["kind"] == "trend" and by_key[f"stall:{BENCH}"]["page"] == f"exercises/{BENCH}"
     assert by_key["deload"]["severity"] == "warning"
-    assert by_key["missed_streak"]["kind"] == "streak" and by_key["missed_streak"]["severity"] == "high"   # 6 days
+    assert not [k for k in by_key if "missed" in k]        # days without training are nobody's fault: no signal
     pr = by_key[f"pr:{SQUAT}"]
     assert pr["kind"] == "milestone" and pr["severity"] == "info" and pr["ttl_days"] == 3
     for s in signals:   # user text speaks of the domain, never the module
@@ -73,18 +72,6 @@ def test_signals_keys_on_fake_data(trained):
 @pytest.mark.unit
 def test_no_data_no_signals(hc):
     assert hc.signals() == ([], [])
-
-
-@pytest.mark.unit
-def test_missed_streak_severity_and_skipped_days(trained):
-    today = trained.today()
-    # a skipped day is the user's decision: it neither counts nor breaks the streak
-    trained.skip_day((today - timedelta(days=1)).isoformat())
-    assert len(sig.missed_streak(trained, today)) == 5
-    _workout(trained, _at(today - timedelta(days=3)), [(BENCH, 80, 8)])
-    missed = sig.missed_streak(trained, today)
-    assert len(missed) == 1                              # day -2 only (day -1 skipped, day -3 done)
-    assert "missed_streak" not in {s["key"] for s in trained.signals()[0]}
 
 
 @pytest.mark.unit
@@ -121,7 +108,7 @@ def test_weekly_metrics_twelve_weeks(trained):
 def test_signal_detail_topics(trained):
     stall = trained.signal_detail(f"stall:{BENCH}")
     assert stall.startswith("Allenamento") and "80×8" in stall and stall.count(";") == 3     # last 4 exposures
-    assert trained.signal_detail("missed_streak").count(", ") == 5                  # 6 days in a row
+    assert trained.signal_detail("missed_streak") is None
     assert "energia 1" in trained.signal_detail("deload")
     assert "110" in trained.signal_detail(f"pr:{SQUAT}")
     assert trained.signal_detail("nonsense") is None
@@ -152,7 +139,7 @@ def test_signals_run_endpoint_syncs(api):
     r = client.post("/api/hercules/signals/run")
     assert r.status_code == 200
     out = r.json()
-    assert out["signals"] >= 4 and out["metrics"] >= 24 and out["written"] == out["signals"] + out["metrics"]
+    assert out["signals"] >= 3 and out["metrics"] >= 24 and out["written"] == out["signals"] + out["metrics"]
     put = next(c for c in calls if c["method"] == "PUT")
     ids = {row["id"] for row in put["body"]["rows"]}
     assert f"hercules:stall:{BENCH}" in ids and "hercules:deload" in ids

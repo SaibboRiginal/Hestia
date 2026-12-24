@@ -70,21 +70,25 @@ def _params(params: dict | None) -> dict:
 
 def page(id: str, label: str, *, element: str, icon: str = "", order: int = 100, parent: str = "",
          detail: bool = False, help: str = "", badge: dict | None = None, place: str = "",
-         inside: str = "") -> dict:
+         inside: str = "", tile: dict | None = None) -> dict:
     """A full page. Non-detail pages are always visible by default (navigation entry); ``detail`` pages open
     from an item (``case/:id``); ``parent`` makes a sub-page (listed in the
     side bar inside its parent's space). ``badge`` = ``{source, field}``:
     a GET under api_prefix whose ``field`` (a number) the client shows next to the entry (e.g. unread count).
     ``place`` = where the page lives in the navigation (``PLACES``; "" = from the module kind); a sub-page follows
     its parent. ``inside`` = the entry's name in the list of its own space, when ``label`` names the whole space
-    («Wardrobe» → «Start from an item»)."""
+    («Wardrobe» → «Start from an item»). ``tile`` = its living card on the home: ``{source, rank}``, a GET under api_prefix
+    answered with ``hestia_common.tiles.tile(...)``; ``rank`` = place among the first favourites (0 = only if the owner adds it)."""
     if not _ID_RE.match(id):
         raise ValueError(f"bad page id {id!r}")
     if place not in PLACES:
         raise ValueError(f"page {id}: place {place!r} not in {PLACES}")
     if badge is not None and (not badge.get("source") or not badge.get("field")):
         raise ValueError(f"page {id}: badge needs source and field")
+    if tile is not None and not tile.get("source"):
+        raise ValueError(f"page {id}: tile needs a source")
     return {"id": id, "label": label, "element": element, "icon": icon, "order": int(order),
+            "tile": {"source": tile["source"], "rank": int(tile.get("rank") or 0)} if tile else None,
             "parent": parent, "detail": bool(detail or ":" in id), "help": help, "place": place,
             "inside": inside, "badge": {"source": badge["source"], "field": badge["field"]} if badge else None}
 
@@ -242,7 +246,7 @@ class PluginClient:
                 if el is not None and (not _ELEMENT_RE.match(el) or not el.startswith(f"{self.module}-")):
                     raise ValueError(f"{self.module}: element {el!r} must be a custom element named '{self.module}-…'")
                 for path in (item.get("path"), item.get("source"), (item.get("undo") or {}).get("path"),
-                             (item.get("badge") or {}).get("source")):
+                             (item.get("badge") or {}).get("source"), (item.get("tile") or {}).get("source")):
                     if path and not path.startswith(prefix):
                         raise ValueError(f"{self.module}: {path!r} outside api_prefix {prefix!r}")
         pages = {p["id"] for p in block.get("page", [])}

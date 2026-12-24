@@ -11,7 +11,7 @@ export type Place = 'space' | 'agenda' | 'assistant' | 'notifications' | 'system
 /** One button of the rail = one group; the context panel lists what the group holds. */
 export type NavGroup = 'today' | 'chat' | 'agenda' | 'spaces' | 'assistant' | 'notifications' | 'settings';
 
-export interface NavLink { id: string; label: string; icon: string; link: string; online: boolean; badge: number; color: string; }
+export interface NavLink { id: string; label: string; icon: string; link: string; online: boolean; badge: number; color: string; query?: Record<string, string>; }
 
 /** The module colours the manifests declare (PluginClient color=…) as theme-friendly tones. */
 const TONES: Record<string, string> = {

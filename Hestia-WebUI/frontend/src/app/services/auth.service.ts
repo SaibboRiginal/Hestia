@@ -104,7 +104,7 @@ export class AuthService {
     this.token.set(null);
     this.local.set(false);
     this.accessCheck = null;   // asked again on the next navigation (e.g. local access switched off)
-    localStorage.removeItem('hestia_token');
+    for (const k of ['hestia_token', 'hestia_today_copy', 'hestia_tiles_copy', 'hestia_catalog_copy']) localStorage.removeItem(k);
     navigator.serviceWorker?.controller?.postMessage('logout');   // drop cached catalog/settings/bundles
     void this.copy.clear();                                       // and what the device kept of the pages
   }

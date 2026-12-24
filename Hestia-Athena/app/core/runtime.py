@@ -133,6 +133,7 @@ class AthenaRuntime:
         # Daily recap (docs/work/2026-10-20-daily-recap): independent from the thinking loop.
         self.recap = RecapComposer(self.hub_api_url)
         self.today = TodayView(self.recap)
+        self.today.on_change = lambda: self._day_state.save()
         self._consolidation_ran_today: str = ""  # date iso
         self._consolidated: dict[str, str] = {}  # session → day it was done, while others still wait for a retry
 
@@ -189,7 +190,7 @@ class AthenaRuntime:
             return {"forge_day": self._forge_day, "forge_titles": sorted(self._forge_titles),
                     "setting_day": self._setting_day, "setting_keys": sorted(self._setting_keys),
                     "consolidation": self._consolidation_ran_today, "consolidated": dict(self._consolidated),
-                    "skills": self._skill_curation_ran_today, "reflection": self._reflection_ran_today}
+                    "skills": self._skill_curation_ran_today, "reflection": self._reflection_ran_today, "path": self.today.kept()}
 
     def _take_day_fields(self, kept: dict[str, Any]) -> None:
         with self._lock:
@@ -199,6 +200,7 @@ class AthenaRuntime:
             self._consolidated = dict(kept.get("consolidated") or {})
             self._skill_curation_ran_today = str(kept.get("skills") or "")
             self._reflection_ran_today = str(kept.get("reflection") or "")
+            self.today.take_kept(kept.get("path") or {})
 
     # ── Central settings (Themis): read at use time, so changes apply live ──
 
@@ -922,6 +924,9 @@ class AthenaRuntime:
                      start_at=f"2026-01-01T{EVENING_AT}:00", flex=EVENING_FLEX, timeout_seconds=150,
                      tells=tells("{days} at {time} I send you the evening recap.", page="athena:recap"),
                      description="How today went and what is on tomorrow, in one message. It can move earlier or later (20:00–23:30) to avoid your commitments."),
+            job_rule("athena.today.prepare", "Your day, ready in the morning", service="athena", path="/api/athena/today/prepare",
+                     recurrence="FREQ=DAILY", start_at="2026-01-01T06:15:00", timeout_seconds=120,
+                     description="Puts the day together before you open it: calendar, clothes, face, training, meals. It tells nobody."),
             *self._extra_rules(),
         ]
 

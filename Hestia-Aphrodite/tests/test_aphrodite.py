@@ -167,3 +167,18 @@ def test_director_few_orders_a_day_only_known_ones(ap, monkeypatch):
     assert d.direct(scene)["skipped"] == "daily_limit" and len(asked) == 2
     clock[0] += timedelta(days=1)
     assert d.direct(scene)["orders"] and d.direct({**scene, "stage": None})["skipped"] == "nobody_on_screen"
+
+
+# ── what a theme hangs on the home (docs/work/2026-12-24-day-in-one-tap) ──────────────────────────────────
+def test_every_theme_has_its_decorations_and_a_made_one_follows_its_effect():
+    from app.core.service import BUILTIN, DECOR, decor
+    assert set(DECOR) <= set(BUILTIN)
+    assert decor("christmas") == {"garland": "lights", "topping": "snow"}
+    assert decor("my-look", "hearts")["garland"] == "hearts" and decor("my-look", "") == {"garland": "", "topping": ""}
+
+
+def test_the_greeting_of_a_day_that_is_one():
+    from datetime import date
+    from app.core.service import greeting
+    assert greeting("christmas", date(2026, 12, 25)) and greeting("christmas", date(2026, 12, 25)) != greeting("christmas", date(2026, 12, 24))
+    assert greeting("christmas", date(2026, 12, 10)) == "" and greeting("spring", date(2026, 4, 2)) == ""

@@ -666,6 +666,7 @@
   "corro",
   "corso"
  ],
+ "hercules.activity.stretch": ["stretching", "allungamento", "allungamenti"],
  "hercules.activity.swim": [
   "nuoto",
   "nuotare",
@@ -677,6 +678,7 @@
   "passeggiata",
   "escursione"
  ],
+ "hercules.attachment_hint": ["scheda", "scheda palestra", "programma palestra"],
  "hercules.body.ankle": [
   "caviglie",
   "caviglia"

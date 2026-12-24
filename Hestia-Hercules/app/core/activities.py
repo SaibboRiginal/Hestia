@@ -26,7 +26,7 @@ from hestia_common.i18n import t as tr, weekday_name, word_set  # owner language
 
 logger = logging.getLogger("hestia_hercules.activities")
 
-KINDS = {"run": "Running", "bike": "Cycling", "walk": "Walking", "swim": "Swimming", "other": "Activity"}
+KINDS = {"run": "Running", "bike": "Cycling", "walk": "Walking", "swim": "Swimming", "stretch": "Stretching", "other": "Activity"}
 SLOT_STATUS = ("proposed", "planned", "done", "missed", "moved", "cancelled")
 CALENDAR_NAME = "Workouts"
 EARLIEST, LATEST = 6, 21          # hours a slot may start
@@ -688,28 +688,24 @@ class Activities:
 
     # ── daily recap (hestia_common.recap, merged into the training piece) ───
     def recap(self, day: date, nxt: date) -> dict:
-        """Outdoor lines: activities done on ``day``, its slots not done, slots planned on ``nxt``. No network."""
-        d, n = day.isoformat(), nxt.isoformat()
+        """Outdoor lines: activities done on ``day``, slots planned on ``nxt``. No network."""
+        n = nxt.isoformat()
         done = []
         for a in self.logs(day, day):
             extra = ", ".join(x for x in (_km(a["km"]) if a.get("km") else "",
                                           f"{a['minutes']} min" if a.get("minutes") else "") if x)
             done.append({"text": label(a["kind"]) + (f": {extra}" if extra else ""), "tone": "success"})
-        missed, upcoming = [], []
+        upcoming = []
         for p in self.plans():
             if p.get("status") != "confirmed":
                 continue
             for s in p.get("slots") or []:
                 when = s["start"][11:16]
-                if s["start"][:10] == d and s.get("status") in ("missed", "planned"):
-                    state = (tr("not done") if p["kind"] == "swim" else tr("f::not done")) if s["status"] == "missed" \
-                        else tr("to mark")
-                    missed.append({"text": tr("{0} at {1}: {2}", label(p['kind']), when, state), "tone": "warning"})
-                elif s["start"][:10] == n and s.get("status") == "planned":
+                if s["start"][:10] == n and s.get("status") == "planned":
                     w = s.get("weather") or {}
                     upcoming.append({"text": tr("{0} at {1}", label(p['kind']), when)
                                      + (f" · {_deg(w['temp_c'])}" if w.get("temp_c") is not None else ""), "at": s["start"]})
-        return {"done": done, "missed": missed, "next": upcoming}
+        return {"done": done, "next": upcoming}
 
     # ── views ───────────────────────────────────────────────────────────────
     def week(self) -> dict:

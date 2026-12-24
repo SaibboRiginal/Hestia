@@ -65,10 +65,7 @@ def week_adherence(h: "Hygieia", week: str, today: date) -> dict:
         if need <= 0:
             continue
         done = sum(1 for l in logs if l["routine_id"] == r["id"] and start.isoformat() <= l["date"] < end.isoformat())
-        skipped = sum(1 for l in h.items("log") if l.get("routine_id") == r["id"] and l.get("status") == "skipped"
-                      and start.isoformat() <= l.get("date", "") < end.isoformat())
-        rows.append({"routine_id": r["id"], "name": r.get("name"), "done": done, "need": round(need, 2),
-                     "skipped": skipped})
+        rows.append({"routine_id": r["id"], "name": r.get("name"), "done": done, "need": round(need, 2)})
     need = sum(x["need"] for x in rows)
     got = sum(min(x["done"], x["need"]) for x in rows)
     return {"week": week, "routines": rows, "percent": round(100 * got / need) if need else None}
@@ -161,11 +158,8 @@ def detail(h: "Hygieia", topic: str, today: date | None = None) -> str | None:
         for x in cur["routines"]:
             before = [r for p in prev for r in p["routines"] if r["routine_id"] == x["routine_id"]]
             b = tr(", before {0}/{1} in 4 weeks", sum(r['done'] for r in before), round(sum(r['need'] for r in before))) if before else ""
-            bits.append(f"{x['name']} {x['done']}/{round(x['need'], 1):g}" + (tr(" skipped {0}", x['skipped']) if x["skipped"] else "") + b)
-        missed = [x for x in cur["routines"] if x["done"] < x["need"]]
+            bits.append(f"{x['name']} {x['done']}/{round(x['need'], 1):g}" + b)
         head = tr("Self care · week {0}%", cur['percent'])
-        if missed:
-            head += tr(", behind: ") + ", ".join(x["name"] for x in missed)
         return head + (" · " + "; ".join(bits) if bits else "")
     if kind in ("goal", "streak") and ref:
         r = h.store.data("routine", ref)

@@ -108,12 +108,18 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 - `PluginsService` (Angular): polls the catalog (60 s, on focus, on `online`), fetches each bundle with the token and
   imports it as a blob module; the bundle imports the shared SDK (`/plugins/_sdk/sdk.js`, built from
   `Hestia-Shared/webui-sdk` in the Dockerfile) through the import map in `index.html`. Elements get `host` + `ctx`.
-- **Today** (`/today`, where the site opens; dossier `docs/work/2026-12-22-today-page`) = the page the assistant writes:
-  her sentence about the day, the day on one line of time with the «now» mark, «Needs you» (notices answered in place),
-  «I took care of it», a box that opens the mini chat. Data: Athena `/api/athena/today` (`TodayService`: facts first, then
-  the sentence), notices from `NotificationsService`. The assistant's figure sits on `[data-assistant-seat]` while the
-  page is open, unless dragged away. On one column what needs an answer comes before the day.
-- **Home** (`/home`, listed under Today) = quick-action strip + dashboard grid; until edited it is composed from widgets
+- **Home and My day** (`/today`, where the site and the app open; dossiers `docs/work/2026-12-24-day-in-one-tap`, `2026-12-22-today-page`) = two views side by side,
+  always both there: a sideways swipe or the two buttons on top go from one to the other at once (`?view=day` opens the second).
+  - *Home* (`features/today/home-view`): the assistant with her sentence and the big button «What do I do today?», then the living cards and
+    the small icons of the other pages. A card = `page(tile={source, rank})` of a module (`hestia_common.tiles`), drawn by the site alone.
+    Favourites and their order are `webui.look.home`; a long press (or right click) opens the quick actions, «Rearrange» drags or moves with the arrows.
+  - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
+    take it back or say «Not today»; a step that needs a choice opens its page. The past shows only what was really done.
+    Without network a tap goes to the module's own call, which waits on the device (`TodayService.act`).
+  - `TilesService` and `TodayService` draw at once from a small copy in this browser, written only through `PluginsService.forDevice`
+    (what a module hides, and the modules that keep nothing, are never in it; nor is the assistant's sentence), then the true answers come.
+  - On a holiday `decor.component` hangs a garland and something on the cards, the greeting is the one of the day (Aphrodite `decor`, `greeting`).
+- **Widgets** (`/home`, listed under Home) = quick-action strip + dashboard grid; until edited it is composed from widgets
   marked `auto` of the domain modules. A ready-made *Sistema* dashboard (`/d/system`) takes the core modules' `auto`
   widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, drag, size, configure,
   remove; Oracle-created dashboards carry `created_by: oracle`. The Home header has no Talk / «Write here» button:
@@ -207,7 +213,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     overhead = a hop; stroked = it purrs; a click = a caress, then a hop, then (6 in 5 s) it sulks and leaves; after a click it runs along with the
     pointer for at most 6 s; a click on an empty place calls it; shaken in the hand it is dizzy; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
   - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
-    (`localStorage` `hx.assistant.place`, shares of the window). It shows what the assistant is doing (thinking, talking,
+    (`webui.look.characters`, shares of the window). It shows what the assistant is doing (thinking, talking,
     listening, sleeping from presence), never stays on top of
     something to press (it steps aside and comes back), looks at the pet or the pointer and judges what the pet does (9 s between comments).
     It waves to a pointer that comes near after two minutes, likes to be stroked twice, loses its patience at the fourth click in a row.
@@ -297,7 +303,7 @@ in chat she answers in the language you write) → saved live. Later: Sistema �
 ### Notifiche (2026-10-10; since 2026-10-19 Hermes' plugin page `/p/hermes/notifications`, `services/notifications.service.ts`)
 
 The page moved into Hermes (plugin, badge from its own counts); `/notifications` redirects there keeping the query.
-The WebUI keeps `NotificationsService`: SignalR pushes, toasts (mode shared with the page through localStorage + the
+The WebUI keeps `NotificationsService`: SignalR pushes, toasts (mode from `webui.look.notices`, shared with the page through localStorage + the
 `hestia:notification-prefs` event), seen-on-push while the plugin page is open. As before: Hermes inbox shared by
 every client (Archive through Hermes); filters
 *Da leggere · Da rispondere · Tutte*, module filter, toggle *Anche da altri client* (notifications that answer
@@ -418,7 +424,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   conversation from Themis, a pick is saved with scope session and sent with every message; ChatHub passes
   `auto|quick|thinking|cot`, anything else as "" (= Oracle uses the setting; retry uses it too). Default in
   Personali → Assistente (generic Themis row). The drawer keeps `auto`.
-- Reasoning display (WebUI presentation, kept in this browser: `localStorage` `hestia_thinking_display`): hidden · **compact** ·
+- Reasoning display (WebUI presentation, `webui.look.thinking`): hidden · **compact** ·
   detailed · live — default compact (was hidden, so nothing showed). `<chat-thinking [display]>`: compact closed,
   detailed open with full reasoning and tool results, live open while working and closed when the answer comes;
   a click wins. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
@@ -521,7 +527,7 @@ The page asks Hestia through the plugin host (`host.assistant(...)`), logs come 
   `.hx-notice` pills under the answer (icon + semantic tint, never like chat text) and/or as toasts.
   Settings → *Messaggi di sistema*: where (sotto la risposta · popup · entrambi · solo importanti · nascosti),
   style (compatto · dettagliato), per-group toggles (memoria, azioni, notifiche, altro). Stored per browser
-  (`NoticePrefsService`, localStorage). Notices arriving after `final` attach to the last answer.
+  (`NoticePrefsService`, `webui.look.notices`). Notices arriving after `final` attach to the last answer.
 
 ## Esporta e importa (Impostazioni → Dati, dossier `docs/work/2026-10-20-import-export`)
 
@@ -906,3 +912,8 @@ Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passe
   `/app/data/done.json`) and `X-Hestia-At` (the moment of the tap). One refused is told to the owner, not retried.
 - `services/connection.service.ts` knows whether Hestia answers (`/health`); the rail shows «offline» and how many
   things wait. Logout clears copy and queue.
+
+### The owner's look on every device (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`OwnerPrefsService` (`core/prefs/`) keeps theme, style, characters, reasoning, notices and home in Themis under one prefix, `webui.look.*`
+(declared in `WebUISettings.cs`). The browser holds only a copy to draw at once; a change made without network leaves later. What an older
+browser had saved is taken once.

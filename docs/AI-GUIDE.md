@@ -151,6 +151,8 @@ subscriptions → full mail stored in Archive as raw record under the subscriber
 `hestia_common.mail_client.MailClient(owner).subscribe_async(rules)`, processes `/api/archive/<domain>/unevaluated`
 when rung and once at startup, may ask `backfill(key)`. Subscribers today: Scout (`scout:listings`), Plutus (PayPal).
 Legacy rules a module stops declaring are retired with `AgendaClient.retire(keys)` (`POST /api/agenda/retire`).
+- **The home and the path of the day** (`docs/work/2026-12-24-day-in-one-tap`): a module puts a living card on the home with `page(tile=…)` +
+  `hestia_common.tiles`, and its things to do on the path with `hestia_common.day_steps`. The past tells only what was done (MARKO-RULES R12).
 
 Device data (Garmin, phone) is pushed the same way, without Iris: Hecate → `hestia_common.feeds.FeedPublisher` →
 every module that declares `capabilities.feeds {kind: path}` (`wearable.daily`, `phone.notification`, `phone.state`).

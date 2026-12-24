@@ -82,12 +82,26 @@ public class WebUISettings
             "Sidebar entries pinned on top, in order (e.g. app.chat, scout.houses, dash.home)."),
         UserSetting("webui.sidebar.collapsed", "Collapsed sidebar sections", "list", Array.Empty<string>(), 16,
             "Closed sidebar sections (pinned, app, dashboards, modules, system)."),
+        // The owner's look, the same on every device (docs/work/2026-12-24-day-in-one-tap §3.1): one prefix, `{}` = never
+        // chosen. The app keeps this whole group as its offline copy.
+        UserSetting("webui.look.theme", "Colours", "object", new Dictionary<string, object?>(), 20,
+            "Colours of the site: {id}, «auto» follows the system.", group: "Look"),
+        UserSetting("webui.look.style", "Style", "object", new Dictionary<string, object?>(), 21,
+            "Style of the site and the details changed by hand: {style, knobs}.", group: "Look"),
+        UserSetting("webui.look.characters", "Characters", "object", new Dictionary<string, object?>(), 22,
+            "Size, liveliness and place of the characters: {size, pace, place}.", group: "Look"),
+        UserSetting("webui.look.thinking", "Reasoning in the answers", "object", new Dictionary<string, object?>(), 23,
+            "How the reasoning is shown: {display: hidden | compact | detailed | live}.", group: "Look"),
+        UserSetting("webui.look.notices", "System messages", "object", new Dictionary<string, object?>(), 24,
+            "Where and how the messages of the system are shown: {mode, style, groups, toast}.", group: "Look"),
+        UserSetting("webui.look.home", "Home", "object", new Dictionary<string, object?>(), 25,
+            "Favourite cards of the home and order of the others: {favourites, order}.", oracle: "propose", group: "Look"),
     };
 
     private static Dictionary<string, object?> UserSetting(string key, string label, string type, object? def,
-        int order, string help, string oracle = "read") => new()
+        int order, string help, string oracle = "read", string group = "Plugins and dashboards") => new()
     {
-        ["key"] = key, ["label"] = label, ["type"] = type, ["default"] = def, ["group"] = "Plugins and dashboards",
+        ["key"] = key, ["label"] = label, ["type"] = type, ["default"] = def, ["group"] = group,
         ["help"] = help, ["apply"] = "live", ["scope"] = "user", ["oracle"] = oracle, ["advanced"] = true, ["technical"] = true,
         ["order"] = order,
     };

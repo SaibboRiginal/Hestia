@@ -155,7 +155,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           @case ('today') {
             <div class="p-scroll">
               @for (l of todayLinks(); track l.id) {
-                <a class="item" [routerLink]="l.link" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="mobileOpen.set(false)"><hx-icon [name]="l.icon" [size]="17" /><span>{{ l.label }}</span></a>
+                <a class="item" [routerLink]="l.link" [queryParams]="l.query" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" (click)="mobileOpen.set(false)"><hx-icon [name]="l.icon" [size]="17" /><span>{{ l.label }}</span></a>
               }
               @if (nav.spaces().length) {
                 <div class="p-sect">{{ "Spaces" | tr }}</div>
@@ -443,7 +443,7 @@ export class ShellComponent {
   readonly railTop = computed<RailButton[]>(() => {
     const has = this.nav.byPlace();
     return [
-      { g: 'today' as NavGroup, label: tr('Today'), icon: 'home' },
+      { g: 'today' as NavGroup, label: tr('alt::Home'), icon: 'home' },
       { g: 'chat' as NavGroup, label: tr('Chat'), icon: 'chat' },
       ...(has.agenda.length ? [{ g: 'agenda' as NavGroup, label: tr('Agenda'), icon: 'calendar' }] : []),
       { g: 'spaces' as NavGroup, label: tr('Spaces'), icon: 'grid' },
@@ -454,7 +454,7 @@ export class ShellComponent {
   readonly phoneBar = computed(() => this.railTop().filter(b => b.g !== 'assistant').slice(0, 4));
 
   readonly groupLabel = computed(() => ({
-    today: tr('Today'), chat: tr('Chat'), agenda: tr('Agenda'), spaces: tr('Spaces'), assistant: this.name,
+    today: tr('alt::Home'), chat: tr('Chat'), agenda: tr('Agenda'), spaces: tr('Spaces'), assistant: this.name,
     notifications: tr('Notices'), settings: tr('Settings'),
   } as Record<NavGroup, string>)[this.nav.group()]);
   /** Agenda, assistant and notices: their pages. */
@@ -464,8 +464,9 @@ export class ShellComponent {
   });
   /** Today: the day, Home, the owner's other dashboards, Discover. */
   readonly todayLinks = computed<NavLink[]>(() => [
-    { id: 'app.today', label: tr('Your day'), icon: 'sun', link: '/today', online: true, badge: 0, color: '' },
-    { id: 'app.home', label: tr('alt::Home'), icon: 'home', link: '/home', online: true, badge: 0, color: '' },
+    { id: 'app.today', label: tr('alt::Home'), icon: 'home', link: '/today', online: true, badge: 0, color: '' },
+    { id: 'app.day', label: tr('My day'), icon: 'sun', link: '/today', query: { view: 'day' }, online: true, badge: 0, color: '' },
+    { id: 'app.home', label: tr('Widgets'), icon: 'columns', link: '/home', online: true, badge: 0, color: '' },
     ...this.plugins.dashboards().filter(d => d.id !== 'home' && d.id !== 'system')
       .map(d => ({ id: 'dash.' + d.id, label: d.title, icon: d.icon || 'grid', link: '/d/' + d.id, online: true, badge: 0, color: '' })),
     { id: 'app.discover', label: tr('Discover'), icon: 'sparkle', link: '/discover', online: true, badge: 0, color: '' },

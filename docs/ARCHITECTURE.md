@@ -743,6 +743,11 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    (`hestia_common.recap.recap_router`). Athena collects every piece through Hub, Oracle writes one text
    (`athena.recap`, deterministic list as fallback), Hermes delivers it; a quiet day sends nothing. The time is the
    agenda job `athena.recap.evening` (flexible 20:00–23:30). `docs/work/2026-10-20-daily-recap/SPEC.md` §3.2.
+   `missed[]` is only for what the assistant's own jobs failed to do: a plan of the owner is a suggestion, what was not done is not told.
+   **The path of the day** (`hestia_common.day_steps`, `docs/work/2026-12-24-day-in-one-tap`): a module with something to do on a day exposes
+   `GET /api/module/day?day=` → `{steps[]}` with capability `day_endpoint`; a step carries the module's own calls to do it, take it back or skip it.
+   Athena puts the steps and the calendar on one line (`core/path.py`), prepares it every morning (`athena.today.prepare`) and passes the taps on.
+   **Living cards** (`hestia_common.tiles`): `page(tile={source, rank})` + a fast `GET .../tile`, facts only; the client draws it. `keep=False` for money.
 
 ## Governance Automation (Mandatory)
 

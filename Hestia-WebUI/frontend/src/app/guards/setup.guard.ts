@@ -11,13 +11,15 @@ export const setupGuard: CanActivateFn = async (_route, state) => {
   const path = (state?.url || '/').split(/[?#]/)[0];
   if (path !== '/' && path !== '/today' && path !== '/home') return true;
   try {
-    if (sessionStorage.getItem('hestia_setup_seen')) return true;
+    if (sessionStorage.getItem('hestia_setup_seen') || localStorage.getItem('hestia_setup_done')) return true;
     sessionStorage.setItem('hestia_setup_seen', '1');
   } catch {
     return true;
   }
   try {
-    return (await api.state()).completed ? true : router.createUrlTree(['/setup']);
+    if (!(await api.state()).completed) return router.createUrlTree(['/setup']);
+    try { localStorage.setItem('hestia_setup_done', '1'); } catch { /* asked again next time */ }   // the first page never waits for it again
+    return true;
   } catch {
     return true;
   }

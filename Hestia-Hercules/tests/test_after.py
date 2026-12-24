@@ -1,0 +1,102 @@
+"""«How did it go?» (docs/work/2026-12-24-day-in-one-tap): a workout of the gym's app written down in three taps."""
+from datetime import datetime, timedelta
+
+import pytest
+
+from app.core import domain
+from app.core.activities import Activities
+from app.core.after import After
+
+from .test_activities import FakeAgenda, FakeHub
+from .test_hercules import _template, hc  # noqa: F401  (fixture)
+
+pytestmark = pytest.mark.unit
+API = "/api/hercules"
+
+
+@pytest.fixture
+def env(hc):  # noqa: F811
+    t = _template(hc)
+    return hc, After(hc, Activities(hc, FakeHub(hc.today()), FakeAgenda(), api=API), API), t
+
+
+def _weekly(hc, t, weekday):
+    hc.save("program", {"name": "Settimana", "mode": "weekly", "active": True, "days": [{"weekday": weekday, "template_id": t["id"]}]})
+
+
+def _sets(hc, sid):
+    return [s for s in hc.store.items("set") if s["session_id"] == sid]
+
+
+def test_all_the_same_repeats_the_last_time_and_is_saved_once(env):
+    hc, after, t = env
+    first = after.save({"id": "dev-1", "template_id": t["id"], "changes": "panca 82,5", "effort": "right"})
+    assert first["saved"] and not first["unknown"] and first["effort"] == "right"
+    assert {s["weight_kg"] for s in _sets(hc, "dev-1")} == {82.5, 100}
+    assert after.save({"id": "dev-1", "template_id": t["id"]})["already"] and len(_sets(hc, "dev-1")) == 6
+    after.save({"id": "dev-2", "template_id": t["id"]})
+    assert {s["weight_kg"] for s in _sets(hc, "dev-2")} == {82.5, 100}      # «the same» = the last time, not the plan
+
+
+def test_changes_in_his_words(env):
+    _, after, t = env
+    rows = after.last_sets(t)
+    assert after.changes("panca 4x10, squat +5, il resto uguale", rows) == []
+    assert [s["reps"] for s in rows[0]["sets"]] == [10] * 4 and rows[0]["sets"][0]["weight_kg"] == 80
+    assert {s["weight_kg"] for s in rows[1]["sets"]} == {105}
+    assert after.changes("canottaggio 40", rows) == ["canottaggio 40"]
+
+
+def test_the_time_it_was_really_done(env):
+    hc, after, t = env
+    at = datetime.now(hc.tz) - timedelta(days=2, hours=1)
+    after.save({"id": "late", "template_id": t["id"], "at": at.isoformat(), "minutes": 30})
+    done = after.steps(at.date())
+    assert [s["id"] for s in done] == ["done:late"] and done[0]["state"] == "done"
+    with pytest.raises(domain.Invalid):
+        after.save({"template_id": t["id"], "date": (hc.today() + timedelta(days=1)).isoformat()})
+
+
+def test_an_activity_is_written_once_and_taken_back(env):
+    hc, after, _ = env
+    a = after.save({"id": "x", "kind": "stretch", "minutes": 15})
+    assert a["saved"] and after.save({"id": "x", "kind": "stretch", "minutes": 15})["already"]
+    assert len(after.a.logs(hc.today(), hc.today())) == 1
+    after.undo(a["id"])
+    assert after.a.logs(hc.today(), hc.today()) == []
+
+
+def test_the_day_suggests_today_and_never_reproaches_yesterday(env):
+    hc, after, t = env
+    today = hc.today()
+    _weekly(hc, t, today.weekday())
+    step = next(s for s in after.steps(today) if s["id"] == "workout")
+    assert step["state"] == "open" and step["skip"]["method"] == "POST" and step["skip"]["back"]["method"] == "DELETE"
+    assert after.steps(today - timedelta(days=7)) == []
+    hc.skip_day(today.isoformat())
+    assert after.steps(today) == []
+
+
+def test_the_week_page_leaves_an_empty_day_empty(env):
+    hc, _, t = env
+    yesterday = hc.today() - timedelta(days=1)
+    _weekly(hc, t, yesterday.weekday())
+    assert "missed" not in str(hc.week_view()) and not hc.summary().get("missed_7d")
+
+
+def test_a_plan_read_from_a_picture_is_looked_at_before_it_is_saved(env):
+    hc, after, _ = env
+    before = len(hc.templates())
+    got = after.understood({"name": "Lunedì", "exercises": [{"name": "Panca", "sets": 4, "reps": 8, "weight_kg": 60}, {"name": ""}, "x"]})
+    assert len(got["exercises"]) == 1 and got["exercises"][0]["sets"] == 4 and len(hc.templates()) == before
+    after.save_plan(got)
+    assert len(hc.templates()) == before + 1
+    assert after.understood(None)["exercises"] == []
+
+
+def test_tile_counts_the_week(env):
+    _, after, t = env
+    assert after.tile()["done"] is False
+    after.save({"template_id": t["id"]})
+    card = after.tile()
+    assert card["done"] is True and card["value"] == "1"

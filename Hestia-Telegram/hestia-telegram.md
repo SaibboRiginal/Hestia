@@ -359,3 +359,6 @@ while reading a file arrives like in any other turn. `session_store` writes whol
 The list of the assistant's planned things counts the repetitions of an entry (`times`) now that Chronos answers one row per entry.
 
 **«Connect me»** (2026-12-24, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): written in the chat (words `telegram.connect`), `/connect`, from the menu, or the link `t.me/<bot>?start=connect` of the app → WebUI `admin/connect` opens the way from outside home; the answer has «Open the app» with the signed address, and the app gets it by push too. `GET /api/access` → {stopped, bot}.
+
+### The day in one tap (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+«Today» is the path of the day: under it a button per thing still to do (`day_step`). The look at the past week says what was done, never what was not.

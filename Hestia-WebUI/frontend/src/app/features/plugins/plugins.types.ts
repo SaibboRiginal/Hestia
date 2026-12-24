@@ -33,6 +33,8 @@ export interface PluginPage extends Contribution {
   place?: string;
   /** Its name in the list of its own space, when `label` names the whole space. */
   inside?: string;
+  /** Its living card on the home (hestia_common.tiles): GET `source` → TileView; rank 0 = only if the owner adds it. */
+  tile?: { source: string; rank: number } | null;
 }
 
 export interface ParamSpec { type: string; label: string; default?: unknown; options?: string[]; }

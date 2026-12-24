@@ -1,4 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { OwnerPrefsService } from '../core/prefs/owner-prefs.service';
 import { tr } from '../core/i18n';
 import type { Pace } from '../layout/characters/pet-brain';
 import { ToastService } from '../ui/overlays';
@@ -19,14 +20,9 @@ export interface Moment { why: 'back' | 'wrote_first'; away_minutes?: number; te
 /** One order for the characters: who does what, where (docs/work/2026-12-22-mascot-game §3.3). */
 export interface StageOrder { who: 'assistant' | 'pet'; act: string; where?: string }
 
-const SIZE_KEY = 'hx.characters.size';
-function readSize(): number { try { const n = Number(localStorage.getItem(SIZE_KEY)); return n >= .5 && n <= 2 ? n : 1; } catch { return 1; } }
-
-const PACE_KEY = 'hx.characters.pace';
-/** How often the pet gets up: on this browser, like the size. */
+/** How often the pet gets up: it follows the owner on every device, like the size. */
 export const PACE_CHOICES: { value: Pace; label: string; icon: string }[] = [
   { value: 'calm', label: tr('pet::Calm'), icon: 'moon' }, { value: 'lively', label: tr('pet::Lively'), icon: 'smile' }, { value: 'wild', label: tr('pet::Wild'), icon: 'wind' }];
-function readPace(): Pace { try { const p = localStorage.getItem(PACE_KEY); return PACE_CHOICES.find(c => c.value === p)?.value ?? 'calm'; } catch { return 'calm'; } }
 
 interface Rule { (data: Record<string, unknown>, module: string): Omit<Reaction, 'id' | 'at'> | null }
 
@@ -78,9 +74,10 @@ export class MascotService {
   readonly draft = signal('');
   /** Where the assistant's figure stays (px, its middle): the mini chat opens next to it. */
   readonly place = signal<{ x: number; y: number } | null>(null);
-  /** Size of the characters on this browser (1 = normal). */
-  readonly size = signal(readSize());
-  readonly pace = signal<Pace>(readPace());
+  private prefs = inject(OwnerPrefsService);
+  /** Size of the characters (1 = normal). */
+  readonly size = computed(() => { const n = Number(this.prefs.get('characters')['size']); return n >= .5 && n <= 2 ? n : 1; });
+  readonly pace = computed<Pace>(() => PACE_CHOICES.find(c => c.value === this.prefs.get('characters')['pace'])?.value ?? 'calm');
   /** Set by `<hx-characters>` while they are on screen. */
   stage: ((o: StageOrder) => boolean) | null = null;
   scene: (() => Stage) | null = null;
@@ -122,15 +119,8 @@ export class MascotService {
     if (r) this.react(r.kind, r.text, r.action);
   }
 
-  setSize(n: number): void {
-    this.size.set(n);
-    try { localStorage.setItem(SIZE_KEY, String(n)); } catch { /* kept for this visit only */ }
-  }
-
-  setPace(p: Pace): void {
-    this.pace.set(p);
-    try { localStorage.setItem(PACE_KEY, p); } catch { /* kept for this visit only */ }
-  }
+  setSize(size: number): void { this.prefs.patch('characters', { size }); }
+  setPace(pace: Pace): void { this.prefs.patch('characters', { pace }); }
 
   /** False when nobody can do it here and now. */
   order(o: StageOrder): boolean { return this.stage?.(o) ?? false; }

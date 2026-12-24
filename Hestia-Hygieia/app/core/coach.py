@@ -74,5 +74,4 @@ class HygieiaCoach:
     def review(self, start: date, end: date) -> dict:
         logs = [l for l in self.h.items("log") if l.get("routine_id") and start.isoformat() <= (l.get("date") or "") < end.isoformat()]
         done = sum(1 for l in logs if l.get("status") in ("done", "partial"))
-        skipped = sum(1 for l in logs if l.get("status") == "skipped")
-        return {"done": done, "missed": skipped, "notes": []}
+        return {"done": done, "notes": []}

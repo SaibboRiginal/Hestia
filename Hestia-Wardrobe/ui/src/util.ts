@@ -25,7 +25,7 @@ export function resetMeta() { _meta = null; }
 
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, any>): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, { body, query });
-  if (!r.ok) host.toast(r.status === 0 ? tr('You are offline: try again when you are back online') : (r.error || (r.data as any)?.detail || tr("Error {0}", r.status)), 'danger');
+  if (!r.ok) host.toast(r.status === 0 ? tr('You are offline: try again when you are back online') : (r.error || (r.data as any)?.detail || tr("Error {0}", r.status)), r.status === 202 ? 'info' : 'danger');
   return r;
 }
 

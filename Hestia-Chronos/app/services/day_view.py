@@ -110,13 +110,13 @@ def recap(day: date, nxt: date) -> dict:
     if events:
         done.append({"text": tr("Appointments: ") + ", ".join(_cap([_event_line(r) for r in events]))})
 
-    tasks_done, handled, tasks_skipped, failed = [], [], [], []
+    tasks_done, handled, failed = [], [], []
     for o in A.agenda(d0, d1, include_done=True):
         if o["type"] == "task":
             run = o.get("run") or {}
             if o["skipped"]:
-                tasks_skipped.append(o["title"])
-            elif run and not run.get("ok"):
+                continue                       # a plan is a suggestion: what was not done leaves no trace
+            if run and not run.get("ok"):
                 failed.append(o["title"])
             elif run or o.get("status") == "completed":
                 (tasks_done if is_owners(o) else handled).append(o["title"])
@@ -124,8 +124,6 @@ def recap(day: date, nxt: date) -> dict:
             failed.append(o["title"])
     if tasks_done:
         done.append({"text": tr("alt::Done: ") + ", ".join(_cap(list(dict.fromkeys(tasks_done)))), "tone": "success"})
-    if tasks_skipped:
-        missed.append({"text": tr("alt2::Skipped: ") + ", ".join(_cap(list(dict.fromkeys(tasks_skipped)))), "tone": "warning"})
     if failed:
         missed.append({"text": tr("Failed: ") + ", ".join(_cap(list(dict.fromkeys(failed)))), "tone": "danger"})
 
@@ -149,11 +147,11 @@ def is_owners(o: dict) -> bool:
 
 
 def _entry(at: Any, title: str, kind: str, *, end: Any = None, all_day: bool = False, detail: str = "",
-           module: str = "chronos", page: str = "agenda", state: str = "", ref: str = "") -> dict:
+           module: str = "chronos", page: str = "agenda", state: str = "", ref: str = "", need_id: str = "") -> dict:
     s, e = _dt(at), _dt(end) if end else None
     return {"ref": ref, "at": s.isoformat() if s else None, "end": e.isoformat() if e else None, "all_day": all_day,
             "title": str(title or tr("Appointment")).strip(), "detail": str(detail or "").strip(), "kind": kind,
-            "module": module, "page": page, "state": state}
+            "module": module, "page": page, "state": state, **({"need_id": need_id} if need_id else {})}
 
 
 def day(d: date) -> list[dict]:
@@ -185,7 +183,7 @@ def day(d: date) -> list[dict]:
                            if o["type"] in ("task", "event") and is_owners(o) and o.get("status") != "cancelled"
                            and not special.special_of(o) and not str(o["key"]).startswith("coach.")])
     add("plan", lambda: [_entry(i["start_at"], i["title"], "plan", end=i.get("end_at"), detail=i.get("reason") or "",
-                                module=i["module"], page=i.get("link") or "", ref=i["key"],
+                                module=i["module"], page=i.get("link") or "", ref=i["key"], need_id=str(i.get("need_id") or ""),
                                 state=i["status"] if i["status"] in ("done", "skipped") else "")
                          for i in coach.today_items(d)])
     add("special", lambda: [_entry(start.isoformat(), s["title"], "special", all_day=True, detail=s.get("note") or "",

@@ -108,6 +108,11 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
 - «Salva subito, con Annulla»: what he sends is recognised, saved in its area at once and shown, with «Undo» and «Change place»; when it
   is not clear, he is asked. The original is always kept. A question about a photo saves nothing.
 
+## R12 — A plan is a suggestion, the past is only what was done (2026-12-24)
+- What is planned looks ahead. The past shows only what he really did: never «skipped», «missed», «not done», on no page, recap or signal.
+- He may do another workout, routine or dish, or on another day: he says it, and it is right.
+- The things of every morning take one tap: the likely answer first, nothing to type, no grams, no lists of sets. `docs/work/2026-12-24-day-in-one-tap`.
+
 ## R7 — Working style (2026-10-22, 2026-10-24)
 - Threads merge their own PR once CI is green, unless they need an answer from the owner; main must always be ready
   for a `git pull` and a test.
@@ -124,3 +129,5 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
 7. Can the owner stop it, correct it and undo it?
 8. Which docs change (module doc, swagger, ARCHITECTURE, AI-GUIDE, flow map, readme)?
 9. Texts: all code English, people texts wrapped in `tr` with their Italian entry, registration labels plain English (R9, `docs/LANGUAGES.md`)?
+
+

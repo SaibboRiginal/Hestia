@@ -104,11 +104,11 @@ def _week(p: dict) -> dict:
 
 @view("coach_review")
 def _review(p: dict) -> dict:
-    rows = [m for m in p.get("modules") or [] if (m.get("done") or 0) + (m.get("missed") or 0)]
+    rows = [m for m in p.get("modules") or [] if m.get("done") or m.get("notes")]
     return display(tr("How last week went"),
-                   items=[item(m.get("label") or "", [tr("{0} of {1} done", m.get("done") or 0, (m.get("done") or 0) + (m.get("missed") or 0)),
+                   items=[item(m.get("label") or "", [tr("pl::{0} done", m.get("done") or 0),
                                                       *(m.get("notes") or [])[:1]]) for m in rows],
-                   lines=[] if rows else [tr("Nothing was planned.")])
+                   lines=[] if rows else [tr("Nothing written down.")])
 
 
 @view("calendar_check")

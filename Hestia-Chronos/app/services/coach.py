@@ -507,7 +507,7 @@ def fixed_text(plan: dict, past: list[dict]) -> str:
     text = tr("Week plan: ") + ("; ".join(parts) if parts else tr("nothing with a time")) + "."
     if plan["unplaced"]:
         text += tr(" Does not fit: ") + "; ".join(f"{u['title']} ({u['reason']})" for u in plan["unplaced"][:3]) + "."
-    done = [r for r in past if r.get("done") or r.get("missed")]
+    done = [r for r in past if r.get("done")]
     if done:
         text += tr(" Last week: ") + ", ".join(tr("{0} {1} done", r.get('label'), r.get('done')) for r in done[:3]) + "."
     return text
@@ -530,7 +530,7 @@ def _prompt(plan: dict, past: list[dict]) -> str:
         if s.get("state"):
             lines.append(f"STATE {s['label']}: {s['state']}")
     for r in past:
-        lines.append(f"LAST WEEK {r.get('label')}: done {r.get('done')}, skipped {r.get('missed')}"
+        lines.append(f"LAST WEEK {r.get('label')}: done {r.get('done')}"
                      + (f", {'; '.join(r.get('notes') or [])}" if r.get("notes") else ""))
     return "\n".join(lines)
 

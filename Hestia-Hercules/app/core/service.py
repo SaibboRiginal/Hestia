@@ -353,7 +353,8 @@ class Hercules:
         return None, ""
 
     def week_view(self, start: date | None = None, placed: list[dict] | None = None, activities: dict[str, list[dict]] | None = None) -> dict:
-        """The seven days of the «Training» page: what was done, what is meant for each day, how the loads go."""
+        """The seven days of the «Training» page: what was done, what is meant for the days to come, how the loads go. A plan is
+        only a suggestion: a day that went by shows what was really done, or nothing."""
         self.store.refresh()
         data, today = self.data(), self.today()
         first = records.period_start(start or today, "week", self.week_start())
@@ -375,12 +376,14 @@ class Hercules:
                                    "sessions": [{"id": s["id"], "name": s.get("name") or tr("Training")} for s in done]}
             if done:
                 row.update(status="done", name=row["sessions"][-1]["name"], template_id=done[-1].get("template_id"))
+            elif d < today:
+                pass
             elif touched == "skipped":
                 row["status"] = "skipped"
             elif t:
-                row.update(status="missed" if d < today else "planned", name=t["name"], template_id=t["id"],
+                row.update(status="planned", name=t["name"], template_id=t["id"],
                            minutes=adapt_engine.estimate_minutes(self._plan_from_template(t, suggest=False)))
-                if key in at and d >= today:
+                if key in at:
                     row["at"] = at[key].get("start_at")
             days.append(row)
         goal = next((g for g in self.goals() if (g.get("scope") or "any") == "any"), None)
@@ -908,8 +911,6 @@ class Hercules:
         low = low_checkins(self, self.today())
         last = data.sessions[-1] if data.sessions else None
         act = self.active_session()
-        skipped = [p for p in self.plans(self.today() - timedelta(days=7), 8) if p.get("status") == "skipped"]
-        missed = self._missed_days(7)
         flags = []
         if len(low) >= 3:
             flags.append("deload_suggested")
@@ -941,8 +942,6 @@ class Hercules:
             lines.append(tr("Plateau: ") + ", ".join(s["exercise"] for s in stalls[:3]))
         if "deload_suggested" in flags:
             lines.append(tr("Low energy 3+ times in 7 days: consider a deload week"))
-        if missed:
-            lines.append(tr("alt::Skipped: ") + ", ".join(missed))
         if last:
             lines.append(tr("Last: {0} {1}", tr(str(last.get('name') or "Training")), records.local_date(last.get('started_at'), self.tz)))
         return {"text": " · ".join(lines), "lines": lines, "next": nxt, "week": week[-1], "previous_week": week[0],
@@ -950,16 +949,15 @@ class Hercules:
                 "goals": [{"label": g["progress"]["label"], **{k: g["progress"][k] for k in ("done", "times", "behind", "streak")}}
                           for g in goals],
                 "recent_prs": prs, "stalls": stalls[:5], "low_energy_checkins_7d": len(low), "flags": flags,
-                "skipped_7d": [p["date"] for p in skipped], "missed_7d": missed,
                 "active_session": {"id": act["id"], "name": act.get("name")} if act else None,
                 "last_sync": self.store.cursor}
 
     def recap(self, day: date, nxt: date) -> dict:
         """Facts for the daily recap (docs/work/2026-10-20-daily-recap): sessions and records of ``day``,
-        a planned day left undone, the workout planned on ``nxt``, the goal hint. Plain data, no LLM."""
+        the workout planned on ``nxt``, the goal hint. Plain data, no LLM."""
         self.store.refresh()
         data = self.data()
-        done, missed, upcoming = [], [], []
+        done, upcoming = [], []
         sessions = [s for s in data.sessions if records.local_date(s.get("started_at"), self.tz) == day]
         for sess in sessions:
             sm = records.session_summary(data, sess)
@@ -972,18 +970,6 @@ class Hercules:
                 done.append({"text": tr("Record: ") + ", ".join(
                     f"{p['exercise']} {p['label'].lower()} {progression.fmt_kg(p['value'])}" for p in prs[:3]),
                     "tone": "success"})
-        plans = {p["date"]: p for p in self.store.items("plan")}
-        prog = self.active_program()
-        templates = {t["id"]: t for t in self.store.items("template") if not t.get("archived")}
-        if not sessions:
-            plan = plans.get(day.isoformat()) or {}
-            if plan.get("status") == "skipped":
-                missed.append({"text": tr("Workout skipped"), "tone": "warning"})
-            elif prog and prog.get("mode") == "weekly" and plan.get("status") != "moved":
-                todays = [x for x in prog["days"] if x.get("weekday") == day.weekday() and x["template_id"] in templates]
-                if todays:
-                    missed.append({"text": tr("{0} scheduled, not done", templates[todays[0]['template_id']]['name']),
-                                   "tone": "warning"})
         nw = self.next_workout(nxt)
         planned_for_next = nw.get("template") and (nw.get("planned_date") == nxt.isoformat()
                                                    or nw.get("reason") == tr("Moved to today."))
@@ -991,8 +977,8 @@ class Hercules:
             mins = nw.get("estimated_minutes")
             upcoming.append({"text": f"{nw['template']['name']}" + (tr(" · about {0} min", mins) if mins else "")})
         goals = self.goals()
-        note = f"{goals[0]['progress']['label']}: {goals[0]['progress']['hint']}" if goals and (done or missed) else ""
-        return {"done": done, "missed": missed, "next": upcoming, "note": note}
+        note = f"{goals[0]['progress']['label']}: {goals[0]['progress']['hint']}" if goals and done else ""
+        return {"done": done, "next": upcoming, "note": note}
 
 
     # ── reflection signals (docs/work/2026-10-20-layered-reflection) ──────
@@ -1005,22 +991,6 @@ class Hercules:
         """Facts behind one signal key, for ``/api/module/context?topic=`` (``None`` = unknown topic)."""
         from . import signals as signals_engine
         return signals_engine.detail(self, topic)
-
-    def _missed_days(self, days: int) -> list[str]:
-        """Program days in the last ``days`` (before today) with no session, not skipped/moved."""
-        prog = self.active_program()
-        if not prog or prog.get("mode") != "weekly":
-            return []
-        data = self.data()
-        done = {records.local_date(s.get("started_at"), self.tz) for s in data.sessions}
-        plans = {p["date"]: p for p in self.store.items("plan")}
-        out = []
-        for i in range(days, 0, -1):
-            d = self.today() - timedelta(days=i)
-            if any(x.get("weekday") == d.weekday() for x in prog["days"]) and d not in done \
-                    and (plans.get(d.isoformat()) or {}).get("status") not in ("skipped", "moved"):
-                out.append(f"{weekday_name(d.weekday())} {d.day}")
-        return out
 
     # ── sync (offline UI) ───────────────────────────────────────────────────
     BOOT_KINDS = ("exercise", "template", "program", "goal", "plan", "measurement", "checkin", "feedback")

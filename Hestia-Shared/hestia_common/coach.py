@@ -163,7 +163,7 @@ class CoachRouter:
 
     - ``fit(need_id, day, minutes)`` → ``{ok, minutes, title, note}`` a shorter variant (blocks with min_minutes);
     - ``placed(week, items)`` → anything; the module learns where its needs landed;
-    - ``review(start, end)`` → ``{done, missed, adherence, notes}`` of a past week (also the module's *signals*).
+    - ``review(start, end)`` → ``{done, adherence, notes}`` of a past week, only what was really done (also the module's *signals*).
     """
 
     def __init__(self, module: str, domain: str, label: str, *, needs: Callable[[date, date], dict],
@@ -212,7 +212,7 @@ class CoachRouter:
         frm = _parse_day(start, "start") or to - timedelta(days=7)
         res = (self._review(frm, to) if self._review else {}) or {}
         return {**self._head(), "start": frm.isoformat(), "end": to.isoformat(),
-                "done": int(res.get("done") or 0), "missed": int(res.get("missed") or 0),
+                "done": int(res.get("done") or 0),
                 "adherence": res.get("adherence"), "notes": [str(n)[:200] for n in res.get("notes") or []][:10]}
 
 

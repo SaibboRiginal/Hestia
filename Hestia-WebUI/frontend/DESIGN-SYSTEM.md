@@ -56,8 +56,8 @@ Over the colours the user picks a **style** — `classic` (soft corners, full su
 backdrop, rounder, lively motion), `net` (sans everywhere, almost square corners, strong borders, no shadows) — and
 can change its four knobs one by one: **corners** (radius scale), **borders** (`--border*` lighter/stronger),
 **transparency** (`--surface`, `--bg-subtle`, `--surface-2` with alpha + `--glass`), **animations** (`--dur*`;
-`none` stops every animation, `lively` adds card hover and a page entrance). Saved per browser
-(`localStorage hestia_look`), written as tokens + `data-style` / `data-glass` / `data-motion` on `<html>`.
+`none` stops every animation, `lively` adds card hover and a page entrance). Saved for the owner on every device
+(`webui.look.style`, `OwnerPrefsService`), written as tokens + `data-style` / `data-glass` / `data-motion` on `<html>`.
 Rules for components: never hardcode radii, durations or opaque page backgrounds (`var(--bg)` on a page root hides
 the backdrop); a floating panel gets `hx-glass` (blur on `::before`, so the panel never becomes the containing block
 of its `position: fixed` popovers) or, when it holds no fixed children, `backdrop-filter: var(--glass, none)`.
@@ -265,3 +265,8 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   Module names never reach the owner: `moduleLabel()` (mirror of `hestia_common.areas.MODULE_LABELS`).
   A page with `badge: {source, field}` shows that number (read through the plugin call proxy with the catalog poll).
 
+## Pages of one tap (2026-12-24)
+`tapStyles` of the SDK: big buttons (`.tap`, `.tap.main`, at least 52 px), choices as pills in a row that scrolls (`.picks`, `.pickb`), a pair of
+actions (`.big`), a sheet (`.sheet`). One question at a time, the likely answer first and in the main colour, never a field that must be typed;
+the box at the bottom takes words. After the tap: what was saved and «Undo». Used by «Get dressed», «How did it go?», «What did you eat?».
+A living card is drawn by the site: the module sends value, words and one figure (`ring`, `fill`, `dots`) or a photo, never colours or markup.

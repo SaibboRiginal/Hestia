@@ -6,6 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { AssistantService } from '../../services/assistant.service';
 import { DialogService, ToastService } from '../../ui';
+import { OwnerPrefsService } from '../../core/prefs/owner-prefs.service';
 import { ThemeService } from '../../core/theme/theme.service';
 import { CentralSettingsApi, apiError } from '../settings/central-settings.api';
 import {
@@ -40,6 +41,11 @@ const SOON_MS = 150;
 /** Titled «System status» (2026-10-29): «System» is the sidebar page of the system modules, only one of each name. */
 const SYSTEM_DASHBOARD: Dashboard = { id: 'system', title: tr('alt::System status'), icon: 'pulse', auto: true, kind: 'core', created_by: 'user', items: [] };
 
+const CATALOG_COPY = 'hestia_catalog_copy';
+function keptCatalog(): PluginCatalog | null {
+  try { return JSON.parse(localStorage.getItem(CATALOG_COPY) || 'null') as PluginCatalog | null; } catch { return null; }
+}
+
 /**
  * Client plugins runtime (SPEC docs/work/2026-10-17-client-plugins §4): Hub catalog for client=webui, this client's
  * configuration (visibility, order, pinned quick actions, dashboards, plugin prefs), bundle loading and the host
@@ -56,9 +62,11 @@ export class PluginsService {
   private assistant = inject(AssistantService);
   private mascot = inject(MascotService);
   private theme = inject(ThemeService);
+  private ownerPrefs = inject(OwnerPrefsService);
   private settingsApi = inject(CentralSettingsApi);
 
-  readonly catalog = signal<PluginCatalog | null>(null);
+  /** The one of the last time at once, then the real one: the first page never waits for it. */
+  readonly catalog = signal<PluginCatalog | null>(keptCatalog());
   readonly catalogError = signal(false);
   readonly configLoaded = signal(false);
   readonly hidden = signal<string[]>([]);
@@ -154,6 +162,7 @@ export class PluginsService {
       const prev = this.catalog();
       this.catalog.set(cat);
       this.catalogError.set(false);
+      try { localStorage.setItem(CATALOG_COPY, JSON.stringify(cat)); } catch { /* private mode or full */ }
       void this.refreshBadges();
       if (!prev) void this.copy.keepOnly(m => !!cat.contributions?.webui?.bundle?.find(b => b.module === m)?.offline);
       // A bundle whose version changed is reloaded on next use (elements already defined stay: definePlugin is idempotent).
@@ -175,6 +184,7 @@ export class PluginsService {
     const asked = this.writes;
     try {
       const page = await this.settingsApi.items('webui');
+      this.ownerPrefs.take(page.items);
       if (asked !== this.writes) return;
       const val = (k: string) => page.items.find(i => i.key === k)?.value;
       this.hidden.set(asList(val(CFG.hidden)));
@@ -442,6 +452,11 @@ export class PluginsService {
   /** Answers changed in the background, by address (when). */
   private news = new Map<string, { at: number; data: unknown }>();
   private changedAt = new Map<string, number>();
+  /** A module's answer as this device may keep it (without what it hides, and of the modules that keep nothing); null = not at all. */
+  forDevice<T>(module: string, data: T): T | null {
+    const rule = this.bundles().get(module)?.offline;
+    return rule ? cleaned(data, rule, m => this.keepsNothing(m)) as T : null;
+  }
   private keepsNothing(module: string): boolean { const b = this.bundles().get(module); return !!b && !b.offline; }
 
   private async ask<T>(module: string, method: string, url: string, body: unknown, sent?: { op: string; at?: string }): Promise<{ status: number; ok: boolean; data: T; error?: string }> {

@@ -10,7 +10,7 @@ export const WEEK = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('
 
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, any>): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, { body, query });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), 'warning');
+  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), r.status === 202 ? 'info' : 'warning');
   return r;
 }
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -39,7 +39,7 @@ export function foodSide(host: HestiaHost, here: string, count?: number) {
   if (count !== undefined) toTake = count;
   const item = (page: string, label: string, icon: string, n?: number): SideItem => ({ page, label, icon, count: n, active: here === page });
   host.side?.([
-    { items: [item('today', tr('Today'), 'leaf'), item('week', tr('The week at the table'), 'calendar'), item('supplements', tr('Supplements'), 'droplet', toTake)] },
+    { items: [item('today', tr('Today'), 'leaf'), item('eat', tr('What did you eat?'), 'bowl'), item('week', tr('The week at the table'), 'calendar'), item('supplements', tr('Supplements'), 'droplet', toTake)] },
     { label: tr('To understand'), items: [item('diet', tr('My diet'), 'target'), item('history', tr("How I'm eating"), 'chart')] }]);
   if (toTake === undefined) { toTake = 0; void host.api('GET', `${API}/today`).then(r => { if (r.ok) foodSide(host, here, r.data.supplements.filter((s: any) => !s.taken).length); }); }
 }

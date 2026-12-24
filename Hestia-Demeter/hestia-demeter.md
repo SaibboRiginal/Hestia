@@ -73,3 +73,10 @@ supplements are found in the owner's words. `food_ideas` and `food_week_ideas` a
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): amounts are read as people write them, a goal can be cleared, the estimate reads the meal again after the model and is redone when the text changes, the review counts only the supplements due.
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; a meal, water and the other marks of the day can be done without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### The dishes he eats (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`app/core/dishes.py`, page `eat` (`ui/src/eat.ts`). A dish told once stays that dish, also per restaurant (`dish` rows in the store): name, place, rough
+kcal and protein, how often in each part of the day. One tap on it is a meal (`POST /eat`, id made on the device: twice = once). The numbers come from the first
+estimate until he says others; never grams. A photo is only an extra (`demeter.dish_photo`), nothing is saved from it without a tap.
+`GET /usual?slot=&place=` the choices, `PUT/DELETE /dishes/{id}`, `GET /tile` the calories of today, steps of the table on the path of the day
+(a meal written down later than its hours has no hour). Tool `food_usual`.

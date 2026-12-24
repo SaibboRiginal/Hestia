@@ -630,7 +630,7 @@ def test_coach_budget_targets_and_review_block(pl):
     pl.update_tx(tx["id"], {"category": "groceries"})
     assert coach.check() == "done"
     r = coach.review(*pl.month_range())
-    assert r["done"] == 1 and r["missed"] == 0 and r["adherence"] == 1.0
+    assert r["done"] == 1 and "missed" not in r and r["adherence"] == 1.0
 
 
 @pytest.mark.api

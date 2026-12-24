@@ -149,7 +149,6 @@ class HerculesCoach:
         data = h.data()
         done = [s for s in data.sessions if start <= (records.local_date(s.get("started_at"), h.tz) or date.min) < end
                 and s.get("status") in (None, "done")]
-        skipped = [p for p in h.store.items("plan") if p.get("status") == "skipped" and start.isoformat() <= p["date"] < end.isoformat()]
         goal = next((g for g in h.store.items("goal") if g.get("active", True) and (g.get("scope") or "any") == "any"
                      and (g.get("per") or "week") == "week"), None)
         notes = []
@@ -161,7 +160,7 @@ class HerculesCoach:
         if "stall" in flags:
             notes.append(tr("some exercises stalled"))
         target = goal.get("times") if goal else None
-        return {"done": len(done), "missed": len(skipped), "notes": notes,
+        return {"done": len(done), "notes": notes,
                 "adherence": round(len(done) / target, 2) if target else None}
 
 

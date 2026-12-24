@@ -1,4 +1,5 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { OwnerPrefsService } from '../core/prefs/owner-prefs.service';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { NavigationEnd, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
@@ -10,7 +11,7 @@ import { tr } from '../core/i18n';
  * Hermes notifications in the WebUI (SPEC docs/work/2026-10-10-hermes-global-notifications).
  * Inbox = Archive through Hermes (`/api/webui/notifications*`); live pushes on SignalR. The page itself is Hermes'
  * plugin (`/p/hermes/notifications`, SPEC docs/work/2026-10-18-core-modules-and-external-mcp P6): here stay the badge, the
- * toasts (mode shared with the page through localStorage + the `hestia:notification-prefs` event) and seen-on-push.
+ * toasts (mode in the owner's look, told to the page through localStorage + the `hestia:notification-prefs` event) and seen-on-push.
  * Read state is global: what is seen here is seen on Telegram too, and vice versa.
  * Repeat chains (SPEC docs/work/2026-10-17-hermes-repeat-notifications): a reminder sent again
  * replaces the previous one (update `superseded` → removed here) and carries `repeat.text`.
@@ -72,7 +73,10 @@ export class NotificationsService {
   readonly filter = signal<NotificationFilter>('unread');
   readonly source = signal('');
   readonly showOtherClients = signal(false);
-  readonly toastMode = signal<ToastMode>(this.readPrefs());
+  private prefs = inject(OwnerPrefsService);
+  readonly toastMode = computed<ToastMode>(() => (this.prefs.get('notices')['toast'] as ToastMode) || 'all');
+  /** The notices page (a plugin) reads the choice here. */
+  private readonly told = effect(() => { try { localStorage.setItem(PREFS_KEY, JSON.stringify({ toast: this.toastMode() })); } catch { /* private mode */ } });
   /** Page open: new items are shown in place (and seen) instead of only toasted. */
   readonly pageOpen = signal(false);
   readonly busy = signal<string | null>(null);
@@ -96,9 +100,8 @@ export class NotificationsService {
     if (typeof window !== 'undefined') {
       window.addEventListener(PREFS_EVENT, (e: Event) => {
         const mode = (e as CustomEvent<{ toast?: ToastMode }>).detail?.toast;
-        if (mode) this.toastMode.set(mode);
+        if (mode) this.setToastMode(mode);
       });
-      window.addEventListener('storage', e => { if (e.key === PREFS_KEY) this.toastMode.set(this.readPrefs()); });
     }
     void this.loadCounts();
   }
@@ -172,8 +175,7 @@ export class NotificationsService {
   }
 
   setToastMode(mode: ToastMode): void {
-    this.toastMode.set(mode);
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ toast: mode })); } catch { /* private mode */ }
+    if (mode !== this.toastMode()) this.prefs.patch('notices', { toast: mode });
   }
 
   // ── Live pushes ──────────────────────────────────────────────────────────
@@ -244,11 +246,6 @@ export class NotificationsService {
 
   private patch(id: string, changes: Partial<HestiaNotification>): void {
     this.items.update(list => list.map(n => n.id === id ? { ...n, ...changes } : n));
-  }
-
-  private readPrefs(): ToastMode {
-    try { return (JSON.parse(localStorage.getItem(PREFS_KEY) || '{}').toast as ToastMode) || 'all'; }
-    catch { return 'all'; }
   }
 }
 
