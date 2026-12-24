@@ -2,7 +2,7 @@
 
     .venv/Scripts/python tests/edge_window_check.py [search] [fetch] [created]
 
-Looks 50 times a second at the Edge windows that were not there before, and says for how long one was open on the screen
+Looks 50 times a second at the windows of the Edge programs that were not running before, and says for how long one was open on the screen
 (not minimised) and for how long it had the keyboard. The owner's own Edge windows are left out.
 """
 import asyncio
@@ -37,6 +37,12 @@ def program(hwnd) -> str:
     return os.path.basename(name.value).lower()
 
 
+def owner(hwnd) -> int:
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value
+
+
 def edge_windows() -> dict:
     """Visible Edge window → is it minimised."""
     found = {}
@@ -54,7 +60,7 @@ def edge_windows() -> dict:
 
 class Watch:
     def __enter__(self):
-        self.before, self.on_screen, self.keyboard, self.seen, self.done = set(edge_windows()), 0.0, 0.0, set(), False
+        self.before, self.on_screen, self.keyboard, self.seen, self.done = {owner(h) for h in edge_windows()}, 0.0, 0.0, set(), False
         self.start = time.perf_counter()
         self.moments = []
         self.thread = threading.Thread(target=self._run)
@@ -66,7 +72,7 @@ class Watch:
         while not self.done:
             time.sleep(0.02)
             now = time.perf_counter()
-            mine = {h: small for h, small in edge_windows().items() if h not in self.before}
+            mine = {h: small for h, small in edge_windows().items() if owner(h) not in self.before}
             self.seen |= set(mine)
             is_open = any(not small for small in mine.values())
             self.on_screen += (now - last) if is_open else 0
