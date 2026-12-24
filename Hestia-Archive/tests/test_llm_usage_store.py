@@ -106,3 +106,13 @@ def test_every_imported_router_is_mounted():
     names = [n.strip() for n in re.search(r"from \.routers import ([^\n]+)", src).group(1).split(",")]
     missing = [n for n in names if f"include_router({n}." not in src]
     assert not missing, missing
+
+
+@pytest.mark.api
+def test_a_name_too_long_is_cut_and_never_loses_the_batch(client):
+    now = datetime.now(timezone.utc).isoformat()
+    rows = [{"at": now, "module": "oracle", "use_case": "oracle.general", "client": "x" * 300},
+            {"at": now, "module": "oracle", "use_case": "oracle.general", "client": "webui"}]
+    assert client.post("/api/llm-usage-store/rows", json={"rows": rows, "retention_days": 90}).status_code == 200
+    got = client.get("/api/llm-usage-store/rows").json()["rows"]
+    assert sorted(len(r["client"]) for r in got) == [5, 80]

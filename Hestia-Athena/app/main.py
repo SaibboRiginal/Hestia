@@ -202,6 +202,15 @@ input_errors.accept(app)   # a wrong date or number from the caller = 422, never
 accept_home_pages(app)   # scripts of other sites open in the same browser are refused
 from .core import memory_api  # noqa: E402 — learning log, memory review, docs check (Cindy 8, 18, 29)
 app.include_router(memory_api.router)
+
+
+@app.exception_handler(memory_api.StoreDown)
+async def _memory_store_down(_request, exc):
+    from fastapi.responses import JSONResponse
+    from hestia_common.i18n import t as tr
+    logger.warning("[🔄] event=athena_memory_store_down error=%s", exc)
+    return JSONResponse(status_code=502, content={"detail": tr("Memory not reachable")})
+
 from .core.diary import Diary, build_router as diary_router, telegram_card as diary_card  # noqa: E402
 diary = Diary(runtime, memory_api.learning)
 app.include_router(diary_router(diary))

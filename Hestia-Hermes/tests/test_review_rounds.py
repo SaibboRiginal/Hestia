@@ -100,3 +100,24 @@ def test_a_filter_of_the_deliveries_reaches_the_older_pages():
 def test_a_restored_listing_joins_the_live_batch():
     from modules import entity_batch_dispatcher as d
     assert d._queue_key(7, "all", "") == d._queue_key("7", "all", "")
+
+
+def test_a_storage_that_does_not_answer_is_not_an_empty_list():
+    from modules.archive_client import ArchiveClient, StorageUnavailable
+    archive = ArchiveClient()
+    with patch.object(archive, "_route_archive", return_value=None):
+        for read in (lambda: archive.get_outbound_events({}), lambda: archive.get_outbound_event("n1"),
+                     lambda: archive.find_active_outbound_event("k")):
+            with pytest.raises(StorageUnavailable):
+                read()
+    with patch.object(archive, "_route_archive", return_value=[]):
+        assert archive.get_outbound_event("n1") is None
+
+
+def test_a_notification_goes_out_even_without_the_storage(center):
+    from modules.archive_client import StorageUnavailable
+    center.archive.find_active_outbound_event.side_effect = StorageUnavailable("x")
+    center.archive.get_outbound_events.side_effect = StorageUnavailable("x")
+    with patch.object(center, "_route", return_value=(200, {"delivered": True})):
+        assert center.publish(message="hi", event_type="x.y", domain="x", dedupe_key="k")["deliveries"] == 2
+        assert center.publish(message="hi", event_type="x.y", domain="x", replaces="k")["deliveries"] == 2

@@ -16,6 +16,7 @@ for _p in (str(_ROOT), str(_ROOT.parent / "Hestia-Shared")):
         sys.path.insert(0, _p)
 from app.core.service import Wardrobe  # noqa: E402
 from app.core.store import Store  # noqa: E402
+from hestia_common.module_kit import HubError  # noqa: E402
 from hestia_common.transfer import StoreSection, Transfer, TransferError  # noqa: E402
 from tests.test_wardrobe import FakeHub  # noqa: E402
 
@@ -35,7 +36,9 @@ class BlobHub(FakeHub):
             self.blobs[bid] = body
             return {"blob_id": bid}
         if service == "archive" and path.startswith("api/blobs/") and path.endswith("/meta"):
-            b = self.blobs[path.split("/")[2]]
+            b = self.blobs.get(path.split("/")[2])
+            if b is None:
+                raise HubError(404, "blob not found")
             return {"blob_id": path.split("/")[2], "owner_module": b["owner_module"], "content_type": b["content_type"],
                     "meta": b.get("meta") or {}}
         return super().ok(service, method, path, body=body, query=query, timeout=timeout)
@@ -91,3 +94,36 @@ def test_file_of_another_module_is_refused():
     cloud.hub.blobs["x1"] = {"owner_module": "hygieia", "content_type": "image/png", "data_base64": "AA=="}
     with pytest.raises(TransferError):
         ct.file_get("x1")
+
+
+def _with_photo(prefix, **section):
+    hub = BlobHub(prefix)
+    store = Store(hub, min_refresh_seconds=0)
+    t = Transfer("wardrobe", hub, sections=[StoreSection("photos", "Photos", store, ["photo"], file_fields=["original", "all"], **section)])
+    bid = hub.ok("archive", "POST", "api/blobs", body={"owner_module": "wardrobe", "content_type": "image/jpeg", "data_base64": "eA=="})["blob_id"]
+    store.upsert("photo", "p1", {"name": "one", "original": bid, "all": [bid]})
+    return store, t
+
+
+def test_going_back_after_a_replace_brings_the_photos_back():
+    store, t = _with_photo("c")
+    before = t.export(restore_point=True)
+    assert before["files"] == [] and len(before["sections"]["photos"]["records"]) == 1
+    t.import_({"sections": {"photos": {"schema": 1, "records": []}}}, mode="replace", dry_run=False)
+    assert store.items("photo") == []
+    t.import_(json.loads(json.dumps(before)), mode="replace", dry_run=False)
+    assert store.items("photo")[0]["original"] == "c1"
+
+
+def test_a_section_that_makes_sense_without_photos_always_leaves():
+    _, t = _with_photo("c")
+    assert "photos" not in t.export()["sections"]
+    _, t = _with_photo("c", optional_files=True)
+    light = json.loads(json.dumps(t.export()))
+    assert light["files"] == [] and len(light["sections"]["photos"]["records"]) == 1
+    other, ot = _with_photo("h")
+    other.delete("photo", "p1")
+    light["sections"]["photos"]["records"][0]["updated_at"] = "2099-01-01T00:00:00+00:00"
+    ot.import_(light, mode="merge", dry_run=False)
+    got = other.items("photo")[0]
+    assert got["name"] == "one" and got["original"] is None and got["all"] == []

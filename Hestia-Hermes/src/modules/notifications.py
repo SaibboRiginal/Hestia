@@ -46,6 +46,7 @@ from typing import Any, Callable
 import requests
 
 from . import webpush
+from .archive_client import StorageUnavailable
 from .clients import ClientRegistry, NotifyClient
 from .hermes_settings import (ACTIVE_CLIENT_MINUTES, DELIVERY_MAX_ATTEMPTS, PENDING_REMIND_HOURS,
                               REPEAT_RESET_AFTER_DAYS, RETRACT_AFTER, settings)
@@ -398,7 +399,11 @@ class NotificationCenter:
         if replaces:
             dedupe_key = replaces
         elif dedupe_key:
-            existing = self.archive.find_active_outbound_event(dedupe_key, max_age_seconds=dedupe_max_age)
+            try:
+                existing = self.archive.find_active_outbound_event(dedupe_key, max_age_seconds=dedupe_max_age)
+            except StorageUnavailable:      # better told twice than never
+                logger.warning("[🔄] event=notification_dedupe_unknown dedupe_key=%s", dedupe_key)
+                existing = None
             if existing:
                 logger.info("event=notification_deduped dedupe_key=%s existing=%s",
                             dedupe_key, existing.get("outbound_event_id"))
@@ -477,7 +482,11 @@ class NotificationCenter:
         """Next counter of the repeat chain ``key``; every still-open occurrence is superseded
         (compare-and-set: an answer arriving meanwhile wins) and every client drops it."""
         now = datetime.now(timezone.utc)
-        rows = self.archive.get_outbound_events({"channel": CHANNEL, "dedupe_key": key, "limit": 20})
+        try:
+            rows = self.archive.get_outbound_events({"channel": CHANNEL, "dedupe_key": key, "limit": 20})
+        except StorageUnavailable:          # the reminder goes out all the same, counted from one
+            logger.warning("[🔄] event=notification_chain_unknown key=%s", key)
+            rows = []
         rows = sorted(rows, key=lambda r: str(r.get("created_at") or ""), reverse=True)
         latest = rows[0] if rows else None
         for row in rows:
@@ -493,7 +502,10 @@ class NotificationCenter:
                 logger.info("event=notification_superseded notification_id=%s by=%s key=%s",
                             row.get("outbound_event_id"), new_id, key)
             elif code == 409 and row is latest:
-                latest = self.archive.get_outbound_event(str(row.get("outbound_event_id"))) or row
+                try:
+                    latest = self.archive.get_outbound_event(str(row.get("outbound_event_id"))) or row
+                except StorageUnavailable:
+                    latest = row
         fresh = {"count": 1, "skipped": 0, "since": now.isoformat()}
         if not latest:
             return fresh
@@ -518,7 +530,12 @@ class NotificationCenter:
             return
         voice = {"blob_id": spoken.get("blob_id"), "duration_s": spoken.get("duration_s"),
                  "mime_type": spoken.get("mime_type") or "audio/ogg"}
-        row = self.archive.get_outbound_event(notification_id) or {}
+        try:
+            row = self.archive.get_outbound_event(notification_id) or {}
+        except StorageUnavailable:
+            logger.warning("[🔄] event=notification_voice_not_attached notification_id=%s fallback=text_only",
+                           notification_id)
+            return
         state = str(row.get("lifecycle_state") or "")
         if not state or state in ("superseded", "dead"):
             self.voice.forget(notification_id=notification_id)

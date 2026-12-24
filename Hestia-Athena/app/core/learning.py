@@ -44,6 +44,10 @@ def quote_found(quote: str, user_texts: list[str]) -> bool:
     return any(q in _norm(t) for t in user_texts)
 
 
+class StoreDown(RuntimeError):
+    """The Archive did not answer: nothing can be said about what is there."""
+
+
 class Learning:
     def __init__(self, hub_api_url: str):
         self.hub = hub_api_url.rstrip("/")
@@ -70,7 +74,9 @@ class Learning:
 
     def _rows(self, kind: str, limit: int = 200) -> list[dict]:
         status, payload = self._route("archive", "GET", _STORE, query={"kind": kind, "order": "-at", "limit": limit})
-        return [r for r in (payload or {}).get("rows") or [] if isinstance(r, dict)] if status == 200 else []
+        if status != 200 or not isinstance(payload, dict):      # empty would propose again what the owner refused
+            raise StoreDown(f"status {status}")
+        return [r for r in payload.get("rows") or [] if isinstance(r, dict)]
 
     def memory(self, memory_id: Any) -> dict | None:
         status, payload = self._route("archive", "GET", f"api/memory/{memory_id}")
@@ -130,7 +136,9 @@ class Learning:
     # ── memory review (proposals only) ──────────────────────────────────────
     def _active(self) -> list[dict]:
         status, payload = self._route("archive", "GET", "api/memory/active")
-        return [m for m in payload or [] if isinstance(m, dict)] if status == 200 and isinstance(payload, list) else []
+        if status != 200 or not isinstance(payload, list):
+            raise StoreDown(f"status {status}")
+        return [m for m in payload if isinstance(m, dict)]
 
     @staticmethod
     def exact_duplicates(memories: list[dict]) -> list[dict]:

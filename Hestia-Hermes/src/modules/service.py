@@ -3,7 +3,7 @@ import time
 from typing import Any
 from uuid import uuid4
 
-from .archive_client import ArchiveClient
+from .archive_client import ArchiveClient, StorageUnavailable
 from .entity_batch_dispatcher import (
     BATCHED_DOMAINS,
     BATCHED_EVENT_TYPES,
@@ -120,10 +120,6 @@ def conversational_message(message: str, title: str, *, level: str, event_type: 
         "emoji. Keep numbers, times and links (HTML <a href> only if there is a link).\n\n"
         f"Title: {str(title or '').strip()[:120]}\nText: {str(message)[:1200]}")
     return said.strip() if said and said.strip() else message
-
-
-class StorageUnavailable(RuntimeError):
-    """The subscriptions could not be read: the event is not processed and its sender must know (503)."""
 
 
 class HermesService:

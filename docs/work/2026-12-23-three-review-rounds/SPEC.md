@@ -338,6 +338,38 @@ Numbered by round in the table; the final report counts them.
 | 1.310 | Claude band | a message at every turn while Hestia is off; a slow pane landed in the next one; development states in English; saved memories miscounted | fixed |
 | 1.311 | Claude plugin for developers | refused every file under a folder called `data` of any project | only inside a copy of Hestia |
 | 1.312 | `tools/hestia_transfer.py` | a wall of technical text when Hestia is off | one sentence |
+| 2.1 | `assistant.service.ts` `serialize()` | what the assistant reads of the page carried the hour of Greenwich next to the time zone of the place | the local hour |
+| 2.2 | Athena `consolidator.py` | with the storage away a conversation was closed as «nothing to learn» and never read again | marked as failed, read again |
+| 2.3 | Athena `learning.py` | with the storage away the memory page was empty and the clean-up proposed again what had been refused | 502 with a sentence, no proposal |
+| 2.4 | Oracle `/api/format`, `/api/embed`, `/api/chat/compact`, `/api/subscriptions/compile` | no model available answered 500, as a fault of Oracle | 503 (504 when its place in line expired) |
+| 2.5 | Oracle `run_question_action` | a card whose action failed said «try again» and then «no longer open» | open again until it works |
+| 2.6 | Oracle `user_questions.load` | with the storage away a question still open was declared closed | 502, it stays open |
+| 2.7 | Oracle `_pending_questions` | answered questions stayed in memory for ever | the last 200 stay |
+| 2.8 | Oracle `confirmations.py` | cancelling for good an item of the agenda or a planned activity did not ask, deleting does | `cancel` counts as deleting |
+| 2.9 | Oracle `memory_transfer.py` | a label kept the language of the start | translated when read |
+| 2.10 | Chronos `routines._ask_oracle` | a routine whose answer broke halfway was «nothing to say» | a failed run, tried again |
+| 2.11 | Chronos `routines._deliver` | the result of a routine was lost when Hermes was off | it goes in the recap |
+| 2.12 | Chronos `routines.answer` | after «Got it, I'll go on» a failure was never told | told |
+| 2.13 | Chronos `special.run_daily` | a birthday whose notice did not leave was marked as told | marked only when it left, the run is tried again |
+| 2.14 | Chronos `_slug`, Plutus `catalog.slug`, Hecate weather `_norm` | names in another alphabet became empty: one expense rule for every such merchant, one proposal per day, wrong region of a city | letters of every alphabet |
+| 2.15 | Iris `outbox.py` | the text of every email sent or refused stayed for ever in a second copy | cleared when closed |
+| 2.16 | Archive `mcp_access_store.mark_used` | calls that arrived together were counted once | counted by the database |
+| 2.17 | Archive `llm_usage_store` | one name too long lost the whole batch of the costs | cut |
+| 2.18 | Shared `transfer.py`, transfer page, `tools/hestia_transfer.py` | the restore point taken before an import left out every section with pictures (diary, products, photos of the wardrobe): going back after «Replace» lost them | `restore_point`: every record; the files stay in Archive |
+| 2.19 | Shared `transfer.py`, Hygieia | an export without photos left out the whole diary and every product, without a word | they leave without their pictures (`optional_files`) |
+| 2.20 | Shared `transfer.py` | the names of the sections were shown in English, one even as «alt::Worn» | translated |
+| 2.21 | Telegram `handle_file_as_document` | an answer about a file that broke halfway was lost, a typed one was followed again | followed again |
+| 2.22 | `command-palette.component.ts` | «Nothing found» also when an area was off or did not answer | the areas missing are named |
+| 2.23 | `notifications.service.ts` | «Did not work: [object Object]» | a sentence |
+| 2.24 | Chronos `archive_client`, `life_store`, `agenda`, `presence` | with the storage off the calendar, the agenda and the routines answered «nothing planned», and the rules of the modules could be written again over the ones the owner had moved | the read raises `ArchiveDown`: 503 with a sentence; the start tries again |
+| 2.25 | Chronos `day_view.day`, Athena `today` | the page «Today» showed a free day when the calendar could not be read | the error reaches the page, which already knew how to say it |
+| 2.26 | Hermes `archive_client.get_outbound_events` | with the storage off «no notifications», 0 to read, and a button pressed answered «not found» | `StorageUnavailable`: 503 with a sentence; a new notification goes out all the same |
+| 2.27 | Athena `diary`, `recap.history` | the diary said «all quiet» when the notices could not be read; the recaps said none was ever sent | the day says a part is missing; 502 |
+| 2.28 | Metis `fetch_feedback`, Oracle `/api/feedback` | «no negative rating» and an empty export when nobody answered | 503 / 502 |
+| 2.29 | Echo, Hercules, Hygieia `core/hub.py`, Shared `module_kit.Hub.ok` | an unreachable service was a 500: the module caught only its own `HubError` | `ok` turns it into `HubError(503)` |
+| 2.30 | Chronos `_route_hecate`, Hephaestus `hub_own`, Hermes `ui_view` | 500 when the gateway or the Hub does not answer (a new event, the list of calendars, the machines, the deliveries) | 502 with a sentence |
+| 2.31 | Argus `/api/argus/status` | with the Hub off «0 of 0, everything works» | 502 |
+| 2.32 | Iris `/api/email/messages` | the reason shown to the owner began with the name of a module | only the reason |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

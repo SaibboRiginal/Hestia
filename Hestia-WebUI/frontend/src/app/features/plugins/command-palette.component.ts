@@ -66,6 +66,7 @@ interface Entry { id: string; label: string; hint: string; icon: string; group: 
                 @if (!pending()) { <div class="none">{{ "Nothing found" | tr }}@if (query().trim()) { <button class="link" (click)="setAsk(true)">{{ "Ask the assistant" | tr }}</button> }</div> }
               }
               @if (pending()) { <div class="wait"><span class="dots"><i></i><i></i><i></i></span>{{ "Still looking…" | tr }}</div> }
+              @if (silent().length) { <div class="wait">{{ "Missing here, because they did not answer: {0}" | tr: silent().join(', ') }}</div> }
             </div>
           }
         </div>
@@ -121,6 +122,8 @@ export class CommandPaletteComponent {
   /** What each search provider found for the current query (provider id → hits), filled as answers arrive. */
   private readonly found = signal<Record<string, SearchHit[]>>({});
   readonly pending = signal(0);
+  /** Areas that failed or took too long: «Nothing found» without them would be a wrong answer. */
+  readonly silent = signal<string[]>([]);
   private input = viewChild<ElementRef<HTMLInputElement>>('q');
   private seq = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -249,16 +252,17 @@ export class CommandPaletteComponent {
     clearTimeout(this.timer);
     const q = this.query().trim();
     const run = ++this.seq;
-    if (q.length < 2) { this.found.set({}); this.pending.set(0); return; }
+    if (q.length < 2) { this.found.set({}); this.pending.set(0); this.silent.set([]); return; }
     this.timer = setTimeout(() => {
       const providers = this.plugins.searches();
-      this.found.set({}); this.pending.set(providers.length);
+      this.found.set({}); this.pending.set(providers.length); this.silent.set(this.plugins.searchesOff());
       for (const p of providers) {
         const timeout = new Promise<null>(res => setTimeout(() => res(null), PROVIDER_TIMEOUT_MS));
         void Promise.race([this.plugins.call<{ items?: SearchHit[] }>(p.module, 'GET', p.path, { query: { q, limit: 5 } }), timeout])
           .then(r => {
             if (run !== this.seq) return;
             const items = r && r.ok && Array.isArray(r.data?.items) ? r.data.items.filter(h => h && h.title) : [];
+            if (!r?.ok) this.silent.update(l => [...new Set([...l, p.label])]);
             if (items.length) this.found.update(f => ({ ...f, [p.id]: items }));
             this.pending.update(n => Math.max(0, n - 1));
           });

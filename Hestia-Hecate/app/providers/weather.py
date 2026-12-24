@@ -77,8 +77,9 @@ def condition(code: Any) -> tuple[str, str]:
 
 
 def _norm(text: Any) -> str:
-    s = unicodedata.normalize("NFKD", str(text or "")).encode("ascii", "ignore").decode().lower()
-    return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ,]", " ", s)).strip()
+    """Lowercase, no accents, no punctuation but the comma; letters of every alphabet stay."""
+    s = "".join(ch for ch in unicodedata.normalize("NFKD", str(text or "")) if not unicodedata.combining(ch)).lower()
+    return re.sub(r"\s+", " ", re.sub(r"[^\w ,]|_", " ", s)).strip()
 
 
 def _round(v: Any, nd: int = 0) -> Any:

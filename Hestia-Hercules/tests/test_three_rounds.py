@@ -139,3 +139,17 @@ def test_answers_pressed_twice_and_words_instead_of_a_time(env):  # noqa: F811
     a.slot_moved(p["plan_id"], slots[0]["id"], "2027-01-05T10:00")
     a.slot_moved(p["plan_id"], slots[0]["id"], "2027-01-06T10:00")
     assert sum(1 for s in h.store.data("activity_plan", p["plan_id"])["slots"] if s["status"] == "planned") == 1
+
+
+def test_a_hub_that_does_not_answer_is_the_modules_own_error(monkeypatch):
+    import requests
+    from app.core.hub import Hub, HubError
+    hub = Hub("http://hub/api")
+
+    def gone(*a, **k):
+        raise requests.ConnectionError("down")
+
+    monkeypatch.setattr(hub._session, "post", gone)
+    with pytest.raises(HubError) as err:
+        hub.ok("archive", "GET", "api/x")
+    assert err.value.status == 503

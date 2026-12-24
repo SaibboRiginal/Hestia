@@ -163,7 +163,7 @@ export class NotificationsService {
         this.applyAnswer(n.id, answer);
         this.toast.show(answer.by && answer.by !== CLIENT ? tr("Already handled by {0}", clientLabel(answer.by)) : tr('Already handled'), 'info');
       } else {
-        this.toast.error(tr('Did not work: {0}', e.error?.detail || tr('try again later')));
+        this.toast.error(tr('Did not work: {0}', typeof e.error?.detail === 'string' && e.error.detail || tr('try again later')));
       }
     } finally {
       this.busy.set(null);

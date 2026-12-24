@@ -34,4 +34,6 @@ def load(kind: str, *, at_from: str | None = None, limit: int = 200) -> list[dic
     if at_from:
         query["at_from"] = at_from
     out = archive_client._route_archive("GET", _PATH, query=query, timeout=8)
-    return [r for r in ((out or {}).get("rows") or []) if isinstance(r, dict)] if isinstance(out, dict) else []
+    if not isinstance(out, dict):
+        raise archive_client.ArchiveDown(kind)
+    return [r for r in out.get("rows") or [] if isinstance(r, dict)]

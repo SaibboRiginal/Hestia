@@ -18,6 +18,7 @@ from core.services import chat_sessions, opener
 from core.services.memory_intent import is_fact_grounded_in_message, same_fact
 from core.services.memory_service import MemoryService, MemoryUnavailable
 from core.services.module_registry import ModuleToolRegistry
+from core.oracle_engine import OracleEngine
 from core.services.retrieval_service import RetrievalService
 from core.services.user_control_service import ControlsUnavailable, UserControlService
 from hestia_common import file_kinds
@@ -242,3 +243,43 @@ def test_a_file_without_a_type_is_accepted_by_its_name(main_mod):
         assert engine.analyze_document.call_args.kwargs["mime_type"] == "text/markdown"
         r = c.post("/api/chat/document", files={"file": ("a.exe", io.BytesIO(b"MZ"), "application/octet-stream")})
         assert r.status_code == 415
+
+
+@pytest.mark.api
+@pytest.mark.parametrize("path,body,method", [
+    ("/api/format", {"command": "x", "payload": {"a": 1}}, "format_payload"),
+    ("/api/embed", {"text": "x"}, "_embed"),
+    ("/api/chat/compact?session_id=s", {}, "compact_context")])
+def test_no_model_now_is_not_a_fault_of_oracle(main_mod, path, body, method):
+    from core.services.llm_chains import ChainExhausted
+    engine = MagicMock()
+    with patch.object(main_mod, "engine", engine):
+        c = TestClient(main_mod.app)
+        getattr(engine, method).side_effect = ChainExhausted("no usable step")
+        assert c.post(path, json=body).status_code == 503
+        getattr(engine, method).side_effect = ValueError("bug")
+        assert c.post(path, json=body).status_code == 500
+
+
+@pytest.mark.unit
+def test_a_card_whose_action_failed_can_be_tapped_again():
+    import threading
+    engine = OracleEngine.__new__(OracleEngine)
+    engine._questions_lock, engine._session_clients, engine._hub = threading.Lock(), {}, MagicMock()
+    engine._append_interaction_ledger, engine._trace_headers = MagicMock(), MagicMock(return_value={})
+    engine._policy_timeout = MagicMock(return_value=5)
+    engine._pending_questions = {"q1": {"question_id": "q1", "session_id": "s", "resolved": False,
+                                        "actions": {"yes": {"service": "themis", "path": "/x"}}}}
+    engine._hub.route_to_service.side_effect = [(False, "away"), (True, {"ok": True})]
+    assert engine.answer_question("q1", "yes") and engine.run_question_action("q1", "yes")["ok"] is False
+    assert engine.answer_question("q1", "yes") and engine.run_question_action("q1", "yes")["ok"] is True
+    assert engine.answer_question("q1", "yes") is False
+
+
+@pytest.mark.unit
+def test_an_archive_that_is_down_does_not_close_a_question():
+    from core.services import user_questions
+    hub = MagicMock()
+    hub.route_to_service.return_value = (False, "away")
+    with pytest.raises(ConnectionError):
+        user_questions.load(hub, "ask_1")

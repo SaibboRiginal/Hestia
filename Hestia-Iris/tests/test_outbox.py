@@ -103,3 +103,13 @@ def test_failure_before_collecting_can_be_tapped_again_after_it_never(client, fa
         m.setattr(iris_main, "_hecate", lost_after)
         assert fake_hub.tap(client, card, "send").status_code == 409
     assert fake_hub.tap(client, card, "send").status_code == 409
+
+
+def test_a_closed_email_keeps_no_second_copy_of_the_text(client, fake_hub, fake_hecate):
+    _, sent = _prepare(client, fake_hub, body="first text")
+    _, dropped = _prepare(client, fake_hub, body="second text")
+    fake_hub.tap(client, sent, "send")
+    fake_hub.tap(client, dropped, "cancel")
+    assert fake_hecate.messages[0]["body"] == "first text"
+    kept = json.dumps(list(fake_hub.store.values()))
+    assert "first text" not in kept and "second text" not in kept

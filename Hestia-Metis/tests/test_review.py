@@ -160,6 +160,23 @@ def test_feedback_is_filtered_by_score_and_day(monkeypatch):
     hub = HubClient("http://hub/api")
     rows = [{"quality_score": 5, "created_at": "2026-12-20T10:00:00"}, {"quality_score": 2, "created_at": "2026-12-21T10:00:00"},
             {"quality_score": None, "created_at": "2026-11-01T10:00:00"}]
-    monkeypatch.setattr(hub, "_route_get", lambda path: rows)
+    monkeypatch.setattr(hub, "_route_get", lambda path, **k: rows)
     assert len(hub.fetch_feedback()) == 3 and hub.fetch_feedback(min_score=4) == rows[:1]
     assert hub.fetch_feedback(since="2026-12-01") == rows[:2]
+
+
+def test_no_answer_from_the_storage_is_not_no_feedback(monkeypatch):
+    from app.core.hub_client import HubClient
+    from hestia_common.module_kit import StoreUnavailable
+    hub = HubClient("http://hub/api")
+
+    class Answer:
+        status_code, content = 200, b"{}"
+
+        def json(self):
+            return {"status_code": 503, "payload": {"detail": "down"}}
+
+    monkeypatch.setattr(hub._session, "post", lambda *a, **k: Answer())
+    with pytest.raises(StoreUnavailable):
+        hub.fetch_feedback()
+    assert hub.oracle_model() == ""                                    # who may do without still does

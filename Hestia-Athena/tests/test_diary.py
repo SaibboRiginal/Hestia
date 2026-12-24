@@ -137,3 +137,15 @@ def test_endpoints(diary):
 def test_the_card_for_telegram(diary):
     card = telegram_card(diary[0].day())
     assert card["items"][0]["title"] == "Add it?" and card["items"][1]["title"].startswith("11:00 I moved the run.")
+
+
+@pytest.mark.unit
+def test_a_day_that_could_not_be_read_says_so(diary, monkeypatch):
+    diary, _ = diary
+    assert diary.day()["missing"] is False
+    route = diary.learning._route
+    monkeypatch.setattr(diary.learning, "_route",
+                        lambda service, *a, **k: (0, None) if service == "hermes" else route(service, *a, **k))
+    day = diary.day()
+    assert day["missing"] is True and day["entries"]                  # the rest of the day is still there
+    assert telegram_card({**day, "entries": []})["lines"]

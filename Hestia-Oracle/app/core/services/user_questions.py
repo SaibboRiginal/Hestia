@@ -100,7 +100,9 @@ def save(hub, entry: dict, deleted: bool = False) -> None:
 def load(hub, question_id: str) -> dict | None:
     ok, res = hub.route_to_service("archive", _STORE, "GET", query={"kind": "question", "ids": question_id},
                                    timeout=6)
-    rows = (res or {}).get("rows") if ok and isinstance(res, dict) else None
+    if not ok:      # «not found» would close for ever a question that is still open
+        raise ConnectionError(f"questions not readable: {str(res)[:120]}")
+    rows = (res or {}).get("rows") if isinstance(res, dict) else None
     return dict(rows[0].get("data") or {}) if rows else None
 
 

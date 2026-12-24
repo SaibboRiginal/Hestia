@@ -10,6 +10,8 @@ from typing import Any
 
 import requests
 
+from hestia_common.module_kit import StoreUnavailable
+
 logger = logging.getLogger("hestia_metis.hub_client")
 
 _DEFAULT_TIMEOUT = 12
@@ -39,9 +41,9 @@ class HubClient:
         query_parts = [f"limit={max(1, min(limit, 5000))}"]
         if quality_label:
             query_parts.append(f"quality_label={quality_label}")
-        rows = self._route_get(f"archive/api/feedback?{'&'.join(query_parts)}")
+        rows = self._route_get(f"archive/api/feedback?{'&'.join(query_parts)}", strict=True)
         if not isinstance(rows, list):
-            return rows
+            raise StoreUnavailable("feedback")
         # Archive filters by label only: the score and the day are checked here.
         return [r for r in rows if isinstance(r, dict) and int(r.get("quality_score") or 0) >= int(min_score or 0)
                 and (not since or str(r.get("created_at") or "") >= str(since))]
@@ -96,12 +98,14 @@ class HubClient:
 
     # ── Private helpers ────────────────────────────────────────────────────
 
-    def _route_get(self, path: str) -> Any:
+    def _route_get(self, path: str, strict: bool = False) -> Any:
         """GET via Hub routing envelope.
 
         The query string must travel in the envelope's ``query``: Hub forwards
         only that, so filters appended to the URL (limit, quality_label, since)
         were silently dropped.
+
+        ``strict``: ``None`` when nobody answered or the answer is an error, which is not «there is nothing».
         """
         from urllib.parse import parse_qsl
 
@@ -123,11 +127,13 @@ class HubClient:
                     "event=metis_route_get_failed status=%s path=%s",
                     resp.status_code, path,
                 )
-                return []
+                return None if strict else []
             routed = resp.json() if resp.content else {}
+            if strict and int((routed or {}).get("status_code") or 500) >= 400:
+                return None
             return (routed or {}).get("payload", {})
         except Exception as exc:
             logger.warning(
                 "event=metis_route_get_exception path=%s error=%s", path, exc
             )
-            return []
+            return None if strict else []

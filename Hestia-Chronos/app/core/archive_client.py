@@ -24,6 +24,14 @@ _HUB_API_URL = os.getenv(
 _TIMEOUT = 8
 
 
+class ArchiveDown(RuntimeError):
+    """The store did not answer: an empty agenda would be a wrong answer (and rules would be written again over the
+    owner's). The API answers 503 (``main``), the workers try again at their next turn."""
+
+    def __init__(self, what: str):
+        super().__init__(f"archive did not answer: {what}")
+
+
 def _route_archive(method: str, endpoint: str, body=None, query=None, timeout: int = 8):
     """Route a request to Archive through Hub."""
     try:
@@ -174,17 +182,14 @@ def list_upcoming(
     }
     if nag_enabled is not None:
         query["nag_enabled"] = str(nag_enabled).lower()
-    try:
-        result = _route_archive(
-            "GET", "api/calendar/items", query=query, timeout=_TIMEOUT)
-        if isinstance(result, list):
-            return result
-        logger.warning(
-            "event=archive_list_upcoming_failed [ARCHIVE] list_upcoming failed"
-        )
-    except Exception as exc:
-        logger.warning("event=archive_list_upcoming_error [ARCHIVE] list_upcoming error: %s", exc)
-    return []
+    return _rows(query)
+
+
+def _rows(query: dict[str, Any]) -> list[dict]:
+    result = _route_archive("GET", "api/calendar/items", query=query, timeout=_TIMEOUT)
+    if not isinstance(result, list):
+        raise ArchiveDown("calendar items")
+    return result
 
 
 def list_items(
@@ -214,13 +219,4 @@ def list_items(
         query["external_ids"] = external_ids
     if ongoing:
         query["ongoing"] = "true"
-    try:
-        result = _route_archive(
-            "GET", "api/calendar/items", query=query, timeout=_TIMEOUT)
-        if isinstance(result, list):
-            return result
-        logger.warning(
-            "event=archive_list_items_failed [ARCHIVE] list_items failed")
-    except Exception as exc:
-        logger.warning("event=archive_list_items_error [ARCHIVE] list_items error: %s", exc)
-    return []
+    return _rows(query)

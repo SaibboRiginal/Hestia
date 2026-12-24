@@ -89,3 +89,26 @@ def test_no_answer_anywhere_raises_the_error(svc, monkeypatch):
     monkeypatch.setattr(svc.catalog, "route", lambda *a, **k: (True, {"items": [{"role": "user", "content": "hi"}]}))
     with pytest.raises(requests.ConnectionError):
         svc.follow_live_turn("s1", "t1", _Renderer(), [], [], {"lines": 1}, requests.ConnectionError("cut"))
+
+
+@pytest.mark.unit
+def test_a_file_whose_answer_breaks_is_followed_again_too(svc, monkeypatch):
+    from unittest.mock import MagicMock
+    from telegram_bot import core
+    bot, r = MagicMock(), _Renderer()
+    r.finish = lambda: None
+    monkeypatch.setattr(core, "bot", bot)
+    for name, value in {"get_session": "s1", "get_session_settings": {}, "build_client_instructions_for_chat": "",
+                        "resolve_oracle_document_url": "http://oracle/api/chat/document"}.items():
+        monkeypatch.setattr(core, name, lambda *a, _v=value: _v)
+    monkeypatch.setattr(svc, "_typing", lambda c: MagicMock())
+    monkeypatch.setattr(svc, "_download_telegram_file", lambda f: b"x")
+    monkeypatch.setattr(svc, "ReplyRenderer", lambda *a: r)
+    monkeypatch.setattr(svc, "voice_service", MagicMock())
+    monkeypatch.setattr(svc.requests, "post", lambda *a, **k: _Res(lines=[
+        json.dumps({"type": "token", "content": "a"}).encode(), requests.ConnectionError("cut")]))
+    monkeypatch.setattr(svc.requests, "get", lambda *a, **k: _Res(lines=[json.dumps({"type": "final", "reply": "Read"}).encode()]))
+    svc.handle_file_as_document(SimpleNamespace(
+        chat=SimpleNamespace(id=1), content_type="document", caption="read it",
+        document=SimpleNamespace(file_id="f", mime_type="text/plain", file_name="a.txt")))
+    assert r.final == "Read" and not bot.edit_message_text.called

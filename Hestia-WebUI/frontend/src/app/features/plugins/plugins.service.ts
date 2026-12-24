@@ -74,6 +74,8 @@ export class PluginsService {
   readonly allQuick = computed(() => this.webui().quick_action ?? []);
   readonly settingsPanels = computed(() => this.webui().settings_panel ?? []);
   /** Search providers of the online modules («Search everything», Ctrl+K), in manifest order. */
+  /** Areas that can be searched but are off now (the search says so instead of «nothing found»). */
+  readonly searchesOff = computed(() => (this.webui().search ?? []).filter(s => s.online === false).map(s => s.label));
   readonly searches = computed(() => (this.webui().search ?? []).filter(s => s.online !== false).sort((a, b) => a.order - b.order));
   /** Every external service a module links (catalog type «connection»): page «Connections», Ctrl+K, setup. */
   readonly connections = computed(() => this.webui().connection ?? []);

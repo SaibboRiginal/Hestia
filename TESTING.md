@@ -178,6 +178,11 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | A repeating rule moved in the agenda went on running at the old hour | Chronos `test_review_rounds.py` | The hour inside the repetition was not moved with the start |
 | 2026-12-24 | An address of Hestia ending with «/» never connected Claude, in silence | `claude plugin test claude-plugins/hestia` | `<address>/mcp` became `//mcp` |
 | 2026-12-24 | «1.250*2» was 2,5 in the search box | WebUI `quick-answers.test.mjs` | Thousands separator read as a decimal point |
+| 2026-12-24 | With the storage off: «nothing planned», «no notifications», «never a recap», «no negative rating» | Chronos, Hermes, Athena `test_review_rounds.py`, `test_diary.py`, Metis `test_review.py` | A failed read became an empty list: it is an error now |
+| 2026-12-24 | A new notification must go out even when the storage is off | Hermes `test_review_rounds.py` | The check on duplicates is skipped |
+| 2026-12-24 | A service that does not answer was a 500 of who asked | Hercules `test_three_rounds.py` | `Hub.ok` raises the module's own error |
+| 2026-12-24 | A routine finished without its answer, a notice not delivered, counted as told | Chronos `test_review_rounds.py` | Told only once it is delivered |
+| 2026-12-24 | A restore without its pictures lost them in silence | Wardrobe `test_transfer.py`, Hygieia | The export says which pictures are not inside |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |

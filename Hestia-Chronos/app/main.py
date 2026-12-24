@@ -123,6 +123,12 @@ class ModuleMaintenanceResponse(BaseModel):
 
 
 app = FastAPI(title="Hestia Chronos", version="1.0.0")
+
+
+@app.exception_handler(archive_client.ArchiveDown)
+async def _archive_down(_request, exc: archive_client.ArchiveDown) -> JSONResponse:
+    logger.warning("[🔄] event=archive_down error=%s", exc)
+    return JSONResponse(status_code=503, content={"detail": tr("I can't read the calendar right now: try again in a moment.")})
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
 accept_home_pages(app)
@@ -602,18 +608,22 @@ def _route_hecate(
 
     hub_api_url = os.getenv(
         "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
-    response = requests.post(
-        f"{hub_api_url}/route/hecate/{path.lstrip('/')}",
-        json={
-            "method": method,
-            "headers": {},
-            "query": query or {},
-            "body": body,
-            "timeout_seconds": timeout_seconds,
-        },
-        timeout=max(5.0, timeout_seconds + 2.0),
-    )
-    response.raise_for_status()
+    try:
+        response = requests.post(
+            f"{hub_api_url}/route/hecate/{path.lstrip('/')}",
+            json={
+                "method": method,
+                "headers": {},
+                "query": query or {},
+                "body": body,
+                "timeout_seconds": timeout_seconds,
+            },
+            timeout=max(5.0, timeout_seconds + 2.0),
+        )
+        response.raise_for_status()
+    except requests.RequestException as exc:
+        logger.warning("[🔄] event=calendar_gateway_unreachable path=%s error=%s", path, exc)
+        raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly")) from exc
     routed = response.json() if response.content else {}
     return int((routed or {}).get("status_code", 500)), (routed or {}).get("payload") or {}
 
@@ -681,16 +691,25 @@ def on_startup() -> None:
 
 
 def _life_boot() -> None:
-    """Mail routines re-subscribe to Iris; the owner's birthday follows ``themis.personal.birth_date``."""
+    """Mail routines re-subscribe to Iris; the owner's birthday follows ``themis.personal.birth_date``. A step that
+    fails (the store starts later than Chronos) is tried again for half an hour."""
     from services import routines, smart_calendar, special
-    routines.refresh_mail_subscriptions()
-    routines.rename_stored_tools()
-    routines.load_results()
-    smart_calendar.load_kept()
-    try:
-        special.sync_birthday(presence_settings.settings.get(special.BIRTH_SETTING))
-    except Exception as exc:  # noqa: BLE001
-        logger.warning("[🔄] event=special_birthday_sync_failed error=%s", exc)
+    steps = [routines.refresh_mail_subscriptions, routines.rename_stored_tools, routines.load_results,
+             smart_calendar.load_kept,
+             lambda: special.sync_birthday(presence_settings.settings.get(special.BIRTH_SETTING))]
+    for attempt in range(30):
+        left = []
+        for step in steps:
+            try:
+                step()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("[🔄] event=life_boot_step_failed step=%s attempt=%d error=%s",
+                               getattr(step, "__name__", "step"), attempt, exc)
+                left.append(step)
+        steps = left
+        if not steps:
+            return
+        time.sleep(min(5 * (attempt + 1), 60))
 
 
 def _on_personal_change(changed: dict) -> None:
@@ -715,7 +734,7 @@ def _presence_boot() -> None:
                     description="At night the assistant goes into deep sleep: heavy jobs allowed, only urgent notifications. Move or skip to change the night."),
                     weekly_coach.week_job_rule(), *life_api.boot_rules()])
                 registered = True
-                _life_boot()
+                threading.Thread(target=_life_boot, daemon=True, name="life-boot").start()
             except Exception as exc:
                 logger.warning("[🔄] event=presence_window_register_failed attempt=%d error=%s", attempt + 1, exc)
         if loaded and registered:

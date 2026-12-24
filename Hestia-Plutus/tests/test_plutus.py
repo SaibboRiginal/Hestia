@@ -121,6 +121,13 @@ def test_parse_amount_formats():
     assert catalog.parse_amount("1.234") == 1234.0
     assert catalog.parse_amount("niente") is None
     assert catalog.norm_merchant("PAYPAL *NETFLIX") == "netflix"
+    assert catalog.slug("Caffè & Bar") == "caffe_bar"
+
+
+def test_a_merchant_of_another_alphabet_has_its_own_rule(pl):
+    a, b = pl.learn_rule("Пятёрочка", "groceries"), pl.learn_rule("Аптека", "health")
+    assert a["id"] != b["id"]
+    assert pl.categorize("Пятёрочка") == "groceries" and pl.categorize("Аптека") == "health"
 
 
 def test_paypal_parse_italian_payment():

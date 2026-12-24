@@ -6174,6 +6174,7 @@ paths:
       responses:
         "200": {description: "{date, items[{ref, at, end, all_day, title, detail, kind: event|reminder|plan|special, module, page, state: done|skipped|past|next|later}]}"}
         "422": {description: "date must be YYYY-MM-DD"}
+        "503": {description: "the calendar could not be read (Archive off)"}
 
   /api/agenda/calendar:
     get:
@@ -6947,6 +6948,8 @@ paths:
       responses:
         "200":
           description: "{items: HermesNotification[], counts: {unread, pending}}"
+        "503":
+          description: the notifications could not be read (Archive off)
 
   /api/notifications/counts:
     get:
@@ -8342,6 +8345,8 @@ paths:
       responses:
         "200":
           description: "{healthy_count, unhealthy_count, services: {name: {status, ...}}}"
+        "502":
+          description: the Hub gave no list of services
 
   /api/argus/logs:
     get:
@@ -9576,6 +9581,7 @@ paths:
         - {name: since, in: query, schema: {type: string}}
       responses:
         "200": {description: "{status, total_feedback, bad_feedback, bad_ratio, weak_domains[]}"}
+        "503": {description: "the ratings could not be read"}
 
   /api/metis/usage:
     post:
@@ -10215,7 +10221,8 @@ paths:
               properties:
                 sections: {type: object, nullable: true, description: "{section: {keys?: [..]}}; null = every section"}
                 since: {type: string, nullable: true, description: "ISO date: only records changed since (deletions included)"}
-                include_files: {type: boolean, default: false}
+                include_files: {type: boolean, default: false, description: "with the photos; without, a section made only of photos is left out"}
+                restore_point: {type: boolean, default: false, description: "every record of every section, no file: to go back on this same Hestia"}
       responses:
         "200": {description: "{module, format, exported_at, since, sections{id: {schema, label, partial, records[]}}, pulled{section: [keys]}, files[blob ids]}"}
 
@@ -13516,6 +13523,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer, default: 20}}
       responses:
         "200": {description: "{count, recaps[{id, created_at, moment, day, text, trigger, fallback, delivered, pieces}]}"}
+        "502": {description: "the recaps could not be read"}
 
   /api/athena/recap/today:
     post:
@@ -13535,7 +13543,7 @@ paths:
       parameters:
         - {name: day, in: query, schema: {type: string, format: date}, description: Default today}
       responses:
-        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, me: {line, limits, done, days, known}}"}
+        "200": {description: "{day, today, entries: [{id, kind: did|told|learned|noticed|wrote, at, text, why, tone, link, undo, answer}], waiting: [{notice, actions, question, form}], waiting_total, missing (a part could not be read), me: {line, limits, done, days, known}}"}
         "422": {description: day must be YYYY-MM-DD}
 
   /api/athena/diary/answer/{notice_id}:
