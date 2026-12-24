@@ -1,0 +1,58 @@
+# SPEC — Hestia on phone and tablet: installed, offline, recognised devices
+
+| | |
+|---|---|
+| **Version** | 1.0 |
+| **Source** | user via external chat (2026-12-24, go given the same day) |
+| **Status** | Approved, trial on the owner's phone first |
+
+## 1. Today (verified in code)
+- `sw.js` caches the shell, the catalog and the plugin bundles, but a browser runs a service worker only on https or
+  localhost: from `http://hestia.local:19015` on a phone nothing works offline.
+- Only Hercules has a local copy and a queue (`Hestia-Hercules/ui/src/data.ts`).
+- One access token for everybody (`TokenManager`), none asked on the home network (`LocalAccess`).
+- The quick tunnel has a new random address at every creation; Telegram knows a public address only from the env.
+
+## 2. Goal
+The owner installs Hestia once on phone and tablet (Android, Chrome or Edge) and opens it at home, away or without
+network, with every tap instant. No domain, no paid service. Each device is recognised, with its own access.
+
+## 3. Scope and design
+1. **One fixed address.** The app is published on GitHub Pages (`https://saibboriginal.github.io/Hestia/`): only the
+   empty app, never data. It knows one or more addresses of Hestia (home, tunnel) and uses the one that answers.
+   Home is plain http: the browser allows it from https with the «local network» permission (Local Network Access)
+   for `.local` names and private addresses. Measured on Chrome 159: `fetch`, images and WebSocket work once
+   granted; from the service worker it failed, so the sync runs in the page.
+2. **Connection state** always visible (at home · from outside · not connected, how many things wait), one action
+   «Connect me»: home, then the last tunnel, else Telegram with a ready start command; the new address arrives by
+   link and by Web Push, signed with the key exchanged when the device was approved. The home address can be edited.
+3. **Shared local copy and queue** in `webui-sdk`: pages read the device first, network after. A write carries an id
+   made on the device (sending twice does nothing) and the time it really happened. Deleted rows leave the device.
+   Limit 500 MB by default, reduced pictures. Hercules moves onto it.
+   **Never kept on the device: expenses, costs, bank data**; a module declares what may be kept.
+4. **Devices**: a key pair made on the device, not exportable; the server keeps the public part. List with client
+   type (app, site, Telegram), place, last access, permissions; block and remove. A new device is approved with a
+   matching number, once, at home too; from outside, or when approving from Telegram, also with the code of an
+   authenticator app (TOTP, checked here). Recovery codes. «I lost a device» blocks it, stops Telegram commands and
+   closes the tunnel; blocking asks no code, reactivating does.
+5. The home page of the app and the pages of the day belong to the task «the day in one tap».
+
+Limits told to the owner: the copy on a stolen device is erased only when it is online again; the home wifi is http,
+so who is already in the network can read the traffic; a bot cannot know from which device Telegram is used.
+
+### Order
+A. Trial page at the fixed address (install, home over wifi, offline, shortcuts, notification, link from Telegram).
+B. Devices and access. C. Local copy and queue. D. «Connect me». E. The real app replaces the trial page.
+
+If the trial fails on a real phone: the same pages inside an Android app.
+
+## 4. New feature checklist
+1. Real job: use the day's pages from the phone, anywhere. 2. Owner module: WebUI (devices, connection); each module
+declares its offline data. 3. Themis: space limit, length of the access. 4. Push (Web Push) for the new address.
+5. The owner approves devices; the assistant never does. 6. WebUI page «Devices», Telegram «connettimi».
+7. Block and reactivate; every queued write has an undo. 8. hestia-webui.md, SETUP.md, swagger. 9. `tr` + catalog.
+
+## 5. Acceptance criteria
+- On the owner's OnePlus and Samsung: installed app opens in airplane mode and reaches Hestia on the home wifi.
+- A blocked device is refused at once, at home and from outside; a copied request cannot be used again.
+- No expense, cost or bank row is found in the browser storage.

@@ -1,0 +1,35 @@
+name: Phone app
+
+# Publishes the app of phone and tablet (Hestia-WebUI/phone-app: the empty app, never data) at its fixed address,
+# https://saibboriginal.github.io/Hestia/. GitHub: Settings → Pages → Source «GitHub Actions», once.
+on:
+  push:
+    branches: [main]
+    paths: ["Hestia-WebUI/phone-app/**", ".github/workflows/phone-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-app
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: Hestia-WebUI/phone-app
+      - id: publish
+        uses: actions/deploy-pages@v5
