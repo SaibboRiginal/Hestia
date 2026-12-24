@@ -16,4 +16,7 @@ calls with odd values to every endpoint of the 28 services (not the ones that re
 | Archive | read | - | - |
 | Chronos | read; UI - | - | - |
 | Hecate | part: weather | - | - |
+| Hermes | read; UI - | - | - |
+| Telegram | read | - | - |
+| Athena | read; UI - | - | - |
 | the others | - | - | - |

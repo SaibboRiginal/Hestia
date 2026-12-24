@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from datetime import datetime, timezone
 from typing import Callable
 
 import requests
@@ -25,6 +26,10 @@ logger = logging.getLogger("hestia_athena.skill_curator")
 def _model(row: dict) -> str:
     """The embedding model that made a row's vector ("" = stored before models were recorded)."""
     return str((row or {}).get("embedding_model") or "")
+
+
+def _used(skill: dict) -> int:
+    return int(((skill or {}).get("extra_data") or {}).get("use_count") or 0)
 
 
 def _cosine(a: list[float], b: list[float]) -> float:
@@ -147,7 +152,6 @@ class SkillCurator:
                 created = s.get("created_at")
                 if isinstance(created, str):
                     try:
-                        from datetime import datetime
                         created_ts = datetime.fromisoformat(
                             created.replace("Z", "+00:00")).timestamp()
                         if created_ts < cutoff:
@@ -238,7 +242,7 @@ class SkillCurator:
         # Check if similar skill already exists
         existing = self._find_similar_skill(centroid, domain, model)
         if existing:
-            self._update_skill(existing["id"], use_count=existing.get("use_count", 0))
+            self._update_skill(existing["id"], use_count=_used(existing) + len(cluster), used=True)
             return "updated"
 
         # Create new skill
@@ -306,12 +310,14 @@ class SkillCurator:
         except Exception as exc:
             logger.warning("event=skill_create_failed name=%s error=%s", name, exc)
 
-    def _update_skill(self, skill_id: int, use_count: int = 0) -> None:
-        """Refresh a skill's metadata."""
+    def _update_skill(self, skill_id: int, use_count: int = 0, used: bool = False) -> None:
+        """Refresh a skill's metadata (``used`` = the same steps were done again today)."""
         try:
+            extra = {"use_count": use_count, **({"last_used": datetime.now(timezone.utc).isoformat()} if used else {})}
             self._route_archive("PATCH", f"/api/memory/{skill_id}", body={
                 "is_active": True,
                 "weight": min(2.0, 1.0 + use_count * 0.01),
+                "extra_data": extra,
             })
         except Exception as exc:
             logger.debug("event=skill_update_failed id=%d error=%s", skill_id, exc)
@@ -341,14 +347,14 @@ class SkillCurator:
             extra = skill.get("extra_data") or {}
             use_count = int(extra.get("use_count", 0))
             success_rate = float(extra.get("success_rate", 1.0))
-            last_used_raw = extra.get("last_used")
+            # Not used again yet: its age counts (a skill just born was thrown away in the same night).
+            last_used_raw = extra.get("last_used") or skill.get("created_at")
             emb = skill.get("embedding")
 
             # Parse last_used timestamp
             last_used_ts = 0.0
             if isinstance(last_used_raw, str):
                 try:
-                    from datetime import datetime
                     last_used_ts = datetime.fromisoformat(
                         last_used_raw.replace("Z", "+00:00")).timestamp()
                 except Exception:
@@ -380,7 +386,7 @@ class SkillCurator:
             if isinstance(emb, list):
                 for prev_emb, prev_skill in seen_embeddings:
                     if _model(prev_skill) == _model(skill) and _cosine(emb, prev_emb) >= self._dedup_threshold:
-                        self._merge_skills(prev_skill.get("id"), sid, use_count)
+                        self._merge_skills(prev_skill.get("id"), sid, use_count + _used(prev_skill))
                         result["merged"] += 1
                         break
                 else:

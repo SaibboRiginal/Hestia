@@ -148,8 +148,11 @@ def handle_callback(call) -> None:
     # Answer the tap at once: the reply that follows is a whole chat turn.
     core.bot.answer_callback_query(call.id, shown[:60])
     original = call.message.html_text or call.message.text
-    core.bot.edit_message_text(tr("{0}\n<i>Answer: {1}</i>", original, escape(shown)), chat_id=call.message.chat.id,
-                               message_id=call.message.message_id, parse_mode="HTML")
+    try:
+        core.bot.edit_message_text(tr("{0}\n<i>Answer: {1}</i>", original, escape(shown)), chat_id=call.message.chat.id,
+                                   message_id=call.message.message_id, parse_mode="HTML")
+    except Exception as exc:  # noqa: BLE001 — a card that can't be redrawn must not lose the answer
+        logger.info("event=question_card_edit_failed error=%s", exc)
     if not _submit(call.message, token, entry, answer):
         core.bot.edit_message_text(original, chat_id=call.message.chat.id, message_id=call.message.message_id,
                                    parse_mode="HTML", reply_markup=_keyboard(token, entry))
@@ -169,16 +172,26 @@ def answer_text(message, flow: dict, text: str) -> bool:
 
 
 def _submit(reply_to, token: str, entry: dict, answer: str) -> bool:
-    """Answer → Oracle; its ``resume.message`` goes on as the next turn of this chat. A notification's → Hermes."""
-    if entry.get("notification_id"):
-        return _submit_notification(token, entry, answer)
+    """Answer → Oracle; its ``resume.message`` goes on as the next turn of this chat. A notification's → Hermes.
+    The question is taken first (two taps answer it once) and put back when the answer could not be sent."""
+    if not store.pop_pending(token):
+        return True
+    sent = _submit_notification(token, entry, answer) if entry.get("notification_id") else _submit_chat(
+        reply_to, token, entry, answer)
+    if not sent:
+        store.put_pending(token, entry)
+    return sent
+
+
+def _submit_chat(reply_to, token: str, entry: dict, answer: str) -> bool:
     status, result = core.oracle_post("api/chat/question-answer", {
         "session_id": entry["session_id"], "question_id": entry["question_id"], "answer": answer,
         "client": "telegram"}, timeout=20)
     if status == 0:
         logger.warning("[🔄] event=assistant_question_answer_failed question_id=%s", entry["question_id"])
         return False
-    store.pop_pending(token)
+    if status >= 400 and status != 404:
+        return False
     flow = store.get_flow(entry["chat_id"])
     if flow and flow.get("kind") == TEXT_FLOW and flow.get("token") == token:
         store.clear_flow(entry["chat_id"])
@@ -186,8 +199,6 @@ def _submit(reply_to, token: str, entry: dict, answer: str) -> bool:
         core.bot.send_message(int(entry["chat_id"]), tr("<i>This question is no longer open: write to me again.</i>"),
                               parse_mode="HTML")
         return True
-    if status >= 400:
-        return False
     resume = str((result.get("resume") or {}).get("message") or "")
     if resume:
         from telegram_bot.services.chat_service import run_chat_turn
@@ -204,7 +215,6 @@ def _submit_notification(token: str, entry: dict, answer: str) -> bool:
     if status == 0 or status >= 500:
         logger.warning("[🔄] event=notification_question_answer_failed notification_id=%s status=%s", nid, status)
         return False
-    store.pop_pending(token)
     store.pop_pending(f"nq:{nid}")
     flow = store.get_flow(entry["chat_id"])
     if flow and flow.get("kind") == TEXT_FLOW and flow.get("token") == token:

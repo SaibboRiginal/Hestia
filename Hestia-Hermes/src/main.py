@@ -12,14 +12,14 @@ from fastapi.middleware.cors import CORSMiddleware
 
 try:
     from hestia_common.logging_utils import create_log_control_router, log_event, setup_service_logging
-    from hestia_common.startup_utils import hub_health_url, wait_for_http_ready, wait_for_hub_services
+    from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 except ModuleNotFoundError:
     _workspace_root = Path(__file__).resolve().parents[2]
     _shared_pkg = _workspace_root / "Hestia-Shared"
     if str(_shared_pkg) not in sys.path:
         sys.path.insert(0, str(_shared_pkg))
     from hestia_common.logging_utils import create_log_control_router, log_event, setup_service_logging
-    from hestia_common.startup_utils import hub_health_url, wait_for_http_ready, wait_for_hub_services
+    from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -35,7 +35,7 @@ from .modules.schemas import (
     OutboundEventStateUpdateRequest,
 )
 from .modules.hermes_settings import DELIVERY_RETRY_INTERVAL, settings as hermes_settings
-from .modules.service import HermesService
+from .modules.service import HermesService, StorageUnavailable
 from .modules import ui_view, webpush
 from .modules.notifications import public_voice as notifications_public_voice
 from hestia_common import input_errors
@@ -74,7 +74,7 @@ ui.webui(entry="hermes.js", api_prefix="/api/ui/",
 app.include_router(ui.router())
 
 
-def _bootstrap_system_subscription(hub_api_url: str) -> None:
+def _bootstrap_system_subscription(hub_api_url: str) -> bool:
     """Ensure a permanent subscription exists for service.action_required events.
     Idempotent — if it already exists, Archive handles the duplicate gracefully."""
     # Notices go to the user ("owner") on every client (SPEC hermes-global-notifications).
@@ -99,10 +99,11 @@ def _bootstrap_system_subscription(hub_api_url: str) -> None:
             },
             timeout=10,
         )
-        if resp.status_code < 400:
+        if resp.status_code < 400 and int((resp.json() or {}).get("status_code") or 500) < 400:
             logger.info("event=system_subscription_bootstrapped")
             _deactivate_legacy_system_subscriptions(
                 hub_api_url, f"sys-action-required-{notify_target}")
+            return True
         else:
             logger.warning(
                 "event=system_subscription_bootstrap_failed "
@@ -112,6 +113,16 @@ def _bootstrap_system_subscription(hub_api_url: str) -> None:
             )
     except Exception as exc:
         logger.warning("event=system_subscription_bootstrap_failed error=%s", exc)
+    return False
+
+
+def _bootstrap_until_done(hub_api_url: str) -> None:
+    """Without this subscription no module could ever ask for the owner's attention: tried until it is there
+    (Archive may take minutes at the first start of an installation)."""
+    delay = 5.0
+    while not _bootstrap_system_subscription(hub_api_url):
+        time.sleep(delay)
+        delay = min(120.0, delay * 2)
 
 
 def _deactivate_legacy_system_subscriptions(hub_api_url: str, keep_id: str) -> None:
@@ -287,16 +298,8 @@ def register_on_hub_startup():
                     base_url=service_base_url,
                     status_code=response.status_code,
                 )
-                # Wait for Archive before bootstrapping subscriptions.
-                # Without Archive, event processing silently returns 0 matches.
-                wait_for_hub_services(
-                    hub_api_url,
-                    ["archive"],
-                    timeout_seconds=30,
-                    interval_seconds=1.5,
-                    logger=logger,
-                )
-                _bootstrap_system_subscription(hub_api_url)
+                threading.Thread(target=_bootstrap_until_done, args=(hub_api_url,), daemon=True,
+                                 name="hermes-subscription").start()
                 _register_agenda()
                 return
 
@@ -389,12 +392,17 @@ def ingest_event(req: EventIngestRequest):
         payload_keys=sorted(list(req.payload.keys())) if isinstance(
             req.payload, dict) else [],
     )
-    result = service.process_event(
-        event_type=req.event_type,
-        domain=req.domain,
-        entity_id=req.entity_id,
-        payload=req.payload,
-    )
+    try:
+        result = service.process_event(
+            event_type=req.event_type,
+            domain=req.domain,
+            entity_id=req.entity_id,
+            payload=req.payload,
+        )
+    except StorageUnavailable:
+        logger.warning("[🔄] event=event_not_processed reason=storage_unavailable event_type=%s domain=%s entity_id=%s",
+                       req.event_type, req.domain, req.entity_id)
+        raise HTTPException(status_code=503, detail="storage unavailable, send it again")
     log_event(
         logger,
         logging.INFO,
@@ -510,6 +518,8 @@ def push_subscribe(req: PushSubscribeRequest):
         return webpush.subscribe(service.archive, req.subscription, req.device)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
 
 
 @app.delete("/api/push/subscribe")

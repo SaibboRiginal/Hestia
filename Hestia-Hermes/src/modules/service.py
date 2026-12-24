@@ -122,6 +122,10 @@ def conversational_message(message: str, title: str, *, level: str, event_type: 
     return said.strip() if said and said.strip() else message
 
 
+class StorageUnavailable(RuntimeError):
+    """The subscriptions could not be read: the event is not processed and its sender must know (503)."""
+
+
 class HermesService:
     def __init__(self):
         self.archive = ArchiveClient()
@@ -168,6 +172,12 @@ class HermesService:
                 prices.append(price)
         return min(prices) if prices else None
 
+    def _subscriptions(self, domain: str, event_type: str) -> list[dict]:
+        rows = self.archive.get_active_subscriptions(domain=domain, event_type=event_type)
+        if rows is None:
+            raise StorageUnavailable(event_type)
+        return rows
+
     def process_event(self, event_type: str, domain: str, entity_id: str, payload: dict):
         t0 = time.perf_counter()
         payload = payload if isinstance(payload, dict) else {}
@@ -187,10 +197,10 @@ class HermesService:
                 return {"subscriptions_checked": 0, "subscriptions_matched": 0, "deliveries": 0,
                         "closed": closed}
 
-        subscriptions = self.archive.get_active_subscriptions(domain=domain, event_type=event_type)
+        subscriptions = self._subscriptions(domain, event_type)
         if event_type == "service.action_required" and domain != "system" and not subscriptions:
             # «Something of mine needs you» is one permanent subscription (domain system): it holds whatever module asks.
-            subscriptions = self.archive.get_active_subscriptions(domain="system", event_type=event_type)
+            subscriptions = self._subscriptions("system", event_type)
         matched_subs = [s for s in subscriptions if subscription_matches(s, payload)]
         if not matched_subs:
             logger.info(

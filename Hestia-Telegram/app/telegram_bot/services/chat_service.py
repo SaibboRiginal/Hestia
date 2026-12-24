@@ -289,7 +289,10 @@ def run_chat_turn(message, chat_id, user_text: str, *, status_msg=None, spoken: 
             logger.info("event=chat_held_messages_sent chat_id=%s count=%d", chat_id, len(held))
             message, user_text, status_msg, spoken, quoted = None, chat_wait.joined(held), None, False, None
     except BaseException:
-        chat_wait.release(chat_id)
+        waiting = chat_wait.release(chat_id)
+        if waiting:
+            logger.warning("[🔄] event=chat_turn_broke_with_waiting chat_id=%s count=%d", chat_id, len(waiting))
+            threading.Thread(target=chat_from_text, args=(chat_id, chat_wait.joined(waiting)), daemon=True).start()
         raise
 
 

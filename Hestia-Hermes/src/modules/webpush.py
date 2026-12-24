@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import logging
 import os
@@ -96,7 +97,8 @@ def subscribe(archive, subscription: dict, device: str = "") -> dict:
                                                              "device": str(device)[:80]},
            "at": datetime.now(timezone.utc).isoformat(), "updated_at": datetime.now(timezone.utc).isoformat(),
            "deleted": False}
-    archive._route_archive("PUT", _STORE, body={"rows": [row]})
+    if archive._route_archive("PUT", _STORE, body={"rows": [row]}) is None:
+        raise RuntimeError("subscription not saved")   # the browser must not believe it will ring
     logger.info("event=webpush_subscribed id=%s", row["id"])
     return {"ok": True, "id": row["id"]}
 
@@ -123,10 +125,10 @@ def _assistant() -> str:
 
 
 def payload_of(body: dict[str, Any]) -> dict[str, Any]:
-    text = _TAGS.sub("", str(body.get("message") or ""))
+    text = html.unescape(_TAGS.sub("", str(body.get("message") or "")))
     return {"id": body.get("notification_id"), "title": str(body.get("title") or _assistant())[:120],
             "body": text[:300], "level": body.get("level") or "info", "link": body.get("link"),
-            "pending": bool(body.get("actions") or body.get("secret"))}
+            "pending": bool(body.get("actions") or body.get("secret") or body.get("question"))}
 
 
 def send_all(archive, body: dict[str, Any]) -> int:
@@ -145,7 +147,7 @@ def send_all(archive, body: dict[str, Any]) -> int:
         info = {"endpoint": row["data"]["endpoint"], "keys": row["data"].get("keys") or {}}
         try:
             webpush(subscription_info=info, data=data, vapid_private_key=private_key(),
-                    vapid_claims=dict(claims), ttl=3600)
+                    vapid_claims=dict(claims), ttl=3600, timeout=10)
             sent += 1
         except WebPushException as exc:
             code = getattr(getattr(exc, "response", None), "status_code", 0)

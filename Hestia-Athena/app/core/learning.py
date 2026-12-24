@@ -105,6 +105,8 @@ class Learning:
         if current is None:
             return 404, {"status": "memory_gone"}
         changed = {k: v for k, v in after.items() if k in ("is_active", "weight") and current.get(k) != v}
+        if entry.get("action") in ("add", "merge") and entry.get("fact") and str(current.get("fact") or "")[:500] != entry["fact"]:
+            changed["fact"] = entry["fact"]          # corrected in the meantime
         if changed:
             # The owner (or something else) changed it after the assistant: their edit wins.
             return 409, {"status": "changed_since", "detail": tr("The memory was changed afterwards: it stays as it is.")}
@@ -162,15 +164,19 @@ class Learning:
             data = json.loads(match.group(0)) if match else {}
         except ValueError:
             data = {}
-        ids = {m["id"] for m in memories}
+        ids = {str(m["id"]): m for m in memories}         # a model writes 12 or "12"
         out = []
-        for f in data.get("findings") or []:
-            retire = [i for i in f.get("retire") or [] if i in ids] if isinstance(f, dict) else []
+        for f in (data.get("findings") if isinstance(data, dict) else None) or []:
+            if not isinstance(f, dict):
+                continue
+            keep = ids.get(str(f.get("keep")))
+            wanted = f.get("retire") if isinstance(f.get("retire"), list) else [f.get("retire")]
+            retire = [ids[i] for i in dict.fromkeys(str(x) for x in wanted) if i in ids and ids[i] is not keep]
             if retire:
-                out.append({"kind": f.get("kind") or "old", "keep": f.get("keep") if f.get("keep") in ids else None,
-                            "retire": retire, "merged": str(f.get("merged") or "")[:500],
-                            "why": str(f.get("why") or "")[:300],
-                            "facts": [next(m["fact"] for m in memories if m["id"] == i) for i in retire]})
+                out.append({"kind": f.get("kind") if f.get("kind") in ("duplicate", "contradiction") else "old",
+                            "keep": keep["id"] if keep else None,
+                            "retire": [m["id"] for m in retire], "merged": str(f.get("merged") or "")[:500],
+                            "why": str(f.get("why") or "")[:300], "facts": [m["fact"] for m in retire]})
         return out
 
     def review(self, publish) -> dict:
@@ -181,6 +187,10 @@ class Learning:
         if len(memories) >= 2:
             findings += [f for f in self._model_findings([m for m in memories if m["id"] not in dup_ids])
                          if not set(f["retire"]) & dup_ids]
+        # Already proposed: still waiting, or the owner said to leave it as it is.
+        known = {tuple(sorted(map(str, p.get("retire") or []))) for p in
+                 (r.get("data") or {} for r in self._rows("memory_proposal", 500)) if p.get("status") in ("pending", "dismissed")}
+        findings = [f for f in findings if tuple(sorted(map(str, f["retire"]))) not in known]
         for f in findings[:10]:
             pid = uuid.uuid4().hex[:10]
             self._put("memory_proposal", pid, {**f, "id": pid, "at": _now(), "status": "pending"})
@@ -211,16 +221,24 @@ class Learning:
             return 404, {"status": "not_found"}
         if p.get("status") != "pending":
             return 409, {"status": "already_handled"}
-        if p.get("merged") and p.get("keep") is None:
+        retire = list(p["retire"])
+        if p.get("merged"):
+            # The text shown on the card («Becomes: …») takes the place of all of them; nothing goes before it is saved.
             status, created = self._route("archive", "POST", "api/memory",
                                           {"fact": p["merged"], "memory_class": "durable_user_preference"})
-            if status and status < 400 and isinstance(created, dict):
-                self.record("merge", created.get("id"), before={"is_active": False}, after={"is_active": True},
-                            fact=p["merged"])
-        for mid in p["retire"]:
+            if not status or status >= 400 or not isinstance(created, dict):
+                return 502, {"status": "error", "detail": tr("Not saved, try again")}
+            self.record("merge", created.get("id"), before={"is_active": False}, after={"is_active": True},
+                        fact=p["merged"])
+            retire += [p["keep"]] if p.get("keep") is not None else []
+        gone = 0
+        for mid in retire:
             if self._patch_memory(mid, {"is_active": False}):
+                gone += 1
                 self.record("retire", mid, before={"is_active": True}, after={"is_active": False},
-                            fact=f"reviewed: {p.get('why') or ''}")
+                            fact=str((self.memory(mid) or {}).get("fact") or p.get("why") or ""))
+        if not gone:
+            return 502, {"status": "error", "detail": tr("Not saved, try again")}
         p.update({"status": "applied", "by": by, "decided_at": _now()})
         self._put("memory_proposal", pid, p)
         return 200, {"status": "ok", "message": tr("Done: memory tidied")}
@@ -229,6 +247,8 @@ class Learning:
         p = self._proposal(pid)
         if not p:
             return 404, {"status": "not_found"}
+        if p.get("status") != "pending":
+            return 409, {"status": "already_handled"}
         p.update({"status": "dismissed", "by": by, "decided_at": _now()})
         self._put("memory_proposal", pid, p)
         return 200, {"status": "ok", "message": tr("Left as it is")}

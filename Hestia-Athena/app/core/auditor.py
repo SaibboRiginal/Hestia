@@ -203,7 +203,8 @@ class ConversationAuditor:
                 )
                 return None
             routed = resp.json() if resp.content else {}
-            return (routed or {}).get("payload", {}).get("response", "")
+            payload = (routed or {}).get("payload")
+            return str(payload.get("response") or "") if isinstance(payload, dict) else ""
         except Exception as exc:
             logger.warning(
                 "event=auditor_oracle_call_exception error=%s", exc
@@ -223,19 +224,21 @@ class ConversationAuditor:
             if match:
                 parsed = json.loads(match.group(0))
                 if isinstance(parsed, list):
+                    def mark(value: Any) -> int:
+                        return max(1, min(5, int(float(value if value is not None else 3))))
                     return [
                         {
                             "turn": item.get("turn", i),
-                            "style": int(item.get("style", 3)),
-                            "accuracy": int(item.get("accuracy", 3)),
-                            "usefulness": int(item.get("usefulness", 3)),
+                            "style": mark(item.get("style")),
+                            "accuracy": mark(item.get("accuracy")),
+                            "usefulness": mark(item.get("usefulness")),
                             "overall": str(item.get("overall", "mixed")),
                             "notes": str(item.get("notes", ""))[:200],
                         }
                         for i, item in enumerate(parsed)
                         if isinstance(item, dict)
                     ]
-        except (json.JSONDecodeError, ValueError) as exc:
+        except (TypeError, ValueError) as exc:
             logger.warning(
                 "event=auditor_parse_failed error=%s raw=%s",
                 exc,

@@ -40,6 +40,11 @@ def _allowed(update) -> bool:
 
 def _route_callback(call) -> None:
     data = str(call.data or "")
+    if data.startswith(("n:", "t:", "m:", "set:")):
+        # «Cancel» of a question of the menu or of the chat settings (or going elsewhere): the next text is chat again
+        flow = store.get_flow(call.message.chat.id) or {}
+        if flow.get("kind") in ("menu", "chat_setting"):
+            store.clear_flow(call.message.chat.id)
     if data.startswith("n:"):
         nav.handle(call)
     elif data.startswith("t:"):

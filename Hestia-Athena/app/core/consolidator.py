@@ -16,7 +16,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import requests
@@ -34,6 +34,15 @@ logger = logging.getLogger("hestia_athena.consolidator")
 # the user moves/skips it there. Used here only as fallback when Chronos is unreachable.
 CONSOLIDATION_WINDOW_DEFAULT = (3, 5)   # 03:00–05:00
 # Tunables are central settings (Themis): athena_settings MEMORY_* keys, read at use time.
+
+def _after(value: Any, since: datetime) -> bool:
+    """A message without a readable time counts as new."""
+    try:
+        at = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except ValueError:
+        return True
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)) >= since
+
 
 class MemoryConsolidator:
     """Daily per-user memory analysis and consolidation."""
@@ -56,8 +65,8 @@ class MemoryConsolidator:
         start, end = CONSOLIDATION_WINDOW_DEFAULT
         return start <= now.hour < end
 
-    def get_active_sessions(self) -> list[str]:
-        """Return session IDs with activity in the last N days."""
+    def get_active_sessions(self) -> list[str] | None:
+        """Session IDs with activity in the last N days (None = not readable now)."""
         try:
             since = (datetime.now() - timedelta(days=get_int(S.MEMORY_ACTIVE_DAYS))).isoformat()
             resp = requests.get(
@@ -65,14 +74,15 @@ class MemoryConsolidator:
                 params={"since": since},
                 timeout=10,
             )
-            if resp.status_code != 200:
-                return []
-            payload = resp.json().get("payload", resp.json())
+            routed = resp.json() if resp.status_code == 200 else {}
+            if resp.status_code != 200 or (isinstance(routed, dict) and int(routed.get("status_code", 200)) >= 400):
+                return None
+            payload = routed.get("payload", routed) if isinstance(routed, dict) else routed
             sessions = payload if isinstance(payload, list) else payload.get("sessions", [])
             return [s for s in sessions if isinstance(s, str)]
         except Exception as exc:
             logger.warning("event=consolidator_get_sessions_failed error=%s", exc)
-            return []
+            return None
 
     def needs_consolidation(self, session_id: str) -> bool:
         """Check if enough time has passed since last consolidation for this session."""
@@ -98,9 +108,8 @@ class MemoryConsolidator:
             messages = self._fetch_chat_history(session_id)
             if not messages:
                 return result
-            since = (datetime.now() - timedelta(hours=get_int(S.MEMORY_LOOKBACK_HOURS))).isoformat()
-            fresh = [m for m in messages if m.get("role") == "user"
-                     and (not m.get("timestamp") or str(m["timestamp"]) >= since)]
+            since = datetime.now(timezone.utc) - timedelta(hours=get_int(S.MEMORY_LOOKBACK_HOURS))
+            fresh = [m for m in messages if m.get("role") == "user" and _after(m.get("timestamp"), since)]
             if not fresh:
                 logger.info("event=consolidator_skipped session=%s reason=no_new_user_turns", session_id)
                 result["skipped"] = "no_new_user_turns"
@@ -113,15 +122,20 @@ class MemoryConsolidator:
 
             # 3. Call Oracle LLM for extraction + analysis
             analysis = self._analyze_with_oracle(session_id, messages, existing_memories)
-            if not analysis:
+            if not isinstance(analysis, dict):
+                result["failed"] = True          # model away or unreadable: tried again while the window is open
                 return result
 
             # 4. Process extracted facts
             facts = analysis.get("facts", [])
             saved_facts: list[str] = []
+            known = {_norm(m.get("fact")) for m in existing_memories}
             for fact in facts:
-                if not isinstance(fact, dict):
+                if not isinstance(fact, dict) or not _norm(fact.get("fact")):
                     continue
+                if _norm(fact.get("fact")) in known:      # the model sees only the latest memories
+                    continue
+                known.add(_norm(fact.get("fact")))
                 if not quote_found(str(fact.get("quote") or ""), user_texts):
                     logger.info("event=consolidator_fact_dropped reason=no_exact_quote session=%s", session_id)
                     result["facts_unquoted"] = result.get("facts_unquoted", 0) + 1
@@ -153,6 +167,7 @@ class MemoryConsolidator:
 
         except Exception as exc:
             logger.warning("event=consolidator_session_failed session=%s error=%s", session_id, exc)
+            result["failed"] = True
 
         return result
 
@@ -336,33 +351,20 @@ class MemoryConsolidator:
             updated_at = mem.get("updated_at", mem.get("created_at", ""))
             if updated_at and updated_at < cutoff:
                 current_weight = float(mem.get("weight", 1.0))
-                if current_weight <= 0.2:
-                    # Fully deprecate
-                    try:
-                        requests.patch(
-                            f"{self._archive_route}/memory/{mem.get('id')}",
-                            json={"is_active": False},
-                            timeout=8,
-                        )
-                        self.learning.record("retire", mem.get("id"), before={"is_active": True},
-                                             after={"is_active": False}, fact=str(mem.get("fact") or ""))
-                        decayed += 1
-                    except Exception:
-                        pass
-                else:
-                    # Reduce weight
-                    try:
-                        requests.patch(
-                            f"{self._archive_route}/memory/{mem.get('id')}",
-                            json={"weight": round(current_weight * 0.7, 2)},
-                            timeout=8,
-                        )
-                        self.learning.record("decay", mem.get("id"), before={"weight": current_weight},
-                                             after={"weight": round(current_weight * 0.7, 2)},
-                                             fact=str(mem.get("fact") or ""))
-                        decayed += 1
-                    except Exception:
-                        pass
+                gone = current_weight <= 0.2
+                after = {"is_active": False} if gone else {"weight": round(current_weight * 0.7, 2)}
+                try:
+                    resp = requests.patch(f"{self._archive_route}/memory/{mem.get('id')}", json=after, timeout=8)
+                    routed = resp.json() if resp.content else {}
+                    if resp.status_code >= 400 or int((routed or {}).get("status_code", 200)) >= 400:
+                        continue
+                except Exception as exc:  # noqa: BLE001
+                    logger.warning("[🔄] event=consolidator_decay_failed id=%s error=%s", mem.get("id"), exc)
+                    continue
+                self.learning.record("retire" if gone else "decay", mem.get("id"),
+                                     before={"is_active": True} if gone else {"weight": current_weight},
+                                     after=after, fact=str(mem.get("fact") or ""))
+                decayed += 1
         return decayed
 
     def _publish_hint(self, session_id: str, analysis: dict) -> None:

@@ -233,7 +233,7 @@ class TestActiveSessions:
         import core.consolidator as mod
         with patch.object(mod.requests, "get", side_effect=Exception("Connection refused")):
             sessions = consolidator.get_active_sessions()
-            assert sessions == []
+            assert sessions is None      # not «nobody talked»: tried again
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

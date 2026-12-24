@@ -132,6 +132,7 @@ class AthenaRuntime:
         self.recap = RecapComposer(self.hub_api_url)
         self.today = TodayView(self.recap)
         self._consolidation_ran_today: str = ""  # date iso
+        self._consolidated: dict[str, str] = {}  # session → day it was done, while others still wait for a retry
 
         # Skill curator (Plan P3b-10 — Hermes Agent pattern)
         self.skill_curator = SkillCurator(
@@ -346,10 +347,9 @@ class AthenaRuntime:
     def _prune_commitments_locked(self, now_ts: float | None = None) -> None:
         now = time.time() if now_ts is None else float(now_ts)
         self._open_commitments = {
-            brief_id: row
+            brief_id: row          # a closed one stays readable (include_resolved) until it expires
             for brief_id, row in self._open_commitments.items()
-            if not bool(row.get("resolved"))
-            and float(row.get("expires_at") or 0) > now
+            if float(row.get("expires_at") or 0) > now
         }
 
     def _register_commitment(
@@ -406,7 +406,7 @@ class AthenaRuntime:
         with self._commitments_lock:
             self._prune_commitments_locked()
             row = self._open_commitments.get(normalized)
-            if not row:
+            if not row or row.get("resolved"):
                 return None
             row["resolved"] = True
             row["resolved_at"] = datetime.now(timezone.utc).isoformat()
@@ -597,7 +597,7 @@ class AthenaRuntime:
         """Gather current system state from all observation sources."""
         retrospective = self._retrospective_snapshot()
         return self.observer.snapshot(
-            active_commitments=len(self._open_commitments),
+            active_commitments=retrospective["unresolved_commitments"],
             unresolved_commitments=retrospective["unresolved_commitments"],
             recent_failures=retrospective["failed_count"],
             failure_streak=retrospective["failure_streak"],
@@ -934,17 +934,30 @@ class AthenaRuntime:
                 self._window_open(WINDOW_CONSOLIDATION, self.consolidator.should_run)):
             try:
                 sessions = self.consolidator.get_active_sessions()
+                if sessions is None:
+                    raise RuntimeError("chat sessions not readable")
+                missed = 0
                 for session_id in sessions:
+                    if self._consolidated.get(session_id) == today:
+                        continue
                     result = self.consolidator.consolidate(session_id)
+                    if result.get("failed"):
+                        missed += 1
+                        continue
+                    self._consolidated[session_id] = today
                     logger.info(
                         "event=consolidation_complete session=%s facts=%d conflicts=%d",
                         session_id,
                         result.get("facts_extracted", 0),
                         result.get("conflicts_detected", 0),
                     )
-                self._consolidation_ran_today = today
+                if missed:            # model or storage away: tried again while the window is open
+                    logger.warning("[🔄] event=consolidation_incomplete sessions=%d fallback=retry_next_cycle", missed)
+                else:
+                    self._consolidation_ran_today = today
+                    self._consolidated = {}
             except Exception as exc:
-                logger.warning("event=consolidation_failed error=%s", exc)
+                logger.warning("[🔄] event=consolidation_failed error=%s fallback=retry_next_cycle", exc)
 
         # ── Daily skill curation (Plan P3b-10 — Hermes Agent pattern) ──────
         if (self._skill_curation_ran_today != today and heavy_ok and
@@ -971,8 +984,8 @@ class AthenaRuntime:
                 WINDOW_REFLECTION, lambda: REFLECTION_WINDOW_DEFAULT[0] <= datetime.now().hour < REFLECTION_WINDOW_DEFAULT[1]):
             if self._cycle_lock.acquire(blocking=False):
                 try:
-                    self._life_cycle("periodic", f"athena-life-{uuid4().hex[:10]}")
-                    self._reflection_ran_today = local_day()
+                    if not self._life_cycle("periodic", f"athena-life-{uuid4().hex[:10]}").get("error"):
+                        self._reflection_ran_today = local_day()      # model away = again while the window is open
                 finally:
                     self._cycle_lock.release()
 
@@ -1002,7 +1015,7 @@ class AthenaRuntime:
         once; the new record appears in /api/athena/thinking."""
         if not self._cycle_lock.acquire(blocking=False):
             logger.info("event=think_now_busy")
-            return {"status": "busy", "detail": tr("Athena is already thinking")}
+            return {"status": "busy", "detail": tr("I am already thinking")}
         life = track == "life"
         trace_id = f"athena-{'life' if life else 'now'}-{uuid4().hex[:10]}"
 
@@ -1161,6 +1174,8 @@ class AthenaRuntime:
                     elif candidate.kind == "setting":
                         candidate.outcome = ("setting_proposed" if self._propose_setting(candidate, run_trace_id)
                                              else "setting_skipped")
+                    if candidate.outcome in ("forge_skipped", "setting_skipped"):
+                        self.evidence.give_back(weight)       # not proposed (daily limit, module away): the proof stays
                     emitted_count += 1
                     hint_published = True
                     thinking_record.emitted_count = emitted_count
@@ -1178,8 +1193,12 @@ class AthenaRuntime:
                         }
                     )
                 except Exception as error:
-                    errors.append(str(error))
+                    errors.append(why(error))
                     candidate.outcome = "failed"
+                    self.evidence.give_back(weight)
+                    self._record_outcome({"ts": datetime.now(timezone.utc).isoformat(), "trace_id": run_trace_id,
+                                          "brief_id": candidate.candidate_id, "accepted": True, "outcome": "failed",
+                                          "score": candidate.score, "kind": candidate.kind})
                     logger.warning(
                         "event=candidate_emit_failed "
                         "trace_id=%s candidate=%s error=%s",
@@ -1242,7 +1261,10 @@ class AthenaRuntime:
             if wait:
                 self._stop_event.wait(wait)
                 continue
-            self._run_once()
+            try:
+                self._run_once()
+            except Exception as exc:  # noqa: BLE001 - one broken cycle never ends the thoughts for good
+                logger.exception("[🔄] event=thinking_cycle_failed error=%s fallback=next_cycle", exc)
             self._stop_event.wait(max(1, self.interval_seconds))
 
     def _light_work_wait(self) -> int:
@@ -1353,12 +1375,12 @@ class AthenaRuntime:
             return
         self._stop_event.clear()
         self.agenda.register_async(self._agenda_rules, templates=lambda: [agenda_template(
-            "reflect", tr("Make Athena reflect on a topic"), service="athena", path="/api/athena/trigger",
+            "reflect", tr("Make {assistant} reflect on a topic"), service="athena", path="/api/athena/trigger",
             type="task", types=["task", "job"], icon="brain",
             fields={"title": {"type": "string", "label": tr("alt::Topic"), "description": tr("Topic (e.g. 'household expenses')")},
                     "summary": {"type": "string", "label": tr("Details"), "format": "textarea", "description": tr("What she must consider")}},
-            required=["title"], body={"domain": "cognition"}, title=tr("Athena: {title}"),
-            description="Athena analyses the topic at the chosen time and proposes ideas or actions."),
+            required=["title"], body={"domain": "cognition"}, title=tr("Reflect: {title}"),
+            description="{assistant} thinks about the topic at the chosen time and proposes ideas or actions."),
             agenda_template(
             "recap", tr("Daily recap"), service="athena", path="/api/athena/recap",
             type="job", types=["job", "task"], icon="note", recurrence="FREQ=DAILY",
@@ -1409,8 +1431,8 @@ class AthenaRuntime:
         brief = {
             "brief_id": str(uuid4()),
             "created_at": datetime.now(timezone.utc).isoformat(),
-            "title": request.title or "Manual focus brief",
-            "summary": request.summary or "Manual Athena trigger",
+            "title": request.title or tr("Focus checkpoint"),
+            "summary": request.summary or "",
             "domain": request.domain,
             "metadata": request.metadata,
         }

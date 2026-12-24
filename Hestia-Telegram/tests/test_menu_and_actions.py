@@ -62,7 +62,7 @@ def _fake_bot():
 
 
 def _call(data):
-    return MagicMock(data=data, id="cb", message=MagicMock(chat=MagicMock(id=12345), message_id=77),
+    return MagicMock(data=data, id="cb", message=MagicMock(chat=MagicMock(id=12345), message_id=500),
                      from_user=MagicMock(id=99999))
 
 

@@ -77,6 +77,45 @@ Numbered by round in the table; the final report counts them.
 | 1.49 | Archive | Restoring an old copy refused when a migration changes the number of rows | compared before |
 | 1.50 | Archive | A good copy marked as bad when Google did not answer | not marked |
 | 1.51 | Every module | A list read while another request wrote could fail | copy of the rows |
+| 1.52 | Telegram, long answers | a line of code over 4000 characters made the splitter loop for ever (thread and memory gone) | the splitter always advances, closes and reopens what is open, never cuts a tag |
+| 1.53 | Telegram, actions | the buttons of an old card worked on the action open now: an old «Confirm» confirmed another action | only the buttons of the card of the open action count |
+| 1.54 | Telegram, menu and chat settings | «Cancel» left the question open: the next chat message became the new name of the area | going elsewhere closes the question |
+| 1.55 | Telegram, results | a result written over the navigation card was deleted at the next menu opened | a result is no longer the navigation card |
+| 1.56 | Telegram, waiting notifications | the detail showed the tags of the text and no button for a question or a form | formatted text, question and form |
+| 1.57 | Telegram, formatting | `<pre>` lost its opening tag (taken for `<p>`), paragraphs joined, `_` and `*` of addresses, code and «5 * 3 * 2» became italics | exact tag names, code and addresses put aside |
+| 1.58 | Telegram, dates | «5 gennaio» written in December was last January; «25:00» became «TNone:00» | the next one; an impossible time is asked again |
+| 1.59 | Telegram, Today | «Nothing planned» when the calendar could not be read; «Next» named an event already begun | says it cannot read; what comes next |
+| 1.60 | Telegram, import | a file cut short crashed; the import went on without the promised copy of before | said in words; nothing is written without the copy |
+| 1.61 | Telegram, threads | two threads for everything: a long answer and an action froze every button | eight |
+| 1.62 | Telegram, answers | two taps on a question sent two answers; a card that could not be redrawn lost the answer | taken once, put back when not sent |
+| 1.63 | Telegram, chat | texts waiting behind an answer that broke were dropped; «Waiting…» stayed for ever | given back to the chat; the note goes |
+| 1.64 | Telegram, many messages | a long list stopped half way when Telegram asked to slow down | waits as long as asked and goes on |
+| 1.65 | Telegram, notifications | of a notification in several messages only the last was withdrawn | all of them |
+| 1.66 | Telegram, settings | a tone not saved was confirmed as saved | «Not saved, try again» |
+| 1.67 | Telegram, menu editor and documents | «Su», «none», «pinned», «verified» not translated; «Keep a document» sent the wrong id; a second area with the same name replaced the first | translated; right id and a list to choose from; its own key |
+| 1.68 | Hermes, restart | a notification being delivered when Hermes stopped was never delivered | the retry pass takes it after two minutes |
+| 1.69 | Hermes, retry | a notification read on the site rang later on Telegram | only what still asks is retried after being read |
+| 1.70 | Hermes, threads | a few spoken notifications or a browser push without a time limit held back every delivery | threads of their own and a limit |
+| 1.71 | Hermes, storage away | an event was answered «ok, nobody interested» and lost | 503, the sender knows |
+| 1.72 | Hermes, first start | the subscription behind «something needs you» was tried once: a slow first start lost every alert of that kind | tried until it is there |
+| 1.73 | Hermes, reminder of what waits | said «Skipped 3 times · since…» of itself | not counted |
+| 1.74 | Hermes, answers | a free answer to a choice lost the lines after the first; «Already handled» and «Sent» in English | whole answer; translated |
+| 1.75 | Hermes, deliveries page | a filter hid the older pages, a question was not «waiting», `&#x27;` in the texts | fixed, one function reads the texts |
+| 1.76 | Hermes, unread count | over 200 notifications read lately pushed the unread ones out of the count | counted apart |
+| 1.77 | Athena, thoughts | one unexpected error in a cycle ended the thread: no more thoughts, reflections or messages until a restart | the cycle is guarded, the next one goes on |
+| 1.78 | Athena, memory of the night | model away at 3: the facts of that day were never extracted, the day was marked done | the chats missed are tried again while the window is open; same for the reflection of the evening |
+| 1.79 | Athena, memory of the night | times compared without zone: the messages of one hour were skipped every day | compared as instants |
+| 1.80 | Athena, memory of the night | a fact older than the 30 newest memories was written again at every mention | compared with all of them |
+| 1.81 | Athena, clean-ups | «Becomes: …» on the card was not written when one of the two was kept; with the storage away the old ones went and nothing took their place | the new text first, then all the old ones go; not saved is said |
+| 1.82 | Athena, clean-ups | ids written as text by the model were ignored, the memory to keep could be removed too, a clean-up refused came back at every review | read both ways, never the kept one, not proposed twice |
+| 1.83 | Athena, undo of what was learned | removed a memory the owner had corrected | the correction wins |
+| 1.84 | Athena, skills | a skill was deleted in the same night it was created (no «last used» = 999 days), uses were never counted | its age counts, uses are counted |
+| 1.85 | Athena, evidence | a proposal stopped by the daily limit lost the days of proof | kept |
+| 1.86 | Athena, thoughts | failures were never recorded, so the setting «Urgency boost for failures» did nothing; closed commitments could not be read | recorded; readable until they expire |
+| 1.87 | Athena, writes first | storage away at the start: she could write more than the limit of the day | waits until she can read what she wrote |
+| 1.88 | Athena, recap | Hermes away at 21:30: the recap of the day was lost | sent again for half an hour |
+| 1.89 | Athena, today | «A free day: nothing planned» when the calendar did not answer | says it cannot read it |
+| 1.90 | Athena, texts | the area of a reason in English («Expenses: …»), field names in bold not read, a mark out of scale lost the whole audit | translated; read; brought into the scale |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

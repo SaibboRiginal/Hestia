@@ -6884,6 +6884,8 @@ paths:
       responses:
         "200":
           description: "{status: ok, result: {subscriptions_matched, deliveries, ...}}"
+        "503":
+          description: The storage cannot be read, nothing was dispatched - send the event again
 
   /api/dispatch/send:
     post:

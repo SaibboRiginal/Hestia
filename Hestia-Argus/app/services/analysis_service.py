@@ -16,7 +16,7 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 def _since_to_timedelta(since: str) -> timedelta:
     """Parse e.g. '30m', '2h', '1h30m', '1d', '2 hours' into a timedelta (nothing readable = 30 minutes)."""
     total = timedelta()
-    for value, unit in re.findall(r"(?<!\d)(\d+)([smhd])", "".join(since.lower().split())):
+    for value, unit in re.findall(r"(?<!\d)(\d{1,6})([smhd])", "".join(since.lower().split())):
         n = int(value)
         if unit == "s":
             total += timedelta(seconds=n)

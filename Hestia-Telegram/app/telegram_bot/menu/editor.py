@@ -72,7 +72,7 @@ def area(chat_id, key: str, message_id=None) -> None:
     if not a:
         return root(chat_id, message_id)
     lines = [tr("Actions: {0}", len(a.names)), tr("Main: ") + (", ".join(ui.esc(menu.label(n)) for n in a.primary)
-                                                       or "none")]
+                                                       or tr("none"))]
     rows = [[ui.button(tr("Main actions"), f"m:p:{key}")],
             [ui.button(tr("Rename"), f"m:rn:{key}"), ui.button(tr("Emoji"), f"m:em:{key}")],
             [ui.button(tr("Higher"), f"m:ou:{key}"), ui.button(tr("Lower"), f"m:od:{key}")],
@@ -89,7 +89,7 @@ def primary(chat_id, key: str, message_id=None) -> None:
         return root(chat_id, message_id)
     rows = []
     for i, name in enumerate(a.primary):
-        rows.append([ui.button(menu.label(name), "x:noop", limit=20), ui.button("Su", f"m:pu:{key}:{i}"),
+        rows.append([ui.button(menu.label(name), "x:noop", limit=20), ui.button(tr("Up"), f"m:pu:{key}:{i}"),
                      ui.button(tr("Down"), f"m:pd:{key}:{i}"), ui.button(tr("Remove"), f"m:px:{key}:{i}")])
     rows.append([ui.button(tr("Add"), f"m:pa:{key}:0")])
     rows.append([ui.button(f"‹ {a.title}", f"m:a:{key}")])
@@ -218,7 +218,10 @@ def on_text(chat_id, text: str) -> bool:
         _area_over(layout, key)["emoji"] = emoji
     elif op == "new":
         label = ui.strip_emoji(value)[:24]
-        key = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")[:20] or "new"
+        key = base = re.sub(r"[^a-z0-9]+", "_", label.lower()).strip("_")[:20] or "new"
+        taken, n = {a.key for a in model.current().all_areas}, 2
+        while key in taken:                    # a second area of the same name never writes over the first
+            key, n = f"{base}_{n}", n + 1
         _area_over(layout, key).update({"label": label or tr("New area"), "emoji": "•", "order": 800})
     if not save(layout):
         _failed(chat_id, mid, "m:root")
