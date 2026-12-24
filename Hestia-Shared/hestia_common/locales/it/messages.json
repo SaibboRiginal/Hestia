@@ -10488,5 +10488,18 @@
   "Reads many languages, needs more memory.": "Legge molte lingue, vuole più memoria.",
   "Many languages, heavier.": "Molte lingue, più pesante.",
   "{0} cannot be downloaded now: try again later or choose another one.": "{0} ora non si può scaricare: riprova più tardi o scegline un altro.",
-  "{0} is downloaded, but Ollama cannot start it: choose another one.": "{0} è scaricato, ma Ollama non riesce ad avviarlo: scegline un altro."
+  "{0} is downloaded, but Ollama cannot start it: choose another one.": "{0} è scaricato, ma Ollama non riesce ad avviarlo: scegline un altro.",
+  "1 voice": "1 voce",
+  "{0} voices": "{0} voci",
+  "No other voice with this name.": "Nessun'altra voce con questo nome.",
+  "«{0}» has no voice Hestia can use: look for the Piper voices.": "«{0}» non ha voci che posso usare: cerca le voci Piper.",
+  "«{0}» is not in the format Hestia listens with: look for its faster-whisper version.": "«{0}» non è nel formato con cui ascolto: cerca la sua versione faster-whisper.",
+  "very light": "leggerissima",
+  "medium quality": "qualità media",
+  "high quality": "qualità alta",
+  "Search any voice": "Cerca una voce qualsiasi",
+  "Other voices, from the internet": "Altre voci, da internet",
+  "Download another voice": "Scarica un'altra voce",
+  "f::light": "leggera",
+  "{0} is not on the computer yet: download it.": "{0} non è ancora sul computer: scaricalo."
 }

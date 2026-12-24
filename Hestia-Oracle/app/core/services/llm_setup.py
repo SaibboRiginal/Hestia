@@ -762,6 +762,7 @@ def _run_pull(job) -> None:
                 job.check()
             if data.get("status") == "success":
                 logger.info("event=llm_setup_pull_done model=%s", model)
+                llm_providers.forget_installed()
                 why = _unsuited(base, model, str(job.params.get("use") or ""))
                 if why:
                     raise DownloadError(why, final=True)

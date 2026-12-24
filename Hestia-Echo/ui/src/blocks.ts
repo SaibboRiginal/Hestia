@@ -12,9 +12,12 @@ const MODES: Opt[] = [{ value: 'internal', label: tr('Internal') }, { value: 'ex
 
 export class EchoBlocks extends HestiaElement {
   static properties = { ...HestiaElement.properties, live: { state: true }, error: { state: true }, providers: { state: true },
-                        chains: { state: true }, overrides: { state: true }, dirty: { state: true }, saving: { state: true } };
+                        chains: { state: true }, overrides: { state: true }, dirty: { state: true }, saving: { state: true },
+                        library: { state: true } };
   declare live: any; declare error: string; declare providers: Record<string, any>; declare chains: Record<string, any>;
   declare overrides: Record<string, any>; declare dirty: Record<string, boolean>; declare saving: string;
+  /** The chain whose search of new models or voices is open ('' = none). */
+  declare library: string;
 
   static styles = [...HestiaElement.styles, css`
     .section { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -27,13 +30,14 @@ export class EchoBlocks extends HestiaElement {
       padding: 8px 0; border-top: 1px solid var(--border); }
     .uc:first-of-type { border-top: 0; }
     .key { font-family: var(--font-mono, monospace); font-size: 12px; }
+    .lib { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
     .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     @media (max-width: 560px) { .uc { grid-template-columns: 1fr 1fr; } .uc > :first-child { grid-column: 1 / -1; } }
   `];
 
   constructor() {
     super(); this.live = null; this.error = ''; this.providers = {}; this.chains = {}; this.overrides = {};
-    this.dirty = {}; this.saving = '';
+    this.dirty = {}; this.saving = ''; this.library = '';
   }
 
   connectedCallback() {
@@ -192,7 +196,28 @@ export class EchoBlocks extends HestiaElement {
         pick-label=${cp.field === 'voice' ? tr('Voice') : tr('Model')} add-label=${tr('Add a step')}
         @steps-change=${(e: CustomEvent) => this.setSteps(name, e.detail.map((st: any) => ({ model: '', voice: '', options: {}, ...st })))}
         @retry=${(e: CustomEvent) => this.retry(e.detail.step.provider)}></hxk-chain>
+      ${this.librarySection(name, c.direction)}
     </hxk-card>`;
+  }
+
+  /** The search of any other model or voice, the same element of Brain → Models: what is chosen goes at the end of the
+   * chain, on Echo's own engine. */
+  private librarySection(name: string, direction: string) {
+    const type = direction === 'voice' ? 'piper' : 'whisper_local';
+    const own = Object.entries<any>(this.providers).find(([n, p]) => p.type === type && this.liveProvider(n).state !== 'not_installed');
+    if (!own) return nothing;
+    if (this.library !== name) return html`<div class="actions" style="justify-content:flex-start"><hxk-button variant="ghost" icon="download"
+      @click=${() => { this.library = name; }}>${direction === 'voice' ? tr('Download another voice') : tr('Download another model')}</hxk-button></div>`;
+    return html`<div class="lib"><hxk-models box .host=${this.host} use=${direction === 'voice' ? 'voice' : 'listen'}
+        .targets=${[{ provider: own[0], label: own[1].label || own[0] }]}
+        @pick=${(e: CustomEvent) => this.adopt(name, e.detail)} @done=${() => this.load()}></hxk-models>
+      <div class="actions"><hxk-button variant="ghost" icon="x" @click=${() => { this.library = ''; }}>${tr('Close')}</hxk-button></div></div>`;
+  }
+
+  private adopt(chain: string, pick: { provider: string; model: string }) {
+    const c = this.chains[chain], key = c.direction === 'voice' ? 'voice' : 'model';
+    if (!c.steps.some((s: any) => s.provider === pick.provider && s[key] === pick.model))
+      this.setSteps(chain, [...c.steps, { provider: pick.provider, model: '', voice: '', options: {}, [key]: pick.model }]);
   }
 
   private addChain() {

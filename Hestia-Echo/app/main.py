@@ -614,6 +614,56 @@ def voice_setup_apply(body: dict = Body(...)):
     return {"status": "ok", **_prefetch(result["chains"])}
 
 
+# ── Any listening model, any voice: search, versions, download (core/speech_library.py), element <hxk-models> ──
+def _library_use(use: str) -> str:
+    return "voice" if use == "voice" else "listen"
+
+
+@app.get(f"{API}/library")
+def voice_library(q: str = "", use: str = "listen"):
+    """Models that can be downloaded, read live from Hugging Face, and the ones already here (``installed``)."""
+    from .core import speech_library
+    use = _library_use(use)
+    return {"status": "ok", **speech_library.search(q, use), "recommended": [], "installed": speech_library.on_disk(MODELS_DIR, use)}
+
+
+@app.get(f"{API}/library/versions")
+def voice_library_versions(name: str, use: str = "listen"):
+    """What a model or a voice repository offers, with its size and whether it suits this computer."""
+    from hestia_common import model_fit
+    from .core import speech_library
+    try:
+        return {"status": "ok", **speech_library.versions(name, _library_use(use), model_fit.hardware(hub))}
+    except speech_library.LibraryError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get(f"{API}/library/downloads")
+def voice_library_downloads():
+    return {"status": "ok", "downloads": downloads.list()}
+
+
+@app.post(f"{API}/library/downloads")
+def voice_library_download(body: dict = Body(...)):
+    """``{model, use}``: download now."""
+    from .core import speech_library
+    try:
+        return {"status": "ok", "download": speech_library.download(downloads, MODELS_DIR, str(body.get("model") or ""),
+                                                                    _library_use(str(body.get("use") or "")))}
+    except speech_library.LibraryError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post(f"{API}/library/downloads/cancel")
+def voice_library_cancel(body: dict = Body(...)):
+    """«Stop»: ``{id}`` of a download."""
+    from hestia_common.downloads import DownloadError
+    try:
+        return {"status": "ok", **downloads.cancel(str(body.get("id") or ""))}
+    except DownloadError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
 # ── Hub registration ─────────────────────────────────────────────────────────
 def _registration() -> dict:
     caps: dict = {"when_to_use": "voice: voices, speech engines, how the assistant speaks and listens, words she hears wrong",

@@ -100,7 +100,7 @@ class Downloads:
         self.page = page
         self._lock = threading.RLock()
         self._jobs: dict[str, Job] = {}
-        self._sources: dict[str, Callable[[Job], None]] = {"http": self._run_http}
+        self._sources: dict[str, Callable[[Job], None]] = {"http": self._run_http, "files": self._run_files}
         self._removers: dict[str, Callable[[Job], None]] = {}
         self._done = threading.Condition(self._lock)
         self._queue: list[str] = []
@@ -139,6 +139,15 @@ class Downloads:
         return self.add(job_id, what, "http", {"url": url, "dest": str(dest), "sha256": sha256,
                                                "headers": headers or {}}, size_hint)
 
+    def files(self, job_id: str, what: str, files: list[dict[str, Any]], again: bool = False) -> dict[str, Any]:
+        """Several files as one download: ``[{url, dest, size}]``; the ones already whole are kept."""
+        return self.add(job_id, what, "files", {"files": files}, sum(int(f.get("size") or 0) for f in files), again)
+
+    @staticmethod
+    def _dests(job: Job) -> list[str]:
+        rows = {"http": [job.params], "files": job.params.get("files") or []}.get(job.data["source"], [])
+        return [str(r["dest"]) for r in rows]
+
     def wait(self, job_id: str, timeout: float = 900) -> dict[str, Any]:
         """Block until the job ends (for a caller that needs the file now, e.g. the first spoken sentence)."""
         deadline = time.monotonic() + timeout
@@ -169,8 +178,8 @@ class Downloads:
         """Stop and forget the job; a partial file is deleted."""
         out = self._stop_job(job_id, "cancelled")
         job = self._jobs.get(job_id)
-        if job and job.data["source"] == "http":
-            Path(job.params["dest"] + ".part").unlink(missing_ok=True)
+        for dest in self._dests(job) if job else []:
+            Path(dest + ".part").unlink(missing_ok=True)
         with self._lock:
             self._jobs.pop(job_id, None)
             self._save()
@@ -192,9 +201,9 @@ class Downloads:
             job = self._require(job_id)
             if job.data["state"] in ACTIVE:
                 raise DownloadError(tr("Stop the download first."), final=True, status=409)
-        if job.data["source"] == "http":
-            Path(job.params["dest"]).unlink(missing_ok=True)
-        elif job.data["source"] in self._removers:
+        for dest in self._dests(job):
+            Path(dest).unlink(missing_ok=True)
+        if job.data["source"] in self._removers:
             self._removers[job.data["source"]](job)
         with self._lock:
             self._jobs.pop(job_id, None)
@@ -309,8 +318,21 @@ class Downloads:
 
     # ── built-in source: HTTP with resume ─────────────────────────────────────
     def _run_http(self, job: Job) -> None:
+        self._get(job, job.params, 0, 0)
+
+    def _run_files(self, job: Job) -> None:
+        rows = job.params.get("files") or []
+        whole = sum(int(r.get("size") or 0) for r in rows)
+        done = 0
+        for r in rows:
+            if not Path(r["dest"]).exists():
+                self._get(job, r, done, whole)
+            done += int(r.get("size") or 0)
+            job.progress(done, whole or None)
+
+    def _get(self, job: Job, p: dict[str, Any], before: int, whole: int) -> None:
+        """One file at ``p.dest``, from where it stopped; ``before``/``whole``: bytes of the other files of the job."""
         import requests
-        p = job.params
         dest = Path(p["dest"])
         part = Path(p["dest"] + ".part")
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -331,16 +353,16 @@ class Downloads:
                 if resp.status_code == 200 and have:    # no Range support: start again
                     have = 0
                 length = int(resp.headers.get("Content-Length") or 0)
-                total = have + length if length else int(job.data.get("size") or 0)
-                check_space(dest.parent, max(0, total - have))
-                job.progress(have, total or None)
+                total = have + length if length else int(p.get("size") or 0) if whole else int(job.data.get("size") or 0)
+                check_space(dest.parent, max(0, (whole - before if whole else total) - have))
+                job.progress(before + have, whole or total or None)
                 with open(part, "ab" if have else "wb") as fh:
                     done = have
                     for chunk in resp.iter_content(CHUNK):
                         if chunk:
                             fh.write(chunk)
                             done += len(chunk)
-                            job.progress(done)
+                            job.progress(before + done)
                 if length and done < total and not resp.headers.get("Content-Encoding"):
                     raise DownloadError(tr("Download failed."))      # cut short: the retry goes on from here
         if p.get("sha256") and file_sha256(part) != p["sha256"].lower():

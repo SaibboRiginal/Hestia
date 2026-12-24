@@ -14516,6 +14516,67 @@ paths:
         "200": {description: "{queued[], downloads[]}"}
         "502": {description: Themis refused}
 
+  /api/voice/library:
+    get:
+      tags: [Echo]
+      summary: Listening models and voices that can be downloaded, read live from Hugging Face
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: q, in: query, required: false, description: "words, owner/model or a page address; empty = the most used", schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string, enum: [listen, voice]}}
+      responses:
+        "200": {description: "{models[{name, use, sizes[], source, exact}], recommended[], installed[], detail}"}
+
+  /api/voice/library/versions:
+    get:
+      tags: [Echo]
+      summary: What a model or a voice repository offers, with size and whether it suits this computer
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string, enum: [listen, voice]}}
+      responses:
+        "200": {description: "{name, source, use, versions[{model, tag, size_gb, default, fit}]}"}
+        "404": {description: "It does not exist or Echo cannot run it (the reason in words)"}
+
+  /api/voice/library/downloads:
+    get:
+      tags: [Echo]
+      summary: The voice downloads with their progress
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: "{downloads[]}"}
+    post:
+      tags: [Echo]
+      summary: Download a searched model or voice
+      servers:
+        - url: http://localhost:19021
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [model], properties: {model: {type: string}, use: {type: string, enum: [listen, voice]}}}
+      responses:
+        "200": {description: "{download}"}
+        "400": {description: The reason in words}
+
+  /api/voice/library/downloads/cancel:
+    post:
+      tags: [Echo]
+      summary: Stop a download
+      servers:
+        - url: http://localhost:19021
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [id], properties: {id: {type: string}}}
+      responses:
+        "200": {description: download row}
+
   /echo/health:
     get:
       tags: [Echo]

@@ -93,6 +93,19 @@ def test_resume_uses_range(tmp_path, monkeypatch):
     assert (tmp_path / "o").read_bytes() == BLOB
 
 
+def test_several_files_are_one_download(tmp_path, monkeypatch):
+    """Echo's searched models (docs/work/2026-12-24-any-local-model): one bar, whole files kept, all removed together."""
+    calls = []
+    monkeypatch.setattr(requests, "get", fake_get(calls))
+    (tmp_path / "a").write_bytes(BLOB)
+    d = dl.Downloads("t")
+    d.files("m", "Model", [{"url": f"http://x/{n}", "dest": str(tmp_path / n), "size": len(BLOB)} for n in ("a", "b", "c")])
+    job = d.wait("m", 10)
+    assert (job["state"], job["done"], job["size"]) == ("done", 3 * len(BLOB), 3 * len(BLOB)) and len(calls) == 2
+    d.remove("m")
+    assert not list(tmp_path.iterdir())
+
+
 def test_pause_then_resume(tmp_path, monkeypatch):
     calls, gate = [], threading.Event()
     monkeypatch.setattr(requests, "get", fake_get(calls, gate=gate))

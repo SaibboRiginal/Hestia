@@ -139,7 +139,7 @@ class TestClaudeCliProvider:
         """With Claude's subscription as the only brain, the modules' photo readings go through it (no tools)."""
         from core.services import llm_chains, llm_gateway, llm_providers
         monkeypatch.setattr(llm_chains, "chain_steps", lambda uc: [{"provider": "claude", "model": "haiku"}])
-        monkeypatch.setattr(llm_providers, "available", lambda name: (True, "ok"))
+        monkeypatch.setattr(llm_providers, "available", lambda name, model="": (True, "ok"))
         monkeypatch.setattr("agents.providers.get_provider", lambda name: self._prov())
         body = {"use_case": "wardrobe.photo", "messages": [
             {"role": "system", "content": "sys"},

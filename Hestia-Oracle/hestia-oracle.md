@@ -927,6 +927,9 @@ The setup's brain screen asks Oracle (through Hephaestus and the Hub), never a m
   model; a model Ollama already has (also one made from a Modelfile, which is on no registry) is answered «fatto»
   without a job; a missing model or a full disk is a final error in plain words. Tools `models_downloads`,
   `models_download` (Telegram «Download»).
+- **A model that is not on the computer** (2026-12-24, seen on the Raspberry): `llm_providers.available(provider, model)` asks
+  Ollama which models it has (kept 30 s); a missing one reads «not on the computer yet: download it» and its step is
+  skipped, instead of «available» and a 404 on every call. An Ollama that does not answer is tried as before.
 - **Any local model** (`core/services/model_library.py`, dossier `docs/work/2026-12-24-any-local-model`): Hestia keeps
   no list of what can be downloaded, it reads it live. `GET /api/ui/models/library?q=&use=chat|embedding&provider=&url=`
   → `{models: [{name, text, use, sizes, source, exact?}], recommended?, detail}`: the search page of the Ollama library

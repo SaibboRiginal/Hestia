@@ -286,7 +286,7 @@ class TestModelsState:
         from core.services import llm_chains, llm_providers
         monkeypatch.setattr(llm_chains, "chain_steps", lambda uc: [
             {"provider": "ollama", "model": "a"}, {"provider": "gemini", "model": "b"}])
-        monkeypatch.setattr(llm_providers, "available", lambda name: (name in available, ""))
+        monkeypatch.setattr(llm_providers, "available", lambda name, model="": (name in available, ""))
         llm_chains.clear_exhausted()
         llm_chains._outcomes.clear()
         return llm_chains

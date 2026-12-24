@@ -676,7 +676,8 @@ to both catalogs, «Search again» looks again for models and speech programs). 
 same search box also looks on the internet: `<hx-models>` (the SDK element `<hxk-models>`, the same of Brain → Models,
 dossier `docs/work/2026-12-24-any-local-model`) shows under the list the recommended models and any other of the Ollama
 library and Hugging Face, each version with its size and whether it suits the computer, «Download» with its progress and
-«Stop»; the one downloaded becomes the choice at once. «Cloud» = one row per service that
+«Stop»; the one downloaded becomes the choice at once. Ascolto and Voce have it too, on Echo (`library` = `listen` | `voice`):
+any faster-whisper model, the voices other people publish; «Search again» there keeps what was chosen. «Cloud» = one row per service that
 opens in place: key typed once and tried in a second (a saved key is checked by itself), «The key works» with
 the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key (or
 the Claude code) is already saved, in every step. Modelli lists only chat models and has a tab per mode

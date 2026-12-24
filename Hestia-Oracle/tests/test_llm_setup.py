@@ -163,7 +163,7 @@ def test_test_without_a_list_makes_one_tiny_call(monkeypatch):
         def ask(self, prompt):
             return "ok"
     monkeypatch.setattr(ua, "UniversalAgent", _Agent)
-    monkeypatch.setattr(llm_providers, "available", lambda name: (True, "ok"))
+    monkeypatch.setattr(llm_providers, "available", lambda name, model="": (True, "ok"))
     result = llm_setup.test("deepseek", "deepseek-chat")
     assert result["ok"] and result["model"] == "deepseek-chat"
 

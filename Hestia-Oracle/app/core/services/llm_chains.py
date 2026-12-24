@@ -232,7 +232,7 @@ def models_state(use_case: str = GENERAL) -> dict:
     from core.services import llm_providers
     steps = chain_steps(use_case)
     usable = [i for i, s in enumerate(steps)
-              if not exhausted_until(s["provider"], s["model"]) and llm_providers.available(s["provider"])[0]]
+              if not exhausted_until(s["provider"], s["model"]) and llm_providers.available(s["provider"], s["model"])[0]]
     with _lock:
         row = dict(_outcomes.get(use_case) or {"ok_at": 0.0, "ok_index": 0, "failed_at": 0.0})
     from core.services import oracle_settings
@@ -461,7 +461,7 @@ class ChainAgent:
             if exhausted_until(step["provider"], step["model"]):
                 continue
             from core.services import llm_providers
-            ok, detail = llm_providers.available(step["provider"])
+            ok, detail = llm_providers.available(step["provider"], step["model"])
             if not ok:
                 logger.debug("event=llm_chain_step_unavailable use_case=%s provider=%s detail=%s",
                              self.use_case, step["provider"], detail)
@@ -741,7 +741,7 @@ def chains_view() -> dict:
     for name, chain in chains().items():
         rows = []
         for step in chain["steps"]:
-            ok, detail = llm_providers.available(step["provider"])
+            ok, detail = llm_providers.available(step["provider"], step["model"])
             until = exhausted_until(step["provider"], step["model"])
             from core.services import llm_limits
             rows.append({**step, "available": ok, "detail": detail,

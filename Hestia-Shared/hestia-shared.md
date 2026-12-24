@@ -382,8 +382,9 @@ below its Themis settings; the element calls only the module's `api_prefix` like
 One contract for every external thing a module needs (an account, a device, a program at home): **who talks to the
 service declares its connection**, the WebUI page **Connections** draws all of them with one card
 (`<hxk-connections>` of the SDK, also in the guided setup and in Ctrl+K). Same pattern for the local models: `<hxk-models>`
-(dossier `docs/work/2026-12-24-any-local-model`), Oracle's search and download of any model, in the guided setup and in
-Brain → Models; events `pick`, `done`, `dropped`.
+(dossier `docs/work/2026-12-24-any-local-model`), the search and download of any model, in the guided setup, in Brain → Models
+(Oracle) and in Voice → Engines (Echo: `use` = `listen` | `voice`); whether a model suits the computer =
+`hestia_common.model_fit` (`fit`, `hardware(hub)`); events `pick`, `done`, `dropped`.
 
 - `Connections(module, prefix, env_file=…)` holds the module's `Connector`s; `PluginClient.webui(...).connections(c)`
   publishes them in the manifest (UI kind `connection`, each with `source = api_prefix + "connections"`), and
@@ -574,6 +575,8 @@ call Hecate through Hub (`/api/gateway/weather/*`); `is_rainy(day_or_hour)` and 
 reading. Failures answer `{status: "unavailable"}`; never raises. Place = saved place name/id, a city, or empty = Casa.
 
 ## Downloads (`hestia_common.downloads`, dossier `docs/work/2026-10-30-one-click-setup` §4.3)
+
+`files(id, what, [{url, dest, size}])` (2026-12-24): several files as one download, one progress; whole files are kept.
 
 Each module downloads its own things; `Downloads(module, state_path, hub, page)` gives them one job format and one
 door. `file(id, what, url, dest, size_hint, sha256)` = built-in source `http` (resumes from `dest.part` with HTTP
