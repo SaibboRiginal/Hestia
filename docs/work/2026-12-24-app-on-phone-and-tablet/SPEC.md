@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -29,6 +29,8 @@ network, with every tap instant. No domain, no paid service. Each device is reco
 3. **Shared local copy and queue** in `webui-sdk`: pages read the device first, network after. A write carries an id
    made on the device (sending twice does nothing) and the time it really happened. Deleted rows leave the device.
    Limit 500 MB by default, reduced pictures. Hercules moves onto it.
+   The owner's look (theme, style, characters, favourites, order) lives in Themis and is part of the copy, read before
+   the first drawing: every device looks the same at once.
    **Never kept on the device: expenses, costs, bank data**; a module declares what may be kept.
 4. **Devices**: a key pair made on the device, not exportable; the server keeps the public part. List with client
    type (app, site, Telegram), place, last access, permissions; block and remove. A new device is approved with a
