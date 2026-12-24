@@ -2329,7 +2329,7 @@ paths:
   /api/memory/active:
     get:
       tags: [Archive — Memory]
-      summary: List active preferences
+      summary: List active preferences (the domain user_controls only when asked by name)
       servers:
         - url: http://localhost:19002
       parameters:
@@ -4217,7 +4217,7 @@ paths:
         "200":
           description: "{status, thread_id, count, messages[]}"
         "404":
-          description: thread not found
+          description: the conversation is no longer in the mailbox
 
   # ══════════════════════════════════════════════════════════════════════════
   #  ORACLE — 19004
