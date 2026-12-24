@@ -824,6 +824,13 @@
  "models_download": {
   "summary": "Download a local model for the brain, by its Ollama name, e.g."
  },
+ "models_search": {
+  "summary": "Search a local model to download: its size and whether it suits this computer.",
+  "params": {
+   "query": "Words or the name of a model (empty = the most used)",
+   "use": "What it is for: chat or memory"
+  }
+ },
  "presence_dnd_on": {
   "summary": "Turns on «Do not disturb»: only urgent notifications get through.",
   "params": {

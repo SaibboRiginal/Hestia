@@ -381,7 +381,9 @@ below its Themis settings; the element calls only the module's `api_prefix` like
 
 One contract for every external thing a module needs (an account, a device, a program at home): **who talks to the
 service declares its connection**, the WebUI page **Connections** draws all of them with one card
-(`<hxk-connections>` of the SDK, also in the guided setup and in Ctrl+K).
+(`<hxk-connections>` of the SDK, also in the guided setup and in Ctrl+K). Same pattern for the local models: `<hxk-models>`
+(dossier `docs/work/2026-12-24-any-local-model`), Oracle's search and download of any model, in the guided setup and in
+Brain → Models; events `pick`, `done`, `dropped`.
 
 - `Connections(module, prefix, env_file=…)` holds the module's `Connector`s; `PluginClient.webui(...).connections(c)`
   publishes them in the manifest (UI kind `connection`, each with `source = api_prefix + "connections"`), and
@@ -580,7 +582,7 @@ Range, checks free disk **before** starting — «Servono X GB, ne hai Y…» �
 `Stopped` on pause/cancel; `DownloadError(msg, final=True)` = no retry). One worker per module; 3 retries
 (2/4/8 s, `[🔄] event=download_retry`). Job `{id, what, source, module, size, done, speed, eta_s, state, error}`,
 states `queued · running · paused · fatto · errore`; jobs persist in `state_path` (a running one comes back
-paused). `wait(id)` blocks a caller that needs the file now. Router `GET /api/downloads`, `POST
+paused). `wait(id)` blocks a caller that needs the file now. `add(…, again=True)`: what a finished job downloaded is gone (a model deleted by hand), so it starts over. Router `GET /api/downloads`, `POST
 /api/downloads/{id}/{pause|resume|retry|cancel|remove}`; `capabilities()` → `downloads` (the WebUI page finds the
 modules by it). A failure, or a finished download over 200 MB, goes to Notifiche through Hermes. Used by Oracle
 (source `ollama`) and Echo (`http`, `whisper`).

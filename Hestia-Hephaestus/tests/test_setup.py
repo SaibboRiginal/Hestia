@@ -142,6 +142,19 @@ def test_hardware_from_installer_file(tmp_path):
     assert SetupService(repo, tmp_path / "data").hardware()["vram_gb"] == 16
 
 
+def test_free_disk_and_exact_memory_are_read_now(tmp_path):
+    """The installer writes 3 for the 3.7 GB of a Raspberry Pi and the disk of that day (2026-12-24-any-local-model)."""
+    (tmp_path / ".hestia-install").mkdir()
+    file = tmp_path / ".hestia-install" / "hardware.json"
+    file.write_text('{"os": "linux", "ram_gb": 1, "free_gb": 999999}', encoding="utf-8")
+    now = SetupService(tmp_path, tmp_path / "data").hardware()
+    assert 0 < now["free_gb"] < 999999
+    if Path("/proc/meminfo").exists():
+        assert now["ram_gb"] != 1
+    file.write_text('{"os": "windows", "ram_gb": 64}', encoding="utf-8")     # Docker's own Linux has less: the file counts
+    assert SetupService(tmp_path, tmp_path / "data").hardware()["ram_gb"] == 64
+
+
 def test_role_and_lan_ip_from_installer(tmp_path):
     (tmp_path / ".hestia-install").mkdir()
     (tmp_path / ".hestia-install" / "hardware.json").write_text(

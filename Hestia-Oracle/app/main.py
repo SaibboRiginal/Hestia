@@ -173,6 +173,16 @@ _oracle_mcp_tools = [
         title="Download a model", method="POST", path="/api/llm/setup/pull",
         clients=["ui", "telegram"], response_mode="oracle_natural",
         telegram_visible=True, telegram_group="system", telegram={"section": "alt::Download", "label": "Download model"}),
+    MCPTool(
+        name="models_search", description=("Search local models that can be downloaded (Ollama library, Hugging Face). "
+                                           "With an exact name: its versions with size and whether they suit this computer."),
+        parameters={"type": "object", "properties": {
+            "query": {"type": "string", "description": "Words, or a model name e.g. bge-m3; empty = most used"},
+            "use": {"type": "string", "enum": ["chat", "embedding"], "description": "embedding = for the memory"}}},
+        handler=lambda **kw: _library_tool(str(kw.get("query") or ""), str(kw.get("use") or "chat")),
+        title="Search a model", method="GET", path="/api/ui/models/library",
+        clients=["ui", "telegram"], response_mode="oracle_natural",
+        telegram_visible=True, telegram_group="system", telegram={"section": "alt::Download", "label": "Search a model"}),
     # ── Oracle self-tools (Plan P3c) ───────────────────────────────────────
     MCPTool(
         name="oracle.context_stats",
@@ -334,6 +344,13 @@ _MODEL_PARTS = {"providers": _oracle_settings.PROVIDERS_KEY, "chains": _oracle_s
                 "usecases": _oracle_settings.USECASES_KEY}
 
 
+class SetupPull(BaseModel):
+    model: str
+    provider: str = "ollama"
+    url: str = ""        # an Ollama found on another computer of the house that is not a provider yet
+    use: str = ""        # chat | embedding: what it is chosen for
+
+
 class UiModelsWrite(BaseModel):
     value: dict
 
@@ -356,6 +373,50 @@ def ui_models_list(provider: str, use: str = ""):
     if not llm_providers.get(provider):
         raise HTTPException(status_code=404, detail="unknown provider")
     return {"status": "ok", "provider": provider, "use": use, "models": llm_providers.list_models(provider, use)}
+
+
+# ── Any local model: search, versions, download (docs/work/2026-12-24-any-local-model), element <hxk-models> ──
+@app.get("/api/ui/models/library")
+def ui_models_library(q: str = "", use: str = "chat", provider: str = "ollama", url: str = ""):
+    """Models that can be downloaded, read live: the Ollama library and Hugging Face. Without text also the
+    recommended ones that suit the computer."""
+    from core.services import model_library
+    hw = model_library.hardware(provider, url)
+    first = {} if q.strip() else {"recommended": model_library.recommended(use, hw)}
+    return {"status": "ok", **model_library.search(q, use, hw=hw), **first}
+
+
+@app.get("/api/ui/models/library/versions")
+def ui_models_library_versions(name: str, use: str = "chat", provider: str = "ollama", url: str = ""):
+    """The versions of a model with their size and whether they suit the computer they would run on."""
+    from core.services import model_library
+    try:
+        return {"status": "ok", **model_library.versions(name, use, model_library.hardware(provider, url))}
+    except model_library.LibraryError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@app.get("/api/ui/models/library/downloads")
+def ui_models_library_downloads():
+    """The model downloads with their progress."""
+    from core.services import llm_setup
+    return {"status": "ok", "downloads": llm_setup.pulls()}
+
+
+@app.post("/api/ui/models/library/downloads")
+def ui_models_library_download(req: SetupPull):
+    return llm_setup_pull(req)
+
+
+@app.post("/api/ui/models/library/downloads/cancel")
+def ui_models_library_cancel(body: dict):
+    """«Stop»: ``{id}`` of a download."""
+    from core.services import llm_setup
+    from hestia_common.downloads import DownloadError
+    try:
+        return {"status": "ok", **llm_setup.downloads().cancel(str(body.get("id") or ""))}
+    except DownloadError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
 @app.put("/api/ui/models/{part}")
@@ -396,10 +457,6 @@ class SetupApply(BaseModel):
     local_runtime: dict[str, str] = Field(default_factory=dict)   # {url, type, label}: a program on another computer
     modes: dict[str, dict[str, Any]] = Field(default_factory=dict)   # per mode (strong, code, vision): {steps: [...]} its own list, or one model
     order: list[dict[str, str]] = Field(default_factory=list)   # «Chosen» in the user's order: [{provider, model}]
-
-
-class SetupPull(BaseModel):
-    model: str
 
 
 class SetupMachine(BaseModel):
@@ -444,7 +501,7 @@ def llm_setup_apply(req: SetupApply):
 def llm_setup_pull(req: SetupPull):
     """Start downloading an Ollama model in the background (idempotent)."""
     from core.services import llm_setup
-    result = llm_setup.pull(req.model)
+    result = llm_setup.pull(req.model, req.provider, req.url, req.use)
     if not result.get("ok"):
         raise HTTPException(status_code=400, detail=result.get("detail"))
     return {"status": "ok", "download": result}
@@ -618,6 +675,20 @@ def _forget_if_excluded(session_id: str, body: dict, out: Any) -> Any:
         sid = str(session_id or (out.get("session_id") if isinstance(out, dict) else "") or "")
         turn_trace.forget_session(engine._hub, sid)
     return out
+
+
+def _library_tool(query: str, use: str) -> dict:
+    """Tool ``models_search``: the models found; with an exact name its versions, sizes and what suits this computer."""
+    from core.services import model_library
+    found = model_library.search(query, use, limit=12, hw=model_library.hardware())
+    exact = next((m for m in found["models"] if m.get("exact")), None)
+    if not exact:
+        return found
+    try:
+        one = model_library.versions(query, use, model_library.hardware())
+        return {**one, "versions": one["versions"][:12], "fit_legend": model_library.FIT_LEGEND}
+    except model_library.LibraryError as exc:
+        return {**found, "detail": str(exc)}
 
 
 def _chat_tool(fn, **kwargs):

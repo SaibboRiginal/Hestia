@@ -322,7 +322,7 @@ def _away(p: dict) -> dict:
 @view("voice_downloads", "models_downloads")
 def _downloads(p: dict) -> dict:
     rows = p.get("downloads") or []
-    return display(tr("Downloads"), items=[item(d.get("label") or d.get("title") or "", [
+    return display(tr("Downloads"), items=[item(d.get("label") or d.get("title") or d.get("what") or "", [
         f"{round(100 * (d.get('done') or 0) / d['size'])}%" if d.get("size") else "", str(d.get("error") or "")[:80]]) for d in rows],
         lines=[] if rows else [tr("Nothing is downloading.")])
 

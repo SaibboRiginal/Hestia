@@ -239,7 +239,7 @@ ASK: dict[str, tuple[str, ...]] = {
     "mood_log": ("note",), "mood_delete": ("last",), "finance_add": ("merchant", "category"),
     "finance_update": ("category", "amount"), "finance_set_budget": ("category",),
     "routine_create": ("recurrence", "start_at"), "chat_tag": ("tags",), "home_command": ("command",), "home_favorite": ("command",),
-    "models_download": (), "presence_dnd_on": ("minutes",), "presence_set": ("minutes",),
+    "models_download": (), "models_search": ("query",), "presence_dnd_on": ("minutes",), "presence_set": ("minutes",),
 }
 
 # Shape of an argument the schema leaves open (a plain string for the model): what the owner is asked for.

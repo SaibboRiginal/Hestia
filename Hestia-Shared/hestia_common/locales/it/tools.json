@@ -821,6 +821,13 @@
  "models_download": {
   "summary": "Scarica un modello locale."
  },
+ "models_search": {
+  "params": {
+   "query": "Parole o nome di un modello (vuoto = i più usati)",
+   "use": "A cosa serve: chat o memoria"
+  },
+  "summary": "Cerca un modello locale da scaricare: quanto pesa e se va bene per questo computer."
+ },
  "presence_dnd_on": {
   "params": {
    "minutes": "Durata in minuti (vuoto = predefinita)",

@@ -25,6 +25,8 @@ export { HxkQuicklog } from './kit/quicklog';
 export { HxkChain } from './kit/chain';
 export { HxkConnections } from './kit/connections';
 export type { ConnectionSource } from './kit/connections';
+export { HxkModels } from './kit/models';
+export type { ModelTarget } from './kit/models';
 export type { ChainOpt, ChainStep, ChainStepState } from './kit/chain';
 export type { QuickAction } from './kit/quicklog';
 
@@ -36,13 +38,14 @@ import { HxkField, HxkImagePicker } from './kit/forms';
 import { HxkQuicklog } from './kit/quicklog';
 import { HxkChain } from './kit/chain';
 import { HxkConnections } from './kit/connections';
+import { HxkModels } from './kit/models';
 import { HxkEmpty, HxkHero, HxkPageHead, HxkSay } from './kit/page';
 
 /** Kit elements, registered once for every plugin (prefix `hxk-` so they never clash with the WebUI's own `hx-*`). */
 definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
   'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField,
-  'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections,
+  'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
   'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog,
 });
 

@@ -10,6 +10,7 @@ detected (``/repo/.hestia-install/hardware.json``, git-ignored), so the screen c
 from __future__ import annotations
 
 import json
+import shutil
 import logging
 import secrets as pysecrets
 import threading
@@ -29,7 +30,7 @@ CODE_TRIES = 5
 LIVE = {**{m: ("/api/connections/reload-keys", f"{m.upper()}_KEY_") for m in secrets.CONNECTION_MODULES},
         "oracle": ("/api/llm/setup/reload-keys", "ORACLE_KEY_"),
         "echo": ("/api/voice/setup/reload-keys", "ECHO_KEY_")}
-EMBEDDING_MODEL = "qwen3-embedding:0.6b"   # same as Oracle's llm_setup.EMBEDDING_MODEL
+EMBEDDING_MODEL = "qwen3-embedding:0.6b"   # the model of Oracle's default «embedding» chain
 
 
 class SetupService:
@@ -57,8 +58,27 @@ class SetupService:
         tmp.replace(self.state_path)
 
     def hardware(self) -> dict[str, Any]:
-        data = self.hardware_raw()
+        data = {**self.hardware_raw(), **self._hardware_now()}
         return {k: data.get(k) for k in ("os", "ram_gb", "gpu", "vram_gb", "free_gb", "lan_ip") if k in data}
+
+    def _hardware_now(self) -> dict[str, Any]:
+        """What changes after the install, read now: the free disk, and on Linux the exact memory (the installer
+        rounds 3.7 GB down to 3; in Docker Desktop it would be the memory of its own Linux, so its file counts)."""
+        now: dict[str, Any] = {}
+        raw = self.hardware_raw()
+        if not raw:
+            return now
+        try:
+            now["free_gb"] = round(shutil.disk_usage(self.repo).free / 1e9, 1)
+        except OSError as exc:
+            logger.info("[🔄] event=setup_free_disk_unknown error=%s", str(exc)[:120])
+        if raw.get("os") == "linux":
+            try:
+                line = next(x for x in Path("/proc/meminfo").read_text(encoding="utf-8").splitlines() if x.startswith("MemTotal"))
+                now["ram_gb"] = round(int(line.split()[1]) / 1024 / 1024, 1)
+            except (OSError, StopIteration, ValueError, IndexError) as exc:
+                logger.info("[🔄] event=setup_memory_unknown error=%s", str(exc)[:120])
+        return now
 
     def role(self) -> str:
         """«all» (whole stack here), «central» (always-on core) or «satellite»: written by the installer."""

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, model, out
 import { FormsModule } from '@angular/forms';
 import { UI } from '../../ui';
 import { PickItem, SetupPickComponent } from './setup-pick.component';
+import { ModelPick, ModelsComponent, ModelTarget } from './models.component';
 import { tr, TrPipe } from '../../core/i18n';
 
 /** A program to install when nothing is found (Ollama, LM Studio…). */
@@ -60,7 +61,7 @@ export function keyStep(key: string, home: string): { provider: string; model: s
  */
 @Component({
   selector: 'app-setup-chain',
-  imports: [TrPipe, ...UI, FormsModule, SetupPickComponent],
+  imports: [TrPipe, ...UI, FormsModule, SetupPickComponent, ModelsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="chosen"  [attr.aria-label]="'pl::Chosen' | tr">
@@ -102,10 +103,17 @@ export function keyStep(key: string, home: string): { provider: string; model: s
     @if (tab() === 'locale') {
       <section class="pane">
         @if (homeItems().length) {
-          <app-setup-pick [items]="homeItems()" [selected]="home()" [limit]="5"  [placeholder]="'Search' | tr" (picked)="pickHome($event)"
-                          [trial]="trial()" [trialState]="itemTrial('h|')" (tried)="tryItem('h|' + $event)" />
-        } @else {
+          <app-setup-pick [items]="homeItems()" [selected]="home()" [limit]="5"  [placeholder]="library() && targets().length ? ('Search any model' | tr) : ('Search' | tr)" (picked)="pickHome($event)"
+                          [trial]="trial()" [trialState]="itemTrial('h|')" (tried)="tryItem('h|' + $event)"
+                          (searched)="query.set($event)" [missing]="library() && targets().length ? ('Not on this computer yet.' | tr) : ''" />
+        } @else if (!(library() && targets().length)) {
           <p class="none">{{ homeEmpty() }}</p>
+        }
+        @if (library(); as use) {
+          @if (targets().length) {
+            <hx-models [use]="use" [targets]="targets()" [query]="query()" [box]="!homeItems().length" [chosen]="home()"
+                       (picked)="fetch($event)" (done)="again.emit()" (dropped)="unfetch($event)" />
+          }
         }
         @if (programs().length) {
           @if (homeItems().length) { <p class="more-head">{{ "Other free programs: install one, open it and press «Search again»." | tr }}</p> }
@@ -244,6 +252,11 @@ export class SetupChainComponent {
   homeEmpty = input<string>(tr('I found nothing on this computer or in the network.'));
   programs = input<HomeProgram[]>([]);
   hosts = input<string[]>([]);
+  /** Any other local model can be searched and downloaded here: what for ('' = not in this step) and with which Ollama. */
+  library = input<'' | 'chat' | 'embedding'>('');
+  targets = input<ModelTarget[]>([]);
+  /** A model chosen from the search: it is being downloaded, so no program lists it yet. */
+  fetched = output<string>();
   searching = input<boolean>(false);
   services = input<ServiceRow[]>([]);
   /** Reads the service's list with the key (a typed key is saved first). Throws when the answer is lost. */
@@ -277,6 +290,8 @@ export class SetupChainComponent {
   open = signal('');
   netOpen = signal(false);
   draft = signal('');
+  /** The text of the local list's search box: the search on the internet follows it. */
+  query = signal('');
   keys: Record<string, string> = {};
   lists = signal<Record<string, PickItem[]>>({});
   notes = signal<Record<string, string>>({});
@@ -321,7 +336,7 @@ export class SetupChainComponent {
     return ranked(chosenKeys(home, this.order(), this.picks()), this.rank()).map(key => {
       if (key === 'h') {
         const it = this.homeItems().find(i => i.id === home);
-        return { key, title: it?.title || home.split('|').slice(1).join('|'), where: tr('Local'), waiting: false, kind: 'home' as const };
+        return { key, title: it?.title || home.split('|').slice(1).join('|'), where: !it && this.library() && this.targets().length ? tr('Local · still to download') : tr('Local'), waiting: false, kind: 'home' as const };
       }
       const { provider: svc, model: id } = keyStep(key, home);
       const label = this.row(svc)?.label || svc;
@@ -364,6 +379,14 @@ export class SetupChainComponent {
     this.home.set(next);
     if (next && this.single()) this.order.set([]);
   }
+  /** A model chosen from the search (downloading or already there) becomes the local choice. */
+  fetch(p: ModelPick) {
+    const id = `${p.provider}|${p.model}`;
+    this.fetched.emit(id);
+    if (id !== this.home()) this.pickHome(id);
+  }
+  /** Its download was stopped or failed: nothing chosen, instead of a model that is not there. */
+  unfetch(p: ModelPick) { if (this.home() === `${p.provider}|${p.model}`) this.home.set(''); }
   /** A tap on a model (or voice) of a service: in use or not; the service follows its models. */
   pick(svc: string, id: string) {
     const cur = this.picks()[svc] || [];

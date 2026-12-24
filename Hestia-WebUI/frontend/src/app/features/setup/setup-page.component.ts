@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { UI } from '../../ui';
 import { ConnectionsComponent } from '../connections/connections.component';
 import { PluginsService } from '../plugins/plugins.service';
+import { ModelTarget } from './models.component';
 import { HomeProgram, ServiceCheck, ServiceRow, SetupChainComponent, chosenKeys, keyStep, ranked } from './setup-chain.component';
 import { PickItem, family } from './setup-pick.component';
 import { AssistantTextComponent } from '../chat/assistant-text.component';
@@ -164,17 +165,8 @@ function store(key: string, value: string): void {
                 <app-setup-chain [homeItems]="localItems()" [home]="localKey()" (homeChange)="pickLocalKey($event)" [programs]="programs()"
                                  [homeEmpty]="'No program for the models found. Install one (they are free), open it and press «Search again».' | tr"
                                  [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
-                                 [services]="cloudRows()" [tester]="chatTester" [(order)]="cloudPicked" [(picks)]="cloudModel" [(ready)]="cloudReady" [(tokens)]="cloudTokens" [(rank)]="cloudRank">
-                  <div home-extra>
-                    @if (hasOllama()) {
-                      @if (otherOpen() || otherModel()) {
-                        <hx-field  [label]="'Another Ollama model' | tr"  [hint]="'The name as on ollama.com/library, for example qwen3:32b: Ollama downloads it.' | tr">
-                          <input class="hx-input mono" autocomplete="off" spellcheck="false" [ngModel]="otherModel()" (ngModelChange)="typeLocal($event)" [placeholder]="'name:version' | tr" />
-                        </hx-field>
-                      } @else { <button type="button" class="link" (click)="otherOpen.set(true)">{{ "Another Ollama model" | tr }}</button> }
-                    }
-                  </div>
-                </app-setup-chain>
+                                 [services]="cloudRows()" [tester]="chatTester" [(order)]="cloudPicked" [(picks)]="cloudModel" [(ready)]="cloudReady" [(tokens)]="cloudTokens" [(rank)]="cloudRank"
+                                 library="chat" [targets]="targets()" (fetched)="fetched($event)" />
               } @else {
                 @for (m of modeList; track m.id) {
                   @if (modeTab() === m.id) {
@@ -186,6 +178,7 @@ function store(key: string, value: string): void {
                       <app-setup-chain [homeItems]="localItems()" [home]="own.home" (homeChange)="setMode(m.id, 'home', $event)" [programs]="programs()"
                                        [homeEmpty]="'No program for the models found.' | tr"
                                        [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
+                                       library="chat" [targets]="targets()" (fetched)="fetched($event)"
                                        [services]="cloudRows()" [tester]="chatTester" [(ready)]="cloudReady" [(tokens)]="cloudTokens"
                                        [order]="own.order" (orderChange)="setMode(m.id, 'order', $event)"
                                        [picks]="own.picks" (picksChange)="setMode(m.id, 'picks', $event)"
@@ -203,6 +196,7 @@ function store(key: string, value: string): void {
                                [homeEmpty]="'No program for the models found. Install one (they are free) and press «Search again», or choose a cloud service.' | tr"
                                [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
                                [services]="embedRows()" [tester]="embedTester" [cloudEmpty]="'No cloud service with models for the memory.' | tr"
+                               library="embedding" [targets]="targets()" (fetched)="fetched($event)"
                                [(order)]="embedOrder" [(picks)]="embedPicks" [(ready)]="embedReady" [(tokens)]="embedTokens" />
             }
 
@@ -416,7 +410,6 @@ function store(key: string, value: string): void {
     .fact.top hx-icon { margin-top: 2px; flex: none; }
     .note { font-size: 13px; color: var(--text-3); line-height: 1.5; margin: 0; }
     code { font-family: var(--font-mono); font-size: 13px; background: var(--surface-2); padding: 1px 5px; border-radius: var(--radius-xs); }
-    .link { align-self: flex-start; background: none; border: 0; padding: 2px 0; color: var(--accent); font-size: 13px; }
     .howto { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
     .same b, .rrow b { font-size: 14px; font-weight: 600; }
     .same small, .rrow small { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
@@ -469,8 +462,6 @@ export class SetupPageComponent {
   readonly claudeType = CLAUDE_TYPE;
   /** The list of the steps + the downloads, opened from the step on the bar at the top. */
   panel = signal(false);
-  /** «Models»: the field for another Ollama model. */
-  otherOpen = signal(false);
 
   state = signal<SetupState | null>(null);
   catalog = signal<BrainCatalog | null>(null);
@@ -744,12 +735,12 @@ export class SetupPageComponent {
     const found = (catalog.runtimes || []).filter(r => r.found);
     const has = (p: string, m: string) => found.some(r => r.name === p && r.models.some(x => x.model === m));
     const savedProvider = state.brain.local_provider || 'ollama';
-    const keep = this.localModel() && (has(this.localProvider(), this.localModel()) || this.otherModel());
+    const keep = this.localModel() && (has(this.localProvider(), this.localModel()) || this.chosenHere.has(this.localKey()));
     if (!keep && !(first && state.brain.recipe === 'cloud')) {
       const firstFit = found.map(r => ({ r, m: r.models.find(m => m.fits) || r.models[0] })).find(x => x.m);
       if (state.brain.local_model && has(savedProvider, state.brain.local_model)) this.localKey.set(`${savedProvider}|${state.brain.local_model}`);
       else if (firstFit) this.localKey.set(`${firstFit.r.name}|${firstFit.m!.model}`);
-      else if (found.some(r => r.name === 'ollama')) this.localKey.set(`ollama|${state.brain.local_model || catalog.recommended.model}`);
+      else if (found.some(r => r.name === 'ollama') && (state.brain.local_model || catalog.recommended.model)) this.localKey.set(`ollama|${state.brain.local_model || catalog.recommended.model}`);
       else this.localKey.set('');
     }
     if (first) {
@@ -782,9 +773,13 @@ export class SetupPageComponent {
           picks[provider] = [...(picks[provider] || []), s.model];
         } else if (!home) home = `${provider}|${s.model}`;
       }
+      // never chosen and not on the computer: the recommended one instead of the factory default
+      if (!state.brain.recipe && home.startsWith('ollama|') && !this.embedHere(home)) home = found.some(r => r.name === 'ollama') ? `ollama|${catalog.recommended.embedding.model}` : home;
       this.embedOrder.set(order); this.embedPicks.set(picks); this.embedHome.set(home);
     }
-    if (!this.embedOrder().length && !this.embedItemsHas(this.embedHome())) this.embedHome.set(this.embedHomeItems()[0]?.id || '');
+    const inUse = catalog.embedding?.model ? `${catalog.embedding.provider || 'ollama'}|${catalog.embedding.model}` : '';
+    if (!this.embedOrder().length && !this.embedItemsHas(this.embedHome()) && !this.chosenHere.has(this.embedHome()) && (!inUse || this.embedHome() !== inUse || !found.some(r => r.name === inUse.split('|')[0]))) this.embedHome.set(this.embedHomeItems()[0]?.id
+      || (found.some(r => r.name === 'ollama') ? `ollama|${catalog.recommended.embedding.model}` : ''));
   }
 
   private firstOpen(s: SetupState): Screen {
@@ -977,10 +972,9 @@ export class SetupPageComponent {
   found = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => r.found));
   missing = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => !r.found && !r.host));
   foundNames(): string { const l = this.found().map(r => r.label); return l.length > 1 ? tr('{0} and {1}', l.slice(0, -1).join(', '), l[l.length - 1]) : l[0] || ''; }
-  hasOllama = computed(() => this.found().some(r => r.name === 'ollama'));
   /** The programs to install when none is found at home (the same list for Models and Memory). */
   programs = computed<HomeProgram[]>(() => this.missing().map(r => ({ name: r.name, label: r.label, site: r.site, note: this.runtimeText(r) })));
-  /** Every model of every program found, in one searchable list; an empty Ollama gets the suggestions to download. */
+  /** Every model of every program found, in one searchable list (the ones to download are searched under it). */
   localItems = computed<PickItem[]>(() => {
     const many = this.found().length > 1;
     const out: PickItem[] = [];
@@ -989,22 +983,17 @@ export class SetupPageComponent {
         out.push({ id: `${r.name}|${m.model}`, title: m.model, warn: !m.fits, group: many ? r.label : family(m.model),
                    note: [many ? r.label : '', this.localText(m)].filter(Boolean).join(' · ') });
       }
-      if (r.name === 'ollama' && !r.models.length) {
-        (this.catalog()?.recommended?.chat || []).forEach((m, i) => out.push({
-          id: `ollama|${m.model}`, title: m.model, icon: 'download', tag: i === 0 ? tr('Recommended') : '',
-          note: tr("{0} {1} GB to download: Ollama downloads it while you finish the rest.", m.good, this.gb(m.size_gb)) }));
-      }
     }
     return out;
   });
   /** A tap on the list (again on the chosen one = nothing at home). */
-  pickLocalKey(key: string) { this.localKey.set(key); this.otherModel.set(''); }
-  otherModel = signal('');
-  typeLocal(name: string) {
-    this.otherModel.set(name);
-    const clean = name.trim();
-    this.localKey.set(clean ? `ollama|${clean}` : '');
-  }
+  pickLocalKey(key: string) { this.localKey.set(key); }
+  /** Chosen from the search and still downloading: no program lists them yet, but the choice stays. */
+  private chosenHere = new Set<string>();
+  fetched(key: string) { this.chosenHere.add(key); void this.refreshDownloads(); }
+  /** The Ollama programs found at home: where a searched model can be downloaded. */
+  targets = computed<ModelTarget[]>(() => this.found().filter(r => r.name === 'ollama' || r.type === 'ollama')
+    .map(r => ({ provider: r.name, label: r.label, ...(r.host && !r.configured ? { url: r.url } : {}) })), { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   localText(m: LocalModel): string {
     const what = [m.params, m.quant].filter(Boolean).join(' · ');
     const size = m.size_gb ? `${this.gb(m.size_gb)} GB` : '';
@@ -1045,25 +1034,22 @@ export class SetupPageComponent {
   }
 
   // ── Memory: the same step on the embedding models ──
-  /** At home: the model in use (when it still runs there), every embedding model the programs have, and Ollama's
-   * recommended one when Ollama has none. */
+  /** At home: the model in use (when it still runs there), every embedding model the programs have (the ones to
+   * download are searched under the list, the recommended one first). */
   embedHomeItems = computed<PickItem[]>(() => {
     const now = this.catalog()?.embedding;
     const nowKey = now?.model ? `${now.provider || 'ollama'}|${now.model}` : '';
     const many = this.found().length > 1;
     const out: PickItem[] = [];
-    const nowHome = nowKey && this.found().some(r => r.name === (now!.provider || 'ollama'));
+    const nowHome = nowKey && this.embedHere(nowKey);   // still to download: it is in «Chosen», and in the search below
     if (nowHome) out.push({ id: nowKey, title: now!.model, tag: tr('alt::Now'), note: many ? this.runtimeLabel(now!.provider || 'ollama') : '' });
     for (const r of this.found()) {
       for (const m of r.embed) if (`${r.name}|${m}` !== nowKey) out.push({ id: `${r.name}|${m}`, title: m, note: many ? r.label : '', group: many ? r.label : family(m) });
-      const rec = this.catalog()?.recommended?.embedding;
-      if (r.name === 'ollama' && rec && !r.embed.includes(rec.model) && `ollama|${rec.model}` !== nowKey) {
-        out.push({ id: `ollama|${rec.model}`, title: rec.model, icon: 'download', tag: nowHome ? '' : tr('Recommended'),
-                   note: tr("{0} {1} GB: Ollama downloads it while you finish the rest.", rec.good, this.gb(rec.size_gb)) });
-      }
     }
     return out;
   });
+  /** That memory model is really in its program (the one in use may still have to be downloaded). */
+  private embedHere(key: string): boolean { return this.found().some(r => r.embed.some(m => `${r.name}|${m}` === key)); }
   private embedItemsHas(id: string): boolean { return !!id && this.embedHomeItems().some(i => i.id === id); }
   /** The cloud services that can have memory models (not the Claude subscription, not Anthropic: they have none). */
   embedRows = computed<ServiceRow[]>(() => this.cloudRows().filter(r => {
@@ -1078,11 +1064,11 @@ export class SetupPageComponent {
     return out;
   }
   embeddingWanted(): { provider: string; model: string } | null { return this.embeddingList()[0] || null; }
-  /** What to send: nothing when the list stays the one in use. */
+  /** What to send: nothing when the list stays the one in use and its model is already there (else it is downloaded). */
   private embeddingChoice(): { steps: ({ provider: string; model: string } & { url?: string; type?: string; label?: string })[] } | null {
     const list = this.embeddingList();
     const now = (this.catalog()?.embedding_steps || []).map(s => `${s.provider || 'ollama'}|${s.model}`).join(',');
-    if (!list.length || list.map(s => `${s.provider}|${s.model}`).join(',') === now) return null;
+    if (!list.length || (list.map(s => `${s.provider}|${s.model}`).join(',') === now && (!this.embedHome() || this.embedHere(this.embedHome())))) return null;
     return { steps: list.map(s => ({ ...s, ...this.runtimeOf(s.provider) })) };
   }
   /** A program on another computer of the house: its address goes with the choice, so it becomes a block. */

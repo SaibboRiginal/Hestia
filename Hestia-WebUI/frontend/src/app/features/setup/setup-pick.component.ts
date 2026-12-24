@@ -34,7 +34,7 @@ export function family(id: string): string {
       <div class="tools">
         <label class="search">
           <hx-icon name="search" [size]="15" tone="muted" />
-          <input class="hx-input" type="search" [placeholder]="placeholder()" [ngModel]="query()" (ngModelChange)="query.set($event)" autocomplete="off" spellcheck="false" />
+          <input class="hx-input" type="search" [placeholder]="placeholder()" [ngModel]="query()" (ngModelChange)="query.set($event); searched.emit($event)" autocomplete="off" spellcheck="false" />
         </label>
         @if (langs().length > 1) {
           <select class="hx-select lang"  [attr.aria-label]="'Language' | tr" [value]="langNow()" (change)="lang.set($any($event.target).value)">
@@ -69,7 +69,7 @@ export function family(id: string): string {
           }
         </div>
       } @empty {
-        <p class="none">{{ query() ? ('No results.' | tr) : empty() }}</p>
+        <p class="none">{{ query() ? (missing() || ('No results.' | tr)) : empty() }}</p>
       }
     </div>
     @if (hidden() > 0) {
@@ -122,6 +122,10 @@ export class SetupPickComponent {
   /** The try in progress or just done, by card id. */
   trialState = input<{ id: string; busy?: boolean; recording?: boolean; playing?: boolean; text?: string } | null>(null);
   tried = output<string>();
+  /** The text of the search box, for what the page looks for beside this list (the models to download). */
+  searched = output<string>();
+  /** What to say when the search finds nothing here ('' = «No results.»). */
+  missing = input<string>('');
   trying(id: string) { const t = this.trialState(); return t && t.id === id ? t : null; }
   /** Chips only on lists long enough to need them (the search box is always there: every list looks the same). */
   readonly searchFrom = 6;

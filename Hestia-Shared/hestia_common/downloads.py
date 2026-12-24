@@ -117,13 +117,14 @@ class Downloads:
             self._removers[name] = remove
 
     def add(self, job_id: str, what: str, source: str, params: dict[str, Any] | None = None,
-            size_hint: int = 0) -> dict[str, Any]:
-        """Queue a job (idempotent: an active or finished job with the same id is returned as it is)."""
+            size_hint: int = 0, again: bool = False) -> dict[str, Any]:
+        """Queue a job (idempotent: an active or finished job with the same id is returned as it is). ``again``: the
+        caller knows that what a finished job downloaded is gone, so it starts over."""
         if source not in self._sources:
             raise ValueError(f"unknown download source {source}")
         with self._lock:
             job = self._jobs.get(job_id)
-            if job and job.data["state"] in (*ACTIVE, "done"):
+            if job and job.data["state"] in (ACTIVE if again else (*ACTIVE, "done")):
                 return dict(job.data)
             data = {"id": job_id, "what": what, "source": source, "params": dict(params or {}),
                     "module": self.module, "size": int(size_hint or 0), "done": 0, "speed": 0, "eta_s": None,

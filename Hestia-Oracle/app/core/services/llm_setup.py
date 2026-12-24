@@ -32,26 +32,29 @@ logger = logging.getLogger("hestia_oracle.llm_setup")
 # Tier → models. Sizes are the download size in GB (what the user waits for), "good" is one short line.
 CATALOG: list[dict[str, Any]] = [
     {"tier": "cpu", "label": "Without a graphics card", "max_vram": 5.9, "chat": [
-        {"model": "gemma4:e4b", "size_gb": 3.3, "good": "Light, answers everyday things well."}]},
+        {"model": "gemma4:e4b", "size_gb": 6.6, "good": "Light, answers everyday things well."}]},
     {"tier": "8gb", "label": "Graphics card with 6–11 GB", "max_vram": 11.9, "chat": [
         {"model": "qwen3:8b", "size_gb": 5.2, "good": "Good balance between speed and reasoning."},
-        {"model": "gemma4:e4b", "size_gb": 3.3, "good": "Lighter and faster."}]},
+        {"model": "gemma4:e4b", "size_gb": 6.6, "good": "Lighter and faster."}]},
     {"tier": "16gb", "label": "Graphics card with 12 GB or more", "max_vram": 999, "chat": [
         {"model": "qwen3:14b", "size_gb": 9.3, "good": "Reasons better, great for tools."},
         {"model": "qwen3:8b", "size_gb": 5.2, "good": "Faster, a bit less accurate."}]},
 ]
-EMBEDDING_MODEL = {"model": "qwen3-embedding:0.6b", "size_gb": 0.6, "good": "Memory needs it to find things again."}
 RECIPES = ("locale", "cloud", "both", "claude")
 CHAT_CHAINS = ("fast", "strong", "code", "vision")
 
 
 def recommend(vram_gb: float = 0, ram_gb: float = 0) -> dict[str, Any]:
-    """Tier for the detected hardware, its preselected chat model and the recipe to preselect."""
+    """Tier for the detected hardware, its preselected chat model and the recipe to preselect. A computer whose
+    memory cannot hold the tier's model (a 4 GB Raspberry Pi) gets none preselected: the cloud answers there."""
+    from core.services.model_library import RECOMMENDED_MEMORY, fit
     vram = float(vram_gb or 0)
     tier = next(t for t in CATALOG if vram <= t["max_vram"])
+    first = tier["chat"][0]
+    model = "" if fit(first["size_gb"], {"ram_gb": ram_gb, "vram_gb": vram}) == "heavy" else first["model"]
     recipe = "both" if vram >= 8 else ("cloud" if float(ram_gb or 0) and float(ram_gb) < 12 else "both")
-    return {"tier": tier["tier"], "label": tier["label"], "chat": tier["chat"], "model": tier["chat"][0]["model"],
-            "embedding": EMBEDDING_MODEL, "recipe": recipe}
+    return {"tier": tier["tier"], "label": tier["label"], "chat": tier["chat"], "model": model,
+            "embedding": RECOMMENDED_MEMORY[0], "recipe": recipe}
 
 
 def local_models(vram_gb: float = 0) -> list[dict[str, Any]]:
@@ -81,7 +84,7 @@ def _ollama_models(base: str, vram_gb: float = 0, timeout: float = 5) -> list[di
         name = m.get("name") or m.get("model") or ""
         details = m.get("details") or {}
         family = " ".join([str(details.get("family") or "")] + [str(f) for f in details.get("families") or []]).lower()
-        if not name or "embed" in name.lower() or "bert" in family:
+        if not name or _is_embedding(name, family) or _only_embeds(base, m):
             continue
         size_gb = round(float(m.get("size") or 0) / 1e9, 1)
         out.append({"model": name, "size_gb": size_gb, "params": details.get("parameter_size") or "",
@@ -97,8 +100,15 @@ def _ollama_embed(base: str) -> list[str]:
         rows = requests.get(f"{base.rstrip('/')}/api/tags", timeout=3).json().get("models", [])
     except Exception:
         return []
-    return [str(m.get("name")) for m in rows if m.get("name") and _is_embedding(str(m.get("name")),
-                                                                            str((m.get("details") or {}).get("family") or ""))]
+    return [str(m.get("name")) for m in rows if m.get("name") and (
+        _is_embedding(str(m.get("name")), str((m.get("details") or {}).get("family") or "")) or _only_embeds(base, m))]
+
+
+def _only_embeds(base: str, row: dict) -> bool:
+    """A memory model by what Ollama itself says (a name such as ``hf.co/x/e5-small`` does not tell)."""
+    from core.services import llm_providers
+    caps = llm_providers.ollama_caps(base, str(row.get("name") or ""), str(row.get("digest") or ""))
+    return bool(caps) and "embedding" in caps
 
 
 # Programs that serve models on the user's PC with the OpenAI-compatible API (``/v1/models``), on their usual port.
@@ -172,7 +182,7 @@ def runtimes(vram_gb: float = 0, hosts: str | list[str] | None = None) -> list[d
     if ollama["configured"] and _ollama_up():
         ollama["found"] = True
         ollama["models"] = local_models(vram_gb)
-        ollama["embed"] = [m for m in llm_providers.list_models("ollama") if _is_embedding(m)]
+        ollama["embed"] = _ollama_embed(llm_providers.url("ollama"))
     blocks = {llm_providers.url(n).rstrip("/"): n for n in llm_providers.providers()
               if llm_providers.type_of(n) in ("openai", "ollama")}
     probes: list[tuple[dict, str, str]] = [(spec, _host(), f"http://{_host()}:{spec['port']}/v1") for spec in RUNTIMES]
@@ -640,41 +650,110 @@ def pulls() -> list[dict[str, Any]]:
     return [j for j in downloads().list() if j["source"] == "ollama"]
 
 
-def pull(model: str) -> dict[str, Any]:
-    """Queue (or report) the download of an Ollama model. Idempotent per model."""
-    model = str(model or "").strip()
-    if not model or len(model) > 120 or any(c.isspace() for c in model):
-        return {"ok": False, "detail": tr("Invalid model name.")}
+def _own_base(provider: str = "ollama", url: str = "") -> str:
+    """The address of the Ollama a model goes to: a provider block of type ``ollama``, or one found on another
+    computer of the house that is not a block yet (``url`` from ``runtimes``). '' when it is neither."""
     from core.services import llm_providers
-    have = llm_providers.list_models("ollama") if llm_providers.get("ollama") else []
-    if model in have or f"{model}:latest" in have:
+    provider = provider or "ollama"
+    if llm_providers.get(provider):
+        return llm_providers.url(provider).rstrip("/") if llm_providers.type_of(provider) == "ollama" else ""
+    parts = urlsplit(str(url or ""))
+    try:
+        port = parts.port
+    except ValueError:
+        return ""
+    if parts.scheme == "http" and port == 11434 and HOST_RE.fullmatch(parts.hostname or "") and home_hosts([parts.hostname or ""]):
+        return f"http://{parts.hostname}:11434"
+    return ""
+
+
+def runs_here(provider: str = "ollama", url: str = "") -> bool:
+    """That Ollama is on this computer (its memory and disk are the ones Hestia knows)."""
+    return (urlsplit(_own_base(provider, url)).hostname or "") == _host()
+
+
+def pull(model: str, provider: str = "ollama", url: str = "", use: str = "") -> dict[str, Any]:
+    """Queue (or report) the download of an Ollama model on *provider* (or on the Ollama at *url*, found on another
+    computer of the house). Idempotent per model. *use* (``chat`` | ``embedding``): checked once it is there."""
+    import requests
+    from core.services import model_library
+    model = model_library.clean_name(model) if not any(c.isspace() for c in str(model or "").strip()) else ""
+    if not model:
+        return {"ok": False, "detail": tr("Invalid model name.")}
+    provider = provider or "ollama"
+    base = _own_base(provider, url)
+    if not base:
+        return {"ok": False, "detail": tr("No Ollama to download it with.")}
+    job_id = f"ollama:{model}" if provider == "ollama" else f"ollama@{provider}:{model}"
+    try:
+        rows = requests.get(f"{base}/api/tags", timeout=5).json().get("models") or []
+        have = {str(m.get("name") or "").lower() for m in rows}
+    except Exception as exc:
+        logger.info("[🔄] event=llm_setup_pull_list_failed base=%s error=%s", base, str(exc)[:160])
+        have = None
+    if have is not None and {model.lower(), f"{model.lower()}:latest"} & have:
         # Already on the computer (also one made from a Modelfile, which is on no registry): nothing to download.
-        return {"ok": True, "id": f"ollama:{model}", "state": "done", "already": True}
-    size = next((int(m["size_gb"] * 1e9) for t in CATALOG for m in t["chat"] if m["model"] == model),
-                int(EMBEDDING_MODEL["size_gb"] * 1e9) if model == EMBEDDING_MODEL["model"] else 0)
-    return {"ok": True, **downloads().add(f"ollama:{model}", model, "ollama", {"model": model}, size_hint=size)}
+        return {"ok": True, "id": job_id, "state": "done", "already": True}
+    known = [m for t in CATALOG for m in t["chat"]] + model_library.RECOMMENDED_MEMORY
+    size = next((int(m["size_gb"] * 1e9) for m in known if m["model"] == model), 0)
+    params = {"model": model, "base": "" if provider == "ollama" else base, "use": use}
+    # ``again``: a finished download whose model is no longer in Ollama (deleted by hand) starts over
+    return {"ok": True, **downloads().add(job_id, model, "ollama", params, size_hint=size, again=have is not None)}
+
+
+def _job_base(job) -> str:
+    from core.services import llm_providers
+    return job.params.get("base") or llm_providers.url("ollama").rstrip("/")
+
+
+def _unsuited(base: str, model: str, use: str) -> str:
+    """Why a downloaded model cannot do what it was chosen for ('' = it can, or Ollama does not say)."""
+    from core.services import llm_providers
+    caps = llm_providers.ollama_caps(base, model) if use else None
+    if not caps:
+        return ""
+    if use == "embedding" and "embedding" not in caps:
+        return tr("{0} is downloaded, but it only chats: choose another model for the memory.", model)
+    if use == "chat" and "completion" not in caps:
+        return tr("{0} is downloaded, but it does not chat: it is a model for the memory.", model)
+    if use == "embedding":                             # tiny: tried at once, some files download but do not start
+        import requests
+        try:
+            resp = requests.post(f"{base}/api/embed", json={"model": model, "input": "ok"}, timeout=120)
+        except requests.RequestException as exc:
+            logger.info("[🔄] event=llm_setup_pull_trial_failed model=%s error=%s", model, str(exc)[:160])
+            return ""
+        if resp.status_code >= 400:
+            logger.warning("event=llm_setup_model_does_not_start model=%s error=%s", model, resp.text[:200])
+            return tr("{0} is downloaded, but Ollama cannot start it: choose another one.", model)
+    return ""
 
 
 def _run_pull(job) -> None:
     """``ollama pull`` with progress summed over its layers; Ollama resumes a broken pull by itself."""
     import requests
     from hestia_common.downloads import DownloadError
-    from core.services import llm_providers
-    model = job.params["model"]
+    model, base = job.params["model"], _job_base(job)
     layers: dict[str, tuple[int, int]] = {}
-    with requests.post(f"{llm_providers.url('ollama')}/api/pull", json={"model": model, "stream": True},
+    with requests.post(f"{base}/api/pull", json={"model": model, "stream": True},
                        stream=True, timeout=(10, 600)) as resp:
-        resp.raise_for_status()
+        if resp.status_code != 404:                    # a wrong name is told in the body
+            resp.raise_for_status()
         for line in resp.iter_lines():
             if not line:
                 continue
             data = json.loads(line)
             if data.get("error"):
                 text = str(data["error"])
-                if "not found" in text.lower() or "manifest" in text.lower():
-                    raise DownloadError(tr("{0} is not in the Ollama library: if you created it (Modelfile) or it comes from elsewhere, load it into Ollama and choose that.", model), final=True)
-                if "space" in text.lower():
+                low = text.lower()
+                if "space" in low:
                     raise DownloadError(tr("The disk is full: free some space or choose a smaller model."), final=True)
+                if "newer version" in low:
+                    raise DownloadError(tr("{0} needs a newer Ollama: update it, then try again.", model), final=True)
+                if "location header" in low:           # Hugging Face answers without the address of the file
+                    raise DownloadError(tr("{0} cannot be downloaded now: try again later or choose another one.", model), final=True)
+                if any(w in low for w in ("not found", "manifest", "not exist", "not available")):
+                    raise DownloadError(tr("{0} is not in the Ollama library: if you created it (Modelfile) or it comes from elsewhere, load it into Ollama and choose that.", model), final=True)
                 raise RuntimeError(text)
             if data.get("total") and data.get("digest"):
                 layers[data["digest"]] = (int(data.get("completed") or 0), int(data["total"]))
@@ -683,13 +762,15 @@ def _run_pull(job) -> None:
                 job.check()
             if data.get("status") == "success":
                 logger.info("event=llm_setup_pull_done model=%s", model)
+                why = _unsuited(base, model, str(job.params.get("use") or ""))
+                if why:
+                    raise DownloadError(why, final=True)
                 return
     raise RuntimeError("download interrupted")
 
 
 def _remove_model(job) -> None:
     import requests
-    from core.services import llm_providers
-    requests.delete(f"{llm_providers.url('ollama')}/api/delete", json={"model": job.params["model"]},
+    requests.delete(f"{_job_base(job)}/api/delete", json={"model": job.params["model"]},
                     timeout=30).raise_for_status()
     logger.info("event=llm_setup_model_removed model=%s", job.params["model"])
