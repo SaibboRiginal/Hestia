@@ -881,7 +881,8 @@ door and never data. The pages are those of the installed Hestia:
   changed), signs every request with the key of the device, downloads the site's files (`GET /api/webui/app/files`, signed list,
   each file checked) into the cache `hestia-site-<version>`; a new version is taken in the background and used at the next opening.
 - `sw.js`: serves those pages, also without network; what they ask of Hestia goes back to the page (`postMessage`) because a
-  worker cannot reach the home network; texts, catalog and settings answer with the last copy after 0.4 s; notifications.
+  worker cannot reach the home network; texts, catalog and settings answer with the last copy after 0.4 s; pictures of the modules that
+  declare `offline` are kept (300 MB, the oldest leave first, read again once a day); notifications.
 - `store.js`: key, addresses, Hestia's public key (IndexedDB `hestia-app`). Texts: `locales/<lang>.json`.
 - In the frontend `core/phone-app.ts` (`phoneApp`, `null` on the plain site): entering, chat socket (one-use ticket), place.
   A path of the page is read with `pagePath()`, never `location.pathname`.

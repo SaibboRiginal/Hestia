@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- The app of phone and tablet shows the pictures (clothes, products) also without network → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - The app of phone and tablet is real: it opens with your pages, at once and also without network, finds Hestia by itself at home or from outside, and «Connect me» (in the app, or written to the bot on Telegram) opens the way from outside home → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - The pages open at once also without network, with the last copy kept on the phone, tablet or computer, and what you mark meanwhile waits there and leaves by itself with its own time, once. Expenses, prices and bank data are never kept → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - Devices and access: a new phone, tablet or computer enters only when you approve it and both show the same number, an authenticator app and recovery codes protect who enters from outside home, a lost device is blocked together with Telegram and the way from outside; the inner doors of Hestia no longer answer to everybody on the home wifi → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
