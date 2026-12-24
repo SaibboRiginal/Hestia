@@ -22,6 +22,7 @@ class _Forge:
 @pytest.fixture
 def restarted(monkeypatch):
     calls = []
+    monkeypatch.setattr(container_restart.deployer, "has_container", lambda service: True)   # not the Docker of who runs the test
     monkeypatch.setattr(container_restart.deployer, "restart_containers",
                         lambda services: calls.append(services) or (True, "restarted hestia_" + services[0]))
     return calls
@@ -64,3 +65,17 @@ def test_endpoint_routes_to_restart(monkeypatch):
     app.include_router(create_hephaestus_router(MagicMock(), forge=_Forge()))
     res = TestClient(app).post("/api/hephaestus/restart", json={"service": "hecate", "attempt": 2})
     assert res.json() == {"status": "ok"} and seen == {"s": "hecate", "a": 2}
+
+
+@pytest.mark.unit
+def test_a_program_of_the_computer_is_not_restarted_for_ever(restarted, monkeypatch):
+    monkeypatch.setattr(container_restart.deployer, "has_container", lambda service: False)
+    assert container_restart.restart("atlas", _Forge())["status"] == "refused" and restarted == []
+
+
+@pytest.mark.unit
+def test_enormous_hours_of_the_schedule_are_a_week():
+    from app.forge.agenda_client import AgendaClient
+    from app.forge.claude_budget import ClaudeSchedule
+    s = ClaudeSchedule(window_hours=10 ** 12, final_hours=10 ** 12).validate()
+    assert s.window_hours == s.final_hours == 168 and AgendaClient.claude_rules(s)

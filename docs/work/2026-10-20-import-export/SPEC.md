@@ -102,13 +102,13 @@ no chats or sessions for now)
 | Module | Sections |
 |---|---|
 | Themis | settings of every module (one section each) + personal settings |
-| Hercules | esercizi · schede e programmi · sessioni (+ serie) · misure · obiettivi e piani · check-in e note |
+| Hercules | esercizi · schede e programmi · sessioni (+ serie) · misure · obiettivi e piani · check-in e note · attività (corsa, nuoto…) |
 | Hygieia | prodotti (+ storia) · routine (+ versioni) · registro · diario · liste personali |
 | Wardrobe | capi · outfit · indossati · liste · vocabolari · foto (files, optional) |
 | Plutus | movimenti · categorie · regole · budget · conti · ricorrenti |
 | Scout | annunci (with the user's marks); Sostituisci never deletes (the mail cycle brings them back) |
 | Oracle | memorie (preferences, facts, skills, commitments — never `conversational_history`), matched by class + fact |
-| Chronos | agenda: items the user created + module rules the user changed; run state stays home |
+| Chronos | agenda: items the user created + module rules the user changed; run state stays home; appointments and reminders written here, with no linked calendar |
 | not exported | Hephaestus, Athena, Hermes, chats and sessions (Marko: not for now); runtime rows (reminder/alert state, imports, processed mails, adaptations) |
 
 ## 8. Phases

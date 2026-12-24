@@ -44,12 +44,13 @@ def main(argv: list[str]) -> int:
     if not argv or argv[0] in ("-h", "--help"):
         print(__doc__)
         return 0
-    args = list(argv)
+    args, copied = list(argv), ""
     if args[0] == "restore" and "--file" in args:
         i = args.index("--file")
         if i + 1 >= len(args):
             sys.exit(tr("restore --file: the path is missing"))
-        args[i:i + 2] = ["--local", _copy_in(args[i + 1])]
+        copied = _copy_in(args[i + 1])
+        args[i:i + 2] = ["--local", copied]
     if args[0] == "decrypt" and len(args) > 1:
         src = Path(args[1])
         name = _copy_in(args[1])
@@ -57,11 +58,15 @@ def main(argv: list[str]) -> int:
         if rc == 0:
             out = src.with_name(src.name + ".dump")
             rc = _docker("cp", f"{CONTAINER}:{IMPORT_DIR}/{name}.dump", str(out))
-            _docker("exec", CONTAINER, "rm", "-f", f"{IMPORT_DIR}/{name}.dump")
             if rc == 0:
+                out.chmod(0o600)               # everything the assistant knows, readable: for this user only
                 print(tr("{0} written", out))
+        _docker("exec", CONTAINER, "rm", "-f", f"{IMPORT_DIR}/{name}.dump", f"{IMPORT_DIR}/{name}")
         return rc
-    return _docker("exec", CONTAINER, "python", "-m", "app.backup.cli", *args, interactive=True)
+    rc = _docker("exec", CONTAINER, "python", "-m", "app.backup.cli", *args, interactive=True)
+    if copied:                                 # only a copy: without this every restore left one in the volume for ever
+        _docker("exec", CONTAINER, "rm", "-f", f"{IMPORT_DIR}/{copied}")
+    return rc
 
 
 if __name__ == "__main__":

@@ -26,19 +26,54 @@ if ! docker network inspect hestia_net >/dev/null 2>&1; then
   docker network create hestia_net >/dev/null
 fi
 
+# As it was installed: the same project name (the folder may not be called «Hestia») and, for a release, its ready-made
+# images. Without them this script would build every module here, and under another name find the containers' names taken.
+hub_has() { docker inspect -f "$1" hestia_hub 2>/dev/null || true; }
+if [ "$(hub_has '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}')" = "$PWD" ]; then
+  PROJECT="$(hub_has '{{ index .Config.Labels "com.docker.compose.project" }}')"
+  [ -z "$PROJECT" ] || COMPOSE+=(-p "$PROJECT")
+  IMAGE="$(hub_has '{{ .Config.Image }}')"
+  case "$IMAGE" in *:hub-*)
+    export HESTIA_IMAGES="${IMAGE%:hub-*}" HESTIA_VERSION="${IMAGE##*:hub-}"
+    COMPOSE+=(-f docker-compose.images.yml) ;;
+  esac
+fi
+
+# The modules of this machine: a satellite or a central home has only some; Telegram without its token only crashes.
+services() {
+  local skip="none"
+  grep -Eq '^TELEGRAM_BOT_TOKEN=.+' Hestia-Telegram/app/.env 2>/dev/null || skip="telegram"
+  case "$(sed -n 's/.*"role": *"\([a-z]*\)".*/\1/p' .hestia-install/hardware.json 2>/dev/null || true)" in
+    satellite) printf '%s\n' hub echo metis ;;
+    central) "${COMPOSE[@]}" config --services | grep -vxE "echo|metis|$skip" ;;
+    *) "${COMPOSE[@]}" config --services | grep -vxE "$skip" ;;
+  esac
+}
+up() {   # up [--build]: without the other modules on a satellite
+  local extra=()
+  grep -q '"role": *"satellite"' .hestia-install/hardware.json 2>/dev/null && extra=(--no-deps)
+  # shellcheck disable=SC2046
+  "${COMPOSE[@]}" up -d ${extra[@]+"${extra[@]}"} "$@" $(services)
+}
+
 case "${1:-}" in
   --build)
     shift
     say "FULL REBUILD (dependencies changed)..."
     find . -name __pycache__ -type d -prune -exec rm -rf {} + 2>/dev/null || true
-    [ $# -gt 0 ] || "${COMPOSE[@]}" down   # named services are rebuilt alone, the others keep running
-    "${COMPOSE[@]}" up -d --build "$@"
+    if [ $# -gt 0 ]; then                  # named services are rebuilt alone, the others keep running
+      "${COMPOSE[@]}" up -d --build "$@"
+    else
+      "${COMPOSE[@]}" down
+      up --build
+    fi
     ;;
   "")
     say "Bringing up the stopped containers..."
-    "${COMPOSE[@]}" up -d
+    up
     say "Restarting ALL services to pick up the code changes..."
-    "${COMPOSE[@]}" restart
+    # shellcheck disable=SC2046
+    "${COMPOSE[@]}" restart $(services)
     ;;
   *)
     say "Restarting: " "$*"

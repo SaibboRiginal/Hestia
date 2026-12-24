@@ -28,6 +28,7 @@ class Source:
     fill: dict = field(default_factory=dict)    # other argument → row field, set with the choice
     words: str = ""                             # rows that are plain values: the catalog tag of their names
     typed: bool = False                         # the owner may also write it (free words, not a code)
+    alert: bool = False                         # rows are automatic alerts: named like in their list
     part: bool = False                          # the label is a module's id: shown with its people name
     other_than: str = ""                        # an argument already chosen that can't be chosen again here
     search: str = ""                            # the tool's argument that filters: the owner writes words, picks a result
@@ -57,6 +58,7 @@ _TRANSACTION = Source(tool="finance_search", args={"limit": 30}, label=("merchan
 _DATASET = Source(tool="metis_dataset_status", at="datasets", value=("name",), label=("name",), typed=True)
 _PLAN = Source(tool="fitness_activities", at="intentions", value=("plan_id", "id"), label=("label", "kind"))
 
+_ALERT = Source(service="archive", path="api/subscriptions/active", at="", value=("subscription_id",), label=("what",), alert=True)
 _CLEANUP = Source(tool="memory_proposals", label=("why",))
 _SETTING = Source(tool="settings_search", args={"limit": 48}, at="settings", value=("key",), label=("label",), search="query")
 
@@ -134,6 +136,8 @@ LISTS: dict[str, Source] = {
     "email_thread.id": Source(tool="email_search", at="messages", value=("thread_id", "id"), label=("subject", "from")),
     # memory
     "memory_learning_undo.entry_id": Source(tool="memory_learning", label=("fact", "at"), where={"undone": ("",)}),
+    "notification_disable.subscription_id": _ALERT, "notification_enable.subscription_id": replace(_ALERT, args={"state": "off"}),
+    "athena_commitment_resolve.brief_id": Source(tool="athena_commitments", at="commitments", value=("brief_id",)),
     "memory_proposal_apply.pid": _CLEANUP, "memory_proposal_dismiss.pid": _CLEANUP,
     # development and system
     "forge_approve.task_id": replace(_FORGE, where={"state": ("proposed", "awaiting_review")}),
@@ -299,6 +303,10 @@ def rows(payload, src: Source) -> list[dict]:
         nodes = [{src.value[0]: str(n), src.label[0]: tr(src.words + str(n))} for n in nodes if isinstance(n, str)]
     if src.part:
         nodes = [{**n, "part": tr(module_label(str(n.get("module") or "")))} for n in nodes if isinstance(n, dict)]
+    if src.alert:
+        from telegram_bot.views import alert_name, alert_when
+        nodes = [{**n, "what": " · ".join([alert_name(n), *alert_when({**n, "is_active": True})])} for n in nodes
+                 if isinstance(n, dict)]
     return [r for r in nodes if isinstance(r, dict)
             and all(str(r.get(k)) in map(str, allowed) for k, allowed in src.where.items() if r.get(k) is not None)
             and (not src.having or r.get(src.having))]

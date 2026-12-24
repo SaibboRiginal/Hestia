@@ -1205,6 +1205,13 @@ class OracleEngine:
             logger.info("event=module_opened session_id=%s module=%s tools=%d", session_id, name, len(found))
             return [t.name for t in found]
 
+        def _open_tool(name: str) -> None:
+            """A tool of a module this message did not open, called by its name: its module opens."""
+            for cmd in map(as_command, self._mcp.list_tools()):
+                if cmd.get("command") == name:
+                    _open_module(str(cmd.get("service") or ""))
+                    return
+
         domain_tools += self._turn_tools(session_id, origin, _open_module)
         _gated(domain_tools)
 
@@ -1352,6 +1359,7 @@ class OracleEngine:
                 preference_facts=preference_facts,
                 tools=domain_tools,
                 tool_inbox=opened,
+                open_tool=None if agents_mode else _open_tool,
                 ask_fn=lambda p: self._ask_analyst(p, thinking=_think_level, agent=agent),
                 ask_tools_fn=_ask_tools_bound,
                 stream_fn=_stream_final,

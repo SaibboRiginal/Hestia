@@ -72,6 +72,16 @@ def plan(repo: Path, changed_files: list[str]) -> DeployPlan:
     return p
 
 
+def has_container(service: str) -> bool:
+    """False only when Docker says there is none: a program that runs on the computer itself, or a module taken away."""
+    try:
+        import docker  # type: ignore
+        docker.from_env().containers.get(f"hestia_{service}")
+    except Exception as exc:
+        return getattr(exc, "status_code", None) != 404
+    return True
+
+
 def restart_containers(services: list[str], timeout: int = 30) -> tuple[bool, str]:
     """Restart ``hestia_<svc>`` containers via the Docker socket."""
     try:

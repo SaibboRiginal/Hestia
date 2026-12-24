@@ -11,7 +11,7 @@
 - [x] Round 1: Hercules, Oracle, WebUI, SDK, tools, installers, Claude plugins read
 - [x] Round 1: every fix merged (#202)
 - [x] Round 2: contracts, times, data, errors
-- [ ] Round 2: fixes merged
-- [ ] Round 3: everything running, install, update from 1.0.3
+- [x] Round 2: fixes merged (#203)
+- [x] Round 3: everything running, install, update from 1.0.3
 - [ ] Round 3: fixes merged
 - [ ] Final report: covered, not covered, faults per round

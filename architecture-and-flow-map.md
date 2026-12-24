@@ -551,3 +551,5 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 3. Deleting asked in chat → Oracle's card → tap, or «yes» written as the next message → the tool of the module (`confirmed` when it has it).
    Card of a module (a setting) → same typed answer → Hub → the module.
 4. What the assistant plans → Chronos `GET /api/agenda/brief` → one row per entry.
+5. Export and import: Chronos has two sections, `agenda` and `kept_here` (Archive `calendar/items`, source `local`); Hercules adds `activities`.
+6. Telegram → Archive `GET /api/subscriptions/active?state=off` → the alerts to turn on again.

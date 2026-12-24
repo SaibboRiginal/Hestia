@@ -2430,7 +2430,7 @@ paths:
   /api/subscriptions/active:
     get:
       tags: [Archive — Subscriptions]
-      summary: List active subscriptions
+      summary: "List subscriptions (default: the active ones)"
       servers:
         - url: http://localhost:19002
       parameters:
@@ -2438,6 +2438,7 @@ paths:
           in: query
           schema:
             type: string
+        - {name: state, in: query, schema: {type: string, enum: ["on", "off", all], default: "on"}, description: "the ones turned off too, or only them"}
         - name: event_type
           in: query
           schema:

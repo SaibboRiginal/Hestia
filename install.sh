@@ -158,6 +158,7 @@ retry() {  # retry <what> <cmd...>: 3 tries, backoff 2/4/8 s
 }
 
 has() { command -v "$1" >/dev/null 2>&1; }
+has_tty() { (: < /dev/tty) 2>/dev/null; }   # someone to ask: the file is always there, a terminal behind it is not
 
 state_done() { [ -f "$STATE_FILE" ] && grep -qx "$1" "$STATE_FILE"; }
 state_mark() { [ "$DRY_RUN" = 1 ] && return 0; mkdir -p "$STATE_DIR"; state_done "$1" || echo "$1" >> "$STATE_FILE"; }
@@ -243,9 +244,17 @@ port_holder() {   # prints «container:<name>» or «program:<name>» or nothing
   return 0
 }
 
+# The folder a container was started from, "" when unknown.
+started_from() { dk inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$1" 2>/dev/null || true; }
+real_dir() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s' "$1"; }
+
 ports_check() {
-  # Only on a first install: a running Hestia of course holds its own ports.
-  grep -q '^hestia_hub$' < <(dk ps --format '{{.Names}}' 2>/dev/null) && return 0
+  # A Hestia running from this same folder of course holds its own ports; one started from another folder does not
+  # count: its containers have our names, and everything would be downloaded only to stop at «name already in use».
+  if grep -q '^hestia_hub$' < <(dk ps --format '{{.Names}}' 2>/dev/null); then
+    local from; from="$(started_from hestia_hub)"
+    [ -z "$from" ] || [ "$(real_dir "$from")" = "$(real_dir "$HESTIA_DIR")" ] && return 0
+  fi
   local busy="" others="" hestia="" port holder
   local ports="19001 19002 19015 5432"
   [ "$ROLE" = satellite ] && ports="19001 19021 19014"
@@ -264,18 +273,23 @@ ports_check() {
   log "ports_busy ports=\"${busy# }\" hestia=\"${hestia# }\" others=\"${others# }\""
   [ -n "$others" ] && fail "$(t "these ports are already used by another program:{0}. Close it and run again." "$others")"
   [ -z "$hestia" ] && return 0
-  # Another Hestia is on: stop all of its containers (they start again with docker start; data stays in its volumes).
+  # Another Hestia is on: stop all of its containers. When Docker knows it under another name (a folder not called
+  # «Hestia») its containers also go, or their names stay taken; its data stays in its volumes.
   local first where place answer="n" running
   first="$(echo $hestia | awk '{print $1}')"
-  where="$(dk inspect -f '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$first" 2>/dev/null)"
+  where="$(started_from "$first")"
   place="${where:-$(t "another folder")}"
   running="$(dk ps --format '{{.Names}}' 2>/dev/null | grep '^hestia_' | tr '\n' ' ')"
   say "$(t "Another Hestia is already on ({0}) and holds the ports Hestia needs." "$place")"
-  [ -r /dev/tty ] && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
-  [ -r /dev/tty ] || answer="n"
+  has_tty && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
+  has_tty || answer="n"
   case "$answer" in [nN]*) fail "$(t "stop the other Hestia first (docker stop on its containers), then run again.")" ;; esac
   # shellcheck disable=SC2086
   [ "$DRY_RUN" = 1 ] || dk stop $running >/dev/null 2>&1 || true
+  if [ "$DRY_RUN" != 1 ] && [ "$(dk inspect -f '{{ index .Config.Labels "com.docker.compose.project" }}' "$first" 2>/dev/null)" != "$PROJECT" ]; then
+    # shellcheck disable=SC2046
+    dk rm $(dk ps -a --format '{{.Names}}' | grep '^hestia_') >/dev/null 2>&1 || true
+  fi
   log "other_hestia_stopped where=\"$place\""
   say "$(t "Other Hestia stopped: its data stays where it was.")"
   return 0
@@ -792,7 +806,7 @@ uninstall() {
     say "$(t "WARNING: I delete Hestia AND ALL ITS DATA (memories, chats, settings). There is no way back.")"
     local typed=""
     word="$(t "DELETE")"
-    [ -r /dev/tty ] && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
+    has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     run_quiet_compose down -v --remove-orphans || true
     # The data folders were written by the containers, as root: without sudo they would stay there.
