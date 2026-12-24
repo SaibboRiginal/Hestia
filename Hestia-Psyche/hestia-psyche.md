@@ -88,3 +88,7 @@ After a mood is saved (face tap or «Details»), the page tells the WebUI `host.
 The average mood is written with the decimal mark of the owner's language (`display.number`).
 
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the evening question: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
+
+### Words of a captured mood (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+`capture` answers `words`, the feelings in the owner's language, for the notice under the chat answer.

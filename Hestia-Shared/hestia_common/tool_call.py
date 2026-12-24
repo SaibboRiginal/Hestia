@@ -139,7 +139,10 @@ def build_request(tool: dict, args: dict | None, ctx: dict | None = None) -> dic
 
 
 def is_write(tool: dict) -> bool:
-    """Same rule Oracle used: a non-GET tool whose name does not read like a lookup changes something."""
+    """A non-GET tool changes something, unless its module says it does not (``MCPTool.read_only``) or its name reads
+    like a lookup."""
+    if tool.get("read_only"):
+        return False
     name = str(tool.get("command") or tool.get("name") or "")
     return str(tool.get("method") or "GET").upper() in {"POST", "PUT", "PATCH", "DELETE"} and not any(
         w in name for w in _READ_WORDS)

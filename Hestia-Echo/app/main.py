@@ -404,7 +404,8 @@ def dictionary_list():
     """Personal words passed to the listening engines (confirmed) and the candidates learnt from corrections."""
     items = dictionary.list()
     return {"items": items, "confirmed": sum(1 for d in items if d.get("status") == "confirmed"),
-            "needed": dictionary.needed()}
+            "needed": dictionary.needed(),
+            "note": f"confirmed = words already used; a candidate enters after {dictionary.needed()} corrections, voice_word adds one at once"}
 
 
 @app.post(f"{API}/dictionary")
@@ -599,7 +600,7 @@ def voice_setup_apply(body: dict = Body(...)):
 
 # ── Hub registration ─────────────────────────────────────────────────────────
 def _registration() -> dict:
-    caps: dict = {"when_to_use": "voice: voices, speech engines and how the assistant speaks and listens",
+    caps: dict = {"when_to_use": "voice: voices, speech engines, how the assistant speaks and listens, words she hears wrong",
                   "manual": "Reads and explains voice settings and engines. Changes go through settings proposals.",
                   "title": "Voice",
                   "voice": {"api": API, "standards": list(STANDARDS)},

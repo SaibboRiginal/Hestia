@@ -11,6 +11,7 @@ import logging
 import threading
 from typing import Any, Callable
 
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 
 from .ha import HAError
@@ -94,9 +95,7 @@ class Home:
         self._ensure()
         if ref in self.entities:
             return self.entities[ref]
-        q = str(ref or "").strip().casefold()
-        pool = [e for e in self.entities.values() if not domains or e["domain"] in domains]
-        hits = [e for e in pool if e["name"].casefold() == q] or [e for e in pool if q and q in e["name"].casefold()]
+        hits = named(ref, (e for e in self.entities.values() if not domains or e["domain"] in domains))
         if len(hits) == 1:
             return hits[0]
         if not hits:

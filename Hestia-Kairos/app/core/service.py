@@ -17,6 +17,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 from hestia_common.display import money
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr, word_regex, word_set  # owner language; owner words per language
 
@@ -124,9 +125,8 @@ class Deadlines:
         d = self.store.data("deadline", ref)
         if d:
             return d
-        q = str(ref or "").strip().casefold()
-        hits = [d for d in self.store.items("deadline") if d.get("status") in ("open", "proposed")
-                and q and q in d.get("title", "").casefold()]
+        hits = named(ref, (d for d in self.store.items("deadline") if d.get("status") in ("open", "proposed")),
+                     lambda d: d.get("title", ""))
         if len(hits) == 1:
             return hits[0]
         if not hits:

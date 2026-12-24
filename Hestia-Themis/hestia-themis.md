@@ -192,3 +192,8 @@ kept until a setting changes (the revision) or `PERSONAL_SECONDS` pass. Before, 
 every text.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+
+### Search for the assistant (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+`GET /api/settings/search` first keeps the settings with every word of the query, then the closest ones in the module asked, then
+in all modules: a query in a model's words, or in the wrong module, is no longer an empty answer.

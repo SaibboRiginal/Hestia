@@ -281,7 +281,7 @@ def register_on_hub_startup() -> None:
         "tags": ["module", "integration"],
         "topology_tags": ["layer:domain", "domain:email", "status:experimental"],
         "capabilities": {
-            "when_to_use": "incoming mail routed to modules", "manual": "Routes new mail to the interested modules (push). Usually no need to call it directly.",
+            "when_to_use": "mail: read, search, prepare an answer or a new mail, letters still waiting for an answer", "manual": "email_search finds letters, email_thread reads one conversation, email_waiting lists what waits for an answer, email_done closes one. email_answer and email_send only PREPARE a letter: the owner sees it and sends it.",
             "mcp_endpoint": f"{service_base_url.rstrip('/')}/mcp",
             "module_tool_domains": ["email"],
             **llm_capabilities(LLM_USECASES),

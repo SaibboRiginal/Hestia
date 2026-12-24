@@ -282,6 +282,7 @@ def tools(MCPTool) -> list:
         return MCPTool(name=name, title=title, description=description,
                        parameters={"type": "object", "properties": props or {}, "required": required or []},
                        handler=lambda **kw: {"status": "ok", "tool": name, "params": kw}, method=method, path=path,
+                       read_only=name == "garmin_sync",   # a reading: nothing of the owner's changes
                        clients=["telegram", "ui"], response_mode="oracle_natural", telegram_group="system",
                        telegram={"section": tr("Devices"), **({"label": label} if label else {})})
     return [

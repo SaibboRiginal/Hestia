@@ -24,7 +24,7 @@
 - **Execution**: `tools/call` builds the request with `hestia_common.tool_call` (path `$x`/`{x}`, templates
   `$session_id` · `$chat_id`/`$owner` · `$arg.x`, rest → query or JSON body) and routes it through Hub with
   `X-Session-Id`, `X-Trace-Id` and `X-Hestia-Client` (= the client the user talks from, given by the caller).
-- Read tools carry `annotations.readOnlyHint: true` (same rule Oracle used for "writes").
+- Read tools carry `annotations.readOnlyHint: true` (same rule Oracle used for "writes"; `read_only` of the tool wins).
 - **Never on the event loop** (2026-11-27): `/mcp` and `/mcp/external` run the JSON-RPC handling (the routed tool
   call, the token check) in a worker thread. Before, one slow tool stopped every other call and the health check of
   this server until it finished. The same holds for every module's own `/mcp` and handler-only REST routes

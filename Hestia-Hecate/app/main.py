@@ -75,7 +75,7 @@ try:
                 },
             },
             handler=lambda **kw: {"status": "ok", "tool": "sync_calendar", "params": kw},
-            title="Sync calendar", method="POST", path="/api/ingest/calendar/trigger",
+            title="Sync calendar", method="POST", read_only=True, path="/api/ingest/calendar/trigger",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(
                 ("Confirm the calendar sync: how many events were found for each provider (Google, Outlook). Be "
@@ -547,7 +547,7 @@ def register_on_hub_startup():
         "tags": ["core", "connector"],
         "topology_tags": ["layer:gateway", "domain:auth_api", "status:stable"],
         "capabilities": {
-            "when_to_use": "calendar, events, Gmail mail, weather and places", "manual": "Google/Microsoft accounts: calendar events (create, move, search), Gmail mail, weather of saved places.",
+            "when_to_use": "weather and places; Garmin watch and phone (sleep, steps, heart rate); linking Google, Microsoft and Garmin", "manual": "weather_now/weather_forecast for any place. garmin_day = sleep, steps, heart rate, readiness of a day; garmin_sync reads the watch now. connections_status = which accounts are linked; gateway_auth_* and garmin_link send the owner the link to connect one.",
             "ingest_trigger": "/api/ingest/trigger",
             "calendar_sync": "/api/ingest/calendar/trigger",
             "mcp_endpoint": f"{service_base_url.rstrip('/')}/mcp",

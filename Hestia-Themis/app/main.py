@@ -186,7 +186,7 @@ def settings_list(module: str | None = None, q: str = "", client: str = "", sess
 @app.get("/api/settings/search")
 def settings_search(query: str = "", module: str | None = None, limit: int = 15):
     """Compact search (assistant tool): what a setting is, its current value and where it lives."""
-    items = themis.list(module=module, q=query, include_status=False)["items"][: max(1, min(limit, 50))]
+    items = themis.search(query, module, max(1, min(limit, 50)))
     return {"count": len(items), "settings": [
         {"key": i["key"], "label": i.get("label"), "module": i.get("module"), "group": i.get("group"),
          "value": i.get("value"), "default": i.get("default"), "help": (i.get("help") or "")[:200],

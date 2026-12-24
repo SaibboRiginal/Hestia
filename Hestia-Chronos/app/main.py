@@ -222,13 +222,14 @@ try:
                 telegram={"section": "internal"}),      # the button «New reminder» of Telegram asks for the same
         MCPTool(
             name="calendar_list_events",
-            description="List the events in a time range per calendar provider.",
+            description=("Events in a time range, with the event_id and provider that calendar_update_event and "
+                         "calendar_delete_event need (provider local = kept here)."),
             parameters={
                 "type": "object",
                 "properties": {
                     "start_datetime": {"type": "string", "description": "Start of the range, ISO 8601"},
                     "end_datetime": {"type": "string", "description": "End of the range, ISO 8601"},
-                    "target_providers": {"type": "array", "items": {"type": "string"}, "description": "Target providers"},
+                    "target_providers": {"type": "array", "items": {"type": "string"}, "description": "google | outlook | local (empty = all)"},
                     "calendar_id": {"type": "string", "description": "Calendar ID"},
                     "max_results": {"type": "integer", "description": "Max results"},
                 },
@@ -294,13 +295,14 @@ try:
             name="agenda_assistant",
             description=(
                 ("The assistant's own agenda (NOT the user's calendar): what the assistant and its modules "
-                 "planned — windows (e.g. Claude Pro at night), periodic jobs, repair tasks, events.")
+                 "planned — windows (e.g. Claude Pro at night), periodic jobs, repair tasks, events. The owner's own "
+                 "entries first; one row per entry: next time, how many times, item_id for move/skip/cancel.")
             ),
             parameters={"type": "object", "properties": {
                 "days": {"type": "integer", "description": "days ahead (default 7)"},
                 "owner": {"type": "string", "description": "module: hephaestus, scout, athena..."}}},
             handler=lambda **kw: {"status": "ok", "tool": "agenda_assistant", "params": kw},
-            title="Assistant agenda", method="GET", path="/api/agenda",
+            title="Assistant agenda", method="GET", path="/api/agenda/brief",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             response_prompt=(("Chronological list grouped by day: time, title, module. Mark skipped occurrences. No JSON. Show "
                               "the id in brackets.")),
@@ -814,7 +816,12 @@ def create_event(req: CreateEventRequest) -> CreateEventResponse:
 
 @app.post("/api/calendar/events/list", response_model=ListEventsResponse)
 def list_events(req: ListEventsRequest) -> ListEventsResponse:
-    provider = req.target_providers[0] if req.target_providers else None
+    # What lives only here is a calendar too: without a linked one the list was empty with commitments in it.
+    here = my_calendar.kept_here(req.start_datetime, req.end_datetime) if (
+        not req.target_providers or my_calendar.LOCAL in req.target_providers) else []
+    provider = next((p for p in req.target_providers if p != my_calendar.LOCAL), None)
+    if req.target_providers and not provider:
+        return ListEventsResponse(events=here)
     query = {
         "start_datetime": req.start_datetime.isoformat(),
         "end_datetime": req.end_datetime.isoformat(),
@@ -830,7 +837,9 @@ def list_events(req: ListEventsRequest) -> ListEventsResponse:
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
-    return ListEventsResponse.model_validate(payload)
+    out = ListEventsResponse.model_validate(payload)
+    out.events = sorted([*out.events, *ListEventsResponse(events=here).events], key=lambda e: str(e.start_datetime or ""))
+    return out
 
 
 @app.delete("/api/calendar/events/{event_id}")
@@ -1114,6 +1123,31 @@ def agenda_view(days: int = Query(7, ge=1, le=400), owner: str | None = None, ty
     rows = agenda_assistant.agenda(lo, hi, owner=owner, type_=type, include_done=include_done)
     return {"from": lo.isoformat(), "to": hi.isoformat(), "days": days,
             "count": len(rows), "occurrences": rows}
+
+
+# In what order the assistant reads them: the owner's own entries, then what happens to them, then its jobs.
+_BRIEF_FIRST = {"event": 1, "task": 1, "window": 2, "job": 2}
+
+
+@app.get("/api/agenda/brief")
+def agenda_brief(days: int = Query(7, ge=1, le=400), owner: str | None = None) -> dict:
+    """The agenda for who reads it as a list (assistant, Telegram): one row per entry with its next time and how many
+    times, not one per repetition. Two weeks are ~3900 repetitions, nearly all of four jobs that run every few minutes:
+    the owner's «Gym» was cut out of the answer and another entry was moved in its place (2026-12-24)."""
+    view = agenda_view(days=days, owner=owner, type=None, past_hours=0, start=None, end=None, include_done=False)
+    rows: dict[int, dict] = {}
+    for occ in view["occurrences"]:
+        row = rows.get(occ["item_id"])
+        if row is None:
+            keep = ("item_id", "key", "title", "type", "owner", "start", "end", "occurrence", "status", "created_by")
+            row = rows[occ["item_id"]] = {**{k: occ.get(k) for k in keep}, "times": 0}
+        row["times"] += 1
+        if occ.get("skipped"):
+            row.setdefault("skipped", []).append(occ.get("start"))
+        elif row["times"] > 1 and occ.get("created_by") == "user" and len(row.setdefault("then", [])) < 6:
+            row["then"].append(occ.get("start"))
+    ordered = sorted(rows.values(), key=lambda r: (0 if r["created_by"] == "user" else _BRIEF_FIRST.get(r["type"], 2)))
+    return {"from": view["from"], "to": view["to"], "days": days, "count": len(ordered), "occurrences": ordered}
 
 
 @app.get("/api/agenda/occurrences")

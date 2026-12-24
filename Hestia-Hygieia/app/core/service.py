@@ -20,6 +20,7 @@ from .hub import HubError
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
 from hestia_common import photos
+from hestia_common.search import named
 from hestia_common.display import number
 from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -501,8 +502,9 @@ class Hygieia:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
         rank = {"in_use": 0, "paused": 1, "stock": 2, "wishlist": 3, "finished": 4, "discarded": 5}
-        cands = [p for p in self.items("product") if (not statuses or p.get("status") in statuses)
-                 and all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)]
+        rows = [p for p in self.items("product") if not statuses or p.get("status") in statuses]
+        cands = [p for p in rows if all(w in catalog.slug(f"{p.get('brand')} {p.get('name')} {p.get('line') or ''}") for w in words)] \
+            or named(text, rows, lambda p: p.get("name"))
         cands.sort(key=lambda p: (rank.get(p.get("status"), 9), -len(p.get("name") or "")))
         return cands[0] if cands else None
 
@@ -648,8 +650,9 @@ class Hygieia:
         if row:
             return row
         words = [w for w in catalog.slug(text).split("_") if w]
-        cands = [r for r in self.items("routine") if r.get("status") != "archived"
-                 and all(w in catalog.slug(r.get("name") or "") for w in words)]
+        rows = [r for r in self.items("routine") if r.get("status") != "archived"]
+        cands = [r for r in rows if all(w in catalog.slug(r.get("name") or "") for w in words)] \
+            or named(text, rows, lambda r: r.get("name"))
         return sorted(cands, key=lambda r: len(r.get("name") or ""))[0] if cands else None
 
     # ── planner ─────────────────────────────────────────────────────────────

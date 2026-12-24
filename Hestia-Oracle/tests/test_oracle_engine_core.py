@@ -161,6 +161,7 @@ def engine():
         # Replace module registry
         eng._module_registry.refresh = MagicMock()
         eng._module_registry._needs_refresh = MagicMock(return_value=False)
+        eng._module_registry.has_entities = lambda d: True    # every area can be searched
 
         # Replace retrieval service
         eng._retrieval_service.retrieve_entities = MagicMock(return_value=[])
@@ -1089,8 +1090,8 @@ class TestEndToEndTelegramCalendarFlow:
 
         captured_tools: list[list] = []
 
-        def _capture_build(intent, session_id, notify_target, trace_id=None, fallback_domains=None):
-            tools = original_build(intent, session_id, notify_target, trace_id=trace_id, fallback_domains=fallback_domains)
+        def _capture_build(intent, session_id, notify_target, trace_id=None, fallback_domains=None, **kw):
+            tools = original_build(intent, session_id, notify_target, trace_id=trace_id, fallback_domains=fallback_domains, **kw)
             captured_tools.append([t.name for t in tools])
             return tools
 

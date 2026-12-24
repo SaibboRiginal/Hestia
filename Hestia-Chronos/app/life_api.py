@@ -308,7 +308,7 @@ def mcp_tools() -> list:
     from hestia_common.mcp_helpers import MCPTool
 
     def tool(name, description, method, path, title, *, params=None, required=None, section="", label="",
-             prompt="", group="day"):
+             prompt="", group="day", read_only=False):
         schema = {"type": "object", "properties": params or {}}
         if required:
             schema["required"] = required
@@ -319,7 +319,7 @@ def mcp_tools() -> list:
                        handler=lambda **kw: {"status": "ok", "tool": name, "params": kw},
                        title=title, method=method, path=path, clients=["telegram", "ui"],
                        response_mode="oracle_natural", response_prompt=prompt, telegram_group=group,
-                       telegram=hints or None)
+                       telegram=hints or None, read_only=read_only)
 
     s = {"type": "string"}
     return [
@@ -343,7 +343,9 @@ def mcp_tools() -> list:
              "GET", "/api/routines/templates", "Routine templates", section="Routine", label="Models"),
         tool("routine_create",
              ("Create a routine in words: an instruction the assistant runs at a time (recurrence RRULE) or "
-              "when something happens (on: {\"mail\": {\"senders\": ...}} or {\"signal\": name}). precheck = tool to "
+              "when something happens (on: {\"mail\": {\"senders\": ...}} or {\"signal\": name}). NOT to change something "
+              "the assistant already does (evening recap, reminders, alerts: its hour, its days, off): that is "
+              "planned_list, then planned_change. precheck = tool to "
               "call first (if it finds nothing the routine does not run). deliver: hermes (notification) or "
               "recap."),
              "POST", "/api/routines", "New routine", required=["title", "instruction"],
@@ -381,7 +383,7 @@ def mcp_tools() -> list:
         tool("calendar_check",
              "Check the next days of the calendar: if two commitments overlap, propose where to move one.",
              "POST", "/api/calendar/smart/check", "Check overlaps", params={"days": {"type": "integer"}},
-             section="Calendar", label="Overlaps"),
+             section="Calendar", label="Overlaps", read_only=True),
         tool("presence_set",
              ("Set the assistant's state by hand (e.g. focus, rest, out) for a time (minutes) or until the "
               "user clears it."), "POST", "/api/presence/manual", "Change status", required=["state"],

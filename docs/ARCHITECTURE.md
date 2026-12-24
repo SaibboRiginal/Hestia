@@ -667,15 +667,16 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    The chat keeps a module's tools only when the module owns the turn's domain: `layer:domain`, or — for a core
    module with assistant tools (Themis `settings`, Echo `voice`, Argus/Hephaestus `system`, Hecate `weather`) —
    `capabilities.owns_tool_domains`. `module_tool_domains` alone does not keep them (2026-10-30, real-model bench).
-   A turn the classifier is sure about gets only its domains' tools (+ a few always-on tools: reminders, routines,
-   asking back); every tool of every module does not fit a local model's context. Oracle's turn guards refuse
+   A turn gets only the tools of the areas the classifier chose (+ a few always-on tools: reminders, routines,
+   asking back) and opens any other module with `module_manual`, which adds its tools to the running turn; every tool of every module does not fit a local model's context. Oracle's turn guards refuse
    writes the user did not ask for (question/advice, delete without asking, dev task without a yes, a copy of a
    module write into memory, more than 6 writes per turn), so safety does not depend on the model.
    Argument schemas are full JSON Schema (`items` for arrays, `enum` for choices): models read them to pick valid values.
    A write that did nothing answers an error status, not 200 `{"error": …}` (Oracle treats that as failed anyway).
    A read-or-write tool called only to read (no arguments) answers `unchanged: true` (no «Done» in the chat); a
    POST tool that only reads has a lookup word in its name (`search`, `list`, `query`, `status`, `stats`, `show`,
-   `suggest`) so it gets `readOnlyHint`. A POST/PUT/PATCH tool called with no arguments receives the body `{}`
+   `suggest`) or declares `read_only=True`, so it gets `readOnlyHint`. A module with tools must declare
+   `capabilities.mcp_endpoint`, or no client ever sees them (governance check `check_tools_are_reachable`, 2026-12-24). A POST/PUT/PATCH tool called with no arguments receives the body `{}`
    (2026-10-30, real-model bench round 2).
 3. Canonical payloads/signals remain rich at source; each client applies its own rendering policy (`minimal|compact|rich`) without mutating source semantics.
 4. **Client plugins**: a module that has a UI ships it inside the module (Web Components bundle built from

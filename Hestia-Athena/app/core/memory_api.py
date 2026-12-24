@@ -99,18 +99,19 @@ def mcp_tools() -> list:
     from hestia_common.mcp_helpers import MCPTool
 
     def tool(name, description, method, path, title, *, params=None, required=None, label="", section="Memory",
-             group="memory", prompt=""):
+             group="memory", prompt="", read_only=False):
         schema = {"type": "object", "properties": params or {}}
         if required:
             schema["required"] = required
         return MCPTool(name=name, description=description, parameters=schema,
                        handler=lambda **kw: {"status": "ok", "tool": name, "params": kw}, title=title,
                        method=method, path=path, clients=["telegram", "ui", "external"], response_prompt=prompt,
-                       telegram_group=group, telegram={"section": section, **({"label": label} if label else {})})
+                       telegram_group=group, telegram={"section": section, **({"label": label} if label else {})},
+                       read_only=read_only)
 
     return [
         tool("memory_review", ("«Review what you know about me»: look for duplicates, contradictions and old things in the memory and propose them (the user confirms each). It deletes nothing by itself."), "POST",
-             "/api/athena/memory/review", "Review what you know about me", label="Review memory"),
+             "/api/athena/memory/review", "Review what you know about me", label="Review memory", read_only=True),
         tool("memory_learning", ("What the assistant learned recently (memories added, removed, reinforced), with the user's "
                                  "exact words each one comes from."), "GET", "/api/athena/learning",
              "What I learned", params={"limit": {"type": "integer"}}, label="What I learned",
@@ -128,5 +129,5 @@ def mcp_tools() -> list:
              "/api/athena/memory/proposals/{pid}/dismiss", "Discard cleanup", params={"pid": {"type": "string"}},
              required=["pid"]),
         tool("docs_check", "Check whether the repo docs follow the code and propose the fixes to development.", "POST", "/api/athena/docs/check", "Check the documents", section="Development",
-             group="development", label="Check documents"),
+             group="development", label="Check documents", read_only=True),
     ]

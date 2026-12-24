@@ -25,15 +25,21 @@ def _http(method: str, path: str, body: dict | None = None) -> Any:
         return json.loads(resp.read() or b"{}")
 
 
-def handle(msg: dict, http=_http) -> dict | None:
-    """One JSON-RPC message → its response (None for notifications)."""
+def _send(msg: dict) -> None:
+    sys.stdout.write(json.dumps(msg, ensure_ascii=False) + "\n")
+    sys.stdout.flush()
+
+
+def handle(msg: dict, http=_http, notify=_send) -> dict | None:
+    """One JSON-RPC message → its response (None for notifications). *notify* sends a message of ours: the tools of a
+    module opened by this call are announced before its answer, so the agent reads the new list first."""
     method, mid = msg.get("method"), msg.get("id")
     if mid is None:
         return None
     try:
         if method == "initialize":
             result = {"protocolVersion": (msg.get("params") or {}).get("protocolVersion") or PROTOCOL,
-                      "capabilities": {"tools": {}}, "serverInfo": {"name": "hestia", "version": "1.0.0"}}
+                      "capabilities": {"tools": {"listChanged": True}}, "serverInfo": {"name": "hestia", "version": "1.0.0"}}
         elif method == "ping":
             result = {}
         elif method == "tools/list":
@@ -41,6 +47,8 @@ def handle(msg: dict, http=_http) -> dict | None:
         elif method == "tools/call":
             params = msg.get("params") or {}
             out = http("POST", "/call", {"name": params.get("name"), "params": params.get("arguments") or {}})
+            if out.get("tools_changed"):
+                notify({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
             result = {"content": [{"type": "text", "text": str(out.get("result", ""))}],
                       "isError": not out.get("ok", False)}
         else:

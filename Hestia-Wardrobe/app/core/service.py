@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 
 from hestia_common import photos
+from hestia_common.search import named
 from . import domain, stats as stats_mod
 from .domain import Invalid
 from .hub import Hub, HubError
@@ -183,6 +184,9 @@ class Wardrobe:
         statuses = set(s for s in status.split(",") if s)
         cut = (self.today() - timedelta(days=not_worn_days)).isoformat() if not_worn_days else None
         terms = [t for t in _norm(q).split(" ") if t]
+        # The assistant fills the filters with the owner's words: the vocabulary's keys.
+        color, style, occasion = ((self.vocab_keys(n, [v]) or [""])[0] if v else ""
+                                  for n, v in (("color", color), ("style", style), ("occasion", occasion)))
         for p in raw:
             if kinds and p.get("kind") not in kinds:
                 continue
@@ -306,7 +310,7 @@ class Wardrobe:
             return None
         if self.store.get("piece", text):
             return self.store.data("piece", text)
-        found = self.pieces(q=text, sort="recent", limit=5)["items"]
+        found = self.pieces(q=text, sort="recent", limit=5)["items"] or named(text, self.pieces()["items"])
         exact = [p for p in found if _norm(p["name"]) == _norm(text)]
         return (exact or found or [None])[0]
 
@@ -437,7 +441,7 @@ class Wardrobe:
             return None
         if self.store.get("outfit", text):
             return self.store.data("outfit", text)
-        found = self.outfits(q=text, limit=5)["items"]
+        found = self.outfits(q=text, limit=5)["items"] or named(text, self.outfits()["items"])
         exact = [o for o in found if _norm(o["name"]) == _norm(text)]
         return (exact or found or [None])[0]
 
@@ -986,17 +990,21 @@ class Wardrobe:
             rain = weather["rain"] if rain is None else rain
         sug = self.suggester().suggest(day=d0, occasion=occasion, temp_c=temp_c, rain=bool(rain), count=days,
                                        recent_days=0)
-        outfit_ids, piece_ids = [], []
-        for s in sug["items"]:
+        outfit_ids, piece_ids, plan = [], [], []
+        for n, s in enumerate(sug["items"]):
+            plan.append({"day": (d0 + timedelta(days=n)).isoformat(), "piece_ids": [x["piece_id"] for x in s["slots"]]})
             if s.get("outfit_id"):
                 outfit_ids.append(s["outfit_id"])
             for x in s["slots"]:
                 if x["piece_id"] not in piece_ids:
                     piece_ids.append(x["piece_id"])
-        return self.save_collection({"name": name or tr("Suitcase {0}", place or d0.strftime('%d/%m')).strip(), "type": "packing",
+        saved = self.save_collection({"name": name or tr("Suitcase {0}", place or d0.strftime('%d/%m')).strip(), "type": "packing",
                                      "piece_ids": piece_ids, "outfit_ids": outfit_ids,
                                      "trip": {"from": d0.isoformat(), "to": d1.isoformat(), "place": place,
                                               **({"weather": weather} if weather else {})}})
+        names = {p["id"]: p["name"] for p in saved["pieces"]}
+        return {**saved, "plan": [{"day": x["day"], "pieces": [names[i] for i in x["piece_ids"] if i in names]} for x in plan],
+                "days": (d1 - d0).days + 1}
 
     # ── export / import ────────────────────────────────────────────────────
     def export(self) -> dict:

@@ -533,3 +533,12 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Oracle tool `atlas_recipe` → Hub → Atlas (on the computer, port 19030) `POST /api/recipes/run` → the page as text; without a
    name, the list of the recipes.
 3. Any caller → Hub → service with a wrong date or number → 422 with the reason (`input_errors`), not a 500.
+
+### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
+1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →
+   the turn has only the chosen areas' tools → `module_manual(module)` → that module's tools join the running turn (internal loop,
+   external brain through `tools/list_changed`, goal rounds).
+2. Athena and Archive tools: Hub `/discovery/commands` ← `capabilities.mcp_endpoint` of both (missing until now) → Oracle, Hestia-MCP, Telegram.
+3. Deleting asked in chat → Oracle's card → tap, or «yes» written as the next message → the tool of the module (`confirmed` when it has it).
+   Card of a module (a setting) → same typed answer → Hub → the module.
+4. What the assistant plans → Chronos `GET /api/agenda/brief` → one row per entry.

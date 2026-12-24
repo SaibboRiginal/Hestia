@@ -755,15 +755,23 @@ try:
     def _packing(place: str = "", date_from: str = "", date_to: str = "", occasion: str = "", temp_c: float | None = None,
                  rain: bool | None = None) -> dict:
         c = wardrobe.packing(place=place, date_from=date_from, date_to=date_to, occasion=occasion, temp_c=temp_c, rain=rain)
-        return {"saved": True, "id": c["id"], "name": c["name"], "pieces": [p["name"] for p in c["pieces"]],
-                "outfits": [o["name"] for o in c["outfits"]]}
+        out = {"saved": True, "id": c["id"], "name": c["name"], "days": c["days"], "pieces": [p["name"] for p in c["pieces"]],
+               "outfit_per_day": c["plan"], "weather": (c.get("trip") or {}).get("weather")}
+        if len(c["plan"]) < min(7, c["days"]):     # said, not guessed: the model filled the missing days by itself
+            out["note"] = f"The wardrobe gives outfits for {len(c['plan'])} days only: say it, do not invent the others."
+        return out
 
-    def _delete(piece: str = "", outfit: str = "") -> dict:
-        """Never deletes by itself: asks the user through Hermes (button), the button does the delete."""
+    def _delete(piece: str = "", outfit: str = "", confirmed: bool = False) -> dict:
+        """Without *confirmed* it asks the user through Hermes (button), the button does the delete. In the chat Oracle
+        asks on its own card and sets *confirmed* after the yes."""
         target = wardrobe.find_piece(piece) if piece else wardrobe.find_outfit(outfit) if outfit else None
         if not target:
             return {"error": tr("give the item or the outfit to delete")}
         kind = "pieces" if piece else "outfits"
+        if confirmed:
+            (wardrobe.delete_piece if piece else wardrobe.delete_outfit)(target["id"], hard=True)
+            signals.changed()
+            return {"deleted": True, "name": target["name"]}
         label = tr("the item") if piece else tr("the outfit")
         try:
             _notify(f"wardrobe.delete.{target['id']}", tr("Wardrobe"), tr("🗑 Delete {0} «{1}»?", label, target['name']),
@@ -848,11 +856,12 @@ try:
                                                       "days)."),
                 parameters={"type": "object", "properties": {"place": S, "date_from": S, "date_to": S, "occasion": S,
                                                              "temp_c": N, "rain": B}, "required": ["date_from"]},
-                handler=_t(_packing), title="Suitcase", method="POST", clients=["ui"], telegram_visible=False,
+                handler=_t(_packing), title="Suitcase", method="POST", read_only=True, clients=["ui"], telegram_visible=False,
                 telegram_group="wardrobe",
                 telegram={"section": "Travel"}),
-        MCPTool(name="wardrobe_delete", description=("Delete a garment or an outfit: it does NOT delete at once, it sends the user a confirmation with the buttons Delete / Archive / Keep."),
-                parameters={"type": "object", "properties": {"piece": S, "outfit": S}},
+        MCPTool(name="wardrobe_delete", description=("Delete a garment or an outfit (by name or id). To put a garment away without losing it: wardrobe_update, "
+                                                     "status archived."),
+                parameters={"type": "object", "properties": {"piece": S, "outfit": S, "confirmed": B}},
                 handler=_t(_delete), title="Delete item or outfit", method="POST", clients=["ui"], telegram_visible=False,
                 telegram_group="wardrobe",
                 telegram={"section": "Items"}),

@@ -220,3 +220,16 @@ def test_a_choice_removed_by_an_update_goes_back_to_the_default():
     items = {i["key"]: i for i in themis.list(module="athena", include_status=False, translate=False)["items"]}
     assert (items["athena.recap.style"]["value"], items["athena.recap.style"]["source"]) == ("friendly", "default")
     assert items["athena.tone"]["value"] == "direct"
+
+
+def test_a_query_written_by_a_model_finds_the_nearest_settings():
+    """«temi automatici stagionali» in the module «aphrodite» found nothing, seven times in a row (2026-12-24)."""
+    themis = Themis(FakeArchive(), Registry(None))
+    themis.hub.ok = lambda *a, **k: []
+    themis.registry.register("aphrodite", [
+        setting("aphrodite.auto", "Themes by the calendar", "bool", True, group="Look", help="Automatic seasonal themes."),
+        setting("aphrodite.effects", "Effects", "bool", True, group="Look")], [], {}, [])
+    themis.registry.register("oracle", [setting("oracle.chat.tone", "Tone", "enum", "warm", options=["warm", "direct"])], [], {}, [])
+    assert [i["key"] for i in themis.search("automatic theme by season", "aphrodite")][0] == "aphrodite.auto"
+    assert [i["key"] for i in themis.search("tone of the answers", "aphrodite")] == ["oracle.chat.tone"]    # wrong module guessed
+    assert themis.search("bicycle") == [] and len(themis.search("")) == 3

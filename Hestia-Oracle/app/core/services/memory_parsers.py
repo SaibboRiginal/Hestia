@@ -166,6 +166,8 @@ def parse_subscription_actions(
 
         filters = item.get("filters") if isinstance(
             item.get("filters"), dict) else {}
+        if domain == "general" and not filters:
+            continue            # no area and no criterion: an alert on everything that enters the house
         raw_channels = item.get("channels") if isinstance(
             item.get("channels"), list) else []
         if not raw_channels:

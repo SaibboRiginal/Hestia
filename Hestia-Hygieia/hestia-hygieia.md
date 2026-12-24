@@ -214,3 +214,7 @@ The timeline names areas and scores of the diary in the owner's language, scores
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price, size and scores of a product is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). A photo from the chat that no longer exists is a 404.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+Products and routines are found in the owner's words (`hestia_common.search.named`).

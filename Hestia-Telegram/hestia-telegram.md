@@ -346,3 +346,7 @@ while reading a file arrives like in any other turn. `session_store` writes whol
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the button beside the message box opens Hestia (its call was wrong and it was never set). At startup the bot takes again the queued messages that a stopped run left half way. Buttons of an older card never act on the action open now; «Cancel» of a rename gives the next text back to the chat; a result written in the navigation card is not deleted by the next one; the detail of a waiting notification shows its formatted text, its question and its form; long messages are split without cutting a tag; a month in words without the year is the next one; an import writes nothing when the copy of before could not be made; a multi-message notification is withdrawn whole; the bot works with eight threads.
+
+### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
+
+The list of the assistant's planned things counts the repetitions of an entry (`times`) now that Chronos answers one row per entry.

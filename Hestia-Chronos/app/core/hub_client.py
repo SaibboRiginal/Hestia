@@ -37,7 +37,8 @@ def register_on_hub(
         "topology_tags": ["layer:domain", "domain:calendar", "status:stable"],
         "capabilities": {
             # Module agent (Oracle operating mode «agents») + module index: what it is for, its rules.
-            "when_to_use": "calendar events, the assistant's agenda (reminders, planned jobs), routines and the week plan",
+            "when_to_use": "calendar events, the assistant's agenda (reminders, planned jobs, evening recap), routines, week plan, birthdays, "
+                           "do not disturb and the assistant's state (focus, rest, out)",
             "manual": "Calendar: agenda/agenda_today read, create_event/calendar_update_event/calendar_delete_event change "
                       "events. Assistant agenda (agenda_assistant*): one-off reminders and planned jobs, move, skip, "
                       "cancel. Coach week plan: coach_week, coach_move, coach_skip, coach_replan. Delete only when the "

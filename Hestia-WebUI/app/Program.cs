@@ -146,6 +146,12 @@ using (var scope = app.Services.CreateScope())
             // /api/ai/mcp: the WebUI's own module tools. /mcp is the public door for external AIs.
             mcp_endpoint = $"{hestiaOpts.ServiceBaseUrl.TrimEnd('/')}/api/ai/mcp",
             module_tool_domains = new[] { "system", "settings" },
+            // The assistant gets these tools when the message is about settings (Oracle's areas, module_registry).
+            owns_tool_domains = new[] { "settings" },
+            title = "Site",
+            when_to_use = "the pages of the site: boxes (widgets) on Home and on the other pages",
+            manual = "webui_widgets = the boxes that exist, webui_dashboards = the pages as they are now. To add, move or " +
+                     "remove a box: read both, then settings_propose key=webui.dashboards with the WHOLE object.",
             // Voice uses (voice dossier §5): the voice module shows them in «Engines» with chain and mode.
             voice_usecases = Hestia.WebUI.Controllers.VoiceController.UseCases,
         }

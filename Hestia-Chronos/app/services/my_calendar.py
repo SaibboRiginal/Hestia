@@ -102,6 +102,14 @@ def _events(start: datetime, end: datetime) -> list[dict]:
     return out
 
 
+def kept_here(start: datetime, end: datetime) -> list[dict]:
+    """The commitments and reminders that live only here, in the shape of a provider's list."""
+    rows = archive_client.list_items(from_time=start.isoformat(), to_time=end.isoformat(), source=LOCAL, limit=250) or []
+    return [{"provider": LOCAL, "event_id": str(r.get("external_id") or ""), "title": r.get("title"),
+             "description": r.get("description"), "start_datetime": r.get("start_at"), "end_datetime": r.get("end_at"),
+             "location": r.get("location"), "html_link": None} for r in rows]
+
+
 def _from_agenda(items: list[dict], start: datetime, end: datetime, own: bool) -> list[dict]:
     """The owner's reminders and appointments in the agenda, special days, what modules put in the owner's calendar."""
     out = []

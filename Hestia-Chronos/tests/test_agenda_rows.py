@@ -150,3 +150,19 @@ def test_an_end_in_utc_is_read(store):
     rule = A._norm_rrule("FREQ=DAILY;UNTIL=20270115T120000Z")
     assert "Z" not in rule and "UNTIL=20270115T1" in rule
     A._check_rrule(rule)
+
+
+@pytest.mark.api
+def test_the_agenda_to_read_has_one_row_per_entry_and_the_owners_first(monkeypatch):
+    """Two weeks were 3900 repetitions: the owner's «Gym» was cut out and the workout reminder moved instead (2026-12-24)."""
+    import main
+    occ = [{"item_id": 1, "key": "hecate.mail", "title": "Check new emails", "type": "job", "owner": "hecate", "created_by": "hecate",
+            "start": f"2026-12-24T{h:02d}:{m:02d}:00+01:00"} for h in range(24) for m in range(0, 60, 15)]
+    occ += [{"item_id": 49, "key": "user.gym", "title": "Gym", "type": "event", "owner": "user", "created_by": "user",
+             "start": f"2026-12-{d}T18:00:00+01:00", "skipped": d == 28} for d in (24, 26, 28)]
+    monkeypatch.setattr(main.agenda_assistant, "agenda", lambda *a, **k: occ)
+    out = main.agenda_brief(days=14, owner=None)
+    assert out["count"] == 2 and [r["item_id"] for r in out["occurrences"]] == [49, 1]
+    gym, mail = out["occurrences"]
+    assert gym["times"] == 3 and gym["then"] == ["2026-12-26T18:00:00+01:00"] and gym["skipped"] == ["2026-12-28T18:00:00+01:00"]
+    assert mail["times"] == 96 and "then" not in mail

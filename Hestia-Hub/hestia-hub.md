@@ -49,6 +49,8 @@ SPEC `docs/work/2026-10-20-hub-persistent-registry`. Code: `src/modules/snapshot
 - Provide service list.
 - Provide module-tools discovery for Oracle (`domain -> endpoint`).
 
+Each command carries `read_only` when the module declares it (a POST that saves nothing, 2026-12-24).
+
 ### Routing
 - Proxy request to target service by name and path.
 - Return structured unavailability errors when target is offline.

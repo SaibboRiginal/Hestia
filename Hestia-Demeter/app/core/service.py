@@ -16,6 +16,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -174,8 +175,7 @@ class Nutrition:
         s = self.store.data("supplement", ref)
         if s:
             return s
-        q = str(ref or "").strip().casefold()
-        hits = [s for s in self.store.items("supplement") if q and q in s["name"].casefold()]
+        hits = named(ref, self.store.items("supplement"))
         if len(hits) == 1:
             return hits[0]
         if not hits:

@@ -157,6 +157,7 @@ class ToolDefinition:
     # The tool's dict result ``answer`` IS the reply when it is the only call of a step (a module agent that
     # answered in the assistant's voice): no extra model call to restate it.
     direct: bool = False
+    asks_owner: bool = False  # the owner confirms it on a card before it happens (confirmations.gate, turn_guards)
 
 
 # ── Scratchpad message ─────────────────────────────────────────────────────────
@@ -486,8 +487,12 @@ def _run_agent_loop(
     live_notes: Callable[[], str] | None = None,
     loop_label: str = "chat",
     turn_notes: str = "",
+    tool_inbox: list[ToolDefinition] | None = None,
 ) -> tuple[str, list[str], list[dict]]:
     """Run the ReAct agent loop.
+
+    *tool_inbox*: tools that arrive while the loop runs (``module_manual`` opens a module: its tools join the turn);
+    read after every step.
 
     *turn_notes*: what changes at every message (time, hints, this message's intent): placed after the history, so
     the fixed part and the history stay byte-identical between messages and the model server reuses its cache.
@@ -521,10 +526,26 @@ def _run_agent_loop(
     _result_chars = tool_result_budget(_counter.context_window, _counter.chars_per_token)
     if tools and not any(t.name == RESULT_MORE_TOOL for t in tools):
         tools = [*tools, _result_more_tool(_full_results, _result_chars)]
-    # Deterministic order: the tool list is part of the cached prompt prefix.
-    tools = sorted(tools, key=lambda t: t.name)
-    tool_map = {t.name: t for t in tools}
-    tool_names = sorted(tool_map.keys())
+    # When native tool calling is available, the full JSON schemas are sent via the `tools` parameter. Including them
+    # again in the text prompt bloats it to 40KB+ and buries the user's message: a compact name-only list goes there.
+    _has_native = ask_tools_fn is not None
+
+    def _compile_tools(items: list[ToolDefinition]) -> tuple:
+        """The tools as the model gets them: list, map, names, manifest, its JSON and the prompt's part about them."""
+        # Deterministic order: the tool list is part of the cached prompt prefix.
+        items = sorted(items, key=lambda t: t.name)
+        by_name = {t.name: t for t in items}
+        manifest = [{"name": t.name, "description": t.description, "parameters": t.parameters} for t in items]
+        as_json = json.dumps(manifest, ensure_ascii=False, indent=2)
+        if _has_native:
+            preamble = prompt_config.prompt("agent_loop_system_preamble_compact",
+                                            tools_list="\n".join(f"- {t.name}: {t.description[:120]}" for t in items))
+        else:
+            preamble = prompt_config.prompt("agent_loop_system_preamble", tools_json=as_json)
+        return (items, by_name, sorted(by_name), manifest, as_json,
+                len(json.dumps(manifest, ensure_ascii=False)), preamble)
+
+    tools, tool_map, tool_names, tools_manifest, tools_json, _tools_native_chars, _preamble = _compile_tools(tools)
 
     # ── TRACE: entry ──────────────────────────────────────────────────────────
     _est_tokens = _counter.estimate
@@ -536,35 +557,10 @@ def _run_agent_loop(
                  stream_fn is not None, ask_tools_fn is not None,
                  _counter.context_window)
 
-    # Build tool manifest JSON for LLM
-    tools_manifest = [
-        {"name": t.name, "description": t.description, "parameters": t.parameters}
-        for t in tools
-    ]
-    tools_json = json.dumps(tools_manifest, ensure_ascii=False, indent=2)
-    _tools_native_chars = len(json.dumps(tools_manifest, ensure_ascii=False))
-    logger.trace("event=agent_loop_tools_manifest_json_len=%d", len(tools_json))
-
-    # When native tool calling is available, the full JSON schemas are sent via
-    # the Ollama `tools` parameter.  Including them again in the text prompt
-    # bloats it to 40KB+ and buries the user's message.  Use a compact name-only
-    # list in the text prompt — the LLM gets full schemas from native tools.
-    _has_native = ask_tools_fn is not None
-    if _has_native:
-        _compact_tools = "\n".join(
-            f"- {t.name}: {t.description[:120]}" for t in tools
-        )
-        system_prompt = prompt_config.prompt(
-            "agent_loop_system_preamble_compact",
-            tools_list=_compact_tools,
-        )
-    else:
-        system_prompt = prompt_config.prompt(
-            "agent_loop_system_preamble",
-            tools_json=tools_json,
-        )
-    logger.trace("event=agent_loop_system_preamble_len=%d native_tools=%s",
-                 len(system_prompt), _has_native)
+    logger.trace("event=agent_loop_system_preamble_len=%d native_tools=%s tools_json=%d",
+                 len(_preamble), _has_native, len(tools_json))
+    # The rest of the fixed part: the same whatever tools join later.
+    _fixed = ""
 
     if preference_facts:
         # Cap at 10 most recent — 50 preferences drown the user's message
@@ -572,7 +568,7 @@ def _run_agent_loop(
         pref_block = "\n".join(f"- {fact}" for fact in _capped)
         if len(preference_facts) > 10:
             pref_block += f"\n- … and {len(preference_facts) - 10} more saved preferences"
-        system_prompt += prompt_config.optional_section(
+        _fixed += prompt_config.optional_section(
             "OWNER PREFERENCES", pref_block)
         logger.trace("event=agent_loop_preferences_injected count=%d capped=%d",
                      len(preference_facts), len(_capped))
@@ -592,10 +588,11 @@ def _run_agent_loop(
         logger.trace("event=agent_loop_action_intent_injected")
 
     if client_instructions:
-        system_prompt += prompt_config.optional_section(
+        _fixed += prompt_config.optional_section(
             "CLIENT INSTRUCTIONS", client_instructions)
         logger.trace("event=agent_loop_client_instructions_injected len=%d", len(client_instructions or ""))
 
+    system_prompt = _preamble + _fixed
     if trace_out is not None:
         trace_out.update(system=system_prompt, tools=tools_manifest)
 
@@ -1018,6 +1015,7 @@ def _run_agent_loop(
                     # A write tool that changed nothing (a read call, a fact already known): no «Done».
                     "unchanged": bool(ok and isinstance(result_raw, dict)
                                       and (result_raw.get("unchanged") or result_raw.get("already_known"))),
+                    "asked": bool(ok and isinstance(result_raw, dict) and result_raw.get("asked")),
                     # Refused by the turn guards (turn_guards.py): the model was told why; not a failure
                     # to show the user, nothing was tried.
                     "refused": bool(not ok and str(result_raw or "").startswith("BLOCKED")),
@@ -1026,6 +1024,16 @@ def _run_agent_loop(
             # (A RESULTS_DICT block used to repeat every result already in the
             # scratchpad — pure context waste, and same-name calls overwrote
             # each other. Removed.)
+
+            # Tools that joined the turn (a module opened with module_manual): the next step has them.
+            _joined = [t for t in tool_inbox or [] if t.name not in tool_map]
+            if _joined:
+                (tools, tool_map, tool_names, tools_manifest, tools_json, _tools_native_chars,
+                 _preamble) = _compile_tools([*tools, *_joined])
+                system_prompt = _preamble + _fixed
+                if trace_out is not None:
+                    trace_out.update(system=system_prompt, tools=tools_manifest)
+                logger.info("event=agent_loop_tools_joined turn=%d count=%d total=%d", turn, len(_joined), len(tools))
 
             # Loop guard (Cindy 1): same calls again and again → next turn is the final answer.
             for _tc in tool_calls_list:

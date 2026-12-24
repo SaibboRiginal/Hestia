@@ -283,7 +283,10 @@ user cancels marks the parent (`last_result` + run log entry `by=link:<child>`; 
 `ref` = numeric id or stable key. MCP tools: `agenda_assistant`, `agenda_assistant_add` (`parent`),
 `agenda_assistant_move`, `agenda_assistant_move_occurrence`, `agenda_assistant_skip`,
 `agenda_assistant_restore`, `agenda_assistant_cancel`, `agenda_assistant_run`,
-`agenda_assistant_templates`, `agenda_assistant_from_template`, `agenda_assistant_link`. Standard activities: `agenda_standard`, `agenda_standard_restore` (Telegram, WebUI). Oracle turns a
+`agenda_assistant_templates`, `agenda_assistant_from_template`, `agenda_assistant_link`. `agenda_assistant` reads
+`GET /api/agenda/brief`: one row per entry, the owner's first, with `times`, `then` (next hours) and `skipped`; two weeks of
+repetitions were thousands of rows and the owner's own were cut out (2026-12-24). `calendar_list_events` also lists what lives
+only here (`provider: local`). Standard activities: `agenda_standard`, `agenda_standard_restore` (Telegram, WebUI). Oracle turns a
 successful write of these into an `agenda.planned` notice (calendar pages reload live).
 
 ### Flexible activities (`params.flex`, dossier `docs/work/2026-10-20-daily-recap` §3.8)

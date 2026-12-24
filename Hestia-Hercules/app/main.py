@@ -1196,7 +1196,7 @@ try:
                 parameters={"type": "object", "properties": {"energy": I, "time_minutes": I, "pain_areas": L,
                                                              "soreness": L, "equipment_missing": L, "intent": S,
                                                              "free_text": S}},
-                handler=_t(_adapt), title="Adapt workout", method="POST", path=f"{API}/adapt", clients=["ui"],
+                handler=_t(_adapt), title="Adapt workout", method="POST", read_only=True, path=f"{API}/adapt", clients=["ui"],
                 telegram_visible=False, telegram_group="training",
                 telegram={"section": "Today"}),
         MCPTool(name="fitness_apply_adaptation", description="Apply the proposed adaptation (only after the user's yes); without adaptation_id the latest one of today.",
