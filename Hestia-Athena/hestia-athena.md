@@ -509,3 +509,9 @@ learned, the memory review, the docs check) reached no client. Its area in the c
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): the skill curator asks Archive for the skills with their vectors (`include_embedding=true`), which the list of memories now leaves out. A memory Athena saves has no vector or area: Oracle adds them at the next turn.
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep only the day (`/api/athena/today`), without the headline (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### The path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`app/core/path.py`: the steps of every module with `capabilities.day_endpoint` (`hestia_common.day_steps`) and the calendar on one line of time. The weekly plan
+only gives a step its hour; a step without one stands in its part of the day (face, clothes, …). What was not done and is over leaves without a trace.
+`POST /api/athena/day/do|undo|skip` passes a tap to the module; «not today» of a step without its own call is kept here until midnight. Tool `day_step` (chat and
+Telegram: «face done», «no gym today»). Agenda job `athena.today.prepare`, every day 06:15, silent: the day and its sentence are ready when he opens them.

@@ -7760,6 +7760,15 @@ paths:
       responses:
         "200": {description: The overview with the new values}
 
+  /api/ui/tile:
+    get:
+      tags: [Scout]
+      summary: "Living card of the home: how many new houses wait for a look"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
+
   /api/ui/listings/{key}/visit:
     parameters:
       - {name: key, in: path, required: true, schema: {type: string}}
@@ -10810,6 +10819,101 @@ paths:
       responses:
         "200": {description: "{from, today, fixed, done, left, goal, next, days[{date, status, name, template_id, minutes, at, sessions[], activities[]}], loads[{exercise_id, name, points[], value, gain, since}]}"}
 
+  /api/hercules/tile:
+    get:
+      tags: [Hercules]
+      summary: "Living card of the home: the workouts of this week"
+      servers:
+        - url: http://localhost:19019
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
+
+  /api/hercules/done:
+    get:
+      tags: [Hercules]
+      summary: "«How did it go?»: the plans with the numbers of the last time, the likely one first"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: template_id, in: query, required: false, schema: {type: string}}
+        - {name: date, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{workouts[{id, name, exercises}], activities, chosen, name, minutes, exercises, done_today, units, date, updated_at}"}
+    post:
+      tags: [Hercules]
+      summary: "A workout or an activity done with another app; the id comes from the device: sent twice it is saved once"
+      servers:
+        - url: http://localhost:19019
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{id, template_id | kind, exercises | changes (words), effort easy|right|hard, minutes, km, at | date}"}
+      responses:
+        "200": {description: "{saved, id, name, effort, records, next, text, unknown}"}
+
+  /api/hercules/done/{id}:
+    put:
+      tags: [Hercules]
+      summary: "How hard it was, said after"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{effort}"}
+      responses:
+        "200": {description: "{saved, id, ...}"}
+    delete:
+      tags: [Hercules]
+      summary: "Take back a workout or an activity"
+      servers:
+        - url: http://localhost:19019
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "OK"}
+
+  /api/hercules/plan-photo:
+    post:
+      tags: [Hercules]
+      summary: "The plan of the gym read from a picture; nothing is saved"
+      servers:
+        - url: http://localhost:19019
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{name, mime, data_b64}"}
+      responses:
+        "200": {description: "{name, exercises[{name, exercise_id, sets, reps, weight_kg}]}"}
+
+  /api/hercules/plan-photo/save:
+    post:
+      tags: [Hercules]
+      summary: "Keep the plan after looking at it"
+      servers:
+        - url: http://localhost:19019
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{name, exercises}"}
+      responses:
+        "200": {description: "{id, label}"}
+
+  /api/hercules/attachments:
+    post:
+      tags: [Hercules]
+      summary: "A photo of a gym plan sent in chat (capabilities.attachments)"
+      servers:
+        - url: http://localhost:19019
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{blob_id}"}
+      responses:
+        "200": {description: "{ok, text}"}
+
   /api/hercules/days/skip:
     post:
       tags: [Hercules]
@@ -11422,6 +11526,24 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/wardrobe/tile:
+    get:
+      tags: [Wardrobe]
+      summary: "Living card of the home: the idea of today, or what is worn"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
+
+  /api/wardrobe/dress:
+    get:
+      tags: [Wardrobe]
+      summary: "«Get dressed»: the three ideas of today with a picture each, or what is worn"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: "{items[], worn, degrees, hint}"}
+
   /api/wardrobe/suggest:
     post:
       tags: [Wardrobe]
@@ -11681,6 +11803,15 @@ paths:
         - url: http://localhost:19020
       responses:
         "200": {description: OK}
+
+  /api/finance/tile:
+    get:
+      tags: [Plutus]
+      summary: "Living card of the home; keep is false: never kept on a device"
+      servers:
+        - url: http://localhost:19020
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
 
   /api/finance/meta:
     get:
@@ -12786,6 +12917,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/selfcare/tile:
+    get:
+      tags: [Hygieia]
+      summary: "Living card of the home: the steps of this part of the day"
+      servers:
+        - url: http://localhost:19018
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
+
   /api/selfcare/today:
     get:
       tags: [Hygieia]
@@ -13654,6 +13794,41 @@ paths:
         - url: http://localhost:19009
       responses:
         "200": {description: "{date, part, timeline[{ref, at, end, all_day, title, detail, kind, module, page, state}], loose[{module, area, icon, text, tone}], done[], handled[], offers[], headline{text, written}}"}
+
+  /api/module/day:
+    get:
+      tags: [Athena]
+      summary: "The steps a module puts on the path of the day (capability day_endpoint: Hygieia, Wardrobe, Hercules, Demeter, Scout)"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: day, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{module, date, steps[{id, title, detail, icon, page, at, slot, rank, state open|done, do?, undo?, skip?, need?, label?}]}"}
+
+  /api/athena/today/prepare:
+    post:
+      tags: [Athena]
+      summary: "Agenda job athena.today.prepare: the day and its sentence are ready before the owner opens them, silent"
+      servers:
+        - url: http://localhost:19009
+      responses:
+        "200": {description: "{items, written}"}
+
+  /api/athena/day/{what}:
+    post:
+      tags: [Athena]
+      summary: "One tap on a step of the path: do, undo or skip; the module of the step does it"
+      servers:
+        - url: http://localhost:19009
+      parameters:
+        - {name: what, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{id, day}: id = ref of the step, day = the day it was tapped (a tap that arrives another day does nothing)"}
+      responses:
+        "200": {description: "{done, what, id, title, can_undo?, day} or {done: false, open{module, page}} when it is told on its own page; 409 with the reason in detail"}
 
   /api/athena/today/headline:
     post:
@@ -16357,6 +16532,78 @@ paths:
         - {name: iid, in: path, required: true, schema: {type: string}}
       responses:
         "200": {description: OK}
+
+  /api/food/tile:
+    get:
+      tags: [Demeter]
+      summary: "Living card of the home"
+      servers:
+        - url: http://localhost:19026
+      responses:
+        "200": {description: "{value, text, done, keep, updated_at, figure?{kind ring|fill|dots, at, of}, photo?, rows?}"}
+
+  /api/food/usual:
+    get:
+      tags: [Demeter]
+      summary: "The dishes of this part of the day, the most eaten first, and the places"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: slot, in: query, required: false, schema: {type: string}}
+        - {name: place, in: query, required: false, schema: {type: string}}
+        - {name: limit, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: "{slot, slots, place, places, dishes[], planned, today, updated_at}"}
+
+  /api/food/eat:
+    post:
+      tags: [Demeter]
+      summary: "One meal in one tap; the id comes from the device: sent twice it is saved once"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{id, dish | text, place, slot, at, kcal, protein}"}
+      responses:
+        "200": {description: "The meal; already: true when it was there"}
+
+  /api/food/dishes/{did}:
+    put:
+      tags: [Demeter]
+      summary: "Change a remembered dish"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{name, place, kcal, protein}"}
+      responses:
+        "200": {description: "The dish"}
+    delete:
+      tags: [Demeter]
+      summary: "Forget a dish"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: did, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{deleted}"}
+
+  /api/food/dish-photo:
+    post:
+      tags: [Demeter]
+      summary: "What is on the plate, with rough numbers; nothing is saved"
+      servers:
+        - url: http://localhost:19026
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, description: "{name, mime, data_b64}"}
+      responses:
+        "200": {description: "{text, kcal, protein, known}"}
 
   /api/food/meals:
     get:

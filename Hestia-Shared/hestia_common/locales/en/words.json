@@ -542,6 +542,7 @@
   "jogging",
   "jog"
  ],
+ "hercules.activity.stretch": ["stretch", "stretching"],
  "hercules.activity.swim": [
   "swim",
   "swimming",
@@ -553,6 +554,7 @@
   "hike",
   "hiking"
  ],
+ "hercules.attachment_hint": ["workout plan", "gym plan"],
  "hercules.body.ankle": [
   "ankles"
  ],

@@ -56,6 +56,22 @@ export const talkStyles = css`
   .page:has(> hxk-say) { padding-bottom: 14px; }   /* the box itself is clear of the round button */
 `;
 
+/** A page made to be done in a few taps, first of all on a phone: large choices, one or two buttons as wide as the page
+ *  (docs/work/2026-12-24-day-in-one-tap §3.4). Same look in every module. */
+export const tapStyles = css`
+  .page { max-width: 860px; }
+  .picks { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -24px; padding: 2px 24px; } .picks::-webkit-scrollbar { display: none; }
+  .pickb { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 550 15px var(--font-sans); cursor: pointer; }
+  .pickb[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+  .big { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 10px; }
+  .tap { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 56px; padding: 8px 14px; border-radius: 18px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: 600 16px/1.2 var(--font-sans); cursor: pointer; transition: transform var(--dur-fast) var(--ease); }
+  .tap:active { transform: scale(.97); } .tap:disabled { opacity: .5; cursor: default; } .tap.main { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); }
+  .pickb:focus-visible, .tap:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
+  .sheet { border-radius: 24px; padding: 8px 18px; }
+  @media (max-width: 860px) { .picks { margin: 0 -12px; padding: 2px 12px; } }
+  @media (prefers-reduced-motion: reduce) { .tap { transition: none; } }
+`;
+
 export const toneColor = (tone?: string) => {
   switch (tone) {
     case 'success': return ['var(--success)', 'var(--success-soft)'];

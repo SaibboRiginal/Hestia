@@ -36,6 +36,7 @@ try:
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
+    from hestia_common.day_steps import capabilities as day_capabilities, day_router
 except ModuleNotFoundError:
     _workspace_root = Path(__file__).resolve().parents[2]
     _shared_pkg = _workspace_root / "Hestia-Shared"
@@ -51,6 +52,7 @@ except ModuleNotFoundError:
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
+    from hestia_common.day_steps import capabilities as day_capabilities, day_router
 
 logger, log_buffer = setup_service_logging("hestia_scout")
 
@@ -283,7 +285,7 @@ api_app.include_router(scout_central_settings.router())  # Themis: /api/settings
 from core import alert
 from core.archive_client import ArchiveClient, ArchiveDown
 from domain.wish import money as wish_money
-from ui_api import ListingStore, build_router as build_ui_router, plugin as ui_plugin, recap_facts, set_visit
+from ui_api import ListingStore, build_router as build_ui_router, day_steps, plugin as ui_plugin, recap_facts, set_visit
 
 @api_app.exception_handler(ArchiveDown)
 def _archive_down(_request, _error):
@@ -298,6 +300,7 @@ api_app.include_router(build_ui_router(
 api_app.include_router(recap.recap_router(
     "scout", lambda day, nxt: recap.piece("scout", tr("Houses"), icon="home", emoji="🏠", order=20,
                                          **recap_facts(ui_store.views(), day))))
+api_app.include_router(day_router("scout", lambda day: day_steps(ui_store.views(), day, datetime.now().date())))
 
 # ── export / import (hestia_common.transfer): the listings with the user's own marks ─────────────────────
 from hestia_common.transfer import Section, Transfer
@@ -612,6 +615,7 @@ def _register_with_hub(port: int):
             **ui_plugin.capabilities(service_base_url),
             **llm_capabilities(LLM_USECASES),
             **recap.capabilities(),
+            **day_capabilities(),
             **transfer.capabilities(),
         },
     }

@@ -396,3 +396,6 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 `scout_fetch` is read-only for the chat (it checks the alerts now, it changes nothing of the owner's).
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers, prices of the houses included (not the owner's money) (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`GET /api/ui/tile` (new houses not marked yet) and one step «Look at the new houses» when there are some.

@@ -31,6 +31,10 @@ from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.typed_numbers import typed_number
 from hestia_common.display import action, display, item, localized
 from hestia_common.coach import CoachClient, CoachRouter
+from hestia_common.day_steps import capabilities as day_capabilities, day_router
+from hestia_common.i18n import words
+from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
+from hestia_common.photos import PhotoError
 from hestia_common import search as finder
 from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
@@ -41,7 +45,8 @@ from hestia_common.feeds import capabilities as feed_capabilities
 
 from .core import catalog, domain
 from .core.adapt import muscle_key
-from .core.activities import Activities, label as activity_label
+from .core.after import PLAN_PHOTO_USE, After
+from .core.activities import Activities, kind_of, label as activity_label
 from .core.coach import HerculesCoach
 from .core.hub import Hub, HubError
 from .core.service import Conflict, Hercules, NotFound
@@ -451,7 +456,7 @@ def week(start: str = ""):
     acts: dict[str, list[dict]] = {}
     for p in activities.plans():
         for s in p.get("slots") or []:
-            if p.get("status") == "confirmed" and s.get("status") in ("planned", "missed"):
+            if p.get("status") == "confirmed" and s.get("status") == "planned" and str(s["start"])[:10] >= hercules.today().isoformat():
                 acts.setdefault(str(s["start"])[:10], []).append({"kind": p["kind"], "name": activity_label(p["kind"]), "at": s["start"],
                                                                   "status": s["status"], "plan_id": p["id"], "slot_id": s["id"]})
     for a in activities.logs():
@@ -591,7 +596,7 @@ def _recap_piece(day, nxt) -> dict:
     facts = hercules.recap(day, nxt)
     try:
         outdoor = activities.recap(day, nxt)
-        for k in ("done", "missed", "next"):
+        for k in ("done", "next"):
             facts[k] = [*facts.get(k, []), *outdoor[k]]
     except Exception as exc:
         logger.warning("[🔄] event=hercules_activity_recap_failed error=%s fallback=gym_only", exc)
@@ -601,10 +606,76 @@ def _recap_piece(day, nxt) -> dict:
 app.include_router(recap.recap_router("hercules", _recap_piece, today=lambda: hercules.today()))
 
 
+# ── «how did it go?», the card on the home, the steps on the path (docs/work/2026-12-24-day-in-one-tap) ──
+LLM_USECASES = [llm_usecase(PLAN_PHOTO_USE, "Reading a workout plan from a picture", chain="vision",
+                            help="Exercises, sets and weights on a screenshot of the gym's app.")]
+# A picture sent in chat with these words becomes a plan; without words when Oracle sees that it shows what ``about`` says.
+ATTACHMENT_HANDLERS = [{"mime": ["image/jpeg", "image/png", "image/webp"], "label": "Workout plan", "path": f"{API}/attachments",
+                        "match": list(words("hercules.attachment_hint")),
+                        "about": "a workout plan of a gym app or on paper: a list of exercises with sets, repetitions and weights"}]
+after = After(hercules, activities, API, hub)
+app.include_router(day_router("hercules", after.steps, today=lambda: hercules.today()))
+
+
+@app.get(f"{API}/tile")
+def tile():
+    return after.tile()
+
+
+@app.get(f"{API}/done")
+def done_view(template_id: str = "", date: str = ""):
+    """The page «How did it go?»: workouts and activities to choose from, the numbers of the last time."""
+    return after.view(template_id, date)
+
+
+@app.post(f"{API}/done")
+def done_save(body: dict = Body(...)):
+    """A workout done with another app; ``id`` comes from the device, so sent twice it is saved once."""
+    out = after.save(body)
+    signals.changed()
+    return out
+
+
+@app.put(f"{API}/done/{{id}}")
+def done_effort(id: str, body: dict = Body(...)):
+    return after.effort(id, str(body.get("effort") or ""))
+
+
+@app.delete(f"{API}/done/{{id}}")
+def done_undo(id: str):
+    out = after.undo(id)
+    signals.changed()
+    return out
+
+
+@app.post(f"{API}/plan-photo")
+def plan_photo(body: dict = Body(...)):
+    """Read a plan from a picture (``{name, mime, data_b64}``). Nothing is saved: the owner looks at it first."""
+    try:
+        return after.read_plan(body)
+    except PhotoError as exc:
+        raise domain.Invalid(str(exc))
+
+
+@app.post(f"{API}/plan-photo/save")
+def plan_photo_save(body: dict = Body(...)):
+    t = after.save_plan(body)
+    return {**t, "label": tr("Plan saved: {0}", t["name"])}
+
+
+@app.post(f"{API}/attachments")
+def attachment(body: dict = Body(...)):
+    """A screenshot sent in chat: the plan is saved right away, and can be put in the bin from its page."""
+    blob = hub.ok("archive", "GET", f"api/blobs/{body.get('blob_id') or ''}/base64", timeout=30) or {}
+    got = after.read_plan({"mime": blob.get("mime") or "image/jpeg", "data_b64": blob.get("data_b64") or ""})
+    t = after.save_plan(got)
+    return {"text": tr("I saved the plan {0}: {1}.", t["name"], ", ".join(e["name"] for e in got["exercises"][:12])), "template_id": t["id"]}
+
+
 @app.get("/api/module/context")
 def module_context(budget: int = 400, topic: str = ""):
     """Shared contract (SPEC §9): a short caveman line the assistant may include. ``topic`` = a signal key
-    (``stall:<exercise>``, ``missed_streak``…): the facts behind that signal; unknown topic → the normal line."""
+    (``stall:<exercise>``, ``deload``…): the facts behind that signal; unknown topic → the normal line."""
     detail = hercules.signal_detail(topic) if topic else None
     if detail:
         if len(detail) > budget:
@@ -855,12 +926,16 @@ ui = PluginClient("hercules", title="Training", icon="dumbbell", color="red",
                   description="Programs, live workout even offline, records and progress.", dist=UI_DIST,
                   version=SERVICE_VERSION)
 ui.webui(
-    offline=on_device(),
+    offline=on_device(writes=[
+        f"POST {API}/done", f"PUT {API}/done/*", f"DELETE {API}/done/*", f"POST {API}/days/skip", f"DELETE {API}/days/skip",
+        f"POST {API}/activities/*/slots/*/done", f"POST {API}/activities/*/slots/*/missed"]),
     entry="hercules.js", api_prefix=f"{API}/",
     searches=[search("workouts", "Workouts", f"{API}/search/workouts", icon="dumbbell", order=50)],
-    pages=[page("training", "Training", element="hercules-week", icon="dumbbell", order=30, inside="This week",
+    pages=[page("training", "Training", element="hercules-week", icon="dumbbell", order=30, tile={"source": f"{API}/tile", "rank": 30},
+                inside="This week",
                 help="The week day by day, today's workout ready to start, move or shorten, and how your loads go."),
            # listed in the side bar that the plugin draws (ui/src/util.ts)
+           page("done", "How did it go?", element="hercules-done", detail=True, parent="training"),
            page("live", "Workout in progress", element="hercules-live", detail=True, parent="training"),
            page("plans", "Workout plans", element="hercules-templates", detail=True, parent="training"),
            page("plans/:id", "Workout plan", element="hercules-template", detail=True, parent="training"),
@@ -984,7 +1059,7 @@ try:
     def _summary() -> dict:
         s = _summary_with_plan()
         return {"text": s["text"], "planned": s.get("planned"), "goals": s["goals"], "flags": s["flags"], "stalls": s["stalls"],
-                "recent_prs": s["recent_prs"], "missed_7d": s["missed_7d"], "active_session": s["active_session"],
+                "recent_prs": s["recent_prs"], "active_session": s["active_session"],
                 "display": _summary_display(s)}
 
     def _next() -> dict:
@@ -1152,6 +1227,21 @@ try:
             return activities.slot_moved(plan_id, slot_id, to)
         return activities.slot_done(plan_id, slot_id)
 
+    def _done(workout: str = "", same: bool = False, changes: str = "", effort: str = "", minutes: int | None = None, km: float | None = None,
+              date: str = "") -> dict:
+        t = hercules.find_template(workout) if workout else None
+        kind = kind_of(workout) if workout and not t else ""
+        if kind == "other":
+            return {"error": tr("I don't know the workout «{0}».", workout), "workouts": [x["name"] for x in hercules.templates()]}
+        if not kind and not (same or changes):
+            v = after.view((t or {}).get("id") or "")
+            return {"saved": False, "ask": "was it this workout? all the same as last time, or what changed? easy, right or hard?", "workout": v["name"],
+                    "last_time": [{"exercise": e["name"], "sets": e["sets"]} for e in v["exercises"]], "other_workouts": [w["name"] for w in v["workouts"]]}
+        tid = (t or {}).get("id") or (after.view()["chosen"] if not kind else "")
+        out = after.save({"template_id": tid, "kind": kind, "changes": changes, "effort": effort, "minutes": minutes, "km": km, "date": date})
+        signals.changed()
+        return out
+
     def _cancel_activity(plan_id: str = "") -> dict:
         return activities.cancel(plan_id)
 
@@ -1160,7 +1250,7 @@ try:
     L = {"type": "array", "items": {"type": "string"}}
     _tools = [
         MCPTool(name="fitness_summary", description=("Training at a glance: next workout, goal (e.g. 2/3 this week), recent records, plateaus, "
-                                                     "skipped days, low-energy signals. Use it first for any question about gym/training."), parameters={"type": "object", "properties": {}},
+                                                     "low-energy signals. Use it first for any question about gym/training."), parameters={"type": "object", "properties": {}},
                 handler=_t(_summary), title="Workout summary", path=f"{API}/summary", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today", "summary": True}),
@@ -1202,6 +1292,15 @@ try:
                 title="End workout", method="POST", path=f"{API}/sessions/{{id}}/finish",
                 clients=["telegram", "ui"], telegram_group="training",
                 telegram={"section": "Today"}),
+        MCPTool(name="fitness_log_done", description=("The owner trained with the gym's app and tells how it went. Call it first with only the workout "
+                                                      "(name of a plan, or run, bike, walk, swim, stretch; empty = the likely one): it gives last time's "
+                                                      "weights to ask about, in one short question. Then save: same=true if nothing changed, or changes in "
+                                                      "his words ('bench 62.5, row 4x10'), effort easy|right|hard. Also for another day (date)."),
+                parameters={"type": "object", "properties": {"workout": S, "same": {"type": "boolean"}, "changes": S,
+                                                             "effort": {"type": "string", "enum": ["easy", "right", "hard"]},
+                                                             "minutes": I, "km": {"type": "number"}, "date": S}},
+                handler=_t(_done), title="I trained", method="POST", path=f"{API}/done", clients=["telegram", "ui"],
+                telegram_group="training", telegram={"section": "Today", "primary": 3}),
         MCPTool(name="fitness_checkin", description=("Save how the user feels today: energy 1-5, sleep 1-5, soreness, pain (shoulder, knee, back…), minutes available."),
                 parameters={"type": "object", "properties": {"energy": I, "sleep": I, "soreness": L, "pain_areas": L,
                                                              "time_minutes": I, "free_text": S}},
@@ -1352,7 +1451,8 @@ except NameError:
 def _registration() -> dict:
     caps = {"when_to_use": "gym, workouts, plans, exercises and outdoor activities", "manual": "Workout plans and sessions, exercise progress, outdoor activities with weather. The weekly plan comes from the coach.",
             "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp", "module_tool_domains": ["fitness"],
-            "context_endpoint": "/api/module/context", **recap.capabilities(),
+            "context_endpoint": "/api/module/context", **recap.capabilities(), **day_capabilities(),
+            **llm_capabilities(LLM_USECASES), "attachment_handlers": ATTACHMENT_HANDLERS,
             **feed_capabilities({"wearable.daily": f"{API}/wearable"})}
     try:
         caps.update(ui.capabilities(SERVICE_BASE_URL))

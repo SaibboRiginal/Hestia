@@ -226,11 +226,11 @@ export class ChronosWeek extends HestiaElement {
   }
 
   private renderReview() {
-    const rows = (this.review || []).filter(r => r.done || r.missed || r.notes?.length);
+    const rows = (this.review || []).filter(r => r.done || r.notes?.length);
     if (!rows.length) return nothing;
     return html`<hxk-card heading=${tr("How the week before went")}>
       ${rows.map(r => html`<div class="r"><hxk-icon name=${areaIcon(r.domain)} size="16"></hxk-icon><div class="grow">
-        <b>${r.label}</b> <span class="small muted">${r.done} ${tr("pl::done")}${r.missed ? tr(' · {0} skipped', r.missed) : ''}</span>
+        <b>${r.label}</b> <span class="small muted">${r.done} ${tr("pl::done")}</span>
         ${(r.notes || []).map((n: string) => html`<div class="small muted">${n}</div>`)}</div></div>`)}
     </hxk-card>`;
   }

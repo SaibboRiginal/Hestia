@@ -69,5 +69,5 @@ class PlutusCoach:
         if s.get("budget"):
             notes.append(f"month: {s['spent']:.2f} of {s['budget']:.2f} {s['currency']}")
         kept = len(with_budget) - len(over)
-        return {"done": kept, "missed": len(over), "notes": notes,
+        return {"done": kept, "notes": notes,
                 "adherence": round(kept / len(with_budget), 2) if with_budget else None}

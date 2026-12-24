@@ -8,6 +8,9 @@ export interface AppearanceNow {
   auto: boolean;
   profile: { key: string; name: string; palette: Record<string, string>; effect: string; background?: string | null };
   why: string;
+  /** What the look hangs on the home, and how she greets on such a day ('' = by the hour). */
+  decor?: { garland: string; topping: string };
+  greeting?: string;
   /** Who lives on the site: the assistant's figure and the pet, null = nobody (`<hx-characters>`). */
   assistant: Character | null;
   pet: Character | null;

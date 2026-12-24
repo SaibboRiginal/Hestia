@@ -21,13 +21,16 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.coach import CoachClient, CoachRouter
+from hestia_common.day_steps import capabilities as day_capabilities, day_router
 from hestia_common.display import action, display, item
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import on_device, page, widget
-from hestia_common.module_kit import ModuleKit, NotFound
+from hestia_common.module_kit import Invalid, ModuleKit, NotFound
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
+from hestia_common.photos import PhotoError
 from hestia_common.transfer import StoreSection, Transfer
 
+from .core.dishes import PHOTO_USE, Dishes
 from .core.service import ESTIMATE_USE, SLOTS, TIMES, Nutrition
 from .core.table import MENU_USE, Table
 
@@ -35,7 +38,7 @@ API = "/api/food"
 kit = ModuleKit("demeter", port=19026, api=API, domain="food", title="Nutrition", store="food-store",
                 tags=("coach",),
                 when_to_use="nutrition: diet, meals eaten, calories, supplements to take",
-                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was EATEN; if no kcal given the assistant estimates them), day summary (food_today), what he is GOING to eat (food_plan, food_week; ideas for one meal food_ideas, for the empty meals of a week food_week_ideas, then food_week_accept only after his yes), shopping list (food_shopping, made by the planned dishes; food_shopping_add, food_bought), supplements with time of day (food_supplements, food_taken).")
+                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was EATEN; if no kcal given the assistant estimates them), day summary (food_today), the dishes he usually eats, also per restaurant (food_usual), what he is GOING to eat (food_plan, food_week; ideas for one meal food_ideas, for the empty meals of a week food_week_ideas, then food_week_accept only after his yes), shopping list (food_shopping, made by the planned dishes; food_shopping_add, food_bought), supplements with time of day (food_supplements, food_taken).")
 app = kit.app
 coach = CoachClient("demeter", kit.hub_url)
 
@@ -51,6 +54,7 @@ def _coach_event(event: str, data: dict) -> None:
 
 food = Nutrition(kit.store, kit.settings.get, tz_name=kit.tz, hub=kit.hub, on_event=_coach_event)
 table = Table(food)
+dishes = Dishes(food, table, API)
 
 
 def _estimate_async(meal: dict) -> None:
@@ -147,6 +151,47 @@ def shopping_drop(iid: str):
     return table.drop(iid)
 
 
+# ── the dishes he eats, the card on the home, the steps on the path (docs/work/2026-12-24-day-in-one-tap) ──
+@app.get(f"{API}/tile")
+def tile():
+    return dishes.tile()
+
+
+@app.get(f"{API}/usual")
+def usual(slot: str = "", place: str = "", limit: int = 12):
+    return dishes.usual(slot, place, limit)
+
+
+@app.post(f"{API}/eat")
+def eat(body: dict = Body(...)):
+    """One tap on a dish; ``id`` comes from the device, so sent twice it is saved once."""
+    meal = dishes.eat(body)
+    _estimate_async(meal)
+    return meal
+
+
+@app.put(f"{API}/dishes/{{did}}")
+def dish_edit(did: str, body: dict = Body(...)):
+    return dishes.edit(did, body)
+
+
+@app.delete(f"{API}/dishes/{{did}}")
+def dish_forget(did: str):
+    return dishes.forget(did)
+
+
+@app.post(f"{API}/dish-photo")
+def dish_photo(body: dict = Body(...)):
+    """What is on the plate (``{name, mime, data_b64}``), with rough numbers. Nothing is saved."""
+    try:
+        return dishes.read_photo(body)
+    except PhotoError as exc:
+        raise Invalid(str(exc))
+
+
+app.include_router(day_router("demeter", dishes.steps, today=food.today))
+
+
 @app.get(f"{API}/meals")
 def meals(day: str = "", days: int = 7):
     return {"items": food.meals(day, days)}
@@ -237,11 +282,19 @@ def _today_display(t: dict) -> dict:
                             for s in t["supplements"] if not s["taken"]][:3])
 
 
-def _meal(text: str, slot: str = "", kcal: int | None = None, protein: int | None = None, date: str = "") -> dict:
-    meal = food.add_meal(text, slot=slot, day=date, kcal=kcal, protein=protein)
+def _meal(text: str, slot: str = "", kcal: int | None = None, protein: int | None = None, date: str = "", place: str = "") -> dict:
+    meal = food.add_meal(text, slot=slot, day=date, kcal=kcal, protein=protein, place=place)
     _estimate_async(meal)
-    return {"saved": True, "id": meal["id"], "slot": meal["slot"], "estimating": meal["kcal"] is None,
+    return {"saved": True, "id": meal["id"], "slot": meal["slot"], "kcal": meal["kcal"], "estimating": meal["kcal"] is None,
             "undo": undo("food_meal_delete", meal=meal["id"])}
+
+
+def _usual(slot: str = "", place: str = "") -> dict:
+    u = dishes.usual(slot, place)
+    rows = u["dishes"]
+    return {**u, "display": display(tr("Your usual dishes"), lines=[] if rows else [tr("None yet: tell me what you eat and I remember it.")], items=[
+        item(d["name"], [f"~{d['kcal']} kcal" if d.get("kcal") else "", d.get("place") or ""]) for d in rows],
+        actions=[action(d["name"], "food_meal", {"text": d["name"], "slot": u["slot"], "place": d.get("place") or ""}) for d in rows[:8]])}
 
 
 def _diet(kcal: int | None = None, protein: int | None = None, rules: str = "", notes: str = "") -> dict:
@@ -345,11 +398,15 @@ kit.tools([
             handler=lambda date="": (lambda t: {**t, "display": _today_display(t)})(table.today(date)),
             title="Today", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Meals", "primary": 1}),
     MCPTool(name="food_meal", description=("Log a meal: text (what), slot breakfast|lunch|dinner|snack, kcal and protein if known "
-                                            "(otherwise the assistant estimates them)."),
+                                            "(otherwise the assistant estimates them; a dish said before keeps its numbers), place = the restaurant, if any. "
+                                            "Never ask for grams."),
             parameters={"type": "object", "properties": {"text": S, "slot": {"type": "string", "enum": list(SLOTS)},
-                                                         "kcal": I, "protein": I, "date": S}, "required": ["text"]},
+                                                         "kcal": I, "protein": I, "date": S, "place": S}, "required": ["text"]},
             handler=_meal, title="Log meal", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Meals", "primary": 2}),
+    MCPTool(name="food_usual", description="The dishes the user usually eats, with rough kcal: for a part of the day (slot) or at a restaurant (place).",
+            parameters={"type": "object", "properties": {"slot": {"type": "string", "enum": list(SLOTS)}, "place": S}},
+            handler=_usual, title="Usual dishes", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Meals", "primary": 3}),
     MCPTool(name="food_meals", description="Meals of the last days (days, default 7).",
             parameters={"type": "object", "properties": {"days": I}},
             handler=lambda days=7: {"items": food.meals("", days)}, title="Meals", clients=["telegram", "ui"],
@@ -418,23 +475,26 @@ kit.tools([
 
 transfer = Transfer("demeter", kit.hub, sections=[
     StoreSection("diet", "Diet", kit.store, ["diet"], icon="leaf"),
-    StoreSection("meals", "Meals", kit.store, ["meal", "plan", "shop"], icon="list", title=lambda r: r["data"].get("text", "")),
+    StoreSection("meals", "Meals", kit.store, ["meal", "plan", "shop", "dish", "dish_seed"], icon="list", title=lambda r: r["data"].get("text", "")),
     StoreSection("supplements", "Supplements", kit.store, ["supplement", "intake"], icon="droplet",
                  title=lambda r: r["data"].get("name", "")),
 ])
 app.include_router(transfer.router())
-kit.caps.update({**recap.capabilities(), **llm_capabilities([
+kit.caps.update({**recap.capabilities(), **day_capabilities(), **llm_capabilities([
+    usecase(PHOTO_USE, "Nutrition · a dish from its photo", chain="vision", help="Name and rough kcal of what is on the plate."),
     usecase(ESTIMATE_USE, "Nutrition · kcal estimate", chain="fast",
             help="Estimates kcal and protein of a meal described in words."),
     usecase(MENU_USE, "Nutrition · ideas for meals", chain="fast",
             help="Finds dishes for the next meal and for the empty meals of the week, and what to buy for them.")])})
 kit.capabilities(transfer.capabilities)
 kit.webui(offline=on_device(writes=[
-            f"POST {API}/meals", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
+            f"POST {API}/meals", f"POST {API}/eat", f"PUT {API}/dishes/*", f"DELETE {API}/dishes/*", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
             f"PUT {API}/plan", f"DELETE {API}/plan", f"POST {API}/shopping", f"PUT {API}/shopping/*",
             f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
-          pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today",
+          pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today", tile={"source": f"{API}/tile", "rank": 40},
                       help="What you ate today and what is left, an idea for the next meal, the supplements to take."),
+                 page("eat", "What did you eat?", element="demeter-eat", icon="bowl", order=80, parent="today", detail=True,
+                      help="Your usual dishes, one tap each, also per restaurant."),
                  page("week", "The week at the table", element="demeter-week", icon="calendar", order=81, parent="today", detail=True,
                       help="What you are going to eat day by day, and the shopping list that comes out of it."),
                  page("supplements", "Supplements", element="demeter-supplements", icon="droplet", order=82, parent="today", detail=True),

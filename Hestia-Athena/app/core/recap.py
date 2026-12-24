@@ -105,7 +105,7 @@ def build_prompt(pieces: list[dict], moment: str, day: date, nxt: date, style: s
     facts: list[str] = []
     for p in pieces:
         title = str(p.get("title") or p.get("module") or "")
-        for key, tag in (("done", "done"), ("handled", "done by you, the assistant"), ("missed", "skipped"), ("next", "next")):
+        for key, tag in (("done", "done"), ("handled", "done by you, the assistant"), ("missed", "failed"), ("next", "next")):
             for t in _lines(p.get(key)):
                 facts.append(f"[{title}|{tag}] {t}")
         if p.get("note"):
@@ -150,15 +150,15 @@ class RecapComposer:
         env = resp.json() if resp.content else {}
         return int((env or {}).get("status_code", 500)), (env or {}).get("payload")
 
-    def sources(self) -> list[tuple[str, str]]:
-        """``(service, path)`` of every registered service that declares ``recap_endpoint``."""
+    def sources(self, capability: str = "recap_endpoint") -> list[tuple[str, str]]:
+        """``(service, path)`` of every registered service that declares ``capability``."""
         resp = self._http.get(f"{self.hub}/registry/services", timeout=6)
         resp.raise_for_status()
         services = (resp.json() or {}).get("services") or []
         out: list[tuple[str, str]] = []
         for svc in services if isinstance(services, list) else []:
             name = str((svc or {}).get("name") or "").strip()
-            path = str(((svc or {}).get("capabilities") or {}).get("recap_endpoint") or "").strip()
+            path = str(((svc or {}).get("capabilities") or {}).get(capability) or "").strip()
             if name and path and str((svc or {}).get("status") or "online").lower() != "offline":
                 out.append((name, path))
         return sorted(set(out))

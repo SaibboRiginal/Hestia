@@ -4,6 +4,7 @@
  */
 import { definePlugin } from '@hestia/webui-sdk';
 import { HerculesPicker } from './picker';
+import { HerculesDone } from './done';
 import { HerculesWeek } from './week';
 import { HerculesLive } from './live';
 import { HerculesAdapt } from './adapt';
@@ -19,6 +20,7 @@ import {
 definePlugin({
   'hercules-picker': HerculesPicker,
   'hercules-week': HerculesWeek,
+  'hercules-done': HerculesDone,
   'hercules-live': HerculesLive,
   'hercules-adapt': HerculesAdapt,
   'hercules-templates': HerculesTemplates,

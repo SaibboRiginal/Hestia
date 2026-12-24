@@ -528,6 +528,12 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 4. Assistant's diary: page or tool `athena_diary` → Athena → Hermes (notices), every `recap_endpoint` (`handled`), Archive (learning, observations) → one
    line of time; an answer → Athena → Hermes → the module that asked. «What I know about you» → Athena → Oracle `/api/ui/memory` → Archive.
 
+### The day in one tap 2026-12-24 (dossier `docs/work/2026-12-24-day-in-one-tap`)
+1. Home: site → `GET .../tile` of the modules that declare one (Wardrobe, Self care, Training, Nutrition, House hunting, Expenses) → living cards.
+2. Path: 06:15 Chronos `athena.today.prepare` → Athena → `GET /api/module/day` of every module with `day_endpoint` + Chronos day → Oracle writes the sentence. Silent.
+3. Tap (site or Telegram): Athena `POST /api/athena/day/do` → the module's own call → the day read again. Without network: site → the module's call waits on the device.
+4. Workout, dish, outfit: page → `POST /api/hercules/done`, `/api/food/eat`, `/api/wardrobe/wears` with the device's id and time → Archive.
+
 ### Errors in the answers 2026-12-23 (dossier `docs/work/2026-12-23-github-notices`)
 Service or MCP tool fails → the whole exception in the log → the answer carries `hestia_common.errors.why(exc)`: the message
 when it was raised on purpose, only the kind (`ConnectionError`) when it comes from a library. Since 2026-12-24 also for the

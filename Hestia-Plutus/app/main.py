@@ -30,7 +30,7 @@ except ModuleNotFoundError:
         sys.path.insert(0, str(_shared))
     from hestia_common.logging_utils import create_log_control_router, setup_service_logging
 
-from hestia_common import recap
+from hestia_common import recap, tiles
 from hestia_common.display import action, display, item, localized, money
 _amount = money
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
@@ -310,6 +310,15 @@ def transaction_delete(id: str):
 @app.get(f"{API}/summary")
 def summary(month: str = ""):
     return plutus.summary(month)
+
+
+@app.get(f"{API}/tile")
+def tile():
+    """The card on the home, only if the owner adds it. ``keep`` false: money is never kept on a device."""
+    s = plutus.summary()
+    if s.get("free") is not None:
+        return tiles.tile(tr("still to spend"), value=money(s["free"], currency=s["currency"]), figure=tiles.fill(s["spent"], s["budget"]), keep=False)
+    return tiles.tile(tr("spent this month"), value=money(s["spent"], s["currency"]), keep=False)
 
 
 @app.get(f"{API}/stats")
@@ -705,7 +714,7 @@ ui = PluginClient("plutus", title="Expenses", icon="wallet", color="green",
 ui.webui(
     entry="plutus.js", api_prefix=f"{API}/",
     searches=[search("transactions", "Expenses", f"{API}/search/transactions", icon="wallet", order=60)],
-    pages=[page("overview", "Expenses", element="plutus-overview", icon="wallet", order=60, badge={"source": f"{API}/summary", "field": "to_review"},
+    pages=[page("overview", "Expenses", element="plutus-overview", icon="wallet", order=60, tile={"source": f"{API}/tile", "rank": 0}, badge={"source": f"{API}/summary", "field": "to_review"},
                 help="How much you can still spend, what you spent day by day, one envelope per category."),
            # every page below is in the side bar that the plugin draws (ui/src/side.ts), not in the site's list
            *(page(id_, title, element=element, detail=True, parent="overview") for id_, title, element in (

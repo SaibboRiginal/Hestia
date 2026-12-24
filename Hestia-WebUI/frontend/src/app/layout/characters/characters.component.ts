@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, com
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { IconComponent, ToastService } from '../../ui';
 import { assistantName, tr, TrPipe } from '../../core/i18n';
+import { OwnerPrefsService } from '../../core/prefs/owner-prefs.service';
 import { AppearanceService } from '../../services/appearance.service';
 import { ChatService } from '../../services/chat.service';
 import { LiveVoiceService } from '../../services/live-voice.service';
@@ -19,16 +20,10 @@ import { World, deepActive, deepHit } from './world';
 
 /** Changes of direction in one hand: from here on it was shaken. */
 const SHAKEN = 5;
-const HOME = 'hx.assistant.place';
 /** Away at least this long = a return worth a little scene (minutes). */
 const AWAY = 10;
-/** Where the owner put the assistant, as shares of the window (this browser). */
-function readHome(): { fx: number; fy: number } | null {
-  try {
-    const p = JSON.parse(localStorage.getItem(HOME) || 'null');
-    return p && typeof p.fx === 'number' && typeof p.fy === 'number' ? p : null;
-  } catch { return null; }
-}
+/** A narrow screen keeps its own place for the assistant: beside the bar of a phone is not beside a wide page. */
+const screenKind = () => (window.innerWidth <= 860 ? 'phone' : 'wide');
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** What a click is for when it lands on one of these; anywhere else it is a call to the pet. */
 const PRESSED = 'button, a, input, select, textarea, label, summary, video, canvas, [role], [contenteditable], [tabindex], hx-characters';
@@ -140,6 +135,7 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
 export class CharactersComponent {
   readonly look = inject(AppearanceService);
   readonly mascot = inject(MascotService);
+  private prefs = inject(OwnerPrefsService);
   private chat = inject(ChatService);
   private live = inject(LiveVoiceService);
   private voice = inject(VoiceService);
@@ -366,7 +362,8 @@ export class CharactersComponent {
     this.seatZoom = 1;
     if (!el) { this.leftSeat = false; return null; }
     const r = el.getBoundingClientRect();
-    if (this.leftSeat || !r.width || r.top < -20 || r.bottom > window.innerHeight) return null;
+    const pane = el.closest('.pane')?.getBoundingClientRect();              // a page that scrolls inside itself
+    if (this.leftSeat || !r.width || r.top < (pane ? pane.top : 0) - 20 || r.bottom > (pane ? pane.bottom + 24 : window.innerHeight)) return null;
     // She fits the seat whatever figure she has: a tall one must not stand on the words or on the box under it.
     const tall = PAGE.assistant.tall * this.unit;
     this.seatZoom = Math.min(Number((el as HTMLElement).dataset['zoom']) || 1, r.height * 1.1 / tall);
@@ -474,8 +471,13 @@ export class CharactersComponent {
   private get unit(): number { return this.mascot.size() * (window.innerWidth <= 860 ? .75 : 1); }
 
   // ── the assistant's place ─────────────────────────────────────────────────
+  /** Where the owner put her, as shares of the window. */
+  private kept(): { fx: number; fy: number } | null {
+    const p = this.prefs.get('characters')['place']?.[screenKind()];
+    return typeof p?.fx === 'number' && typeof p.fy === 'number' ? p : null;
+  }
   private homeNow(): { x: number; y: number } {
-    const h = readHome(), w = window.innerWidth, v = window.innerHeight, phone = w <= 860;
+    const h = this.kept(), w = window.innerWidth, v = window.innerHeight, phone = w <= 860;
     const c = this.herSprite.char, tall = (c?.frame.h ?? 60) * this.scale('assistant');
     const x = clamp((h?.fx ?? 1 - (phone ? 44 : 62) / w) * w, 26, w - 26);
     const y = clamp((h?.fy ?? 1 - (tall / 2 + (phone ? 70 : 10)) / v) * v, 40, v - 30);
@@ -544,7 +546,7 @@ export class CharactersComponent {
     this.leftSeat = true;                                               // dragged off its seat on «Today»: it stays where it was put
     this.her.settle(this.her.x, this.her.y);
     this.wantScan = true;
-    try { localStorage.setItem(HOME, JSON.stringify({ fx: this.her.x / window.innerWidth, fy: this.her.y / window.innerHeight })); } catch { /* kept for this visit only */ }
+    this.prefs.patch('characters', { place: { ...this.prefs.get('characters')['place'], [screenKind()]: { fx: this.her.x / window.innerWidth, fy: this.her.y / window.innerHeight } } });
     this.tellPlace();
   }
 

@@ -1,7 +1,7 @@
 """Reflection signals (docs/work/2026-10-20-layered-reflection): short deterministic facts about the user's
 training + weekly series, published to Archive through ``hestia_common.signals_client``.
 
-Nothing new is judged here: stall, low energy, missed days, PRs and goals come from the engines the summary already
+Nothing new is judged here: stall, low energy, PRs and goals come from the engines the summary already
 uses; this file only picks what is worth a signal and words it (owner's language, «Training», never the module name).
 """
 from __future__ import annotations
@@ -54,31 +54,6 @@ def low_checkins(h: "Hercules", today: date) -> list[dict]:
     return [c for _, c in sorted(by_day.items()) if c["energy"] <= LOW_ENERGY]
 
 
-def missed_streak(h: "Hercules", today: date, lookback: int = 28) -> list[date]:
-    """Planned program days missed in a row, most recent first (before today). A done day ends the streak; a day
-    the user skipped or moved is his decision: it neither counts nor breaks it."""
-    prog = h.active_program()
-    if not prog or prog.get("mode") != "weekly":
-        return []
-    weekdays = {x.get("weekday") for x in prog.get("days") or []}
-    data = h.data()
-    done = {local_date(s.get("started_at"), h.tz) for s in data.sessions}
-    plans = {p["date"]: p for p in h.store.items("plan")}
-    out = []
-    for i in range(1, lookback + 1):
-        d = today - timedelta(days=i)
-        if d in done:
-            break
-        if d.weekday() not in weekdays or (plans.get(d.isoformat()) or {}).get("status") in ("skipped", "moved"):
-            continue
-        out.append(d)
-    return out
-
-
-def _fmt_day(d: date) -> str:
-    return f"{weekday_name(d.weekday())[:3]} {d.day}"
-
-
 def evaluate(h: "Hercules", today: date | None = None) -> tuple[list[dict], list[dict]]:
     """The current set of signals and the weekly metrics (last ``WEEKS`` ISO weeks)."""
     h.store.refresh()
@@ -95,11 +70,6 @@ def evaluate(h: "Hercules", today: date | None = None) -> tuple[list[dict], list
     if len(low) >= DELOAD_CHECKINS:
         out.append(signal("deload", tr("Low energy {0} times in 7 days: consider a deload week", len(low)),
                           kind="trend", severity="warning", metrics={"low_checkins": len(low)}, page="training"))
-    missed = missed_streak(h, today)
-    if len(missed) >= 2:
-        out.append(signal("missed_streak", tr("{0} scheduled workouts skipped in a row (last {1})", len(missed), _fmt_day(missed[0])), kind="streak",
-                          severity="high" if len(missed) >= 4 else "warning", metrics={"missed": len(missed)},
-                          page="training"))
     seen = set()
     for pr in records.recent_prs(data, PR_DAYS, h.formula(), limit=20):
         if pr["exercise_id"] in seen:
@@ -173,11 +143,6 @@ def detail(h: "Hercules", topic: str, today: date | None = None) -> str | None:
             return None
         return tr("Workout · {0}, recent records: ", _name(data, ref)) + "; ".join(
             tr("{0} {1} (before {2})", p['label'], progression.fmt_kg(p['value']), progression.fmt_kg(p.get('previous'))) for p in prs)
-    if topic == "missed_streak":
-        missed = missed_streak(h, today)
-        if not missed:
-            return None
-        return tr("Workout · scheduled days skipped in a row: {0}", ', '.join(_fmt_day(d) for d in missed))
     if topic == "deload":
         low = low_checkins(h, today)
         if not low:

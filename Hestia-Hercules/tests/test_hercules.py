@@ -226,24 +226,24 @@ def test_recap_lists_today_session_and_tomorrow_plan(hc):
     facts = hc.recap(today, tomorrow)
     assert facts["done"] and facts["done"][0]["text"].startswith("Push A: ")
     assert facts["next"] and facts["next"][0]["text"].startswith("Push A")
-    assert facts["missed"] == []
+    assert "missed" not in facts
 
 
-def test_recap_planned_day_without_session_is_missed(hc):
+def test_recap_planned_day_without_session_says_nothing(hc):
     t = _template(hc)
     today = hc.today()
     hc.save("program", {"name": "Settimana", "mode": "weekly", "active": True,
                         "days": [{"weekday": today.weekday(), "template_id": t["id"]}]})
     facts = hc.recap(today, today + timedelta(days=1))
-    assert facts["done"] == [] and "non fatto" in facts["missed"][0]["text"]
+    assert facts["done"] == [] and "missed" not in facts and facts["note"] == ""
     hc.skip_day(today.isoformat())
-    assert hc.recap(today, today + timedelta(days=1))["missed"][0]["text"] == "Allenamento saltato"
+    assert "saltat" not in str(hc.recap(today, today + timedelta(days=1))).lower()
 
 
 def test_recap_quiet_day_is_empty(hc):
     today = hc.today()
     facts = hc.recap(today, today + timedelta(days=1))
-    assert facts == {"done": [], "missed": [], "next": [], "note": ""}
+    assert facts == {"done": [], "next": [], "note": ""}
 
 
 # ── weekly plan coach (SPEC docs/work/2026-10-20-coach-of-every-kind §7.1) ──────

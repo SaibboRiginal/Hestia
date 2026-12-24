@@ -1,12 +1,13 @@
 """«Today»: the day put together and one sentence about it (dossier ``docs/work/2026-12-22-today-page``).
 
 - times: Chronos ``GET /api/agenda/day`` (the owner's calendar, his reminders, the weekly plan, special days);
+- the steps of the modules (``core/path.py``): get dressed, face, training, meals, each with its call;
 - the rest: the same pieces of the daily recap, asked for today only: what has no time, what is done, what the
   assistant did by itself (``handled``), the offers of the modules (``actions``);
 - sentence: Oracle ``/api/llm/generate``, use case ``athena.today``, ``voice: true``. It is kept until the next thing,
   what is done or the part of the day changes; the facts never wait for it (a fixed sentence stands in).
 
-Nothing here is written anywhere: the page and Telegram («Today») read it when they are opened.
+A job prepares it every morning without a word (``athena.today.prepare``). Only «not today» of a step is kept, for that day.
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ from typing import Any, Callable
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+from . import path as path_
 from .recap import RecapComposer, _lines, day_label
 
 logger = logging.getLogger("hestia_athena")
@@ -52,8 +54,9 @@ def _names(text: str) -> tuple[str, list[str]]:
     return head + sep, [n.strip() for n in _NAMES.split(tail) if n.strip()]
 
 
-def assemble(day_items: list[dict], pieces: list[dict], *, hour: int) -> dict[str, Any]:
-    """Pure: the timed day + the pieces → the lists of the page, nothing said twice."""
+def assemble(day_items: list[dict], pieces: list[dict], *, hour: int, told: set[str] = frozenset()) -> dict[str, Any]:
+    """Pure: the timed day + the pieces → the lists of the page, nothing said twice. ``told`` = modules whose steps are
+    already on the path: of their piece only what the assistant did, the offers and the note are left."""
     timeline = []
     closed = {(i.get("module"), i.get("title"), i.get("at")) for i in day_items if i.get("state") == "done"}
     for i in day_items:                                  # planned again after it was done: said once, as done
@@ -75,6 +78,10 @@ def assemble(day_items: list[dict], pieces: list[dict], *, hour: int) -> dict[st
         if hour >= EVENING_HOUR:
             offers += [{**base, **a} for a in p.get("actions") or [] if isinstance(a, dict) and a.get("label")]
         if module in OWN_PLACE:
+            continue
+        if module in told:
+            if p.get("note"):
+                loose.append({**base, "text": str(p["note"]), "tone": ""})
             continue
         for t in _lines(p.get("done")):
             head, names = _names(t)
@@ -109,7 +116,7 @@ def assemble(day_items: list[dict], pieces: list[dict], *, hour: int) -> dict[st
                                      for i in timeline if i.get("module") == module):
             loose.append({**base, "text": str(p["note"]), "tone": ""})
 
-    timeline.sort(key=lambda i: (not i.get("all_day"), str(i.get("at") or "")))
+    timeline = path_.ordered(timeline)
     found = False
     for i in timeline:                                   # one «next» only, after what the pieces changed
         if i.get("state") in ("next", "later"):
@@ -128,7 +135,7 @@ def fixed_sentence(facts: dict[str, Any]) -> str:
         return tr("I can't read the calendar right now.")
     nxt = next((i for i in facts["timeline"] if i.get("state") == "next"), None)
     if nxt:
-        return tr("Next, at {0}: {1}.", _hhmm(nxt.get("at")), nxt["title"])
+        return tr("Next, at {0}: {1}.", _hhmm(nxt.get("at")), nxt["title"]) if nxt.get("at") else tr("Next: {0}.", nxt["title"])
     if any(not i.get("all_day") for i in facts["timeline"]):
         return tr("Nothing else planned for today.")
     return tr("A free day: nothing planned.")
@@ -136,7 +143,7 @@ def fixed_sentence(facts: dict[str, Any]) -> str:
 
 def fingerprint(facts: dict[str, Any], day: date, part: str) -> str:
     """The sentence is worth writing again only when one of these changes."""
-    items = [(i.get("at"), i.get("title"), i.get("state") if i.get("state") in ("done", "skipped", "next") else "")
+    items = [(i.get("at"), i.get("title"), i.get("state") if i.get("state") in ("done", "next") else "")
              for i in facts["timeline"]]
     key = [day.isoformat(), part, items, len(facts["done"]), *(["unread"] if facts.get("unread") else [])]
     return hashlib.sha256(json.dumps(key, ensure_ascii=False, default=str).encode()).hexdigest()[:16]
@@ -144,10 +151,10 @@ def fingerprint(facts: dict[str, Any], day: date, part: str) -> str:
 
 def build_prompt(facts: dict[str, Any], now: datetime, part: str) -> str:
     """Caveman prompt: facts as compact lines. Private ones (mood) stay on their line of the page: never in the title."""
-    state = {"done": "done", "skipped": "skipped", "past": "already over", "next": "NEXT", "later": "later"}
+    state = {"done": "done", "past": "already over", "next": "NEXT", "later": "later"}
     rows = []
     for i in facts["timeline"][:14]:
-        when = "all day" if i.get("all_day") else _hhmm(i.get("at"))
+        when = "all day" if i.get("all_day") else _hhmm(i.get("at")) or str(i.get("slot") or "no time")
         tag = state.get(str(i.get("state") or ""), "today")
         rows.append(f"[{when}|{tag}] {i['title']}" + (f" ({i['detail'][:80]})" if i.get("detail") else ""))
     rows += [f"[no time] {x['area']}: {x['text'][:120]}" for x in facts["loose"] if not x.get("private")][:6]
@@ -181,6 +188,10 @@ class TodayView:
         self._facts: tuple[float, dict[str, Any]] | None = None
         self._sentence: tuple[str, str] = ("", "")       # (fingerprint, text)
         self._failed: tuple[str, float] = ("", 0.0)      # (fingerprint, when)
+        self.steps = path_.Steps(recap)
+        self._not_today: tuple[str, set[str]] = ("", set())      # (day, steps he does not want today)
+        self._skipped: dict[str, tuple[str, dict]] = {}          # step → (module, call that brings it back), until the restart
+        self.on_change: Callable[[], Any] = lambda: None
 
     def _day_items(self, day: date) -> list[dict] | None:
         """The timed things of the day; None = the calendar did not answer (never «nothing planned»)."""
@@ -199,14 +210,78 @@ class TodayView:
                 return self._facts[1]
             now = self._now()
             day = now.date()
-            with ThreadPoolExecutor(max_workers=2) as pool:
-                items, pieces = pool.submit(self._day_items, day), pool.submit(self.recap.collect, day, day)
-                timed = items.result()
-                out = assemble(timed or [], pieces.result(), hour=now.hour)
+            with ThreadPoolExecutor(max_workers=3) as pool:
+                items, pieces, steps = (pool.submit(self._day_items, day), pool.submit(self.recap.collect, day, day),
+                                        pool.submit(self.steps.collect, day))
+                timed, answers = items.result(), steps.result()
+                laid = path_.lay(timed or [], answers, now=now if now.tzinfo else now.astimezone(), skipped=self.not_today(day))
+                out = assemble(laid, pieces.result(), hour=now.hour, told={a["module"] for a in answers})
             out.update(unread=timed is None, date=day.isoformat(), part=part_of_day(now.hour))
             out["key"] = fingerprint(out, day, out["part"])
             self._facts = (time.monotonic(), out)
             return out
+
+    # ── what he does with a step ────────────────────────────────────────────
+    def not_today(self, day: date) -> set[str]:
+        return set(self._not_today[1]) if self._not_today[0] == day.isoformat() else set()
+
+    def kept(self) -> dict[str, Any]:
+        return {"day": self._not_today[0], "steps": sorted(self._not_today[1])}
+
+    def take_kept(self, kept: dict[str, Any]) -> None:
+        day, steps = str(kept.get("day") or ""), set(kept.get("steps") or [])
+        self._not_today = (day, steps | self._not_today[1]) if day == self._not_today[0] or not self._not_today[0] else self._not_today
+
+    def act(self, what: str, ref: str, tapped: str = "") -> dict[str, Any]:
+        """``do`` · ``undo`` · ``skip`` a step (its id or his words). The module does it; «not today» of a step without its own
+        call is kept here until midnight. Answers the day as it is afterwards."""
+        day = self._now().date()
+        if tapped and tapped != day.isoformat():         # tapped without network on a day that is over: nothing is left to do
+            return {"done": True, "what": what, "id": ref, "title": "", "day": self.view()}
+        if what == "undo" and ref in self.not_today(day):
+            self._not_today[1].discard(ref)
+            self.on_change()
+            return {"done": True, "what": what, "id": ref, "title": "", "day": self.view()}
+        if what == "undo" and ref in self._skipped:
+            module, back = self._skipped.pop(ref)
+            return self._call({"module": module, "ref": ref, "title": ""}, back, what)
+        step = path_.find(self.facts()["timeline"], ref)
+        if not step and tapped and what == "skip":       # its hour went by meanwhile: it is not on the path any more
+            return {"done": True, "what": what, "id": ref, "title": "", "day": self.view()}
+        if not step:
+            return {"done": False, "error": tr("I don't find this in your day.")}
+        call = step.get("own_skip" if what == "skip" else what)
+        if call:
+            out = self._call(step, call, what)
+            if what == "skip" and out["done"] and call.get("back"):
+                self._skipped[step["ref"]] = (step["module"], call["back"])
+            return {**out, "can_undo": bool(call.get("back"))} if what == "skip" else out
+        elif what == "skip" and step.get("kind") == "step":
+            self._not_today = (day.isoformat(), self.not_today(day) | {step["ref"]})
+            self.on_change()
+        else:
+            return {"done": False, "open": {"module": step["module"], "page": step["page"]}, "title": step["title"], "label": step.get("label") or ""}
+        logger.info("event=day_step what=%s step=%s", what, step["ref"])
+        return {"done": True, "what": what, "id": step["ref"], "title": step["title"], "can_undo": True, "day": self.view()}
+
+    def _call(self, step: dict, call: dict, what: str) -> dict[str, Any]:
+        """The module does it; the answer is the day as it is afterwards."""
+        try:
+            status, got = self.recap._route(step["module"], call["method"], call["path"], body=call.get("body"), timeout=15)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("event=day_step_failed what=%s step=%s error=%s", what, step["ref"], exc)
+            status, got = 503, None
+        if status >= 400:
+            said = (got or {}).get("detail") if isinstance(got, dict) else ""
+            return {"done": False, "error": str(said or tr("It didn't work, try again in a moment."))}
+        self._facts = None
+        logger.info("event=day_step what=%s step=%s", what, step["ref"])
+        return {"done": True, "what": what, "id": step["ref"], "title": step["title"], "day": self.view()}
+
+    def prepare(self) -> dict[str, Any]:
+        """The morning job: the day is read and its sentence written before he opens it. Nobody is told."""
+        facts = self.view()
+        return {"items": len(facts["timeline"]), "written": self.write()["written"]}
 
     def view(self) -> dict[str, Any]:
         """The page: facts now; ``headline.written`` false = ask :meth:`write` for the assistant's own sentence."""
@@ -250,8 +325,8 @@ def telegram_card(view: dict[str, Any], waiting: int = 0) -> dict[str, Any]:
 
     rows = []
     for i in view["timeline"]:
-        when = tr("all day") if i.get("all_day") else _hhmm(i.get("at"))
-        mark = {"done": tr("alt3::done"), "skipped": tr("alt3::skipped")}.get(str(i.get("state") or ""), "")
+        when = path_.when(i)
+        mark = tr("alt3::done") if i.get("state") == "done" else ""
         rows.append(item(f"{when} {i['title']}", [mark or i.get("detail")],
                          tone="success" if i.get("state") == "done" else "info" if i.get("state") == "next" else ""))
     rows += [item(x["text"], tone=x["tone"] if x.get("tone") in ("warning", "danger") else "") for x in view["loose"]]
@@ -262,6 +337,8 @@ def telegram_card(view: dict[str, Any], waiting: int = 0) -> dict[str, Any]:
     if view["handled"]:
         lines.append(tr("I took care of it: ") + "; ".join(x["text"] for x in view["handled"][:4]))
     offers = [action(o["label"], o["command"]) for o in view["offers"] if o.get("command")]
+    todo = [i for i in view["timeline"] if i.get("kind") == "step" and i.get("state") in ("next", "later") and i.get("do")]
+    offers = [*(action(tr("Done: {0}", i["title"]), "day_step", {"step": i["ref"], "what": "do"}) for i in todo[:4]), *offers]
     return display(tr("Your day"), lines=lines, items=rows[:14],
                    footer=tr("and {0} more", len(rows) - 14) if len(rows) > 14 else "",
                    actions=[*offers, action(tr("New event"), "create_event")])

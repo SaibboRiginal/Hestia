@@ -35,10 +35,14 @@ from tools.geocoding import haversine_km
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
+    from hestia_common import tiles
+    from hestia_common.day_steps import step
     from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
 except ModuleNotFoundError:  # local run outside Docker
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
+    from hestia_common import tiles
+    from hestia_common.day_steps import step
     from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
 
 logger = logging.getLogger("hestia_scout.ui")
@@ -70,7 +74,7 @@ plugin.webui(
     offline=on_device(prices=True),
     entry="scout.js", api_prefix="/api/ui/",
     pages=[
-        page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20,
+        page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20, tile={"source": "/api/ui/tile", "rank": 60},
              help="The houses that look like the one you want, as pictures or on the map, with favourites and visits."),
         page("houses/:id", "Listing", element="scout-listing", parent="houses", detail=True),
         page("stats", "Prices of the area", element="scout-stats", icon="chart", order=21, parent="houses", detail=True,
@@ -470,6 +474,20 @@ class ListingPatch(BaseModel):
     status: str | None = None        # ListingStatus value
 
 
+def to_look_at(views: list[dict]) -> list[dict]:
+    """The new houses he has not marked yet, the newest first."""
+    return sorted((v for v in filter_views(views, days=NEW_DAYS) if not v["flag"]), key=SORTS["new"][0], reverse=True)
+
+
+def day_steps(views: list[dict], day, today) -> list[dict]:
+    """The path of the day (docs/work/2026-12-24-day-in-one-tap): the new houses to look at. Visits are in the calendar."""
+    new = to_look_at(views) if day == today else []
+    if not new:
+        return []
+    return [step("new", tr("Look at the new houses"), detail=tr("one new house") if len(new) == 1 else tr("{0} new houses", len(new)), icon="map-pin",
+                 page="houses", slot="any", rank=70)]
+
+
 def recap_facts(views: list[dict], day) -> dict:
     """Facts for the daily recap (docs/work/2026-10-20-daily-recap): listings that arrived on ``day``
     (local date), the first ones named. Viewings live in the calendar, so they come from the agenda piece."""
@@ -595,14 +613,20 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
     @router.get("/quick/new")
     def quick_new(limit: int = Query(3, ge=1, le=10)):
         """Chips for the Home strip: newest listings not yet marked (tap = Favorite)."""
-        items = [v for v in filter_views(store.views(), days=NEW_DAYS) if not v["flag"]]
-        items.sort(key=SORTS["new"][0], reverse=True)
         chips = []
-        for v in items[:limit]:
+        for v in to_look_at(store.views())[:limit]:
             hint = " · ".join(x for x in (v["city"], money(v["price"]) if v["price"] else "",
                                           f"{v['surface_m2']:g} m²" if v["surface_m2"] else "") if x)
             chips.append({"id": v["id"], "label": str(v["title"])[:48], "icon": "home", "state": "todo", "hint": hint})
         return chips
+
+    @router.get("/tile")
+    def tile():
+        """The living card on the home: how many new houses wait for a look."""
+        new = to_look_at(store.views())
+        if not new:
+            return tiles.tile(tr("no new houses"))
+        return tiles.tile(tr("new house") if len(new) == 1 else tr("new houses"), value=str(len(new)))
 
     @router.post("/cycle")
     def cycle():

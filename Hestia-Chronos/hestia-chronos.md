@@ -634,3 +634,7 @@ declares `params.calendar = {layer, label, detail, page}`. Public holidays: libr
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### The past only with what was done (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+The recap piece no longer lists what was skipped (only what a job of the assistant failed to do), the week coach tells the model only what was done, and
+`GET /api/agenda/day` gives plan items their `need_id`, so that the step of the module takes their hour on the path of the day.

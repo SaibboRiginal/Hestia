@@ -37,8 +37,10 @@ from hestia_common.settings_client import SettingsClient, setting
 from hestia_common.signals_client import Signals, signals_rule
 
 from .core import domain
+from .core.day import WardrobeDay
 from .core.hub import Hub, HubError
 from hestia_common.photos import PhotoError
+from hestia_common.day_steps import capabilities as day_capabilities, day_router
 from .core.service import NotFound, Wardrobe
 from .core.store import Store, StoreUnavailable
 
@@ -356,6 +358,32 @@ def _recap_piece(day, nxt) -> dict:
 app.include_router(recap.recap_router("wardrobe", _recap_piece, today=lambda: wardrobe.today()))
 
 
+# ── the owner's day: card on the home, step on the path (docs/work/2026-12-24-day-in-one-tap) ──
+day = WardrobeDay(wardrobe, API)
+
+
+def _day_steps(d):
+    _refresh()
+    return day.steps(d)
+
+
+app.include_router(day_router("wardrobe", _day_steps, today=lambda: wardrobe.today()))
+
+
+@app.get(f"{API}/tile")
+def tile():
+    _refresh()
+    return day.tile()
+
+
+@app.get(f"{API}/dress")
+def dress():
+    """The page «Get dressed»: what is on today, or the ideas for the weather with a picture each."""
+    _refresh()
+    ideas, on = day.ideas(), day.worn(wardrobe.today())
+    return {**ideas, "worn": on, "degrees": day.degrees(ideas.get("weather"))}
+
+
 @app.get("/api/module/context")
 def module_context(budget: int = 400, topic: str = ""):
     """Assistant context contract (SPEC §6.2): a short caveman line Oracle may include. ``topic`` = a signal key
@@ -559,7 +587,10 @@ ui.webui(
     entry="wardrobe.js", api_prefix=f"{API}/",
     searches=[search("clothes", "Clothes", f"{API}/search/clothes", icon="shirt", order=70)],
     pages=[page("start", "Wardrobe", element="wardrobe-start", icon="shirt", order=50, inside="Start from an item",
+                tile={"source": f"{API}/tile", "rank": 10},
                 help="Touch an item and see every outfit that uses it."),
+           page("today", "Get dressed", element="wardrobe-dress", icon="sparkle", order=49, parent="start",
+                help="Three ideas for the weather of today: scroll, and say which one you wear."),
            page("outfit", "My outfits", element="wardrobe-outfits", icon="grid", order=51, parent="start"),
            page("pieces", "All items", element="wardrobe-pieces", icon="shirt", order=52, parent="start",
                 help="All your items with photos, filters and search."),
@@ -923,7 +954,7 @@ LLM_USECASES = [llm_usecase("wardrobe.photo", "Wardrobe · item photos", chain="
 def _registration() -> dict:
     caps = {"when_to_use": "clothes, wardrobe, outfits, what to wear", "manual": "Wardrobe items with photos, outfits, suggestions based on weather and plans.",
             "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp", "module_tool_domains": ["wardrobe"],
-            "context_endpoint": "/api/module/context", "attachment_handlers": ATTACHMENT_HANDLERS, **recap.capabilities(), **llm_capabilities(LLM_USECASES)}
+            "context_endpoint": "/api/module/context", "attachment_handlers": ATTACHMENT_HANDLERS, **recap.capabilities(), **day_capabilities(), **llm_capabilities(LLM_USECASES)}
     try:
         caps.update(ui.capabilities(SERVICE_BASE_URL))
         caps.update(transfer.capabilities())

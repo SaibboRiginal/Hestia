@@ -175,7 +175,7 @@ ui = plugin_client("athena", title="Thoughts", icon="zap", color="amber", kind="
                    description="What {assistant} thinks on {g:her|his} own: observes, proposes, filters with the score, acts.",
                    version=SERVICE_VERSION)
 ui.webui(
-    offline=plugin_on_device(paths=["/api/athena/today"], hide=["headline"]),
+    offline=plugin_on_device(paths=["/api/athena/today"], hide=["headline"], writes=[f"POST {API}/day/skip"]),
     entry="athena.js", api_prefix=f"{API}/",
     pages=[plugin_page("diary", "Diary", element="athena-diary", icon="note", order=100, place="assistant",
                        help="What the assistant did, told you, learned and noticed, day by day, with the reason. Her questions wait on top: you answer there."),
@@ -484,6 +484,37 @@ def athena_today_headline() -> dict[str, Any]:
     return runtime.today.write()
 
 
+@app.post("/api/athena/today/prepare")
+def athena_today_prepare() -> dict[str, Any]:
+    """Agenda job ``athena.today.prepare``: the day and its sentence are ready before he opens them. Silent."""
+    return runtime.today.prepare()
+
+
+@app.post("/api/athena/day/{what}")
+def athena_day_step(what: str, body: dict[str, Any] = Body(default={})) -> dict[str, Any]:
+    """``do`` · ``undo`` · ``skip`` a step of the path (``id``, ``day`` = the day it was tapped); answers the day as it is afterwards."""
+    if what not in ("do", "undo", "skip"):
+        raise HTTPException(status_code=404, detail="unknown step action")
+    out = runtime.today.act(what, str(body.get("id") or ""), str(body.get("day") or ""))
+    if out.get("error"):
+        raise HTTPException(status_code=409, detail=out["error"])
+    return out
+
+
+def _day_step_handler(step: str = "", what: str = "do", **_kw) -> dict:
+    """Chat and Telegram: «I'm skipping the gym today», «face done»."""
+    out = runtime.today.act(what if what in ("do", "undo", "skip") else "do", step)
+    view = out.pop("day", None)
+    if out.get("open"):
+        out["next"] = "not done: ask what he did and save it with the tool of that area"
+    if view:
+        from .core.path import when as path_when
+        from .core.today import telegram_card
+        out["display"] = telegram_card(view)
+        out["left"] = [f"{path_when(i)} {i['title']}" for i in view["timeline"] if i.get("state") in ("next", "later")][:8]
+    return out
+
+
 def _day_view_handler(**_kw) -> dict:
     """«Today» on Telegram: the sentence already written, or the fixed one while the model writes the next."""
     from .core.today import telegram_card
@@ -560,6 +591,21 @@ try:
             telegram_visible=True,
             telegram_group="day",
             telegram={"section": "Recap", "primary": 1, "label": "Your day"}),
+        MCPTool(
+            name="day_step",
+            description=("One step of the owner's day (from day_view: face, get dressed, training, a meal, a supplement): what=do "
+                         "marks it done, skip = not today (the day is put together again without it), undo takes it back. "
+                         "step = its name or the owner's words. For «today I skip the gym», «face done»."),
+            parameters={"type": "object", "properties": {
+                "step": {"type": "string"}, "what": {"type": "string", "enum": ["do", "skip", "undo"]}}, "required": ["step"]},
+            handler=_day_step_handler,
+            title="Step of the day",
+            method="POST",
+            path="/api/athena/day/step/card",
+            clients=["telegram", "ui"],
+            telegram_visible=True,
+            telegram_group="day",
+            telegram={"section": "Recap", "label": "Step of the day"}),
         MCPTool(
             name="athena_diary",
             description=("The assistant's own diary of a day: what it did by itself and why, what it told the owner, learned "

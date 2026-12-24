@@ -93,7 +93,7 @@ def test_no_drop_when_the_week_goes_as_before(cared):
 @pytest.mark.unit
 def test_signal_detail_topics(cared):
     text = cared.signal_detail("adherence_drop")
-    assert text.startswith("Cura di sé") and "Viso sera" in text and "indietro" in text
+    assert text.startswith("Cura di sé") and "Viso sera" in text and "indietro" not in text
     g = cared.signal_detail(f"goal:{cared._ids['many']}")
     assert "Massaggio" in g and "0/7" in g
     assert "serie 4" in cared.signal_detail(f"streak:{cared._ids['weekly']}")

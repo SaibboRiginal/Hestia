@@ -13,7 +13,7 @@ export { styleMap } from 'lit/directives/style-map.js';
 
 export * from './types';
 export { tr, language, locale, named, assistantName, moduleLabel } from './i18n';
-export { tokens, kitStyles, talkStyles, toneColor } from './styles';
+export { tokens, kitStyles, talkStyles, tapStyles, toneColor } from './styles';
 export { HestiaElement, definePlugin, fillPath, plural } from './base';
 export { HxkIcon, HxkButton, HxkBadge, HxkCard, HxkStat, HxkState, HxkList } from './kit/basics';
 export { HxkPageHead, HxkEmpty, HxkHero, HxkSay, askEvent } from './kit/page';

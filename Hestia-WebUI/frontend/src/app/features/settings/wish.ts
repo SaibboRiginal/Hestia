@@ -96,14 +96,14 @@ export class WishService {
     } }]);
   }
 
-  /** The choices that live in this browser: the model may pick them like any other setting. */
+  /** The choices of the look: the model may pick them like any other setting. */
   private local(): Local[] {
     const t = this.theme, n = this.notices, s = this.settings;
     return [
       { key: 'client.theme', label: tr('Colours'), value: t.selected(), set: v => t.set(v),
         options: [{ value: 'auto', label: tr('Automatic (system)') }, ...t.themes.map(x => ({ value: x.id, label: x.label }))] },
       { key: 'client.style', label: tr('Style'), value: t.style().id, options: t.styles.map(x => ({ value: x.id, label: x.label })), set: v => t.setStyle(v) },
-      { key: 'client.notice_mode', label: tr('Where to show them'), help: tr('Notices separate from the answer: memory saved, actions run, notifications turned on, errors. On this browser.'),
+      { key: 'client.notice_mode', label: tr('Where to show them'), help: tr('Notices separate from the answer: memory saved, actions run, notifications turned on, errors.'),
         value: n.prefs().mode, set: v => n.update({ mode: v }),
         options: [{ value: 'inline', label: tr('Under the answer') }, { value: 'toast', label: tr('Popup') }, { value: 'both', label: tr('Both') },
           { value: 'important', label: tr('Only important ones') }, { value: 'hidden', label: tr('pl::Hidden') }] },

@@ -64,6 +64,34 @@ BUILTIN: dict[str, dict] = {
 }
 
 
+# What a theme hangs on the home page: a garland under the bar on top, something lying on the cards. Plain names, the client
+# draws them. A look made by the owner takes them from the effect it chose.
+DECOR: dict[str, dict] = {
+    "christmas": {"garland": "lights", "topping": "snow"}, "new_year": {"garland": "lights", "topping": ""},
+    "birthday": {"garland": "balloons", "topping": ""}, "event": {"garland": "flags", "topping": ""},
+    "valentines": {"garland": "hearts", "topping": ""}, "easter": {"garland": "eggs", "topping": "petals"},
+    "halloween": {"garland": "pumpkins", "topping": "leaves"}, "spring": {"garland": "", "topping": "petals"},
+    "autumn": {"garland": "", "topping": "leaves"}}
+DECOR_OF_EFFECT = {"snow": "christmas", "hearts": "valentines", "pumpkins": "halloween", "confetti": "birthday", "stars": "event",
+                   "leaves": "autumn", "petals": "spring"}
+
+
+def decor(key: str, effect: str = "") -> dict:
+    return DECOR.get(key) or ({} if key in BUILTIN else DECOR.get(DECOR_OF_EFFECT.get(effect, ""), {})) or {"garland": "", "topping": ""}
+
+
+def greeting(key: str, day: date) -> str:
+    """How she greets on a day like this; '' = the client greets by the hour."""
+    md = (day.month, day.day)
+    if key == "christmas":
+        return {(12, 24): tr("Happy Christmas Eve"), (12, 25): tr("Merry Christmas"), (12, 26): tr("Happy holidays"),
+                (1, 6): tr("Happy Epiphany")}.get(md, "")
+    if key == "new_year":
+        return tr("Happy New Year's Eve") if md == (12, 31) else tr("Happy New Year")
+    return {"birthday": lambda: tr("Happy birthday"), "easter": lambda: tr("Happy Easter"), "valentines": lambda: tr("Happy Valentine's Day"),
+            "halloween": lambda: tr("Happy Halloween") if md == (10, 31) else ""}.get(key, lambda: "")()
+
+
 def holiday(day: date) -> str | None:
     md = (day.month, day.day)
     if md in ((12, 31), (1, 1)):
@@ -203,7 +231,7 @@ class Appearance:
         p = self.profile(key)
         return {"client": client, "auto": c["auto"], "profile": {
             "key": key, "name": p["name"], "palette": p.get("palette") or {}, "effect": p.get("effect") or "none",
-            "background": p.get("background")}, "why": why,
+            "background": p.get("background")}, "why": why, "decor": decor(key, p.get("effect") or ""), "greeting": greeting(key, self.today()),
             "assistant": self.characters.shown(c["assistant"], "assistant"), "pet": self.characters.shown(c["pet"], "pet")}
 
     # ── pictures from the image module ──────────────────────────────────────

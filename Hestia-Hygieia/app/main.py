@@ -33,6 +33,7 @@ from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
+from hestia_common.day_steps import capabilities as day_capabilities, day_router
 from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.typed_numbers import typed_number
@@ -45,6 +46,7 @@ from hestia_common.voice_usecases import capabilities as voice_capabilities, use
 
 from .core import catalog
 from .core.coach import HygieiaCoach
+from .core.day import SelfcareDay
 from .core.hub import Hub, HubError
 from .core.planner import cadence_label
 from .core.service import DIARY_VOICE_USE, PHOTO_USE, Conflict, Hygieia, Invalid, NotFound
@@ -530,6 +532,16 @@ def _recap_piece(day, nxt) -> dict:
 app.include_router(recap.recap_router("hygieia", _recap_piece, today=lambda: hygieia.today()))
 
 
+# ── the owner's day: card on the home, steps on the path (docs/work/2026-12-24-day-in-one-tap) ──
+day = SelfcareDay(hygieia, API)
+app.include_router(day_router("hygieia", day.steps, today=lambda: hygieia.today()))
+
+
+@app.get(f"{API}/tile")
+def tile():
+    return day.tile()
+
+
 @app.get("/api/module/context")
 def module_context(budget: int = 400, topic: str = ""):
     """Shared contract of the new modules: a short caveman line the assistant may include. ``topic`` = a signal key
@@ -680,6 +692,7 @@ ui.webui(
     entry="hygieia.js", api_prefix=f"{API}/",
     # one entry in the menu: the space draws its own side bar (careSide in ui/src/util.ts)
     pages=[page("today", "Self care", element="hygieia-today", icon="sparkle", order=40,
+                tile={"source": f"{API}/tile", "rank": 20},
                 inside="What to use this morning and tonight, your products and how long they will last, routines, what to buy again",
                 help="Today's steps, one tick each; what is running out; how your skin is."),
            page("products", "My products", element="hygieia-products", detail=True, parent="today"),
@@ -1156,7 +1169,7 @@ except NameError:
 def _registration() -> dict:
     caps = {"when_to_use": "self care: skincare, routines, wellbeing diary, sleep, mood", "manual": "Self-care routines, products, wellbeing diary (always on), notes on sleep and mood.",
             "mcp_endpoint": f"{SERVICE_BASE_URL.rstrip('/')}/mcp", "module_tool_domains": ["selfcare"],
-            "context_endpoint": "/api/module/context", **recap.capabilities(), **voice_capabilities(VOICE_USECASES), **llm_capabilities(LLM_USECASES),
+            "context_endpoint": "/api/module/context", **recap.capabilities(), **day_capabilities(), **voice_capabilities(VOICE_USECASES), **llm_capabilities(LLM_USECASES),
             "attachment_handlers": ATTACHMENT_HANDLERS,
             **feed_capabilities({"wearable.daily": f"{API}/wearable"})}
     try:

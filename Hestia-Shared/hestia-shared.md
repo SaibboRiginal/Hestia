@@ -86,6 +86,9 @@ app.include_router(recap.recap_router("hercules", lambda day, nxt: recap.piece(
 capabilities = {**recap.capabilities(), ...}       # recap_endpoint → /api/module/recap
 ```
 
+**The path of the day and the living cards** (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`): `hestia_common.day_steps` (`day_router`, `step`, `call`, `capabilities`) for what a module has to do
+on a day, `hestia_common.tiles` (`tile`, `ring`, `fill`, `dots`) for its card on the home (`page(..., tile={"source": ..., "rank": 20})`). The docstrings hold the contract.
+
 `GET /api/module/recap?day=&next=` → the piece, or `{module, empty: true}` when there are no lines (also when the
 builder raises: logged, never a 500; bad date → 400). Pass `today=lambda: svc.today()` so the default day is the module's
 local day, not the container's. Plain facts only, never an LLM call; Athena writes the text.

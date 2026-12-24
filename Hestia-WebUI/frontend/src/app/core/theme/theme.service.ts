@@ -1,11 +1,9 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
+import { OwnerPrefsService } from '../prefs/owner-prefs.service';
 import { BASE_TOKENS, DEFAULT_DARK, DEFAULT_LIGHT, THEMES, ThemeDef, accentTokens } from './themes';
 import { DEFAULT_STYLE, GLASS, LookKnobs, MOTION, RADII, STYLES, StyleDef } from './looks';
 
-const STORAGE_KEY = 'hestia_theme';
-const LOOK_KEY = 'hestia_look';
-
-/** Saved per device: the style and the knobs changed by hand over it. */
+/** Follows the owner on every device (`OwnerPrefsService`): the style and the knobs changed by hand over it. */
 interface SavedLook { style: string; knobs: Partial<LookKnobs>; }
 
 /**
@@ -17,9 +15,10 @@ const RETIRED: Record<string, string> = { 'terracotta-light': 'aurora-light', 't
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
+  private prefs = inject(OwnerPrefsService);
   readonly themes = THEMES;
   /** Selected id, or 'auto'. */
-  readonly selected = signal<string>(this.read() || 'auto');
+  readonly selected = computed<string>(() => String(this.prefs.get('theme')['id'] || 'auto'));
   private readonly systemDark = signal(window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false);
 
   readonly active = computed<ThemeDef>(() => {
@@ -29,7 +28,10 @@ export class ThemeService {
   });
 
   readonly styles = STYLES;
-  readonly look = signal<SavedLook>(this.readLook());
+  readonly look = computed<SavedLook>(() => {
+    const v = this.prefs.get('style');
+    return typeof v['style'] === 'string' ? { style: v['style'], knobs: v['knobs'] && typeof v['knobs'] === 'object' ? v['knobs'] : {} } : { style: DEFAULT_STYLE, knobs: {} };
+  });
   readonly style = computed<StyleDef>(() => STYLES.find(x => x.id === this.look().style) ?? STYLES[0]);
   /** Style preset with the hand-changed knobs on top. */
   readonly knobs = computed<LookKnobs>(() => ({ ...this.style().knobs, ...this.look().knobs }));
@@ -40,12 +42,12 @@ export class ThemeService {
   constructor() {
     window.matchMedia?.('(prefers-color-scheme: dark)')
       .addEventListener?.('change', e => { this.systemDark.set(e.matches); this.apply(); });
-    this.apply();
+    this.apply();                                                          // before the first paint
+    effect(() => { this.active(); this.knobs(); untracked(() => this.apply()); });   // chosen on another device
   }
 
   set(id: string): void {
-    this.selected.set(id);
-    try { localStorage.setItem(STORAGE_KEY, id); } catch { /* private mode */ }
+    this.prefs.set('theme', { id });
     this.apply();
   }
 
@@ -66,8 +68,7 @@ export class ThemeService {
   }
 
   private saveLook(look: SavedLook): void {
-    this.look.set(look);
-    try { localStorage.setItem(LOOK_KEY, JSON.stringify(look)); } catch { /* private mode */ }
+    this.prefs.set('style', look);
     this.apply();
   }
 
@@ -114,17 +115,5 @@ export class ThemeService {
     root.dataset['glass'] = k.glass;
     root.dataset['motion'] = k.motion;
     root.style.colorScheme = theme.mode;
-  }
-
-  private read(): string | null {
-    try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
-  }
-
-  private readLook(): SavedLook {
-    try {
-      const v = JSON.parse(localStorage.getItem(LOOK_KEY) || 'null');
-      if (v && typeof v.style === 'string') return { style: v.style, knobs: v.knobs && typeof v.knobs === 'object' ? v.knobs : {} };
-    } catch { /* private mode or broken value */ }
-    return { style: DEFAULT_STYLE, knobs: {} };
   }
 }

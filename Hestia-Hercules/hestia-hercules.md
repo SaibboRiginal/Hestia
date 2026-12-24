@@ -46,12 +46,11 @@ light outdoor activities (run, bike, walk) planned with the weather
   `activity_outcome`, `cancel_activity` (all prefixed `fitness_`).
 - `GET /api/module/context?budget=&topic=`: short lines (next workout, week vs goal, recent PRs, stalls, feedback to
   discuss). With `topic=<signal key>` the text explains that signal (`stall:<exercise>` → last 4 exposures,
-  `pr:<exercise>` → records of the last 14 days, `missed_streak` → which days, `deload` → the low check-ins,
+  `pr:<exercise>` → records of the last 14 days, `deload` → the low check-ins,
   `week_goal` → goal hint and days left); an unknown topic answers the normal line. Same shape `{module, domain,
   updated_at, text}`, cut to `budget`.
-- `GET /api/module/recap?day=&next=`: piece «Training» of the daily recap (sessions with sets/minutes, records, a
-  planned day skipped or missed, next workout, goal note) plus outdoor lines: activities done, slots not done or
-  still to mark, slots planned tomorrow (`Activities.recap`). Plain facts, capability `recap_endpoint`.
+- `GET /api/module/recap?day=&next=`: piece «Training» of the daily recap (sessions with sets/minutes, records, next
+  workout, goal note; a planned day without a workout is not told) plus outdoor lines: activities done, slots planned tomorrow (`Activities.recap`). Plain facts, capability `recap_endpoint`.
 - Template edits by the assistant keep the previous revision (`POST /templates/{id}/undo`).
 
 ## Reflection signals (`app/core/signals.py`, docs/work/2026-10-20-layered-reflection)
@@ -63,7 +62,6 @@ domain `fitness`); texts say «Training» things, never the module name. No LLM,
 |---|---|---|---|
 | `stall:<exercise_id>` | trend · attenzione | `progression.stall` (setting `hercules.stall.exposures`), exercise trained in the last 30 days | `exercises/<id>` |
 | `deload` | trend · attenzione | ≥ 3 check-ins with energy ≤ 2 in 7 days | `training` |
-| `missed_streak` | streak · attenzione (alta ≥ 4) | ≥ 2 planned days of the weekly program missed in a row (skipped/moved days neither count nor break) | `training` |
 | `pr:<exercise_id>` | milestone · info, ttl 3 days | `records.recent_prs` of the last 3 days | `exercises/<id>` |
 | `week_goal` | goal · attenzione | a weekly goal `behind` with ≤ 2 days left | `progress` |
 
@@ -244,3 +242,13 @@ every client. An exercise is found by name or by id.
 `fitness_adapt_today` is read-only: it proposes, `fitness_apply_adaptation` changes the workout.
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (a live session keeps its own copy, as before) (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### How did it go? (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+For who trains with the gym's own app and types nothing there. `app/core/after.py`, page `done` (`ui/src/done.ts`):
+- which workout (any plan, any day, the likely one first) or an activity (run, walk, stretching…), the weights of the last time, «All the same» or what
+  changed by buttons or words («bench 62.5, rows 4x10, the rest the same»), then easy · right · hard. No model: it works without the brain and without network.
+- `POST /done` carries the id made on the device (twice = once) and `at`, the time it was really done; the answer says records and the weights for next time.
+- Chat and Telegram: tool `fitness_log_done`, the assistant asks the few questions by herself.
+- The plan of the gym comes in from a screenshot (`/plan-photo`, or a photo in chat): read by Oracle `hercules.plan_photo`, looked at, then saved.
+- `GET /tile`: the workouts of the week as dots. `GET /api/module/day`: today's workout, the activity slots, what was done.
+- Week page, summary, recap and signals no longer say what was not done (`missed_streak` is gone).

@@ -269,4 +269,4 @@ def test_only_due_supplements_are_counted(nf):
     with pytest.raises(ValueError):
         food.take(a["id"], "2026-13-40")
     out = food.review(food.today(), food.today() + timedelta(days=1))
-    assert out["done"] == 1 and out["missed"] == 0 and out["adherence"] == 1
+    assert out["done"] == 1 and "missed" not in out and out["adherence"] == 1

@@ -1,14 +1,14 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
+import { OwnerPrefsService } from '../core/prefs/owner-prefs.service';
 import { ChatNotice } from '../models/chat.models';
 
-/** How system notices (Oracle `notice` packets) are shown. Per browser (localStorage): pure rendering. */
+/** How system notices (Oracle `notice` packets) are shown. The same on every device, part of the owner's look. */
 export type NoticeMode = 'inline' | 'toast' | 'both' | 'important' | 'hidden';
 export type NoticeStyle = 'compact' | 'rich';
 export type NoticeGroup = 'memory' | 'actions' | 'subscriptions' | 'other';
 
 export interface NoticePrefs { mode: NoticeMode; style: NoticeStyle; groups: Record<NoticeGroup, boolean>; }
 
-const KEY = 'hestia_notice_prefs';
 const DEFAULTS: NoticePrefs = { mode: 'inline', style: 'compact', groups: { memory: true, actions: true, subscriptions: true, other: true } };
 
 export function noticeGroup(kind: string): NoticeGroup {
@@ -18,11 +18,15 @@ export function noticeGroup(kind: string): NoticeGroup {
 
 @Injectable({ providedIn: 'root' })
 export class NoticePrefsService {
-  readonly prefs = signal<NoticePrefs>(this.read());
+  private look = inject(OwnerPrefsService);
+  readonly prefs = computed<NoticePrefs>(() => {
+    const { mode, style, groups } = this.look.get('notices');
+    return { mode: mode ?? DEFAULTS.mode, style: style ?? DEFAULTS.style, groups: { ...DEFAULTS.groups, ...(groups ?? {}) } };
+  });
 
   update(p: Partial<NoticePrefs>) {
-    this.prefs.update(cur => ({ ...cur, ...p, groups: { ...cur.groups, ...(p.groups ?? {}) } }));
-    try { localStorage.setItem(KEY, JSON.stringify(this.prefs())); } catch { /* private mode */ }
+    const cur = this.prefs();
+    this.look.patch('notices', { ...cur, ...p, groups: { ...cur.groups, ...(p.groups ?? {}) } });
   }
   reset() { this.update({ ...DEFAULTS, groups: { ...DEFAULTS.groups } }); }
 
@@ -35,11 +39,4 @@ export class NoticePrefsService {
   }
   inline(p = this.prefs()) { return p.mode === 'inline' || p.mode === 'both' || p.mode === 'important'; }
   toast(p = this.prefs()) { return p.mode === 'toast' || p.mode === 'both'; }
-
-  private read(): NoticePrefs {
-    try {
-      const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-      return { ...DEFAULTS, ...raw, groups: { ...DEFAULTS.groups, ...(raw.groups ?? {}) } };
-    } catch { return { ...DEFAULTS, groups: { ...DEFAULTS.groups } }; }
-  }
 }

@@ -1,0 +1,236 @@
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, linkedSignal, signal, untracked } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { ButtonComponent, IconComponent, SpinnerComponent, ToastService } from '../../ui';
+import { AppearanceService } from '../../services/appearance.service';
+import { MascotService } from '../../services/mascot.service';
+import { MetisService } from '../../services/metis.service';
+import { HestiaNotification, NotificationsService, noEmoji, plain } from '../../services/notifications.service';
+import { TodayFact, TodayItem, TodayOffer, TodayService } from '../../services/today.service';
+import { toneOf } from '../../layout/nav.service';
+import { PluginsService } from '../plugins/plugins.service';
+import { locale, tr, TrPipe } from '../../core/i18n';
+
+interface Node { it: TodayItem; key: string; right: boolean; top: number; h: number; mid: number; open: boolean; }
+const ROW = 96, OPEN = 158, SHOWN = 4;
+/** Where the line passes, in hundredths of the width. */
+const LEFT = 24, RIGHT = 76;
+
+/**
+ * «My day» (docs/work/2026-12-24-day-in-one-tap §3.3): the path. What is done is green and stays where it really happened;
+ * what comes is only a suggestion, dashed; what was not done and is not possible any more is simply not there. Under it, or
+ * beside it on a wide window, what needs an answer and what she did by herself.
+ */
+@Component({
+  selector: 'hx-day-view',
+  imports: [TrPipe, RouterLink, ButtonComponent, IconComponent, SpinnerComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: `
+    @if (today.view()?.headline?.text; as h) { <p class="head">{{ h }}</p> }
+    <div class="cols">
+      <section class="way" [attr.aria-label]="'My day' | tr">
+        @if (nodes().length) {
+          <ol [style.height.px]="height()">
+            <svg [attr.viewBox]="'0 0 100 ' + height()" preserveAspectRatio="none" aria-hidden="true">
+              @for (s of line(); track $index) { <path [attr.d]="s.d" [class.on]="s.on" /> }
+            </svg>
+            @for (n of nodes(); track n.key) {
+              <li [class.r]="n.right" [style.top.px]="n.top" [attr.data-state]="n.it.state" [class.open]="n.open" [style.--h]="color(n.it.module)">
+                <a class="n" [routerLink]="n.it.kind === 'step' ? null : path(n.it)" tabindex="0" [attr.role]="n.it.kind === 'step' ? 'button' : null" (click)="tap($event, n)" (keydown.enter)="tap($event, n)" [attr.aria-expanded]="n.it.kind === 'step' ? n.open : null">
+                  <span class="ic"><hx-icon [name]="n.it.state === 'done' ? 'check' : icon(n.it)" [size]="n.open ? 25 : 21" /></span>
+                  <span class="tx"><b>{{ n.it.title }}</b><small>{{ words(n.it) }}</small></span>
+                </a>
+                @if (n.open) {
+                  <span class="acts">
+                    @if (n.it.state === 'done') {
+                      <button hx-btn size="sm" variant="secondary" [disabled]="!!today.busy()" (click)="act('undo', n)">{{ "Undo" | tr }}</button>
+                    } @else {
+                      @if (n.it.do) { <button hx-btn size="sm" variant="primary" [disabled]="!!today.busy()" (click)="act('do', n)">{{ n.it.label || ('Done' | tr) }}</button>
+                        <a hx-btn size="sm" variant="secondary" [routerLink]="path(n.it)">{{ "Open" | tr }}</a> }
+                      @else { <a hx-btn size="sm" variant="primary" [routerLink]="path(n.it)">{{ n.it.label || ('Open' | tr) }}</a> }
+                      <button hx-btn size="sm" variant="ghost" [disabled]="!!today.busy()" (click)="act('skip', n)">{{ "Not today" | tr }}</button>
+                    }
+                  </span>
+                }
+              </li>
+            }
+          </ol>
+        } @else if (today.view()) { <p class="none">{{ "Nothing planned today." | tr }}</p> }
+        @else if (today.failed()) {
+          <p class="none">{{ "Your day is not available right now." | tr }} <button hx-btn variant="ghost" size="sm" (click)="reload()">{{ "Try again" | tr }}</button></p>
+        } @else { <div class="center"><hx-spinner /></div> }
+        @if (look.assistant()) { <div class="seat" [attr.data-assistant-seat]="active() ? '' : null" data-zoom="1.6" aria-hidden="true"></div> }
+      </section>
+
+      <div class="side">
+        @if (waiting()) {
+          <section class="card" aria-labelledby="t-need">
+            <h2 id="t-need">{{ "Needs you" | tr }}<span class="num"> · {{ waiting() }}</span></h2>
+            @for (n of pending(); track n.id) {
+              <article class="need" [style.--h]="color(n.source)">
+                <i></i>
+                <a class="tx" [routerLink]="['/p/hermes/notifications']" [queryParams]="{ focus: n.id }"><b>{{ title(n) }}</b>@if (text(n)) {<small>{{ text(n) }}</small>}</a>
+                <span class="nb">
+                  @for (a of buttons(n); track a.id; let first = $first) {
+                    <button hx-btn size="sm" [variant]="first ? 'primary' : 'secondary'" [disabled]="notices.busy() === n.id" (click)="notices.answer(n, a)">{{ clean(a.label) }}</button>
+                  } @empty { <a hx-btn size="sm" variant="primary" routerLink="/p/hermes/notifications" [queryParams]="{ focus: n.id }">{{ "Open" | tr }}</a> }
+                </span>
+              </article>
+            }
+            @if (waiting() > pending().length && pending().length) { <a class="all" routerLink="/p/hermes/notifications" [queryParams]="{ filter: 'pending' }">{{ "See all" | tr }}</a> }
+          </section>
+        }
+        @if (today.view(); as v) {
+          @if (v.loose.length || v.done.length || v.offers.length) {
+            <section class="card">
+              @if (v.loose.length) {
+                <h2>{{ "During the day" | tr }}</h2>
+                <ul class="facts">@for (f of v.loose; track f.module + f.text) { <li [attr.data-tone]="f.tone || null"><hx-icon [name]="f.icon || 'dot'" [size]="17" /><span>{{ f.text }}</span></li> }</ul>
+              }
+              @if (v.done.length) {
+                <h2>{{ "So far" | tr }}</h2>
+                <ul class="facts">@for (f of v.done; track f.module + f.text) { <li><hx-icon [name]="f.icon || 'check'" [size]="17" /><span>{{ f.text }}</span></li> }</ul>
+              }
+              @if (v.offers.length) { <div class="offers">@for (o of v.offers; track o.module + o.label) { <button hx-btn size="sm" variant="secondary" (click)="offer(o)">{{ o.label }}</button> }</div> }
+            </section>
+          }
+          @if (v.handled.length) {
+            <section class="card">
+              <h2>{{ "I took care of it" | tr }}</h2>
+              <ul class="facts">@for (f of v.handled; track f.module + f.text) { <li><hx-icon name="check" [size]="17" /><a [routerLink]="home(f)">{{ f.text }}</a></li> }</ul>
+            </section>
+          }
+        }
+      </div>
+    </div>`,
+  styles: [`
+    :host { display: block; }
+    a { color: inherit; text-decoration: none; } b { font-weight: 650; } small { color: var(--text-3); }
+    .head { margin: 0 0 18px; max-width: 62ch; color: var(--text-2); font-size: 16px; line-height: 1.45; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+    .cols:not(:has(.card)) { grid-template-columns: minmax(0, 720px); justify-content: center; }
+    .way { position: relative; padding-bottom: 8px; }
+    ol { position: relative; list-style: none; margin: 0; padding: 0; }
+    svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+    path { fill: none; stroke: var(--border-strong); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 15; vector-effect: non-scaling-stroke; } .on { stroke: #22a06b; }
+    li { position: absolute; left: 0; width: min(68%, 380px); padding: 8px; border-radius: 22px; border: 1.500px dashed var(--border-strong); background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
+    li.r { left: auto; right: 0; } li[data-state=done], li[data-state=past] { border: 1px solid var(--border); }
+    li.open { border: 1px solid var(--accent); box-shadow: var(--shadow-2); z-index: 2; } li[data-state=done].open { border-color: #22a06b; }
+    .n { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 2px 6px 2px 2px; border-radius: 16px; } .n:focus-visible { outline: 3px solid var(--focus-ring); }
+    .ic { width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent); }
+    li[data-state=next] .ic { background: var(--h); color: #fff; } li[data-state=done] .ic { background: #22a06b; color: #fff; } .open .ic { width: 54px; height: 54px; }
+    .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; line-height: 1.25; } .tx b, .tx small { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } .n small { font-size: 13.5px; -webkit-line-clamp: 1; }
+    .open .n small { -webkit-line-clamp: 2; } li[data-state=past] :is(b, small) { color: var(--text-3); }
+    .acts { display: flex; gap: 6px; padding: 8px 2px 2px; } .acts > * { min-height: 40px; }
+    .seat { position: relative; height: 150px; width: 120px; margin: 6px 6% 0 auto; pointer-events: none; }
+    .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px 20px; min-width: 0; }
+    h2 { margin: 0 0 10px; font: 650 16px/1.3 var(--font-sans); } ul + h2 { margin-top: 18px; } .num { color: var(--accent); }
+    ul { list-style: none; margin: 0; padding: 0; }
+    .facts li { position: static; width: auto; border: 0; background: none; display: flex; gap: 10px; padding: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; } .facts hx-icon { color: var(--text-3); flex: none; margin-top: 2px; } .facts [data-tone=warning] hx-icon { color: var(--warning); }
+    .facts span, .facts a { min-width: 0; } .facts a:hover { text-decoration: underline; }
+    .need { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); flex-wrap: wrap; } .need:first-of-type { border-top: 0; }
+    .need > i { width: 4px; align-self: stretch; border-radius: 2px; background: var(--h); } .need .tx { flex-basis: calc(100% - 20px); font-size: 14.5px; } .need small { font-size: 13px; }
+    .nb { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 16px; } .all { display: inline-block; margin-top: 8px; font-size: 14px; color: var(--accent); }
+    .offers { display: flex; flex-wrap: wrap; gap: 8px; } ul + .offers { padding-top: 14px; } .none { color: var(--text-3); font-size: 15px; } .center { display: grid; place-items: center; padding: 40px; }
+    @media (max-width: 1080px) { .cols, .cols:not(:has(.card)) { grid-template-columns: minmax(0, 720px); justify-content: center; } }
+    @media (max-width: 860px) { .head { margin-bottom: 14px; font-size: 15.5px; } .cols { gap: 16px; } li.open { width: min(84%, 380px); } .side { padding-bottom: 14px; } }
+  `],
+})
+export class DayViewComponent {
+  readonly active = input(false);
+  readonly today = inject(TodayService);
+  readonly notices = inject(NotificationsService);
+  readonly look = inject(AppearanceService);
+  private plugins = inject(PluginsService);
+  private mascot = inject(MascotService);
+  private metis = inject(MetisService);
+  private toasts = inject(ToastService);
+  private router = inject(Router);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  private readonly items = computed(() => this.today.view()?.timeline ?? []);
+  /** The node that shows its buttons: the next step by itself, any other with a tap ('-' = none). */
+  private readonly opened = linkedSignal({ source: () => this.items().find(i => i.state === 'next')?.ref ?? '', computation: ref => ref });
+  readonly nodes = computed<Node[]>(() => {
+    let top = 0;
+    return this.items().map((it, i) => {
+      const open = it.kind === 'step' && this.opened() === it.ref, h = open ? OPEN : ROW;
+      const n = { it, key: it.ref + '|' + (it.kind === 'step' ? '' : it.at), right: i % 2 === 1, top, h, mid: top + (open ? 36 : 38), open };
+      top += h;
+      return n;
+    });
+  });
+  readonly height = computed(() => { const n = this.nodes().at(-1); return n ? n.top + n.h : 0; });
+  /** An S from one node to the next; between two things already done, and up to what comes now, it is green. */
+  readonly line = computed(() => {
+    const ns = this.nodes(), x = (n: Node) => n.right ? RIGHT : LEFT, over = (n: Node) => n.it.state === 'done' || n.it.state === 'past';
+    return ns.slice(1).map((n, i) => {
+      const p = ns[i], m = (p.mid + n.mid) / 2;
+      return { d: `M${x(p)} ${p.mid}C${x(p)} ${m} ${x(n)} ${m} ${x(n)} ${n.mid}`, on: over(p) && (over(n) || n.it.state === 'next') };
+    });
+  });
+
+  /** What waits, the newest first; the same notice sent again is one thing to do. */
+  private readonly open = computed(() => {
+    const seen = new Set<string>();
+    return this.notices.items().filter(n => n.pending).filter(n => { const key = [n.source, n.title, n.message].join('|'); return !seen.has(key) && !!seen.add(key); });
+  });
+  readonly waiting = computed(() => this.open().length);
+  readonly pending = computed(() => this.open().slice(0, SHOWN));
+
+  constructor() {
+    // A long path opens where the day is, not at its beginning.
+    let was = false;
+    effect(() => {
+      const on = this.active() && !!this.nodes().length;
+      if (on && !was) untracked(() => requestAnimationFrame(() => this.show()));
+      was = on;
+    });
+  }
+  private show(): void {
+    const el = this.host.nativeElement.querySelector<HTMLElement>('li.open, li[data-state=next]'), pane = this.host.nativeElement.closest<HTMLElement>('.pane');
+    if (!el || !pane) return;
+    const r = el.getBoundingClientRect(), p = pane.getBoundingClientRect();
+    if (r.bottom > p.bottom - 90 || r.top < p.top) pane.scrollTop += r.top - p.top - p.height * .3;
+  }
+
+  reload(): void { void this.today.load(); }
+  color(module: string): string { return toneOf(this.plugins.modules().get(module)?.color ?? ''); }
+  path(it: TodayItem): string { return this.plugins.link(it.module, it.page || this.topPage(it.module)); }
+  home(f: TodayFact): string { return this.plugins.link(f.module, this.topPage(f.module)); }
+  private topPage(module: string): string { return this.plugins.navPages().find(p => p.module === module && !p.parent)?.local_id ?? ''; }
+  icon(it: TodayItem): string { return it.icon || (it.kind === 'reminder' ? 'bell' : it.kind === 'special' ? 'star' : it.kind === 'plan' ? this.plugins.modules().get(it.module)?.icon || 'calendar' : 'calendar'); }
+  words(it: TodayItem): string {
+    const at = it.all_day ? tr('all day') : it.at ? new Date(it.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
+    return [at, it.detail].filter(Boolean).join(' · ');
+  }
+
+  /** A step opens its buttons here, once more closes them; anything else opens its page. */
+  tap(e: Event, n: Node): void {
+    if (n.it.kind !== 'step') return;
+    e.preventDefault();
+    this.opened.set(n.open ? '-' : n.it.ref);
+  }
+  async act(what: 'do' | 'undo' | 'skip', n: Node): Promise<void> {
+    const r = await this.today.act(what, n.it);
+    if (r.open) { void this.router.navigateByUrl(this.plugins.link(r.open.module, r.open.page)); return; }
+    if (r.error) { this.toasts.error(r.error); return; }
+    if (what === 'do') this.mascot.order({ who: 'pet', act: 'jump', where: 'block:' + n.it.title });
+    if (what === 'skip') this.toasts.show(tr('Not today, all right.'), 'info', r.back ? { label: tr('Undo'), run: () => void this.today.act('undo', n.it) } : undefined);
+  }
+
+  clean(label: string): string { return noEmoji(label); }
+  title(n: HestiaNotification): string { return noEmoji(n.title || '') || plain(n.message).slice(0, 90); }
+  text(n: HestiaNotification): string {
+    const t = plain(n.message), head = this.title(n);
+    return t.startsWith(head) ? t.slice(head.length).replace(/^[\s:.·-]+/, '') : t;
+  }
+  /** Answered here with the notice's own buttons; many choices, a question or a secret open the notice. */
+  buttons(n: HestiaNotification) { return n.actions.length <= 3 ? n.actions : []; }
+
+  async offer(o: TodayOffer): Promise<void> {
+    if (o.command) { this.metis.open(o.command, {}, o.label); return; }
+    const r = await this.plugins.call(o.service || o.module, o.method || 'POST', o.path || '', { body: o.body ?? {} });
+    if (r.ok) { this.toasts.success(tr('Done')); void this.today.load(); } else this.toasts.error(tr('Did not work, try again'));
+  }
+}

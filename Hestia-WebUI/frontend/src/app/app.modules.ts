@@ -18,9 +18,9 @@ export interface AppModule {
 }
 
 export const APP_MODULES: AppModule[] = [
-  { path: 'today', label: tr('Today'), icon: 'sun',
+  { path: 'today', label: tr('alt::Home'), icon: 'home',
     load: () => import('./features/today/today-page.component').then(m => m.TodayPageComponent) },
-  { path: 'home', label: tr('alt::Home'), icon: 'home',
+  { path: 'home', label: tr('Widgets'), icon: 'columns',
     load: () => import('./features/plugins/dashboard-page.component').then(m => m.DashboardPageComponent) },
   { path: 'chat', label: tr('Chat'), icon: 'chat',
     load: () => import('./features/chat/chat-page.component').then(m => m.ChatPageComponent) },

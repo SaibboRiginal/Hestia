@@ -102,3 +102,7 @@ Names and reasons of the built-in themes and characters are translated where the
 The area says what it is for (themes on and off, effects, characters), so the chat finds it. In the chat `look_delete` is asked on Oracle's card, a typed «yes» works.
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+
+### Holidays on the home (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+`GET /now` also says `decor` (`garland` lights · balloons · flags · hearts · eggs · pumpkins, `topping` snow · petals · leaves: names, the client draws them) and
+`greeting` («Merry Christmas»; empty = the client greets by the hour). A look made by the owner takes them from its effect.

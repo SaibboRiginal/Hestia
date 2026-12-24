@@ -41,7 +41,7 @@
   "shortcuts": [
     {
       "name": "Wardrobe",
-      "url": "./p/wardrobe/what-to-wear",
+      "url": "./p/wardrobe/today",
       "icons": [
         {
           "src": "./icon-192.png",
@@ -61,7 +61,7 @@
     },
     {
       "name": "Training",
-      "url": "./p/hercules/training",
+      "url": "./p/hercules/done",
       "icons": [
         {
           "src": "./icon-192.png",
@@ -71,7 +71,7 @@
     },
     {
       "name": "Food",
-      "url": "./p/demeter/today",
+      "url": "./p/demeter/eat",
       "icons": [
         {
           "src": "./icon-192.png",
