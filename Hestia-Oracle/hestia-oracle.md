@@ -1016,3 +1016,5 @@ The step «rereading the conversation» shown while the assistant works is in th
 **2026-12-24** (dossier `docs/work/2026-12-24-nothing-lost`): the preferences reach the model with the most important first (`memory_service.by_importance`). The «user controls» (service, prompt, `/api/user/controls`) are gone: they were saved with a model call and read by nobody; when the assistant may write is «Do not disturb» and her agenda, both from the chat.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
+
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).

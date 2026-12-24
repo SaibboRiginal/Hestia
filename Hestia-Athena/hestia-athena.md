@@ -503,3 +503,5 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
 
 Athena declares `capabilities.mcp_endpoint`: until then its 15 tools (the day, the diary, the recap, thoughts, commitments, what was
 learned, the memory review, the docs check) reached no client. Its area in the chat is `athena`.
+
+**Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).

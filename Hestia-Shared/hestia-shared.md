@@ -752,3 +752,5 @@ written in plain English in the module and translated where it is shown.
 `transfer` answers the same way for a section that cannot be described.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.
+
+**Icons** (2026-12-24): the SDK set also has `lock`, `phone`, `tablet`, `laptop`, the same as the WebUI.
