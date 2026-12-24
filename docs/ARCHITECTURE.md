@@ -50,7 +50,7 @@ same component («Chosen» on top in a free order with ↑ ↓, sent as `order`;
 from a list kept by Hestia); the voice choice is Echo's (`/api/voice/setup/*` → Themis `echo.chains`, keys `ECHO_KEY_<NAME>` through Hephaestus); cloud services of both are added with the same screen cards: a key checked by reading the service's list, and several models or voices in order as fallbacks; «local» means in the house, not only this computer (a private address counts as local, and both catalogs also look on the other computers the user names); Telegram, while it has no owner, only forwards a 6-digit one-time code. Big downloads (models,
 voices) go through `hestia_common.downloads` in the module that owns them (capability `downloads`, page
 «Download»), never through ad-hoc `requests.get` of a whole file. Before a tag, Actions → Installer → «upgrade» moves
-the published release (or an older one), filled with data, to the branch with fresh images and opens every page of it in a browser, «raspberry» installs it as the always-on home on an ARM machine with the memory of a 4 GB Raspberry Pi, and Release images → «try» builds every image without publishing. Details:
+the published release (or an older one), filled with data, to the branch with fresh images and opens every page of it in a browser, «raspberry» installs it as the always-on home on an ARM machine with the memory of a 4 GB Raspberry Pi, and Release images → «try» builds every image without publishing. The installer wants 20 GB free, 8 where Hestia already runs. Details:
 [docs/SETUP.md](SETUP.md#installer). By hand:
 
 ```bash
@@ -627,7 +627,7 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    in relay mode (`HUB_UPSTREAM_URL`, `HUB_NODE_TOKEN`, `HUB_NODE_ADDRESS`) and registers its modules (voice,
    training) on the central with a pairing token, at `<satellite LAN address>:<module port>` (Atlas, outside Docker, through that Hub: `:19001/host/atlas`). A satellite's module
    answers first, the central's own copy is the fallback. The brain's local models can run on a satellite's video
-   card (Oracle provider `ollama` → `http://<satellite>:11434`). Roles from the installer: `all`, `centrale`,
+   card (Oracle provider `ollama` → `http://<satellite>:11434`). Roles from the installer: `all`, `central`,
    `satellite`. Detail: `Hestia-Hub/hestia-hub.md` «Machines».
    Updates: Hephaestus moves `/repo` to the next tag (or `main`) and applies it to the running containers with a
    health check and an automatic way back («Aggiorna Hestia»); host software and satellites update by rerunning
