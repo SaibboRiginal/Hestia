@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat (Marko 2026-12-24, on the Memory step of the setup of his Raspberry: «Deve essere dinamico. Se io voglio scaricare un modello, deve scaricarmi quel modello. Punto.») |
 | **Status** | Approved by Marko 2026-12-24, in progress |
 
