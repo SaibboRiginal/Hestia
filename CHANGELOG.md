@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- First step of Hestia on phone and tablet: a small trial app at one fixed address that installs, opens without network and checks whether it reaches Hestia over the home wifi → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - Any local model can be searched and downloaded where it is chosen (setup: Models and Memory; settings: Brain → Models): the recommended ones first, then everything in the Ollama library and on Hugging Face, with the size of each version, whether it suits the computer and the progress. On a small computer the setup no longer proposes a chat model it cannot hold, the memory's model is downloaded also when only the cloud answers, and memory models of any width work → `docs/work/2026-12-24-any-local-model/` [ext-chat]
 - The same for Listening and Voice (setup, and Voice → Engines): any faster-whisper model of Hugging Face, all the voices of the Piper project and those published by others; a brain model that is not on the computer is said and skipped, no longer «available» → `docs/work/2026-12-24-any-local-model/` [ext-chat]
 - Updating or repairing with the installer no longer asks for 20 GB free where Hestia is already installed: 8 are enough → `docs/work/2026-10-30-one-click-setup/` [ai]

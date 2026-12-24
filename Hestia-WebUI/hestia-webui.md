@@ -849,3 +849,9 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 with `Services/LogText.Line`, which keeps it on one line.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once. In the talk by voice a piece lost on the way sends the whole recording at the end, and an answer that cannot be spoken gives the turn back to the person. `GET /api/webui/settings` is a 503 when the settings cannot be read (it used to answer with defaults, and the next save wiped the instructions); after a save `settings` is null when it cannot be read again. An answer to a question carries its conversation. «Undo» of a quick action undoes the day it was marked for. The box of «Search everything» reads numbers as the language writes them. Pages follow the answer with one `FollowScroll`; copying works without https. The door for tools on this PC checks where the page comes from. The search box names the areas that did not answer («Missing here…») instead of a plain «Nothing found»; the packet of the page carries the local hour; the restore point before an import holds every record.
+
+**Phone app** (`phone-app/`, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): static app for phone and tablet,
+published by `.github/workflows/phone-app.yml` on GitHub Pages (`https://saibboriginal.github.io/Hestia/`), one fixed https
+address; never data. Today it is the trial page: install, home over wifi (`http://hestia.local:19015` with the browser's
+«local network» permission), offline, notification, shortcuts, link. Texts: `phone-app/locales/<lang>.json`. Its service
+worker opens the copy on the device first; requests to the home address are made by the page, not by the worker.

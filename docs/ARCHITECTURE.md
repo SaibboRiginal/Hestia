@@ -941,3 +941,7 @@ A module writes to Archive only the fields it changes, never the whole record it
 ## Dependency and Flow Map
 
 See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a concise dependency graph and end-to-end data flow map.
+
+**Phone app** (2026-12-24): phone and tablet open one fixed https address (GitHub Pages, only the empty app, never data);
+the app reaches Hestia at home (`http://hestia.local:19015`, browser permission «local network») or through the tunnel.
+Expenses, costs and bank data are never kept on a device. Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
