@@ -108,6 +108,7 @@ Service registry + routing gateway.
 Single database gateway.
 - Stores records, entities, memory, sessions.
 - Exposes generic search/filter/query APIs.
+- A state kept among the memories (domain `user_controls`) is never in a list of memories: only who asks for its domain gets it.
 - **Bursts** (2026-12-22): at most 40 requests are served together and there are more database connections than that
   (`database.OneSeatEach`); the others wait at the door. Any service that lends connections to threads needs the same rule.
 - Vector search (memories, documents, entities) ranks inside Postgres with pgvector and returns only the top rows;
@@ -277,7 +278,8 @@ Scope boundary:
 ### Hestia-Iris ✉️
 Email domain module.
 - Provides inbox/message/thread domain APIs.
-- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery.
+- Registers `email_search`, `email_send`, and `email_thread` commands to Hub discovery. A conversation is read by the id of
+  the mailbox (`thread_id`), which a search cannot find.
 - **Outbox:** `email_send` only prepares; the email leaves when the owner taps «Send» on the card (one-time code), and
   Hecate sends nothing but an approved text (`docs/MARKO-RULES.md` R10). A future way out follows the same path.
 - **Mail dispatcher:** receives every new mail from Hecate (`POST /api/email/incoming`), matches it against module

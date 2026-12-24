@@ -1137,6 +1137,17 @@ def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 2
     return {"status": "ok", "query": q, "backend": backend, "count": len(rows), "messages": rows}
 
 
+@app.get("/api/gateway/email/threads/{thread_id}")
+def gateway_email_thread(thread_id: str):
+    """A whole conversation, oldest first (``messages`` empty = it is no longer there)."""
+    try:
+        rows = mail_gateway.thread(thread_id)
+    except MailUnavailable as exc:
+        logger.warning("[🔄] event=gateway_email_unavailable error=%s", exc)
+        return _mail_unavailable(exc, "")
+    return {"status": "ok", "count": len(rows), "messages": rows}
+
+
 @app.get("/api/gateway/email/messages/{message_id}")
 def gateway_email_message(message_id: str):
     try:

@@ -59,6 +59,23 @@ def test_a_reply_stays_in_its_conversation():
     assert "threadId" not in g._service.users().messages().send.call_args.kwargs["body"]
 
 
+@pytest.mark.unit
+def test_a_conversation_is_read_by_its_id():
+    """Searching the mailbox for a Gmail thread id as a subject found nothing: «Open conversation» never opened one."""
+    from unittest.mock import MagicMock
+
+    from providers.google import GoogleMailProvider
+
+    g = GoogleMailProvider.__new__(GoogleMailProvider)
+    g._service = MagicMock()
+    g._service.users().threads().get().execute.return_value = {"messages": [
+        {"id": "m1", "threadId": "t1", "snippet": "Hello", "payload": {"headers": [{"name": "Subject", "value": "One"}]}},
+        {"id": "m2", "threadId": "t1", "snippet": "Hi", "payload": {"headers": [{"name": "From", "value": "a@example.it"}]}}]}
+    rows = g.thread("t1")
+    assert [r["id"] for r in rows] == ["m1", "m2"] and rows[0]["subject"] == "One" and rows[1]["from"] == "a@example.it"
+    assert g._service.users().threads().get.call_args.kwargs["id"] == "t1"
+
+
 class FakeGateway:
     def __init__(self, gmail):
         self._g = gmail

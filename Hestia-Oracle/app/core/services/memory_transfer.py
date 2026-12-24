@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 from typing import Callable
 
+from core.services.user_control_service import CONTROL_DOMAIN
 from hestia_common.transfer import Section
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -34,6 +35,10 @@ class MemorySection(Section):
         rows = self.route("GET", "/memory/active", query={"limit": 5000})
         if not isinstance(rows, list):
             raise RuntimeError(tr("archive not reachable"))
+        # when and how the assistant writes: not a memory for Archive, but a copy must hold it
+        controls = self.route("GET", "/memory/active", query={"domain": CONTROL_DOMAIN})
+        rows = rows + [r for r in (controls if isinstance(controls, list) else [])
+                       if isinstance(r, dict) and r.get("domain") == CONTROL_DOMAIN]
         return [r for r in rows if isinstance(r, dict) and r.get("memory_class") not in SKIP_CLASSES]
 
     def records(self, *, deleted: bool = False) -> list[dict]:
@@ -50,6 +55,8 @@ class MemorySection(Section):
         return set()
 
     def title(self, rec: dict) -> str:
+        if rec.get("domain") == CONTROL_DOMAIN:
+            return tr("When and how the assistant writes to you")
         return str(rec.get("fact") or "")[:140]
 
     def subtitle(self, rec: dict) -> str:

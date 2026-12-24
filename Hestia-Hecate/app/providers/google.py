@@ -609,11 +609,15 @@ class GoogleMailProvider:
             "Re-authorize Google (calendar + gmail.readonly).")
 
     def _row(self, msg_id: str, full: bool) -> dict:
+        return self._parsed(self._service.users().messages().get(
+            userId="me", id=msg_id, format="full" if full else "metadata",
+            metadataHeaders=["Subject", "From", "To", "Date", "Message-ID"]).execute(), full)
+
+    @staticmethod
+    def _parsed(detail: dict, full: bool) -> dict:
+        """One Gmail message as the row every module reads."""
         from email.utils import parsedate_to_datetime
 
-        detail = self._service.users().messages().get(
-            userId="me", id=msg_id, format="full" if full else "metadata",
-            metadataHeaders=["Subject", "From", "To", "Date", "Message-ID"]).execute()
         payload = detail.get("payload", {}) or {}
         headers = {h["name"].lower(): h["value"] for h in payload.get("headers", [])}
         try:
@@ -624,7 +628,7 @@ class GoogleMailProvider:
                        else datetime.now(timezone.utc)).isoformat()
         body = _gmail_body(payload) if full else ""
         return {
-            "id": msg_id,
+            "id": detail.get("id", ""),
             "message_id": headers.get("message-id", ""),
             "thread_id": detail.get("threadId", ""),
             "subject": headers.get("subject", "") or "No Subject",
@@ -668,6 +672,19 @@ class GoogleMailProvider:
         except HttpError as exc:
             if exc.resp.status == 404:
                 return None
+            if exc.resp.status in (401, 403):
+                raise self._auth_error(exc) from exc
+            raise RuntimeError(f"Gmail API error {exc.resp.status}") from exc
+
+    def thread(self, thread_id: str) -> list[dict]:
+        """Every message of a conversation, oldest first; none when it is gone. Gmail can't search by its thread id."""
+        self._require()
+        try:
+            found = self._service.users().threads().get(userId="me", id=thread_id, format="full").execute()
+            return [self._parsed(m, True) for m in found.get("messages") or []]
+        except HttpError as exc:
+            if exc.resp.status in (400, 404):        # 400: not an id of Gmail
+                return []
             if exc.resp.status in (401, 403):
                 raise self._auth_error(exc) from exc
             raise RuntimeError(f"Gmail API error {exc.resp.status}") from exc

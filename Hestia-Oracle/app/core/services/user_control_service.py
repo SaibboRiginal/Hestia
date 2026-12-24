@@ -18,7 +18,7 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
-_CONTROL_DOMAIN = "user_controls"
+CONTROL_DOMAIN = "user_controls"
 _CONTROL_CLASS = "durable_user_preference"
 _CONTROL_PREFIX = "[CONTROL]"
 _ALLOWED_AGGRESSIVENESS = {"low", "normal", "high"}
@@ -66,12 +66,12 @@ class UserControlService:
 
     def _list_control_rows(self) -> list[dict]:
         rows = self._hub.get(
-            f"/memory/active?domain={_CONTROL_DOMAIN}&memory_class={_CONTROL_CLASS}",
+            f"/memory/active?domain={CONTROL_DOMAIN}&memory_class={_CONTROL_CLASS}",
             default=[],
         ) or []
         if not rows:
             rows = self._hub.get(
-                f"/memory/active?domain={_CONTROL_DOMAIN}", default=[]) or []
+                f"/memory/active?domain={CONTROL_DOMAIN}", default=[]) or []
         if not isinstance(rows, list):
             return []
         return rows
@@ -179,7 +179,7 @@ class UserControlService:
         fact = f"{_CONTROL_PREFIX} {json.dumps(controls, ensure_ascii=False)}"
         payload = {
             "fact": fact,
-            "domain": _CONTROL_DOMAIN,
+            "domain": CONTROL_DOMAIN,
             "weight": 1.0,
             "memory_class": _CONTROL_CLASS,
             "meta": {"source": source},

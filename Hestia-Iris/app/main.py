@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 import requests
+from urllib.parse import quote
 from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -676,12 +677,14 @@ def email_check_now() -> dict[str, Any]:
 
 @app.get("/api/email/threads/{thread_id}")
 def email_thread(thread_id: str) -> dict[str, Any]:
-    """Thread = messages sharing the normalized subject (provider-agnostic)."""
-    rows = _hecate("GET", "api/gateway/email/messages",
-                   query={"q": f'SUBJECT "{thread_id}"', "limit": 100}).get("messages") or []
-    rows = [r for r in rows if r.get("thread_id") == thread_id] or rows
+    """The whole conversation, by the id the mailbox gave it (``thread_id`` of a message)."""
+    data = _hecate("GET", f"api/gateway/email/threads/{quote(thread_id, safe='')}")
+    if data.get("status") == "error":
+        raise HTTPException(status_code=503, detail=tr("I can't read the mailbox: check in Connections that Google is linked")
+                            if data.get("action_required") else tr("Email not reachable right now"))
+    rows = data.get("messages") or []
     if not rows:
-        raise HTTPException(status_code=404, detail=f"thread '{thread_id}' not found")
+        raise HTTPException(status_code=404, detail=tr("This conversation is no longer in the mailbox."))
     rows = sorted(rows, key=lambda row: row.get("created_at") or "")
     return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": rows}
 

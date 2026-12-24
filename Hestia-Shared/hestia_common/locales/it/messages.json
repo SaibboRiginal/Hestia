@@ -10318,5 +10318,7 @@
   "No visit ahead.": "Nessuna visita in programma.",
   "{0}: <b>{1}</b>{2} ({3}/{4}).": "{0}: <b>{1}</b>{2} ({3}/{4}).",
   "{assistant} thinks about the topic at the chosen time and proposes ideas or actions.": "{assistant} pensa al tema all'orario scelto e ti propone idee o azioni.",
-  "🕔 until {0}": "🕔 fino a {0}"
+  "🕔 until {0}": "🕔 fino a {0}",
+  "This conversation is no longer in the mailbox.": "Questa conversazione non c'è più nella posta.",
+  "When and how the assistant writes to you": "Quando e come l'assistente ti scrive"
 }

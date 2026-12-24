@@ -23,7 +23,7 @@ LABELS = {
     "income": "It's income", "month": "Month", "months": "Months", "place": "Place", "location": "Place",
     "start_datetime": "Start", "end_datetime": "End", "start_at": "Start", "end_at": "End",
     "date_from": "From", "date_to": "Until", "since": "From", "until": "Until", "kind": "Type", "status": "Status",
-    "service": "Service", "issue": "Problem", "severity": "Severity", "reason": "Reason", "task_id": "Work",
+    "service": "Service", "issue": "Problem", "severity": "Severity", "reason": "Reason", "task_id": "Work", "entry_id": "Which", "pid": "Which",
     "url": "Web address", "subject": "Subject", "body": "Text", "exercise": "Exercise", "template": "Workout plan",
     "routine": "Routine", "product": "Product", "piece": "Item", "outfit": "Outfit", "pieces": "Items",
     "minutes": "Minutes", "km": "Km", "energy": "Energy", "effort": "Effort", "sleep": "Sleep",

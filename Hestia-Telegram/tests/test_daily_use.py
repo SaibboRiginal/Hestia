@@ -161,3 +161,15 @@ def test_mails_and_houses_are_chosen_from_a_list():
     src = pickers.source(mark, "house")
     assert [pickers.first(r, src.value) for r in pickers.rows(houses, src)] == ["h1"]
     assert pickers.kind(mark, "visit_at") == "datetime"
+
+
+def test_memory_clean_up_offers_its_choices():
+    """«Apply clean-up» and «Undo what was learnt» asked to type an internal code."""
+    from telegram_bot.menu.pickers import LISTS, first, rows
+    proposals = {"items": [{"id": "p1", "why": "Said twice", "facts": ["a", "b"]}]}
+    for key in ("memory_proposal_apply.pid", "memory_proposal_dismiss.pid"):
+        row = rows(proposals, LISTS[key])[0]
+        assert first(row, LISTS[key].value) == "p1" and first(row, LISTS[key].label) == "Said twice"
+    src = LISTS["memory_learning_undo.entry_id"]
+    learnt = {"items": [{"id": "1", "fact": "Likes tea"}, {"id": "2", "fact": "Old", "undone": "2026-12-24"}]}
+    assert [first(r, src.value) for r in rows(learnt, src)] == ["1"]

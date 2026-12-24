@@ -64,6 +64,18 @@ class MailGateway:
         except GoogleMailAuthError as exc:
             raise MailUnavailable(str(exc), auth_required=True)
 
+    def thread(self, thread_id: str) -> list[dict]:
+        gmail = self.gmail()
+        if not gmail.is_available():
+            raise MailUnavailable(gmail._init_error or "Gmail not authorized", auth_required=True)
+        try:
+            return gmail.thread(thread_id)
+        except GoogleMailAuthError as exc:
+            self.reset()
+            raise MailUnavailable(str(exc), auth_required=True)
+        except Exception as exc:
+            raise MailUnavailable(f"Gmail API error: {exc}")
+
     def send(self, to: str, subject: str, body: str, thread_id: str = "", in_reply_to: str = "") -> tuple[dict, str]:
         gmail = self.gmail()
         try:

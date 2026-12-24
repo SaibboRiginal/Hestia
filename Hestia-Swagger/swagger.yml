@@ -3463,6 +3463,18 @@ paths:
         "200": {description: "{status, count, messages[{id, thread_id, from, to, subject, body, created_at}]}"}
         "503": {description: Provider not configured or IMAP error}
 
+  /api/gateway/email/threads/{thread_id}:
+    get:
+      tags: [Hecate]
+      summary: A whole mail conversation, oldest first
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: thread_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200":
+          description: "{status, count, messages[]}; status error + action_required when Google is not linked"
+
   /api/gateway/mail/send:
     post:
       tags: [Hecate]

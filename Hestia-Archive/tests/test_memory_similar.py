@@ -42,6 +42,22 @@ def test_wrong_size_or_zero_vector_returns_nothing_without_query():
     db.query.assert_not_called()
 
 
+@pytest.mark.unit
+def test_the_control_state_is_no_memory(monkeypatch):
+    """«Active preferences» and «What do you remember» showed the JSON of when and how the assistant writes."""
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.orm import Query, Session
+
+    from app.routers.memory import get_active_preferences
+    asked = []
+    monkeypatch.setattr(Query, "all", lambda q: asked.append(
+        str(q.statement.compile(dialect=postgresql.dialect()))) or [])
+    get_active_preferences(limit=5, db=Session())
+    search_similar_memories({"embedding": _vec(1.0)}, db=Session())
+    get_active_preferences(domain="user_controls", limit=5, db=Session())
+    assert ["domain IS DISTINCT FROM" in sql for sql in asked] == [True, True, False]
+
+
 @pytest.mark.integration
 @pytest.mark.skipif(not URL, reason="needs ARCHIVE_TEST_PG_URL")
 def test_ranking_filters_and_similarity_on_postgres():

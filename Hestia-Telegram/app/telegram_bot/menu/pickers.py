@@ -57,6 +57,7 @@ _TRANSACTION = Source(tool="finance_search", args={"limit": 30}, label=("merchan
 _DATASET = Source(tool="metis_dataset_status", at="datasets", value=("name",), label=("name",), typed=True)
 _PLAN = Source(tool="fitness_activities", at="intentions", value=("plan_id", "id"), label=("label", "kind"))
 
+_CLEANUP = Source(tool="memory_proposals", label=("why",))
 _SETTING = Source(tool="settings_search", args={"limit": 48}, at="settings", value=("key",), label=("label",), search="query")
 
 
@@ -131,6 +132,9 @@ LISTS: dict[str, Source] = {
     "email_done.id": Source(tool="email_waiting", at="waiting", label=("who", "subject")),
     "scout_mark.house": Source(service="scout", path="api/ui/listings", args={"limit": 60}, label=("title", "address")),
     "email_thread.id": Source(tool="email_search", at="messages", value=("thread_id", "id"), label=("subject", "from")),
+    # memory
+    "memory_learning_undo.entry_id": Source(tool="memory_learning", label=("fact", "at"), where={"undone": ("",)}),
+    "memory_proposal_apply.pid": _CLEANUP, "memory_proposal_dismiss.pid": _CLEANUP,
     # development and system
     "forge_approve.task_id": replace(_FORGE, where={"state": ("proposed", "awaiting_review")}),
     "forge_reject.task_id": replace(_FORGE, where={"state": ("proposed", "scheduled", "waiting_limit", "awaiting_review", "failed",

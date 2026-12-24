@@ -40,6 +40,9 @@ class FakeHecateMailbox:
             return {"status": "ok", "sent": dict(row)}
         if path.endswith("mail/status"):
             return {"status": "ok", "configured": True}
+        if "/threads/" in path:
+            rows = sorted((m for m in self.messages if m["thread_id"] == path.rsplit("/", 1)[1]), key=lambda m: m["created_at"])
+            return {"status": "ok", "count": len(rows), "messages": rows}
         q = str(query.get("q") or "").lower()
         if q.startswith("subject "):
             q = q.split(" ", 1)[1].strip('"')

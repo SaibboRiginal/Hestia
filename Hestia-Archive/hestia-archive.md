@@ -82,7 +82,7 @@ It stores and serves all persistent state through generic APIs.
 | `POST` | `/api/module/maintenance/reconcile` | Run generic maintenance reconcile (standard contract) |
 | `POST` | `/api/maintenance/reconcile` | Compatibility alias for maintenance reconcile |
 | `POST` | `/api/module/maintenance/undo` | Put back what a reconcile deleted (rows kept per `task_id` in one `archive_trash` entity, never scanned by cleanup); 404 = nothing to undo |
-| `GET` | `/api/memory/active` | Active preferences |
+| `GET` | `/api/memory/active` | Active preferences (without `domain`: never `user_controls`, the state of when and how the assistant writes) |
 | `POST` | `/api/subscriptions` | Create/update subscription |
 | `GET` | `/api/subscriptions/active` | List active subscriptions |
 | `POST` | `/api/dispatch/logs` | Write delivery result |
