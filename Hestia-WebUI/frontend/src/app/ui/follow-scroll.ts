@@ -3,15 +3,14 @@
 export class FollowScroll {
   private height = 0;
   private count = -1;
-  private size = -1;
 
-  /** After each drawing: `count` messages, `size` = length of the last one. */
-  after(box: HTMLElement | undefined, count: number, size: number): void {
-    if (!box || (count === this.count && size === this.size)) return;
+  /** After each drawing that a change of the messages caused (`afterRenderEffect`; not `ngAfterViewChecked`, which a
+   *  change of signals alone does not call): text, buttons and cards under the last answer. */
+  after(box: HTMLElement | undefined, count: number): void {
+    if (!box) return;
     const near = this.height - box.scrollTop - box.clientHeight < 90;
     if (count !== this.count || near) box.scrollTop = box.scrollHeight;
     this.count = count;
-    this.size = size;
     this.height = box.scrollHeight;
   }
 }

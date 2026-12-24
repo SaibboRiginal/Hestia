@@ -1,5 +1,5 @@
 import {
-  AfterViewChecked, ChangeDetectionStrategy, OnDestroy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild,
+  afterRenderEffect, ChangeDetectionStrategy, OnDestroy, Component, ElementRef, computed, effect, inject, signal, untracked, viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatService } from '../../services/chat.service';
@@ -346,7 +346,7 @@ export function dayLabel(d: Date, now = new Date()): string {
     @media (max-width: 720px) { .top { gap: 4px; padding-right: 8px; } .ttl { display: none; } .thread { padding: 4px 12px 18px; } .composer-wrap { padding: 0 10px 8px; } .welcome h1 { font-size: 25px; } }
   `],
 })
-export class ChatPageComponent implements AfterViewChecked, OnDestroy {
+export class ChatPageComponent implements OnDestroy {
   chat = inject(ChatService);
   chats = inject(ChatsService);
   private plugins = inject(PluginsService);
@@ -450,6 +450,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   });
 
   constructor() {
+    afterRenderEffect(() => this.follow.after(this.scroller()?.nativeElement, this.chat.messages().length));
     // After a reload: queued messages keep their hourglass and an open question comes back (oracle-offline v3).
     void this.chat.restorePending();
     void this.identity.load();
@@ -468,14 +469,6 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     if (this.dictating()) void this.dict.stop(true);
     // live mode goes on over the other pages (layout/live-overlay)
     this.voice.stop();
-  }
-
-  ngAfterViewChecked() {
-    const msgs = this.chat.messages();
-    const last = msgs[msgs.length - 1];
-    // what was done comes after the text, with its buttons: it counts as the message growing
-    const len = last ? last.content.length + (last.changes?.length ?? 0) : 0;
-    this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
   }
 
   use(s: string) { this.text = s; this.send(); }
