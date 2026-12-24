@@ -41,7 +41,8 @@ public class TokenAuthMiddleware
         // Allow login endpoint without token; /auth/access tells the browser whether it needs one; /i18n = fixed texts; the app manifest (name the owner chose)
         if (((path == "/api/webui/auth/login" || path == "/api/webui/auth/telegram") && context.Request.Method == "POST")
             || (path == "/api/webui/auth/access" && HttpMethods.IsGet(context.Request.Method))
-            || ((path == "/api/webui/i18n" || path == "/api/webui/i18n.js" || path == "/api/webui/manifest.webmanifest")
+            || ((path == "/api/webui/i18n" || path == "/api/webui/i18n.js" || path == "/api/webui/manifest.webmanifest"
+                 || path == "/api/webui/app/about" || path == "/api/webui/app/files")
                 && HttpMethods.IsGet(context.Request.Method))
             // A device not recognised yet asks to enter and looks at its own request.
             || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/")) && HttpMethods.IsPost(context.Request.Method)))

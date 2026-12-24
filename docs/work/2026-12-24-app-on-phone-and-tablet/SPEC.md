@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -23,6 +23,8 @@ network, with every tap instant. No domain, no paid service. Each device is reco
    Home is plain http: the browser allows it from https with the «local network» permission (Local Network Access)
    for `.local` names and private addresses. Measured on Chrome 159: `fetch`, images and WebSocket work once
    granted; from the service worker it failed, so the sync runs in the page.
+   The app carries no page of its own: it keeps those of the installed Hestia (signed list, each file checked), so pages
+   and services always have the same version. Hestia proves who she is at each connection, with the address she was asked at.
 2. **Connection state** always visible (at home · from outside · not connected, how many things wait), one action
    «Connect me»: home, then the last tunnel, else Telegram with a ready start command; the new address arrives by
    link and by Web Push, signed with the key exchanged when the device was approved. The home address can be edited.

@@ -1,6 +1,7 @@
 import { Injectable, signal, computed, inject } from '@angular/core';
 import { DeviceCopy } from './device-copy.service';
 import { HttpClient } from '@angular/common/http';
+import { phoneApp } from '../core/phone-app';
 import { firstValueFrom } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
@@ -15,7 +16,9 @@ export class AuthService {
   local = signal(false);
   /** Every device must be recognised: a new one asks to enter (docs/work/2026-12-24-app-on-phone-and-tablet). */
   deviceNeeded = signal(false);
-  isAuthenticated = computed(() => this.local() || (this.token() !== null && this.token()!.length >= 32));
+  /** The app on phone and tablet enters with its own key, not with a token. */
+  private device = signal(phoneApp?.device || '');
+  isAuthenticated = computed(() => phoneApp ? this.device() !== '' : this.local() || (this.token() !== null && this.token()!.length >= 32));
 
   /** Telegram's signed launch data when the page was opened as a Mini App (read once: the router drops the hash). */
   private telegramInitData = AuthService.readTelegramInitData();
@@ -47,6 +50,7 @@ export class AuthService {
 
   /** Asks the server once whether this browser needs the token. Error → token required. */
   checkAccess(): Promise<boolean> {
+    if (phoneApp) { this.deviceNeeded.set(true); return Promise.resolve(this.device() !== ''); }
     this.accessCheck ??= firstValueFrom(
       this.http.get<{ local: boolean; tokenRequired: boolean; deviceNeeded?: boolean }>(`${this.apiBase}/auth/access`)
     ).then(async r => {
@@ -85,7 +89,8 @@ export class AuthService {
 
   /** This browser is a recognised device now: its own token replaces whatever let it in before. Kept like the
    *  login one: on plain http the browser has no key store (the app at the https address uses a key instead). */
-  recognised(token: string): void {
+  recognised(token: string, device = ''): void {
+    if (phoneApp) { this.device.set(device); void phoneApp.recognised(device); return; }
     this.token.set(token);
     localStorage.setItem('hestia_token', token);
     this.local.set(false);
@@ -93,7 +98,9 @@ export class AuthService {
     this.accessCheck = null;
   }
 
-  logout(): void {
+  /** `forget` false = refused by Hestia: the app keeps its key, so a device let in again enters by itself. */
+  logout(forget = true): void {
+    if (phoneApp) { this.device.set(''); if (forget) void phoneApp.forget(); }
     this.token.set(null);
     this.local.set(false);
     this.accessCheck = null;   // asked again on the next navigation (e.g. local access switched off)

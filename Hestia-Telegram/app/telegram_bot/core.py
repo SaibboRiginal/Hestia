@@ -49,6 +49,20 @@ def is_allowed_user(user_id) -> bool:
 STOPPED_FILE = os.getenv("TELEGRAM_STOPPED_FILE", "data/stopped")
 
 
+_bot_name = ""
+
+
+def bot_name() -> str:
+    """The bot's @name without the @, asked once; "" while Telegram does not answer."""
+    global _bot_name
+    if not _bot_name and bot is not None:
+        try:
+            _bot_name = str(bot.get_me().username or "")
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("[🔄] event=telegram_name_unknown error=%s", type(exc).__name__)
+    return _bot_name
+
+
 def stopped() -> bool:
     return os.path.exists(STOPPED_FILE)
 

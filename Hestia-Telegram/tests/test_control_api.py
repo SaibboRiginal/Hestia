@@ -227,3 +227,25 @@ class TestLostDevice:
         assert core.stopped()
         assert _FakeRequestHandler("/api/access", "POST", b'{"stopped": false}').response()[0] == 200
         assert core.is_allowed_user(7)
+
+
+@pytest.mark.api
+def test_the_site_asks_which_bot_to_open(monkeypatch):
+    """The app, not connected, opens this bot with «connect me» ready (docs/work/2026-12-24-app-on-phone-and-tablet)."""
+    from telegram_bot import core
+    monkeypatch.setattr(core, "bot_name", lambda: "my_bot")
+    status, body = _FakeRequestHandler("/api/access", "GET", b"").response()
+    assert status == 200 and body["bot"] == "my_bot"
+
+
+@pytest.mark.unit
+def test_connect_me_opens_the_way_and_gives_the_app(monkeypatch):
+    from hestia_common.i18n import word_set
+    from telegram_bot import local_actions
+    assert {"connect me", "connettimi"} <= word_set("telegram.connect")
+    monkeypatch.setattr(local_actions.core, "bot", type("B", (), {"send_chat_action": lambda *a: None})())
+    monkeypatch.setattr(local_actions, "_webui", lambda *a, **k: {"ready": True, "told": True, "link": "https://app.example/#way=x"})
+    shown = local_actions._connect(1, {})
+    assert shown.rows[0][0].url == "https://app.example/#way=x"
+    monkeypatch.setattr(local_actions, "_webui", lambda *a, **k: {"ready": False})
+    assert local_actions._connect(1, {}).actions[0].tool == "connect"

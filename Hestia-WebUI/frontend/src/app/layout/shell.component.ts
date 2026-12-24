@@ -59,7 +59,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
           }
         }
         <div class="grow"></div>
-        @if (!plugins.online() || plugins.waiting()) { <span class="rb off" [title]="'You are offline: the modules show the last saved data' | tr"><hx-icon name="offline" [size]="18" /><span>{{ plugins.online() ? ('to send' | tr) : ('offline' | tr) }}</span>@if (plugins.waiting(); as n) { <b class="dot">{{ n }}</b> }</span> }
+        @if (!plugins.online() || plugins.waiting()) { <a class="rb off" routerLink="/connection" [title]="'You are offline: the modules show the last saved data' | tr"><hx-icon name="offline" [size]="18" /><span>{{ plugins.online() ? ('to send' | tr) : ('offline' | tr) }}</span>@if (plugins.waiting(); as n) { <b class="dot">{{ n }}</b> }</a> }
         <button class="rb" (click)="openSearch()" [title]="'Search actions, pages, settings (Ctrl+K)' | tr"><hx-icon name="search" [size]="20" /><span>{{ "Search" | tr }}</span></button>
         <a class="rb" [routerLink]="nav.linkOf('notifications')" [class.on]="nav.group() === 'notifications'" [attr.aria-label]="bellLabel()" [title]="bellLabel()">
           <hx-icon name="bell" [size]="20" /><span>{{ "Notices" | tr }}</span>
@@ -207,6 +207,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       @if (chats.historyOpen()) { @defer { <hx-chat-history /> } }
       <div class="scrim" (click)="mobileOpen.set(false)"></div>
       <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()" [style.--say-inset.px]="mascot.present() || assistant.isOpen() ? 0 : 56">
+        @if (!plugins.online()) { <a class="no-line" routerLink="/connection"><hx-icon name="offline" [size]="16" tone="warning" />{{ "Not connected" | tr }}@if (plugins.waiting(); as n) { · {{ n }} {{ "to send" | tr }} } <b>{{ "Connect me" | tr }}</b></a> }
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
         <router-outlet />
       </main>
@@ -294,7 +295,9 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .rb span:not(.tile) { max-width: 100%; letter-spacing: -.015em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .rb:hover { background: var(--surface-2); color: var(--text); }
     .rb.on { background: var(--accent-soft); color: var(--accent); }
-    .rb.off { color: var(--warning); cursor: default; }
+    .rb.off { color: var(--warning); }
+    .no-line { display: none; }
+    @media (max-width: 860px) { .no-line { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 4px 56px; font-size: 13.5px; color: var(--text); text-decoration: none; background: var(--warning-soft); flex-shrink: 0; } .no-line b { color: var(--accent); } }
     .rb .tile { width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center;
                 background: color-mix(in srgb, var(--h) 16%, transparent); color: var(--h); }
     .rb.pinned.on { background: color-mix(in srgb, var(--h, var(--accent)) 12%, transparent); color: var(--text); }
@@ -402,6 +405,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       .mobile-open .panel { transform: none; visibility: visible; }
       .mobile-open .scrim { display: block; position: fixed; inset: 0; background: var(--overlay); z-index: 790; }
       .opener, .panel-closed .opener { display: inline-grid; top: 12px; }
+      .no-line ~ .opener.opener { top: 52px; }
       main { --head-inset: 44px; padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
       main.with-mascot { padding-bottom: calc(62px + 72px + env(safe-area-inset-bottom, 0px)); }
       .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 700;

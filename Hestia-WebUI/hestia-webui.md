@@ -872,11 +872,25 @@ with `Services/LogText.Line`, which keeps it on one line.
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once. In the talk by voice a piece lost on the way sends the whole recording at the end, and an answer that cannot be spoken gives the turn back to the person. `GET /api/webui/settings` is a 503 when the settings cannot be read (it used to answer with defaults, and the next save wiped the instructions); after a save `settings` is null when it cannot be read again. An answer to a question carries its conversation. «Undo» of a quick action undoes the day it was marked for. The box of «Search everything» reads numbers as the language writes them. Pages follow the answer with one `FollowScroll`; copying works without https. The door for tools on this PC checks where the page comes from. The search box names the areas that did not answer («Missing here…») instead of a plain «Nothing found»; the packet of the page carries the local hour; the restore point before an import holds every record.
 
-**Phone app** (`phone-app/`, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): static app for phone and tablet,
-published by `.github/workflows/phone-app.yml` on GitHub Pages (`https://saibboriginal.github.io/Hestia/`), one fixed https
-address; never data. Today it is the trial page: install, home over wifi (`http://hestia.local:19015` with the browser's
-«local network» permission), offline, notification, shortcuts, link. Texts: `phone-app/locales/<lang>.json`. Its service
-worker opens the copy on the device first; requests to the home address are made by the page, not by the worker.
+**Phone app** (`phone-app/`, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, steps D and E): published by
+`.github/workflows/phone-app.yml` on GitHub Pages (`https://saibboriginal.github.io/Hestia/`), one fixed https address, only a
+door and never data. The pages are those of the installed Hestia:
+- `connect.js` (`index.html`): the first connection, once, on the home wifi (`?connect` opens it again: address, start over).
+- `hestia.js`, before the pages: finds Hestia (home `http://hestia.local:19015` first, then the way from outside), asks her to
+  prove who she is at that address (`GET /api/webui/app/about?ask=`, signed with her key, learned the first time and never
+  changed), signs every request with the key of the device, downloads the site's files (`GET /api/webui/app/files`, signed list,
+  each file checked) into the cache `hestia-site-<version>`; a new version is taken in the background and used at the next opening.
+- `sw.js`: serves those pages, also without network; what they ask of Hestia goes back to the page (`postMessage`) because a
+  worker cannot reach the home network; texts, catalog and settings answer with the last copy after 0.4 s; notifications.
+- `store.js`: key, addresses, Hestia's public key (IndexedDB `hestia-app`). Texts: `locales/<lang>.json`.
+- In the frontend `core/phone-app.ts` (`phoneApp`, `null` on the plain site): entering, chat socket (one-use ticket), place.
+  A path of the page is read with `pagePath()`, never `location.pathname`.
+
+**«Connect me»** (`/connection`, link in the bar when nobody answers): looks at home and at the last address outside, then
+opens the bot (`t.me/<bot>?start=connect`). There, or with «connect me» written in the chat, `POST /api/webui/admin/connect`
+opens the tunnel (`WayFromOutside`), and the signed address reaches the app by push (`POST /api/push/send` of Hermes) and by the
+button in the answer. From home «Get ready» opens it before going out (`POST /api/webui/app/way`). An address with another
+signature is ignored. Try it: `tools/cloud_test/flows_devices.py`.
 
 ## Copy on the device and queue (2026-12-24)
 

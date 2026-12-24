@@ -581,3 +581,8 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Page → `PluginsService.call` → copy on the device when the live answer is late or missing → live answer → page reads itself again.
 3. Tap without network → queue on the device → WebUI `plugins/<module>/call` with `X-Hestia-Op` (done once) and `X-Hestia-At` → Hub → module, which
    writes it at the moment of the tap (`hestia_common.occurred`).
+
+### The app and «Connect me» 2026-12-24 (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`)
+1. App (GitHub Pages, no data) → `app/about` at home, then at the last address outside → Hestia proves who she is → signed requests of the device.
+2. App → `app/files` → the pages of the installed version on the device → from there on they open without network.
+3. «Connect me» on Telegram → WebUI `admin/connect` → Hub → Hephaestus tunnel → signed address → Hub → Hermes push → app; and the button in the chat.

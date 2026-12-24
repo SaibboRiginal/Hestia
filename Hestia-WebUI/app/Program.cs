@@ -30,6 +30,8 @@ builder.Services.AddSingleton<LocalAccess>();
 builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
 builder.Services.AddSingleton<DoneOnce>();   // what a phone sends twice is done once
 builder.Services.AddSingleton<DeviceAccess>();
+builder.Services.AddSingleton<AppFiles>();
+builder.Services.AddTransient<WayFromOutside>();
 builder.Services.AddSingleton<PluginCatalog>();
 builder.Services.AddSingleton<ChatQueueService>();
 builder.Services.AddSingleton<Texts>();
@@ -91,7 +93,7 @@ builder.Services.AddCors(opts =>
     {
         // Pages of home only (this site's own pages need no CORS): any other site open in the same browser must not
         // read the answers, that at home come without a token.
-        policy.SetIsOriginAllowed(KnownPage).AllowAnyHeader().AllowAnyMethod();
+        policy.SetIsOriginAllowed(KnownPage).AllowAnyHeader().AllowAnyMethod().SetPreflightMaxAge(TimeSpan.FromHours(2));
     });
     opts.AddPolicy("SignalR", policy =>
     {

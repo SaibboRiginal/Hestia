@@ -1888,5 +1888,10 @@
   "sicily",
   "sardinia",
   "apulia"
+ ],
+ "telegram.connect": [
+  "connect me",
+  "connect",
+  "get me connected"
  ]
 }

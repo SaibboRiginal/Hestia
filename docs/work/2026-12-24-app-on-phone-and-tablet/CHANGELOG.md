@@ -5,3 +5,4 @@
 - v1.2 — 2026-12-24 — the owner's look follows them on every device: kept in Themis, copied on the device — owner request — user via external chat
 - v1.3 — 2026-12-24 — module ports closed to the home network, a second Hub door for linked machines — without it anybody on the wifi goes round the recognised devices — ai
 - v1.4 — 2026-12-24 — the copy and the queue live in the WebUI, not in each page; the space limit is fixed — one place to get right, and a limit nobody would touch is not a setting — ai
+- v1.5 — 2026-12-24 — the app takes its pages from the installed Hestia; Hestia proves who she is at each connection — an app newer or older than the home would break, and «hestia.local» on another wifi could be anybody — ai

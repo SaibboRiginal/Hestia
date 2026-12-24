@@ -15,7 +15,7 @@ from telegram_bot.services.notifications import handle_callback as handle_notifi
 from telegram_bot.services.notifications import answer_by_reply as answer_notification_by_reply
 from telegram_bot.services.notifications import mark_seen_on_activity as mark_notifications_seen
 from telegram_bot.services.presence import touch as presence_touch
-from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_telegram")
 
@@ -161,6 +161,10 @@ def on_message(message):
         if open_command(chat_id, name, args):
             return
         core.bot.reply_to(message, tr("I don't know this command. Write what you need, or tap «Areas»."))
+        return
+    if text.lower().strip(" .!") in word_set("telegram.connect"):
+        _end_flow_for_navigation(chat_id)
+        open_command(chat_id, "connect")
         return
     if actions.on_text(chat_id, text):
         return

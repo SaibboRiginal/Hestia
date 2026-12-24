@@ -35,6 +35,10 @@ class ControlRequestHandler(BaseHTTPRequestHandler):
         if self.path == "/api/settings/effective":
             self._send_json(200, telegram_settings.effective_payload())
             return
+        if self.path == "/api/access":
+            # WebUI (via Hub): which bot to open from the app when it is not connected.
+            self._send_json(200, {"status": "ok", "stopped": core.stopped(), "bot": core.bot_name()})
+            return
         if self.path.startswith("/api/logs"):
             from urllib.parse import parse_qs, urlsplit
 

@@ -102,7 +102,8 @@ public class DevicesController : ControllerBase
             ? Ok(new { device_id = made.Device, token = made.Token })
             : Wrong(Texts.Tr("There is already a recognised device: approve this one from there"), 409);
 
-    private bool NeedsCode(bool home) => !home || Who.Device.Length == 0;
+    /// <summary>No code while the house is still open to whoever is at home: it would stop nobody.</summary>
+    private bool NeedsCode(bool home) => !home || Who.Device.Length == 0 && _devices.Closed;
 
     [HttpPost("waiting/{id}/approve")]
     public IActionResult Approve(string id, [FromBody] CodeBody body)

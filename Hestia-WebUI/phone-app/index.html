@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b161c">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http: ws:; img-src 'self' http:; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' http: https:; img-src 'self'; object-src 'none'; base-uri 'none'">
 <title>Hestia</title>
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="connect.css">
 </head>
 <body>
-<header><img src="icon-192.png" alt="" width="44" height="44"><div><h1 id="title"></h1><p id="where"></p></div></header>
-<main id="steps"></main>
-<button id="copy" class="main"></button>
-<script src="app.js"></script>
+<header><img src="icon-192.png" alt="" width="52" height="52"><h1>Hestia</h1></header>
+<main id="main" aria-live="polite"></main>
+<script src="store.js"></script>
+<script src="hestia.js"></script>
+<script src="connect.js"></script>
 </body>
 </html>

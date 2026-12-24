@@ -7,5 +7,6 @@
 - [ ] A4: the Samsung tablet, with the real app (E)
 - [x] B: devices and access: server, page, asking to enter, authenticator and recovery codes, Telegram stopped, module ports closed
 - [x] C: copy of the pages on the device and queue of what is marked without network (pictures and the app's own first start: E)
-- [ ] D: «Connect me» from the app and from Telegram
-- [ ] E: the real app at the fixed address
+- [x] D: «Connect me» from the app and from Telegram
+- [x] E: the real app at the fixed address
+- [ ] Owner: a new version published and installed, then the app on the OnePlus and the Samsung

@@ -64,10 +64,10 @@ def _webui_headers() -> dict:
     return {"X-WebUI-Admin-Secret": secret} if secret else {}
 
 
-def _webui(method: str, path: str) -> dict:
+def _webui(method: str, path: str, timeout: float = 10) -> dict:
     try:
         resp = requests.request(method, f"{_webui_url()}/api/webui/admin/{path}", headers=_webui_headers(),
-                                timeout=10)
+                                timeout=timeout)
         resp.raise_for_status()
         return resp.json() if resp.content else {}
     except Exception as exc:  # noqa: BLE001
@@ -83,6 +83,21 @@ def public_webui_url() -> str:
         return str(_webui("GET", "public-url").get("public_url") or "").rstrip("/")
     except ActionError:
         return ""
+
+
+def _connect(chat_id, args):
+    """«Connect me»: opens the way from outside home; the app takes the address by itself (push) or from the button."""
+    core.bot.send_chat_action(chat_id, "typing")
+    data = _webui("POST", "connect", timeout=90)
+    if not data.get("ready"):
+        return Rendered(ui.card(tr("I am opening the way from outside home"), [
+            ui.esc(tr("The first time it takes a couple of minutes: tap again shortly."))]),
+            actions=[Action(tr("Try again"), "connect")])
+    text = (tr("Open the app of {assistant}: it connects by itself.") if data.get("told")
+            else tr("Tap here from the phone or tablet where the app is."))
+    logger.info("event=way_from_outside_sent told=%s", bool(data.get("told")))
+    return Rendered(ui.card(tr("You are connected"), [ui.esc(text)]),
+                    rows=[[ui.button(tr("Open the app"), url=str(data.get("link") or ""), style="primary")]])
 
 
 def _webui_token(chat_id, args):
@@ -219,6 +234,8 @@ def tools() -> list[catalog.Tool]:
           handler=lambda c, a: _voice(c, a, on=False)),
         T("help", "How to use it", "Quick guide and shortcuts", group="system", hints={"section": "Chat"},
           handler=_help),
+        T("connect", "Connect me", "Opens the way from outside home for the app on phone and tablet", group="system",
+          hints={"section": "Web page", "primary": 2, "label": "Connect me"}, writes=False, handler=_connect),
         T("webui_token", "Access to the web page", "A code to enter the web page", group="system",
           hints={"section": "Web page", "primary": 3, "label": "Web access"}, writes=False,
           handler=_webui_token),

@@ -1,3 +1,4 @@
+import { pagePath } from '../core/phone-app';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, Subject } from 'rxjs';
 import { SignalRService } from './signalr.service';
@@ -53,7 +54,7 @@ export class AssistantService {
 
   /** Opened without an explicit packet (sidebar, Ctrl+J): the current page is still useful context. */
   guessContext(): AssistantContext {
-    const page = location.pathname.split('/').filter(Boolean)[0] || 'chat';
+    const page = pagePath().split('/').filter(Boolean)[0] || 'chat';
     const labels: Record<string, string> = { calendar: tr('{assistant}\'s agenda'), forge: tr('Development'), commands: tr('Commands & MCP'), documents: tr('Documents'), settings: tr('Settings') };
     return { page, intent: 'ask', label: labels[page] };
   }
