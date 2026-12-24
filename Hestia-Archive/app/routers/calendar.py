@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from .. import models, schemas, database
@@ -57,6 +58,7 @@ def list_calendar_items(
     exclude_statuses: Optional[str] = None,
     exclude_source: Optional[str] = None,
     external_ids: Optional[str] = None,
+    ongoing: bool = False,
     limit: int = 100,
     db: Session = Depends(database.get_db),
 ):
@@ -65,7 +67,7 @@ def list_calendar_items(
     ``exclude_statuses`` (comma list, e.g. ``cancelled,completed``) leaves out finished items and ``external_ids``
     (comma list) asks for given items only: the assistant agenda reads its live rules without the history of
     finished one-offs pushing them past ``limit``. ``exclude_source`` leaves one origin out: the owner's calendar
-    is every source but ``hestia``."""
+    is every source but ``hestia``. ``ongoing``: ``from_time`` also keeps what began before it and is not over yet."""
     q = db.query(models.CalendarItem)
     if source:
         q = q.filter(models.CalendarItem.source == source)
@@ -87,8 +89,9 @@ def list_calendar_items(
         q = q.filter(models.CalendarItem.nag_enabled == nag_enabled)
     if from_time:
         try:
-            q = q.filter(models.CalendarItem.start_at >=
-                         datetime.fromisoformat(from_time))
+            since = datetime.fromisoformat(from_time)
+            q = q.filter(or_(models.CalendarItem.start_at >= since, models.CalendarItem.end_at > since) if ongoing
+                         else models.CalendarItem.start_at >= since)
         except ValueError:
             raise HTTPException(
                 status_code=400, detail=f"Invalid from_time: {from_time}")

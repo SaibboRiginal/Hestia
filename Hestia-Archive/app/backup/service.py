@@ -213,10 +213,12 @@ class BackupService:
                 n += 1
                 name = f"hestia-backup-{local:%Y-%m-%d-%H%M%S}-{n}.enc"
                 enc = self.pending_dir / name
-            sha = seal(dump, manifest, enc, pw)
+            part = self.tmp_dir / name                             # a file cut by a stop never reaches «pending»
+            sha = seal(dump, manifest, part, pw)
             dump.unlink(missing_ok=True)
             meta = {"hestia": "backup", "sha256": sha, "created_at": created, "format": str(FORMAT)}
             (self.pending_dir / f"{name}.json").write_text(json.dumps(meta), encoding="utf-8")
+            part.replace(enc)
             last = {"name": name, "created_at": created, "size": enc.stat().st_size, "rows": sum(counts.values()),
                     "tables": len(counts)}
             self._save(last_backup={**last, "uploaded": False})
@@ -229,8 +231,11 @@ class BackupService:
         uploaded = self.flush_pending()
         if uploaded is not None:
             self._save(last_backup={**last, "uploaded": name in uploaded})
-            self.retention()
             self._resolved("backup", "drive", "passphrase")
+            try:
+                self.retention()
+            except RemoteError as exc:                            # the copy is safe: the old ones go next time
+                logger.warning("[🔄] event=backup_retention_failed error=%s", exc)
         logger.info("event=backup_done name=%s bytes=%d seconds=%d uploaded=%s", name, last["size"],
                     int(time.monotonic() - started), uploaded is not None and name in uploaded)
         return last
@@ -377,7 +382,10 @@ class BackupService:
             if exc.step != "passphrase":
                 self._verify_failed(f or self._fetching, str(exc))
             raise
-        except (RemoteError, PgError, OSError) as exc:
+        except RemoteError as exc:                               # Drive did not answer: nothing is known of the file
+            self._verify_failed(None, _short(exc))
+            raise
+        except (PgError, OSError) as exc:
             self._verify_failed(f or self._fetching, _short(exc))
             raise
         result = {"name": f["name"], "created_at": created_at(f).isoformat(), "verified_at": now_iso(), "ok": True,
@@ -412,12 +420,12 @@ class BackupService:
             self._step("restore")
             self.pg.restore_into(self.scratch, dump)
             dump.unlink(missing_ok=True)
-            self._step("migrate")
-            self.migrate(self.scratch)
-            self._step("compare")
+            self._step("compare")                                 # before the migration: it may add or drop rows
             bad = self._compare(self.scratch, manifest)
             if bad:
                 raise BackupFailed("compare", tr("different rows in ") + ", ".join(bad[:5]))
+            self._step("migrate")
+            self.migrate(self.scratch)
         except Exception as exc:
             self._drop_quietly(self.scratch)
             logger.error("event=backup_restore ok=false step=%s error=%s", (self._job or {}).get("step"),

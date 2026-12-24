@@ -31,7 +31,7 @@ from core import chronos_settings as CS
 from hestia_common.i18n import language, t as tr
 from services import agenda as A
 from services import coach, special
-from services.day_view import _bounds, _tz, is_owners
+from services.day_view import _bounds, _tz, is_owners, whole_day
 
 logger = logging.getLogger("hestia_chronos.my_calendar")
 
@@ -61,17 +61,6 @@ def _when(value: Any) -> datetime | None:
         return None
 
 
-def _whole_day(value: Any) -> date | None:
-    """The date of an all-day event: providers give a bare date, the Archive keeps it as midnight UTC."""
-    if isinstance(value, str) and len(value) == 10:
-        return date.fromisoformat(value)
-    at = _when(value)
-    if at is None:
-        return None
-    utc = at.astimezone(timezone.utc)
-    return utc.date() if utc.time() == time(0) else at.date()
-
-
 def _entry(ref: str, layer: str, title: Any, *, start: datetime | None = None, end: datetime | None = None,
            first: date | None = None, last: date | None = None, **more: Any) -> dict:
     """One thing of the calendar. ``first``/``last`` (days, both included) are always there; ``start``/``end`` only when
@@ -89,7 +78,7 @@ def _entry(ref: str, layer: str, title: Any, *, start: datetime | None = None, e
 def _events(start: datetime, end: datetime) -> list[dict]:
     out = []
     for r in archive_client.list_items(from_time=(start - _BACK).isoformat(), to_time=end.isoformat(),
-                                       exclude_source=A.SOURCE, limit=2000) or []:
+                                       exclude_source=A.SOURCE, limit=2000, ongoing=True) or []:
         if not isinstance(r, dict) or r.get("source") == A.SOURCE or r.get("status") == "cancelled":
             continue
         reminder = r.get("kind") == "reminder"
@@ -98,7 +87,7 @@ def _events(start: datetime, end: datetime) -> list[dict]:
                 "source": source, "can": ["edit", "move", "remove"] if ext and source in (*PROVIDERS, LOCAL) else []}
         ref, layer = f"{source}:{ext}" if ext else f"row:{r.get('id')}", "reminders" if reminder else "commitments"
         if r.get("all_day"):
-            first, stop = _whole_day(r.get("start_at")), _whole_day(r.get("end_at"))
+            first, stop = whole_day(r.get("start_at")), whole_day(r.get("end_at"))
             if first is None:
                 continue
             last = stop - timedelta(days=1) if stop and stop > first else first
@@ -347,10 +336,10 @@ def _times(body: dict, old: dict | None = None) -> dict:
     raw, stop = body.get("start") or old.get("start_at"), body.get("end")
     try:
         if all_day:
-            first = _whole_day(raw)
-            last = _whole_day(stop) if stop else first       # the owner says the last day, calendars store the day after
+            first = whole_day(raw)
+            last = whole_day(stop) if stop else first       # the owner says the last day, calendars store the day after
             if not stop and old.get("all_day") and old.get("end_at"):
-                last = first + (_whole_day(old["end_at"]) - _whole_day(old["start_at"])) - timedelta(days=1)
+                last = first + (whole_day(old["end_at"]) - whole_day(old["start_at"])) - timedelta(days=1)
             if first is None:
                 raise ValueError
             if last < first:
@@ -418,6 +407,8 @@ def create(body: dict) -> dict:
             logger.warning("event=calendar_create_failed provider=%s status=%s", where, status)
             raise CalendarError(tr("Your calendar did not take it: try again shortly."), 502)
         ext = str(made["event_id"])
+        from services import sync_worker
+        sync_worker.know(where, ext)
     else:
         where, ext = LOCAL, uuid.uuid4().hex[:12]
         if not reminder and not when["all_day"] and not when["end"]:

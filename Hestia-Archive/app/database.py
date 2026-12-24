@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.exc import DataError, IntegrityError, StatementError
 from sqlalchemy.orm import declarative_base
 from sqlalchemy.orm import sessionmaker
@@ -79,3 +79,10 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def one_writer(db, table: str) -> None:
+    """One write at a time per store, until the commit. Two at once could commit their ``seq`` in the other order: a
+    mirror that had already read the higher one never saw the lower."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:t))"), {"t": table})

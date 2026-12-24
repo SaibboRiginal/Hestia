@@ -735,7 +735,7 @@ def health() -> dict:
         status_code, status_payload = _route_hecate(
             method="GET",
             path="/api/gateway/providers",
-            timeout_seconds=10,
+            timeout_seconds=3,
         )
     except Exception:
         status_code, status_payload = 503, {}
@@ -761,7 +761,7 @@ def _recap_with_life(day, nxt) -> dict:
     """Agenda facts + routine results kept for the recap + today's special moments."""
     from services import routines, special
     facts = day_view.recap(day, nxt)
-    for r in routines.recap_lines(datetime(day.year, day.month, day.day, tzinfo=timezone.utc)):
+    for r in routines.recap_lines(datetime(day.year, day.month, day.day)):
         facts.setdefault("handled", []).append({"text": f"{r['title']}: {r['text'][:400]}"})
     try:
         for s in special.list_special(nxt):
@@ -804,7 +804,12 @@ def create_event(req: CreateEventRequest) -> CreateEventResponse:
             "total_created": 1, "total_failed": 0})
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
-    return CreateEventResponse.model_validate(payload)
+    out = CreateEventResponse.model_validate(payload)
+    for made in out.results:
+        if made.success and made.event_id:
+            sync_worker.know(made.provider, made.event_id)
+    calendar_sync(CalendarSyncRequest(trigger="written_here"))       # on the page and in the answers at once
+    return out
 
 
 @app.post("/api/calendar/events/list", response_model=ListEventsResponse)
@@ -861,6 +866,7 @@ def update_event(event_id: str, req: UpdateEventRequest) -> JSONResponse:
     )
     if status_code >= 400:
         raise HTTPException(status_code=status_code, detail=payload)
+    calendar_sync(CalendarSyncRequest(trigger="written_here"))
     return JSONResponse(payload)
 
 
@@ -934,17 +940,14 @@ def _agenda_answer(days: int, source: str | None, kind: str | None, plan: bool =
     tz = ZoneInfo(agenda_assistant._TZ_DEFAULT)
     now = datetime.now(tz).replace(hour=0, minute=0, second=0, microsecond=0)
     to_time = now + timedelta(days=days)
-    items = archive_client.list_items(
-        from_time=now.isoformat(),
-        to_time=to_time.isoformat(),
-        source=source,
-        kind=kind,
-        limit=200,
-        exclude_source=None if source else agenda_assistant.SOURCE,
-    )
-    if not source:
-        # The assistant's own agenda (source=hestia) is not part of the user's calendar.
-        items = [i for i in items if i.get("source") != agenda_assistant.SOURCE and i.get("kind") != "reminder"]
+    if source == agenda_assistant.SOURCE:
+        items = archive_client.list_items(from_time=now.isoformat(), to_time=to_time.isoformat(), source=source, kind=kind,
+                                          limit=200)
+    else:      # the owner's calendar, with what began before today and still goes on
+        items = [{k: v for k, v in i.items() if not k.startswith("_")} for i in day_view.user_events(now, to_time)
+                 if (not source or i.get("source") == source) and (not kind or i.get("kind") == kind)]
+        if not source and not kind:
+            items = [i for i in items if i.get("kind") != "reminder"]
     also = _besides_events(days, plan) if not source and not kind else []
     return {
         "from": now.isoformat(),
@@ -988,13 +991,16 @@ def agenda_display(items: list[dict], days: int, start: datetime) -> dict:
     """Telegram card of the agenda (hestia_common.display): one line per item, grouped by day when days > 1."""
     tz = start.tzinfo
     rows, last_day = [], None
-    items = sorted(items, key=lambda i: (str(i.get("start_at"))[:10], not i.get("all_day"), str(i.get("start_at"))))
-    for it in items[:30]:
+    dated = []
+    for it in items:
         try:
             at = datetime.fromisoformat(str(it.get("start_at")).replace("Z", "+00:00")).astimezone(tz)
         except (TypeError, ValueError):
             continue
-        day = at.date()
+        day = (day_view.whole_day(it.get("start_at")) if it.get("all_day") else None) or at.date()
+        dated.append((max(day, start.date()), not it.get("all_day"), at, it))      # began before = under the first day
+    dated.sort(key=lambda d: d[:3])
+    for day, _, at, it in dated[:30]:
         when = tr("all day") if it.get("all_day") else at.strftime("%H:%M")
         if days > 1 and day != last_day:
             rows.append(item(f"{weekday_name(day.weekday())[:3]} {day.day} {month_name(day.month)[:3]}".capitalize(), [when, it.get("title")]))
@@ -1418,7 +1424,7 @@ class CalendarThing(BaseModel):
 @app.get("/api/agenda/calendar")
 def my_calendar_view(start: str, end: str | None = None, own: bool = False) -> dict:
     """The owner's calendar page: everything with a date from ``start`` to ``end`` (days, both included), in layers."""
-    first = _coach_day(start) or datetime.now(ZoneInfo(agenda_assistant._TZ_DEFAULT)).date()
+    first = _coach_day(start) or weekly_coach.now().date()
     return _calendar_guard(my_calendar.view, first, _coach_day(end) or first, own)
 
 

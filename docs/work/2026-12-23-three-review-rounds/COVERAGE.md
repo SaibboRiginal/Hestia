@@ -13,7 +13,7 @@ calls with odd values to every endpoint of the 28 services (not the ones that re
 | Hephaestus | read; UI but diff, graph, icons, markdown | - | - |
 | MCP | read; UI - | - | - |
 | Shared (`hestia_common`) | read; SDK of the pages - | - | - |
-| Archive | read but backup and models | - | - |
-| Chronos | part: agenda | - | - |
+| Archive | read | - | - |
+| Chronos | read; UI - | - | - |
 | Hecate | part: weather | - | - |
 | the others | - | - | - |

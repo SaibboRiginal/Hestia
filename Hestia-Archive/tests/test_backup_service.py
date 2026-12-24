@@ -269,3 +269,16 @@ def test_unreachable_drive_notice_is_plain(env):
     svc.run()
     text = svc.state()["problem"]["text"]
     assert text.count("non raggiungibile") == 1 and "http" not in text
+
+
+def test_a_copy_cut_half_way_is_never_uploaded(env, monkeypatch):
+    svc = env[0]
+    from app.backup import service as mod
+
+    def cut(dump, manifest, out, pw):
+        out.write_bytes(b"half")
+        raise OSError("no space")
+    monkeypatch.setattr(mod, "seal", cut)
+    with pytest.raises(OSError):
+        svc.run()
+    assert not list((svc.workdir / "pending").glob("*.enc"))

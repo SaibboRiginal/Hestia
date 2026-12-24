@@ -173,7 +173,7 @@ def to_ics(occurrences: list[dict], name: str = "Hestia's agenda") -> str:
             continue
         end = o.get("end") or (datetime.fromisoformat(str(start).replace("Z", "+00:00")) + timedelta(minutes=15)).isoformat()
         uid = f"{o.get('key')}-{_utc(o.get('occurrence') or start)}@hestia"
-        desc = " · ".join(x for x in (o.get("owner"), o.get("type"), o.get("description")) if x)
+        desc = str(o.get("description") or "")
         lines += ["BEGIN:VEVENT", f"UID:{_esc(uid)}", f"DTSTAMP:{stamp}", f"DTSTART:{_utc(start)}",
                   f"DTEND:{_utc(end)}", f"SUMMARY:{_esc(o.get('title') or '')}"]
         if desc:

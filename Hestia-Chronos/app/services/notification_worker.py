@@ -57,12 +57,19 @@ def _look_ahead_hours() -> float:
 _BUCKET_30M_MAX_MINUTES = 35.0
 _BUCKET_2H_MAX_MINUTES = 130.0     # 2h 10m
 
-_BUCKET_TITLES = {
-    "30m": "Reminder — in 30 minutes",
-    "2h": "Reminder — in 2 hours",
-    "1d": "Reminder — tomorrow",
-    "now": "Reminder",
-}
+
+def _heading(bucket: str, start: datetime | None, now: datetime) -> str:
+    """How far it really is: an event written in the morning for the evening is not «tomorrow»."""
+    if bucket == "now" or start is None:
+        return tr("Reminder")
+    minutes = (start - now).total_seconds() / 60
+    if bucket in ("30m", "2h"):
+        return tr("Reminder — in 2 hours") if minutes > 95 else tr("Reminder — in {0} minutes", max(5, round(minutes / 5) * 5))
+    days = (start.astimezone(_tz()).date() - now.astimezone(_tz()).date()).days
+    if days < 1:
+        return tr("Reminder — today")
+    return tr("Reminder — tomorrow") if days == 1 else tr("Reminder — in {0} days", days)
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  Helpers
@@ -87,36 +94,37 @@ def _reminder_due(minutes_until: float) -> str | None:
     return "now" if -60 <= minutes_until <= _poll_seconds() / 120 else None
 
 
+def _tz():
+    from zoneinfo import ZoneInfo
+    return ZoneInfo(os.getenv("TZ") or "Europe/Rome")
+
+
 def _morning_of(start: datetime) -> datetime:
     """A reminder without a time is told at nine in the morning of its day (stored as midnight UTC)."""
-    from zoneinfo import ZoneInfo
     day = start.astimezone(timezone.utc).date()
-    return datetime(day.year, day.month, day.day, 9, tzinfo=ZoneInfo(os.getenv("TZ") or "Europe/Rome"))
+    return datetime(day.year, day.month, day.day, 9, tzinfo=_tz())
 
 
 def _format_datetime(iso_str: str) -> str:
     """Date/time in the owner's language and timezone (container ``TZ``, default
     Europe/Rome).  Stored values are often UTC: showing them raw was 1-2h off."""
     try:
-        from zoneinfo import ZoneInfo
-
         dt = datetime.fromisoformat(str(iso_str).replace("Z", "+00:00"))
         if len(str(iso_str)) == 10:            # all-day: date only
             return tr("{0} {1} {2} (all day)", dt.day, month_name(dt.month), dt.year)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
-        tz_name = os.getenv("TZ") or "Europe/Rome"
-        local = dt.astimezone(ZoneInfo(tz_name))
+        local = dt.astimezone(_tz())
         return f"{local.day} {month_name(local.month)} {local.year}, {local:%H:%M}"
     except Exception:
         return str(iso_str)
 
 
-def _build_notification(item: dict, bucket: str) -> str:
+def _build_notification(item: dict, bucket: str, start_dt: datetime | None = None, now: datetime | None = None) -> str:
     """Build an HTML notification message for a calendar event."""
     from html import escape   # user content in Telegram HTML must be escaped
 
-    heading = tr(_BUCKET_TITLES[bucket]) if bucket in _BUCKET_TITLES else bucket
+    heading = _heading(bucket, start_dt, now or datetime.now(timezone.utc))
     title = escape(str(item.get("title") or tr("Event")))
     start = item.get("start_at", "")
     location = escape(str(item.get("location") or ""))
@@ -129,7 +137,7 @@ def _build_notification(item: dict, bucket: str) -> str:
         f"<b>{title}</b>",
     ]
     if start:
-        lines.append(f"🕐 {_format_datetime(start)}")
+        lines.append(f"🕐 {_format_datetime(str(start)[:10] if item.get('all_day') else start)}")
     if location:
         lines.append(f"📍 {location}")
     if description:
@@ -189,10 +197,12 @@ def _tick() -> None:
         if start_dt.tzinfo is None:
             start_dt = start_dt.replace(tzinfo=timezone.utc)
 
-        if item.get("kind") == "reminder" and item.get("all_day"):
+        if item.get("all_day"):
             start_dt = _morning_of(start_dt)
         minutes_until = (start_dt - now).total_seconds() / 60.0
         bucket = _reminder_due(minutes_until) if item.get("kind") == "reminder" else _determine_bucket(minutes_until)
+        if item.get("all_day") and bucket in ("2h", "30m"):
+            continue                          # a whole day has no hour to count down to: the day before is enough
         if bucket is None:
             continue
 
@@ -203,7 +213,7 @@ def _tick() -> None:
             # Already sent this bucket or a more urgent one — skip.
             continue
 
-        message = _build_notification(item, bucket)
+        message = _build_notification(item, bucket, start_dt, now)
         event_payload = {**item, "_message": message, "_bucket": bucket}
         ok = hermes_client.publish_event(
             domain="calendar",

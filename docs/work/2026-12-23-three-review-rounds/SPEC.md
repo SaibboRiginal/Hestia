@@ -1,8 +1,8 @@
-# SPEC — Three review rounds before 1.1.1
+# SPEC — Three review rounds before 1.1.0
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
 | **Status** | In progress |
 
@@ -60,6 +60,23 @@ Numbered by round in the table; the final report counts them.
 | 1.32 | Hecate | Weather: error page without network, one candidate instead of five, every Japanese or Cyrillic place the same | fixed |
 | 1.33 | Hecate | The hour of an event in UTC read as local time; after midnight «today» was yesterday | zone of the place |
 | 1.34 | Gates | `check_english` read the packages of a started Atlas | `.venv` left out |
+| 1.35 | Chronos, Archive | An event of several days was only on its first days; a whole-day one also on the day after | `ongoing`, midnight to midnight |
+| 1.36 | Chronos | «In 2 hours» and «in 30 minutes» for a whole-day event, in the middle of the night | told the day before only |
+| 1.37 | Chronos | «Tomorrow» for an event of the same evening; «in 30 minutes» when 10 were left | real distance |
+| 1.38 | Chronos | Every day the events that entered the 120-day window were announced as new; also all of them when the calendar was unreachable at the start | `_seen_until` per provider |
+| 1.39 | Chronos | The notice of a new event had the month in English and names with `<` broke it | shared format, escaped |
+| 1.40 | Chronos | An event asked in chat was missing from the agenda until the next sync, then announced as new | sync at once, known |
+| 1.41 | Chronos | The gap proposed for an overlap could end over the next event | rounded while searching |
+| 1.42 | Chronos | The weekly message, moved to another day, was about the week almost over | the coming week |
+| 1.43 | Chronos | Two changes within 5 seconds: only the first one's week was planned again | every week touched |
+| 1.44 | Chronos | The notice before a birthday lost when the computer was off that day | `special_told` |
+| 1.45 | Chronos | The mail of a routine lost when the assistant could not answer | tried again by the agenda |
+| 1.46 | Chronos | Results of routines after midnight in the recap of the day before; kinds of special days and templates in English | local day, `tr` |
+| 1.47 | Archive | Two writes at once could hide a row from the mirror of its module | one writer per store |
+| 1.48 | Archive | A backup cut by a stop would have been uploaded as the newest one | written outside «pending» |
+| 1.49 | Archive | Restoring an old copy refused when a migration changes the number of rows | compared before |
+| 1.50 | Archive | A good copy marked as bad when Google did not answer | not marked |
+| 1.51 | Every module | A list read while another request wrote could fail | copy of the rows |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

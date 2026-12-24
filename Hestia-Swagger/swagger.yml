@@ -2919,6 +2919,12 @@ paths:
           description: Comma list of external ids (only those items, whatever their status).
           schema:
             type: string
+        - name: ongoing
+          in: query
+          description: With from_time, also what began before it and is not over yet.
+          schema:
+            type: boolean
+            default: false
         - name: limit
           in: query
           schema:

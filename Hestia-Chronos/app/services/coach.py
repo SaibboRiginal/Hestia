@@ -44,7 +44,7 @@ NOTICE_CHANGE = "coach.change"
 _HUB = os.getenv("HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 _DEBOUNCE_SECONDS = 5.0
 _lock = threading.RLock()
-_pending: dict[str, Any] = {"timer": None, "reasons": []}
+_pending: dict[str, Any] = {"timer": None, "reasons": [], "days": {}}
 
 
 class CoachError(Exception):
@@ -185,7 +185,7 @@ def busy(start: date, end: date) -> dict[date, list[tuple[datetime, datetime]]]:
     out: dict[date, list[tuple[datetime, datetime]]] = {}
     spans: list[tuple[datetime, datetime]] = []
     for ev in archive_client.list_items(from_time=lo.isoformat(), to_time=hi.isoformat(), exclude_source=agenda.SOURCE,
-                                        limit=500):
+                                        limit=500, ongoing=True):
         if ev.get("source") == agenda.SOURCE or ev.get("all_day") or ev.get("kind") == "reminder" \
                 or str(ev.get("status") or "") == "cancelled":
             continue
@@ -546,7 +546,10 @@ def _brain_text(prompt: str, timeout: float = 60) -> str:
 
 def run_week(day: date | None = None) -> dict:
     """Agenda job ``chronos.coach_week``: plan the coming week, write the text, deliver it."""
-    target = (day or now().date()) + timedelta(days=1)
+    today = day or now().date()
+    start, end = week_of(today)
+    # The coming week, whatever day the owner moved this to; a late run at the start of a week is about that week.
+    target = today if (today - start).days < 2 else end
     plan = replan(target, reason="weekly", week_start=week_of(target)[0])
     start = date.fromisoformat(plan["start"])
     past = reviews(start - timedelta(days=7), start)
@@ -565,20 +568,37 @@ def run_week(day: date | None = None) -> dict:
 # ── reports, chat actions ───────────────────────────────────────────────────
 
 
+def _planned(start: date) -> bool:
+    """Whether the week that begins on ``start`` already has its plan."""
+    try:
+        return bool((agenda.get(_parent_key(week_id(start))).get("params") or {}).get("updated_at"))
+    except agenda.AgendaError:
+        return False
+
+
 def schedule_replan(reason: str, day: date | None = None) -> None:
     """Coalesce bursts of reports (finish + check-in + …) into one re-plan a few seconds later."""
     with _lock:
         _pending["reasons"].append(reason)
+        first = max(day or now().date(), now().date())
+        weeks = [first]
+        if reason == "changed" and _planned(nxt := week_of(first)[1]):
+            weeks.append(nxt)                 # the coming week too, when its plan is already made
+        for d in weeks:
+            start = week_of(d)[0]
+            _pending["days"][start] = min(d, _pending["days"].get(start, d))
         if _pending["timer"] is not None:
             return
 
         def _go():
             with _lock:
-                reasons, _pending["reasons"], _pending["timer"] = _pending["reasons"], [], None
-            try:
-                replan(day, reason=reasons[0] if len(set(reasons)) == 1 else "changes")
-            except Exception as exc:
-                logger.warning("[🔄] event=coach_replan_failed reasons=%s error=%s", ",".join(reasons), exc)
+                reasons, days = _pending["reasons"], _pending["days"]
+                _pending.update(reasons=[], days={}, timer=None)
+            for d in sorted(days.values()):
+                try:
+                    replan(d, reason=reasons[0] if len(set(reasons)) == 1 else "changes")
+                except Exception as exc:
+                    logger.warning("[🔄] event=coach_replan_failed reasons=%s error=%s", ",".join(reasons), exc)
 
         timer = threading.Timer(_DEBOUNCE_SECONDS, _go)
         timer.daemon = True
