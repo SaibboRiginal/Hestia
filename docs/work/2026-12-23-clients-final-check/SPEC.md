@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
-| **Status** | In progress |
+| **Status** | Implemented |
 
 ## Goal
 The owner, 2026-12-23: the new version is published only when the site and Telegram have finished their checks and every

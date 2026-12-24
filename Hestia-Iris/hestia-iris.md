@@ -47,7 +47,8 @@ Iris holds no mail and no credentials. Every endpoint calls Hecate through Hub:
 `/api/email/inbox` and `/api/email/messages` → `GET /api/gateway/email/messages` (`q` free text, Gmail
 syntax or IMAP criteria, `since` ISO date; Hecate uses the Gmail API with the OAuth token, no IMAP); an approved email →
 `POST /api/gateway/email/send` `{id, code}` (`Re:` is added when `thread_id` is given); `/api/email/threads/{thread_id}` →
-messages sharing the normalized subject. Search errors are soft
+`GET /api/gateway/email/threads/{thread_id}`, or the mails with that subject when it is not an id (404 = no longer in the
+mailbox, said in the language of the owner). Search errors are soft
 (`status=error`, `error`, `action_required=reauth_google` when Google must be re-authorized: Hecate
 also pushes the Telegram re-auth button); send errors propagate Hecate's 503.
 

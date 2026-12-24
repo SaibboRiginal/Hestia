@@ -150,6 +150,7 @@ flowchart LR
 1. Oracle/Telegram triggers email-domain action.
 2. Iris handles email domain API semantics.
 3. If provider mediation/runtime is needed, flow is routed through Hecate.
+4. A conversation: Iris `GET /api/email/threads/{thread_id}` → Hecate `GET /api/gateway/email/threads/{thread_id}` → Gmail by its id.
 
 ### Incoming mail flow (push, no module polls)
 1. Hecate watches Gmail: Chronos job `hecate.mail_watch` (default 15 min, history API) or, when configured, Gmail
