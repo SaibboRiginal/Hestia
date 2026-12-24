@@ -384,7 +384,7 @@ service declares its connection**, the WebUI page **Connections** draws all of t
 (`<hxk-connections>` of the SDK, also in the guided setup and in Ctrl+K). Same pattern for the local models: `<hxk-models>`
 (dossier `docs/work/2026-12-24-any-local-model`), the search and download of any model, in the guided setup, in Brain → Models
 (Oracle) and in Voice → Engines (Echo: `use` = `listen` | `voice`); whether a model suits the computer =
-`hestia_common.model_fit` (`fit`, `hardware(hub)`); events `pick`, `done`, `dropped`. The page around it says when the lists cannot be read and reads them again by itself.
+`hestia_common.model_fit` (`fit`, `hardware(hub)`); events `pick`, `done`, `dropped`. The page around it says when the lists cannot be read and reads them again by itself. Echo reads `hardware` too, to know at start whether the computer is small (light default voices).
 
 - `Connections(module, prefix, env_file=…)` holds the module's `Connector`s; `PluginClient.webui(...).connections(c)`
   publishes them in the manifest (UI kind `connection`, each with `source = api_prefix + "connections"`), and

@@ -12,4 +12,6 @@
 - [x] Second PR merged (#217)
 - [x] Models that could not be read are said as such and read again (seen on the Raspberry)
 - [x] No Listening and Voice steps where the voice is not installed (`voice_available`)
-- [ ] Third PR merged (#218)
+- [x] Third PR merged (#218)
+- [x] Voice on a small computer: Echo installed on «central» homes, light defaults, notes and key links, clear message
+- [ ] Fourth PR merged

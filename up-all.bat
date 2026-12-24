@@ -82,7 +82,6 @@ exit /b 0
 
 :service
 if "%1"=="telegram" if not defined HX_TOKEN exit /b 0
-if /i "%HX_ROLE%"=="central" if "%1"=="echo" exit /b 0
 if /i "%HX_ROLE%"=="central" if "%1"=="metis" exit /b 0
 set "HX_SERVICES=%HX_SERVICES% %1"
 exit /b 0
