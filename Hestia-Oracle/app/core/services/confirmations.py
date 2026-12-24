@@ -125,7 +125,8 @@ def _asking(tool: Any, run, session_id: str, ttl: int, turn: dict):
             card["calls"].append((title, text, lambda: run(**params)))
         logger.info("event=confirm_asked session_id=%s tool=%s question_id=%s", session_id, tool.name, turn["id"])
         return True, {"waiting_confirmation": True, "done": False,
-                      "note": "NOT done yet: a card with the buttons follows your answer. Say it waits for their yes.",
+                      "note": ("NOT done yet: a card with the buttons follows your answer. Say it waits for their yes: "
+                               "the button, or a yes written as the next message."),
                       "confirm": {"question_id": turn["id"]}}
     return ask
 
