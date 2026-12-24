@@ -208,6 +208,7 @@ Host-side shared web fetch gateway.
 - Runs directly on host OS (not in Docker) for browser-assisted retrieval, on port **19030**: a port of its own, never one of a container (19014 is Metis).
 - Provides `/api/fetch/html` for modules that need resilient page fetching, and the web search of the assistant
   (`/api/web/search`, `/api/web/read`) in the owner's Edge. The Windows installer starts it with the computer.
+- Its Edge window stays minimised: one tab does all the work (a new one brings the window in front of the owner's work).
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
 
 ### Hestia-Telegram 💬

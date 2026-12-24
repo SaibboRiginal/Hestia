@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import os
 import re
 import threading
@@ -10,6 +11,8 @@ try:
 except ImportError:
     PLAYWRIGHT_AVAILABLE = False
 
+
+logger = logging.getLogger(__name__)
 
 # A challenge page has almost no words to read. The portals load their anti-bot script on every page, so the marker
 # alone said «blocked» for listings that were read perfectly, and their data was thrown away.
@@ -52,9 +55,20 @@ def _edge_bin() -> str:
 _edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Lock()}
 
 # Edge is the owner's real browser, not a headless one (search engines and portals answer those with nothing or with
-# nonsense). Its window opens minimised: it does not come in front of what they are doing, and stays in the taskbar where
-# they can see it.
-_WINDOW = ["--start-minimized", "--no-first-run"]
+# nonsense). Its window stays minimised in the taskbar, where they can see it, and out of the way of what they are doing.
+# Edge ignores «--start-minimized»: the window is minimised as soon as it exists (measured on Windows: less than a tenth
+# of a second on the screen), and any new tab would bring it back in front until the end: one tab does all the work.
+_WINDOW = ["--no-first-run"]
+
+
+async def _minimise(page: Any) -> None:
+    try:
+        cdp = await page.context.new_cdp_session(page)
+        window = await cdp.send("Browser.getWindowForTarget")
+        await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": "minimized"}})
+        await cdp.detach()
+    except Exception as exc:  # noqa: BLE001 — the page is read anyway
+        logger.warning("[🔄] event=atlas_window_not_minimised error=%s", str(exc)[:200])
 
 
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:
@@ -78,11 +92,12 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, pro
                 args=_WINDOW,
             )
             try:
-                # The new page first, then the ones opened on launch: closing the last page quits the browser.
-                started = list(context.pages)
-                page = await context.new_page()
-                for p_page in started:
-                    await p_page.close()
+                # The page opened on launch is the one used; others (a session Edge brought back) are closed.
+                page = context.pages[0] if context.pages else await context.new_page()
+                await _minimise(page)
+                for other in context.pages:
+                    if other is not page:
+                        await other.close()
                 page.set_default_timeout(timeout_seconds * 1000)
                 return await work(page)
             finally:

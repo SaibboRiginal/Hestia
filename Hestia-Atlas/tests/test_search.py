@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+from types import SimpleNamespace
 
 import pytest
 
@@ -39,9 +40,7 @@ class _Page:
         self.engines, self.pages, self.url, self.context, self.opened = engines, pages or {}, "", self, []
 
     async def new_page(self):
-        tab = _Page(self.engines, self.pages)
-        tab.opened = self.opened
-        return tab
+        raise AssertionError("a new tab brings Edge in front of the owner's work")
 
     async def goto(self, url, **_kw):
         self.url = url
@@ -84,6 +83,17 @@ def test_results_carry_the_real_address_and_the_pages_their_text():
     assert out["status"] == "ok" and out["engine"] == "duckduckgo"
     assert out["results"] == [{"title": "Le migliori scarpe da corsa", "url": "https://shoes.example/top", "snippet": "Prova"}]
     assert out["pages"][0]["text"] == "Menu\nLa scelta migliore"
+
+
+def test_pages_are_read_one_by_one_and_slow_ones_do_not_lose_the_others(monkeypatch):
+    rows = [_Node(f"Scarpe da corsa {n}", f"https://shoes.example/{n}") for n in range(4)]
+    texts = {f"https://shoes.example/{n}": f"text {n}" for n in range(4)}
+    out = _run(_Page({"duckduckgo.com": rows}, texts), read=3)
+    assert [p["text"] for p in out["pages"]] == ["text 0", "text 1", "text 2"]
+    clock = iter([0, 5, 12, 20.5])
+    monkeypatch.setattr(search, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    out = _run(_Page({"duckduckgo.com": rows}, texts), read=4)
+    assert out["status"] == "ok" and len(out["pages"]) == 2
 
 
 def test_a_blocked_engine_gives_way_to_the_next():
