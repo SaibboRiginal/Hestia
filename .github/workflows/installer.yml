@@ -207,10 +207,39 @@ jobs:
           docker exec -e CLAUDE_CODE_OAUTH_TOKEN=not-a-real-token hestia_oracle timeout 90 claude -p hi > claude.txt 2>&1 || true
           cat claude.txt
           grep -Eiq '401|authenticat|invalid|oauth|log ?in' claude.txt
+      - name: It fits in the memory of a 4 GB Raspberry Pi, started again as after a power cut
+        run: |
+          sudo swapoff -a
+          docker ps -q | xargs docker stop -t 5 > /dev/null
+          curl -fsS http://localhost:11434/api/pull -d '{"model": "qwen3-embedding:0.6b"}' | tail -n 1
+          sudo systemctl restart ollama
+          # A file in memory that cannot be swapped takes the rest: 3700 MB are left to the system and Hestia together.
+          sudo mkdir -p /mnt/full && sudo mount -t ramfs ramfs /mnt/full
+          total=$(awk '/MemTotal/ {print int($2 / 1024)}' /proc/meminfo)
+          sudo dd if=/dev/zero of=/mnt/full/x bs=1M count=$((total - 3700)) status=none
+          room() { echo "$1: $(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo) MB free"; }
+          room 'Hestia off'
+          docker ps -a --format '{{.Names}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis)$' | xargs docker start > /dev/null
+          for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015 2>/dev/null && break; sleep 5; done
+          sleep 60; room 'Hestia on, at rest'
+          curl -fsS -o /dev/null http://localhost:11434/api/embed -d '{"model": "qwen3-embedding:0.6b", "input": "hello"}'
+          room 'with the memory model loaded'
+          for n in 1 2 3; do
+            docker exec -e CLAUDE_CODE_OAUTH_TOKEN=not-a-real-token hestia_oracle timeout 90 claude -p hi > /dev/null 2>&1 &
+          done
+          for _ in $(seq 24); do awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; sleep 0.5; done | sort -n | sed -n '1s/$/ MB free at the lowest, with three Claude programs starting/p'
+          wait
+          room 'afterwards'
+          docker stats --no-stream --format '{{.MemUsage}} {{.Name}}' | sort -h
+          ps -eo rss,comm --sort=-rss | head -n 12
+          if sudo dmesg | grep -i 'out of memory'; then exit 1; fi
+          if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|echo|metis) ' | grep -v ' Up '; then exit 1; fi
+          sudo umount /mnt/full
       - name: Every page, the characters and the page that lets an external AI in, in a browser
         run: |
           cd "$HOME/Hestia"
           python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # not needed, and apt stops when that site is down
           "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
           "$HOME/venv/bin/python" tools/cloud_test.py flows release
       - name: Memory and disk it takes
@@ -318,6 +347,7 @@ jobs:
         run: |
           cd "$HOME/Hestia"
           python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # not needed, and apt stops when that site is down
           "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
           "$HOME/venv/bin/python" tools/cloud_test.py flows release
       - name: Screenshots
