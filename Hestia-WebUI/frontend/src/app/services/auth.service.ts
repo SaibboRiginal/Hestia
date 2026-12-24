@@ -81,10 +81,11 @@ export class AuthService {
     return false;
   }
 
-  /** This browser is a recognised device now: its own secret replaces whatever let it in before. */
-  recognised(secret: string): void {
-    this.token.set(secret);
-    localStorage.setItem('hestia_token', secret);
+  /** This browser is a recognised device now: its own token replaces whatever let it in before. Kept like the
+   *  login one: on plain http the browser has no key store (the app at the https address uses a key instead). */
+  recognised(token: string): void {
+    this.token.set(token);
+    localStorage.setItem('hestia_token', token);
     this.local.set(false);
     this.deviceNeeded.set(false);
     this.accessCheck = null;
