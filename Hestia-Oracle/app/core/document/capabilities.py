@@ -15,13 +15,18 @@ def _prefixes(which: str) -> tuple[str, ...]:
     return tuple(oracle_settings.get_list(key, lower=True))
 
 
+def _matches(model_name: str, which: str) -> bool:
+    name = (model_name or "").lower().replace("_", "-")
+    names = {name, name.rsplit("/", 1)[-1]}       # «openai/gpt-4o»: aggregators put the maker in front
+    prefixes = [p.lower().replace("_", "-") for p in _prefixes(which) if p]
+    return any(n.startswith(p) for n in names for p in prefixes)
+
+
 def model_supports_vision(model_name: str) -> bool:
     """Return True if *model_name* is known to support image/PDF vision input."""
-    normalised = (model_name or "").lower().replace("_", "-")
-    return any(normalised.startswith(pfx.lower().replace("_", "-")) for pfx in _prefixes("vision"))
+    return _matches(model_name, "vision")
 
 
 def model_supports_audio(model_name: str) -> bool:
     """Return True if *model_name* supports raw audio input natively."""
-    normalised = (model_name or "").lower()
-    return any(normalised.startswith(pfx.lower()) for pfx in _prefixes("audio"))
+    return _matches(model_name, "audio")

@@ -338,7 +338,7 @@ def test_recap_lines_done_missed_and_tomorrow(env):
     d2 = datetime.fromisoformat(s2["start"]).date()
     a.log("corsa", day=d2.isoformat(), km=5.5, minutes=30)
     r = a.recap(d2, datetime.fromisoformat(s3["start"]).date())
-    assert r["done"] == [{"text": "Corsa: 5.5 km, 30 min", "tone": "success"}] and r["missed"] == []
+    assert r["done"] == [{"text": "Corsa: 5,5 km, 30 min", "tone": "success"}] and r["missed"] == []
     assert r["next"][0]["text"].startswith(f"Corsa alle {s3['start'][11:16]}")
 
 

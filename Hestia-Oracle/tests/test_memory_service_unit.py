@@ -37,7 +37,7 @@ def memory_service():
     )
 
     # Mock _route_archive
-    svc._route_archive = MagicMock(return_value={"ok": True})
+    svc._route_archive = MagicMock(side_effect=lambda method, *_a, **_k: [] if method == "GET" else {"ok": True})
     return svc
 
 
@@ -78,7 +78,7 @@ class TestSaveMemory:
         assert body.get("domain") == "general"
 
     def test_save_memory_handles_persistence_failure(self, memory_service):
-        memory_service._route_archive.return_value = None
+        memory_service._route_archive.side_effect = lambda *_a, **_k: None
         ok, msg = memory_service.save_memory(fact="Test", domain="general")
         assert ok is False
 
@@ -155,7 +155,7 @@ class TestSaveMemoryFact:
         assert call_body["weight"] == 1.0
 
     def test_save_memory_fact_returns_false_on_failure(self, memory_service):
-        memory_service._route_archive.return_value = None
+        memory_service._route_archive.side_effect = lambda *_a, **_k: None
         ok = memory_service._save_memory_fact("Test", "general", MEMORY_CLASS_PREFERENCE)
         assert ok is False
 

@@ -227,6 +227,61 @@ Numbered by round in the table; the final report counts them.
 | 1.199 | Scout, page | search needed the words in the exact order; «New houses» opened with another order; price history without a date showed «Invalid Date»; a marker did not answer the keyboard after a drag | fixed |
 | 1.200 | Scout, prices | written the Italian way in every language, «1.5M €» in chat | one writer, the owner's language |
 | 1.201 | Scout, map service | a place it does not know was asked again at every round | asked once |
+| 1.202 | Hercules progression | new weight rounded to a multiple of the step («+5 kg» gave +7,5) | added to the weight really used |
+| 1.203 | Hercules adapt | a light weight cut by 10% rounded to 0 kg; on the live page «too heavy» made it heavier | never below, never zero |
+| 1.204 | Hercules adapt | a pain or an equipment word not understood passed in silence | said in the warnings; equipment in every language |
+| 1.205 | Hercules check-in | every sync of the watch added a check-in: three syncs = «low energy 3 times» | one row a day, days counted |
+| 1.206 | Hercules pain count | today's pain counted twice | days counted |
+| 1.207 | Hercules plan | a day override accepted any ten letters as a date | real dates only |
+| 1.208 | Hercules sync | one malformed row answered 500 and the phone's outbox stayed stuck for ever | that row is refused, the others go |
+| 1.209 | Hercules sync (page) | «Finish» right after a set found a sync running and took the offline way | calls wait for the running exchange |
+| 1.210 | Hercules sync (page) | a refused edit stayed on the phone for ever, different from the module | the mirror is downloaded again |
+| 1.211 | Hercules sync (page) | after a backup rollback the phone kept its old rows | a cursor going back starts from scratch |
+| 1.212 | Hercules live page | «Change exercise» deleted the sets already done | they stay in their own block |
+| 1.213 | Hercules live page | weight × duration exercises asked reps | time and weight |
+| 1.214 | Hercules week page | «more than last time» never shown (wrong action name) | right name |
+| 1.215 | Hercules week widget | always from Monday | follows the personal week start |
+| 1.216 | Hercules history page | date field in UTC: a workout after midnight showed the day before | local day |
+| 1.217 | Hercules skip | undo of «Skip» deleted the workout moved to that day | it comes back |
+| 1.218 | Hercules postpone | moving on a rest day left the workout on its own day too | taken from its day |
+| 1.219 | Hercules adaptation | applied again it changed a finished workout | refused |
+| 1.220 | Hercules log by words | nothing understood still opened an empty workout; a bad number stopped halfway | read first, then saved |
+| 1.221 | Hercules import | Strong files with units in the columns lost every weight, Hevy in pounds too | columns by name, pounds converted |
+| 1.222 | Hercules calendar | a workout finished offline or marked done never reached «Workouts», one deleted stayed there | both follow the workout |
+| 1.223 | Hercules calendar | two syncs at once could write the same event twice | one at a time |
+| 1.224 | Hercules outdoors | a moment not understood cancelled all the proposed ones | refused, nothing changes |
+| 1.225 | Hercules outdoors | «Moved» or «Plan» pressed twice made two outings; «Not done» after «Done» kept the outing | once; the outing goes |
+| 1.226 | Hercules outdoors | cold, wind or a missing hour were called rain | the real reason, or silence |
+| 1.227 | Hercules outdoors | a long outing was checked for two hours only | every hour it lasts |
+| 1.228 | Hercules reminder | «at 18:00» compared with the English word: never said in Italian | read from the date |
+| 1.229 | Hercules notices | a refusal of the messenger counted as sent | not counted, tried again |
+| 1.230 | Hercules goals | a muscle goal in Italian words never moved; label shown in English | words resolved, label in the owner's language |
+| 1.231 | Hercules plan edit by chat | removed plans were found, an exercise not there answered «saved», one already there was doubled | fixed |
+| 1.232 | Hercules, Hygieia store | archive never read = «nothing», and every call waited 15 s | 503, five seconds between tries |
+| 1.233 | Oracle `documents.search` (chat) | searched only the documents of the same conversation: files added from the Documents page or in another chat were never found | every kept document is searched |
+| 1.234 | Oracle attachments | a Word or Excel file, or a scanned PDF, given to a model that reads only text was dropped in silence and the model answered as if it had read it | the words of the file go with the question, or the step fails and the next goes on |
+| 1.235 | Oracle attachments | «📎 Document saved» also when nothing could be read, with the error message archived as its content | not archived, not announced |
+| 1.236 | Oracle, Telegram file types | `.md` files, code, `.m4a` voice memos and CSV files from Windows were refused or read as Excel | one shared list, the name of the file decides when the declared type says too little |
+| 1.237 | Oracle `/api/chat/document/json` | the type inside a data address was never used | used when no other type is given |
+| 1.238 | Oracle extractor | byte order mark kept, UTF-16 and cp1252 files unreadable, NUL characters made the database refuse the document | decoded and cleaned |
+| 1.239 | Oracle Documents page | a file that could not be read stayed «Reading 1 file» for ever | the page says which one was not added |
+| 1.240 | Oracle memory | with the store down: «I know nothing about you», and duplicates saved | error said, nothing saved twice |
+| 1.241 | Oracle memory | `[CONTROL]` settings and the assistant's own commitments shown and used as things known about the owner | only the owner's memories |
+| 1.242 | Oracle memory | facts written in other alphabets were always refused, and never recognised as duplicates | words of every alphabet |
+| 1.243 | Oracle user controls | a read that failed overwrote what the owner had set with the defaults; every change left one more row | read first, old rows retired |
+| 1.244 | Oracle module map | one failed call to the Hub took away every module's tools for up to two minutes | the last known map stays |
+| 1.245 | Oracle records search | module and archive both down = «no records found» | «could not be read» |
+| 1.246 | Oracle answer | a stream broken after the tools could end in an empty answer | one plain call, then what was written, then a plain sentence |
+| 1.247 | Oracle keys | the Gemini key travelled in the address and could end in the logs | sent in a header |
+| 1.248 | Oracle gateway | an unreadable answer of a provider stopped the chain | the next step goes on |
+| 1.249 | Oracle models | current Claude, GPT and Qwen models taken as blind, also `openai/gpt-4o` behind an aggregator | families updated, the maker's prefix is ignored |
+| 1.250 | Oracle tools | arguments given by a model as a list crashed the turn; the reasoning choice was lost when there were no tools | empty arguments, choice kept |
+| 1.251 | Oracle questions | the answer to one of her questions was written in English in the conversation | in the owner's language |
+| 1.252 | Oracle conversations | times on UTC in the list; undoing a title did not give back «no title» | owner's clock, title removed |
+| 1.253 | Oracle first message | a message beginning with «Nothing…» was thrown away | only NOTHING means silence |
+| 1.254 | Oracle handoff | the copy of a file a module refused stayed in the archive for ever | deleted |
+| 1.255 | Oracle search everything | store down = «nothing found» | error |
+| 1.256 | Oracle pages | «min fa», «/ora» and «No» in Italian for every language, «119,6 s» shown as «1 min 60 s», a new provider or chain with a name already used or not in a-z ignored in silence | translated, rounded, said |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

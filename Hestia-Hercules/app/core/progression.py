@@ -116,10 +116,12 @@ def suggest(data: Data, item: dict, exercise: dict, *, formula: str = "epley", i
         fails = _consecutive_misses(history, reps_min or 1)
         if fails >= 2 and last_w and inc:
             new_w = round_to(last_w * 0.9, inc)
+            if not 0 < new_w < last_w:                      # a light weight would round back to itself, or to nothing
+                new_w = round(last_w * 0.9, 1)
             return apply(new_w, lambda p, i: p.get("reps_max") or p.get("reps_min"),
                          tr("Two sessions below the reps: starting again from {0} kg (-10%).", fmt_kg(new_w)), "reset")
         if hit_min and rpe_ok and not blocked and last_w is not None and inc:
-            new_w = round_to(last_w + inc, inc)
+            new_w = round(last_w + inc, 2)
             return apply(new_w, lambda p, i: p.get("reps_max") or p.get("reps_min"),
                          tr("Done: +{0} kg.", fmt_kg(inc)), "increase")
         why = tr("You said it was heavy: same weight.") if blocked else tr("Not all the reps: try the same weight again.")
@@ -127,9 +129,9 @@ def suggest(data: Data, item: dict, exercise: dict, *, formula: str = "epley", i
 
     # double progression (default)
     if hit_top and rpe_ok and not blocked and last_w is not None and inc:
-        new_w = round_to(last_w + inc, inc)
+        new_w = round(last_w + inc, 2)        # from the weight really used: 22,5 + 5 is 27,5, not the next multiple of 5
         return apply(new_w, lambda p, i: p.get("reps_min") or p.get("reps_max"),
-                     tr("All sets at {0}: +{1} kg, start again from {2}.", reps_max, fmt_kg(inc), reps_min), "increase")
+                     tr("All sets at {0}: +{1} kg, start again from {2}.", reps_max, fmt_kg(inc), reps_min or reps_max), "increase")
     if blocked:
         return apply(last_w, lambda p, i: _last_reps(last_work, i) or p.get("reps_min"),
                      tr("You said it was heavy: same weight and same reps."), "same")
@@ -203,7 +205,7 @@ def plates(weight: float, bar: float, available: list[float]) -> dict:
     if per_side <= 0:
         return {"per_side": [], "remainder": 0.0, "loaded": bar}
     left, used = per_side, []
-    for p in sorted(available or [25, 20, 15, 10, 5, 2.5, 1.25], reverse=True):
+    for p in sorted((x for x in available or [25, 20, 15, 10, 5, 2.5, 1.25] if x > 0), reverse=True):
         while left + 1e-9 >= p:
             used.append(p)
             left -= p

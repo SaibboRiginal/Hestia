@@ -52,9 +52,9 @@ def is_fact_grounded_in_message(fact: str, user_message: str) -> bool:
             return False
 
     fact_tokens = {t for t in re.findall(
-        r"[a-zA-Z0-9à-öø-ÿ]+", fact_text) if len(t) >= 4}
+        r"[^\W_]+", fact_text) if len(t) >= 4}
     user_tokens = {t for t in re.findall(
-        r"[a-zA-Z0-9à-öø-ÿ]+", user_text) if len(t) >= 4}
+        r"[^\W_]+", user_text) if len(t) >= 4}
     if not fact_tokens or not user_tokens:
         return False
     return bool(fact_tokens & user_tokens)
@@ -96,7 +96,7 @@ def has_write_intent(user_message: str) -> bool:
 
 def _fact_tokens(text: str) -> set[str]:
     out: set[str] = set()
-    for tok in re.findall(r"[a-zà-öø-ÿ0-9]+", str(text or "").lower()):
+    for tok in re.findall(r"[^\W_]+", str(text or "").lower()):
         if tok.isdigit():
             out.add(tok.lstrip("0") or "0")
         elif len(tok) >= 3 and tok not in word_set("memory.fact_stop"):

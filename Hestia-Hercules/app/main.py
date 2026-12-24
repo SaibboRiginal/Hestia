@@ -29,6 +29,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
+from hestia_common.typed_numbers import typed_number
 from hestia_common.display import action, display, item, localized
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common import search as finder
@@ -40,6 +41,7 @@ from hestia_common.signals_client import Signals, signals_rule
 from hestia_common.feeds import capabilities as feed_capabilities
 
 from .core import catalog, domain
+from .core.adapt import muscle_key
 from .core.activities import Activities, label as activity_label
 from .core.coach import HerculesCoach
 from .core.hub import Hub, HubError
@@ -118,13 +120,18 @@ coach_client = CoachClient("hercules", HUB_API_URL)
 def _coach_event(event: str, data: dict) -> None:
     """Tell the weekly plan (Chronos) in the background: a workout never waits on the network."""
     def _send():
-        if event == "done":
+        if event == "removed":
+            activities.session_removed(data["id"])
+            coach_client.changed()
+        elif event == "done":
             coach_client.done("workout", data.get("at"))
         elif event == "skipped":
             coach_client.skipped("workout", data.get("at"), data.get("reason") or "")
         else:
             coach_client.changed()
     threading.Thread(target=_send, daemon=True, name=f"hercules-coach-{event}").start()
+    if event == "done":                     # from the page, the phone that was offline, the quick button or the chat
+        _sync_history()
 
 
 hercules.on_event = _coach_event
@@ -395,7 +402,6 @@ def session_finish(id: str, body: dict = Body(default={})):
     out = hercules.finish_session(id, notes=body.get("notes"), perceived_effort=body.get("perceived_effort"),
                                   ended_at=body.get("ended_at"), update_template=bool(body.get("update_template")))
     signals.changed()
-    _sync_history()
     return out
 
 
@@ -647,7 +653,7 @@ def quick_undo(id: str, date: str = ""):
 
 @app.post(f"{API}/quick-bodyweight")
 def quick_bodyweight(body: dict = Body(...)):
-    value = body.get("weight", body.get("weight"))
+    value = body.get("weight")
     taken = f"{body['date']}T08:00:00+00:00" if body.get("date") else None
     m = hercules.log_measurement("bodyweight", domain._num(value, lo=20, hi=400), taken)
     return {**m, "label": tr("Weight {0} kg", m['value'])}
@@ -684,8 +690,8 @@ def reminder_check():
     tpl = nxt.get("template") or {}
     planned = coach.next_planned()
     text = tr("🏋️ Today: {0}", tr(tpl.get('name') or "workout"))
-    if planned and planned["label"].startswith("today"):
-        text += tr(" at {0}", planned['label'].split()[-1])
+    if planned and planned["today"]:
+        text += tr(" at {0}", planned["time"])
     if nxt.get("estimated_minutes"):
         text += f" · {nxt['estimated_minutes']} min"
     text += f" · {goal['hint']}"
@@ -697,7 +703,7 @@ def reminder_check():
     actions.append({"id": "skip", "label": tr("Skip today"), "text": tr("⏭ Skip today"), "service": "hercules",
                     "method": "POST", "path": f"{API}/days/skip", "body": {}})
     try:
-        hub.call("hermes", "POST", "api/events/ingest", body=reminder_event(
+        hub.ok("hermes", "POST", "api/events/ingest", body=reminder_event(
             module="hercules", domain="fitness", key="hercules.reminder", title=tr("Training"), text=text,
             actions=actions, page="training", voice=bool(settings.get("hercules.notifications.voice", True))),
             timeout=8)
@@ -712,7 +718,7 @@ def reminder_check():
 # ── outdoor activities (dossier 2026-10-20-weather-hecate §3.8) ─────────────────
 def _notify(msg: dict, title: str) -> bool:
     try:
-        hub.call("hermes", "POST", "api/events/ingest", body=reminder_event(
+        hub.ok("hermes", "POST", "api/events/ingest", body=reminder_event(
             module="hercules", domain="fitness", key=msg["key"], title=title, text=msg["text"],
             actions=msg["actions"], page="training"), timeout=8)
         return True
@@ -913,7 +919,7 @@ transfer = Transfer("hercules", hub, sections=[
     StoreSection("goals", "Goals and plans", store, ["goal", "plan"], icon="target",
                  title=lambda r: r["data"].get("label") or r["data"].get("note") or r["data"].get("date") or r["id"],
                  depends_on=["exercises", "plans"]),
-    StoreSection("feedback", "Check-in e note", store, ["checkin", "feedback"], icon="note",
+    StoreSection("feedback", "Check-ins and notes", store, ["checkin", "feedback"], icon="note",
                  title=lambda r: r["data"].get("text") or r["data"].get("free_text") or "Check-in",
                  depends_on=["exercises", "sessions"]),
 ])
@@ -941,7 +947,7 @@ def _next_display(n: dict) -> dict:
         kg = [w for w, _ in pairs if w]
         reps = [r for _, r in pairs if r]
         return " · ".join(x for x in (f"{_kg(max(kg))}" if kg else "", tr("{0} reps", reps[0]) if reps else "") if x)
-    items = [item(p["exercise"] or tr("Exercise"), [tr("{0} sets", p['sets']), _target(p.get("target") or [])])
+    items = [item(tr(p["exercise"] or "Exercise"), [tr("{0} sets", p['sets']), _target(p.get("target") or [])])
              for p in n.get("plan") or []]
     minutes = n.get("estimated_minutes")
     subtitle = " · ".join(x for x in (n.get("reason") or "", f"{minutes} min" if minutes else "") if x)
@@ -984,7 +990,9 @@ try:
         ex_id = ""
         if exercise:
             ex = hercules._find_exercise(exercise, hercules.store.items("exercise"))
-            ex_id = ex["id"] if ex else ""
+            if not ex:
+                return {"error": tr("exercise '{0}' not found", exercise)}
+            ex_id = ex["id"]
         return {"sessions": hercules.history(days=days, exercise_id=ex_id, limit=limit)}
 
     def _exercise_stats(exercise: str = "") -> dict:
@@ -1007,10 +1015,10 @@ try:
     def _start(template: str = "") -> dict:
         tid = None
         if template:
-            match = [t for t in hercules.templates() if template.lower() in t["name"].lower() or t["id"] == template]
+            match = hercules.find_template(template)
             if not match:
                 return {"error": tr("plan '{0}' not found", template)}
-            tid = match[0]["id"]
+            tid = match["id"]
         else:
             tid = (hercules.next_workout().get("template") or {}).get("id")
         s = hercules.start_session(tid)
@@ -1069,22 +1077,28 @@ try:
     def _edit_template(template: str = "", changes: dict | None = None, remove_exercise: str = "",
                        add_exercise: str = "", sets: int | None = None, reps_min: int | None = None,
                        reps_max: int | None = None) -> dict:
-        match = [t for t in hercules.store.items("template") if template.lower() in t["name"].lower() or t["id"] == template]
+        match = hercules.find_template(template)
         if not match:
             return {"error": tr("plan '{0}' not found", template)}
-        t = dict(match[0])
+        t = dict(match)
         exs = hercules.store.items("exercise")
         items = list(t.get("items") or [])
         if remove_exercise:
             ex = hercules._find_exercise(remove_exercise, exs)
-            items = [i for i in items if not ex or i["exercise_id"] != ex["id"]]
+            if not ex or not any(i["exercise_id"] == ex["id"] for i in items):
+                return {"error": tr("exercise '{0}' not found", remove_exercise)}
+            items = [i for i in items if i["exercise_id"] != ex["id"]]
         if add_exercise:
             ex = hercules._find_exercise(add_exercise, exs)
             if not ex:
                 return {"error": tr("exercise '{0}' not found", add_exercise)}
             n = sets or 3
-            items.append({"exercise_id": ex["id"], "sets": [{"reps_min": reps_min or 8, "reps_max": reps_max or 12}
-                                                            for _ in range(n)]})
+            new = {"exercise_id": ex["id"], "sets": [{"reps_min": reps_min or 8, "reps_max": reps_max or 12} for _ in range(n)]}
+            old = next((i for i in items if i["exercise_id"] == ex["id"]), None)
+            if old:                             # already in the plan: it gets the new sets, never a second copy
+                items[items.index(old)] = {**old, **new}
+            else:
+                items.append(new)
         t["items"] = items
         if changes:
             t.update({k: v for k, v in changes.items() if k in ("name", "notes", "folder", "favorite")})
@@ -1094,10 +1108,10 @@ try:
                 "undo": "fitness_undo_template"}
 
     def _undo_template(template: str = "") -> dict:
-        match = [t for t in hercules.store.items("template") if template.lower() in t["name"].lower() or t["id"] == template]
+        match = hercules.find_template(template)
         if not match:
             return {"error": tr("plan '{0}' not found", template)}
-        return {"restored": hercules.undo_template(match[0]["id"])["name"]}
+        return {"restored": hercules.undo_template(match["id"])["name"]}
 
     def _measure(value: float = 0, kind: str = "bodyweight") -> dict:
         return hercules.log_measurement(kind, value)
@@ -1105,10 +1119,11 @@ try:
     def _goal(times: int = 3, per: str = "week", scope: str = "any", target: str = "", active: bool = True) -> dict:
         target_id = None
         if scope == "template":
-            match = [t for t in hercules.store.items("template") if target.lower() in t["name"].lower()]
-            target_id = match[0]["id"] if match else None
+            target_id = (hercules.find_template(target) or {}).get("id")
         elif scope == "muscle":
-            target_id = target.lower()
+            target_id = muscle_key(target)
+            if not target_id:
+                return {"error": tr("I don't know the muscle «{0}».", target)}
         existing = next((g for g in hercules.store.items("goal") if g.get("scope") == scope and g.get("target_id") == target_id), None)
         return hercules.save("goal", {"times": times, "per": per, "scope": scope, "target_id": target_id, "active": active},
                              id=existing["id"] if existing else None)
@@ -1224,7 +1239,7 @@ try:
                 title="How the workout went", method="POST", path=f"{API}/feedback", clients=["ui"],
                 telegram_visible=False, telegram_group="training",
                 telegram={"section": "Today", "label": "Feedback"}),
-        MCPTool(name="fitness_edit_template", description=("Edit a workout template: remove/add an exercise, sets and reps. Only after the user said yes in "
+        MCPTool(name="fitness_edit_template", description=("Edit a workout template: remove/add an exercise, sets and reps (add_exercise with one already there changes its sets and reps). Only after the user said yes in "
                                                            "chat. Undoable with fitness_undo_template."),
                 parameters={"type": "object", "properties": {"template": S, "remove_exercise": S, "add_exercise": S,
                                                              "sets": I, "reps_min": I, "reps_max": I,
@@ -1305,10 +1320,8 @@ try:
                 if typ == "integer" and v.strip().lstrip("-").isdigit():
                     kw[k] = int(v)
                 elif typ == "number":
-                    try:
-                        kw[k] = float(v.replace(",", "."))
-                    except ValueError:
-                        pass
+                    n = typed_number(v)
+                    kw[k] = v if n is None else n
                 elif typ == "boolean":
                     kw[k] = is_yes(v)
                 elif typ == "array":

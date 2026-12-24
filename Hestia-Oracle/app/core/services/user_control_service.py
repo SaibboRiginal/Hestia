@@ -36,6 +36,10 @@ def looks_like_control(user_message: str) -> bool:
     return bool(_CONTROL_HINT.search(str(user_message or "")))
 
 
+class ControlsUnavailable(RuntimeError):
+    """The store did not answer: the controls are unknown, not the default ones."""
+
+
 class UserControlService:
     """Durable control storage and extraction."""
 
@@ -65,16 +69,10 @@ class UserControlService:
             return "NONE"
 
     def _list_control_rows(self) -> list[dict]:
-        rows = self._hub.get(
-            f"/memory/active?domain={CONTROL_DOMAIN}&memory_class={_CONTROL_CLASS}",
-            default=[],
-        ) or []
-        if not rows:
-            rows = self._hub.get(
-                f"/memory/active?domain={CONTROL_DOMAIN}", default=[]) or []
+        rows = self._hub.get(f"/memory/active?domain={CONTROL_DOMAIN}&memory_class={_CONTROL_CLASS}", default=False)
         if not isinstance(rows, list):
-            return []
-        return rows
+            raise ControlsUnavailable("the owner's controls could not be read")
+        return [r for r in rows if isinstance(r, dict)]
 
     @staticmethod
     def _parse_control_fact(fact: str) -> dict | None:
@@ -182,7 +180,7 @@ class UserControlService:
             "domain": CONTROL_DOMAIN,
             "weight": 1.0,
             "memory_class": _CONTROL_CLASS,
-            "meta": {"source": source},
+            "extra_data": {"source": source},
         }
         try:
             self._hub.post("/memory", payload)
@@ -216,9 +214,14 @@ class UserControlService:
             current = self.get_controls()
             return current, False
 
+        # Read first: with a store that does not answer this raises, and the defaults never replace what was set.
         current = self.get_controls()
+        old = [r.get("id") for r in self._list_control_rows() if self._parse_control_fact(str(r.get("fact", "")))]
         merged = self._merge(current, normalized)
         saved = self._save_controls(merged, source=source)
+        if saved:                      # only the newest row counts: the others would pile up for ever
+            for row_id in old:
+                self._hub.route_to_service("archive", f"api/memory/{row_id}", "PATCH", body={"is_active": False})
         return merged, saved
 
     def extract_and_save_controls(self, user_message: str) -> list[dict]:

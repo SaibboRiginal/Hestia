@@ -212,8 +212,8 @@ DEFAULT_PREFERENCE_DOMAINS = {
 }
 _DEFAULT_THINKING_FAMILIES = ["gemma4", "gemma3", "gemma", "qwen3", "deepseek-r1", "llama4", "phi4", "llama",
                               "llama2", "llama3"]
-_DEFAULT_VISION = ["gemma-3", "gemma4", "gemma3", "gemini", "gpt-4o", "gpt-4-vision", "claude-3", "llava", "bakllava",
-                   "moondream", "minicpm-v", "phi-3-vision", "phi3v", "qwen2-vl", "qwen-vl", "internvl"]
+_DEFAULT_VISION = ["gemma-3", "gemma4", "gemma3", "gemini", "gpt-4o", "gpt-4.1", "gpt-4-vision", "gpt-5", "claude-", "llama4", "llava", "bakllava",
+                   "moondream", "minicpm-v", "phi-3-vision", "phi3v", "qwen2-vl", "qwen2.5vl", "qwen2.5-vl", "qwen3-vl", "qwen-vl", "internvl"]
 _TOOL_MODES = [("auto", "Automatic"), ("native", "Native"), ("text", "Text")]
 
 _AGENT = [
@@ -343,7 +343,7 @@ _DOCUMENTS = [
             help="Lower = only very relevant documents; higher = more results.", technical=True),
     setting(VISION_MODELS, "Models that read images", "list", _DEFAULT_VISION, group="Documents",
             order=3, advanced=True, help="Start of the name of the models that can look at images and PDFs.", technical=True),
-    setting(AUDIO_MODELS, "Models that listen to audio", "list", ["gemini-1.5", "gemini-2"], group="Documents",
+    setting(AUDIO_MODELS, "Models that listen to audio", "list", ["gemini-1.5", "gemini-2", "gemini-3", "gemini-flash", "gemini-pro"], group="Documents",
             order=4, advanced=True, help="Start of the name of the models that understand audio without transcription.", technical=True),
 ]
 _AB = []

@@ -9,6 +9,7 @@ import pytest
 
 from core.agent_loop import ToolDefinition, run_agent_loop
 from core.services import stream_emitter, user_questions
+from hestia_common.i18n import t as tr
 
 
 def _ask_tool() -> ToolDefinition:
@@ -49,14 +50,15 @@ class TestBuildQuestion:
 class TestResumeMessage:
     def test_confirm_answer_readable(self):
         msg = user_questions.resume_message({"prompt": "Procedo?", "kind": "confirm"}, "yes")
-        assert msg == "Answer to your question «Procedo?»: Yes"
+        assert msg == tr("Answer to your question «{0}»: {1}", "Procedo?", tr("Yes"))
 
     def test_multi_choice_joined(self):
         msg = user_questions.resume_message({"prompt": "Quali?", "kind": "multi_choice"}, "A\nC")
         assert msg.endswith(": A, C")
 
     def test_empty_answer_asks_for_safest_default(self):
-        assert "safest option" in user_questions.resume_message({"prompt": "X?", "kind": "free_text"}, "")
+        assert user_questions.resume_message({"prompt": "X?", "kind": "free_text"}, "") == tr(
+            "(No answer to the question «{0}»: choose the safest option yourself.)", "X?")
 
 
 @pytest.mark.unit

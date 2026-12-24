@@ -71,7 +71,7 @@ class HerculesCoach:
                     out.append({"id": f"workout.{d.weekday()}", "title": t["name"], "kind": "block", "count": 1,
                                 "minutes": minutes, "min_minutes": min(min_minutes, minutes), "days": [d.weekday()],
                                 "time_of_day": tod, "tags": ["workout", effort, *self._muscle_tags(t)],
-                                "priority": "should", "reason": tr("planned {0}", h_weekday(d)) + reason_extra,
+                                "priority": "should", "reason": tr("planned {0}", h_weekday(d, h.today())) + reason_extra,
                                 "link": "today"})
                 d += timedelta(days=1)
         else:
@@ -142,7 +142,7 @@ class HerculesCoach:
         if not upcoming:
             return None
         at, item = min(upcoming, key=lambda x: x[0])
-        return {"at": at.isoformat(), "label": f"{h_weekday(at.date(), now.date())} {at:%H:%M}", "key": item.get("key")}
+        return {"at": at.isoformat(), "today": at.date() == now.date(), "time": f"{at:%H:%M}", "label": f"{h_weekday(at.date(), now.date())} {at:%H:%M}", "key": item.get("key")}
 
     def review(self, start: date, end: date) -> dict:
         h = self.h

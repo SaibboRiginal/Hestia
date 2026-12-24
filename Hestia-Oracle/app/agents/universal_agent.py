@@ -235,7 +235,7 @@ class UniversalAgent:
 
     def _ask_with_tools_once(self, user_message: str, tools: list[dict], thinking: bool | None = None) -> dict:
         if not tools:
-            return {"tool_call": None, "text": self._ask_once(user_message)}
+            return {"tool_call": None, "text": self._ask_once(user_message, thinking=thinking)}
 
         if self.provider == "gemini":
             return self._ask_with_tools_gemini(user_message, tools)
@@ -253,10 +253,10 @@ class UniversalAgent:
             # prompt fallback for models without native tool calling
             return {
                 "tool_call": None,
-                "text": self._ask_once(user_message),
+                "text": self._ask_once(user_message, thinking=thinking),
             }
 
-        return {"tool_call": None, "text": self._ask_once(user_message)}
+        return {"tool_call": None, "text": self._ask_once(user_message, thinking=thinking)}
 
     def _ask_once(self, user_message: str, thinking: bool | None = None) -> str:
         if self.provider == "gemini":
@@ -438,7 +438,7 @@ class UniversalAgent:
                 if name:
                     parsed.append({
                         "name": name,
-                        "params": dict(args or {}),
+                        "params": args if isinstance(args, dict) else {},
                     })
 
             if parsed:
@@ -557,8 +557,8 @@ class UniversalAgent:
 
         Supports any MIME type that the underlying provider can handle:
         - Gemini: all image types + application/pdf (native support).
-        - Ollama: image/* via base64 in the images field; PDFs are
-          pre-converted to text with pypdf before the call.
+        - Ollama: image/* via base64 in the images field; any other file is
+          turned into text before the call (RuntimeError when it has none).
 
         Raises ``RuntimeError`` on provider error.
         """
@@ -597,14 +597,6 @@ class UniversalAgent:
     def _ask_with_attachment_ollama(
         self, file_bytes: bytes, mime_type: str, user_message: str
     ) -> str:
-        if mime_type == "application/pdf":
-            extracted_text = _extract_pdf_text(file_bytes)
-            augmented_message = (
-                f"[Attached document content]\n{extracted_text}\n\n"
-                f"[User instruction]\n{user_message}"
-            )
-            return self.ask(augmented_message)
-
         if mime_type.startswith("image/"):
             import base64
             image_b64 = base64.b64encode(file_bytes).decode("utf-8")
@@ -624,8 +616,8 @@ class UniversalAgent:
             except Exception as exc:
                 raise RuntimeError(f"Ollama vision error: {exc}") from exc
 
-        # Fallback: treat as plain text
-        return self.ask(user_message)
+        from agents.providers.base import with_file_text
+        return self.ask(with_file_text(file_bytes, mime_type, user_message))
 
     def embed(self, text: str) -> list[float]:
         return _fit_embedding(self._embed_raw(text))
@@ -680,18 +672,3 @@ def _fit_embedding(vec) -> list[float]:
     vec = vec[:_EMBED_DIM]
     norm = sum(x * x for x in vec) ** 0.5 or 1.0
     return [x / norm for x in vec]
-
-
-def _extract_pdf_text(file_bytes: bytes) -> str:
-    """Extract plain text from a PDF using pypdf.
-
-    Returns an empty string if the PDF is scanned / unreadable.
-    """
-    try:
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(file_bytes))
-        pages = [page.extract_text() or "" for page in reader.pages]
-        return "\n".join(pages).strip()
-    except Exception:
-        return ""

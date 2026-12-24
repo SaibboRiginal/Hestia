@@ -32,8 +32,9 @@ DOC = {"document_id": "d1", "filename": "contratto.pdf", "title": "Contratto", "
 
 @pytest.mark.unit
 def test_accepted_mimes():
-    assert ui_documents.accepted("application/pdf") and ui_documents.accepted("image/png")
-    assert ui_documents.accepted("text/markdown") and not ui_documents.accepted("application/x-msdownload")
+    from hestia_common import file_kinds
+    assert file_kinds.readable("application/pdf") and file_kinds.readable("image/png")
+    assert file_kinds.readable("text/markdown") and not file_kinds.readable("application/x-msdownload")
 
 
 @pytest.mark.api
@@ -63,7 +64,7 @@ class TestDocumentsPage:
         engine._doc_rag.search_relevant_chunks.return_value = [{"document_id": "d1", "chunk_text": "scade il 3"}]
         body = c.get("/api/ui/documents/search", params={"query": "scadenza"}).json()
         assert body["count"] == 1 and body["chunks"][0]["chunk_text"] == "scade il 3"
-        engine._doc_rag.search_relevant_chunks.assert_called_once_with("scadenza", None, None, limit=8)
+        engine._doc_rag.search_relevant_chunks.assert_called_once_with("scadenza", None, None, limit=8, strict=True)
         assert c.get("/api/ui/documents/search", params={"query": " "}).status_code == 400
 
     def test_add_starts_archiving(self, rig):
@@ -72,11 +73,15 @@ class TestDocumentsPage:
         with patch("core.services.ui_documents.threading.Thread") as thread:
             r = c.post("/api/ui/documents", json={"name": "nota.txt", "mime": "text/plain", "data_b64": data})
         assert r.status_code == 200 and r.json()["status"] == "ingesting" and r.json()["file_size_bytes"] == 10
-        kwargs = thread.call_args.kwargs
-        assert kwargs["target"] is engine._archiver.archive
-        assert kwargs["args"][0] == b"ciao mondo" and kwargs["args"][1] == "text/plain"
-        assert kwargs["args"][4] == ui_documents.SESSION and kwargs["args"][6] == "nota.txt"
         thread.return_value.start.assert_called_once()
+        engine._archiver.archive.return_value = False          # nothing in it could be read: the page says so
+        thread.call_args.kwargs["target"]()
+        args = engine._archiver.archive.call_args.args
+        assert args[0] == b"ciao mondo" and args[1] == "text/plain"
+        assert args[4] == ui_documents.SESSION and args[6] == "nota.txt"
+        engine._hub.route_to_service.return_value = (True, [])
+        failed = c.get("/api/ui/documents").json()["failed"]
+        assert {"document_id": r.json()["document_id"], "name": "nota.txt"} in failed
 
     def test_add_refuses_bad_files(self, rig, main_mod):
         c, _ = rig

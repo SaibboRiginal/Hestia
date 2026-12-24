@@ -47,7 +47,7 @@ class Store:
         self.epoch: str | None = None   # Archive data epoch (changes on a backup rollback)
         self.revision = 0              # bumps on every local change (statistics cache key)
         self._lock = threading.RLock()
-        self._last_refresh = 0.0
+        self._last_refresh = self._retry_at = 0.0
         self._min_refresh = min_refresh_seconds
 
     # ── reading ─────────────────────────────────────────────────────────────
@@ -56,6 +56,10 @@ class Store:
         with self._lock:
             if not force and self.loaded and time.monotonic() - self._last_refresh < self._min_refresh:
                 return True
+            if not force and time.monotonic() < self._retry_at:       # it did not answer a moment ago: do not wait again
+                if not self.loaded:
+                    raise StoreUnavailable("not loaded yet")
+                return False
             try:
                 query = {"since_seq": self.cursor, "limit": 20000} if self.loaded else {"include_deleted": "true",
                                                                                      "limit": 20000}
@@ -86,6 +90,9 @@ class Store:
                 return True
             except Exception as exc:
                 logger.warning("[🔄] event=hygieia_mirror_refresh_failed error=%s fallback=stale_mirror", exc)
+                self._retry_at = time.monotonic() + 5
+                if not self.loaded:                     # nothing was ever read: that is «I can't», not «there is nothing»
+                    raise StoreUnavailable(str(exc)) from exc
                 return False
 
     def _put(self, r: dict) -> None:

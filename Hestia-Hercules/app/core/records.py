@@ -67,6 +67,8 @@ class Data:
         self.sets_by_exercise: dict[str, list[dict]] = defaultdict(list)
         for st in sorted(sets, key=lambda x: (x.get("session_at") or "", x.get("position") or 0)):
             if st.get("session_id") in done_ids:
+                # the time of a set is the time of its workout: a workout moved to another day takes its sets along
+                st = {**st, "session_at": self.session_by_id[st["session_id"]].get("started_at") or st.get("session_at")}
                 self.sets_by_session[st["session_id"]].append(st)
                 self.sets_by_exercise[st["exercise_id"]].append(st)
         self.bodyweights = sorted(((parse_dt(m.get("taken_at")), m["value"]) for m in measurements
@@ -254,7 +256,7 @@ def session_summary(data: Data, sess: dict) -> dict:
     vol = sum((data.load(s) or 0) * (s.get("reps") or 0) for s in work)
     start, end = parse_dt(sess.get("started_at")), parse_dt(sess.get("ended_at"))
     return {"id": sess["id"], "name": sess.get("name"), "started_at": sess.get("started_at"),
-            "ended_at": sess.get("ended_at"), "duration_min": round((end - start).total_seconds() / 60) if start and end else None,
+            "ended_at": sess.get("ended_at"), "duration_min": max(0, round((end - start).total_seconds() / 60)) if start and end else None,
             "sets": len(work), "volume": round(vol), "exercises": len({s["exercise_id"] for s in sets}),
             "template_id": sess.get("template_id"), "source": sess.get("source"),
             "perceived_effort": sess.get("perceived_effort")}

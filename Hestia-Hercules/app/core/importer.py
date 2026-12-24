@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 import uuid
 from collections import OrderedDict
@@ -68,16 +69,27 @@ def _parse_dt(s: str, tz) -> datetime | None:
             continue
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
-        return dt if dt.tzinfo else dt.replace(tzinfo=tz)
+        return (dt if dt.tzinfo else dt.replace(tzinfo=tz)).astimezone(timezone.utc)
     except ValueError:
         return None
 
 
 def _f(v) -> float | None:
+    """A number of the file: a dot is always the decimal one there («5.012» km is not five thousand)."""
     try:
-        return float(str(v).replace(",", ".")) if str(v).strip() not in ("", "None") else None
+        x = float(str(v).strip().replace(",", "."))
     except ValueError:
         return None
+    return x if math.isfinite(x) else None
+
+
+def _col(row: dict, name: str) -> tuple[str, str]:
+    """A column by its name, with or without the unit the app writes after it («Weight (lbs)») → (value, unit)."""
+    for key, value in row.items():
+        head = str(key or "").strip()
+        if head == name or head.startswith(name + " ("):
+            return str(value or ""), head[len(name) + 2:].rstrip(")").strip().lower()
+    return "", ""
 
 
 def _duration(s: str) -> timedelta:
@@ -104,18 +116,21 @@ def parse(text: str, tz, unit: str = "kg") -> dict:
             start = _parse_dt(r.get("Date", ""), tz)
             if not start:
                 continue
+            order = str(r.get("Set Order") or "").strip()
+            if order.lower() in ("rest timer", "note"):          # not a set: the pause and the note of the exercise
+                continue
             key = f"strong|{r.get('Date')}|{r.get('Workout Name')}"
-            w = workouts.setdefault(key, {"key": key, "name": r.get("Workout Name") or "Training",
-                                          "started_at": start, "ended_at": start + _duration(r.get("Duration", "")),
+            w = workouts.setdefault(key, {"key": key, "name": r.get("Workout Name") or tr("Training"),
+                                          "started_at": start, "ended_at": start + _duration(_col(r, "Duration")[0]),
                                           "notes": r.get("Workout Notes") or "", "exercises": OrderedDict()})
-            order = str(r.get("Set Order") or "")
-            weight = _f(r.get("Weight"))
-            if weight is not None and unit == "lb":
+            typed, typed_unit = _col(r, "Weight")
+            weight = _f(typed)
+            if weight is not None and (typed_unit or unit).startswith("lb"):
                 weight = round(weight * _LB, 2)
             st = {"type": "warmup" if order.upper() == "W" else ("drop" if order.upper() == "D" else
                                                                  "failure" if order.upper() == "F" else "normal"),
                   "weight_kg": weight, "reps": int(_f(r.get("Reps")) or 0) or None, "rpe": _f(r.get("RPE")),
-                  "duration_s": int(_f(r.get("Seconds")) or 0) or None, "distance_m": _f(r.get("Distance")) or None,
+                  "duration_s": int(_f(r.get("Seconds")) or 0) or None, "distance_m": _f(_col(r, "Distance")[0]) or None,
                   "notes": r.get("Notes") or ""}
             name = r.get("Exercise Name") or "?"
         else:
@@ -124,15 +139,19 @@ def parse(text: str, tz, unit: str = "kg") -> dict:
                 continue
             key = f"hevy|{r.get('start_time')}|{r.get('title')}"
             end = _parse_dt(r.get("end_time", ""), tz) or start + timedelta(hours=1)
-            w = workouts.setdefault(key, {"key": key, "name": r.get("title") or "Training", "started_at": start,
+            w = workouts.setdefault(key, {"key": key, "name": r.get("title") or tr("Training"), "started_at": start,
                                           "ended_at": end, "notes": r.get("description") or "",
                                           "exercises": OrderedDict()})
-            km = _f(r.get("distance_km"))
+            km, kg = _f(r.get("distance_km")), _f(r.get("weight_kg"))
+            if km is None and _f(r.get("distance_miles")) is not None:
+                km = _f(r["distance_miles"]) * 1.609344
+            if kg is None and _f(r.get("weight_lbs")) is not None:          # the export follows the units of the app
+                kg = round(_f(r["weight_lbs"]) * _LB, 2)
             st = {"type": {"warmup": "warmup", "dropset": "drop", "failure": "failure"}.get(
                       (r.get("set_type") or "normal").lower(), "normal"),
-                  "weight_kg": _f(r.get("weight_kg")), "reps": int(_f(r.get("reps")) or 0) or None,
+                  "weight_kg": kg, "reps": int(_f(r.get("reps")) or 0) or None,
                   "rpe": _f(r.get("rpe")), "duration_s": int(_f(r.get("duration_seconds")) or 0) or None,
-                  "distance_m": km * 1000 if km else None, "notes": ""}
+                  "distance_m": round(km * 1000) if km else None, "notes": ""}
             name = r.get("exercise_title") or "?"
         w["exercises"].setdefault(name, []).append(st)
     return {"format": fmt, "workouts": list(workouts.values())}

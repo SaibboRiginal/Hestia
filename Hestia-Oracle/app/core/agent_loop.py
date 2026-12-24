@@ -1139,7 +1139,16 @@ def _run_agent_loop(
                     except Exception as exc:
                         logger.error("event=agent_loop_streaming_failed turn=%d error=%s",
                                     turn, exc, exc_info=True)
+                        # Broken half way: the text of this step, else one plain ask, else what was written so far.
                         final_answer = clean
+                        if not final_answer:
+                            try:
+                                final_answer = _TOOL_CALL_PATTERN.sub("", str(ask_fn(final_prompt) or "")).strip()
+                            except Exception as again:
+                                logger.warning("[🔄] event=agent_loop_final_retry_failed error=%s", again)
+                        final_answer = final_answer or "".join(final_tokens).strip() or tr(
+                            "⚠️ The model is not available. Try again shortly.")
+                        final_tokens = [final_answer]
                 else:
                     final_answer = clean
                     logger.trace("event=agent_loop_final_answer_no_stream turn=%d len=%d",

@@ -44,10 +44,14 @@ def _stalls(h: "Hercules", data: records.Data, today: date) -> list[dict]:
 
 
 def low_checkins(h: "Hercules", today: date) -> list[dict]:
+    """The days of low energy: one check-in a day counts, the last with an energy."""
     since = today - timedelta(days=7)
-    rows = [c for c in h.store.items("checkin") if (c.get("energy") or 5) <= LOW_ENERGY
-            and (local_date(c.get("at"), h.tz) or date.min) > since]
-    return sorted(rows, key=lambda c: c.get("at") or "")
+    by_day: dict[date, dict] = {}
+    for c in sorted(h.store.items("checkin"), key=lambda c: c.get("at") or ""):
+        d = local_date(c.get("at"), h.tz)
+        if d and d > since and c.get("energy") is not None:
+            by_day[d] = c
+    return [c for _, c in sorted(by_day.items()) if c["energy"] <= LOW_ENERGY]
 
 
 def missed_streak(h: "Hercules", today: date, lookback: int = 28) -> list[date]:

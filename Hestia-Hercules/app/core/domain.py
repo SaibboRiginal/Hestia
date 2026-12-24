@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import date
+from datetime import date, timezone
 from typing import Any
 
 from .catalog import EQUIPMENT, KINDS, MUSCLES, PATTERNS, JOINTS
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.typed_numbers import typed_number
 
 SET_TYPES = ("warmup", "normal", "drop", "failure")
 PROGRESSIONS = ("double", "linear", "rpe", "none")
@@ -40,12 +41,28 @@ def day(v: Any) -> str:
         raise Invalid(tr("invalid date: {0}", v))
 
 
+def moment(v: Any) -> Any:
+    """An instant sent by a page, a file or a tool: refused when it is not one, in UTC when it says another zone (rows are
+    put in order by this text)."""
+    from .store import parse_dt
+    at = parse_dt(v)
+    if at is None:
+        raise Invalid(tr("invalid date: {0}", v))
+    return at.astimezone(timezone.utc).isoformat() if at.utcoffset() else v
+
+
+def _rows(v: Any) -> list[dict]:
+    """The items of a list sent by a caller; anything else is refused in plain words."""
+    if not isinstance(v or [], list) or any(not isinstance(i, dict) for i in v or []):
+        raise Invalid(tr("invalid values: {0}", v))
+    return v or []
+
+
 def _num(v: Any, *, lo: float | None = None, hi: float | None = None, integer: bool = False) -> float | int | None:
     if v is None or v == "":
         return None
-    try:
-        x = float(str(v).replace(",", "."))
-    except (TypeError, ValueError):
+    x = typed_number(v)
+    if x is None:
         raise Invalid(tr("invalid number: {0!r}", v))
     if not math.isfinite(x):                    # «nan» and «1e999» pass every comparison below
         raise Invalid(tr("invalid number: {0!r}", v))
@@ -111,7 +128,7 @@ def template_item(d: dict) -> dict:
     prog = d.get("progression") or "double"
     if prog not in PROGRESSIONS:
         raise Invalid(tr("invalid progression: {0}", prog))
-    sets = [planned_set(s) for s in (d.get("sets") or [])] or [planned_set({"reps_min": 8, "reps_max": 12}) for _ in range(3)]
+    sets = [planned_set(s) for s in _rows(d.get("sets"))] or [planned_set({"reps_min": 8, "reps_max": 12}) for _ in range(3)]
     return {"id": d.get("id") or new_id(), "exercise_id": str(d["exercise_id"]),
             "superset": _str(d.get("superset"), 10) or None,
             "rest_seconds": _num(d.get("rest_seconds"), lo=0, hi=1800, integer=True),
@@ -126,8 +143,8 @@ def template(d: dict) -> dict:
     return {**d, "name": name, "folder": _str(d.get("folder"), 80), "notes": _str(d.get("notes")),
             "color": _str(d.get("color"), 20), "position": _num(d.get("position"), integer=True) or 0,
             "archived": bool(d.get("archived")), "favorite": bool(d.get("favorite")),
-            "items": [template_item(i) for i in (d.get("items") or [])],
-            "revision": int(d.get("revision") or 0)}
+            "items": [template_item(i) for i in _rows(d.get("items"))],
+            "revision": _num(d.get("revision"), lo=0, integer=True) or 0}
 
 
 def program(d: dict) -> dict:
@@ -138,11 +155,11 @@ def program(d: dict) -> dict:
     if mode not in ("weekly", "rotation"):
         raise Invalid(tr("program mode: weekly or rotation"))
     days = []
-    for day in d.get("days") or []:
-        if not day.get("template_id"):
+    for x in _rows(d.get("days")):
+        if not x.get("template_id"):
             continue
-        wd = _num(day.get("weekday"), lo=0, hi=6, integer=True)
-        days.append({"weekday": wd, "template_id": str(day["template_id"]), "label": _str(day.get("label"), 40)})
+        wd = _num(x.get("weekday"), lo=0, hi=6, integer=True)
+        days.append({"weekday": wd, "template_id": str(x["template_id"]), "label": _str(x.get("label"), 40)})
     return {**d, "name": name, "mode": mode, "active": bool(d.get("active", True)), "days": days,
             "start_date": _str(d.get("start_date"), 10), "deload_every_weeks": _num(d.get("deload_every_weeks"), lo=0, hi=52, integer=True),
             "notes": _str(d.get("notes"))}
@@ -155,7 +172,7 @@ def session_exercise(d: dict) -> dict:
             "superset": _str(d.get("superset"), 10) or None, "notes": _str(d.get("notes")),
             "rest_seconds": _num(d.get("rest_seconds"), lo=0, hi=1800, integer=True),
             "replaced_from": d.get("replaced_from") or None, "template_item_id": d.get("template_item_id") or None,
-            "planned": [planned_set(s) for s in (d.get("planned") or [])], "skipped": bool(d.get("skipped"))}
+            "planned": [planned_set(s) for s in _rows(d.get("planned"))], "skipped": bool(d.get("skipped"))}
 
 
 def session(d: dict) -> dict:
@@ -164,16 +181,16 @@ def session(d: dict) -> dict:
         raise Invalid(tr("invalid state: {0}", status))
     if not d.get("started_at"):
         raise Invalid(tr("missing started_at"))
-    readiness = d.get("readiness") or {}
+    readiness = d.get("readiness") if isinstance(d.get("readiness"), dict) else {}
     return {**d, "name": _str(d.get("name"), 120) or tr("Training"), "status": status,
-            "started_at": d["started_at"], "ended_at": d.get("ended_at") or None,
+            "started_at": moment(d["started_at"]), "ended_at": moment(d["ended_at"]) if d.get("ended_at") else None,
             "template_id": d.get("template_id") or None, "program_id": d.get("program_id") or None,
             "notes": _str(d.get("notes")), "source": d.get("source") or "live",
             "readiness": {k: readiness.get(k) for k in ("energy", "sleep", "soreness", "stress", "pain_areas",
                                                          "time_minutes", "free_text") if k in readiness},
             "perceived_effort": _num(d.get("perceived_effort"), lo=1, hi=10, integer=True),
             "bodyweight_kg": _num(d.get("bodyweight_kg"), lo=20, hi=400),
-            "exercises": [session_exercise(e) for e in (d.get("exercises") or [])]}
+            "exercises": [session_exercise(e) for e in _rows(d.get("exercises"))]}
 
 
 def logged_set(d: dict) -> dict:
@@ -201,9 +218,8 @@ def measurement(d: dict) -> dict:
         raise Invalid(tr("missing value"))
     if not d.get("taken_at"):
         raise Invalid(tr("missing taken_at"))
-    day(d["taken_at"])
     return {**d, "kind": kind, "value": value, "unit": _str(d.get("unit"), 10) or MEASUREMENTS.get(kind, ""),
-            "taken_at": d["taken_at"], "notes": _str(d.get("notes"), 300)}
+            "taken_at": moment(d["taken_at"]), "notes": _str(d.get("notes"), 300)}
 
 
 def feedback(d: dict) -> dict:
@@ -235,13 +251,12 @@ def goal(d: dict) -> dict:
 
 def plan(d: dict) -> dict:
     """A day override of the program: do template X on date D, or skip D, or D moved elsewhere."""
-    day = _str(d.get("date"), 10)
-    if len(day) != 10:
+    if not d.get("date"):
         raise Invalid(tr("missing date (YYYY-MM-DD)"))
     status = d.get("status") or "planned"
     if status not in PLAN_STATUS:
         raise Invalid(tr("invalid state: {0}", status))
-    return {**d, "date": day, "status": status, "template_id": d.get("template_id") or None,
+    return {**d, "date": day(d["date"]), "status": status, "template_id": d.get("template_id") or None,
             "from_date": _str(d.get("from_date"), 10) or None, "note": _str(d.get("note"), 300)}
 
 

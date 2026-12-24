@@ -16,6 +16,7 @@ from . import adapt as adapt_engine
 from . import catalog, domain, goals as goals_engine, importer, progression, records
 from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
+from hestia_common.display import number
 from hestia_common.errors import why
 from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
 
@@ -118,11 +119,16 @@ class Hercules:
 
     def delete(self, kind: str, id: str) -> dict:
         self.store.refresh()
-        if kind == "session":
-            for st in self._sets_of(id):
-                self.store.delete("set", st["id"])
-        if not self.store.delete(kind, id):
+        row = self.store.get(kind, id)
+        if not row:
             raise NotFound(tr("{0} {1} not found", kind, id))
+        rows = [row] + ([self.store.get("set", st["id"]) for st in self._sets_of(id)] if kind == "session" else [])
+        self.store.write([{**{k: r.get(k) for k in ("kind", "id", "parent_id", "ref_id", "at", "data")}, "deleted": True}
+                          for r in rows if r])              # the workout and its sets go together, or not at all
+        if kind == "session":
+            self._emit("removed", id=id)
+        elif kind in ("goal", "program", "plan"):
+            self._emit("changed")
         return {"deleted": True, "kind": kind, "id": id}
 
     # ── catalog ─────────────────────────────────────────────────────────────
@@ -209,6 +215,17 @@ class Hercules:
                         "exercise_names": [(exs.get(i["exercise_id"]) or {}).get("name", "?") for i in t.get("items") or []]})
         out.sort(key=lambda t: (not t.get("favorite"), t.get("folder") or "", t.get("position") or 0, t.get("name")))
         return out
+
+    def find_template(self, name: str) -> dict | None:
+        """The plan the owner means: its id, the whole name, then a part of it. Never one that was removed."""
+        n = str(name or "").strip().lower()
+        items = [t for t in self.store.items("template") if not t.get("archived")]
+        for same in ((lambda t: t["id"] == str(name).strip()), (lambda t: t["name"].lower() == n),
+                     (lambda t: t["name"].lower().startswith(n)), (lambda t: n in t["name"].lower())):
+            hit = next((t for t in items if n and same(t)), None)
+            if hit:
+                return hit
+        return None
 
     def template_detail(self, id: str) -> dict:
         t = self.get("template", id)
@@ -469,7 +486,7 @@ class Hercules:
 
     def update_session(self, id: str, changes: dict) -> dict:
         sess = self.get("session", id)
-        body = {**sess, **{k: v for k, v in changes.items() if k not in ("id", "blocks", "summary", "prs")}}
+        body = {**sess, **{k: v for k, v in changes.items() if k not in ("id", "blocks", "summary", "prs", "rest_until")}}
         self.save("session", body, id=id)
         if "started_at" in changes:
             self._reindex_sets(id, body["started_at"])
@@ -527,10 +544,9 @@ class Hercules:
     def log_sets_text(self, session_id: str | None, text: str) -> dict:
         """Natural logging: 'bench 80x8, 80x8, 77.5x7; pull up 8, 7, 6' (into the active session, or a new one)."""
         sess = self.get("session", session_id) if session_id else self.active_session()
-        if not sess:
-            sess = self.start_session(name="Training")
         exs = self.store.items("exercise")
-        logged, unknown = [], []
+        found, unknown = [], []
+        pounds = self.cfg("units", "kg") == "lb"
         for part in re.split(r"[;\n]+", text):
             part = part.strip()
             if not part:
@@ -547,15 +563,26 @@ class Hercules:
                 continue
             for hit in _LOGGED.finditer(rest):
                 if hit["reps"]:
-                    w, rpe = float(hit["weight"].replace(",", ".")), hit["rpe"]
-                    for _ in range(int(hit["times"] or 1)):
-                        logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "weight_kg": w, "reps": int(hit["reps"]),
-                                                                "rpe": float(rpe.replace(",", ".")) if rpe else None}))
+                    w, rpe = float(hit["weight"].replace(",", ".")), float((hit["rpe"] or "0").replace(",", "."))
+                    if pounds and "kg" not in hit[0].lower():
+                        w = round(w * 0.45359237, 2)
+                    if w > 1000 or int(hit["reps"]) > 1000 or (hit["rpe"] and not 1 <= rpe <= 10):
+                        unknown.append(hit[0].strip(" ,"))          # refused here, before anything is saved
+                        continue
+                    found += [{"exercise_id": ex["id"], "weight_kg": w, "reps": int(hit["reps"]), "rpe": rpe or None}] * int(hit["times"] or 1)
                 elif hit["only"]:
-                    logged.append(self.log_set(sess["id"], {"exercise_id": ex["id"], "reps": int(hit["only"])}))
+                    if int(hit["only"]) > 1000:
+                        unknown.append(hit["only"])
+                        continue
+                    found.append({"exercise_id": ex["id"], "reps": int(hit["only"])})
                 else:
                     unknown.append(hit["other"].strip(" ,"))
-        return {"session_id": sess["id"], "logged": len(logged), "unknown": unknown,
+        if not sess and not found:                # nothing understood: no empty workout is left open
+            return {"session_id": None, "logged": 0, "unknown": unknown, "session": None}
+        sess = sess or self.start_session(name=tr("Training"))
+        for one in found:
+            self.log_set(sess["id"], one)
+        return {"session_id": sess["id"], "logged": len(found), "unknown": unknown,
                 "session": self.session_detail(sess["id"])}
 
     def _find_exercise(self, name: str, exs: list[dict]) -> dict | None:
@@ -611,7 +638,8 @@ class Hercules:
             when = datetime(d.year, d.month, d.day, 18, 0, tzinfo=self.tz)
         plan = self._plan_from_template(t)
         minutes = adapt_engine.estimate_minutes(plan)
-        start = (when - timedelta(minutes=minutes)).astimezone(timezone.utc)
+        # Marked right after midnight it still belongs to that day, or «undo» would not find it.
+        start = max(when - timedelta(minutes=minutes), when.replace(hour=0, minute=0, second=0, microsecond=0)).astimezone(timezone.utc)
         sess = self.save("session", {"name": t["name"], "status": "done", "started_at": start.isoformat(),
                                      "ended_at": when.astimezone(timezone.utc).isoformat(), "template_id": template_id,
                                      "source": "quick", "exercises": plan})
@@ -630,19 +658,25 @@ class Hercules:
 
     # ── days ────────────────────────────────────────────────────────────────
     def skip_day(self, day: str | None = None, note: str = "") -> dict:
-        d = day or self.today().isoformat()
+        d = domain.day(day) if day else self.today().isoformat()
         rotation = (self.active_program() or {}).get("mode") == "rotation" and self.cfg("skip_mode", "shift") == "shift"
         existing = next((p for p in self.store.items("plan") if p.get("date") == d), None)
-        out = self.save("plan", {"date": d, "status": "skipped", "note": note, "rotation_skip": rotation},
+        before = (existing or {}).get("before") if (existing or {}).get("status") == "skipped" else \
+            {k: existing.get(k) for k in ("status", "template_id", "from_date", "note")} if existing else None
+        out = self.save("plan", {"date": d, "status": "skipped", "note": note, "rotation_skip": rotation, "before": before},
                         id=existing["id"] if existing else None)
         self._emit("skipped", at=f"{d}T12:00:00", reason=note)
         return out
 
     def unskip_day(self, day: str | None = None) -> dict:
-        d = day or self.today().isoformat()
-        existing = next((p for p in self.store.items("plan") if p.get("date") == d), None)
-        if existing:
+        """The day as it was before «Skip»: a workout moved there comes back."""
+        d = domain.day(day) if day else self.today().isoformat()
+        existing = next((p for p in self.store.items("plan") if p.get("date") == d and p.get("status") == "skipped"), None)
+        if existing and existing.get("before"):
+            self.save("plan", {"date": d, **existing["before"]}, id=existing["id"])
+        elif existing:
             self.store.delete("plan", existing["id"])
+        self._emit("changed")
         return {"date": d, "status": "restored"}
 
     def postpone(self, to_day: str, from_day: str | None = None, template_id: str | None = None) -> dict:
@@ -650,6 +684,10 @@ class Hercules:
         frm = domain.day(from_day) if from_day else self.today().isoformat()
         nxt = self.next_workout(date.fromisoformat(frm))
         tid = template_id or (nxt.get("template") or {}).get("id")
+        if from_day and to_day == frm:
+            raise Conflict(tr("nothing to move"))
+        if not template_id and nxt.get("planned_date"):       # a rest day: what moves is the next workout, on its own day
+            frm = nxt["planned_date"]
         if not tid:
             raise Conflict(tr("nothing to move"))
         if to_day == frm:
@@ -692,7 +730,10 @@ class Hercules:
         energy = five((item.get("body_battery") or {}).get("morning") or item.get("readiness"))
         if sleep is None and energy is None:
             return None
-        return self.checkin({"sleep": sleep, "energy": energy, "source": "device",
+        # The watch sends the same day many times: one row that gets better, never one more «low energy».
+        same = next((c["id"] for c in self.store.items("checkin") if c.get("source") == "device"
+                     and records.local_date(c.get("at"), self.tz) == self.today()), None)
+        return self.checkin({**({"id": same} if same else {}), "sleep": sleep, "energy": energy, "source": "device",
                              "free_text": tr("from the watch · readiness {0}", item['readiness']) if item.get("readiness")
                              is not None else tr("from the watch")})
 
@@ -721,7 +762,7 @@ class Hercules:
                                     equipment_missing=equipment_missing)
         pain_count = self._recent_pain(readiness)
         if pain_count >= 3:
-            result["warnings"].append(tr("It's the {0}th time in two weeks you report pain: get checked.", pain_count))
+            result["warnings"].append(tr("You reported pain on {0} days in the last two weeks: get checked.", pain_count))
         adaptation = self.save("adaptation", {**base, "created_at": now_iso(), "readiness": readiness, "intent": intent,
                                               "original": plan, "result": result, "accepted": False})
         names = {e["id"]: e.get("name") for e in catalog_map.values()}
@@ -730,15 +771,18 @@ class Hercules:
                               for e in result["exercises"] if not e.get("skipped")]}
 
     def _recent_pain(self, readiness: dict) -> int:
-        since = (datetime.now(timezone.utc) - timedelta(days=14)).isoformat()
-        n = sum(1 for c in self.store.items("checkin") if (c.get("at") or "") >= since and c.get("pain_areas"))
-        n += sum(1 for f in self.store.items("feedback") if (f.get("at") or "") >= since and "pain" in (f.get("tags") or []))
-        return n + (1 if readiness.get("pain_areas") else 0)
+        """Days with a pain in the last two weeks (today's check-in and its adaptation are one, not two)."""
+        since = self.today() - timedelta(days=14)
+        days = {records.local_date(c.get("at"), self.tz) for c in self.store.items("checkin") if c.get("pain_areas")}
+        days |= {records.local_date(f.get("at"), self.tz) for f in self.store.items("feedback") if "pain" in (f.get("tags") or [])}
+        if readiness.get("pain_areas"):
+            days.add(self.today())
+        return sum(1 for d in days if d and d >= since)
 
     def apply_adaptation(self, adaptation_id: str) -> dict:
         if not adaptation_id:
             since = (datetime.now(timezone.utc) - timedelta(hours=18)).isoformat()
-            recent = [x for x in self.store.items("adaptation") if str(x.get("created_at") or "") >= since]
+            recent = [x for x in self.store.items("adaptation") if str(x.get("created_at") or "") >= since and not x.get("accepted")]
             if not recent:
                 raise NotFound(tr("There is no adapted workout to apply: adapt today's workout first."))
             adaptation_id = max(recent, key=lambda x: str(x.get("created_at")))["id"]
@@ -746,10 +790,13 @@ class Hercules:
         exercises = [e for e in a["result"]["exercises"] if not e.get("skipped")]
         if a.get("session_id"):
             sess = self.get("session", a["session_id"])
+            if sess.get("status") != "active":
+                raise Conflict(tr("There is no adapted workout to apply: adapt today's workout first."))
             logged = {s["session_exercise_id"] for s in self._sets_of(sess["id"])}
             kept = [e for e in sess.get("exercises") or [] if e["id"] in logged]
-            detail = self.update_session(sess["id"], {"exercises": kept + exercises, "adaptation_id": adaptation_id,
-                                                       "original_plan": a.get("original")})
+            detail = self.update_session(sess["id"], {"exercises": kept + [e for e in exercises if e["id"] not in logged],
+                                                       "adaptation_id": adaptation_id,
+                                                       "original_plan": sess.get("original_plan") or a.get("original")})
         else:
             detail = self.start_session(a.get("template_id"), plan=exercises, adaptation_id=adaptation_id,
                                         readiness=a.get("readiness"))
@@ -763,8 +810,7 @@ class Hercules:
             raise Conflict(tr("nothing to restore"))
         logged = {s["session_exercise_id"] for s in self._sets_of(sess["id"])}
         kept = [e for e in sess.get("exercises") or [] if e["id"] in logged]
-        done_items = {e.get("template_item_id") for e in kept}
-        rest = [e for e in sess["original_plan"] if e.get("template_item_id") not in done_items]
+        rest = [e for e in sess["original_plan"] if e["id"] not in logged]
         return self.update_session(sess["id"], {"exercises": kept + rest, "adaptation_id": None, "original_plan": None})
 
     # ── body ────────────────────────────────────────────────────────────────
@@ -858,8 +904,8 @@ class Hercules:
             if s:
                 s["exercise"] = (data.exercises.get(ex_id) or {}).get("name")
                 stalls.append(s)
-        since = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
-        low = [c for c in self.store.items("checkin") if (c.get("at") or "") >= since and (c.get("energy") or 5) <= 2]
+        from .signals import low_checkins
+        low = low_checkins(self, self.today())
         last = data.sessions[-1] if data.sessions else None
         act = self.active_session()
         skipped = [p for p in self.plans(self.today() - timedelta(days=7), 8) if p.get("status") == "skipped"]
@@ -887,7 +933,7 @@ class Hercules:
                 and str(a.get("date") or "")[:10] >= week_start] if week_start else []
         if acts:
             lines.append(tr("Activity: ") + ", ".join(
-                activity_label(str(a.get("kind") or "")) + (f" {float(a['km']):g} km" if a.get("km") else "") + (f" {a['minutes']} min" if a.get("minutes") else "")
+                activity_label(str(a.get("kind") or "")) + (f" {number(a['km'], 2)} km" if a.get("km") else "") + (f" {a['minutes']} min" if a.get("minutes") else "")
                 for a in acts[-5:]))
         if prs:
             lines.append(tr("PR: ") + ", ".join(f"{p['exercise']} {p['label'].lower()} {progression.fmt_kg(p['value'])}" for p in prs))
@@ -996,7 +1042,7 @@ class Hercules:
     def client_settings(self) -> dict:
         return {"units": self.cfg("units", "kg"), "rest_default": self.cfg("rest.default_seconds", 90),
                 "bar_weight": self.cfg("bar_weight", 20), "plates": self.cfg("plates", [25, 20, 15, 10, 5, 2.5, 1.25]),
-                "increments": {**progression.DEFAULT_INCREMENTS, **{k: v for k, v in self.increments().items() if v}},
+                "increments": {**progression.DEFAULT_INCREMENTS, **{k: v for k, v in self.increments().items() if v is not None}},
                 "e1rm_formula": self.formula(), "week_start": self.week_start_name(),
                 "warmup": self.warmup_scheme()}
 
@@ -1020,14 +1066,15 @@ class Hercules:
     def sync(self, device_id: str, cursor: int, ops: list[dict]) -> dict:
         """Apply the device's outbox (idempotent, last write wins) and return what changed since its cursor."""
         rows, rejected = [], []
-        for op in ops or []:
+        ops = [o for o in ops or [] if isinstance(o, dict)] if isinstance(ops, list) else []
+        for op in ops:
             kind, rid = op.get("kind"), op.get("id")
             try:
                 if kind not in domain.NORMALIZERS or kind in ("adaptation", "reminder", "activity_plan", "activity"):
                     raise domain.Invalid(tr("unknown type: {0}", kind))
                 if not rid:
                     raise domain.Invalid(tr("missing id"))
-                updated = op.get("updated_at") or now_iso()
+                updated = op["updated_at"] if parse_dt(op.get("updated_at")) else now_iso()
                 if op.get("action") == "delete":
                     cur = self.store.get(kind, rid, deleted=True)
                     base = cur or {"kind": kind, "id": rid, "data": op.get("fields") or {}}
@@ -1042,7 +1089,8 @@ class Hercules:
                     data["session_at"] = sess.get("started_at")
                 rows.append({"kind": kind, "id": rid, "data": data, "updated_at": updated,
                              **domain.index_columns(kind, data)})
-            except domain.Invalid as exc:
+            except (domain.Invalid, AttributeError, KeyError, TypeError, ValueError) as exc:
+                # one row that cannot be read never keeps the others of the phone waiting for ever
                 rejected.append({"op_id": op.get("op_id"), "kind": kind, "id": rid, "error": why(exc)})
         self.store.refresh(force=True)
         was_done = {r["id"] for r in rows if r["kind"] == "session"
@@ -1055,6 +1103,8 @@ class Hercules:
             if r["kind"] == "session" and not r.get("deleted") and (r["data"] or {}).get("status") == "done" \
                     and (r["kind"], r["id"]) in applied_keys and r["id"] not in was_done:
                 self._emit("done", at=r["data"].get("ended_at") or r["data"].get("started_at"))
+            elif r["kind"] == "session" and r.get("deleted") and (r["kind"], r["id"]) in applied_keys:
+                self._emit("removed", id=r["id"])
         changes = [self._wire(r) for r in self.store.changes_since(int(cursor or 0))]
         logger.info("event=hercules_sync device=%s ops=%d applied=%d stale=%d rejected=%d changes=%d",
                     device_id or "?", len(ops or []), len(applied_keys), len(stale_keys), len(rejected), len(changes))

@@ -88,6 +88,10 @@ class AttachmentHandoff:
         if not ok or not isinstance(payload, dict) or not payload.get("handled") or not payload.get("text"):
             logger.warning("[🔄] event=attachment_handoff_declined service=%s ok=%s fallback=analysis",
                            handler["service"], ok)
+            try:                       # the module did not take it: nobody would ever read this copy
+                self._hub.delete(f"/blobs/{blob_id}")
+            except Exception as exc:
+                logger.warning("[🔄] event=attachment_blob_left blob=%s error=%s", blob_id, exc)
             return None
         logger.info("event=attachment_handoff_done service=%s blob=%s", handler["service"], blob_id)
         return {**payload, "blob_id": blob_id, "service": handler["service"]}

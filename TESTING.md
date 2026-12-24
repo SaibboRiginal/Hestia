@@ -167,6 +167,11 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | An email of houses never readable was sent to the model for ever; one whose house was not stored was marked read | Scout `test_three_rounds.py` | The count of the tries was cleared every time; a refused write was only counted |
 | 2026-12-24 | Names in other alphabets or with accents became the same key | Hygieia, Wardrobe, Plutus tests | Keys made of `a-z0-9` only |
 | 2026-12-24 | A number typed with words answered an internal error | Shared `input_errors`, module tests | `float()` on what a person typed |
+| 2026-12-24 | A Word file, a scan or a sheet dropped in silence and answered as if it was read | Oracle `test_three_rounds.py` | The model that reads only text got the question without the file |
+| 2026-12-24 | Documents of the Documents page never found from the chat | Oracle `test_three_rounds.py`, `test_oracle_ui_documents.py` | The search kept only the documents of the same conversation |
+| 2026-12-24 | «I know nothing about you» with the store down; what the owner had set replaced by the defaults | Oracle `test_three_rounds.py` | A failed read was taken as an empty list |
+| 2026-12-24 | The assistant without tools for two minutes when the Hub restarted | Oracle `test_three_rounds.py` | A failed call emptied the map of the modules |
+| 2026-12-24 | A training plan built on words, weights that became zero, a session moved on the same day lost | Hercules `test_three_rounds.py` | Values of the caller used as they came |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |

@@ -111,7 +111,7 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
                 llm_stats.record_openai(use_case, model, data)
             except llm_bus.Expired as exc:      # the caller gave up while in line: no other step either
                 raise LLMGatewayError(str(exc), 504)
-            except _StepError as exc:
+            except Exception as exc:      # a page instead of JSON, a broken answer…: the next step goes on
                 quota = llm_chains.is_quota_error(exc)
                 llm_usage.finish(usage, "quota" if quota else "error", str(exc)[:300])
                 if quota:
@@ -148,6 +148,8 @@ def _chat_openai(provider: str, model: str, body: dict[str, Any]) -> dict[str, A
     if resp.status_code >= 400:
         raise _StepError(f"error {resp.status_code}: {resp.text[:300]}", resp.status_code, resp)
     data = resp.json()
+    if not isinstance(data, dict) or not data.get("choices"):
+        raise _StepError(f"unreadable answer: {str(data)[:200]}")
     usage = data.get("usage") or {}
     logger.info("event=llm_gateway_chat provider=%s model=%s prompt_tokens=%s completion_tokens=%s",
                 provider, model, usage.get("prompt_tokens"), usage.get("completion_tokens"))

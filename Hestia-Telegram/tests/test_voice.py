@@ -75,7 +75,7 @@ def test_voice_note_becomes_chat_message_with_listen_button(env, fake_message):
     bot, voice, oracle_calls, _ = env
     from telegram_bot.services.chat_service import handle_file_message
     handle_file_message(_voice_message(fake_message))
-    assert oracle_calls[0]["message"] == "aggiungi al diario che ho dormito male"
+    assert next(c["message"] for c in oracle_calls if "message" in (c or {})) == "aggiungi al diario che ho dormito male"
     t = voice.calls[0]
     assert t[1] == "audio/ogg" and t[2]["use_case"] == "telegram.voice_note" and t[2]["keep"]["kind"] == "recording"
     assert t[2]["keep"]["message_id"] == "tg:12345:7"

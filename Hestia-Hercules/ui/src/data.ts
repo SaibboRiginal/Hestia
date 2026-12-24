@@ -43,7 +43,8 @@ export class Local {
   settings: ClientSettings = { ...DEFAULTS };
   device = '';
   lastSync = '';
-  syncing = false;
+  private running: Promise<boolean> | null = null;
+  private waiting: Promise<boolean> | null = null;
   ready: Promise<void>;
   private listeners = new Set<() => void>();
   private persistTimer: any = null;
@@ -158,9 +159,16 @@ export class Local {
     this.rows.set(key, r);
   }
 
-  async sync(): Promise<boolean> {
-    if (this.syncing || !this.host.online) return false;
-    this.syncing = true;
+  /** True when everything written before the call reached the module. One exchange at a time: a call during another one waits
+   *  for it and sends what it left, so «finish» right after a set never takes the way of the phone without network. */
+  sync(): Promise<boolean> {
+    if (this.running) return (this.waiting ??= this.running.then(() => { this.waiting = null; return this.sync(); }));
+    this.running = this.exchange().finally(() => { this.running = null; });
+    return this.running;
+  }
+  private async exchange(): Promise<boolean> {
+    if (!this.host.online) return false;
+    let again = false;
     try {
       if (!this.cursor) {
         const b = await this.host.api('GET', `${API}/bootstrap`);
@@ -181,22 +189,23 @@ export class Local {
       for (const x of r.data.rejected || []) {
         this.host.toast(tr("Not saved: {0}", x.error), 'warning');
         const keyed = `${x.kind}:${x.id}`;
+        if (this.outbox.some(o => `${o.kind}:${o.id}` === keyed)) continue;               // corrected in the meantime
         if (this.rows.get(keyed) && !this.rows.get(keyed)!.seq) this.rows.delete(keyed);
+        else again = true;                                                               // the module still has the one before: take it back
       }
       for (const row of r.data.changes || []) this.merge(row);
-      for (const row of r.data.stale || []) this.rows.set(`${row.kind}:${row.id}`, row);
-      this.cursor = r.data.cursor || this.cursor;
+      for (const row of r.data.stale || []) this.merge(row);
+      if (r.data.cursor < this.cursor) again = true;                                     // the archive went back to a backup
+      this.cursor = again ? 0 : r.data.cursor || this.cursor;
       if (r.data.suggestions) this.suggestions = r.data.suggestions;
       this.lastSync = nowIso();
       await this.persistOutbox();
       this.persist();
       this.emit();
-      if (this.outbox.length && ops.length === 500) setTimeout(() => this.sync(), 100);
+      if (again || (this.outbox.length && ops.length === 500)) setTimeout(() => this.sync(), 100);
       return true;
     } catch {
       return false;
-    } finally {
-      this.syncing = false;
     }
   }
 
