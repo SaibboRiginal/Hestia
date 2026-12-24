@@ -78,3 +78,5 @@ The agenda event of a deadline declares `params.calendar` (layer `deadlines`, ti
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.5)**: the deadline notices: a sentence of «Notices and planned things» (`tells=` on the agenda rule).
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The inspection of the car is no longer called a «review».

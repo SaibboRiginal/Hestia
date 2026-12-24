@@ -336,3 +336,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): last words of the notifications page left in Italian now go through `tr`.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).

@@ -94,3 +94,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 ### Daily use (2026-12-22, dossier `docs/work/2026-12-22-daily-use-acceptance`)
 Names and reasons of the built-in themes and characters are translated where they are shown.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). The days ahead have limits (1 to 400).

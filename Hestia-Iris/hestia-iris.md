@@ -136,3 +136,5 @@ Provider «Email» for the WebUI «Search everything» box: `GET /api/email/sear
 Going over the last days again without a mailbox that answers says what to check (`error` of the backfill), not only that it failed.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Hub or the mail gateway cannot be reached, the answer says only the kind of error; the whole text is in the log.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).

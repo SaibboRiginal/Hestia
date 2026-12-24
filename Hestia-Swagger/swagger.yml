@@ -12908,6 +12908,7 @@ paths:
         - {name: client, in: query, schema: {type: string}}
         - {name: state, in: query, schema: {type: string, enum: [queued, answering, answered, failed], default: queued}}
         - {name: limit, in: query, schema: {type: integer, default: 100}}
+        - {name: stale_seconds, in: query, schema: {type: integer, default: 600}, description: "With state=queued also the items taken longer ago than this and never finished"}
       responses:
         "200": {description: "{items: [item]}"}
 

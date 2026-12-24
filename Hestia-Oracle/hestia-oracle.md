@@ -960,3 +960,5 @@ The step «rereading the conversation» shown while the assistant works is in th
 **2026-12-22 (dossier `docs/work/2026-12-22-pages-redesign` §3.4)**: the page «Memory» is gone, the memory is shown by «What I know about you» (module of the reflection). New `POST /api/ui/memory` and `PATCH /api/ui/memory/{id}`: a correction is a new row (its embedding follows the words), the old one is retired. The search opens `athena:known`.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
