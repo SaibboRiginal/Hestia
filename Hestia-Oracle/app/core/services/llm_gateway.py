@@ -5,7 +5,8 @@ OpenAI-compatible chat body (messages + tools) with their ``use_case`` (default 
 Oracle walks that use case's chain (``llm_chains``): each step is forwarded to its provider in the
 OpenAI chat-completions shape (Ollama through its native ``/api/chat`` so ``num_ctx`` is honoured;
 Gemini and Anthropic through their OpenAI-compatible endpoints). A step out of quota is skipped until its
-reset, any other failure moves to the next step. Subscription CLIs are not chat endpoints and are skipped.
+reset, any other failure moves to the next step. The Claude subscription CLI answers the chats without ``tools``
+(modules reading a photo or a text) and is skipped for the ones with tools (Forge has its own way to Claude Code).
 """
 from __future__ import annotations
 
@@ -46,11 +47,11 @@ def billed(provider: str) -> bool:
     return ptype in _CLOUD_TYPES or (ptype == "openai" and bool(llm_providers.api_key(provider)))
 
 
-def _chat_steps(use_case: str) -> list[tuple[int, dict]]:
+def _chat_steps(use_case: str, tools: bool = True) -> list[tuple[int, dict]]:
     out = []
     for i, step in enumerate(llm_chains.chain_steps(use_case)):
         ptype = llm_providers.type_of(step["provider"])
-        if ptype != "ollama" and not _openai_base(step["provider"]):
+        if ptype != "ollama" and not _openai_base(step["provider"]) and (tools or ptype != "claude_cli"):
             continue
         if llm_chains.exhausted_until(step["provider"], step["model"]):
             continue
@@ -101,14 +102,16 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
     use_case = str(body.get("use_case") or DEFAULT_USECASE).strip().lower()
     chain_name = llm_chains.usecase_config(use_case)["chain"]
     errors: list[str] = []
-    for index, step in _chat_steps(use_case):
+    for index, step in _chat_steps(use_case, tools=bool(body.get("tools"))):
         provider, model = step["provider"], step["model"]
         with llm_usage.step(use_case, chain_name, index, provider, model) as usage:
             try:
-                call = _chat_ollama if llm_providers.type_of(provider) == "ollama" else _chat_openai
+                call = {"ollama": _chat_ollama, "claude_cli": _chat_claude}.get(
+                    llm_providers.type_of(provider), _chat_openai)
                 # A local model serves one call at a time: in line with the chat and everything else (llm_bus).
                 data = llm_chains._in_line(provider, use_case, lambda: call(provider, model, body))
-                llm_stats.record_openai(use_case, model, data)
+                if call is not _chat_claude:      # the CLI provider counts its own calls
+                    llm_stats.record_openai(use_case, model, data)
             except llm_bus.Expired as exc:      # the caller gave up while in line: no other step either
                 raise LLMGatewayError(str(exc), 504)
             except Exception as exc:      # a page instead of JSON, a broken answer…: the next step goes on
@@ -154,6 +157,16 @@ def _chat_openai(provider: str, model: str, body: dict[str, Any]) -> dict[str, A
     logger.info("event=llm_gateway_chat provider=%s model=%s prompt_tokens=%s completion_tokens=%s",
                 provider, model, usage.get("prompt_tokens"), usage.get("completion_tokens"))
     return data
+
+
+def _chat_claude(provider: str, model: str, body: dict[str, Any]) -> dict[str, Any]:
+    """A chat without tools on the Claude subscription: one CLI call, answered in the OpenAI shape."""
+    from agents.providers import get_provider
+    claude = get_provider(provider)
+    claude.label = str(body.get("use_case") or DEFAULT_USECASE)
+    text = claude.ask_messages(model, body["messages"], thinking=False)
+    return {"object": "chat.completion", "model": model, "usage": {},
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
 
 
 # ── Ollama native ───────────────────────────────────────────────────────────

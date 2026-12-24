@@ -4,10 +4,12 @@ Same login as Forge (``CLAUDE_CODE_OAUTH_TOKEN``), no extra cost, but one CLI st
 (slower) and the subscription usage limits are shared with Forge.  Claude Code's own tools
 are disabled and no MCP server is loaded: Oracle's agent loop stays in charge, and the
 domain-filtered tools are described in the prompt and returned as ``<tool_call>{json}</tool_call>``
-blocks (parsed here into native tool calls).  Anthropic API keys are never passed to the CLI.
+blocks (parsed here into native tool calls).  Pictures and PDFs travel inside the message
+(``--input-format stream-json``).  Anthropic API keys are never passed to the CLI.
 """
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import re
@@ -30,6 +32,24 @@ _TOOL_PROTOCOL = (
 )
 
 
+def _result(out: str) -> dict:
+    """The CLI's closing object: the whole output, or the last ``result`` line of a stream. {} when there is none."""
+    for text in (out, *reversed(out.splitlines())):
+        try:
+            data = json.loads(text)
+        except ValueError:
+            continue
+        if isinstance(data, dict) and ("result" in data or data.get("type") == "result"):
+            return data
+    return {}
+
+
+def file_block(data: str, mime_type: str) -> dict:
+    """A picture or a PDF (base64) as a content block of Claude's messages."""
+    return {"type": "document" if mime_type == "application/pdf" else "image",
+            "source": {"type": "base64", "media_type": mime_type, "data": data}}
+
+
 class ClaudeCliProvider(LLMProvider):
     TYPE = "claude_cli"
     LABEL = "Claude (subscription)"
@@ -43,7 +63,7 @@ class ClaudeCliProvider(LLMProvider):
          "default": {"fast": "low", "normal": "medium", "deep": "high"}},
         {"key": "timeout_sec", "type": "int", "label": "Timeout (seconds)", "default": 300},
     )
-    CAPABILITIES = frozenset({"chat", "tools", "thinking"})
+    CAPABILITIES = frozenset({"chat", "tools", "vision", "thinking"})
     MODELS = ("haiku", "sonnet", "opus", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
 
     def available(self) -> tuple[bool, str]:
@@ -56,12 +76,18 @@ class ClaudeCliProvider(LLMProvider):
     def list_models(self) -> list[str]:
         return list(self.MODELS)
 
-    def _run(self, model: str, system: str, prompt: str, thinking: Any) -> str:
+    def _run(self, model: str, system: str, prompt: str | list[dict], thinking: Any) -> str:
+        """One call. *prompt* = the text, or content blocks (pictures, PDFs, text) sent as one JSON message."""
         ok, detail = self.available()
         if not ok:
             raise RuntimeError(f"claude_cli provider unavailable: {detail}")
         effort = (self.config.get("effort_by_mode") or {}).get(think_level(thinking), "low")
-        cmd = [str(self.config["bin"]), "-p", "--output-format", "json", "--model", model,
+        blocks = isinstance(prompt, list)
+        formats = (["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if blocks
+                   else ["--output-format", "json"])
+        if blocks:
+            prompt = json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n"
+        cmd = [str(self.config["bin"]), "-p", *formats, "--model", model,
                "--effort", effort, "--tools", "", "--strict-mcp-config", "--no-session-persistence"]
         if system:
             cmd += ["--system-prompt", system]
@@ -72,10 +98,7 @@ class ClaudeCliProvider(LLMProvider):
                                   errors="replace", cwd=cwd, env=self.config.get("env"),
                                   timeout=int(self.config["timeout_sec"]))
         elapsed = int((time.perf_counter() - t0) * 1000)
-        try:
-            data = json.loads(proc.stdout or "{}")
-        except ValueError:
-            data = {}
+        data = _result(proc.stdout or "")
         if proc.returncode != 0 or data.get("is_error") or "result" not in data:
             raise RuntimeError(f"claude CLI failed rc={proc.returncode}: "
                                f"{(data.get('result') or proc.stderr or proc.stdout or '')[:300]}")
@@ -94,6 +117,36 @@ class ClaudeCliProvider(LLMProvider):
 
     def ask(self, model: str, system: str, prompt: str, thinking: Any = None) -> str:
         return self._run(model, system, prompt, thinking)
+
+    def ask_with_attachment(self, model: str, system: str, file_bytes: bytes, mime_type: str,
+                            prompt: str, thinking: Any = None) -> str:
+        if not mime_type.startswith("image/") and mime_type != "application/pdf":
+            return super().ask_with_attachment(model, system, file_bytes, mime_type, prompt, thinking)
+        data = base64.standard_b64encode(file_bytes).decode("ascii")
+        return self._run(model, system, [file_block(data, mime_type), {"type": "text", "text": prompt}], thinking)
+
+    def ask_messages(self, model: str, messages: list[dict], thinking: Any = None) -> str:
+        """An OpenAI-shaped conversation without tools (``/api/llm/chat``) as one call, pictures included."""
+        system, blocks = [], []
+        turns = [m for m in messages if m.get("role") != "system"]
+        for msg in messages:
+            content = msg.get("content") or ""
+            parts = content if isinstance(content, list) else [{"type": "text", "text": str(content)}]
+            text = "\n".join(str(p.get("text") or "") for p in parts if p.get("type") == "text")
+            if msg.get("role") == "system":
+                system.append(text)
+                continue
+            for part in parts:
+                url = str((part.get("image_url") or {}).get("url") or "") if part.get("type") == "image_url" else ""
+                if url.startswith("data:") and "," in url:
+                    head, data = url.split(",", 1)
+                    blocks.append(file_block(data, head[5:].split(";")[0] or "image/jpeg"))
+            if text:
+                speaker = f"[{msg.get('role') or 'user'}]\n" if len(turns) > 1 else ""
+                blocks.append({"type": "text", "text": speaker + text})
+        only_text = all(b["type"] == "text" for b in blocks)
+        prompt = "\n\n".join(b["text"] for b in blocks) if only_text else blocks
+        return self._run(model, "\n\n".join(system), prompt, thinking)
 
     def ask_with_tools(self, model: str, system: str, prompt: str, tools: list[dict],
                        thinking: Any = None) -> dict:
