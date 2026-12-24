@@ -56,7 +56,8 @@ class ArchiveClient:
             return None
         return routed.get("payload")
 
-    def get_active_subscriptions(self, domain: str, event_type: str) -> list[dict[str, Any]]:
+    def get_active_subscriptions(self, domain: str, event_type: str) -> list[dict[str, Any]] | None:
+        """None = the storage did not answer, which is not «nobody asked for it»."""
         try:
             payload = self._route_archive(
                 "GET",
@@ -73,7 +74,7 @@ class ArchiveClient:
                 event_type,
                 error,
             )
-        return []
+        return None
 
     def write_dispatch_log(self, payload: dict[str, Any]):
         try:

@@ -16,6 +16,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 try:
@@ -41,7 +42,7 @@ from hestia_common.feeds import capabilities as feed_capabilities
 from .core import catalog, domain
 from .core.activities import Activities, label as activity_label
 from .core.coach import HerculesCoach
-from .core.hub import Hub
+from .core.hub import Hub, HubError
 from .core.service import Conflict, Hercules, NotFound
 from .core.store import Store, StoreUnavailable, now_iso
 
@@ -129,6 +130,7 @@ def _coach_event(event: str, data: dict) -> None:
 hercules.on_event = _coach_event
 
 app = FastAPI(title="Hestia-Hercules", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 def _needs(start, end) -> dict:
     """Gym needs + open outdoor intentions (tag ``outdoor``: the weekly plan avoids rain for them)."""
@@ -172,6 +174,12 @@ async def _conflict(_: Request, exc: Conflict):
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
     return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again (offline data stays on the phone)")})
+
+
+@app.exception_handler(HubError)
+async def _hub_error(_: Request, exc: HubError):
+    logger.warning("[🔄] event=hercules_hub_call_failed status=%s", exc.status)
+    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
 
 
 @app.get("/health")
@@ -641,7 +649,7 @@ def quick_undo(id: str, date: str = ""):
 def quick_bodyweight(body: dict = Body(...)):
     value = body.get("weight", body.get("weight"))
     taken = f"{body['date']}T08:00:00+00:00" if body.get("date") else None
-    m = hercules.log_measurement("bodyweight", float(str(value).replace(",", ".")), taken)
+    m = hercules.log_measurement("bodyweight", domain._num(value, lo=20, hi=400), taken)
     return {**m, "label": tr("Weight {0} kg", m['value'])}
 
 

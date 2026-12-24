@@ -251,7 +251,7 @@ access, connecting an external AI) is in **[docs/SETUP.md](docs/SETUP.md)**.
 | [Kairos](Hestia-Kairos/hestia-kairos.md) | 19028 | bills, insurance, renewals |
 | [Psyche](Hestia-Psyche/hestia-psyche.md) | 19029 | how you feel over time, noted from the chat |
 | [Telegram](Hestia-Telegram/hestia-telegram.md) | — | Main chat client |
-| [Atlas](Hestia-Atlas/hestia-atlas.md) | host | Web page fetching, runs outside Docker |
+| [Atlas](Hestia-Atlas/hestia-atlas.md) | host 19030 | Web page fetching, runs outside Docker |
 | [Shared](Hestia-Shared/hestia-shared.md) | — | `hestia_common`, the libraries every Python service uses |
 | [Swagger](Hestia-Swagger/swagger.yml) | 19000 | API contract of every service |
 

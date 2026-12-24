@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from html import escape
+from html import escape, unescape
 from typing import Any, Iterable
 
 from telebot.types import InlineKeyboardButton, InlineKeyboardMarkup
@@ -186,4 +186,4 @@ def plain(html: str) -> str:
     """HTML card → plain text (fallback when Telegram refuses an entity)."""
     text = re.sub(r"<br\s*/?>", "\n", str(html or ""))
     text = re.sub(r"<[^>]+>", "", text)
-    return text.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&").replace("&quot;", '"')
+    return unescape(text)

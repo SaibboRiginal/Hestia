@@ -11,7 +11,7 @@ The user's calendar = Archive calendar items of every source but ``hestia`` (syn
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -35,21 +35,41 @@ def _dt(value: Any) -> datetime | None:
         return None
 
 
+def whole_day(value: Any) -> date | None:
+    """The date of an all-day event: providers give a bare date, the Archive keeps it as midnight UTC."""
+    if isinstance(value, str) and len(value) == 10:
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
+    at = _dt(value) if value else None
+    if at is None:
+        return None
+    utc = at.astimezone(timezone.utc)
+    return utc.date() if utc.time() == time(0) else at.date()
+
+
 def user_events(start: datetime, end: datetime) -> list[dict]:
-    """The user's events overlapping [start, end), sorted, with parsed ``_start``/``_end`` (local time).
+    """The user's events overlapping [start, end), sorted, with parsed ``_start``/``_end`` (local time; an all-day event
+    goes from midnight to midnight). What began before and still goes on is there too.
     Archive unreachable → [] (logged): the callers keep working without the calendar."""
     rows = archive_client.list_items(from_time=(start - timedelta(days=1)).isoformat(), to_time=end.isoformat(),
-                                     exclude_source=A.SOURCE, limit=500)
+                                     exclude_source=A.SOURCE, limit=500, ongoing=True)
     out = []
     for r in rows or []:
         if not isinstance(r, dict) or r.get("source") == A.SOURCE or r.get("status") == "cancelled":
             continue
-        s = _dt(r.get("start_at"))
-        if s is None:
-            continue
-        e = _dt(r.get("end_at")) or s
-        if r.get("all_day") and e <= s:
-            e = s + timedelta(days=1)
+        if r.get("all_day"):
+            first, stop = whole_day(r.get("start_at")), whole_day(r.get("end_at"))
+            if first is None:
+                continue
+            s = _bounds(first)[0]
+            e = _bounds(stop)[0] if stop and stop > first else _bounds(first)[1]
+        else:
+            s = _dt(r.get("start_at"))
+            if s is None:
+                continue
+            e = _dt(r.get("end_at")) or s
         if e < start or s >= end or (e == start and e > s):
             continue
         out.append({**r, "_start": s, "_end": e})
@@ -70,8 +90,8 @@ def _event_line(r: dict) -> str:
 
 
 def _bounds(d: date) -> tuple[datetime, datetime]:
-    start = datetime.combine(d, time(0, 0), tzinfo=_tz())
-    return start, start + timedelta(days=1)
+    return (datetime.combine(d, time(0, 0), tzinfo=_tz()),
+            datetime.combine(d + timedelta(days=1), time(0, 0), tzinfo=_tz()))
 
 
 def _cap(lines: list[str]) -> list[str]:

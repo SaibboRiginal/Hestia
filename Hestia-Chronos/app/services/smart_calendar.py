@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
+from html import escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -72,21 +73,23 @@ def _gap() -> timedelta:
         return timedelta(0)
 
 
+def _quarter(t: datetime) -> datetime:
+    """Up to the next quarter of an hour."""
+    over = timedelta(minutes=t.minute % 15, seconds=t.second, microseconds=t.microsecond)
+    return t + timedelta(minutes=15) - over if over else t
+
+
 def free_slot(events: list[dict], day_events: list[dict], duration: timedelta, after: datetime) -> datetime | None:
     """First start ≥ ``after`` on the same day where ``duration`` fits between the other events (+ gap)."""
     gap = _gap()
-    candidate = after + gap
+    candidate = _quarter(max(after + gap, after.replace(hour=DAY_START, minute=0, second=0, microsecond=0)))
     day_end = after.replace(hour=DAY_END, minute=0, second=0, microsecond=0)
     for e in sorted(day_events, key=lambda x: x["_start"]):
         if e["_end"] + gap <= candidate:
             continue
         if e["_start"] - gap >= candidate + duration:
             break
-        candidate = max(candidate, e["_end"] + gap)
-    if candidate.hour < DAY_START:
-        candidate = candidate.replace(hour=DAY_START, minute=0)
-    minute = (candidate.minute + 14) // 15 * 15        # round up to the quarter
-    candidate = candidate.replace(minute=0, second=0, microsecond=0) + timedelta(minutes=minute)
+        candidate = _quarter(max(candidate, e["_end"] + gap))      # rounded here: later it could end up over the next one
     return candidate if candidate + duration <= day_end else None
 
 
@@ -115,7 +118,7 @@ def check(days: int = 3, now: datetime | None = None) -> dict:
     now = now or datetime.now(_tz())
     start = now.replace(hour=0, minute=0, second=0, microsecond=0)
     items = archive_client.list_items(from_time=start.isoformat(), to_time=(start + timedelta(days=days)).isoformat(),
-                                      limit=300)
+                                      limit=300, exclude_source=agenda.SOURCE, ongoing=True)
     proposals = []
     for c in conflicts(items):
         move, keep, to = c["move"], c["keep"], c["to"]
@@ -125,7 +128,7 @@ def check(days: int = 3, now: datetime | None = None) -> dict:
         if not event_id or event_id in _kept:
             continue
         when = move["_start"].strftime("%d/%m %H:%M")
-        text = (tr("<b>{0}</b> ({1}) overlaps with <b>{2}</b> ({3}–{4}).", move.get('title'), when, keep.get('title'), keep['_start'].strftime('%H:%M'), keep['_end'].strftime('%H:%M')))
+        text = (tr("<b>{0}</b> ({1}) overlaps with <b>{2}</b> ({3}–{4}).", escape(str(move.get('title') or tr("Appointment"))), when, escape(str(keep.get('title') or tr("Appointment"))), keep['_start'].strftime('%H:%M'), keep['_end'].strftime('%H:%M')))
         actions = []
         if to:
             dur = move["_end"] - move["_start"]

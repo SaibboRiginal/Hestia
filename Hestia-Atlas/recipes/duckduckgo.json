@@ -1,9 +1,9 @@
 {
   "name": "duckduckgo",
-  "title": "Cerca sul web (risultati completi)",
+  "title": "Search the web (full results)",
   "site": "html.duckduckgo.com",
-  "description": "Risultati di una ricerca: titoli, link e anteprime, senza far leggere la pagina a un modello.",
-  "params": {"q": {"description": "Cosa cercare", "required": true}},
+  "description": "Results of a search: titles, links and previews, without a model reading the page.",
+  "params": {"q": {"description": "What to search for", "required": true}},
   "steps": [
     {"op": "goto", "url": "https://html.duckduckgo.com/html/?q={q}"},
     {"op": "wait", "selector": ".result"}

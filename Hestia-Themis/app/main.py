@@ -14,6 +14,7 @@ import requests
 from fastapi import FastAPI, Header, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -62,6 +63,7 @@ transfer = Transfer("themis", hub, sections=lambda: settings_sections(themis))
 registry.register(SELF_OWNER, list(PERSONAL.values()))
 
 app = FastAPI(title="Hestia-Themis", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 # ── WebUI plugin (core module, System section): Log ──────────────────────────

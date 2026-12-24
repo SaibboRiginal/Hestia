@@ -9,6 +9,7 @@ from pathlib import Path
 import sys
 
 import requests
+from hestia_common import input_errors
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -52,6 +53,8 @@ _bootstrap_database()
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(title="Hestia-Archive Vault",
               version="3.0.0 (Entity & Vector Ready)")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
+database.refuse_impossible_rows(app)
 app.add_middleware(database.OneSeatEach)
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])

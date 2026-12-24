@@ -101,3 +101,41 @@ def test_repair_alone_is_the_owners_ok_only_from_system_health(svc, monkeypatch)
                                                source="argus"), RUNBOOKS["rbk_service_health_triage"])
     assert mine["state"] != "pending_approval"
     assert other["state"] == "pending_approval"
+
+
+@pytest.mark.unit
+def test_a_repair_running_now_is_not_run_twice_and_does_not_hold_the_list(svc, monkeypatch):
+    """Review 2026-12-23: approving twice ran the repair twice, and the page waited for the whole call."""
+    import threading
+
+    from app.core.models import RemediationApproveRequest, RemediationRequest
+    from app.core.runbooks import RUNBOOKS
+
+    monkeypatch.setattr(svc, "_approval_required", lambda _r: True)
+    task = svc.create_task(RemediationRequest(service="archive", issue="service_down"), RUNBOOKS["rbk_service_health_triage"])
+    begun, go = threading.Event(), threading.Event()
+    calls = []
+
+    def slow(**_k):
+        calls.append(1)
+        begun.set()
+        go.wait(5)
+        return True, {}
+    monkeypatch.setattr(svc, "_route_through_hub", slow)
+    ok = RemediationApproveRequest(approved_by="marko")
+    first = threading.Thread(target=svc.approve_task, args=(task["task_id"], ok))
+    first.start()
+    assert begun.wait(5)
+    assert svc.list_tasks()[0]["state"] == "running"               # answers while the repair runs
+    assert svc.approve_task(task["task_id"], ok)["state"] == "running"
+    go.set()
+    first.join(5)
+    assert len(calls) == 1 and svc.get_task(task["task_id"])["state"] == "succeeded"
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("state", ["pending_approval", "succeeded", "failed", "escalated", "rolled_back"])
+def test_notices_never_show_ids_or_module_names(svc, state):
+    title, text = svc._notice({"task_id": "abc-123", "service": "hygieia", "issue": "service_down", "state": state,
+                               "attempts": 9})
+    assert title and text and not any(w in f"{title} {text}".lower() for w in ("hygieia", "hephaestus", "abc-123", "service_"))

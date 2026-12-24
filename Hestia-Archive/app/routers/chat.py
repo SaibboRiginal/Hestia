@@ -76,9 +76,9 @@ def list_chat_sessions_rich(q: str = "", tag: str = "", since: Optional[str] = N
     rows = (db.query(H.session_id, func.min(H.timestamp), func.max(H.timestamp), func.count(H.id))
             .filter(H.role != SUMMARY_ROLE).group_by(H.session_id))
     if q.strip():
-        like = f"%{q.strip()}%"
-        ids = {r[0] for r in db.query(H.session_id).filter(H.content.ilike(like), H.role != SUMMARY_ROLE).distinct().all()}
-        ids |= {r[0] for r in db.query(models.ChatSessionMeta.session_id).filter(models.ChatSessionMeta.title.ilike(like)).all()}
+        words = q.strip()          # «50%» or «a_b» are words to find, not wildcards
+        ids = {r[0] for r in db.query(H.session_id).filter(H.content.icontains(words, autoescape=True), H.role != SUMMARY_ROLE).distinct().all()}
+        ids |= {r[0] for r in db.query(models.ChatSessionMeta.session_id).filter(models.ChatSessionMeta.title.icontains(words, autoescape=True)).all()}
         rows = rows.filter(H.session_id.in_(list(ids) or [""]))
     lo, hi = _when(since), _when(until)
     if lo:

@@ -495,6 +495,8 @@ Times («3 min ago») and the mood label of the plugin are in the owner's langua
 
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the patterns that read text from outside take linear time also on very long texts.
 
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). A cycle that breaks no longer ends the thoughts until the next restart; the nightly memory and the reflection are tried again while their window is open when the model is away; evidence is kept when a proposal could not leave (daily limit, module away); a closed commitment stays readable until it expires; joining two memories writes the new text first and then removes all the old ones; a clean-up the owner left as it is is not proposed again; a skill counts its uses and its age (it was thrown away the night it was born); «Today» says when the calendar cannot be read; a recap Hermes did not take is sent again for half an hour.
+
 ### Tools within reach (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 Athena declares `capabilities.mcp_endpoint`: until then its 15 tools (the day, the diary, the recap, thoughts, commitments, what was

@@ -23,7 +23,7 @@ function uptime(s?: number | null): string {
   if (s === null || s === undefined) return '–';
   if (s < 3600) return `${Math.max(1, Math.round(s / 60))} min`;
   if (s < 86400) return `${Math.round(s / 3600)} h`;
-  return `${Math.round(s / 86400)} g`;
+  return tr('{0} d', Math.round(s / 86400));
 }
 
 const num = (v: any, d = 0) => (v === null || v === undefined ? '–' : Number(v).toLocaleString(locale(), { maximumFractionDigits: d }));

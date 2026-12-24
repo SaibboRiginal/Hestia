@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- First of three review rounds before 1.1.0: a slow start of the computer no longer fills the development page with tasks, big answers of a tool reach the assistant again, a paused routine switched on again waits for its time, the page reader starts on the computer again (port 19030), a message queued while Hestia stopped is answered, a wrong date is refused in plain words everywhere, «cheapest first» no longer starts from the houses without a price; on Telegram an old button no longer acts on something else and long answers are never cut, a notification interrupted by a restart still arrives → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
 - The assistant tried in the chat with a real AI, about 300 messages in every area: she now reaches the tools of every module (nineteen, such as her diary, the recap and the backups, answered to nobody), a «yes» you write counts on every question, things are found in your own words, and what she shows under an answer says only what was really done → `docs/work/2026-12-24-oracle-real-ai/` [ext-chat]
 
 ## 2026-12-23

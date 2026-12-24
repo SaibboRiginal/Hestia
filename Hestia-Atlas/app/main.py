@@ -1,7 +1,4 @@
 import os
-from pathlib import Path
-import sys
-import logging
 
 import requests
 import uvicorn
@@ -13,16 +10,10 @@ from . import recipes as site_recipes
 from .fetcher import fetch_html, run_in_edge
 from .schemas import FetchHtmlRequest, FetchHtmlResponse
 
-try:
-    from hestia_common.logging_utils import create_log_control_router, setup_service_logging
-    from hestia_common.mcp_helpers import MCPTool, create_mcp_router
-except ModuleNotFoundError:
-    _workspace_root = Path(__file__).resolve().parents[2]
-    _shared_pkg = _workspace_root / "Hestia-Shared"
-    if str(_shared_pkg) not in sys.path:
-        sys.path.insert(0, str(_shared_pkg))
-    from hestia_common.logging_utils import create_log_control_router, setup_service_logging
-    from hestia_common.mcp_helpers import MCPTool, create_mcp_router
+from hestia_common import input_errors
+from hestia_common.logging_utils import create_log_control_router, setup_service_logging
+from hestia_common.mcp_helpers import MCPTool, create_mcp_router
+from hestia_common.settings_client import SettingsClient
 
 
 class FetchService(HestiaServiceBase):
@@ -69,10 +60,12 @@ class FetchService(HestiaServiceBase):
 
 
 load_dotenv()
+# On this computer the names of the Docker network do not exist: every client of hestia_common finds the Hub here.
+os.environ.setdefault("HUB_API_URL", "http://localhost:19001/api")
 
 SERVICE_NAME = os.getenv("SERVICE_NAME", "atlas")
 SERVICE_BASE_URL = os.getenv(
-    "SERVICE_BASE_URL", "http://host.docker.internal:19014")
+    "SERVICE_BASE_URL", "http://host.docker.internal:19030")
 SERVICE_VERSION = os.getenv("SERVICE_VERSION", "1.0.0")
 SERVICE_TYPE = os.getenv("SERVICE_TYPE", "integration")
 SERVICE_TAGS = [
@@ -103,10 +96,14 @@ service = FetchService(
 logger, log_buffer = setup_service_logging("hestia_atlas")
 
 app = FastAPI(title="Hestia Atlas", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
+settings = SettingsClient("atlas").follow_personal()   # the owner's language, time zone…
+app.include_router(settings.router())
 
 
 @app.on_event("startup")
 def register_on_hub_startup():
+    settings.start()
     _register_once()
     # Keepalive: Hub keeps its registry in memory, a Hub restart would drop Atlas.
     import threading
@@ -248,6 +245,13 @@ def list_recipes():
     return {"items": [site_recipes.describe(r) for r in site_recipes.load_all().values()]}
 
 
+@app.post("/api/recipes/run")
+def run_or_list_recipes(body: dict | None = None):
+    """Tool ``atlas_recipe``: ``{name, params}``; without a name the recipes there are."""
+    name = str((body or {}).get("name") or "").strip()
+    return run_recipe(name, body or {}) if name else list_recipes()
+
+
 @app.post("/api/recipes/{name}/run")
 def run_recipe(name: str, body: dict | None = None):
     """Run a recipe in the host Edge: ``{"params": {...}, "timeout_seconds": 30}`` → fields, or status broken."""
@@ -308,7 +312,7 @@ _atlas_mcp_tools = [
             },
         },
         handler=lambda **kw: _recipe_mcp_handler(str(kw.get("name") or ""), kw.get("params") or {}),
-        title="Website recipes", method="POST", path="/api/recipes/{name}/run",
+        title="Website recipes", method="POST", path="/api/recipes/run",      # the name in the body: without one it lists them
         clients=["*"], response_mode="raw_json",
         telegram_visible=False, telegram_group="memory",
                 telegram={"section": "Web", "label": "Website recipes"}),
@@ -363,9 +367,9 @@ except Exception as exc:
 
 if __name__ == "__main__":
     host = os.getenv("FETCH_HOST", "0.0.0.0")
-    port = int(os.getenv("FETCH_PORT", "8095"))
+    port = int(os.getenv("FETCH_PORT", "19030"))
     uvicorn.run(
-        "app.main:app",
+        app,
         host=host,
         port=port,
         log_level=os.getenv("LOG_LEVEL", "INFO").lower(),

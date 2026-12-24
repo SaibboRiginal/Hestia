@@ -69,8 +69,10 @@ public class ChatQueueService
             using var scope = _scopes.CreateScope();
             var hub = scope.ServiceProvider.GetRequiredService<HubClient>();
             var oracle = scope.ServiceProvider.GetRequiredService<OracleStreamService>();
+            // At startup nobody else is answering: what the previous run took and never finished is taken again at once.
+            var stale = reason == "startup" ? "0" : "600";
             var (status, payload) = await hub.RouteRawAsync("archive", "/api/chat-queue", HttpMethod.Get,
-                query: new Dictionary<string, string> { ["client"] = Client, ["state"] = "queued" }, timeoutSeconds: 8);
+                query: new Dictionary<string, string> { ["client"] = Client, ["state"] = "queued", ["stale_seconds"] = stale }, timeoutSeconds: 8);
             if (status >= 400 || !payload.TryGetProperty("items", out var items) || items.GetArrayLength() == 0)
                 return 0;
             _logger.LogInformation("event=chat_queue_drain_start items={N} reason={Reason}", items.GetArrayLength(), reason);
@@ -84,7 +86,7 @@ public class ChatQueueService
                 {
                     var id = item.GetProperty("id").GetInt32();
                     var (claimStatus, _) = await hub.RouteRawAsync("archive", $"/api/chat-queue/{id}/claim",
-                        HttpMethod.Post, timeoutSeconds: 8);
+                        HttpMethod.Post, query: new Dictionary<string, string> { ["stale_seconds"] = stale }, timeoutSeconds: 8);
                     if (claimStatus < 400) claimed.Add(item);   // else another drain holds it
                 }
                 if (claimed.Count == 0) continue;

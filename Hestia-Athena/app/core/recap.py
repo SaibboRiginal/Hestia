@@ -18,6 +18,7 @@ import html
 import logging
 import re
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
@@ -34,6 +35,7 @@ USE_CASE = "athena.recap"
 ARCHIVE_DOMAIN = "recap"
 REPLACES_KEY = "athena.recap"
 JOB_EVENING = "athena.recap.evening"
+RETRY_AFTER = (30, 60, 120, 300, 600)     # seconds between the tries of a recap nobody took
 MOMENTS = ("evening", "morning")
 # Evening by default (Marko 2026-10-20): 21:30, free to move 20:00–23:30 around his own events (Chronos flex).
 EVENING_AT = "21:30"
@@ -234,6 +236,14 @@ class RecapComposer:
             logger.warning("[🔄] event=recap_delivery_failed error=%s", exc)
             return False
 
+    def _deliver_later(self, text: str, moment: str, day: date, actions: list[dict]) -> bool:
+        for wait in RETRY_AFTER:
+            time.sleep(wait)
+            if self.deliver(text, moment, day, actions):
+                logger.info("event=recap_delivered_late day=%s moment=%s", day, moment)
+                return True
+        return False
+
     def store(self, record: dict) -> None:
         with self._lock:
             self._recent = [r for r in self._recent if r.get("id") != record["id"]]
@@ -280,6 +290,9 @@ class RecapComposer:
             return {**base, "status": "empty", "text": "", "delivered": False, "fallback": False}
         text, fallback = self.write(pieces, moment, d, n)
         delivered = self.deliver(text, moment, d, piece_actions(pieces)) if deliver else False
+        if deliver and not delivered:       # the messenger is away: the recap still arrives, a little later
+            threading.Thread(target=self._deliver_later, args=(text, moment, d, piece_actions(pieces)),
+                             name="athena-recap-retry", daemon=True).start()
         record = {**base, "status": "ok", "text": text, "delivered": delivered, "fallback": fallback}
         if deliver:   # a chat request is an answer, not a recap of the day: not stored, not delivered
             self.store(record)

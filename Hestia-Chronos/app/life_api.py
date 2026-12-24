@@ -54,6 +54,7 @@ class SignalIn(BaseModel):
 class MailRing(BaseModel):
     key: str
     reference_ids: list[str] = Field(default_factory=list)
+    attempt: int = 1
 
 
 @router.get("/api/routines")
@@ -64,7 +65,9 @@ def routines_list(include_cancelled: bool = False) -> dict:
 
 @router.get("/api/routines/templates")
 def routines_templates() -> dict:
-    return {"templates": routines.TEMPLATES}
+    return {"templates": [{**t, "label": tr(t["label"]), "help": tr(t["help"]), "says": tr(t["says"]),
+                           "fields": {k: {**f, "label": tr(f["label"])} for k, f in t["fields"].items()}}
+                          for t in routines.TEMPLATES]}
 
 
 @router.post("/api/routines")
@@ -86,8 +89,8 @@ def routines_signal(req: SignalIn) -> dict:
 
 @router.post("/api/routines/mail")
 def routines_mail(req: MailRing) -> dict:
-    """Iris doorbell for mail-triggered routines."""
-    return _guard(routines.on_mail, req.key, req.reference_ids)
+    """Iris doorbell for mail-triggered routines (also the agenda, for one that could not run)."""
+    return _guard(routines.on_mail, req.key, req.reference_ids, req.attempt)
 
 
 class AnswerIn(BaseModel):

@@ -158,6 +158,11 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-22 | The dataset export button always failed | Metis `test_export.py`, `flows buttons` | Choices passed by position to a function that takes them by name |
 | 2026-12-22 | «What do I have to do today» said nothing with a workout in the week plan | Chronos `test_agenda_display.py` | The today route listed only the calendar events |
 | 2026-12-22 | The site slowed down for seconds when many settings were read | Themis `test_themis_personal.py` | Every translated text read all the stored values five times |
+| 2026-12-24 | A slow start of the computer became one development task per service | Argus `test_forge_proposer.py` | Services still starting were counted as fallen |
+| 2026-12-24 | Big tool answers with lists inside lists lost to the model | Oracle, tests of `compact_output` | The shortening read an index past the end |
+| 2026-12-24 | A paused rule ran at once when switched on again | Chronos `test_agenda_rows.py` | What fell during the pause was seen as late |
+| 2026-12-24 | A message queued while Hestia stopped was never answered | Archive `test_chat_queue.py` | A taken item was never offered again |
+| 2026-12-24 | A wrong date was an internal error in every service | Oracle `test_input_errors.py` | Nobody turned the caller's mistake into a 422 |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |

@@ -153,6 +153,51 @@ def test_a_service_that_is_off_is_said_once(monkeypatch, caplog):
 
 
 @pytest.mark.unit
+def test_a_second_fall_within_the_hour_is_told(monkeypatch):
+    """The recovery cleared keys that no alert had written: the next fall of the hour was silent."""
+    from schemas.reports import ServiceAlert
+    from worker import alert_worker as aw
+    sent = []
+    monkeypatch.setattr(aw.oracle_watch, "is_offline", lambda: True)
+    monkeypatch.setattr(aw.hermes_client, "publish_event", lambda **kw: sent.append(kw["payload"]["_level"]) or True)
+    monkeypatch.setattr(aw, "_schedule_flush", lambda: None)
+    aw._pending.clear(); aw._cooldown.clear()
+    fall = ServiceAlert(service="chronos", kind="health", level="CRITICAL", message="down")
+    aw.send_alert(fall)
+    aw._flush_batch()
+    aw.send_recovery("chronos")
+    aw.send_alert(fall)
+    assert sent == ["warning", "success"] and len(aw._pending) == 1
+    aw.send_recovery("chronos")                 # back before the notice left: nothing to say
+    aw._flush_batch()
+    assert sent == ["warning", "success"]
+    aw._cooldown.clear()
+
+
+@pytest.mark.unit
+def test_lines_of_before_the_start_are_not_new(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from schemas.reports import LogEvent
+    from services import monitor_service as ms
+    now = datetime.now(timezone.utc)
+    rows = [LogEvent(timestamp=(now + timedelta(seconds=s)).isoformat(), service="iris", container="c", level="ERROR",
+                     message=f"m{s}") for s in (-900, 5)]
+    monkeypatch.setattr(ms.cfg, "get_str", lambda key: "hub")
+    monkeypatch.setattr(ms.hub_client, "fetch_service_log_events", lambda *a, **k: rows)
+    monkeypatch.setattr(ms, "_started_at", now.timestamp())
+    assert [e.message for e in ms._collect_new_log_events("iris")] == ["m5"]
+    assert ms._collect_new_log_events("iris") == []
+
+
+@pytest.mark.unit
+def test_the_period_of_the_logs_reads_days():
+    from datetime import timedelta
+    from services.analysis_service import _since_to_timedelta as since
+    assert since("1d") == timedelta(days=1) and since("2 hours") == timedelta(hours=2)
+    assert since("1h30m") == timedelta(minutes=90) and since("boh") == timedelta(minutes=30)
+
+
+@pytest.mark.unit
 def test_a_module_that_moved_is_checked_at_its_new_address_only():
     """The registry keeps the old address: checked last, it made Oracle «Not available» while it answered (2026-12-23)."""
     from core import hub_client

@@ -19,13 +19,14 @@ import logging
 import os
 import re
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
+from html import escape
 from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
 
-from core import hermes_client
+from core import hermes_client, life_store
 from services import agenda
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -39,6 +40,7 @@ KIND_LABEL = {"birthday": "Birthday", "anniversary": "Anniversary", "custom": "I
 BIRTH_KEY = "special.birthday.owner"
 BIRTH_SETTING = "themis.personal.birth_date"
 DEFAULT_LEAD = 7
+_told_before: dict[str, bool] = {}       # notices «in N days» already sent (Archive chronos-store)
 
 
 def _tz() -> ZoneInfo:
@@ -95,7 +97,7 @@ def list_special(today: date | None = None) -> list[dict]:
             continue
         nxt = next_on(item, today)
         out.append({"key": item["key"], "title": item["title"], "kind": sp.get("kind") or "custom",
-                    "kind_label": KIND_LABEL.get(sp.get("kind"), tr("Important event")),
+                    "kind_label": tr(KIND_LABEL.get(sp.get("kind"), "Important event")),
                     "lead_days": int(sp.get("lead_days") if sp.get("lead_days") is not None else DEFAULT_LEAD),
                     "person": sp.get("person"), "person_id": sp.get("person_id"), "note": sp.get("note"),
                     "source": sp.get("source") or "user", "yearly": bool(item.get("recurrence")),
@@ -117,7 +119,7 @@ def add(*, title: str, day: str, kind: str = "custom", lead_days: int | None = N
     key = key or f"{PREFIX}{_slug(person or title)}-{uuid.uuid4().hex[:4]}"
     rule = {"key": key, "type": "event", "title": title[:200], "start_at": start.isoformat(),
             "end_at": (start + timedelta(hours=1)).isoformat(), "recurrence": "FREQ=YEARLY" if yearly else None,
-            "params": params, "description": note or KIND_LABEL[kind]}
+            "params": params, "description": note or tr(KIND_LABEL[kind])}
     if by != "user":                    # a module (People…) with a stable key: the owner's edits win
         try:
             current = agenda.get(key)
@@ -166,9 +168,9 @@ def propose(*, title: str, day: str, kind: str = "custom", person: str = "", evi
             "lead_days": lead_days, "source": "assistant_proposal"}
     pid = uuid.uuid4().hex[:8]
     when = _parse_day(day).strftime("%d/%m")
-    text = tr("I found an important date: <b>{0}</b> on {1}.", title, when)
+    text = tr("I found an important date: <b>{0}</b> on {1}.", escape(title), when)
     if evidence:
-        text += f"\n<i>{evidence[:300]}</i>"
+        text += f"\n<i>{escape(evidence[:300])}</i>"
     text += tr("\nShall I add it to your special events?")
     hermes_client.publish_event("assistant", "service.action_required", f"special.proposal.{pid}", {
         "_title": tr("Special event to add?"), "_message": text, "_source": tr("Calendar"), "_level": "info",
@@ -204,17 +206,30 @@ def _push_moment(moment: dict) -> int:
     return sent
 
 
+def _told(s: dict) -> bool:
+    """Whether the notice before this day already left; marks it. One per moment and year."""
+    row = f"{s['key'][-80:]}:{s['next']}"
+    if not _told_before:
+        _told_before.update({"": True, **{str(r.get("id")): True for r in life_store.load(
+            "special_told", at_from=(datetime.now(_tz()) - timedelta(days=370)).isoformat(), limit=2000)}})
+    if row in _told_before:
+        return True
+    _told_before[row] = True
+    life_store.put("special_told", row, {"key": s["key"], "next": s["next"]}, at=datetime.now(_tz()).isoformat())
+    return False
+
+
 def run_daily(today: date | None = None) -> dict:
     today = today or _today()
     lead, now = [], []
     for s in list_special(today):
         if s["in_days"] is None or s["status"] != "confirmed":
             continue
-        who = tr(" of {0}", s['person']) if s.get("person") else ""
+        who, name = tr(" of {0}", escape(s['person'])) if s.get("person") else "", escape(str(s["title"]))
         if s["in_days"] == 0:
             now.append(s)
             hermes_client.publish_event("assistant", "special.today", s["key"], {
-                "_title": s["title"], "_message": tr("Today: <b>{0}</b>{1}.", s['title'], who), "_source": tr("Calendar"),
+                "_title": s["title"], "_message": tr("Today: <b>{0}</b>{1}.", name, who), "_source": tr("Calendar"),
                 "_level": "success", "dedupe_key": f"special.today:{s['key']}:{today.isoformat()}",
                 "replaces": f"special.{s['key']}", "_link": {"module": "chronos", "page": "events"}})
             moment = {"key": s["key"], "title": s["title"], "kind": s["kind"], "person": s.get("person"),
@@ -225,11 +240,12 @@ def run_daily(today: date | None = None) -> dict:
                 routines.on_signal("special_moment", moment)
             except Exception as exc:  # noqa: BLE001
                 logger.warning("[🔄] event=special_routines_failed error=%s", exc)
-        elif s["lead_days"] and s["in_days"] == s["lead_days"]:
+        elif s["lead_days"] and s["in_days"] <= s["lead_days"] and not _told(s):      # also when the computer was off that day
             lead.append(s)
+            ahead = tr("Tomorrow") if s["in_days"] == 1 else tr("In {0} days", s["in_days"])
             hermes_client.publish_event("assistant", "special.soon", s["key"], {
-                "_title": tr("In {0} days", s['in_days']), "_source": tr("Calendar"), "_level": "info",
-                "_message": tr("In {0} days: <b>{1}</b>{2} ({3}/{4}).", s['in_days'], s['title'], who, s['next'][8:10], s['next'][5:7]),
+                "_title": ahead, "_source": tr("Calendar"), "_level": "info",
+                "_message": tr("{0}: <b>{1}</b>{2} ({3}/{4}).", ahead, name, who, s['next'][8:10], s['next'][5:7]),
                 "dedupe_key": f"special.soon:{s['key']}:{s['next']}", "replaces": f"special.{s['key']}", "_link": {"module": "chronos", "page": "events"}})
     logger.info("event=special_daily today=%d soon=%d", len(now), len(lead))
     return {"today": [s["key"] for s in now], "soon": [s["key"] for s in lead]}

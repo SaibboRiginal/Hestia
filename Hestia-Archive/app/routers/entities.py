@@ -1,4 +1,5 @@
 """Entity CRUD, domain discovery, and hybrid search engine."""
+import re
 from datetime import datetime, timezone
 from typing import Any, List, Optional
 from uuid import uuid4
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session
 from .. import models, schemas, database, vectors
 
 router = APIRouter(tags=["entities"])
+_DATE_LIKE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
 # ── JSON nested-key helpers ───────────────────────────────────────────────────
@@ -43,10 +45,11 @@ def _to_number(value: Any) -> float | None:
         return None
     if isinstance(value, (int, float)):
         return float(value)
-    import re as _re
-    text = _re.sub(r"[^\d,.\-]", "", str(value))
-    if not text:
+    joined = re.sub(r"(?<=\d)[\s'’\u00a0](?=\d{3}(?!\d))", "", str(value))      # 350 000 → 350000
+    found = re.search(r"-?\d[\d.,]*", joined)                                  # the first number: «85 m2» is 85, not 852
+    if not found:
         return None
+    text = found[0].rstrip(".,")
     if "," in text and "." in text:          # 1.234,56 -> 1234.56
         text = text.replace(".", "").replace(",", ".")
     elif text.count(".") > 1 or (text.count(".") == 1 and len(text.split(".")[1]) == 3):
@@ -57,6 +60,18 @@ def _to_number(value: Any) -> float | None:
         return float(text)
     except ValueError:
         return None
+
+
+def _sorted(rows: list[dict], key: str, reverse: bool) -> list[dict]:
+    """By number when the field holds numbers, else by text (dates, names). Rows without the field go last in both
+    directions: «cheapest first» must not start with the houses whose price is unknown."""
+    values = [(_find_nested_key(r, key), r) for r in rows]
+    known = [(v, r) for v, r in values if v not in (None, "")]
+    numbers = [(_to_number(v), r) for v, r in known if not _DATE_LIKE.match(str(v))]
+    numbers = [(n, r) for n, r in numbers if n is not None]
+    pairs = numbers if len(numbers) * 2 >= len(known) else [(str(v).casefold(), r) for v, r in known]
+    done = {id(r) for _, r in pairs}
+    return [r for _, r in sorted(pairs, key=lambda p: p[0], reverse=reverse)] + [r for r in rows if id(r) not in done]
 
 
 # ── Domain / schema discovery ─────────────────────────────────────────────────
@@ -229,12 +244,7 @@ def search_entities(req: schemas.AdvancedSearchRequest, db: Session = Depends(da
             output.append(item)
 
         if req.sort_by and output:
-            sample = _find_nested_key(output[0], req.sort_by)
-            if sample is not None:
-                output.sort(
-                    key=lambda x: _to_number(_find_nested_key(x, req.sort_by)) or 0.0,
-                    reverse=(req.sort_order == "desc"),
-                )
+            output = _sorted(output, req.sort_by, req.sort_order == "desc")
 
         return output[: req.limit]
 
@@ -357,6 +367,7 @@ def _put_in_trash(db: Session, task_id: str, records: list) -> None:
         "status": r.status,
         "payload": r.payload,
         "embedding": [float(x) for x in r.embedding] if r.embedding is not None else None,
+        "embedding_model": r.embedding_model,
         "created_at": r.created_at.isoformat() if r.created_at else None,
     } for r in records]
     _upsert_trash(db, task_id, rows)
@@ -390,6 +401,7 @@ def module_maintenance_undo(req: schemas.ModuleMaintenanceRequest, db: Session =
         db.add(models.EntityRecord(
             entity_id=eid, domain=row.get("domain"), status=row.get("status") or "active",
             payload=row.get("payload") or {}, embedding=row.get("embedding"),
+            embedding_model=row.get("embedding_model"),
             created_at=datetime.fromisoformat(created) if created else None,
         ))
         restored += 1

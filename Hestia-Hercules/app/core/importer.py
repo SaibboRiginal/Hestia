@@ -14,6 +14,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
 
 from .catalog import NAMESPACE
+from .domain import Invalid
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 _EQUIP_WORDS = {"barbell": "barbell", "dumbbell": "dumbbell", "machine": "machine", "cable": "cable",
@@ -55,7 +56,7 @@ def detect(text: str) -> str:
         return "hevy"
     if "exercise name" in head and "set order" in head:
         return "strong"
-    raise ValueError(tr("format not recognised: a CSV export from Strong or Hevy is needed"))
+    raise Invalid(tr("format not recognised: a CSV export from Strong or Hevy is needed"))
 
 
 def _parse_dt(s: str, tz) -> datetime | None:

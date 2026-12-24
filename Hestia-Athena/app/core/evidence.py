@@ -94,6 +94,8 @@ class Evidence:
                 f"{self.hub_api_url}/route/archive/api/signals-store/records",
                 json={"method": "PUT", "headers": {}, "query": {}, "body": body, "timeout_seconds": 10}, timeout=14)
             resp.raise_for_status()
+            if int((resp.json() or {}).get("status_code", 500)) >= 400:
+                raise RuntimeError("storage refused the row")
         except Exception as exc:   # kept in memory until the next restart
             logger.warning("[🔄] event=evidence_store_failed key=%s error=%s fallback=memory_only", row["key"], exc)
 
@@ -168,12 +170,22 @@ class Evidence:
             else:
                 out.update(ready=True, note=tr("Seen on {0} different days since {1}.", len(days), _short(days[0])))
             if out["ready"]:
-                row["days"], row["proposed_day"] = [], today      # proposed: it must build up again from zero
+                out["undo"] = {**row, "days": days}
+                row = {**row, "days": [], "proposed_day": today}  # proposed: it must build up again from zero
             self._rows[key] = row
             self._save(row, now)
         logger.info("event=evidence_weighed key=%s ready=%s seen_days=%d need_days=%d known_days=%d on_demand=%s",
                     key[:60], out["ready"], out["seen_days"], need_days, out["known_days"], on_demand)
         return out
+
+    def give_back(self, weight: dict[str, Any], now: datetime | None = None) -> None:
+        """The proposal did not leave (daily limit, module away): the days seen stay, it is ready again next time."""
+        row = weight.get("undo")
+        if not row:
+            return
+        with self._lock:
+            self._rows[row["key"]] = row
+            self._save(row, now or datetime.now(timezone.utc))
 
     def list(self) -> list[dict]:
         """What she is collecting (newest sighting first), for the Thoughts page."""

@@ -83,6 +83,11 @@ class AgendaClient(_SharedAgendaClient):
                     if status == 404:
                         force = False
                         break
+                    if status >= 400:
+                        logger.warning("[🔄] event=forge_agenda_update_refused key=%s status=%s", rule["key"], status)
+                        return False
+                if not any(rule["key"] == KEY_FINAL for rule in rules):
+                    self.retire([KEY_FINAL])       # no «last hours» any more: its old window would stay open
             if not force:
                 status, _ = self._call("POST", "api/agenda/register", body={"owner": OWNER, "rules": rules})
                 return status < 400

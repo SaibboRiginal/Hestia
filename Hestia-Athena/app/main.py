@@ -9,6 +9,7 @@ from .core.schemas import CommitmentResolveRequest, TriggerRequest
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
 from .core.shared_imports import import_shared_symbol
 from .core.athena_settings import settings as athena_settings
+from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 setup_service_logging = import_shared_symbol(
@@ -196,6 +197,7 @@ ui.webui(
 )
 
 app = FastAPI(title="Hestia Athena", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from .core import memory_api  # noqa: E402 — learning log, memory review, docs check (Cindy 8, 18, 29)
 app.include_router(memory_api.router)
 from .core.diary import Diary, build_router as diary_router, telegram_card as diary_card  # noqa: E402

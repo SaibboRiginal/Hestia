@@ -27,9 +27,10 @@ export function when(epoch?: number | null): string {
 
 export function duration(sec?: number | null): string {
   if (sec == null) return '–';
-  if (sec < 60) return `${Math.round(sec)} s`;
-  if (sec < 3600) return `${Math.round(sec / 60)} min`;
-  const h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+  if (sec < 59.5) return `${Math.round(sec)} s`;
+  const min = Math.round(sec / 60);      // rounded once: 1 h 59 min 40 s is «2 h», never «1 h 60 min»
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60), m = min % 60;
   return m ? `${h} h ${m} min` : `${h} h`;
 }
 

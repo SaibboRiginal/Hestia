@@ -92,7 +92,7 @@ export class ArgusHealth extends HestiaElement {
   }
 
   private async recheck(service: string, unhealthy: boolean) {
-    if (unhealthy && !(await this.host.confirm(tr("Recheck {0}?", service),
+    if (unhealthy && !(await this.host.confirm(tr("Recheck {0}?", moduleLabel(service)),
       tr('If it still doesn\'t answer, the repair is asked again and the next recheck is scheduled.'),
       { label: tr('Recheck') }))) return;
     this.busy = service;
@@ -100,7 +100,7 @@ export class ArgusHealth extends HestiaElement {
     this.busy = '';
     if (!r.ok) { this.host.toast([502, 503, 504].includes(r.status) ? tr('Not available') : tr('Recheck failed'), 'danger'); return; }
     const h = r.data?.health;
-    this.host.toast(r.data?.message || `${service}: ${statusOf(h)[1]}`, h === 'up' ? 'success' : 'warning');
+    this.host.toast(r.data?.message || `${moduleLabel(service)}: ${statusOf(h)[1]}`, h === 'up' ? 'success' : 'warning');
     this.load();
   }
 

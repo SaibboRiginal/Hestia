@@ -186,3 +186,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 **2026-12-23**: the treatment of photos (`photos.py`) moved to `hestia_common.photos`, shared with self care.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-typed-numbers`): the price of a garment is read as a person writes it («82,5», «1.250», «1.250,50 €») with `hestia_common.typed_numbers`.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`). A photo from the chat that no longer exists is a 404.

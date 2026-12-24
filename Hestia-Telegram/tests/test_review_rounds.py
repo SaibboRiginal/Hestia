@@ -1,0 +1,176 @@
+"""Regressions of the three review rounds (dossier docs/work/2026-12-23-three-review-rounds): each test is one fault."""
+from __future__ import annotations
+
+import gzip
+import json
+from datetime import date
+from unittest.mock import MagicMock
+
+import pytest
+
+import message_format as mf
+
+pytestmark = pytest.mark.unit
+CHAT = 12345
+
+
+def _call(data, mid=500):
+    return MagicMock(data=data, id="cb", message=MagicMock(chat=MagicMock(id=CHAT), message_id=mid), from_user=MagicMock(id=99999))
+
+
+@pytest.fixture
+def bot(monkeypatch):
+    import telegram_bot.core as core
+    from telegram_bot import catalog, store
+    from telegram_bot.menu import model
+    core.bot = MagicMock()
+    core.bot.send_message.return_value = MagicMock(message_id=500)
+    monkeypatch.setattr(model, "layout", lambda: {})
+    yield core.bot
+    catalog.set_tools([])
+    store.clear_flow(CHAT)
+    store.drop_card(CHAT)
+
+
+# ── formatting ───────────────────────────────────────────────────────────────
+
+def test_a_long_line_of_code_is_split_and_ends():
+    parts = mf.split_long_message("<pre>\n" + "x" * 9000 + "</pre>", 4000)
+    assert len(parts) >= 3 and all(p.count("<pre>") == p.count("</pre>") == 1 for p in parts)
+
+
+def test_a_split_never_leaves_a_tag_open_or_cut():
+    text = "<b>" + "parola " * 900 + "</b> fine &amp; <a href=\"https://example.org\">" + "z" * 4000 + "</a>"
+    parts = mf.split_long_message(text, 4000)
+    assert all(p.count("<b>") == p.count("</b>") and p.count("<a ") == p.count("</a>") for p in parts)
+
+
+def test_code_blocks_keep_their_tag_and_paragraphs_their_line():
+    assert mf.sanitize_telegram_html("<pre>a</pre>") == "<pre>a</pre>"
+    assert mf.sanitize_telegram_html("<p>one</p><p>two</p>").strip() == "one\ntwo"
+
+
+def test_an_address_or_code_is_not_formatting():
+    html = mf.render_answer_html('<b>x</b> <a href="https://e.org/_a_/*b*">y</a> <code>_c_</code>')
+    assert "https://e.org/_a_/*b*" in html and "<code>_c_</code>" in html
+    assert mf.format_for_telegram("5 * 3 * 2 = 30") == "5 * 3 * 2 = 30"
+    assert mf.format_for_telegram('[a](https://e.org/x_*y*_ "T")') == '<a href="https://e.org/x_*y*_">a</a>'
+
+
+# ── buttons and flows ────────────────────────────────────────────────────────
+
+def test_the_buttons_of_an_older_card_never_confirm_the_action_open_now(bot, monkeypatch):
+    from telegram_bot import actions, catalog, store
+    ran = []
+    monkeypatch.setattr(catalog, "run", lambda *a, **k: ran.append(a) or (True, {}))
+    catalog.set_tools([catalog.Tool(name="finance_add", title="Add", writes=True, schema={
+        "type": "object", "properties": {"amount": {"type": "number"}}, "required": ["amount"]})])
+    actions.start(CHAT, "finance_add", preset={"amount": 2})
+    actions.handle_flow(_call("f:ok", mid=321))
+    assert not ran and store.get_flow(CHAT)["mode"] == "confirm"
+    actions.handle_flow(_call("f:ok"))
+    assert len(ran) == 1
+
+
+def test_cancel_of_a_rename_gives_the_next_text_back_to_the_chat(bot):
+    import telegram_runtime
+    from telegram_bot import store
+    from telegram_bot.menu import editor
+    editor.ask_text(CHAT, "rn", "day", 500)
+    assert store.get_flow(CHAT)["kind"] == "menu"
+    telegram_runtime.on_callback(_call("m:a:day"))
+    assert store.get_flow(CHAT) is None and editor.on_text(CHAT, "piove domani?") is False
+
+
+def test_a_result_is_not_deleted_by_the_next_card(bot):
+    from telegram_bot import nav, store
+    store.set_card(CHAT, 500)
+    nav.place(CHAT, "<b>Result</b>", None, 500, live=False)
+    nav.place(CHAT, "<b>Areas</b>")
+    bot.delete_message.assert_not_called()
+
+
+def test_today_says_when_it_cannot_read(bot, monkeypatch):
+    from telegram_bot import catalog, nav, usage
+    catalog.set_tools([catalog.Tool(name="day_view", title="Day")])
+    monkeypatch.setattr(catalog, "run", lambda *a, **k: (False, None))
+    monkeypatch.setattr(usage, "now_items", lambda *a, **k: [])
+    nav.show_today(CHAT)
+    assert "Non riesco a leggere la tua giornata" in bot.send_message.call_args[0][1]
+
+
+def test_a_waiting_notification_shows_its_text_and_its_question(bot, monkeypatch):
+    from telegram_bot import catalog, nav, store
+    item = {"id": "n1", "title": "Ciao", "message": "<b>Prezzo</b> sceso", "level": "info", "actions": [],
+            "question": {"kind": "confirm", "options": [{"value": "yes", "label": "Sì"}, {"value": "no", "label": "No"}]}}
+    monkeypatch.setattr(catalog, "route", lambda *a, **k: (True, {"items": [item]}))
+    nav.notification_detail(CHAT, store.sid("n1"))
+    args = bot.send_message.call_args
+    assert "<b>Prezzo</b> sceso" in args[0][1]
+    assert [b.text for b in args.kwargs["reply_markup"].keyboard[0]] == ["Sì", "No"]
+
+
+# ── typed values ─────────────────────────────────────────────────────────────
+
+def test_a_month_in_words_is_the_next_one():
+    from telegram_bot import inputs
+    today = date(2026, 12, 24)
+    assert inputs.parse_date("5 gennaio", today) == date(2027, 1, 5)
+    assert inputs.parse_datetime("gennaio 5", today) == ("2027-01-05", False)
+    assert inputs.parse_datetime("2026-12-30T25:00", today) == (None, False)
+
+
+# ── import, settings, answers ────────────────────────────────────────────────
+
+def test_a_file_cut_short_is_said_in_words():
+    from telegram_bot import transfer_actions as t
+    raw = gzip.compress(json.dumps({"hestia": "transfer", "modules": {}}).encode())
+    for bad in (raw[:-12], b'{"hestia": "transfer"}', b'{"hestia": "transfer", "format": "x", "modules": {}}'):
+        with pytest.raises(t.TransferError):
+            t.decode(bad)
+
+
+def test_nothing_is_imported_without_the_copy_of_before(monkeypatch):
+    from telegram_bot import transfer_actions as t
+    written = []
+    monkeypatch.setattr(t, "modules", lambda: {"plutus": {}, "hera": {}})
+    monkeypatch.setattr(t, "build", lambda owners: {"modules": {"plutus": {}}})
+    monkeypatch.setattr(t, "run", lambda *a, **k: written.append(1) or {})
+    t._pending["k"] = {"data": {"modules": {"plutus": {}, "hera": {}}}, "chat_id": str(CHAT), "at": 0}
+    with pytest.raises(t.TransferError):
+        t.import_confirm(CHAT, {"token": "k"})
+    assert not written and "k" in t._pending
+
+
+def test_two_taps_on_a_question_answer_it_once(bot, monkeypatch):
+    import telegram_bot.core as core
+    from telegram_bot import store
+    from telegram_bot.services import assistant_questions as q
+    sent = []
+
+    def post(path, body, **kw):
+        sent.append(body)
+        if len(sent) == 1:
+            q._submit(None, "tok", entry, "yes")
+        return 200, {}
+    monkeypatch.setattr(core, "oracle_post", post)
+    entry = {"chat_id": str(CHAT), "session_id": "s", "question_id": "ask_1", "kind": "confirm", "options": [], "picked": []}
+    store.put_pending("tok", entry)
+    assert q._submit(None, "tok", entry, "yes") and len(sent) == 1
+    monkeypatch.setattr(core, "oracle_post", lambda *a, **k: (0, {}))
+    store.put_pending("tok", entry)
+    assert q._submit(None, "tok", entry, "yes") is False and store.get_pending("tok")
+
+
+def test_every_piece_of_a_long_notification_goes_away(bot):
+    from telegram_bot.services import notifications as n
+    n._retract({"notification_id": "x", "ref": f"{CHAT}:12+10,11"})
+    assert [c[0][1] for c in bot.delete_message.call_args_list] == [12, 10, 11]
+
+
+def test_texts_waiting_for_an_answer_that_broke_are_given_back():
+    from telegram_bot.services import chat_wait
+    assert chat_wait.start(7, "s")
+    chat_wait._busy["7"]["held"].append({"id": "a", "text": "hello", "note_id": None, "sent": False})
+    assert [h["text"] for h in chat_wait.release(7)] == ["hello"] and chat_wait.start(7, "s")
+    chat_wait.release(7)

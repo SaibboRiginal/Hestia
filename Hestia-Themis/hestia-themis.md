@@ -191,6 +191,8 @@ The language and the assistant's identity (`Themis.personal`) are needed by ever
 kept until a setting changes (the revision) or `PERSONAL_SECONDS` pass. Before, a page of settings asked Archive for all the values again for
 every text.
 
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a date or a number that cannot be is a 422 in plain words, no longer a 500 (`hestia_common.input_errors`).
+
 ### Search for the assistant (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 `GET /api/settings/search` first keeps the settings with every word of the query, then the closest ones in the module asked, then

@@ -19,6 +19,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from hestia_common import input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import is_yes, t as tr, words  # owner language; owner words per language
 
@@ -45,7 +46,7 @@ from hestia_common.settings_client import SettingsClient, setting
 from hestia_common.signals_client import Signals, signals_rule
 
 from .core.coach import REVIEW_NEED, PlutusCoach
-from .core.hub import Hub
+from .core.hub import Hub, HubError
 from .core.service import Invalid, NotFound, Plutus
 from .core.statements import Statements
 from .core.store import Store, StoreUnavailable, now_iso
@@ -153,6 +154,7 @@ def _coach_check() -> None:
     threading.Thread(target=_run, daemon=True, name="plutus-coach").start()
 
 app = FastAPI(title="Hestia-Plutus", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(CoachRouter("plutus", DOMAIN, "Expenses", needs=coach.needs, review=coach.review).router)
 
@@ -170,6 +172,12 @@ async def _not_found(_: Request, exc: NotFound):
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
     return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+
+
+@app.exception_handler(HubError)
+async def _hub_error(_: Request, exc: HubError):
+    logger.warning("[🔄] event=plutus_hub_call_failed status=%s", exc.status)
+    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
 
 
 @app.get("/health")

@@ -109,3 +109,20 @@ def test_jobs_and_repairs_for_a_person_have_no_codes():
     assert "Fix the page" in str(card["items"]) and "0a1b2c3d" not in str(card["items"]) and "merged" not in str(card["items"])
     assert jobs_card([])["lines"]
     assert "_" not in _repair_label({"service": "oracle", "issue": "service_down"})
+
+
+@pytest.mark.unit
+def test_tools_of_the_coding_model_answer_instead_of_breaking(tmp_path):
+    """Review 2026-12-23: a folder read as a file or a pattern starting with «-» ended the whole development."""
+    import subprocess
+
+    from app.forge.agent_tools import AgentTools
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    (tmp_path / "a.md").write_text("one --flag here\n")
+    (tmp_path / "dir").mkdir()
+    (tmp_path / ".env.local").write_text("K=v\n")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "a.md"], check=True)
+    tools = AgentTools(tmp_path, lambda _p: (True, ""))
+    assert "a.md:1:" in tools.call("search", {"pattern": "--flag"})
+    assert tools.call("read_file", {"path": "dir"}).startswith("ERROR")
+    assert tools.call("read_file", {"path": ".env.local"}).startswith("ERROR")

@@ -391,7 +391,11 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
         html = ui.error(tr("I couldn't do it: {0}", title), _human_problem(payload))
         rows.append([ui.button(tr("Try again"), "f:retry")])
     else:
-        result = payload if isinstance(payload, Rendered) else render(payload, title, marker, tool.name, tool.writes)
+        try:
+            result = payload if isinstance(payload, Rendered) else render(payload, title, marker, tool.name, tool.writes)
+        except Exception as exc:  # noqa: BLE001 — it was done: a card that can't be drawn must not hide that
+            logger.warning("[🔄] event=telegram_result_not_drawn action=%s error=%s", tool.name, exc)
+            result = render("", title, marker, wrote=tool.writes)
         refused = isinstance(payload, dict) and isinstance(payload.get("error"), str) and not payload.get("display")
         html = result.html
         acts = [a for a in result.actions if catalog.get(a.tool)]
@@ -407,8 +411,8 @@ def _run(chat_id, flow: dict, tool: catalog.Tool) -> None:
     if ok and tool.writes:
         back.append(ui.button(tr("Try again") if refused else tr("Again"), f"t:{store.sid(tool.name)}"))
     rows.append(back)
-    nav.place(chat_id, html, ui.keyboard(rows), flow.get("message_id"), live=False,
-              preview=ok and html.count("<a href") == 1)
+    flow["message_id"] = nav.place(chat_id, html, ui.keyboard(rows), flow.get("message_id"), live=False,
+                                   preview=ok and html.count("<a href") == 1)
     if (store.get_flow(chat_id) or {}).get("id") == flow.get("id"):      # else another action was opened meanwhile: it stays
         store.set_flow(chat_id, {**flow, "mode": "done"})
 
@@ -649,6 +653,12 @@ def handle_flow(call) -> None:
         return
     if flow["mode"] == "running" or (op == "ok" and flow["mode"] == "done"):
         return                      # a second tap on «Confirm»: the first one is doing it, or has done it
+    if flow.get("message_id") and int(flow["message_id"]) != int(mid):
+        # The buttons of an older card: they must never confirm or change the action open now.
+        logger.info("event=telegram_old_action_button op=%s", op)
+        from telegram_bot import nav
+        nav.drop_buttons(chat_id, mid)
+        return
     flow["message_id"] = mid
     if op == "cancel":
         cancel(chat_id, mid)

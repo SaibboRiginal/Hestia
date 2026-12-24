@@ -122,7 +122,7 @@ def _parse_candidates(raw: str) -> list[dict[str, str]]:
     if not raw or not raw.strip():
         return []
 
-    text = raw.strip()
+    text = raw.replace("*", "").strip()      # «**ACTION:** …»: small models add bold whatever they are told
     if "NO_ACTION" in text.upper():
         return []
 

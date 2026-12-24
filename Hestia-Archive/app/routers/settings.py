@@ -41,7 +41,7 @@ def list_values(key: Optional[str] = None, prefix: Optional[str] = None, scope: 
     if key:
         q = q.filter(models.SettingValue.key == key)
     if prefix:
-        q = q.filter(models.SettingValue.key.like(f"{prefix}%"))
+        q = q.filter(models.SettingValue.key.startswith(prefix, autoescape=True))
     if scope:
         q = q.filter(models.SettingValue.scope == scope)
     if scope_id is not None:

@@ -38,7 +38,7 @@ original conversation. Entry point: `CLAUDE.md`. Each module's truth: `Hestia-<N
 | Psyche | 19029 | hestia_psyche | mood («Mood»): check-ins, Oracle's quiet capture from chat, trend, insights, signals |
 | Swagger | 19000 | hestia_swagger | API docs (`Hestia-Swagger/swagger.yml`) |
 | Telegram | — | hestia_telegram | main client (bot) |
-| Atlas | host | — | HTML fetch/scrape, runs on the host (`run_host.bat`) |
+| Atlas | host 19030 | — | HTML fetch/scrape, runs on the host (`run_host.bat`) |
 
 ## 2. Request flow (chat)
 

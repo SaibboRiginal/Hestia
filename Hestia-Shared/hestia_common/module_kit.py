@@ -197,7 +197,7 @@ class Store:
         return {**row["data"], "id": row["id"]} if row else None
 
     def all(self, kind: str, *, deleted: bool = False) -> list[dict]:
-        return [r for (k, _), r in self.rows.items() if k == kind and (deleted or not r.get("deleted"))]
+        return [r for (k, _), r in list(self.rows.items()) if k == kind and (deleted or not r.get("deleted"))]
 
     def items(self, kind: str) -> list[dict]:
         return [{**r["data"], "id": r["id"]} for r in self.all(kind)]
@@ -278,7 +278,7 @@ class FakeArchive:
                 applied.append({"kind": r["kind"], "id": r["id"], "seq": self.seq})
             return {"applied": applied, "stale": stale, "cursor": self.seq}
         since = int((query or {}).get("since_seq") or 0)
-        rows = sorted((r for r in self.rows.values() if r["seq"] > since), key=lambda r: r["seq"])
+        rows = sorted((r for r in list(self.rows.values()) if r["seq"] > since), key=lambda r: r["seq"])
         return {"rows": rows, "cursor": self.seq}
 
     def _blob(self, method, path, body):
@@ -344,6 +344,7 @@ class ModuleKit:
         from fastapi.middleware.cors import CORSMiddleware
         from fastapi.responses import JSONResponse
 
+        from . import input_errors
         from .logging_utils import create_log_control_router, setup_service_logging
         from .settings_client import SettingsClient
 
@@ -367,6 +368,7 @@ class ModuleKit:
         self._extra_caps: list[Callable[[], dict]] = []
 
         app = FastAPI(title=f"Hestia-{name.capitalize()}", version=self.version)
+        input_errors.accept(app)
         app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
         @app.exception_handler(Invalid)
@@ -380,6 +382,11 @@ class ModuleKit:
         @app.exception_handler(StoreUnavailable)
         async def _store_down(_: Request, exc: StoreUnavailable):
             return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+
+        @app.exception_handler(HubError)
+        async def _hub_error(_: Request, exc: HubError):
+            self.logger.warning("[🔄] event=%s_hub_call_failed status=%s", name, exc.status)
+            return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
 
         @app.get("/health")
         def health():

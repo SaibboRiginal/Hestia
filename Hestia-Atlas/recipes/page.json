@@ -1,11 +1,11 @@
 {
   "name": "page",
-  "title": "Testo principale di una pagina",
+  "title": "Main text of a page",
   "site": "*",
-  "description": "Titolo, descrizione e testo principale di una pagina qualsiasi.",
-  "params": {"url": {"description": "Indirizzo della pagina", "required": true}},
+  "description": "Title, description and main text of any page.",
+  "params": {"url": {"description": "Address of the page", "required": true}},
   "steps": [
-    {"op": "goto", "url": "{url}", "until": "networkidle"}
+    {"op": "goto", "url": "{url}", "until": "domcontentloaded"}
   ],
   "extract": {
     "title": {"selector": "title", "required": true},

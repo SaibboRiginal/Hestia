@@ -120,7 +120,7 @@ vicino viene visibile visione viso viste vita vitamina vivaci vive vocabolari vo
 voglio volte voto vuoto zavorrate zavorrati zinco zona
 """.split())
 
-SKIP = re.compile(r"(^|/)(node_modules|dist|\.git|locales|tests?|__pycache__|\.angular)(/|$)|(^|/)test_[^/]*\.py$"
+SKIP = re.compile(r"(^|/)(node_modules|\.venv|dist|\.git|locales|tests?|__pycache__|\.angular)(/|$)|(^|/)test_[^/]*\.py$"
                   r"|\.spec\.ts$|\.min\.|check_english\.py$|(^|/)tools/cloud_test/")
 _TR = re.compile(r"""\b(?:tr|t)\(\s*(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`)"""
                  r"""|(?:'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")\s*\|\s*tr\b""")

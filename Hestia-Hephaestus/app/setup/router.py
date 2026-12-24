@@ -91,10 +91,14 @@ class Passphrase(BaseModel):
 def hub_caller(hub_api_url: str):
     def call(service: str, path: str, method: str = "GET", body: dict | None = None, query: dict | None = None,
              timeout: float = 30) -> dict:
-        resp = requests.post(f"{hub_api_url}/route/{service}/{path.lstrip('/')}",
-                             json={"method": method, "headers": {}, "query": query or {}, "body": body,
-                                   "timeout_seconds": timeout}, timeout=timeout + 5)
-        resp.raise_for_status()
+        try:
+            resp = requests.post(f"{hub_api_url}/route/{service}/{path.lstrip('/')}",
+                                 json={"method": method, "headers": {}, "query": query or {}, "body": body,
+                                       "timeout_seconds": timeout}, timeout=timeout + 5)
+            resp.raise_for_status()
+        except requests.RequestException as exc:
+            logger.warning("[🔄] event=setup_call_failed service=%s path=%s error=%s", service, path, type(exc).__name__)
+            raise HTTPException(status_code=502, detail=tr("It does not answer now: try again in a minute.")) from None
         routed = resp.json() or {}
         status = int(routed.get("status_code", 500))
         payload = routed.get("payload")

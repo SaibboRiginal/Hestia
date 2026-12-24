@@ -16,11 +16,15 @@ import re
 import threading
 import time
 import unicodedata
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 
+from zoneinfo import ZoneInfo
+
 import requests
-from hestia_common.i18n import t as tr, word_regex  # owner language; owner words per language
+from hestia_common.i18n import current as current_language, t as tr, word_regex  # owner language; owner words per language
+
+from hestia_common.typed_numbers import typed_number
 
 logger = logging.getLogger("hestia_hecate.weather")
 
@@ -86,6 +90,22 @@ def _round(v: Any, nd: int = 0) -> Any:
         return None
 
 
+def _zone(blob: dict):
+    try:
+        return ZoneInfo(blob.get("timezone") or "UTC")
+    except (KeyError, ValueError, OSError):
+        return timezone(timedelta(seconds=int(blob.get("utc_offset_seconds") or 0)))
+
+
+def _local(at: str, blob: dict) -> str:
+    """An hour with its zone («…T14:00:00Z») in the place's own time, which is how the forecast writes its hours."""
+    try:
+        when = datetime.fromisoformat(at)
+    except ValueError:
+        return at
+    return when.astimezone(_zone(blob)).replace(tzinfo=None).isoformat() if when.tzinfo and len(at) > 10 else at
+
+
 class WeatherService:
     """Resolves places and answers weather questions from a cached Open-Meteo forecast."""
 
@@ -101,17 +121,24 @@ class WeatherService:
 
     # ── upstream ────────────────────────────────────────────────────────────
     def _json(self, url: str, params: dict) -> dict:
-        resp = self._get(url, params)
-        if getattr(resp, "status_code", 200) >= 400:
-            raise WeatherError("error", tr("weather service: HTTP {0}", resp.status_code))
-        return resp.json() or {}
+        try:
+            resp = self._get(url, params)
+            if getattr(resp, "status_code", 200) >= 400:
+                raise WeatherError("error", tr("weather service: HTTP {0}", resp.status_code))
+            return resp.json() or {}
+        except (requests.RequestException, ValueError) as exc:      # no network, or an answer that is not JSON
+            logger.warning("[🔄] event=weather_call_failed url=%s error=%s", url, type(exc).__name__)
+            raise WeatherError("error", tr("weather service not reachable"), tr("try again shortly"))
 
     def geocode(self, query: str, count: int = 5) -> list[dict]:
         """City-level candidates for ``query`` («Milan», «Milan, IT», «10 Downing Street, London»)."""
         q = str(query or "").strip()
         if not q:
             return []
-        key = _norm(q)
+        lang = current_language()
+        # the text as written (``_norm`` empties every name that is not in Latin letters) and how many were asked:
+        # one candidate kept for a forecast must not be the whole answer to «which places are there»
+        key = f"{lang}|{count}|{q.casefold()}"
         ttl = 7 * 86400
         with self._lock:
             hit = self._geo.get(key)
@@ -134,7 +161,7 @@ class WeatherService:
                 continue
             seen.add((name, qualifier))
             data = self._json(GEOCODING_URL, {"name": name, "count": max(count, 10) if qualifier else count,
-                                              "language": "it", "format": "json"})
+                                              "language": lang, "format": "json"})
             rows = data.get("results") or []
             if qualifier:
                 qn = _norm(qualifier)
@@ -212,8 +239,9 @@ class WeatherService:
                                tr("add Home to your places (Settings → Personal → Places) or give a place"))
         if saved:
             label = str(saved.get("name") or saved.get("address"))
-            if saved.get("lat") not in (None, "") and saved.get("lon") not in (None, ""):
-                return {"name": label, "label": label, "lat": float(saved["lat"]), "lon": float(saved["lon"]),
+            lat, lon = typed_number(saved.get("lat")), typed_number(saved.get("lon"))
+            if lat is not None and lon is not None and abs(lat) <= 90 and abs(lon) <= 180:
+                return {"name": label, "label": label, "lat": lat, "lon": lon,
                         "saved": saved.get("id") or label, "kind": saved.get("kind") or "other"}
             query = str(saved.get("address") or saved.get("name") or "")
             found = self.geocode(query, count=1)
@@ -292,7 +320,9 @@ class WeatherService:
         c = blob.get("current") or {}
         text, icon = condition(c.get("weather_code"))
         days = self._days(blob)
-        today = dict(days[0]) if days else {}
+        # after midnight a kept forecast still starts with yesterday
+        here = datetime.now(_zone(blob)).date().isoformat()
+        today = dict(next((d for d in days if d["date"] == here), days[0])) if days else {}
         if today:
             today["rain_hours"] = self._rain_hours(self._hours(blob), today["date"])
         out = {"status": "ok", "place": self._place_out(r, blob),
@@ -361,7 +391,7 @@ class WeatherService:
                 if isinstance(cached, WeatherError):
                     raise cached
                 r, blob, stale = cached
-                when = str(it.get("at") or "")
+                when = _local(str(it.get("at") or ""), blob)
                 day = str(it.get("date") or when[:10])
                 days = {d["date"]: d for d in self._days(blob)}
                 if day not in days:

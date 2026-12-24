@@ -59,7 +59,7 @@ def _tool_names(call: ast.Call):
 def python_texts():
     """(path, text) of every ``tr("literal")`` in the modules and the host tools (tests excluded)."""
     for path in sorted([*ROOT.glob("Hestia-*/**/*.py"), *ROOT.glob("tools/*.py"), *ROOT.glob("tools/cloud_test/*.py")]):
-        if "/tests/" in path.as_posix() or "node_modules" in path.parts:
+        if "/tests/" in path.as_posix() or {"node_modules", ".venv"} & set(path.parts):
             continue
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -79,7 +79,7 @@ def web_texts():
     files = [*ROOT.glob("Hestia-WebUI/frontend/src/**/*.ts"), *ROOT.glob("Hestia-WebUI/frontend/src/**/*.html"),
              *ROOT.glob("Hestia-*/ui/src/**/*.ts"), *ROOT.glob("Hestia-Shared/webui-sdk/src/**/*.ts")]
     for path in sorted(files):
-        if "node_modules" in path.parts or path.name == "i18n.ts":
+        if {"node_modules", ".venv"} & set(path.parts) or path.name == "i18n.ts":
             continue
         for m in _TS_TR.finditer(path.read_text(encoding="utf-8")):
             text = _ts_unquote(m.group(1) or m.group(2))

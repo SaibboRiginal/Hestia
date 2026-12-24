@@ -79,14 +79,21 @@ def finish(chat_id, signals: list[dict] | None) -> list[dict]:
     return left
 
 
-def release(chat_id) -> None:
+def release(chat_id) -> list[dict]:
+    """The answer broke: the chat is free again; the texts that were waiting for it are given back, never dropped."""
     with _lock:
-        _busy.pop(str(chat_id), None)
+        return (_busy.pop(str(chat_id), None) or {}).get("held") or []
 
 
 def _clear_button(chat_id, item: dict) -> None:
+    """«Waiting…» is no longer true: the note goes (or at least its button)."""
     if not item.get("note_id"):
         return
+    try:
+        core.bot.delete_message(chat_id, item["note_id"])
+        return
+    except Exception:  # noqa: BLE001
+        pass
     try:
         core.bot.edit_message_reply_markup(chat_id, item["note_id"], reply_markup=None)
     except Exception:  # noqa: BLE001

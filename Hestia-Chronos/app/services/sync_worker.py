@@ -11,6 +11,7 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
+from html import escape
 
 import requests
 
@@ -42,6 +43,8 @@ def _int_setting(key: str, fallback: int) -> int:
 # External IDs seen since the last container start.  Populated silently on the
 # first tick so we don't spam notifications for pre-existing events.
 _known_external_ids: set[str] = set()
+# Up to when each provider was already read: an event beyond it is not new, the window has just reached it.
+_seen_until: dict[str, datetime] = {}
 _first_tick_done: bool = False
 _state_lock = threading.Lock()
 
@@ -49,12 +52,33 @@ _HUB_API_URL = os.getenv(
     "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 
 
+def know(provider: str, event_id: str) -> None:
+    """An event written from here: the next sync finds it and it is no news for the owner."""
+    if event_id:
+        with _state_lock:
+            _known_external_ids.add(f"{provider}:{event_id}")
+
+
+def _start_of(record: dict) -> datetime | None:
+    try:
+        start = datetime.fromisoformat(str((record or {}).get("start_datetime") or "").replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return start if start.tzinfo else start.replace(tzinfo=timezone.utc)
+
+
+def _covered(records: list[dict], end: datetime) -> datetime:
+    """Up to when an answer is complete: a full one stops at its last event."""
+    last = _start_of(records[-1]) if len(records) >= _MAX_EVENTS else None
+    return min(end, last) if last else end
+
+
 def _format_event_notification(record: dict) -> str:
     """Build an HTML notification message for a new calendar event."""
-    title = str((record or {}).get("title") or tr("New event"))
+    title = escape(str((record or {}).get("title") or tr("New event")))
     start = str((record or {}).get("start_datetime") or "")
     end = str((record or {}).get("end_datetime") or "")
-    location = str((record or {}).get("location") or "")
+    location = escape(str((record or {}).get("location") or ""))
     provider = str((record or {}).get("provider") or "calendar")
 
     lines = [
@@ -63,33 +87,26 @@ def _format_event_notification(record: dict) -> str:
     ]
     if start:
         lines.append(f"🕐 {_format_dt(start)}")
-    if end:
-        lines.append(f"🕔 fine: {_format_dt(end)}")
+    if end and len(end) > 10:                 # of whole days the calendar gives the day after the last
+        lines.append(tr("🕔 until {0}", _format_dt(end)))
     if location:
         lines.append(f"📍 {location}")
     html_link = (record or {}).get("html_link")
     if html_link:
         lines.append(
-            tr("<a href=\"{0}\">Open in {1}</a>", html_link, provider.capitalize()))
+            tr("<a href=\"{0}\">Open in {1}</a>", escape(str(html_link)), provider.capitalize()))
     return "\n".join(lines)
 
 
 def _format_dt(iso_str: str) -> str:
-    try:
-        dt = datetime.fromisoformat(iso_str)
-        return dt.strftime("%-d %B %Y, %H:%M")
-    except Exception:
-        return iso_str
+    from services.notification_worker import _format_datetime
+    return _format_datetime(iso_str)
 
 
 def _is_future_event(record: dict) -> bool:
     """Return True if the event starts in the future (relevant for new-event notifications)."""
     try:
-        start = datetime.fromisoformat(
-            str((record or {}).get("start_datetime") or ""))
-        if start.tzinfo is None:
-            start = start.replace(tzinfo=timezone.utc)
-        return start > datetime.now(timezone.utc)
+        return _start_of(record) > datetime.now(timezone.utc)
     except Exception:
         return False
 
@@ -179,6 +196,7 @@ def _tick() -> None:
         if complete:
             _drop_removed(provider, records, window_start, window_end)
 
+        seen_until = _seen_until.get(provider)            # None = first answer of this provider: nothing is news
         for record in records:
             ext_id = str((record or {}).get("event_id") or "")
             composite_key = f"{provider}:{ext_id}"
@@ -206,9 +224,11 @@ def _tick() -> None:
             )
 
             # Queue notification candidates (skip on first tick to avoid spam)
-            if is_new and _first_tick_done and notify_new:
-                if _is_future_event(record):
+            if is_new and seen_until and notify_new and _is_future_event(record) and _start_of(record) <= seen_until:
+                if not any(r.get("title") == record.get("title") for r in newly_seen):   # a repeated one is told once
                     newly_seen.append(record)
+        if complete:
+            _seen_until[provider] = _covered(records, window_end)
 
     # Mark first tick as complete AFTER processing so that the first run
     # populates _known_external_ids silently.

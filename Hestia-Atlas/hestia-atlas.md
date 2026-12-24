@@ -13,7 +13,9 @@ Policy: Atlas is restricted to Edge CDP attach only (no plain requests, no headl
 
 - GET `/health`
 - POST `/api/fetch/html`
-- GET `/api/recipes` · POST `/api/recipes/{name}/run` (site recipes, below)
+- GET `/api/recipes` · POST `/api/recipes/{name}/run` · POST `/api/recipes/run` (site recipes, below)
+
+Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `http`/`https` addresses are opened.
 
 Request body:
 
@@ -76,7 +78,8 @@ chmod +x run_host.sh
 ./run_host.sh
 ```
 
-The script auto-creates and uses: `Hestia-Atlas/data/edge_profile`
+The scripts create `.venv` and `Hestia-Atlas/data/edge_profile`, start `python -m app.main` and find the shared code of
+the repo by themselves; the Hub is looked for on `http://localhost:19001`. `EDGE_BIN` names another browser.
 
 ## Notes for Docker callers
 
@@ -119,3 +122,7 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): a recipe asked with wrong parameters answers with the message of the check; the text of a library error stays in the log.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): the tool that reads a page uses the endpoint's real defaults (wait, strategy, browser address): called as a function it failed on every page.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): Atlas starts again from its folder (it did not find `hestia_common`, and its
+old port 19014 is Metis's); a parameter that is the whole address is no longer encoded; the browser no longer closes before
+the page opens; a missing browser is a 503; `atlas_recipe` without a name lists the recipes, as its description says.

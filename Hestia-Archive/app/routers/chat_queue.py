@@ -10,6 +10,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
 from .. import models, database
@@ -37,6 +38,10 @@ def _iso(value: Optional[datetime]) -> Optional[str]:
     if value is None:
         return None
     return (value if value.tzinfo else value.replace(tzinfo=timezone.utc)).isoformat()
+
+
+def _stale_before(seconds: int) -> datetime:
+    return datetime.now(timezone.utc) - timedelta(seconds=max(0, min(int(seconds), 86400 * 365)))
 
 
 def view(row: models.ChatQueueItem) -> dict:
@@ -67,12 +72,17 @@ def enqueue(req: QueueCreate, db: Session = Depends(database.get_db)):
 
 @router.get("")
 def list_items(client: Optional[str] = None, state: Optional[str] = "queued", limit: int = 100,
-               db: Session = Depends(database.get_db)):
-    """Oldest first (answer order)."""
+               stale_seconds: int = 600, db: Session = Depends(database.get_db)):
+    """Oldest first (answer order). ``state=queued`` also returns what a drain took and never finished (the client
+    stopped meanwhile): claimed more than ``stale_seconds`` ago. Without it those messages waited for ever."""
     q = db.query(models.ChatQueueItem)
     if client:
         q = q.filter(models.ChatQueueItem.client == client)
-    if state:
+    if state == "queued":
+        q = q.filter(or_(models.ChatQueueItem.state == "queued",
+                         and_(models.ChatQueueItem.state == "answering",
+                              models.ChatQueueItem.answered_at <= _stale_before(stale_seconds))))
+    elif state:
         q = q.filter(models.ChatQueueItem.state == state)
     rows = q.order_by(models.ChatQueueItem.id.asc()).limit(max(1, min(limit, 500))).all()
     return {"items": [view(r) for r in rows]}
@@ -94,7 +104,7 @@ def claim(item_id: int, stale_seconds: int = 600, db: Session = Depends(database
     """Compare-and-set queued → answering; 409 when someone else holds it."""
     row = _get(db, item_id)
     now = datetime.now(timezone.utc)
-    stale_before = now - timedelta(seconds=max(30, stale_seconds))
+    stale_before = _stale_before(stale_seconds)
     q = db.query(models.ChatQueueItem).filter(models.ChatQueueItem.id == item_id)
     if row.state == "answering":
         claimed_at = row.answered_at
@@ -102,7 +112,8 @@ def claim(item_id: int, stale_seconds: int = 600, db: Session = Depends(database
             claimed_at = claimed_at.replace(tzinfo=timezone.utc)
         if claimed_at is None or claimed_at > stale_before:
             raise HTTPException(status_code=409, detail="already_claimed")
-        q = q.filter(models.ChatQueueItem.state == "answering")
+        # ``attempts`` grows at every claim: of two drains that find the same stale message only one wins
+        q = q.filter(models.ChatQueueItem.state == "answering", models.ChatQueueItem.attempts == row.attempts)
     else:
         q = q.filter(models.ChatQueueItem.state == "queued")
     # answered_at doubles as "claimed at" while answering.

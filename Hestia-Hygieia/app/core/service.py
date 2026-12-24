@@ -16,6 +16,7 @@ from zoneinfo import ZoneInfo
 
 from . import catalog
 from .catalog import LEVEL_VALUE
+from .hub import HubError
 from .planner import DONE_STATUSES, Day, cadence_label, conflict_notes, goal_state, norm_cadence, period_next, period_start
 from .store import Store, now_iso, parse_dt
 from hestia_common import photos
@@ -439,7 +440,12 @@ class Hygieia:
     def from_chat_photo(self, blob_id: str) -> dict:
         """A photo sent in chat with «new cream»: read the pack, save the product with its picture. A product already in the
         cabinet only gets the picture."""
-        blob = self.store.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        try:
+            blob = self.store.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        except HubError as exc:
+            if exc.status != 404:
+                raise
+            raise NotFound(tr("file not found"))
         fields, parts = self.read_photo({"mime": blob.get("mime") or "image/jpeg", "data_b64": blob.get("data_b64") or ""})
         if not fields.get("name"):
             return {"handled": True, "text": tr("I couldn't read which product it is. Tell me its name and I'll write it down.")}

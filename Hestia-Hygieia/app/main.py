@@ -17,6 +17,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set, words  # owner language; owner words per language
 
 try:
@@ -44,7 +45,7 @@ from hestia_common.voice_usecases import capabilities as voice_capabilities, use
 
 from .core import catalog
 from .core.coach import HygieiaCoach
-from .core.hub import Hub
+from .core.hub import Hub, HubError
 from .core.planner import cadence_label
 from .core.service import DIARY_VOICE_USE, PHOTO_USE, Conflict, Hygieia, Invalid, NotFound
 from .core.store import Store, StoreUnavailable, now_iso
@@ -110,6 +111,7 @@ agenda = AgendaClient("hygieia", HUB_API_URL)
 signals = Signals("hygieia", "selfcare", evaluate=hygieia.signals, hub_api_url=HUB_API_URL)
 
 app = FastAPI(title="Hestia-Hygieia", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(CoachRouter("hygieia", "selfcare", "Self care", needs=coach.needs, review=coach.review).router)
 
@@ -137,6 +139,12 @@ async def _conflict(_: Request, exc: Conflict):
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
     return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+
+
+@app.exception_handler(HubError)
+async def _hub_error(_: Request, exc: HubError):
+    logger.warning("[🔄] event=hygieia_hub_call_failed status=%s", exc.status)
+    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
 
 
 @app.get("/health")

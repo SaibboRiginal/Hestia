@@ -247,3 +247,42 @@ def test_recap_endpoint_and_capability(client):
     assert p["module"] == "hecate" and p["title"] == "Meteo" and p["next"][0]["text"].startswith("Domani a Casa")
     import app.main as m
     assert m.recap_contract.capabilities()["recap_endpoint"] == "/api/module/recap"
+
+
+def test_no_network_is_an_answer_not_a_crash():
+    import requests
+
+    def dead(url, params):
+        raise requests.ConnectionError("no route")
+    from providers.weather import WeatherError
+    with pytest.raises(WeatherError):
+        _svc(http=dead)[0].geocode("Milan")
+
+
+def test_places_kept_in_memory_are_not_mixed_up():
+    """One candidate asked for a forecast was then the whole answer to «which places», and every name that is not in
+    Latin letters shared one key."""
+    asked = []
+
+    class Answer:
+        status_code = 200
+
+        def __init__(self, params):
+            self.params = params
+
+        def json(self):
+            return {"results": [{"name": f"{self.params['name']} {n}", "latitude": 1, "longitude": 2}
+                                for n in range(self.params["count"])]}
+
+    def http(url, params):
+        asked.append(params["name"])
+        return Answer(params)
+    svc = _svc(http=http)[0]
+    assert len(svc.geocode("Milan", count=1)) == 1 and len(svc.geocode("Milan", count=5)) == 5
+    assert svc.geocode("東京", count=1)[0]["name"] != svc.geocode("Київ", count=1)[0]["name"]
+
+
+def test_an_hour_with_its_zone_is_read_where_the_place_is():
+    from providers.weather import _local
+    assert _local("2026-12-24T23:30:00Z", {"timezone": "Europe/Rome"}).startswith("2026-12-25T00:30")
+    assert _local("2026-12-24T15:00", {"timezone": "Europe/Rome"}) == "2026-12-24T15:00"

@@ -202,7 +202,7 @@ Provider access model (single entry point):
 
 ### Hestia-Atlas 🌐
 Host-side shared web fetch gateway.
-- Runs directly on host OS (not in Docker) for browser-assisted retrieval.
+- Runs directly on host OS (not in Docker) for browser-assisted retrieval, on port **19030**: a port of its own, never one of a container (19014 is Metis).
 - Provides `/api/fetch/html` for modules that need resilient page fetching.
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
 
@@ -888,6 +888,8 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
 - a log line says how many secrets or fields, never which; a secret has one place;
 - an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log;
+- a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
+  `hestia_common.input_errors.accept(app)` right after `FastAPI(...)`; every other `ValueError` stays a fault of ours;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 

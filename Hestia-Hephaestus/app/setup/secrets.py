@@ -99,7 +99,7 @@ def write_env(path: Path, key: str, value: str) -> None:
     lines = path.read_text(encoding="utf-8-sig").splitlines() if path.exists() else []
     active = re.compile(rf"^\s*{re.escape(key)}\s*=")
     commented = re.compile(rf"^\s*#\s*{re.escape(key)}\s*=")
-    index = next((i for i, line in enumerate(lines) if active.match(line)), None)
+    index = next((i for i in reversed(range(len(lines))) if active.match(lines[i])), None)   # written twice: the last one counts
     if index is None:
         index = next((i for i, line in enumerate(lines) if commented.match(line)), None)
     if index is None:
@@ -190,6 +190,7 @@ def recreate_with_env(service: str, updates: dict[str, str], start: bool = True,
     config = {k: attrs["Config"].get(k) for k in _CONFIG_KEEP if attrs["Config"].get(k) is not None}
     config["Env"] = merged_env(attrs["Config"].get("Env") or [], updates)
     if image:
+        _leave_to_image(api, attrs, config)
         config["Image"] = image
     networks = attrs.get("NetworkSettings", {}).get("Networks", {}) or {}
     endpoints = {net: {"Aliases": [a for a in (cfg.get("Aliases") or []) if a != attrs["Id"][:12]]}
@@ -215,6 +216,21 @@ def recreate_with_env(service: str, updates: dict[str, str], start: bool = True,
         logger.warning("[🔄] event=setup_old_container_left service=%s error=%s", service, exc)
     logger.info("event=setup_recreated service=%s keys=%s started=%s", service, ",".join(sorted(updates)), start)
     return True, "ok"
+
+
+def _leave_to_image(api, attrs: dict, config: dict) -> None:
+    """Moving to another image: what the container only had from its old image (start command, folder, health check,
+    variables) is left out, so the new image says its own. What compose had set stays."""
+    try:
+        old = api.inspect_image(attrs["Image"]).get("Config") or {}
+    except Exception as exc:
+        logger.warning("[🔄] event=setup_old_image_unknown error=%s fallback=keep_settings", str(exc)[:120])
+        return
+    for key in ("Cmd", "Entrypoint", "WorkingDir", "Healthcheck", "User", "StopSignal"):
+        if key in config and config[key] == old.get(key):
+            config.pop(key)
+    given = set(old.get("Env") or [])
+    config["Env"] = [line for line in config["Env"] if line not in given]
 
 
 def _create_kwargs(config: dict) -> dict:

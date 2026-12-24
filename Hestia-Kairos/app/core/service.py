@@ -27,7 +27,7 @@ CATEGORIES = {
     "bill": ("Bill", 5, "Check the reading and that the charge went through; compare with the same month last year."),
     "insurance": ("Insurance", 30, "A month before, ask for two quotes: the automatic renewal often costs more."),
     "car_tax": ("Car tax", 15, "You pay online (PagoPA) or at the tobacconist; check the region and the amount."),
-    "inspection": ("Review", 30, "Book the centre in time; bring the logbook and the previous certificate."),
+    "inspection": ("Car inspection", 30, "Book the centre in time; bring the logbook and the previous certificate."),
     "service": ("Car service", 21, "Ask for the quote first and check what the service booklet foresees."),
     "document": ("Document", 60, "ID card and passport: the appointment at the town hall or police station can take weeks."),
     "subscription": ("Subscription", 7, "Decide whether to keep it before the renewal: cancelling afterwards costs a month."),
