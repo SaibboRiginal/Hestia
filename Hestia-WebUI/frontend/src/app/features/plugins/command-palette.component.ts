@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, ElementRef, HostListener, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { marked } from 'marked';
-import { IconComponent } from '../../ui';
+import { IconComponent, ToastService } from '../../ui';
+import { copyText } from '../../core/clipboard';
 import { APP_MODULES } from '../../app.modules';
 import { PluginsService } from './plugins.service';
 import { QuickActionsService } from './quick-actions.service';
@@ -104,6 +105,7 @@ interface Entry { id: string; label: string; hint: string; icon: string; group: 
   `],
 })
 export class CommandPaletteComponent {
+  private toasts = inject(ToastService);
   private plugins = inject(PluginsService);
   private qa = inject(QuickActionsService);
   private router = inject(Router);
@@ -164,9 +166,9 @@ export class CommandPaletteComponent {
     const q = this.query().trim();
     const out: Entry[] = [];
     const m = quickMath(q, locale());
-    if (m) out.push({ id: 'calc', label: m, hint: tr('Copy'), icon: 'calculator', group: tr('Calculation'), run: () => void copy(m) });
+    if (m) out.push({ id: 'calc', label: m, hint: tr('Copy'), icon: 'calculator', group: tr('Calculation'), run: () => void copy(m, this.toasts) });
     const d = quickDate(q, locale());
-    if (d) out.push({ id: 'date', label: d.label, hint: d.hint, icon: 'calendar', group: tr('Date'), run: () => void copy(d.label) });
+    if (d) out.push({ id: 'date', label: d.label, hint: d.hint, icon: 'calendar', group: tr('Date'), run: () => void copy(d.label, this.toasts) });
     return out;
   });
   private readonly providerEntries = computed<Entry[]>(() => {
@@ -353,6 +355,6 @@ function quickSession(): string {
   return store('get', QUICK_KEY) || store('set', QUICK_KEY, 'quick-' + uid());
 }
 
-async function copy(text: string) {
-  try { await navigator.clipboard.writeText(text); } catch { /* clipboard refused: the text is on screen */ }
+async function copy(text: string, toasts: ToastService) {
+  if (!await copyText(text)) toasts.error(tr('Copy failed: select it by hand'));
 }

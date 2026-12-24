@@ -39,7 +39,8 @@ def _memory(route):
     ("notes.md", "", "text/markdown"), ("notes.md", "application/octet-stream", "text/markdown"),
     ("bank.csv", "application/vnd.ms-excel", "text/csv"), ("sheet.xls", "application/vnd.ms-excel", "application/vnd.ms-excel"),
     ("memo.m4a", "audio/x-m4a", "audio/x-m4a"), ("app.exe", "application/octet-stream", "application/octet-stream"),
-    (None, "Image/PNG; x=1", "image/png"), ("main.js", "application/javascript", "text/plain")])
+    (None, "Image/PNG; x=1", "image/png"), ("main.js", "application/javascript", "text/plain"),
+    ("main.ts", "video/mp2t", "text/plain")])
 def test_the_type_of_a_file_comes_from_its_name_when_the_browser_does_not_know(name, declared, mime):
     assert file_kinds.mime_of(name, declared) == mime
     assert file_kinds.readable(mime) == (not str(name).endswith(".exe"))

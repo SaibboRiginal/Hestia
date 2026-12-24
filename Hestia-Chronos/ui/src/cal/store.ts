@@ -265,7 +265,7 @@ export class CalStore {
   private async act<T>(fn: () => Promise<T>, ok?: string, undo?: () => Promise<unknown>): Promise<T | null> {
     try {
       const r = await fn();
-      if (ok) this.host.toast(ok, 'success', undo ? { label: tr('Cancel'), run: () => void undo().then(() => this.load()) } : undefined);
+      if (ok) this.host.toast(ok, 'success', undo ? { label: tr('Undo'), run: () => void undo().then(() => this.load()) } : undefined);
       await this.load();
       return r;
     } catch (e: any) {

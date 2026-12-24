@@ -17,7 +17,7 @@ import { assistantName, tr, TrPipe } from '../../core/i18n';
         <p class="sub">{{ "Enter the access token" | tr }}</p>
         <hx-field [error]="error()"  [hint]="'You get it with /webui_token on Telegram' | tr">
           <input class="hx-input mono" name="token" [(ngModel)]="token" type="password" autocomplete="off"
-                  [placeholder]="'tokens…' | tr" autofocus />
+                  autofocus />
         </hx-field>
         <button hx-btn variant="primary" size="lg" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button>
       </form>
@@ -56,6 +56,6 @@ export class LoginPageComponent {
     const ok = await this.auth.login(this.token.trim());
     this.loading.set(false);
     if (ok) this.router.navigateByUrl(this.next);
-    else this.error.set(tr('Invalid or expired token'));
+    else this.error.set(ok === null ? tr('Not reachable at the moment') : tr('Invalid or expired token'));
   }
 }

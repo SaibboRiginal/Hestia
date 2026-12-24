@@ -90,7 +90,7 @@ async function markWorn(host: any, o: any, day = '', after?: () => void) {
   if (!r.ok) return;
   const w = r.data;
   if (w.already) { host.toast(tr("«{0}» is already recorded {1}", o.name, day ? tr('that day') : tr('today')), 'info'); return; }
-  host.toast(w.label || tr('Marked'), 'success', { label: tr('Cancel'), run: async () => { await call(host, 'DELETE', `/wears/${w.id}`); after?.(); } });
+  host.toast(w.label || tr('Marked'), 'success', { label: tr('Undo'), run: async () => { await call(host, 'DELETE', `/wears/${w.id}`); after?.(); } });
   after?.();
 }
 

@@ -58,7 +58,7 @@ export class IrisEmail extends HestiaElement {
       ${on ? g.items.map(m => row(m, m.id === here, this.open)) : nothing}</div>`;
   }
   private list(d: Today, here: string) {
-    const all = [...d.waiting, ...d.groups.flatMap(g => g.items)].sort((a, b) => b.at.localeCompare(a.at));
+    const all = [...d.waiting, ...d.groups.flatMap(g => g.items)].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
     return html`<div class="card list"><div class="seg" role="group" aria-label=${tr('How to see them')}><button aria-pressed=${!this.byDate} @click=${() => this.mode(false)}>${tr('By group')}</button><button aria-pressed=${this.byDate} @click=${() => this.mode(true)}>${tr('By date')}</button></div>
       ${this.byDate ? all.map(m => row(m, m.id === here, this.open)) : html`
         <div class="gs"><div class="g"><span class="ic" style="--c:var(--accent)"><hxk-icon name="mail" size="17"></hxk-icon></span><span class="t"><b>${tr('They wait for you')}</b></span><span class="n">${d.waiting.length}</span></div>

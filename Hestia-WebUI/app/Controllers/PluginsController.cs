@@ -60,7 +60,7 @@ public class PluginsController : ControllerBase
     [Route("{module}/call/{**path}")]
     public async Task<IActionResult> Call(string module, string path)
     {
-        var target = "/" + path.TrimStart('/');
+        var target = "/" + (path ?? "").TrimStart('/');
         var prefix = await _catalog.PrefixAsync(module, HttpContext.RequestAborted);
         if (prefix is null || !PluginCatalog.Allowed(prefix, target))
         {
@@ -77,10 +77,15 @@ public class PluginsController : ControllerBase
         var query = Request.Query.Where(kv => kv.Key != "token")
             .ToDictionary(kv => kv.Key, kv => kv.Value.ToString());
         // An action may ask the model (a week of meals, a gift, a letter): the modules wait up to two minutes for it.
-        var (status, payload) = await _hub.RouteRawAsync(module, target, new HttpMethod(Request.Method), body,
+        var (status, payload) = await _hub.RouteRawAsync(module, Encoded(target), new HttpMethod(Request.Method), body,
             query, timeoutSeconds: HttpMethods.IsGet(Request.Method) ? 30 : 130, ct: HttpContext.RequestAborted);
         return StatusCode(status, payload);
     }
+
+    /// <summary>The path arrives decoded: a «?», «#» or «%» in it belongs to a name (a product, a search word) and is
+    /// encoded again, or the module would get a cut name.</summary>
+    private static string Encoded(string path) => path.Replace("%", "%25").Replace("%252F", "%2F")
+        .Replace("%252f", "%2f").Replace("?", "%3F").Replace("#", "%23");
 
     /// <summary>Image served by the module as {mime, data_b64} (or {data_url}) → bytes, for &lt;img src&gt;.</summary>
     [HttpGet("{module}/image")]

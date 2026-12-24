@@ -22,7 +22,6 @@ services:
       - WebUI__TokenLifetimeHours=72
       - WebUI__RateLimitPerMinute=60
       - WebUI__MaxUploadSizeMB=50
-      - WebUI__CorsOrigin=*
       # Logging
       - Logging__LogLevel__Default=Information
       - Logging__LogLevel__Hestia.WebUI=Information

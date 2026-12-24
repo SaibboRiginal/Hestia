@@ -16,7 +16,6 @@ import sys
 
 import requests
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
 from .core.hub_client import HubClient
 from .core import dataset_builder
@@ -167,12 +166,8 @@ def _pid_alive(pid) -> bool:
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(title="Hestia-Metis", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 
 @app.get("/health")

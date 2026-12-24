@@ -40,6 +40,8 @@ def mime_of(name: str | None, declared: str | None) -> str:
     mime = str(declared or "").split(";")[0].strip().lower()
     stem, dot, ext = str(name or "").strip().rpartition(".")
     by_name = _BY_EXTENSION.get(ext.lower(), "") if dot and stem else ""
-    if by_name and (not readable(mime) or (mime == "application/vnd.ms-excel" and by_name.startswith("text/"))):
+    # Windows calls a CSV an Excel sheet and a TypeScript file a video.
+    odd = by_name.startswith("text/") and (mime == "application/vnd.ms-excel" or mime.startswith("video/"))
+    if by_name and (odd or not readable(mime)):
         return by_name
     return mime or "application/octet-stream"

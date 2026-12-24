@@ -17,7 +17,6 @@ from typing import Any
 
 import requests
 from fastapi import Body, FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from hestia_common import input_errors
 from hestia_common.errors import why
@@ -155,7 +154,8 @@ def _coach_check() -> None:
 
 app = FastAPI(title="Hestia-Plutus", version=SERVICE_VERSION)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 app.include_router(CoachRouter("plutus", DOMAIN, "Expenses", needs=coach.needs, review=coach.review).router)
 
 

@@ -13,7 +13,6 @@ import uvicorn
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from tools.geocoding import GeocodingService
@@ -88,8 +87,8 @@ class ModuleMaintenanceResponse(BaseModel):
 
 api_app = FastAPI(title="Hestia Scout Tools", version="2.0.0")
 input_errors.accept(api_app)   # a wrong date or number from the caller = 422, never a crash
-api_app.add_middleware(CORSMiddleware, allow_origins=[
-                       "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(api_app)
 
 # ── MCP endpoint ──────────────────────────────────────────────────────────
 try:

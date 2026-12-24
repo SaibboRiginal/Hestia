@@ -58,7 +58,8 @@ export class AuthService {
     return this.accessCheck;
   }
 
-  async login(token: string): Promise<boolean> {
+  /** null = the server did not answer: the token may well be right. */
+  async login(token: string): Promise<boolean | null> {
     try {
       const resp = await firstValueFrom(
         this.http.post<{ status: string; expiresInSeconds: number }>(
@@ -70,8 +71,9 @@ export class AuthService {
         localStorage.setItem('hestia_token', token);
         return true;
       }
-    } catch {
-      // Invalid token
+    } catch (e) {
+      const status = (e as { status?: number })?.status ?? 0;
+      if (status === 0 || status >= 500) return null;
     }
     return false;
   }

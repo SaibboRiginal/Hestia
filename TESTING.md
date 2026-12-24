@@ -172,6 +172,9 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | «I know nothing about you» with the store down; what the owner had set replaced by the defaults | Oracle `test_three_rounds.py` | A failed read was taken as an empty list |
 | 2026-12-24 | The assistant without tools for two minutes when the Hub restarted | Oracle `test_three_rounds.py` | A failed call emptied the map of the modules |
 | 2026-12-24 | A training plan built on words, weights that became zero, a session moved on the same day lost | Hercules `test_three_rounds.py` | Values of the caller used as they came |
+| 2026-12-24 | Pages of any site could call the modules from the browser | Oracle `test_web_origin.py` | CORS with `*` and no check of where a script runs |
+| 2026-12-24 | A mail without a date broke the Email page and was taken again at every turn | Iris `test_letters.py` | No date = older than everything |
+| 2026-12-24 | «1.250*2» was 2,5 in the search box | WebUI `quick-answers.test.mjs` | Thousands separator read as a decimal point |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |
 | 2026-12-22 | After a start of the whole system the chat said «Unknown tool» for a minute and Telegram kept only some actions | MCP `test_a_list_with_silent_modules_is_read_again_soon` | The Hub kept the empty answer of modules still starting, nobody told the clients when they were ready |

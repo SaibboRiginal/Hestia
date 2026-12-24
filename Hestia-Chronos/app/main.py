@@ -18,7 +18,6 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
@@ -125,8 +124,8 @@ class ModuleMaintenanceResponse(BaseModel):
 
 app = FastAPI(title="Hestia Chronos", version="1.0.0")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 app.include_router(ui.router())   # GET /api/ui/manifest · GET /ui/webui/chronos.js
 import life_api  # noqa: E402 — routines, special events, smart calendar, manual presence (brainstorm W2)
 app.include_router(life_api.router)

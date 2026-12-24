@@ -12,7 +12,7 @@ import { AssistantTextComponent } from './assistant-text.component';
 import { ChatsService } from '../../services/chats.service';
 import { PluginsService } from '../plugins/plugins.service';
 import { Router } from '@angular/router';
-import { ButtonComponent, DialogService, IconComponent, MenuComponent, MenuItem, SpinnerComponent, ToastService } from '../../ui';
+import { ButtonComponent, DialogService, FollowScroll, IconComponent, MenuComponent, MenuItem, SpinnerComponent, ToastService } from '../../ui';
 import { ThinkingStepsComponent } from './thinking-steps.component';
 import { ChatModeComponent } from './chat-mode.component';
 import { ChatCommandsComponent } from './chat-commands.component';
@@ -27,6 +27,7 @@ import { REACTION_EMOJI } from './reaction-emoji';
 import { textOnly } from '../../services/notifications.service';
 import { IdentityService } from '../../services/identity.service';
 import { locale, tr, TrPipe } from '../../core/i18n';
+import { copyText, htmlText } from '../../core/clipboard';
 
 const LIVE_LABELS: Record<string, string> = {
   starting: tr('Turning the microphone on…'), listening: tr('I\'m listening'), hearing: tr('I hear you…'), thinking: tr('Thinking…'), speaking: tr('Speaking'),
@@ -158,7 +159,6 @@ export function dayLabel(d: Date, now = new Date()): string {
             </div>
           }
         }
-        <div #bottom></div>
       </div>
     </div>
 
@@ -271,7 +271,8 @@ export function dayLabel(d: Date, now = new Date()): string {
            background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-full); box-shadow: var(--shadow-md); }
     .rxp button { font-size: 18px; line-height: 1; padding: 5px; border-radius: var(--radius-full); }
     .rxp button:hover, .rxp button.on { background: var(--surface-2); }
-    .msg.asst:hover .foot, .msg.asst:last-child .foot { opacity: 1; }
+    .msg.asst:hover .foot, .msg.asst:last-child .foot, .foot:focus-within { opacity: 1; }
+    @media (hover: none) { .foot { opacity: 1; } }
     .fb { width: 28px; height: 28px; border-radius: var(--radius-sm); display: grid; place-items: center; color: var(--text-3); }
     .fb:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
     .fb.on { color: var(--accent); }
@@ -348,7 +349,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   private fb = inject(FeedbackService);
   private toast = inject(ToastService);
   private dialogs = inject(DialogService);
-  private bottom = viewChild<ElementRef<HTMLElement>>('bottom');
+  private scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
   private cmds = viewChild<ChatCommandsComponent>('cmds');
   /** Esc closed the «/» list for the text in the box (it opens again when a new «/» is typed). */
@@ -400,8 +401,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     this.picker.set(null);
     void this.chat.reactTo(m.id, emoji);
   }
-  private lastCount = 0;
-  private lastLen = 0;
+  private follow = new FollowScroll();
 
   readonly suggestions = [tr('What do I have in the agenda this week?'), tr('Summarise the last important emails'), tr('What have you planned for tonight?'), tr('Are there new interesting houses?')];
   readonly menu: MenuItem[] = [
@@ -460,11 +460,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
   ngAfterViewChecked() {
     const msgs = this.chat.messages();
     const len = msgs.length ? msgs[msgs.length - 1].content.length : 0;
-    if (msgs.length !== this.lastCount || len !== this.lastLen) {
-      this.lastCount = msgs.length;
-      this.lastLen = len;
-      this.bottom()?.nativeElement.scrollIntoView({ block: 'end' });
-    }
+    this.follow.after(this.scroller()?.nativeElement, msgs.length, len);
   }
 
   use(s: string) { this.text = s; this.send(); }
@@ -478,7 +474,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     this.undoing.set('');
     if (!r.ok || r.data?.ok === false) { this.toast.error(r.data?.error || tr('Not undone')); return; }
     this.chat.patch(m.id, { changes: (m.changes ?? []).map((x, k) => k === i ? { ...x, done: true } : x) });
-    this.toast.success(tr('Cancelled'));
+    this.toast.success(tr('Undone'));
   }
 
   /** Cursor position when dictation started (null = end of the text). */
@@ -562,7 +558,7 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     const input = e.target as HTMLInputElement;
     const f = input.files?.[0];
     input.value = '';
-    if (!f) return;
+    if (!f || this.chat.isStreaming()) return;
     const t = this.text.trim();
     this.text = '';
     void this.chat.sendDocument(f, t, this.session.sessionId() || '', this.mode());
@@ -648,13 +644,14 @@ export class ChatPageComponent implements AfterViewChecked, OnDestroy {
     if (await this.fb.submit(label, '', { interactionId: m.traceId || m.id, prompt, response: textOnly(m.content) })) {
       this.rated.update(r => ({ ...r, [m.id]: label }));
       this.toast.success(tr('Thanks for the feedback'));
+    } else {
+      this.toast.error(tr('Not saved'));
     }
   }
 
   async copy(m: ChatMessage) {
-    const tmp = document.createElement('div');
-    tmp.innerHTML = m.content;
-    try { await navigator.clipboard.writeText(tmp.innerText); this.toast.success(tr('Copied')); } catch { /* */ }
+    if (await copyText(htmlText(m.content))) this.toast.success(tr('Copied'));
+    else this.toast.error(tr('Copy failed: select it by hand'));
   }
 
   async onMenu(id: string) {

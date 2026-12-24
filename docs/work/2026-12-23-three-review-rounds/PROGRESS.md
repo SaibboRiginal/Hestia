@@ -5,6 +5,8 @@
 - [x] PR #196 merged
 - [x] Round 1, second part: every other module but Hercules, Oracle, WebUI (faults 1.34 and following)
 - [x] Second PR merged (#198)
+- [x] Third PR merged (#200): Hercules, Oracle, server of the site
+- [x] Round 1, fourth part: the site and the common components
 - [ ] Round 1: Hercules, Oracle, WebUI, SDK, tools, installers, Claude plugins read
 - [ ] Round 1: every fix merged
 - [ ] Round 2: contracts, times, data, errors

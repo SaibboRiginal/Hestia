@@ -46,7 +46,7 @@ export class WardrobeSuggestWidget extends Widget {
     if (!id) { const r = await call(this.host, 'POST', '/suggest/save', { slots: s.slots, name: s.name }); if (!r.ok) return; id = r.data.id; }
     const r = await call(this.host, 'POST', `/outfits/${id}/worn`, {});
     if (r.ok && r.data.already) this.host.toast(tr('Already marked today'), 'info');
-    else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: () => call(this.host, 'DELETE', `/wears/${r.data.id}`) });
+    else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Undo'), run: () => call(this.host, 'DELETE', `/wears/${r.data.id}`) });
   }
   render() {
     const res = this.res;
@@ -74,7 +74,7 @@ export class WardrobeLaundryWidget extends Widget {
   }
   private async clean(p: any) {
     const r = await call(this.host, 'PATCH', `/pieces/${p.id}`, { status: 'active' });
-    if (r.ok) { this.host.toast(tr("«{0}» back in the wardrobe", p.name), 'success', { label: tr('Cancel'), run: async () => { await call(this.host, 'PATCH', `/pieces/${p.id}`, { status: 'laundry' }); this.load(); } }); this.load(); }
+    if (r.ok) { this.host.toast(tr("«{0}» back in the wardrobe", p.name), 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'PATCH', `/pieces/${p.id}`, { status: 'laundry' }); this.load(); } }); this.load(); }
   }
   render() {
     const items = this.items;

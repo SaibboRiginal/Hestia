@@ -171,6 +171,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="Hestia-Dummy",
               version=runtime.service_version, lifespan=lifespan)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)   # scripts of other sites open in the same browser are refused
 
 app.include_router(create_log_control_router("hestia_dummy"))
 

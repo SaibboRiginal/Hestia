@@ -104,12 +104,14 @@ export async function decodeFile(blob: Blob): Promise<TransferFile> {
   let text: string;
   if (head[0] === 0x1f && head[1] === 0x8b) {
     if (typeof DecompressionStream === 'undefined') throw new Error(tr('This browser can\'t open the compressed file'));
-    text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    try { text = await new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+    catch { throw new Error(tr('The file is damaged or incomplete')); }
   } else {
     text = await blob.text();
   }
-  const file = JSON.parse(text) as TransferFile;
-  if (file?.hestia !== 'transfer' || typeof file.modules !== 'object') throw new Error(tr('It\'s not a Hestia file'));
+  let file: TransferFile;
+  try { file = JSON.parse(text) as TransferFile; } catch { throw new Error(tr('It\'s not a Hestia file')); }
+  if (file?.hestia !== 'transfer' || !file.modules || typeof file.modules !== 'object') throw new Error(tr('It\'s not a Hestia file'));
   if ((file.format ?? 1) > FORMAT) throw new Error(tr('File from a newer version of Hestia: update Hestia'));
   return file;
 }

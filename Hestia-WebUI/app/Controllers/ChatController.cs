@@ -108,12 +108,10 @@ public class ChatController : ControllerBase
         var mimeType = (file.ContentType ?? "application/octet-stream")
             .Split(';')[0].Trim().ToLowerInvariant();
 
-        if (mimeType == "application/octet-stream") mimeType = MimeByName(file.FileName) ?? mimeType;
+        if (!Readable(mimeType)) mimeType = MimeByName(file.FileName) ?? mimeType;
 
-        var isTextLike = mimeType.StartsWith("text/") || mimeType is
-            "application/json" or "application/xml" or "application/yaml" or "application/x-yaml";
 
-        if (!OracleStreamService.AcceptedMimes.Contains(mimeType) && !isTextLike)
+        if (!Readable(mimeType))
             return BadRequest(new { detail = Texts.Tr("I can't read this kind of file.") });
 
         var sid = string.IsNullOrWhiteSpace(sessionId)
@@ -149,13 +147,24 @@ public class ChatController : ControllerBase
         return new EmptyResult();
     }
 
+    /// <summary>What the assistant can read (<c>hestia_common.file_kinds.readable</c>, which decides again in Oracle).</summary>
+    public static bool Readable(string mime) => mime.StartsWith("image/") || mime.StartsWith("audio/")
+        || mime.StartsWith("video/") || mime.StartsWith("text/") || OracleStreamService.AcceptedMimes.Contains(mime);
+
     /// <summary>The type from the file name, when the browser does not know it (notes, code, photos of a phone).</summary>
     public static string? MimeByName(string? name) => Path.GetExtension(name ?? "").ToLowerInvariant() switch
     {
         ".md" or ".markdown" => "text/markdown",
         ".yml" or ".yaml" => "application/yaml",
         ".csv" => "text/csv",
-        ".txt" or ".log" or ".ini" or ".toml" or ".py" or ".ts" or ".cs" or ".sql" or ".sh" or ".srt" or ".ics" => "text/plain",
+        ".txt" or ".log" or ".ini" or ".cfg" or ".conf" or ".toml" or ".sql" or ".py" or ".js" or ".ts" or ".tsx" or ".jsx"
+            or ".css" or ".scss" or ".cs" or ".java" or ".c" or ".h" or ".cpp" or ".go" or ".rs" or ".sh" or ".bat" or ".ps1"
+            or ".rb" or ".php" or ".kt" or ".swift" or ".tex" or ".srt" or ".vtt" or ".ics" or ".vcf" or ".eml" => "text/plain",
+        ".tsv" => "text/tab-separated-values",
+        ".pdf" => "application/pdf",
+        ".docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".pptx" => "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         ".json" => "application/json",
         ".xml" => "application/xml",
         ".heic" => "image/heic",

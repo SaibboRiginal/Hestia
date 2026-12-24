@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, signal, untracked } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { ButtonComponent, IconComponent, SpinnerComponent, ToastService } from '../../ui';
 import { ChatSummary, ChatTag, ChatsService, TAG_COLORS, TAG_CSS } from '../../services/chats.service';
 import { SessionService } from '../../services/session.service';
+import { fmt } from '../../ui/date-utils';
 import { TrPipe, tr } from '../../core/i18n';
 
 const PAGE = 30;
+/** A day of the owner's own clock as an exact moment (the server keeps UTC). */
+const moment = (day: string, time: string) => { const d = new Date(day + time); return isNaN(d.getTime()) ? '' : d.toISOString(); };
 
 /**
  * Second sidebar «History» (brainstorm C13 + Cindy 26, W7): every conversation, newest first (pinned on top),
@@ -13,7 +15,7 @@ const PAGE = 30;
  */
 @Component({
   selector: 'hx-chat-history',
-  imports: [TrPipe, DatePipe, ButtonComponent, IconComponent, SpinnerComponent],
+  imports: [TrPipe, ButtonComponent, IconComponent, SpinnerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <aside class="hist hx-glass hx-fade-in"  [attr.aria-label]="'Conversation history' | tr">
@@ -23,7 +25,7 @@ const PAGE = 30;
         <input class="hx-input"  [placeholder]="'Search in the conversations' | tr" [value]="q()" (input)="type($any($event.target).value)" (keydown.enter)="reload()"  [attr.aria-label]="'Search' | tr"></div>
       <div class="dates">
         <label>{{ "From" | tr }} <input class="hx-input" type="date" [value]="since()" (change)="since.set($any($event.target).value); reload()"></label>
-        <label>Al <input class="hx-input" type="date" [value]="until()" (change)="until.set($any($event.target).value); reload()"></label>
+        <label>{{ "alt::To" | tr }} <input class="hx-input" type="date" [value]="until()" (change)="until.set($any($event.target).value); reload()"></label>
       </div>
       @if (chats.tags().length) {
         <div class="tags">
@@ -37,7 +39,7 @@ const PAGE = 30;
           <div class="it" [class.cur]="c.session_id === session.sessionId()">
             <button class="open" (click)="open(c)">
               <span class="t">@if (c.pinned) { <hx-icon name="pin" [size]="12" /> }{{ c.title }}</span>
-              <span class="m">{{ c.last_at | date:'d MMM, HH:mm' }} · {{ c.messages }} {{ "messages" | tr }}</span>
+              <span class="m">{{ when(c.last_at) }} · {{ c.messages }} {{ "messages" | tr }}</span>
               @if (c.tags.length) { <span class="ct">@for (t of c.tags; track t.name) { <span class="chip" [style.--c]="css(t.color)"><i></i>{{ t.name }}</span> }</span> }
             </button>
             <button class="mini" [class.on]="c.pinned" (click)="pin(c)" [attr.aria-label]="c.pinned ? ('Unlock' | tr) : ('Pin' | tr)" [attr.title]="c.pinned ? ('Remove from pinned' | tr) : ('Pin to the top' | tr)"><hx-icon name="pin" [size]="13" /></button>
@@ -108,6 +110,7 @@ export class ChatHistoryComponent implements OnInit {
   session = inject(SessionService);
   private toast = inject(ToastService);
   readonly colors = TAG_COLORS;
+  when(at: string | null): string { const d = at ? new Date(at) : null; return d ? `${fmt.dayMonth(d)}, ${fmt.time(d)}` : ''; }
   readonly items = signal<ChatSummary[]>([]);
   readonly total = signal(0);
   readonly loading = signal(false);
@@ -120,8 +123,7 @@ export class ChatHistoryComponent implements OnInit {
   readonly color = signal('blue');
   private timer: ReturnType<typeof setTimeout> | null = null;
   private readonly query = computed(() => ({
-    q: this.q().trim(), tag: this.tag(), since: this.since() ? `${this.since()}T00:00:00` : '',
-    until: this.until() ? `${this.until()}T23:59:59` : '',
+    q: this.q().trim(), tag: this.tag(), since: moment(this.since(), 'T00:00:00'), until: moment(this.until(), 'T23:59:59'),
   }));
 
   /** Typing searches after a short pause. */

@@ -65,8 +65,8 @@ export class PluginPageComponent {
 
   readonly route = computed(() => {
     const tree = this.router.parseUrl(this.url());
-    const segs = tree.root.children['primary']?.segments.map(s => s.path) ?? [];
-    return { module: decodeURIComponent(segs[1] ?? ''), path: segs.slice(2).join('/'), query: { ...tree.queryParams } as Record<string, string> };
+    const segs = tree.root.children['primary']?.segments.map(s => s.path) ?? [];       // already decoded once
+    return { module: segs[1] ?? '', path: segs.slice(2).map(encodeURIComponent).join('/'), query: { ...tree.queryParams } as Record<string, string> };
   });
   readonly match = computed(() => (this.plugins.catalog(), this.plugins.matchPage(this.route().module, this.route().path)));
   readonly moduleTitle = computed(() => this.plugins.modules().get(this.route().module)?.title ?? this.route().module);

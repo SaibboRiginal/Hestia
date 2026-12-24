@@ -78,7 +78,7 @@ let seq = 0;
   imports: [TrPipe],
   template: `
     <input #txt class="hx-input" [class.bad]="bad" [value]="value()" placeholder="hh:mm" maxlength="5" [disabled]="disabled()"
-           [attr.list]="listId" (change)="commit(txt.value)" (keydown.enter)="commit(txt.value)" [attr.aria-label]="label() || ('alt::Now' | tr)" />
+           [attr.list]="listId" (change)="commit(txt.value)" (keydown.enter)="commit(txt.value)" [attr.aria-label]="label() || ('Time' | tr)" />
     <datalist [id]="listId">@for (t of times; track t) { <option [value]="t"></option> }</datalist>`,
   styles: [`:host { display: block; } .hx-input { font-variant-numeric: tabular-nums; } .hx-input.bad { border-color: var(--danger); }`],
 })

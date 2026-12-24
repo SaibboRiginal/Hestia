@@ -49,7 +49,7 @@ export class WardrobeSuggest extends WardrobeElement {
     if (worn) {
       const r = await call(this.host, 'POST', `/outfits/${id}/worn`, {});
       if (r.ok && r.data.already) this.host.toast(tr('Already marked today'), 'info');
-      else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Cancel'), run: async () => { await call(this.host, 'DELETE', `/wears/${r.data.id}`); this.load(); } });
+      else if (r.ok) this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'DELETE', `/wears/${r.data.id}`); this.load(); } });
     }
     this.load();
   }

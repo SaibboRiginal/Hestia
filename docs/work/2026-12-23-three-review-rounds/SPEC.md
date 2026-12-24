@@ -282,6 +282,39 @@ Numbered by round in the table; the final report counts them.
 | 1.254 | Oracle handoff | the copy of a file a module refused stayed in the archive for ever | deleted |
 | 1.255 | Oracle search everything | store down = «nothing found» | error |
 | 1.256 | Oracle pages | «min fa», «/ora» and «No» in Italian for every language, «119,6 s» shown as «1 min 60 s», a new provider or chain with a name already used or not in a-z ignored in silence | translated, rounded, said |
+| 1.257 | every module | the ports of the modules accepted scripts of any site (CORS «*»): a page open in the same browser could read and change everything without a password | `hestia_common.web_origin`: only pages of home, 403 for the others, sockets too |
+| 1.258 | WebUI server | the door for tools on this PC trusted the address alone; a page on another site could use it | checks where the page comes from (`LocalAccess`) |
+| 1.259 | Site, chat | a stop or an answer to a question went to the conversation open at that moment, not to its own | the conversation travels with the message (browser, `ChatHub`) |
+| 1.260 | Site, chat | a question whose answer could not be sent was lost; a queued answer landed in the conversation on screen; an answer cut half way lost what was already written | the question comes back with a notice, the queued answer is announced, the text stays |
+| 1.261 | Site, chat | the talk did not follow the answer in some browsers and jumped down while reading above | one `FollowScroll` for page, side panel and mascot |
+| 1.262 | Site, chat | «Copy» did nothing without https, and nothing said so | a second way to copy, and a notice when neither works |
+| 1.263 | Site, answers | a chart with negative values drew outside its frame; an answer block written on more lines was shown as code | drawn from zero, read whole |
+| 1.264 | Site, commands | a yes/no field could not be answered «no»; a command that failed looked still running | a choice, a state «failed» |
+| 1.265 | Site, talk history | the days asked were cut at midnight UTC | the owner's day |
+| 1.266 | Site, voice | the microphone stayed open when the panel was closed while starting | closed as soon as it opens |
+| 1.267 | Site, connection | a message written while the connection was coming back failed at once | waits up to 8 seconds |
+| 1.268 | Site, dashboards | a choice saved before the old ones were read wiped them; two pages of a module with odd ids were mixed up; a page closed while loading appeared on the next one | not saved until read, compared decoded, late pages dropped |
+| 1.269 | Site, files | a picture with transparency became black; a file too big or unreadable vanished without a word | white background, said |
+| 1.270 | Site, windows | a second question closed the first without an answer; a menu could not be closed with its own button | the first is settled, the button closes it |
+| 1.271 | WebUI server, settings | with the settings service not answering, the owner's instructions looked empty and the next word typed replaced them; a refused save was a bare error 500 | 503, and the box stays closed until they are read; asked again every 10 seconds |
+| 1.272 | Site, settings | places typed and not accepted disappeared; «Saving» for ever after an error; «Reset» that failed said nothing | kept until saved, always ended, said |
+| 1.273 | Site, export | modules that did not answer were missing from the list without a word; a broken file gave a technical error | named, in plain words |
+| 1.274 | Site, sign in | «Invalid token» also when the server was down | two different messages |
+| 1.275 | Site, guided setup | a token refused was cleared from its box and had to be typed again; «Saved, but the backup service didn't restart» disappeared at once; the name typed while loading was overwritten | kept, shown, kept |
+| 1.276 | Site, connections | the list was rebuilt every minute, closing nothing but reading everything again | only when it changes |
+| 1.277 | Site, search everything | «1.250*2» in Italian was 2,5 | thousands and decimals as the language writes them |
+| 1.278 | Site, look | «Animations: none» did not stop the characters (they compared with a value that does not exist); with reduced motion of the system the spinning icons blinked at every frame | `none`; one turn and stop |
+| 1.279 | Site, look | the line of a new day in the talk was squeezed in one pixel by an old rule with the same name | the old rule removed |
+| 1.280 | Site, iPhone | touching a field zoomed the page and left it zoomed | 16 px there |
+| 1.281 | Site, notices | a tap on a notice with a page opened long before did nothing | a new page opens |
+| 1.282 | Pages of the modules (kit) | «Undo» after marking another day took away today's mark | the day travels with the undo (kit and Home) |
+| 1.283 | Pages of the modules (kit) | a price typed «3,5» became 35 in a browser in another language | decimals read as text |
+| 1.284 | Pages of the modules (kit) | a choice never made was shown as if the first option were chosen | «Choose…» |
+| 1.285 | Pages of the modules (kit) | the ring chart of nothing said 1; numbers in charts always with the point | 0; the owner's language |
+| 1.286 | Pages of the modules (kit) | the lists could not be used from the keyboard and the labels were not tied to their fields | both done |
+| 1.287 | Connections (kit) | a module that missed one answer lost its cards, and the wait for Google's consent stopped; closed while loading, it asked for ever | the cards stay; stops with the page |
+| 1.288 | Iris | a mail without a readable date broke the Email page, and was thrown away and taken again at every turn | dated when first seen |
+| 1.289 | Files | a TypeScript file was taken for a video | by its extension, like a CSV |
 
 ## 5. Acceptance criteria
 - Three rounds done, each with its fixes merged and the automatic checks green.

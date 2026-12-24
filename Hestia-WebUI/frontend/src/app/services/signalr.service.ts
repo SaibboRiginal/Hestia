@@ -94,16 +94,19 @@ export class SignalRService {
     await this.hub!.send('SendMessage', message);
   }
 
+  private get connectedNow(): boolean { return this.hub?.state === signalR.HubConnectionState.Connected; }
+
   private async ready(): Promise<void> {
-    if (this.hub?.state !== signalR.HubConnectionState.Connected) {
+    if (!this.connectedNow) {
       if (!this.hub || this.hub.state === signalR.HubConnectionState.Disconnected) {
         await this.connect();
+      } else {
+        // Connecting again right now (network back, update just finished): a few seconds of patience, not an error.
+        for (let i = 0; i < 32 && !this.connectedNow; i++) await new Promise(r => setTimeout(r, 250));
       }
     }
-    if (this.hub?.state !== signalR.HubConnectionState.Connected) {
-      // Never drop silently: the caller marks the message as failed.
-      throw new Error(tr('Connection to the server not available'));
-    }
+    // Never drop silently: the caller marks the message as failed.
+    if (!this.connectedNow) throw new Error(tr('Connection to the server not available'));
   }
 
   async disconnect(): Promise<void> {

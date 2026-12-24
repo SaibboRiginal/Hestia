@@ -1,5 +1,5 @@
 import { PERSONAL_ROWS, PERSONAL_SECTIONS, personalSectionOf } from './personal-rows';
-import { ChangeDetectionStrategy, Component, OnInit, computed, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, effect, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -106,7 +106,7 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
                   <span>{{ pushLabel() }}</span>
                   @if (push.state() === 'on') { <button hx-btn size="sm" (click)="push.disable()">{{ "alt::Turn off" | tr }}</button> }
                   @else if (push.state() === 'off' || push.state() === 'busy') {
-                    <button hx-btn size="sm" variant="primary" icon="bell" [loading]="push.state() === 'busy'" (click)="enablePush()">{{ "f::Active" | tr }}</button>
+                    <button hx-btn size="sm" variant="primary" icon="bell" [loading]="push.state() === 'busy'" (click)="enablePush()">{{ "Turn on" | tr }}</button>
                   } @else if (push.state() === 'unavailable') {
                     <button hx-btn size="sm" icon="refresh" (click)="push.refresh()">{{ "Try again" | tr }}</button>
                   }
@@ -121,7 +121,7 @@ export function personalHits(query: string, central: SettingItem[] = []): Map<st
                 <hx-segmented [options]="thinking" [value]="settings.settings().thinkingDisplay" (changed)="save({ thinkingDisplay: $event })" />
               }
               @case ('instructions') {
-                <textarea class="hx-textarea" rows="4" [(ngModel)]="custom" (ngModelChange)="typed()" (blur)="saveInstructions()"
+                <textarea class="hx-textarea" rows="4" [disabled]="!settings.loaded()" [(ngModel)]="custom" (ngModelChange)="typed()" (blur)="saveInstructions()"
                           [attr.aria-label]="'Personal instructions' | tr"></textarea>
                 <span class="saved">{{ instrState() === 'saving' ? ('Saving…' | tr) : instrState() === 'saved' ? ('Saved' | tr) : '' }}</span>
               }
@@ -247,7 +247,10 @@ export class PersonalSettingsComponent implements OnInit {
   private chat = inject(ChatService);
   private toast = inject(ToastService);
   private dialogs = inject(DialogService);
-  custom = this.settings.settings().customPrompt ?? '';
+  readonly custom = signal('');
+  /** Typed and not saved yet: what is read again must not take its place. */
+  private typing = false;
+  private readonly saved = effect(() => { const text = this.settings.settings().customPrompt ?? ''; if (!this.typing) this.custom.set(text); });
 
   /** Light themes first, then dark (the original order inside each). */
   readonly themesSorted = [...this.theme.themes].sort((a, b) => (a.mode === b.mode ? 0 : a.mode === 'light' ? -1 : 1));
@@ -313,15 +316,18 @@ export class PersonalSettingsComponent implements OnInit {
   readonly instrState = signal<'' | 'saving' | 'saved'>('');
   private instrTimer: ReturnType<typeof setTimeout> | null = null;
   typed() {
+    this.typing = true;
     this.instrState.set('');
     if (this.instrTimer) clearTimeout(this.instrTimer);
     this.instrTimer = setTimeout(() => void this.saveInstructions(), 1200);
   }
   async saveInstructions() {
     if (this.instrTimer) { clearTimeout(this.instrTimer); this.instrTimer = null; }
-    if (this.custom === (this.settings.settings().customPrompt ?? '')) return;
+    if (!this.typing) return;
+    if (this.custom() === (this.settings.settings().customPrompt ?? '')) { this.typing = false; return; }
+    const sent = this.custom();
     this.instrState.set('saving');
-    try { await this.settings.update({ customPrompt: this.custom }); this.instrState.set('saved'); }
+    try { await this.settings.update({ customPrompt: sent }); if (this.custom() === sent) this.typing = false; this.instrState.set('saved'); }
     catch { this.instrState.set(''); this.toast.error(tr('Saving failed')); }
   }
 
@@ -337,9 +343,9 @@ export class PersonalSettingsComponent implements OnInit {
   }
   async reset() {
     if (!await this.dialogs.confirm(tr('Restore the personal settings?'))) return;
-    await this.settings.reset();
+    this.typing = false;
+    try { await this.settings.reset(); } catch { this.toast.error(tr('Did not work, try again')); return; }
     this.notices.reset();
-    this.custom = this.settings.settings().customPrompt ?? '';
     this.toast.success(tr('Settings restored'));
   }
 }

@@ -41,7 +41,7 @@ export class ScoutListing extends HestiaElement {
     const key = this.key;
     const [r, o] = await Promise.all([this.host.api<ListingDetail>('GET', `/api/ui/listings/${encodeURIComponent(this.key)}`), overview(this)]);
     if (key !== this.key) return;                                          // another house was opened meanwhile
-    if (!r.ok) { this.error = r.status === 404 ? 'missing' : (r.error || 'error'); return; }
+    if (!r.ok) { this.error = r.status === 404 ? 'missing' : r.status === 0 ? 'offline' : 'error'; return; }
     this.error = ''; this.l = r.data; this.shot = 0;
     if (o) houseSide(this.host, o, this.list, () => this.host.navigate('houses', { wish: '1' }));
   }

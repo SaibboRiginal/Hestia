@@ -101,6 +101,8 @@ kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-r
   background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
   background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .hx-input.mono, .hx-textarea.mono { font-family: var(--font-mono); font-size: 12.5px; }
+/* An iPhone zooms the whole page when a field with a text below 16 px is touched, and stays zoomed (only Safari on a phone knows this property). */
+@supports (-webkit-touch-callout: none) { input, select, textarea { font-size: 16px !important; } }
 .hx-check { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
 
 /* ── Layout helpers ───────────────────────────────────────────────────────── */
@@ -110,7 +112,6 @@ kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-r
 .hx-muted { color: var(--text-3); }
 .hx-small { font-size: 12.5px; }
 .hx-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-1); }
-.hx-divider { height: 1px; background: var(--border); border: 0; margin: 8px 0; }
 .hx-truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hx-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
@@ -128,7 +129,7 @@ kbd { border: 1px solid var(--border-strong); border-bottom-width: 2px; border-r
 @keyframes hx-spin { to { transform: rotate(360deg); } }
 .hx-fade-in { animation: hx-fade-in var(--dur) var(--ease) both; }
 
-@media (prefers-reduced-motion: reduce) { * { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; } }
 
 /* ── System notices (Oracle `notice` packets): distinct from answers — pill + icon + semantic tint ── */
 .hx-notices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

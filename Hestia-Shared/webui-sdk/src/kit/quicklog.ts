@@ -63,7 +63,7 @@ export class HxkQuicklog extends LitElement {
   async reload() {
     if (!this.host || !this.source) return;
     const r = await this.host.api<QuickChip[] | { items: QuickChip[] }>('GET', this.source);
-    if (!r.ok) { this._err = r.error === 'offline' ? tr('Offline') : tr('Unavailable'); this.chips = this.chips ?? []; return; }
+    if (!r.ok) { this._err = r.status === 0 ? tr('Offline') : tr('Unavailable'); this.chips = this.chips ?? []; return; }
     this._err = '';
     this.chips = Array.isArray(r.data) ? r.data : r.data?.items ?? [];
   }
@@ -75,26 +75,27 @@ export class HxkQuicklog extends LitElement {
     const r = await this.host.api(this.action.method, fillPath(this.action.path, { id: chip.id }), { body });
     this._busy = '';
     if (r.status === 409 && r.error && this.action.undo && !body['date']) {   // already done: say it, and offer to take it back
-      this.host.toast(r.error, 'info', { label: tr('Cancel'), run: () => this.undo(chip, prev === 'done' ? 'todo' : prev) });
+      this.host.toast(r.error, 'info', { label: tr('Undo'), run: () => this.undo(chip, prev === 'done' ? 'todo' : prev) });
       return;
     }
     if (!r.ok) {
       // 409/422: the module says why (e.g. «already logged today»), better than a generic failure.
       const said = (r.status === 409 || r.status === 422) && r.error && !r.error.startsWith('HTTP') ? r.error : '';
-      this.host.toast(r.error === 'offline' ? tr('You are offline: try again when you are back online') : said || tr('I couldn\'t mark it'), 'danger');
+      this.host.toast(r.status === 0 ? tr('You are offline: try again when you are back online') : said || tr('I couldn\'t mark it'), 'danger');
       return;
     }
     this.setState(chip, 'done');
     const undo = this.action.undo;
-    this.host.toast(chip.label, 'success', undo ? { label: tr('Cancel'), run: () => this.undo(chip, prev) } : undefined);
+    this.host.toast(chip.label, 'success', undo ? { label: tr('Undo'), run: () => this.undo(chip, prev, String(body['date'] ?? '')) } : undefined);
     this.dispatchEvent(new CustomEvent('logged', { detail: { chip, undone: false }, bubbles: true, composed: true }));
     this.reload();
   }
 
-  private async undo(chip: QuickChip, prev?: QuickChip['state']) {
+  /** `day` = the day it was marked for, when it is not today: without it the undo took away today's mark. */
+  private async undo(chip: QuickChip, prev?: QuickChip['state'], day = '') {
     const u = this.action.undo;
     if (!u) return;
-    const r = await this.host.api(u.method, fillPath(u.path, { id: chip.id }));
+    const r = await this.host.api(u.method, fillPath(u.path, { id: chip.id }), day ? { query: { date: day } } : undefined);
     if (!r.ok) { this.host.toast(tr('Undo failed'), 'danger'); return; }
     this.setState(chip, prev ?? 'todo');
     this.dispatchEvent(new CustomEvent('logged', { detail: { chip, undone: true }, bubbles: true, composed: true }));

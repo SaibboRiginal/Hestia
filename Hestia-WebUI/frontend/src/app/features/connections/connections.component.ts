@@ -44,7 +44,7 @@ export class ConnectionsComponent implements OnDestroy {
     const seen = new Map<string, string>();
     for (const c of this.plugins.connections()) if (!seen.has(c.module)) seen.set(c.module, c.source);
     return [...seen.entries()];
-  });
+  }, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });   // the catalog comes back every minute: the same list is no news
 
   constructor() {
     effect(() => {

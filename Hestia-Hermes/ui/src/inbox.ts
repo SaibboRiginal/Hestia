@@ -309,7 +309,7 @@ export class HermesInbox extends HestiaElement {
       this.applyAnswer(n.id, answer);
       this.host.toast(answer.by && answer.by !== 'webui' ? tr("Already handled by {0}", clientLabel(answer.by)) : tr('Already handled'), 'info');
     } else {
-      this.host.toast(tr("Failed: {0}", r.data?.detail || (r.error && r.error !== 'offline' ? r.error : '') || tr('try again later')), 'danger');
+      this.host.toast(tr("Failed: {0}", r.data?.detail || r.error || tr('try again later')), 'danger');
     }
     void this.loadCounts();
   }

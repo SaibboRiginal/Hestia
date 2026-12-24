@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { ButtonComponent, IconComponent } from '../../ui';
 import { CentralSettingsApi } from './central-settings.api';
 import { tr, TrPipe } from '../../core/i18n';
@@ -70,8 +70,19 @@ export class PlacesEditorComponent implements OnInit {
   readonly found = signal<Record<string, { ok: boolean; label: string }>>({});
 
   constructor() {
-    effect(() => { const v = this.value(); if (!this.dirty()) this.rows.set(this.normalize(v)); });
+    effect(() => {
+      const v = this.normalize(this.value());
+      untracked(() => {
+        if (this.dirty() && same(v) !== this.sent) return;     // typed and not saved (or refused): it stays here
+        this.sent = '';
+        this.dirty.set(false);
+        this.rows.set(v);
+      });
+    });
   }
+
+  /** What was sent to be saved: it is saved when the setting comes back equal. */
+  private sent = '';
 
   ngOnInit() { void this.resolve(); }
 
@@ -116,8 +127,9 @@ export class PlacesEditorComponent implements OnInit {
       used.add(id); r.id = id;
     }
     this.error.set('');
-    this.dirty.set(false);
     this.rows.set(rows);
+    this.sent = same(rows);
+    if (this.sent === same(this.normalize(this.value()))) { this.sent = ''; this.dirty.set(false); return; }   // nothing changed
     this.commit.emit(rows);
     setTimeout(() => void this.resolve(), 1200);
   }
@@ -134,6 +146,8 @@ export class PlacesEditorComponent implements OnInit {
     } catch { /* weather service away: rows stay without the check */ }
   }
 }
+
+const same = (rows: Place[]) => JSON.stringify(rows.map(r => [r.id, r.name, r.address, r.kind]));
 
 function slug(s: string): string {
   return s.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

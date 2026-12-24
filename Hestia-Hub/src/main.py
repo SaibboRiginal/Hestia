@@ -13,7 +13,6 @@ from typing import Any
 
 import requests
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
 
 try:
@@ -60,6 +59,8 @@ from .modules.schemas import (
 
 from hestia_common import input_errors
 from hestia_common.errors import why  # noqa: E402 - after the path of the shared package
+from hestia_common.i18n import t as tr  # noqa: E402
+from hestia_common.web_origin import accept_home_pages  # noqa: E402
 
 logger, log_buffer = setup_service_logging("hestia_hub")
 
@@ -69,8 +70,7 @@ app = FastAPI(title="Hestia Hub", version="1.0.0")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.startup_utils import widen_threadpool  # noqa: E402
 widen_threadpool(app)   # a call waiting for a model or a routed reply never starves the pages
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+accept_home_pages(app)
 registry = ServiceRegistry()
 events = RegistryEvents(
     notify_timeout=float(os.getenv("HUB_NOTIFY_TIMEOUT", "2")),
@@ -489,7 +489,8 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
                         yield line + b"\n"
             except req_lib.RequestException as exc:
                 logger.warning("[🔄] event=hub_stream_interrupted error=%s", exc)
-                yield (b'{"type":"error","message":"stream interrupted"}\n')
+                yield (json.dumps({"type": "error", "message": "stream interrupted",
+                                   "content": tr("I couldn't finish the answer")}, ensure_ascii=False) + "\n").encode()
             finally:
                 upstream.close()   # also runs when the client disconnects (generator closed)
 

@@ -78,16 +78,20 @@ builder.Services.AddSwaggerGen(opts =>
     });
 });
 
+static bool HomePage(string origin) => Uri.TryCreate(origin, UriKind.Absolute, out var u) && LocalAccess.IsHomeHost(u.Host);
+
 // ── CORS ───────────────────────────────────────────────────────────────────
 builder.Services.AddCors(opts =>
 {
     opts.AddDefaultPolicy(policy =>
     {
-        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        // Pages of home only (this site's own pages need no CORS): any other site open in the same browser must not
+        // read the answers, that at home come without a token.
+        policy.SetIsOriginAllowed(HomePage).AllowAnyHeader().AllowAnyMethod();
     });
     opts.AddPolicy("SignalR", policy =>
     {
-        policy.SetIsOriginAllowed(_ => true)
+        policy.SetIsOriginAllowed(HomePage)
               .AllowAnyHeader().AllowAnyMethod().AllowCredentials();
     });
 });

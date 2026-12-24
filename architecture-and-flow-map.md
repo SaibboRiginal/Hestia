@@ -535,6 +535,9 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Oracle tool `atlas_recipe` → Hub → Atlas (on the computer, port 19030) `POST /api/recipes/run` → the page as text; without a
    name, the list of the recipes.
 3. Any caller → Hub → service with a wrong date or number → 422 with the reason (`input_errors`), not a 500.
+4. Page in a browser → port of a service: `Origin` of home (this PC, private address, name without domain) or the same
+   host → answered; any other site → 403 (`web_origin`). Programs and Hub calls have no `Origin`: unchanged.
+5. Site → `GET /api/webui/settings` → Hub → Themis; no answer → 503, the page keeps what it knows and asks again.
 
 ### Areas and modules opened in a turn 2026-12-24 (dossier `docs/work/2026-12-24-oracle-real-ai`)
 1. Message → classifier reads every area with its `when_to_use` (domains, and modules that own none: `athena`, `archive`, `metis`, `webui`) →

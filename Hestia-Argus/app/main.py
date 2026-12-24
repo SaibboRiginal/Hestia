@@ -12,7 +12,6 @@ from typing import AsyncIterator
 
 from hestia_common import input_errors
 from fastapi import FastAPI, Query
-from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from core import context_loader, hub_client
@@ -99,8 +98,8 @@ app = FastAPI(
     lifespan=lifespan,
 )
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 
 # ─────────────────────────────────────────────────────────────────────
 #  MCP tools

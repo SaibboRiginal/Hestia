@@ -13922,6 +13922,26 @@ paths:
         "200": {description: "{ok: true, user_id}"}
         "403": {description: "{ok: false, reason: missing | signature | expired | user}"}
 
+  /api/webui/settings:
+    get:
+      tags: [WebUI]
+      summary: Tone, instructions and how the thinking is shown
+      responses:
+        "200": { description: "{settings: {tone, customPrompt, thinkingDisplay}}" }
+        "503": { description: The settings cannot be read now (never defaults in their place) }
+    put:
+      tags: [WebUI]
+      summary: Change some of them (scope profile, actor webui)
+      responses:
+        "200": { description: "{settings}; settings is null when saved but not readable at this moment" }
+        "503": { description: Not saved }
+  /api/webui/settings/reset:
+    post:
+      tags: [WebUI]
+      summary: Back to the defaults
+      responses:
+        "200": { description: "{settings}" }
+        "503": { description: Not done }
   /api/webui/chat/context:
     get:
       tags: [WebUI]

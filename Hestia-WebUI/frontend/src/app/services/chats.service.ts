@@ -100,6 +100,7 @@ export class ChatsService {
     if (!r.ok) return false;
     await this.session.open(sessionId);
     this.chat.showHistory(r.data?.items ?? [], sessionId);
+    void this.chat.loadPending();
     if (!stay && !this.router.url.startsWith('/chat')) void this.router.navigateByUrl('/chat');
     return true;
   }

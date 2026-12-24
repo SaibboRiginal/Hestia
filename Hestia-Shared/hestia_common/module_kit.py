@@ -356,7 +356,7 @@ class ModuleKit:
     def __init__(self, name: str, *, port: int, api: str, domain: str, title: str, store: str,
                  when_to_use: str, manual: str, tags: Iterable[str] = (), version: str = "1.0.0"):
         from fastapi import FastAPI, Request
-        from fastapi.middleware.cors import CORSMiddleware
+        from .web_origin import accept_home_pages
         from fastapi.responses import JSONResponse
 
         from . import input_errors
@@ -384,7 +384,7 @@ class ModuleKit:
 
         app = FastAPI(title=f"Hestia-{name.capitalize()}", version=self.version)
         input_errors.accept(app)
-        app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+        accept_home_pages(app)
 
         @app.exception_handler(Invalid)
         async def _invalid(_: Request, exc: Invalid):

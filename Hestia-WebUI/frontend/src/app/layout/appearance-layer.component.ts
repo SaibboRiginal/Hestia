@@ -33,7 +33,7 @@ const first = (url: string) => url === '/' || url.startsWith('/today') || url.st
     .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
     .fx { animation: hx-fx-life 11s var(--ease) forwards; }
     @keyframes hx-fx-life { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
-    :host-context([data-motion=off]) .fx { display: none; }
+    :host-context([data-motion=none]) .fx { display: none; }
     .sun { background: radial-gradient(circle at 92% -6%, color-mix(in srgb, var(--accent) 22%, transparent) 0, transparent 38%); }
     @media (prefers-reduced-motion: reduce) { .fx { display: none; } }
   `],

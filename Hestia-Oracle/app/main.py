@@ -7,7 +7,6 @@ import logging
 from pathlib import Path
 import sys
 from fastapi import Body, FastAPI, HTTPException, UploadFile, File, Form, Request
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from typing import Any, Literal, Optional
@@ -38,8 +37,8 @@ app = FastAPI(title="Hestia Oracle Microservice", version="1.0")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.startup_utils import widen_threadpool  # noqa: E402
 widen_threadpool(app)   # a call waiting for a model or a routed reply never starves the pages
-app.add_middleware(CORSMiddleware, allow_origins=[
-                   "*"], allow_methods=["*"], allow_headers=["*"])
+from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
+accept_home_pages(app)
 engine = OracleEngine()
 
 
