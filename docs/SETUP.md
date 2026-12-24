@@ -49,7 +49,8 @@ to free space; a download checks the free disk before starting and resumes after
 **Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role centrale`;
 on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
 command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
-model training plus a small Hub that passes everything to the central one; its Ollama listens on the home network
+model training plus a small Hub that passes everything to the central one, and on Windows Atlas (web search and house
+listings with the PC's Edge, only while the PC is on); its Ollama listens on the home network
 (Linux: systemd drop-in, ufw opened to the LAN for 11434/19021/19014; Windows: `OLLAMA_HOST=0.0.0.0` for the user,
 answer «Allow» if Windows asks). «Use its graphics card» runs the brain's local models there. When the PC is
 off its parts show «Unavailable» and the central's own copy (if any) answers. «Unlink» revokes it. Never open

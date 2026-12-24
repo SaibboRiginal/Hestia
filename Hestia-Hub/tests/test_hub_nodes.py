@@ -84,6 +84,51 @@ class TestRelay:
         assert out["capabilities"]["ui"] == ["http://10.0.0.2:19021/ui/webui/echo.js"]
         assert out["capabilities"]["voice"] == {"api": "/api/voice"}
 
+    def test_program_outside_docker_registers_through_this_hub(self):
+        m = relay.RelayMiddleware(None, {"upstream": "http://c:19001/api", "token": "t", "address": "10.0.0.2",
+                                         "host_modules": relay.host_modules("atlas:19030, ,broken:x")})
+        def registered(name, base):
+            return json.loads(m._registration(json.dumps(
+                {"name": name, "base_url": base, "capabilities": {"mcp_endpoint": base + "/mcp"}}).encode()))
+        out = registered("atlas", "http://host.docker.internal:19030")
+        assert out["base_url"] == "http://10.0.0.2:19001/host/atlas"      # the satellite's address: the central admits it
+        assert out["capabilities"]["mcp_endpoint"] == "http://10.0.0.2:19001/host/atlas/mcp"
+        # another name or another port of the computer gets no way through this Hub
+        assert registered("other", "http://host.docker.internal:19030")["base_url"] == "http://10.0.0.2:19030"
+        assert registered("atlas", "http://host.docker.internal:445")["base_url"] == "http://10.0.0.2:445"
+
+    def test_calls_for_a_program_outside_docker_reach_it(self, monkeypatch):
+        import threading
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        from fastapi import FastAPI
+        from fastapi.testclient import TestClient
+
+        class Atlas(BaseHTTPRequestHandler):
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["Content-Length"])).decode()
+                out = json.dumps({"path": self.path, "body": body}).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(out)
+
+            def log_message(self, *a):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Atlas)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        monkeypatch.setattr(relay, "HOST", "127.0.0.1")
+        app = FastAPI()
+        app.add_middleware(relay.RelayMiddleware, cfg={"upstream": "http://127.0.0.1:1/api", "token": "", "address": "",
+                                                       "host_modules": {"atlas": server.server_port, "off": 1}})
+        client = TestClient(app)
+        got = client.post("/host/atlas/api/web/read?a=1%202", json={"url": "x"})
+        assert got.status_code == 200 and got.json()["path"] == "/api/web/read?a=1%202"
+        assert json.loads(got.json()["body"]) == {"url": "x"}
+        assert client.get("/host/ssh/").status_code == 404
+        assert client.get("/host/off/health").status_code == 502
+        server.shutdown()
+
 
 @pytest.mark.api
 class TestNodesApi:

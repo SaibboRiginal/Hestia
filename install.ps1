@@ -723,7 +723,7 @@ function Find-Python {   # a real Python 3.10-3.13 (not the Microsoft Store plac
 }
 
 function Start-Atlas {
-    if ($script:Role -eq 'satellite') { return }
+    # On every role: on a satellite its Hub hands the calls of the central home to it (HUB_HOST_MODULES).
     $hostFile = Join-Path $Dir 'Hestia-Atlas\host.py'
     if (-not $DryRun -and -not (Test-Path $hostFile)) { return }   # a version from before this step
     Say (T 'Preparing the web search with your Edge...')

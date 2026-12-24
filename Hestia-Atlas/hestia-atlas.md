@@ -74,6 +74,8 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 
 - Windows: the installer prepares it and adds it to the programs that open with Windows (shortcut
   «Hestia - Atlas» in the Startup folder, its own minimised window: closing it stops Atlas). By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
+- On a satellite (Hestia on a Raspberry, Edge on this PC) it starts too, and the PC's small Hub hands it the calls of the
+  central home (`/host/atlas`, see `Hestia-Hub/hestia-hub.md` «Machines»).
 - Linux: `./run_host.sh` (Microsoft Edge needed).
 - `host.py` makes `.venv` (again when `requirements.txt` changes), starts Atlas, restarts it if it stops, one at a time.
   `python host.py --stop` ends it. Log: `data/atlas.log`.
