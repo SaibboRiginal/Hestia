@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-24
 
+- The check before a release also starts Hestia with the memory of a 4 GB Raspberry Pi → `docs/work/2026-10-30-one-click-setup/` [ai]
 - With Claude by subscription as the only brain, photos and PDFs are read too, and Wardrobe, Self care and Expenses get their answers → `docs/work/2026-12-24-claude-subscription-photos/` [ai]
 - Ready for an always-on Raspberry Pi: the installer also says the address to open from the other devices at home, a home name like `hestia.local` works for linking an external AI, and the release checks run on an ARM machine too → `docs/work/2026-10-30-one-click-setup/` [ext-chat]
 - Nothing lost, nothing without an answer: the assistant's commitments survive a restart, expenses in other currencies stay apart from the euros, a statement with the balance column is read right, positions, contacts, stickers and everything else sent on Telegram get an answer, a memory not confirmed for months counts less but never disappears → `docs/work/2026-12-24-nothing-lost/` [ext-chat]
