@@ -952,3 +952,4 @@ The app of phone and tablet takes its pages from the installed Hestia and follow
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»).
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
 Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
+Pictures of those modules only are kept too (300 MB, the oldest leave first), and leave the device at logout.

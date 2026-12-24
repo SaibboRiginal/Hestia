@@ -222,7 +222,7 @@
     /** Another Hestia: everything of the one before goes. */
     async restart() {
       for (const k of ['hestia', 'device', 'key', 'way', 'way-in', 'bot', 'version']) await save(k, undefined);
-      for (const k of await caches.keys()) if (/^hestia-(site-|state|data-)/.test(k)) await caches.delete(k);
+      for (const k of await caches.keys()) if (/^hestia-(site-|state|data-|pictures-)/.test(k)) await caches.delete(k);
       now = null; mem.way = null; mem.hestia = mem.device = mem.bot = mem.version = '';
     },
     install,
