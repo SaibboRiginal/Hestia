@@ -1,6 +1,8 @@
 services:
   iris:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Iris/Dockerfile
     container_name: hestia_iris
     restart: unless-stopped
     ports:

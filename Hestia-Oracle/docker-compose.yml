@@ -1,7 +1,8 @@
 services:
   oracle:
     build:
-      context: .
+      context: ..
+      dockerfile: Hestia-Oracle/Dockerfile
     container_name: hestia_oracle
     restart: always
     ports:

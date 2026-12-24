@@ -5959,6 +5959,7 @@ paths:
     patch:
       tags: [Chronos]
       summary: Move/change/pause an agenda item
+      description: "Only the fields sent change. A new start_at also moves the hour written in the recurrence (BYHOUR); an empty end_at or description removes it (a window keeps its end)."
       servers:
         - url: http://localhost:19007
       parameters:

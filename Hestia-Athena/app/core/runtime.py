@@ -1375,19 +1375,19 @@ class AthenaRuntime:
             return
         self._stop_event.clear()
         self.agenda.register_async(self._agenda_rules, templates=lambda: [agenda_template(
-            "reflect", tr("Make {assistant} reflect on a topic"), service="athena", path="/api/athena/trigger",
+            "reflect", "Make {assistant} reflect on a topic", service="athena", path="/api/athena/trigger",
             type="task", types=["task", "job"], icon="brain",
-            fields={"title": {"type": "string", "label": tr("alt::Topic"), "description": tr("Topic (e.g. 'household expenses')")},
-                    "summary": {"type": "string", "label": tr("Details"), "format": "textarea", "description": tr("What she must consider")}},
-            required=["title"], body={"domain": "cognition"}, title=tr("Reflect: {title}"),
+            fields={"title": {"type": "string", "label": "alt::Topic", "description": "Topic (e.g. 'household expenses')"},
+                    "summary": {"type": "string", "label": "Details", "format": "textarea", "description": "What she must consider"}},
+            required=["title"], body={"domain": "cognition"}, title="Reflect: {title}",
             description="{assistant} thinks about the topic at the chosen time and proposes ideas or actions."),
             agenda_template(
-            "recap", tr("Daily recap"), service="athena", path="/api/athena/recap",
+            "recap", "Daily recap", service="athena", path="/api/athena/recap",
             type="job", types=["job", "task"], icon="note", recurrence="FREQ=DAILY",
-            fields={"moment": {"type": "string", "label": tr("Moment"), "enum": ["morning", "evening"],
+            fields={"moment": {"type": "string", "label": "Moment", "enum": ["morning", "evening"],
                                 "default": "morning",
-                                "description": tr("morning = yesterday in short + today; evening = today + tomorrow")}},
-            required=["moment"], body={"trigger": "agenda"}, title=tr("Recap ({moment})"),
+                                "description": "morning = yesterday in short + today; evening = today + tomorrow"}},
+            required=["moment"], body={"trigger": "agenda"}, title="Recap ({moment})",
             description="A message with how it went and what awaits you. Add the morning one or a second recap.")])
         # Wait for Oracle inside the loop thread: blocking here would hold the
         # FastAPI startup (and /health) for up to 60 s.

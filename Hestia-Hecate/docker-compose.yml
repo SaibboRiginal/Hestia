@@ -1,6 +1,8 @@
 services:
   hecate:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Hecate/Dockerfile
     container_name: hestia_hecate
     restart: always
     environment:

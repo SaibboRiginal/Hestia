@@ -1,7 +1,8 @@
 services:
   hub:
     build:
-      context: ./Hestia-Hub
+      context: .
+      dockerfile: Hestia-Hub/Dockerfile
     container_name: hestia_hub
     restart: unless-stopped
     ports:
@@ -10,12 +11,15 @@ services:
       - HUB_HEALTHCHECK_TIMEOUT=3
       - LOG_HEALTH_ACCESS_MODE=off
       - PYTHONUNBUFFERED=1
+    volumes:
+      - ./Hestia-Hub/data:/code/data
     networks:
       - hestia_net
 
   archive:
     build:
-      context: ./Hestia-Archive
+      context: .
+      dockerfile: Hestia-Archive/Dockerfile
     container_name: hestia_archive
     restart: unless-stopped
     ports:
@@ -38,7 +42,8 @@ services:
 
   hecate:
     build:
-      context: ./Hestia-Hecate
+      context: .
+      dockerfile: Hestia-Hecate/Dockerfile
     container_name: hestia_hecate
     restart: unless-stopped
     ports:
@@ -64,7 +69,8 @@ services:
 
   oracle:
     build:
-      context: ./Hestia-Oracle
+      context: .
+      dockerfile: Hestia-Oracle/Dockerfile
     container_name: hestia_oracle
     restart: unless-stopped
     ports:
@@ -91,7 +97,8 @@ services:
 
   hermes:
     build:
-      context: ./Hestia-Hermes
+      context: .
+      dockerfile: Hestia-Hermes/Dockerfile
     container_name: hestia_hermes
     restart: unless-stopped
     ports:
@@ -116,7 +123,8 @@ services:
 
   telegram:
     build:
-      context: ./Hestia-Telegram
+      context: .
+      dockerfile: Hestia-Telegram/Dockerfile
     container_name: hestia_telegram
     restart: unless-stopped
     env_file:
@@ -164,7 +172,8 @@ services:
 
   dummy:
     build:
-      context: ./Hestia-Dummy
+      context: .
+      dockerfile: Hestia-Dummy/Dockerfile
     container_name: hestia_dummy
     restart: unless-stopped
     ports:

@@ -1,6 +1,8 @@
 services:
   scout:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Scout/Dockerfile
     container_name: hestia_scout
     restart: always
     env_file:

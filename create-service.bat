@@ -58,13 +58,13 @@ if errorlevel 1 (
   echo HUB_API_URL=http://hestia_hub:19001/api
 ) > "%TARGET_DIR%\app\.env"
 
-powershell -NoProfile -Command "$files=@('%TARGET_DIR%\Dockerfile','%TARGET_DIR%\docker-compose.yml','%TARGET_DIR%\app\.env.example'); foreach($f in $files){ $c=Get-Content -Raw $f; $c=$c.Replace('__SERVICE_KEY__','%SERVICE_KEY%').Replace('__SERVICE_PORT__','%SERVICE_PORT%'); Set-Content -NoNewline -Path $f -Value $c }"
+powershell -NoProfile -Command "$files=@('%TARGET_DIR%\Dockerfile','%TARGET_DIR%\docker-compose.yml','%TARGET_DIR%\app\.env.example'); foreach($f in $files){ $c=Get-Content -Raw $f; $c=$c.Replace('__SERVICE_KEY__','%SERVICE_KEY%').Replace('__SERVICE_TITLE__','%SERVICE_TITLE%').Replace('__SERVICE_PORT__','%SERVICE_PORT%'); Set-Content -NoNewline -Path $f -Value $c }"
 if errorlevel 1 (
   echo [!] Failed while replacing template placeholders.
   exit /b 1
 )
 
-echo [✓] Service created at: %TARGET_DIR%
+echo [ok] Service created at: %TARGET_DIR%
 echo [i] Next steps:
 echo     1. cd Hestia-%SERVICE_TITLE%
 echo     2. Edit app\main.py and implement your endpoints/capabilities

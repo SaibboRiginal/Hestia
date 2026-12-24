@@ -136,6 +136,12 @@ const PARTS: Record<string, string> = {
   hera: 'People', demeter: 'Nutrition', lares: 'Home', apollo: 'Images', aphrodite: 'Look', calliope: 'Documents',
   psyche: 'Mood', webui: 'Site', telegram: 'Telegram',
 }
+// How far a change to Hestia is, as on Hestia's own Development page.
+const JOBS: Record<string, string> = {
+  new: 'new', proposed: 'to approve', scheduled: 'scheduled', queued: 'queued', running: 'in progress', reviewing: 'automatic review',
+  waiting_limit: 'waiting for Claude’s limit', awaiting_review: 'changes to review', approved: 'being applied', merging: 'being applied',
+  merged: 'applied', deployed: 'in use', failed: 'failed', rejected: 'rejected', rolled_back: 'undone', no_changes: 'no changes',
+}
 const partOf = (lang: HestiaVoice, name: string): string => tr(lang, PARTS[name.toLowerCase()] ?? name)
 const stateOf = (lang: HestiaVoice, state: string): string => tr(lang, state === 'degraded' ? 'works badly' : 'does not answer')
 const namesOf = (lang: HestiaVoice, st: HestiaStatus, room: number): string => {
@@ -180,6 +186,17 @@ export const parseResult = (result: { content: { type: string; text?: string }[]
 }
 
 
+// How many facts a `memory_note` run by Claude has saved: some may be known already. An answer it cannot read counts as one.
+export const savedBy = (result: unknown): number => {
+  const inner = (result as { content?: unknown } | null)?.content ?? result
+  const blocks = Array.isArray(inner) ? inner : [{ type: 'text', text: typeof inner === 'string' ? inner : JSON.stringify(inner ?? '') }]
+  const out = parseResult({ content: blocks, isError: false }) as { saved?: unknown } | null
+  return Array.isArray(out?.saved) ? out.saved.length : 1
+}
+
+// Claude Code asks for `<address>/mcp`: an address that ends with «/» or already with «/mcp» never answers.
+export const goodAddress = (url: string): boolean => /^https?:\/\/[^\s/]+(?:\/.*[^/])?$/i.test(url) && !/\/mcp$/i.test(url)
+
 // Hidden prompts Claude reads: English; Claude answers in the owner's language (the profile's language rule).
 export const IMPORT_PROMPT =
   "Read your Claude memory about me (my personal CLAUDE.md in ~/.claude and your memory files). " +
@@ -214,7 +231,7 @@ export const fixPrompt = (problem: string): string =>
   "Then check that every part answers, and tell me in one or two lines, in plain words and in my language, " +
   "what was wrong, what you did and whether all is fine now."
 
-type Cfg = { start: HestiaMode; configured: boolean }
+type Cfg = { start: HestiaMode; configured: boolean; wrong: boolean }
 
 // A turn cannot be asked for from inside a command's own hook (the engine refuses it): it is, right after.
 function handToClaude($: EngineInterface, text: string): void {
@@ -235,6 +252,7 @@ async function call($: EngineInterface, tool: string, args: Record<string, unkno
   return value
 }
 
+// By itself, between turns, a Hestia that is off or not yet allowed says nothing: the band already shows it.
 async function loadProfile($: EngineInterface, force = false): Promise<HestiaProfile | null> {
   const cached = await read($, profile)
   const now = await $.clock.now()
@@ -253,7 +271,7 @@ async function loadProfile($: EngineInterface, force = false): Promise<HestiaPro
     await update($, profile, () => fresh)
     return fresh
   } catch (err) {
-    $.ui.toast(tr(await langOf($), 'Unavailable: {error}', { error: (err as Error).message }))
+    if (force) $.ui.toast(tr(await langOf($), 'Unavailable: {error}', { error: (err as Error).message }))
     return cached
   }
 }
@@ -332,6 +350,7 @@ async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<
   await update($, asking, () => null)
   if (next === 'off') return tr(await langOf($), 'Hestia is off: Claude is just Claude again.')
   if (!cfg.configured) return tr(await langOf($), "Hestia's address is missing: set it in /config, section hestia.")
+  if (cfg.wrong) return tr(await langOf($), "Hestia's address must look like http://localhost:19015, with nothing after it: correct it in /config, section hestia.")
   // The profile is read in both modes: its language drives the band; only «hestia» puts its text in the prompt.
   const got = await loadProfile($, true)
   await loadStatus($, true)
@@ -342,7 +361,9 @@ async function setMode($: EngineInterface, cfg: Cfg, next: HestiaMode): Promise<
     : tr(lang, 'Hestia does not answer: Claude keeps answering until it is back.')
 }
 
+let opening = 0
 async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promise<void> {
+  const mine = ++opening // a slow answer never lands in the pane opened after it
   await update($, pane, () => ({ kind, rows: [], error: '', loading: kind !== 'help' }))
   void $.ui.open({ id: PANE, title: tr(await langOf($), `Hestia · ${PANES[kind]}`) })
   if (kind === 'help') return
@@ -366,14 +387,15 @@ async function openPane($: EngineInterface, kind: HestiaPane, query = ''): Promi
     } else {
       const out = (await call($, 'forge_tasks', { limit: 15 })) as Record<string, unknown>
       const list = Array.isArray(out.tasks) ? out.tasks : []
+      const lang = await langOf($)
       rows = list.map((t: Record<string, unknown>) => ({
         title: String(t.request ?? t.title ?? t.id ?? ''),
-        detail: `${String(t.id ?? '').slice(0, 8)} · ${String(t.state ?? '')}`,
+        detail: tr(lang, JOBS[String(t.state ?? '')] ?? String(t.state ?? '')),
       }))
     }
-    await update($, pane, () => ({ kind, rows, error: '' }))
+    if (mine === opening) await update($, pane, () => ({ kind, rows, error: '' }))
   } catch (err) {
-    await update($, pane, () => ({ kind, rows: [], error: (err as Error).message }))
+    if (mine === opening) await update($, pane, () => ({ kind, rows: [], error: (err as Error).message }))
   }
 }
 
@@ -448,6 +470,7 @@ export const register: Register = (on, options) => {
   const cfg: Cfg = {
     start: (['off', 'tools', 'hestia'] as const).find(m => m === options.default_mode) ?? 'off',
     configured: typeof options.url === 'string' && options.url.trim() !== '',
+    wrong: typeof options.url === 'string' && options.url.trim() !== '' && !goodAddress(options.url),
   }
 
   on('session.start', async ($, e, next) => {
@@ -518,7 +541,8 @@ export const register: Register = (on, options) => {
   on('tool.call', async ($, e, next) => {
     const ran = await next(e)
     if (isHestiaTool(e.tool) && e.tool.endsWith('__memory_note') && !ran.isError && ran.deny === undefined) {
-      await update($, notes, n => n + 1)
+      const saved = savedBy(ran.result)
+      await update($, notes, n => n + saved)
     }
     return ran
   })
@@ -542,11 +566,13 @@ export const register: Register = (on, options) => {
       $.ui.toast(text)
     }
     // Dot + a word or two: all fine, or only what is wrong. Pressing it opens the details.
-    const known = lit && cfg.configured && !wait ? st : null
+    const known = lit && cfg.configured && !cfg.wrong && !wait ? st : null
     const login = known?.needsLogin === true
     const broken = known !== null && !login && (!known.online || known.bad.length > 0)
     const [tone, line] = !cfg.configured
       ? ['warning', tr(lang, 'Address missing')]
+      : cfg.wrong
+      ? ['warning', tr(lang, 'Address to correct')]
       : known === null
         ? ['warning', tr(lang, 'Connecting…')]
         : known.needsLogin

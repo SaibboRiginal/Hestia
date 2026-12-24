@@ -1,6 +1,8 @@
 services:
   __SERVICE_KEY__:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-__SERVICE_TITLE__/Dockerfile
     container_name: hestia___SERVICE_KEY__
     restart: unless-stopped
     ports:

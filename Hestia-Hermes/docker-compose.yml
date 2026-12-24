@@ -1,6 +1,8 @@
 services:
   hermes:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Hermes/Dockerfile
     container_name: hestia_hermes
     restart: always
     ports:

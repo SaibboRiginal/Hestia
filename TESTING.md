@@ -174,6 +174,9 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 | 2026-12-24 | A training plan built on words, weights that became zero, a session moved on the same day lost | Hercules `test_three_rounds.py` | Values of the caller used as they came |
 | 2026-12-24 | Pages of any site could call the modules from the browser | Oracle `test_web_origin.py` | CORS with `*` and no check of where a script runs |
 | 2026-12-24 | A mail without a date broke the Email page and was taken again at every turn | Iris `test_letters.py` | No date = older than everything |
+| 2026-12-24 | `up-all.bat` stopped with «cannot find the batch label» for a month; the Raspberry stack could not be built | `tools/governance/check_launchers.py` | No test starts a launcher: three sections were cut out unseen |
+| 2026-12-24 | A repeating rule moved in the agenda went on running at the old hour | Chronos `test_review_rounds.py` | The hour inside the repetition was not moved with the start |
+| 2026-12-24 | An address of Hestia ending with «/» never connected Claude, in silence | `claude plugin test claude-plugins/hestia` | `<address>/mcp` became `//mcp` |
 | 2026-12-24 | «1.250*2» was 2,5 in the search box | WebUI `quick-answers.test.mjs` | Thousands separator read as a decimal point |
 | 2026-12-22 | A note typed with spaces marked the routine by itself | `flows buttons` | The keys of the menu reached the chip under it |
 | 2026-12-22 | One trouble seen by two services became two development proposals | Argus `test_forge_proposer.py` | The area already covered was looked up per service |

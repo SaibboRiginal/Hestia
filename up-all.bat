@@ -1,5 +1,7 @@
 @echo off
 setlocal
+cd /d "%~dp0"
+set "HX_COMPOSE=docker compose -f docker-compose.global.yml"
 rem Messages in the language of Windows when Hestia has a catalog for it (same file as install.ps1), else English.
 
 docker info >nul 2>&1
@@ -22,13 +24,37 @@ goto :restart
 call :say "FULL REBUILD (dependencies changed)..."
 call :say "Clearing the Python cache..."
 for /d /r %%d in (__pycache__) do @if exist "%%d" rmdir /s /q "%%d"
+rem Services named after --build are rebuilt alone: the others keep running.
+set "HX_ARGS="
+:build_args
+shift
+if not "%~1"=="" (
+    set "HX_ARGS=%HX_ARGS% %1"
+    goto :build_args
+)
+if defined HX_ARGS goto :build_up
 call :say "Stopping the running containers first..."
-docker compose -f docker-compose.global.yml down
+%HX_COMPOSE% down
+:build_up
 call :say "Starting with a fresh build..."
-docker compose -f docker-compose.global.yml up -d --build %2 %3 %4 %5
+%HX_COMPOSE% up -d --build%HX_ARGS%
 goto :end
-endlocal
-exit /b 0
+
+:start
+call :say "Bringing up the stopped containers..."
+%HX_COMPOSE% up -d
+if errorlevel 1 goto :end
+call :say "Restarting ALL services to pick up the code changes..."
+%HX_COMPOSE% restart
+goto :end
+
+:restart
+call :say "Restarting: " "%*"
+%HX_COMPOSE% restart %*
+goto :end
+
+:end
+exit /b %errorlevel%
 
 :say
 set "HX_MSG=%~1"

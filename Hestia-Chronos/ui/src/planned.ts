@@ -80,8 +80,9 @@ export class ChronosPlanned extends HestiaElement {
     this.put(r.data);
     return true;
   }
-  private async toggle(l: Line, on: boolean) {
-    if (!await this.change(l.key, { on })) return;
+  private async toggle(l: Line, box: HTMLInputElement) {
+    const on = box.checked;
+    if (!await this.change(l.key, { on })) { box.checked = l.on; return; }
     this.host.toast(on ? tr("All right, I'll start again.") : tr("All right, I'll stop."), 'success', { label: tr('Undo'), run: () => void this.change(l.key, { on: !on }) });
   }
   private async run(l: Line) { this.busy = l.key; await retry(this.host, l.key, tr('Done now')); this.busy = ''; void this.load(); }
@@ -106,7 +107,9 @@ export class ChronosPlanned extends HestiaElement {
     this.asked = { ...r.data!, text: words };
   }
   private async idea(id: string, values: Record<string, string> = {}, draft: any = {}) {
+    const mine = ++this.asks;
     const r = await this.host.api<Proposal>('POST', `${API}/planned/ideas/${id}`, { body: { values, draft } });
+    if (mine !== this.asks) return;      // written further, or put aside, meanwhile
     if (r.ok) this.asked = r.data!; else this.failed(r);
   }
   /** Typing in a field: the sentence follows shortly after, the values are kept at once. */
@@ -115,10 +118,12 @@ export class ChronosPlanned extends HestiaElement {
     a.fields!.forEach(x => { x.value = values[x.field] ?? ''; });
     a.draft = { ...a.draft, values };
     this.requestUpdate();
-    clearTimeout(this.typing);
+    clearTimeout(this.typing); this.asks++;
     this.typing = window.setTimeout(() => void this.idea(a.draft.template, values, a.draft), 350);
   }
   private typing = 0;
+  private asks = 0;
+  private aside() { clearTimeout(this.typing); this.asks++; this.asked = null; }
   private async yes() {
     const a = this.asked!;
     this.busy = 'asked';
@@ -126,7 +131,7 @@ export class ChronosPlanned extends HestiaElement {
       : await this.host.api('POST', `${API}/planned`, { body: { draft: a.draft } });
     this.busy = '';
     if (!r.ok) { this.failed(r); return; }
-    this.asked = null;
+    this.aside();
     this.host.toast(a.kind === 'change' ? tr('Changed') : tr("All right, I'll take care of it."), 'success');
     void this.load();
   }
@@ -176,7 +181,7 @@ export class ChronosPlanned extends HestiaElement {
           ${l.mine && l.can_run && l.on ? html`<button ?disabled=${this.busy === l.key} @click=${() => this.run(l)}>${tr('Do it now')}</button>` : nothing}
           ${l.mine ? html`<button @click=${() => this.drop(l)}>${tr('Remove')}</button>` : nothing}
           ${page ? html`<button @click=${() => this.host.navigate(page, undefined, module)}>${tr('Open the page')}</button>` : nothing}</div></div>
-      <label class="sw"><input type="checkbox" role="switch" aria-label=${l.text} .checked=${l.on} ?disabled=${this.busy === l.key} @change=${(e: any) => this.toggle(l, e.target.checked)}><i></i></label></div>`;
+      <label class="sw"><input type="checkbox" role="switch" aria-label=${l.text} .checked=${l.on} ?disabled=${this.busy === l.key} @change=${(e: any) => this.toggle(l, e.target)}><i></i></label></div>`;
   }
   private group(title: string, rows: Line[]) { return rows.length ? html`<section class="card g"><h2>${title}</h2>${rows.map(l => this.row(l))}</section>` : nothing; }
 
@@ -193,7 +198,7 @@ export class ChronosPlanned extends HestiaElement {
       ${a.fields?.length ? html`<div class="fields">${a.fields.map(f => html`<hxk-field label=${f.label + (f.required ? '' : tr(' (optional)'))} .value=${f.value}
         @change=${(e: CustomEvent) => this.fill({ ...a.draft.values, [f.field]: String(e.detail ?? '') })}></hxk-field>`)}</div>` : nothing}
       <div class="acts">${none ? nothing : html`<hxk-button variant="primary" ?loading=${this.busy === 'asked'} ?disabled=${missing} @click=${() => this.yes()}>${change ? tr("That's fine") : tr('Add')}</hxk-button>`}
-        <hxk-button @click=${() => (this.asked = null)}>${none ? tr('Close') : tr('Cancel')}</hxk-button></div></section>`;
+        <hxk-button @click=${() => this.aside()}>${none ? tr('Close') : tr('Cancel')}</hxk-button></div></section>`;
   }
 
   render() {

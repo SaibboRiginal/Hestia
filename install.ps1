@@ -14,7 +14,7 @@
 [CmdletBinding()]
 param(
     [string]$Dir = '',                 # empty = where it is launched (see below)
-    [string]$Channel = 'stable',      # stable | latest (checked below: no ValidateSet, see the note after param)
+    [string]$Channel = '',             # stable | latest | empty = as the folder is now, stable for a new one (no ValidateSet, see below)
     [switch]$Update,
     [switch]$Repair,
     [switch]$Uninstall,
@@ -75,6 +75,14 @@ if (-not $Dir) {
 }
 # Absolute: docker takes a relative folder for the name of a volume.
 $Dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Dir)
+# No channel given: a re-run keeps the one in use. An installed folder on a branch follows the latest code, one on a
+# tag the releases; without this a repair took a folder on the latest code back to the older release.
+if (-not $Channel) {
+    $Channel = 'stable'
+    if ((Test-Path (Join-Path $Dir '.hestia-install\hardware.json')) -and (Get-Command git -ErrorAction SilentlyContinue)) {
+        if (& git -C $Dir symbolic-ref --quiet HEAD 2>$null) { $Channel = 'news' }
+    }
+}
 # 'latest' is the name people type for the news channel.
 $Channel = switch ($Channel) { 'stable' { 'stable' } 'latest' { 'news' } default { $Channel } }
 if (@('stable', 'news') -notcontains $Channel) { Write-Host (T 'Unknown channel: {0}. Use stable or latest.' $Channel); return }
@@ -728,7 +736,7 @@ function Remove-Hestia {
 Write-Log "install_start uninstall=$([bool]$Uninstall) channel=$Channel dry_run=$([bool]$DryRun) resume=$([bool]$Resume)"
 if ($Uninstall) { Remove-Hestia; exit 0 }
 if ($Resume) { Say (T 'Resuming the install after the restart...') }
-Say (T 'Installing Hestia in {0} (channel {1}).' $Dir $Channel)
+Say (T 'Installing Hestia in {0} (channel {1}).' $Dir ($Channel -replace 'news', 'latest'))
 Test-Preflight
 Resolve-Role
 Install-GitIfMissing;    Set-StepDone 'git'

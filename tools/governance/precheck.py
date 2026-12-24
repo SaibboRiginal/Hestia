@@ -46,6 +46,7 @@ def main() -> int:
         ("Settings read well", ["check_settings_texts.py"]),
         ("Hub tags", ["check_hub_tags.py"]),
         ("Expected test files", ["check_test_sync.py"]),
+        ("Launchers and compose builds", ["check_launchers.py"]),
         ("Every function on Telegram", ["check_telegram.py"]),
     ]
     failed, skipped = [], []

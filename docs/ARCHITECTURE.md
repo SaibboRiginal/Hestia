@@ -755,6 +755,8 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
   «tomorrow» and «today» in UTC.
 - `i18n.localize` translates text keys and labels only: a code (enum value, id) reaches the client as it is. What a person
   reads never holds a technical reason: it says what to do, and the reason goes to the log.
+- **Launchers and compose files** (2026-12-24): every `build:` has the repository as context (the modules need `Hestia-Shared`)
+  and every label a `.bat` jumps to exists. No test starts them: `tools/governance/check_launchers.py` checks both.
 - Web clients (WebUI, plugins) draw minimal stroke icons coloured by intent, never emoji. Data shown by both carries `emoji` (Telegram area markers) and `icon` + `tone` (WebUI). Check: `tools/governance/check_icons.py`.
 - **Texts for people** (2026-10-29): every client groups functions by **area** and shows people's words, never module
   names or prompt text: `hestia_common.areas` (`AREAS`, `area_of`, `for_people`, `module_label`). A tool may declare
@@ -863,7 +865,7 @@ create-service.bat <name> [core|module|integration] [port]
 ```
 
 This creates:
-- `Hestia-<Name>/app/main.py` with `HestiaServiceBase`
+- `Hestia-<Name>/app/main.py` with `HestiaServiceBase` (registration repeated every minute, logs, home-only web pages)
 - `Dockerfile`, `docker-compose.yml`, `requirements.txt`
 - `.env` prefilled with standardized `SERVICE_TYPE`, `SERVICE_TAGS`, and Hub URL
 

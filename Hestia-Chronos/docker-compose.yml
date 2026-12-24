@@ -1,6 +1,8 @@
 services:
   chronos:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Chronos/Dockerfile
     container_name: hestia_chronos
     restart: unless-stopped
     ports:

@@ -6,7 +6,7 @@
  */
 import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
 import { API } from './util';
-import { describeRRule } from './cal/rrule';
+import { describeRRule, firstTime } from './cal/rrule';
 import { ownerLabel } from './cal/models';
 
 const STATES: Record<string, { tone: string; icon: string; text: string }> = {
@@ -74,7 +74,7 @@ export class ChronosStandard extends HestiaElement {
 
   private when(a: any): string {
     const rule = a.recurrence ? describeRRule(a.recurrence) : '';
-    const at = hhmm(a.start_at);
+    const at = /FREQ=(MINUTELY|HOURLY)|BYHOUR=\d+,/.test(a.recurrence || '') ? '' : hhmm(a.start_at && firstTime(a.start_at, a.recurrence).toISOString());
     const flex = a.flex?.earliest && a.flex?.latest ? tr(' · flexible {0}–{1}', a.flex.earliest, a.flex.latest) : '';
     return [rule, at && a.type !== 'window' ? tr('at {0}', at) : '', ].filter(Boolean).join(' ') + flex;
   }

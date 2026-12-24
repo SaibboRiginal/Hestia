@@ -74,7 +74,7 @@ export class ChronosCalMonth extends LitElement {
         const k = dayKey(d);
         // a window ending exactly at midnight does not belong to the next day
         if (!(ev.end && ev.end.getTime() === d.getTime() && ev.start < d)) (map.get(k) ?? map.set(k, []).get(k)!).push(ev);
-        d = new Date(d.getTime() + DAY_MS);
+        d = addDays(d, 1);
         if (!ev.end) break;
       }
     }

@@ -1,5 +1,6 @@
 /** <hermes-today-widget> — «Deliveries today»: notifications of today, held, failed, waiting for an answer. */
 import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { clientName } from './deliveries';
 import { API, hermesStyles, todayStart } from './util';
 
 export class HermesTodayWidget extends HestiaElement {
@@ -38,7 +39,7 @@ export class HermesTodayWidget extends HestiaElement {
         ${s.pending ? html`<hxk-badge tone="accent">${s.pending} ${tr("waiting")}</hxk-badge>` : nothing}
         ${!s.failed && !s.held && !s.pending ? html`<span class="small muted">${tr("all delivered")}</span>` : nothing}
       </div>
-      ${small || !clients.length ? nothing : html`<div class="small muted truncate">${clients.map(([n, c]) => `${n} ${c.delivered}`).join(' · ')}</div>`}
+      ${small || !clients.length ? nothing : html`<div class="small muted truncate">${clients.map(([n, c]) => `${clientName(n)} ${c.delivered}`).join(' · ')}</div>`}
     </div>`;
   }
 }

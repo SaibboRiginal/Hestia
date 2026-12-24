@@ -19,15 +19,6 @@ export const OUTCOMES: Record<string, { label: string; tone: string }> = {
   discarded: { label: tr('f::discarded'), tone: 'neutral' },
 };
 
-/** Gate factors in display order (weights come from the API). */
-export const FACTORS: Array<{ key: string; label: string; inverse?: boolean }> = [
-  { key: 'urgency', label: tr('Urgency') },
-  { key: 'usefulness', label: tr('Utilities') },
-  { key: 'novelty', label: tr('News') },
-  { key: 'confidence', label: tr('Confidence') },
-  { key: 'interruption_cost', label: tr('Trouble'), inverse: true },
-];
-
 export function when(iso?: string | number | null): string {
   if (!iso) return '–';
   const d = typeof iso === 'number' ? new Date(iso * 1000) : new Date(iso);

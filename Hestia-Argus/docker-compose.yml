@@ -1,6 +1,8 @@
 services:
   argus:
-    build: .
+    build:
+      context: ..
+      dockerfile: Hestia-Argus/Dockerfile
     container_name: hestia_argus
     restart: unless-stopped
     ports:

@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { callsHer } from '../hooks/register'
+import { callsHer, goodAddress, savedBy } from '../hooks/register'
 
 // The engine beneath the mod: Hestia's MCP answers like Hestia-MCP does (text block + structuredContent).
 const answers: Record<string, unknown> = {
@@ -287,4 +287,21 @@ test('called by name in a new chat she is on for that very message; never after 
   await $.command.run({ command: 'hestia', args: '' } as any)
   await $.prompt.submit({ text: 'Ciao Hestia', origin: { kind: 'composer' } } as any)
   expect((await $.tool.check({ tool: TOOL, input: {} } as any)).decision).toBe('deny')
+})
+
+test('an address that cannot answer is said at once', { options: { url: 'http://localhost:19015/', default_mode: 'off' } }, async ($, on) => {
+  engine(on)
+  expect(['http://localhost:19015', 'https://h.example.org', 'https://x.org/hestia'].every(goodAddress)).toBe(true)
+  expect(['http://localhost:19015/', 'http://localhost:19015/mcp', 'localhost:19015', 'https://x.org/a/'].some(goodAddress)).toBe(false)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  const { text } = await $.command.run({ command: 'hestia', args: 'on' } as any)
+  expect(text).toMatch(/http:\/\/localhost:19015/)
+})
+
+test('memories saved by Claude are counted one by one', async () => {
+  expect(savedBy({ content: [{ type: 'text', text: '{"saved":[{"fact":"a"},{"fact":"b"}]}' }] })).toBe(2)
+  expect(savedBy([{ type: 'text', text: '{"saved":[],"skipped":["a"]}' }])).toBe(0)
+  expect(savedBy('{"saved":[1,2,3]}')).toBe(3)
+  expect(savedBy({ saved: [1] })).toBe(1)
+  expect(savedBy('Saved.')).toBe(1)
 })

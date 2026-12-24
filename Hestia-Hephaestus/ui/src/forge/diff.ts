@@ -12,7 +12,7 @@ export function parseDiff(text: string): DiffFile[] {
   let f: DiffFile | null = null;
   let h: DiffHunk | null = null;
   let o = 0, n = 0;
-  for (const line of (text || '').split('\n')) {
+  for (const line of (text || '').replace(/\n$/, '').split('\n')) {
     if (line.startsWith('diff --git ')) {
       const m = /^diff --git a\/(.*) b\/(.*)$/.exec(line);
       f = { path: m?.[2] ?? line.slice(11), oldPath: m?.[1] ?? '', status: 'M', binary: false, added: 0, deleted: 0, hunks: [] };
@@ -153,7 +153,7 @@ export class HephaestusDiff extends LitElement {
           <header @click=${() => this.toggle(f, shown.length)}>
             ${icon(c ? 'chevron-right' : 'chevron-down', 15)}
             <span class="st" data-st=${f.status}>${f.status}</span>
-            <span class="path">${f.status === 'R' ? html`<s>${f.oldPath}</s> → ` : nothing}${f.path}</span>
+            <span class="path" title=${f.path}><bdi>${f.status === 'R' ? html`<s>${f.oldPath}</s> → ` : nothing}${f.path}</bdi></span>
             <span class="cnt"><b class="a">+${f.added}</b> <b class="d">−${f.deleted}</b></span>
           </header>
           ${c ? nothing : f.binary ? html`<div class="empty">${tr("Binary file.")}</div>` : this.mode === 'unified'

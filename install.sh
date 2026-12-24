@@ -27,7 +27,7 @@ default_dir() {
   printf '%s' "$here/Hestia"
 }
 HESTIA_DIR="${HESTIA_DIR:-$(default_dir)}"
-CHANNEL="${HESTIA_CHANNEL:-stable}"
+CHANNEL="${HESTIA_CHANNEL:-}"   # empty = as the folder is now (resolve_channel), stable for a new one
 ACTION="install"
 RAM_GB=0
 FREE_GB=0
@@ -116,7 +116,7 @@ usage() {
   cat <<'TXT'
 Hestia installer (Linux, macOS)
   --dir PATH            install folder (default: where you launch it; a Hestia folder is used as it is)
-  --channel stable      latest release, ready-made images (default)
+  --channel stable      latest release, ready-made images (default for a new install; a re-run keeps yours)
   --channel latest      latest code on main, built here
   --lang CODE           language of the messages, e.g. en, it (default: the computer's)
   --update / --repair   same as no option: resume, repair, update
@@ -511,6 +511,14 @@ write_hardware() {
   log "hardware gpu=\"$gpu\" vram_gb=${vram:-0} role=$ROLE lan_ip=$LAN_IP"
 }
 
+# A re-run keeps the channel in use: an installed folder on a branch follows the latest code, one on a tag the
+# releases. Without this a repair took a folder on the latest code back to the older release.
+resolve_channel() {
+  CHANNEL=stable
+  if [ -f "$HESTIA_DIR/.hestia-install/hardware.json" ] && has git \
+    && git -C "$HESTIA_DIR" symbolic-ref --quiet HEAD >/dev/null 2>&1; then CHANNEL=news; fi
+}
+
 # ── machines: role, LAN address, link to the central one (docs/work/2026-10-30-one-click-setup §4.0) ─────────────
 resolve_role() {
   if [ -z "$ROLE" ]; then   # a re-run keeps the role chosen before
@@ -827,6 +835,7 @@ parse_args() {
   load_texts
   # Absolute: docker takes a relative folder for the name of a volume.
   case "$HESTIA_DIR" in /*) ;; \~|\~/*) HESTIA_DIR="$HOME${HESTIA_DIR#\~}" ;; .) HESTIA_DIR="$PWD" ;; *) HESTIA_DIR="$PWD/${HESTIA_DIR#./}" ;; esac
+  [ -n "$CHANNEL" ] || resolve_channel
   case "$CHANNEL" in latest) CHANNEL=news ;; esac
   case "$CHANNEL" in stable|news) ;; *) fail "$(t "unknown channel: {0} (stable or latest)" "$CHANNEL")" ;; esac
   case "$ROLE" in ''|all|central|satellite) ;; *) fail "$(t "unknown role: {0} (all, central or satellite)" "$ROLE")" ;; esac
@@ -850,7 +859,7 @@ main() {
   log "install_start action=$ACTION channel=$CHANNEL dry_run=$DRY_RUN"
   detect_os
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
-  say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "$CHANNEL")"
+  say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
   preflight
   resolve_role
   ensure_git;    state_mark git

@@ -29,7 +29,9 @@ export function parseRRule(rule?: string | null): RepeatModel {
   const known = new Set(['FREQ', 'INTERVAL', 'BYDAY', 'UNTIL', 'COUNT']);
   const freq = (parts['FREQ'] || '').toUpperCase();
   if (!['MINUTELY', 'HOURLY', 'DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(freq)
-      || Object.keys(parts).some(k => !known.has(k))) {
+      || Object.keys(parts).some(k => !known.has(k))
+      // «the first Monday of the month», «every working day»: the form has no place for them and would lose them
+      || (parts['BYDAY'] && (freq !== 'WEEKLY' || parts['BYDAY'].split(',').some(d => !(WEEKDAYS as readonly string[]).includes(d))))) {
     return { ...m, freq: 'custom', raw: body };
   }
   m.freq = freq as Freq;
@@ -69,7 +71,7 @@ export function describeRRule(rule?: string | null): string {
   if (m.freq === 'DAILY' && m.interval === 1) s = tr('Every day');
   if (m.freq === 'WEEKLY' && m.byday.length) s += `: ${m.byday.map(d => WEEKDAY_LABELS[d]).join(', ')}`;
   if (m.count) s += tr(', {0} times', m.count);
-  else if (m.until) s += tr(", until {0}", new Date(m.until).toLocaleDateString(locale()));
+  else if (m.until) s += tr(", until {0}", new Date(`${m.until}T12:00:00`).toLocaleDateString(locale()));
   return s;
 }
 
@@ -90,9 +92,18 @@ function describeCustom(raw: string): string {
   return s;
 }
 
+/** When a rule happens on its first day: one that names its hour («BYHOUR=8») ignores the time of its start. */
+export function firstTime(startAt: string, rule?: string | null): Date {
+  const d = new Date(startAt), hour = /BYHOUR=(\d+)(?:;|$)/i.exec(rule ?? ''), minute = /BYMINUTE=(\d+)(?:;|$)/i.exec(rule ?? '');
+  if (hour) d.setHours(+hour[1], minute ? +minute[1] : d.getMinutes(), 0, 0);
+  return d;
+}
+
 /** Moving a whole weekly series by N days must also move its BYDAY list. */
-export function shiftByDay(rule: string | null | undefined, days: number): string | null | undefined {
-  if (!rule || days % 7 === 0) return rule;
+export function shiftByDay(rule: string | null | undefined, days: number, monthDay = 0): string | null | undefined {
+  if (!rule || !days) return rule;
+  if (monthDay) rule = rule.replace(/BYMONTHDAY=\d+(?=;|$)/i, `BYMONTHDAY=${monthDay}`);
+  if (days % 7 === 0) return rule;
   return rule.replace(/BYDAY=([A-Z,]+)/i, (_, list: string) => {
     const shifted = list.split(',').map(d => {
       const i = WEEKDAYS.indexOf(d.toUpperCase() as never);
