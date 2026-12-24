@@ -49,7 +49,8 @@ to free space; a download checks the free disk before starting and resumes after
 **Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role centrale`;
 on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
 command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
-model training plus a small Hub that passes everything to the central one; its Ollama listens on the home network
+model training plus a small Hub that passes everything to the central one, and on Windows Atlas (web search and house
+listings with the PC's Edge, only while the PC is on); its Ollama listens on the home network
 (Linux: systemd drop-in, ufw opened to the LAN for 11434/19021/19014; Windows: `OLLAMA_HOST=0.0.0.0` for the user,
 answer «Allow» if Windows asks). «Use its graphics card» runs the brain's local models there. When the PC is
 off its parts show «Unavailable» and the central's own copy (if any) answers. «Unlink» revokes it. Never open
@@ -123,7 +124,7 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 | Forge behaviour | `HEPHAESTUS_FORGE_*` in `Hestia-Hephaestus/app/.env` | Engine order, auto-rollback, deploy command. |
 | WebUI hardening | `WEBUI_ADMIN_SECRET`, `WEBUI_SECRET_KEY`, `WEBUI_ICS_KEY` in the root `.env` | See [`Hestia-WebUI/hestia-webui.md`](../Hestia-WebUI/hestia-webui.md). |
 | Remote WebUI access | `cloudflare-tunnel.bat` | Cloudflare tunnel to port 19015: quick (random URL) or named (`CLOUDFLARE_TUNNEL_NAME` + `CLOUDFLARE_TUNNEL_HOSTNAME`). |
-| Resilient web fetching | Run Atlas on the host: `Hestia-Atlas/run_host.bat` / `run_host.sh` (port 19030, Edge installed) | Browser-assisted page fetching for modules. |
+| Web search and listings (Atlas) | Windows: nothing, the installer starts it with the computer (it adds Python 3.12 if missing). Linux: `Hestia-Atlas/run_host.sh`, with Microsoft Edge | Port 19030. Pages opened in your own Edge, no account or key. Log: `Hestia-Atlas/data/atlas.log`. |
 | Raspberry Pi core | `ARCHIVE_DATABASE_URL` in the root `.env`, then `docker compose -f docker-compose.rpi.yml up -d --build` | Always-on services only, external Postgres. |
 
 ## Self-development (Forge)

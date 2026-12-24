@@ -74,7 +74,10 @@ WebUI, Telegram) and **satellites** (voice and model training near a video card)
   `/api/*` call (except `/api/logs`) to the central, streams included; registrations get the token and their
   addresses rewritten `http://hestia_echo:19021` → `http://<HUB_NODE_ADDRESS>:19021` (base URL and absolute URLs in
   capabilities; compose publishes the same port). Central unreachable → `502 {"detail": "central Hub unreachable"}`,
-  log `[🔄] event=hub_relay_upstream_unreachable`. The satellite's modules keep `HUB_API_URL=http://hestia_hub:19001/api`.
+  log `[🔄] event=hub_relay_upstream_unreachable`.
+  **Programs outside Docker** (`HUB_HOST_MODULES`, `atlas:19030`): Atlas listens on its computer only, so the relay
+  registers it as `http://<HUB_NODE_ADDRESS>:19001/host/atlas` and hands `/host/atlas/*` to it; other names → 404, not
+  running → 502. No other port opens on the home network. The satellite's modules keep `HUB_API_URL=http://hestia_hub:19001/api`.
 - **Scollega**: `DELETE /api/nodes/{id}` revokes the token and drops that satellite's instances from the table.
 - Docker Desktop hides the caller's IP, so the token, not the source address, is what admits a satellite.
 

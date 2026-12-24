@@ -116,13 +116,14 @@ def test_a_listing_with_the_antibot_script_is_not_a_blocked_page():
 
 
 @pytest.mark.unit
-def test_the_page_reading_tool_works_outside_the_endpoint(monkeypatch):
-    """Called as a function, the endpoint got FastAPI's ``Query`` objects as defaults: every page failed."""
+def test_the_page_reading_tool_gives_words_not_html(monkeypatch):
+    """The tool answered with the whole HTML of the page, and called as a function it failed on every page."""
     from app import main
     seen = {}
-    monkeypatch.setattr(main, "fetch_html", lambda **kw: seen.update(kw) or {"status": "ok"})
-    assert main._fetch_mcp_handler("https://example.com", 600) == (True, {"status": "ok"})
-    assert seen["timeout_seconds"] == 120 and isinstance(seen["wait_ms"], int) and isinstance(seen["strategy"], str)
+    monkeypatch.setattr(main, "run_in_edge", lambda work, seconds: seen.update(s=seconds) or {"title": "T", "text": "words"})
+    tool = next(t for t in main._atlas_mcp_tools if t.name == "fetch_url")
+    assert tool.handler(url="https://example.com") == (True, {"title": "T", "text": "words"})
+    assert seen["s"] == 15 and tool.path == "/api/web/read"
 
 
 @pytest.mark.unit
@@ -143,9 +144,7 @@ class TestStartsOnTheComputer:
         from pathlib import Path
         root = Path(__file__).resolve().parents[1]
         code = (root / "app" / "main.py").read_text(encoding="utf-8")
-        env = (root / ".env.example").read_text(encoding="utf-8")
-        assert 'host.docker.internal:19030"' in code and '"FETCH_PORT", "19030"' in code
-        assert "host.docker.internal:19030" in env and "FETCH_PORT=19030" in env
+        assert 'host.docker.internal:19030"' in code and "or 19030)" in (root / "host.py").read_text(encoding="utf-8")
         assert '"19030:' not in (root.parent / "docker-compose.global.yml").read_text(encoding="utf-8")
 
     @pytest.mark.parametrize("url", ["file:///C:/Users/me/secret.txt", "edge://settings", "javascript:alert(1)"])

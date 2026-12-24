@@ -1,0 +1,22 @@
+{
+  "name": "bing",
+  "title": "Search the web (Bing)",
+  "site": "www.bing.com",
+  "description": "Results of a search: title, link and snippet, without a model reading the page.",
+  "params": {"q": {"description": "What to search for", "required": true}},
+  "steps": [
+    {"op": "goto", "url": "https://www.bing.com/search?q={q}"},
+    {"op": "wait", "selector": "li.b_algo, .b_no", "ms": 5000}
+  ],
+  "extract": {
+    "results": {
+      "selector": "li.b_algo", "all": true, "limit": 10,
+      "fields": {
+        "title": {"selector": "h2 a", "required": true},
+        "url": {"selector": "h2 a", "attr": "href", "required": true},
+        "snippet": {"selector": ".b_caption p"}
+      }
+    },
+    "none": {"selector": ".b_no"}
+  }
+}

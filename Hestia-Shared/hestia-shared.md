@@ -741,3 +741,5 @@ number goes. `search.named` finds nobody for a text made only of signs.
 The catalog of the texts holds the names of the export sections too («Appointments and reminders», «Activities»): the label is
 written in plain English in the module and translated where it is shown.
 `transfer` answers the same way for a section that cannot be described.
+
+**2026-12-23** (dossier `docs/work/2026-12-23-web-search-own-browser`): Italian texts of Atlas's recipes and of the installer step that starts it.

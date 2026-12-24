@@ -7,6 +7,9 @@ pairing) and ``HUB_NODE_ADDRESS`` (this machine's LAN address):
 - forwards each registration to the central with the token, rewriting the module's address
   (``http://hestia_echo:19021`` → ``http://<HUB_NODE_ADDRESS>:19021``: compose publishes the same port), so the
   central routes to it over the LAN;
+- opens the way to the programs that run on this computer outside Docker (``HUB_HOST_MODULES``, today Atlas with the
+  owner's Edge): they listen on this computer only, so they register as ``http://<HUB_NODE_ADDRESS>:19001/host/<name>``
+  and this Hub hands them the calls. Only the names and ports listed there: never another program of the computer;
 - forwards everything else (routes, streams, discovery, long polls) to the central as it is: the central decides,
   including the way back to this machine's own modules.
 
@@ -22,6 +25,10 @@ from urllib.parse import quote, urlsplit, urlunsplit
 
 import requests
 
+HOST = "host.docker.internal"
+HUB_PORT = 19001
+HOST_PATH = "/host/"
+
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
 NODE_HEADER = "X-Hestia-Node-Token"
@@ -34,7 +41,14 @@ def config() -> dict[str, str] | None:
     if not upstream:
         return None
     return {"upstream": upstream, "token": os.getenv("HUB_NODE_TOKEN", "").strip(),
-            "address": os.getenv("HUB_NODE_ADDRESS", "").strip()}
+            "address": os.getenv("HUB_NODE_ADDRESS", "").strip(),
+            "host_modules": host_modules(os.getenv("HUB_HOST_MODULES", ""))}
+
+
+def host_modules(text: str) -> dict[str, int]:
+    """``atlas:19030,other:19031`` → name → port of the programs reached outside Docker."""
+    pairs = (item.strip().partition(":") for item in text.split(","))
+    return {name: int(port) for name, _, port in pairs if name and port.isdigit()}
 
 
 def rewrite(base_url: str, address: str) -> str:
@@ -49,14 +63,15 @@ def rewrite(base_url: str, address: str) -> str:
 class RelayMiddleware:
     """ASGI middleware: in satellite mode every ``/api/*`` request goes to the central Hub."""
 
-    def __init__(self, app, cfg: dict[str, str]):
+    def __init__(self, app, cfg: dict[str, Any]):
         self.app = app
         self.cfg = cfg
         self.session = requests.Session()
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        if scope["type"] != "http" or not path.startswith("/api/") or path.startswith("/api/logs"):
+        to_host = path.startswith(HOST_PATH)
+        if scope["type"] != "http" or path.startswith("/api/logs") or not (to_host or path.startswith("/api/")):
             return await self.app(scope, receive, send)
         body = b""
         while True:
@@ -65,7 +80,7 @@ class RelayMiddleware:
             if not message.get("more_body"):
                 break
         from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
-        status, headers, chunks = await run_in_threadpool(self._forward, scope, body)
+        status, headers, chunks = await run_in_threadpool(self._to_host if to_host else self._forward, scope, body)
         await send({"type": "http.response.start", "status": status, "headers": headers})
         async for chunk in iterate_in_threadpool(iter(chunks)):   # streams (chat NDJSON) flow as they come
             await send({"type": "http.response.body", "body": chunk, "more_body": True})
@@ -76,30 +91,36 @@ class RelayMiddleware:
         # The address as it was written: the decoded one would turn an encoded «?» of a name into a query.
         raw = (scope.get("raw_path") or b"").decode("latin-1").split("?", 1)[0]
         sent = raw[len("/api"):] if raw.startswith("/api/") else quote(path, safe="/:@!$&'()*+,;=~")
-        query = scope.get("query_string", b"").decode()
-        url = f"{self.cfg['upstream']}{sent}" + (f"?{query}" if query else "")
-        headers = {k.decode(): v.decode() for k, v in scope.get("headers", []) if k.decode().lower() not in HOP_HEADERS}
+        headers = _headers(scope)
         if path in ("/registry/register", "/registry/deregister"):
             body = self._registration(body)
             headers[NODE_HEADER] = self.cfg["token"]
         try:
-            resp = self.session.request(scope["method"], url, data=body or None, headers=headers, stream=True,
-                                        timeout=(5, 900))
+            resp = self._send(scope, self.cfg["upstream"] + sent, body, headers)
         except requests.RequestException as exc:
             logger.warning("[🔄] event=hub_relay_upstream_unreachable path=%s error=%s", path, str(exc)[:200])
-            payload = json.dumps({"detail": "central Hub unreachable"}).encode()
-            return 502, [(b"content-type", b"application/json")], [payload]
+            return _error(502, "central Hub unreachable")
         if path == "/registry/register" and resp.status_code >= 400:
             logger.warning("event=hub_relay_register_refused status=%s", resp.status_code)
-        out_headers = [(k.lower().encode(), v.encode()) for k, v in resp.headers.items()
-                       if k.lower() not in HOP_HEADERS and k.lower() != "content-encoding"]
+        return _answer(resp)
 
-        def chunks():
-            try:
-                yield from (c for c in resp.iter_content(8192) if c)
-            finally:
-                resp.close()
-        return resp.status_code, out_headers, chunks()
+    def _to_host(self, scope, body: bytes) -> tuple[int, list[tuple[bytes, bytes]], Any]:
+        """``/host/<name>/<path>`` → that program on this computer, when it is one of the listed ones."""
+        raw = (scope.get("raw_path") or b"").decode("latin-1").split("?", 1)[0] or quote(scope["path"])
+        name, _, rest = raw[len(HOST_PATH):].partition("/")
+        port = self.cfg.get("host_modules", {}).get(name)
+        if not port:
+            return _error(404, "no such module on this machine")
+        try:
+            return _answer(self._send(scope, f"http://{HOST}:{port}/{rest}", body, _headers(scope)))
+        except requests.RequestException as exc:
+            logger.warning("[🔄] event=hub_relay_host_module_unreachable name=%s error=%s", name, str(exc)[:200])
+            return _error(502, f"{name} is not running on this machine")
+
+    def _send(self, scope, url: str, body: bytes, headers: dict[str, str]):
+        query = scope.get("query_string", b"").decode()
+        return self.session.request(scope["method"], url + (f"?{query}" if query else ""), data=body or None,
+                                    headers=headers, stream=True, timeout=(5, 900))
 
     def _registration(self, body: bytes) -> bytes:
         try:
@@ -108,9 +129,35 @@ class RelayMiddleware:
             return body
         if isinstance(data, dict) and data.get("base_url"):
             old = str(data["base_url"]).rstrip("/")
-            new = rewrite(old, self.cfg["address"])
+            name = str(data.get("name") or "")
+            port = self.cfg.get("host_modules", {}).get(name)
+            parts = urlsplit(old)
+            if port and self.cfg["address"] and (parts.hostname, parts.port) == (HOST, port):
+                new = f"http://{self.cfg['address']}:{HUB_PORT}{HOST_PATH}{name}"
+            else:
+                new = rewrite(old, self.cfg["address"])
             data = _replace_prefix(data, old, new)      # base_url and absolute URLs in capabilities (mcp, ui)
         return json.dumps(data).encode()
+
+
+def _headers(scope) -> dict[str, str]:
+    return {k.decode(): v.decode() for k, v in scope.get("headers", []) if k.decode().lower() not in HOP_HEADERS}
+
+
+def _error(status: int, detail: str) -> tuple[int, list[tuple[bytes, bytes]], list[bytes]]:
+    return status, [(b"content-type", b"application/json")], [json.dumps({"detail": detail}).encode()]
+
+
+def _answer(resp) -> tuple[int, list[tuple[bytes, bytes]], Any]:
+    out_headers = [(k.lower().encode(), v.encode()) for k, v in resp.headers.items()
+                   if k.lower() not in HOP_HEADERS and k.lower() != "content-encoding"]
+
+    def chunks():
+        try:
+            yield from (c for c in resp.iter_content(8192) if c)
+        finally:
+            resp.close()
+    return resp.status_code, out_headers, chunks()
 
 
 def _replace_prefix(value, old: str, new: str):

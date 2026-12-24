@@ -19,6 +19,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-23
 
+- The assistant searches the web for real, in your own Edge and without outside services: it reads the first pages, gives their links and says so when it cannot search; on Windows it starts by itself with the computer, also when Hestia lives on a Raspberry and the PC is linked to it → `docs/work/2026-12-23-web-search-own-browser/` [ext-chat]
 - «Not available» no longer stays written while the assistant answers, and the visit to a house already past is told as past, the menu button no longer covers the title of «Spaces» on phone and tablet → `docs/work/2026-12-23-clients-final-check/` [ext-chat]
 - Before deleting something you ask for in chat the assistant now asks: Yes, Yes for this chat, or No; or tell it to do it without asking. A manual mode asks before every change. The old setting was on and did nothing → `docs/work/2026-12-23-ask-before-deleting/` [ext-chat]
 - The last security note of GitHub is solved, and a very long page, mail or message no longer slows down Scout, the expenses, the documents and the chat; a year next to a price is no longer read as part of the price → `docs/work/2026-12-23-github-notices/` [ext-chat]
