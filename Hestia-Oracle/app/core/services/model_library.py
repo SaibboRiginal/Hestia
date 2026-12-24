@@ -171,14 +171,26 @@ RECOMMENDED_MEMORY = [
     {"model": "embeddinggemma:300m", "size_gb": 0.62, "good": "The same model at full precision."},
     {"model": "qwen3-embedding:0.6b", "size_gb": 0.64, "good": "Reads many languages, needs more memory."},
     {"model": "bge-m3:567m", "size_gb": 1.2, "good": "Many languages, heavier."},
+    {"model": "qwen3-embedding:8b", "size_gb": 4.7, "good": "Large, for long documents."},
+    {"model": "qwen3-embedding:4b", "size_gb": 2.5, "good": "Large, for long documents."},
 ]
+#: The first one is the advice for that kind of computer (Marko 2026-12-24: «it depends on the device»). The large ones
+#: never first: on short memories they do not find better.
+_MEMORY_FOR = {"small": (0, 1, 2, 3), "normal": (1, 0, 2, 3), "strong": (1, 4, 5, 3)}
+
+
+def recommended_memory(hw: dict | None) -> list[dict[str, Any]]:
+    """The memory models for this computer, best first; a computer not measured gets the light ones."""
+    ram, vram = (float((hw or {}).get(k) or 0) for k in ("ram_gb", "vram_gb"))
+    kind = "strong" if vram >= 8 else "normal" if ram >= 7 or vram else "small"
+    return [RECOMMENDED_MEMORY[i] for i in _MEMORY_FOR[kind]]
 
 
 def recommended(use: str, hw: dict | None = None, limit: int = 4) -> list[dict[str, Any]]:
     """The recommended models that suit this computer: ``[{model, text, size_gb, fit}]``, best first."""
     from core.services import llm_setup
     if use == "embedding":
-        rows = RECOMMENDED_MEMORY
+        rows = recommended_memory(hw)
     else:
         rows = list({m["model"]: m for t in reversed(llm_setup.CATALOG) for m in t["chat"]}.values())
 

@@ -141,6 +141,9 @@ def test_fit(size, hw, want):
 def test_recommended_only_what_suits_the_computer(monkeypatch):
     memory = [r["model"] for r in lib.recommended("embedding", PI)]
     assert memory[0] == "embeddinggemma:300m-qat-q4_0" and "bge-m3:567m" not in memory
+    for pc in ({"ram_gb": 16, "vram_gb": 0, "free_gb": 200}, {"ram_gb": 64, "vram_gb": 16, "free_gb": 200}):
+        assert lib.recommended("embedding", pc)[0]["model"] == "embeddinggemma:300m"
+    assert "qwen3-embedding:8b" in [r["model"] for r in lib.recommended("embedding", pc)]    # offered, never first
     assert lib.recommended("chat", PI) == []                   # 4 GB: no chat model is worth recommending
     assert llm_setup.recommend(0, 3.7)["model"] == "" and llm_setup.recommend(16, 64)["model"] == "qwen3:14b"
 

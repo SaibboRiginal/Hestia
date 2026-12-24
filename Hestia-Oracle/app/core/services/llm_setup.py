@@ -47,14 +47,14 @@ CHAT_CHAINS = ("fast", "strong", "code", "vision")
 def recommend(vram_gb: float = 0, ram_gb: float = 0) -> dict[str, Any]:
     """Tier for the detected hardware, its preselected chat model and the recipe to preselect. A computer whose
     memory cannot hold the tier's model (a 4 GB Raspberry Pi) gets none preselected: the cloud answers there."""
-    from core.services.model_library import RECOMMENDED_MEMORY, fit
+    from core.services.model_library import fit, recommended_memory
     vram = float(vram_gb or 0)
     tier = next(t for t in CATALOG if vram <= t["max_vram"])
     first = tier["chat"][0]
     model = "" if fit(first["size_gb"], {"ram_gb": ram_gb, "vram_gb": vram}) == "heavy" else first["model"]
     recipe = "both" if vram >= 8 else ("cloud" if float(ram_gb or 0) and float(ram_gb) < 12 else "both")
     return {"tier": tier["tier"], "label": tier["label"], "chat": tier["chat"], "model": model,
-            "embedding": RECOMMENDED_MEMORY[0], "recipe": recipe}
+            "embedding": recommended_memory({"ram_gb": ram_gb, "vram_gb": vram})[0], "recipe": recipe}
 
 
 def local_models(vram_gb: float = 0) -> list[dict[str, Any]]:
