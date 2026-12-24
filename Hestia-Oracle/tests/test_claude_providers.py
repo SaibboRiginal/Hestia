@@ -111,6 +111,50 @@ class TestClaudeCliProvider:
             with pytest.raises(RuntimeError):
                 self._prov().ask("haiku", "", "p")
 
+    def _stream(self, answer):
+        lines = [{"type": "system", "subtype": "init"}, {"type": "assistant", "message": {}},
+                 {"type": "result", "result": answer, "is_error": False}]
+        return NS(returncode=0, stdout="\n".join(json.dumps(x) for x in lines), stderr="")
+
+    @pytest.mark.parametrize("mime,kind", [("image/jpeg", "image"), ("application/pdf", "document")])
+    def test_files_travel_inside_the_message(self, mime, kind):
+        with patch("agents.providers.claude_cli.shutil.which", return_value="/usr/bin/claude"), \
+                patch("agents.providers.claude_cli.subprocess.run", return_value=self._stream("a receipt")) as run:
+            assert self._prov().ask_with_attachment("haiku", "sys", b"\xff\xd8", mime, "what?") == "a receipt"
+        cmd = run.call_args.args[0]
+        assert cmd[cmd.index("--input-format") + 1] == cmd[cmd.index("--output-format") + 1] == "stream-json"
+        assert cmd[cmd.index("--tools") + 1] == ""
+        block, text = json.loads(run.call_args.kwargs["input"])["message"]["content"]
+        assert block == {"type": kind, "source": {"type": "base64", "media_type": mime, "data": "/9g="}}
+        assert text["text"] == "what?"
+
+    def test_stream_without_a_result_raises(self):
+        proc = NS(returncode=0, stdout='{"type":"system"}\n', stderr="")
+        with patch("agents.providers.claude_cli.shutil.which", return_value="/usr/bin/claude"), \
+                patch("agents.providers.claude_cli.subprocess.run", return_value=proc):
+            with pytest.raises(RuntimeError):
+                self._prov().ask_with_attachment("haiku", "", b"x", "image/png", "p")
+
+    def test_the_gateway_reaches_the_subscription_without_tools(self, monkeypatch):
+        """With Claude's subscription as the only brain, the modules' photo readings go through it (no tools)."""
+        from core.services import llm_chains, llm_gateway, llm_providers
+        monkeypatch.setattr(llm_chains, "chain_steps", lambda uc: [{"provider": "claude", "model": "haiku"}])
+        monkeypatch.setattr(llm_providers, "available", lambda name: (True, "ok"))
+        monkeypatch.setattr("agents.providers.get_provider", lambda name: self._prov())
+        body = {"use_case": "wardrobe.photo", "messages": [
+            {"role": "system", "content": "sys"},
+            {"role": "user", "content": [{"type": "text", "text": "which garment?"},
+                                         {"type": "image_url", "image_url": {"url": "data:image/webp;base64,QUJD"}}]}]}
+        with patch("agents.providers.claude_cli.shutil.which", return_value="/usr/bin/claude"), \
+                patch("agents.providers.claude_cli.subprocess.run", return_value=self._stream("a shirt")) as run:
+            out = llm_gateway.chat(body)
+            assert out["choices"][0]["message"]["content"] == "a shirt"
+            block, text = json.loads(run.call_args.kwargs["input"])["message"]["content"]
+            assert block["source"] == {"type": "base64", "media_type": "image/webp", "data": "QUJD"}
+            assert text["text"] == "which garment?"
+            with pytest.raises(llm_gateway.LLMGatewayError):      # tools: Forge has its own way
+                llm_gateway.chat({**body, "tools": [{"type": "function"}]})
+
 
 @pytest.mark.unit
 def test_cli_env_has_no_api_keys(monkeypatch):
