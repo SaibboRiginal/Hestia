@@ -17,7 +17,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import quote
 
+from hestia_common import model_fit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.model_fit import FIT_ORDER as _FIT_ORDER, fit
 
 logger = logging.getLogger("hestia_oracle.model_library")
 
@@ -26,10 +28,6 @@ REGISTRY = "https://registry.ollama.ai"
 HUGGINGFACE = "https://huggingface.co"
 TIMEOUT = 12
 MAX_VERSIONS = 60
-#: Memory kept for the system and Hestia's own modules (measured on a 4 GB Raspberry Pi: about 2 GB).
-RESERVED_GB = 2.2
-#: Disk that must stay free after a download.
-DISK_MARGIN_GB = 1.5
 _PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,95}"
 NAME_RE = re.compile(rf"(?:(?:hf\.co|huggingface\.co)/{_PART}/{_PART}|{_PART}/{_PART}|{_PART})(?::{_PART})?")
 
@@ -173,14 +171,26 @@ RECOMMENDED_MEMORY = [
     {"model": "embeddinggemma:300m", "size_gb": 0.62, "good": "The same model at full precision."},
     {"model": "qwen3-embedding:0.6b", "size_gb": 0.64, "good": "Reads many languages, needs more memory."},
     {"model": "bge-m3:567m", "size_gb": 1.2, "good": "Many languages, heavier."},
+    {"model": "qwen3-embedding:8b", "size_gb": 4.7, "good": "Large, for long documents."},
+    {"model": "qwen3-embedding:4b", "size_gb": 2.5, "good": "Large, for long documents."},
 ]
+#: The first one is the advice for that kind of computer (Marko 2026-12-24: «it depends on the device»). The large ones
+#: never first: on short memories they do not find better.
+_MEMORY_FOR = {"small": (0, 1, 2, 3), "normal": (1, 0, 2, 3), "strong": (1, 4, 5, 3)}
+
+
+def recommended_memory(hw: dict | None) -> list[dict[str, Any]]:
+    """The memory models for this computer, best first; a computer not measured gets the light ones."""
+    ram, vram = (float((hw or {}).get(k) or 0) for k in ("ram_gb", "vram_gb"))
+    kind = "strong" if vram >= 8 else "normal" if ram >= 7 or vram else "small"
+    return [RECOMMENDED_MEMORY[i] for i in _MEMORY_FOR[kind]]
 
 
 def recommended(use: str, hw: dict | None = None, limit: int = 4) -> list[dict[str, Any]]:
     """The recommended models that suit this computer: ``[{model, text, size_gb, fit}]``, best first."""
     from core.services import llm_setup
     if use == "embedding":
-        rows = RECOMMENDED_MEMORY
+        rows = recommended_memory(hw)
     else:
         rows = list({m["model"]: m for t in reversed(llm_setup.CATALOG) for m in t["chat"]}.values())
 
@@ -238,7 +248,6 @@ def search(q: str = "", use: str = "chat", limit: int = 30, hw: dict | None = No
 
 # ── Versions and sizes ──────────────────────────────────────────────────────
 
-_FIT_ORDER = ("ok", "", "slow", "heavy", "disk")
 _UNITS = {"KB": 1e-6, "MB": 1e-3, "GB": 1.0, "TB": 1e3}
 
 
@@ -377,46 +386,16 @@ def versions(name: str, use: str = "", hardware: dict | None = None) -> dict[str
 
 # ── Does it suit this computer ──────────────────────────────────────────────
 
-def fit(size_gb: float, hardware: dict | None) -> str:
-    """``ok`` · ``slow`` (does not fit the graphics card, it runs partly on the processor) · ``heavy`` (more than the
-    memory left beside Hestia) · ``disk`` (more than the free disk) · ``''`` = computer unknown."""
-    hw = hardware or {}
-    ram, vram, free = (float(hw.get(k) or 0) for k in ("ram_gb", "vram_gb", "free_gb"))
-    if free and size_gb + DISK_MARGIN_GB > free:
-        return "disk"
-    if not ram and not vram:
-        return ""
-    need = size_gb * 1.2 + 0.3                         # the file plus the text being read
-    if vram and need <= vram:
-        return "ok"
-    left = max(0.0, ram - RESERVED_GB)
-    if not vram and need <= left:
-        return "ok"
-    return "slow" if vram and need <= vram + left else "heavy"
-
-
 #: The same words for the assistant (tool ``models_search``).
 FIT_LEGEND = {"ok": "suits this computer", "slow": "bigger than the graphics card, slower",
               "heavy": "more than the free memory, probably too slow or fails", "disk": "not enough free disk"}
 
-_hardware: tuple[float, dict] = (0.0, {})
-
 
 def hardware(provider: str = "ollama", url: str = "") -> dict[str, Any]:
-    """This computer's memory, graphics card and free disk, from Hephaestus; {} when the models run on another
-    computer of the house (never measured) or it does not answer."""
-    global _hardware
+    """This computer's memory, graphics card and free disk; {} when the models run on another computer of the house
+    (never measured)."""
     from core.services import llm_setup
     if not llm_setup.runs_here(provider, url):
         return {}
-    now = time.monotonic()
-    if _hardware[1] and now - _hardware[0] < 60:
-        return _hardware[1]
     from hestia_common.module_kit import Hub
-    try:
-        state = Hub(os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")).ok("hephaestus", "GET", "api/setup/state", timeout=5)
-    except Exception as exc:
-        logger.info("[🔄] event=model_library_hardware_unknown error=%s", str(exc)[:160])
-        return _hardware[1]
-    _hardware = (now, dict((state or {}).get("hardware") or {}))
-    return _hardware[1]
+    return model_fit.hardware(Hub(os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")))

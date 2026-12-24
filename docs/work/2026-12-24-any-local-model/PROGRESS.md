@@ -6,5 +6,7 @@
 - [x] `<hxk-models>` in the SDK; setup and Brain → Models use it
 - [x] Tests, docs, swagger, Italian texts
 - [x] Tried with a real Ollama and in a browser
-- [ ] PR merged
-- [ ] Listening and Voice: any speech model too (separate PR)
+- [x] PR merged (#215)
+- [x] Listening and Voice: any speech model too, tried with a real model and a real voice, in the setup and in Engines
+- [x] A model not on the computer is not «available» (seen on the Raspberry)
+- [ ] Second PR merged

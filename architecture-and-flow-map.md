@@ -368,6 +368,7 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    the key works in a second; only if that fails `hestia_oracle` is re-created through the Docker API and waited for) →
    Oracle `setup/test` (model from the service's own list); choice → Oracle `setup/apply` → Themis `oracle.providers`
    (a found program becomes a block) and `oracle.chains` (actor user) → Oracle `setup/pull` (Ollama downloads only).
+   Any listening model or voice: the same element → Echo `/api/voice/library*` → Hugging Face → `hestia_common.downloads`.
    Any other local model: `<hxk-models>` (setup and Brain → Models) → plugin proxy → Oracle `/api/ui/models/library*` →
    Ollama library, its registry and Hugging Face (names and sizes) + Hephaestus `/api/setup/state` (memory, disk) →
    Ollama `/api/pull` through `hestia_common.downloads`.

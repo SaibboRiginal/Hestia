@@ -3,14 +3,16 @@ import { IconComponent, SpinnerComponent } from '../../ui';
 import { PluginsService } from '../plugins/plugins.service';
 import { TrPipe } from '../../core/i18n';
 
-/** An Ollama a model can be downloaded with (``url`` only when it is not a provider yet). */
+/** What the model is for: the brain (Oracle's search) or the voice (Echo's). */
+export type ModelUse = 'chat' | 'embedding' | 'listen' | 'voice';
+/** A program a model can be downloaded with (``url`` only when it is not a provider yet). */
 export interface ModelTarget { provider: string; label: string; url?: string; }
 export interface ModelPick { provider: string; model: string; }
 type ModelsElement = HTMLElement & { host?: object; use?: string; targets?: ModelTarget[]; query?: string; box?: boolean; chosen?: string };
 
 /**
  * <hx-models> — any local model, searched and downloaded where it is chosen: the kit element `<hxk-models>` of the
- * plugin SDK (the same one of Brain → Models) with Oracle's host, inside the guided setup.
+ * plugin SDK (the same one of Brain → Models and Voice → Engines) with its module's host, inside the guided setup.
  * Dossier docs/work/2026-12-24-any-local-model.
  */
 @Component({
@@ -33,7 +35,7 @@ type ModelsElement = HTMLElement & { host?: object; use?: string; targets?: Mode
 })
 export class ModelsComponent implements OnDestroy {
   private plugins = inject(PluginsService);
-  use = input<'chat' | 'embedding'>('chat');
+  use = input<ModelUse>('chat');
   targets = input<ModelTarget[]>([]);
   /** The text of the list's own search box; ``box``: the element draws its own (no list above it). */
   query = input<string>('');
@@ -67,7 +69,7 @@ export class ModelsComponent implements OnDestroy {
     if (!customElements.get('hxk-models') && !(await this.plugins.loadSdk())) { this.state.set('error'); return; }
     if (this.el) return;
     const el = document.createElement('hxk-models') as ModelsElement;
-    Object.assign(el, this.values(), { host: this.plugins.host('oracle') });
+    Object.assign(el, this.values(), { host: this.plugins.host(['listen', 'voice'].includes(this.use()) ? 'echo' : 'oracle') });
     el.addEventListener('pick', e => this.picked.emit((e as CustomEvent<ModelPick>).detail));
     el.addEventListener('done', e => this.done.emit((e as CustomEvent<ModelPick>).detail));
     el.addEventListener('dropped', e => this.dropped.emit((e as CustomEvent<ModelPick>).detail));

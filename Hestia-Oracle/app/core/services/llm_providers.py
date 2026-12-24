@@ -12,6 +12,7 @@ from __future__ import annotations
 import logging
 import os
 import re
+import time
 from typing import Any
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -142,8 +143,38 @@ def class_config(name: str) -> dict[str, Any]:
     return config
 
 
-def available(name: str) -> tuple[bool, str]:
-    """Whether a provider can be called now (key present, CLI logged in…) — no network probe."""
+_installed: dict[str, tuple[float, frozenset[str] | None]] = {}
+
+
+def forget_installed() -> None:
+    """A model was downloaded or removed: the next question reads the list again."""
+    _installed.clear()
+
+
+def missing_model(name: str, model: str) -> bool:
+    """An Ollama that answers and does not have *model*. The list is kept for half a minute (a few seconds when the
+    model is missing: it may be on its way); an Ollama that does not answer says nothing about its models."""
+    import requests
+    if not model:
+        return False
+    now = time.monotonic()
+    want = model if ":" in model.rsplit("/", 1)[-1] else f"{model}:latest"
+    when, have = _installed.get(name, (0.0, None))
+    if not when or now - when > (30 if have is None or want.lower() in have else 5):
+        try:
+            resp = requests.get(f"{url(name)}/api/tags", timeout=3)
+            resp.raise_for_status()
+            have = frozenset(str(m.get("name") or "").lower() for m in (resp.json() or {}).get("models") or [])
+        except Exception as exc:
+            logger.info("[🔄] event=llm_installed_models_unknown provider=%s error=%s", name, str(exc)[:160])
+            have = None
+        _installed[name] = (now, have)
+    return have is not None and want.lower() not in have
+
+
+def available(name: str, model: str = "") -> tuple[bool, str]:
+    """Whether a provider can be called now (key present, CLI logged in…); with *model*, on an Ollama, also whether
+    that model is there."""
     prov = get(name)
     if prov is None:
         return False, f"provider '{name}' not configured"
@@ -155,6 +186,8 @@ def available(name: str) -> tuple[bool, str]:
     if ptype in ("claude_cli", "llamacpp"):   # CLI login / server health probe (cached)
         from agents.providers import get_provider
         return get_provider(name).available()
+    if ptype == "ollama" and missing_model(name, model):
+        return False, tr("{0} is not on the computer yet: download it.", model)
     return True, "ok"
 
 

@@ -38,6 +38,9 @@ class _Resp:
     def json(self):
         return self._data
 
+    def raise_for_status(self):
+        pass
+
 
 @pytest.fixture(autouse=True)
 def web(monkeypatch):
@@ -138,6 +141,9 @@ def test_fit(size, hw, want):
 def test_recommended_only_what_suits_the_computer(monkeypatch):
     memory = [r["model"] for r in lib.recommended("embedding", PI)]
     assert memory[0] == "embeddinggemma:300m-qat-q4_0" and "bge-m3:567m" not in memory
+    for pc in ({"ram_gb": 16, "vram_gb": 0, "free_gb": 200}, {"ram_gb": 64, "vram_gb": 16, "free_gb": 200}):
+        assert lib.recommended("embedding", pc)[0]["model"] == "embeddinggemma:300m"
+    assert "qwen3-embedding:8b" in [r["model"] for r in lib.recommended("embedding", pc)]    # offered, never first
     assert lib.recommended("chat", PI) == []                   # 4 GB: no chat model is worth recommending
     assert llm_setup.recommend(0, 3.7)["model"] == "" and llm_setup.recommend(16, 64)["model"] == "qwen3:14b"
 
@@ -213,3 +219,26 @@ def test_vectors_of_any_width_fill_the_archive_column():
     assert len(_fit_embedding([1.0] * 1024)) == 768 and _fit_embedding([]) == []
     same = [0.5] * 768
     assert _fit_embedding(same) == same
+
+
+def test_a_model_not_on_the_computer_is_not_available(monkeypatch):
+    """Raspberry 2026-12-24: Ollama answered but had no memory model, and the chain said «available» (404 on every call)."""
+    import requests
+    monkeypatch.setattr(llm_providers, "get", lambda name: {"name": name, "type": "ollama", "url": "http://o"})
+    monkeypatch.setattr(llm_providers, "url", lambda name: "http://o")
+    rows = [{"name": "bge-m3:567m"}, {"name": "gemma:latest"}]
+    monkeypatch.setattr(requests, "get", lambda *a, **k: _Resp(data={"models": rows}))
+    llm_providers.forget_installed()
+    assert llm_providers.available("ollama", "bge-m3:567m")[0] and llm_providers.available("ollama", "gemma")[0]
+    ok, why = llm_providers.available("ollama", "qwen3-embedding:0.6b")
+    assert not ok and "qwen3-embedding:0.6b" in why
+    rows.append({"name": "qwen3-embedding:0.6b"})
+    llm_providers.forget_installed()                       # what a finished download does
+    assert llm_providers.available("ollama", "qwen3-embedding:0.6b")[0]
+
+    def down(*a, **k):
+        raise requests.ConnectionError("off")
+    monkeypatch.setattr(requests, "get", down)
+    llm_providers.forget_installed()
+    assert llm_providers.available("ollama", "anything")[0]   # not known: tried, as before
+    llm_providers.forget_installed()

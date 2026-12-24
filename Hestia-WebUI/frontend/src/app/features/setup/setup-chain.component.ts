@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, model, out
 import { FormsModule } from '@angular/forms';
 import { UI } from '../../ui';
 import { PickItem, SetupPickComponent } from './setup-pick.component';
-import { ModelPick, ModelsComponent, ModelTarget } from './models.component';
+import { ModelPick, ModelsComponent, ModelTarget, ModelUse } from './models.component';
 import { tr, TrPipe } from '../../core/i18n';
 
 /** A program to install when nothing is found (Ollama, LM Studio…). */
@@ -103,7 +103,7 @@ export function keyStep(key: string, home: string): { provider: string; model: s
     @if (tab() === 'locale') {
       <section class="pane">
         @if (homeItems().length) {
-          <app-setup-pick [items]="homeItems()" [selected]="home()" [limit]="5"  [placeholder]="library() && targets().length ? ('Search any model' | tr) : ('Search' | tr)" (picked)="pickHome($event)"
+          <app-setup-pick [items]="homeItems()" [selected]="home()" [limit]="5"  [placeholder]="library() && targets().length ? (library() === 'voice' ? ('Search any voice' | tr) : ('Search any model' | tr)) : ('Search' | tr)" (picked)="pickHome($event)"
                           [trial]="trial()" [trialState]="itemTrial('h|')" (tried)="tryItem('h|' + $event)"
                           (searched)="query.set($event)" [missing]="library() && targets().length ? ('Not on this computer yet.' | tr) : ''" />
         } @else if (!(library() && targets().length)) {
@@ -252,8 +252,8 @@ export class SetupChainComponent {
   homeEmpty = input<string>(tr('I found nothing on this computer or in the network.'));
   programs = input<HomeProgram[]>([]);
   hosts = input<string[]>([]);
-  /** Any other local model can be searched and downloaded here: what for ('' = not in this step) and with which Ollama. */
-  library = input<'' | 'chat' | 'embedding'>('');
+  /** Any other local model can be searched and downloaded here: what for ('' = not in this step) and with which program. */
+  library = input<'' | ModelUse>('');
   targets = input<ModelTarget[]>([]);
   /** A model chosen from the search: it is being downloaded, so no program lists it yet. */
   fetched = output<string>();

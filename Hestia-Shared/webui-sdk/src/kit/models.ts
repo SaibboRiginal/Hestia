@@ -2,12 +2,12 @@
  * <hxk-models> — any local model, searched, measured and downloaded where it is chosen
  * (docs/work/2026-12-24-any-local-model; Marko 2026-12-24: «if I want to download a model, it must download it»).
  *
- * One element for the guided setup (Models, Memory) and for Brain → Models. It talks only to Oracle
- * (`/api/ui/models/library…`): the recommended models first, then what the Ollama library and Hugging Face have for the
+ * One element for the guided setup (Models, Memory, Listening, Voice), Brain → Models and Voice → Engines. It talks to
+ * the module that owns the use, same doors: Oracle (`/api/ui/models/library…`) or Echo (`/api/voice/library…`): the recommended models first, then what the Ollama library and Hugging Face have for the
  * text typed. A row opens on its versions, each with its size and whether it suits the computer; «Download» starts there
  * and shows its progress, «Stop» gives it up.
  *
- * Properties: `host` (Oracle's host API), `use` ('chat' | 'embedding'), `targets` (the Ollama programs it can go to:
+ * Properties: `host` (that module's host API), `use` ('chat' | 'embedding' | 'listen' | 'voice'), `targets` (the programs it can go to:
  * {provider, label, url?}), `query` (the text of the page's own search box), `box` (draw a search box here instead),
  * `chosen` ('provider|model' in use).
  * Events: `pick` (detail {provider, model}: chosen, downloading or already there), `done` (downloaded), `dropped`
@@ -24,7 +24,6 @@ interface Version { model: string; tag: string; size_gb: number; fit: '' | 'ok' 
 interface Opened { busy?: boolean; error?: string; use?: string; all?: boolean; versions?: Version[]; }
 interface Pull { id: string; what: string; state: string; size: number; done: number; eta_s?: number | null; error?: string; }
 
-const API = '/api/ui/models/library';
 const FEW = 5;
 const SOON = 450;      // ms after the last key before asking
 
@@ -87,12 +86,14 @@ export class HxkModels extends LitElement {
 
   updated(changed: Map<string, unknown>) {
     if (!this.host) return;
-    if (changed.has('host') || changed.has('use')) { void this.look(); void this.installed(); void this.progress(); }
+    if (changed.has('host') || changed.has('use')) { void this.look(); if (!this.speech) void this.installed(); void this.progress(); }
     else if (changed.has('query') || changed.has('typed') || (changed.has('box') && changed.get('box') !== undefined)) this.later();
     if (changed.has('targets') && this.target >= this.targets.length) this.target = 0;
   }
 
   private get to(): ModelTarget { return this.targets[this.target] || { provider: 'ollama', label: 'Ollama' }; }
+  private get speech(): boolean { return this.use === 'listen' || this.use === 'voice'; }
+  private get api(): string { return this.speech ? '/api/voice/library' : '/api/ui/models/library'; }
   private get text(): string { const t = (this.box ? this.typed : this.query || '').trim(); return t.length > 1 ? t : ''; }
   private where() { return { provider: this.to.provider, ...(this.to.url ? { url: this.to.url } : {}) }; }
 
@@ -105,12 +106,13 @@ export class HxkModels extends LitElement {
   private async look() {
     const n = ++this.ask;
     this.busy = true;
-    const r = await this.host.api('GET', API, { query: { q: this.text, use: this.use, ...this.where() } });
+    const r = await this.host.api('GET', this.api, { query: { q: this.text, use: this.use, ...this.where() } });
     if (n !== this.ask) return;
     this.busy = false;
     this.all = false;
     this.opened = {};
     this.rows = r.ok ? r.data.models || [] : [];
+    if (r.ok && r.data.installed) this.have = r.data.installed;
     this.best = r.ok ? r.data.recommended || [] : [];
     this.detail = r.ok ? r.data.detail || '' : r.error || tr('Not available right now');
     const exact = this.rows!.find(m => m.exact);
@@ -119,6 +121,11 @@ export class HxkModels extends LitElement {
   }
 
   private async installed() {
+    if (this.speech) {
+      const r = await this.host.api('GET', this.api, { query: { q: this.text, use: this.use } });
+      if (r.ok) this.have = r.data.installed || [];
+      return;
+    }
     const r = await this.host.api('GET', '/api/ui/models/list', { query: { provider: this.to.provider } });
     this.have = r.ok ? r.data.models || [] : [];     // a program not linked yet: nothing known, nothing said
   }
@@ -128,7 +135,7 @@ export class HxkModels extends LitElement {
     this.open = m.name;
     if (this.opened[m.name]?.versions) return;
     this.opened = { ...this.opened, [m.name]: { busy: true } };
-    const r = await this.host.api('GET', `${API}/versions`,
+    const r = await this.host.api('GET', `${this.api}/versions`,
       { query: { name: m.tag ? `${m.name}:${m.tag}` : m.name, use: this.use, ...this.where() } });
     this.opened = { ...this.opened, [m.name]: r.ok ? { versions: r.data.versions || [], use: r.data.use }
       : { error: r.data?.detail || r.error || tr('Not available right now') } };
@@ -140,7 +147,7 @@ export class HxkModels extends LitElement {
     this.failed = '';
     if (this.has(v.model)) { this.tell('pick', { provider: to.provider, model: v.model }); return; }
     this.starting = v.model;
-    const r = await this.host.api('POST', `${API}/downloads`, { body: { model: v.model, use: this.use, ...this.where() } });
+    const r = await this.host.api('POST', `${this.api}/downloads`, { body: { model: v.model, use: this.use, ...this.where() } });
     this.starting = '';
     if (!r.ok) { this.failed = r.data?.detail || r.error || tr('Failed: try again.'); return; }
     const d = r.data?.download || {};
@@ -151,7 +158,7 @@ export class HxkModels extends LitElement {
   }
 
   private async stop(p: Pull) {
-    const r = await this.host.api('POST', `${API}/downloads/cancel`, { body: { id: p.id } });
+    const r = await this.host.api('POST', `${this.api}/downloads/cancel`, { body: { id: p.id } });
     if (!r.ok) { this.failed = r.data?.detail || r.error || tr('Failed: try again.'); return; }
     const mine = this.mine.get(p.id);
     this.mine.delete(p.id);
@@ -161,7 +168,7 @@ export class HxkModels extends LitElement {
 
   /** Read the downloads, then again every two seconds while one is running. */
   private async progress() {
-    const r = await this.host.api('GET', `${API}/downloads`);
+    const r = await this.host.api('GET', `${this.api}/downloads`);
     if (r.ok) this.pulls = r.data.downloads || [];
     for (const [id, what] of [...this.mine]) {
       const p = this.pulls.find(x => x.id === id);
@@ -186,7 +193,7 @@ export class HxkModels extends LitElement {
     return this.have.some(h => h.toLowerCase() === m || h.toLowerCase() === `${m}:latest`);
   }
   private pullOf(model: string): Pull | undefined {
-    const id = this.to.provider === 'ollama' ? `ollama:${model}` : `ollama@${this.to.provider}:${model}`;
+    const id = this.speech ? `library:${model}` : this.to.provider === 'ollama' ? `ollama:${model}` : `ollama@${this.to.provider}:${model}`;
     return this.pulls.find(p => p.id === id && ['queued', 'running', 'paused'].includes(p.state));
   }
   private gb(n: number): string {
@@ -244,18 +251,20 @@ export class HxkModels extends LitElement {
     const shown = this.all ? rows : rows.slice(0, FEW);
     // a running download whose row is not on screen (another search, the page opened again) stays in sight on top
     const seen = new Set([...this.best, ...(this.opened[this.open]?.versions || [])].map(v => v.model));
-    const running = this.pulls.filter(p => ['queued', 'running'].includes(p.state) && !seen.has(p.what));
+    // of this search only: the engines of the voice download other files too
+    const running = this.pulls.filter(p => ['queued', 'running'].includes(p.state) && (!this.speech || p.id.startsWith('library:'))
+      && !seen.has(p.what) && !seen.has(p.id.slice(8)) && (!this.speech || this.use === 'voice' === p.id.endsWith('.onnx')));
     return html`<div class="box">
-      ${this.box ? html`<input class="search" type="search" autocomplete="off" spellcheck="false" aria-label=${tr('Search any model')} placeholder=${tr('Search any model or paste its name')}
+      ${this.box ? html`<input class="search" type="search" autocomplete="off" spellcheck="false" aria-label=${tr('Search any model')} placeholder=${this.use === 'voice' ? tr('Search any voice') : tr('Search any model or paste its name')}
         .value=${this.typed} @input=${(e: Event) => { this.typed = (e.target as HTMLInputElement).value; }} />` : nothing}
       ${this.targets.length > 1 ? html`<label class="to">${tr('Download on')}
         <select @change=${(e: Event) => { this.target = Number((e.target as HTMLSelectElement).value); this.have = []; void this.installed(); void this.look(); }}>
           ${this.targets.map((t, i) => html`<option value=${i} ?selected=${i === this.target}>${t.label}</option>`)}</select></label>` : nothing}
       ${this.failed ? html`<p class="err" role="alert">${this.failed}</p>` : nothing}
-      ${running.length ? html`<div class="m">${running.map(p => this.version({ model: p.what, tag: '', size_gb: 0, fit: '' }, p.what))}</div>` : nothing}
+      ${running.length ? html`<div class="m">${running.map(p => this.version({ model: this.speech ? p.id.slice(8) : p.what, tag: '', size_gb: 0, fit: '' }, p.what))}</div>` : nothing}
       ${!this.rows ? html`<hxk-state kind="loading"></hxk-state>` : html`
         ${this.best.length ? html`<h4>${tr('pl::Recommended')}</h4><div class="m">${this.best.map(v => this.version(v, v.model, (v as any).text))}</div>` : nothing}
-        ${rows.length ? html`<h4>${this.text ? tr('To download, from the internet') : tr('The most used, to download')}</h4>` : nothing}
+        ${rows.length ? html`<h4>${this.text ? tr('To download, from the internet') : this.use === 'voice' ? tr('Other voices, from the internet') : tr('The most used, to download')}</h4>` : nothing}
         ${shown.map(m => this.card(m))}
         ${rows.length > shown.length ? html`<button class="link" @click=${() => { this.all = true; }}>${tr('Show all ({0})', rows.length)}</button>` : nothing}
         ${this.busy ? html`<p role="status">${tr('Searching…')}</p>` : this.detail ? html`<p>${this.detail}</p>` : nothing}`}

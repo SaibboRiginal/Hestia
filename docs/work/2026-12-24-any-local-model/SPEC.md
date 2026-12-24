@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (Marko 2026-12-24, on the Memory step of the setup of his Raspberry: «Deve essere dinamico. Se io voglio scaricare un modello, deve scaricarmi quel modello. Punto.») |
 | **Status** | Approved by Marko 2026-12-24, in progress |
 
@@ -42,10 +42,13 @@ they suit this computer, and downloads one there, with its progress.
 - **One component**: `<hxk-models>` in the plugin SDK, like `<hxk-connections>`. Setup (Models with its modes, Memory)
   through the wrapper `<hx-models>`, Brain → Models under every chain that has an Ollama provider.
 - **Recommended first** (v1.1): chosen by the comparison in Italian and English of the same day; shown with size and fit,
-  only those that suit the computer. The setup preselects the first one for the memory when nothing was ever chosen.
+  only those that suit the computer, in an order that depends on it (4 GB, PC, PC with a graphics card; v1.3). The setup preselects the first one for the memory when nothing was ever chosen.
 - A memory model is tried once downloaded: some files download but do not start, and it is said there.
 - Found on the way: the memory's model was never downloaded when only cloud services were chosen for the chat; a 4 GB
   computer got a 6.6 GB chat model preselected. Both fixed.
+- **Listening and Voice** (v1.2): Echo has the same doors (`/api/voice/library…`), so the same element draws them. All Piper
+  voices are in the list; the search adds faster-whisper models and voices published by others. The id says where the
+  files come from. «Does it suit» is shared (`hestia_common.model_fit`).
 - LM Studio, Jan, llama.cpp and vLLM download from their own window: their models stay listed as before.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)

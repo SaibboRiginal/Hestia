@@ -330,6 +330,7 @@ function store(key: string, value: string): void {
                                [picks]="voicePicks()[dir.id]" (picksChange)="setVoice(voicePicks, dir.id, $event)"
                                [ready]="voiceReadyMap()[dir.id]" (readyChange)="setVoice(voiceReadyMap, dir.id, $event)"
                                [rank]="voiceRank()[dir.id]" (rankChange)="setVoice(voiceRank, dir.id, $event)"
+                               [library]="dir.id" [targets]="voiceTargets(dir.id)"
                                [trial]="dir.id" [trialState]="trialState()" (tryRow)="tryVoice(dir.id, $event)">
                 <div home-extra>
                   @if (voiceLocal(dir.id).length > 1) {
@@ -632,6 +633,13 @@ export class SetupPageComponent {
   setVoice<T>(sig: WritableSignal<Record<VoiceDir, T>>, dir: VoiceDir, value: T) { sig.set({ ...sig(), [dir]: value }); }
   private optionsOf(p: VoiceProvider, dir: VoiceDir) { return dir === 'listen' ? p.models : p.voices; }
   voiceLocal(dir: VoiceDir): VoiceProvider[] { return (this.voiceCat()?.[dir].providers || []).filter(p => p.local); }
+  /** Echo's own engine that any searched model (listening) or voice (speaking) runs on. */
+  private voiceTargetsOf = computed<Record<VoiceDir, ModelTarget[]>>(() => {
+    const of = (dir: VoiceDir, type: string) => (this.voiceCat()?.[dir].providers || []).filter(p => p.type === type && p.state !== 'not_installed')
+      .slice(0, 1).map(p => ({ provider: p.name, label: this.engineName(p) }));
+    return { listen: of('listen', 'whisper_local'), voice: of('voice', 'piper') };
+  });
+  voiceTargets(dir: VoiceDir): ModelTarget[] { return this.voiceTargetsOf()[dir]; }
   engineName(p: VoiceProvider): string { return p.label.replace(/\s*\(.*\)\s*$/, ''); }
   /** Every local engine's models (listening) or voices (speaking) in one list: one is chosen. */
   voiceLocalItems(dir: VoiceDir, cat = this.voiceCat()): PickItem[] {
@@ -1014,7 +1022,8 @@ export class SetupPageComponent {
       const voice = ['listen', 'voice'].includes(this.screen()) || !!this.voiceCat();
       await Promise.all([
         this.api.catalog(this.hosts()).then(c => this.useCatalog(c, this.state()!, false)).catch(() => undefined),
-        voice ? this.loadVoice() : Promise.resolve(),
+        // already open: only the lists are read again, what was chosen stays
+        !voice ? Promise.resolve() : this.voiceCat() ? this.api.voiceCatalog(this.hosts()).then(c => this.voiceCat.set(c)).catch(() => undefined) : this.loadVoice(),
       ]);
     } finally { this.searching.set(false); }
   }

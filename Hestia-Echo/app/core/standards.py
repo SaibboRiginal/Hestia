@@ -23,7 +23,7 @@ from urllib.parse import urlsplit
 
 import requests
 
-from . import audio
+from . import audio, speech_library
 from hestia_common.i18n import current, t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_echo.standards")
@@ -62,17 +62,39 @@ def whisper_download(job) -> None:
     download_model(job.params["size"], cache_dir=str(MODELS_DIR / "whisper"))
 
 
+def _library_job(name: str, use: str) -> list[str]:
+    """A model or a voice chosen from the search: its files queued, unless they are here."""
+    if name in speech_library.on_disk(MODELS_DIR, use):
+        return []
+    try:
+        return [speech_library.download(DOWNLOADS, MODELS_DIR, name, use)["id"]]
+    except speech_library.LibraryError as exc:
+        logger.warning("[🔄] event=voice_library_not_queued name=%s error=%s fallback=first_use", name, exc)
+        return []
+
+
+def _library_place(name: str, use: str) -> str:
+    try:
+        return str(speech_library.ensure(DOWNLOADS, MODELS_DIR, name, use))
+    except speech_library.LibraryError as exc:
+        raise EngineError(str(exc)) from exc
+
+
 def prefetch(provider_type: str, model: str = "", voice: str = "") -> list[str]:
     """Queue what a local step needs, without waiting (setup «Voice», Download page). Returns the job ids."""
     if DOWNLOADS is None:
         return []
     if provider_type == "whisper_local":
         size = model or "small"
+        if speech_library.is_repo(size):
+            return _library_job(size, "listen")
         DOWNLOADS.add(f"whisper:{size}", tr("Listening ({0})", size), "whisper", {"size": size},
                       size_hint=WHISPER_MB.get(size, 0) * 1_000_000)
         return [f"whisper:{size}"]
     if provider_type == "piper":
         name = voice or model or PIPER_ITALIAN[0]
+        if speech_library.is_repo(name):
+            return _library_job(name, "voice")
         return [DOWNLOADS.file(f"piper:{name}{suffix}", Piper.title(name, suffix), url,
                                MODELS_DIR / "piper" / f"{name}{suffix}", size_hint=size)["id"]
                 for suffix, url, size in Piper.files(name)]
@@ -208,7 +230,8 @@ class WhisperLocal(Standard):
         return "downloading" if self._loading else "ready"
 
     def models(self, provider: dict) -> list[dict]:
-        return [{"id": s, "label": s} for s in self.SIZES]
+        return [{"id": s, "label": s} for s in self.SIZES] + [
+            {"id": n, "label": n.split("/")[1]} for n in speech_library.on_disk(MODELS_DIR, "listen")]
 
     def _model(self, name: str, device: str):
         key = (name, device)
@@ -221,6 +244,8 @@ class WhisperLocal(Standard):
     @staticmethod
     def _on_disk(name: str) -> bool:
         """Its files are here: a start then takes seconds, and a second voice message waits for it."""
+        if speech_library.is_repo(name):
+            return name in speech_library.on_disk(MODELS_DIR, "listen")
         try:
             from faster_whisper.utils import download_model
             download_model(name, cache_dir=str(MODELS_DIR / "whisper"), local_files_only=True)
@@ -237,7 +262,8 @@ class WhisperLocal(Standard):
                 self._loading.add(name)
         try:
             from faster_whisper import WhisperModel
-            model = WhisperModel(name, device=device, compute_type="int8" if device != "cuda" else "float16",
+            place = _library_place(name, "listen") if speech_library.is_repo(name) else name
+            model = WhisperModel(place, device=device, compute_type="int8" if device != "cuda" else "float16",
                                  download_root=str(MODELS_DIR / "whisper"))
             logger.info("event=voice_whisper_loaded model=%s device=%s", name, device)
             with self._lock:
@@ -299,12 +325,27 @@ class Piper(Standard):
 
     def voices(self, provider, language="it"):
         lang = spoken(language)
-        names = {v for pair in PIPER_BY_LANG.values() for v in pair}     # one per kind in every language
+        names = {v for pair in PIPER_BY_LANG.values() for v in pair}     # one per kind in every language: always there
+        if DOWNLOADS is not None:                                        # Echo runs: every voice of the project
+            names |= {v["id"] for v in speech_library.official_voices(MODELS_DIR)}
         d = MODELS_DIR / "piper"
         if d.is_dir():
             names |= {p.stem for p in d.glob("*.onnx")}
-        return [{"id": n, "label": n.split("-")[1].replace("_", " ").capitalize() if n.count("-") >= 2 else n,
-                 "lang": self.voice_language(n)} for n in sorted(names, key=lambda n: (self.voice_language(n) != lang, n))]
+        speakers = [n.rsplit("-", 1)[0] for n in names]
+        rows = [{"id": n, "label": self.label_of(n, speakers.count(n.rsplit("-", 1)[0]) > 1), "lang": self.voice_language(n)}
+                for n in names]
+        rows += [{"id": n, "label": speech_library.voice_label(n), "lang": self.voice_language(n)}
+                 for n in speech_library.on_disk(MODELS_DIR, "voice")]
+        return sorted(rows, key=lambda v: (v["lang"] != lang, v["lang"], v["id"]))
+
+    @staticmethod
+    def label_of(name: str, twins: bool = False) -> str:
+        """«Serena»; with the quality when the same person has more than one (*twins*)."""
+        if name.count("-") < 2:
+            return name
+        speaker, quality = name.split("-")[1].replace("_", " ").capitalize(), name.rsplit("-", 1)[1]
+        words = {"x_low": tr("very light"), "low": tr("f::light"), "medium": tr("medium quality"), "high": tr("high quality")}
+        return f"{speaker} · {words.get(quality, quality)}" if twins else speaker
 
     @staticmethod
     def title(name: str, suffix: str = ".onnx") -> str:
@@ -325,6 +366,8 @@ class Piper(Standard):
         return [(".onnx", base + ".onnx", size), (".onnx.json", base + ".onnx.json", 5_000)]
 
     def _download(self, name: str) -> Path:
+        if speech_library.is_repo(name):
+            return Path(_library_place(name, "voice"))
         d = MODELS_DIR / "piper"
         for suffix, url, size in self.files(name):
             fetch(f"piper:{name}{suffix}", self.title(name, suffix), url, d / f"{name}{suffix}", size // 1_000_000)
@@ -339,6 +382,8 @@ class Piper(Standard):
             return self._voices[name]
 
     def voice_language(self, voice: str) -> str:
+        if speech_library.is_repo(voice):
+            return speech_library.voice_language(MODELS_DIR, voice)
         return voice.split("_")[0].lower() if "_" in voice.split("-")[0] else ""
 
     def for_language(self, voice: str, language: str) -> str:
@@ -350,7 +395,7 @@ class Piper(Standard):
         pair = PIPER_BY_LANG.get(lang)
         if not pair:
             raise EngineError(tr("Piper has no voice in {0}", lang))
-        male = voice.split("-")[1] in PIPER_MALE if voice.count("-") >= 2 else False
+        male = voice.rsplit("/", 1)[-1].split("-")[1] in PIPER_MALE if voice.rsplit("/", 1)[-1].count("-") >= 2 else False
         return pair[1] if male else pair[0]
 
     def speak(self, provider, model, voice, text, language, opts):

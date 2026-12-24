@@ -24,7 +24,7 @@ INTERNAL = re.compile(r"\b(alt\d?|pl|f)::|\bNone\b|\bnull\b|Traceback|[a-z]+_[a-
 NOT_PRESSED = re.compile(r"riavvia|aggiorna hestia|ripristina|installa|esci$|log out|arresta|spegni il|fuori casa|tunnel|"
                          r"scarica modell|avvia (il )?backup|svuota tutto|elimina tutt", re.I)
 # Whatever a button is called, these never leave the browser: a public tunnel, an update, a restart, an install.
-NEVER_SENT = re.compile(r"/(tunnel|update/(apply|back|answer)|restart|install|rollback|brain/pull|voice/pull|models/library/downloads)(/|\?|$)")
+NEVER_SENT = re.compile(r"/(tunnel|update/(apply|back|answer)|restart|install|rollback|brain/pull|voice/pull|(models|voice)/library/downloads)(/|\?|$)")
 # Calls of the frame around the page: the page is ready without them.
 BACKGROUND = re.compile(r"/hubs?/|/webui/settings$|central-settings|/presence|/counts|/finance/summary|/ui/chats|appearance/now|/now\b")
 FOLLOWED: set = set()
