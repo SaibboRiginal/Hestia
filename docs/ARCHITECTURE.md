@@ -898,6 +898,8 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   `hestia_common.web_origin.accept_home_pages(app)` (module_kit does it), never `CORSMiddleware` with `*`;
 - «nothing found» and «I could not read it» are two different answers: a store that does not answer is an error (502/503,
   the work waits and is tried again), never an empty list, or known things are told as new and waiting ones are lost;
+  a page made of many parts shows the ones it has and says that one is missing (`missing`, `unread`); a call to another
+  module that nobody answers is the caller's 502/503 with a sentence, never a bare 500;
 - in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
