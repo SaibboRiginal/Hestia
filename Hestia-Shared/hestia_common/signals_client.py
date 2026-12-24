@@ -218,9 +218,15 @@ class Signals:
         with self._lock:
             if self._timer and self._timer.is_alive():
                 return
-            self._timer = threading.Timer(self._debounce, self.run)
+            self._timer = threading.Timer(self._debounce, self._run_changed)
             self._timer.daemon = True
             self._timer.start()
+
+
+    def _run_changed(self) -> None:
+        with self._lock:
+            self._timer = None      # a change that arrives while this evaluation runs starts another one
+        self.run()
 
 
 class SignalReader:

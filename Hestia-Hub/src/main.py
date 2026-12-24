@@ -14,6 +14,7 @@ from typing import Any
 import requests
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 
 try:
     from hestia_common.logging_utils import (
@@ -47,7 +48,7 @@ from .modules import inside
 from .modules.nodes import NODE_HEADER, NodeError, Nodes
 from .modules.registry import NODE_FRESH_SECONDS, ServiceRegistry
 from .modules import relay
-from .modules.router import may_fail_over, proxy_request
+from .modules.router import may_fail_over, proxy_request, target_url
 from .modules.snapshot import RegistrySnapshot
 from .modules.schemas import (
     ALLOWED_TOPOLOGY_DIMENSIONS,
@@ -57,11 +58,15 @@ from .modules.schemas import (
     RouteRequest,
 )
 
+from hestia_common import input_errors
+from hestia_common.errors import why  # noqa: E402 - after the path of the shared package
+
 logger, log_buffer = setup_service_logging("hestia_hub")
 
 # ── Singletons ────────────────────────────────────────────────────────────────
 
 app = FastAPI(title="Hestia Hub", version="1.0.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.startup_utils import widen_threadpool  # noqa: E402
 widen_threadpool(app)   # a call waiting for a model or a routed reply never starves the pages
 app.add_middleware(CORSMiddleware, allow_origins=[
@@ -386,14 +391,20 @@ async def _parse_route_request(request: Request) -> RouteRequest:
         except ValueError:
             raise HTTPException(status_code=400, detail="Body must be JSON")
     if isinstance(data, dict) and "method" in data and set(data) <= _ENVELOPE_KEYS:
-        return RouteRequest(**data)
-    timeout = request.headers.get("x-hub-timeout-seconds")
+        try:
+            return RouteRequest(**data)
+        except ValidationError as exc:
+            raise HTTPException(status_code=422, detail=why(exc))
+    try:
+        timeout = float(request.headers.get("x-hub-timeout-seconds") or RouteRequest.model_fields["timeout_seconds"].default)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="x-hub-timeout-seconds must be a number")
     return RouteRequest(
         method=request.method,
         headers={},
         query=dict(request.query_params),
         body=data,
-        timeout_seconds=float(timeout) if timeout else RouteRequest.model_fields["timeout_seconds"].default,
+        timeout_seconds=timeout,
     )
 
 
@@ -442,11 +453,11 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
         last_error = ""
         # Failover across instances (freshest first), like the unicast path.
         for svc in candidates:
-            target_url = f"{svc['base_url'].rstrip('/')}/{path.lstrip('/')}"
+            url = target_url(svc["base_url"], path)
             try:
                 resp = req_lib.request(
                     method=req.method.upper(),
-                    url=target_url,
+                    url=url,
                     params=req.query,
                     json=req.body,
                     headers=req.headers,
@@ -454,8 +465,8 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
                     stream=True,
                 )
             except req_lib.RequestException as exc:
-                last_error = f"{target_url}: {exc}"
-                logger.warning("[🔄] event=hub_stream_upstream_unreachable target=%s error=%s", target_url, exc)
+                last_error = f"{url}: {exc}"
+                logger.warning("[🔄] event=hub_stream_upstream_unreachable target=%s error=%s", url, exc)
                 if not may_fail_over(req.method, exc):
                     break          # the instance may have started the work: never run a write twice
                 continue

@@ -4,7 +4,11 @@ Argus observes; Hephaestus/Forge executes.  When the same error signature from
 one service shows up ``argus.forge.threshold`` times inside the
 ``argus.forge.window`` (central settings), Argus hands the fix to Forge (via Hub).  Forge's permission mode
 (ask | auto | full_auto) decides whether it codes right away or waits for the user.  One proposal per signature per
-cooldown, so the user is never spammed.
+cooldown (kept in Archive: a restart does not forget it), so the user is never spammed.
+
+A start is not a fault: when the computer is switched on every module uses its recovery path for a moment, because the
+others are not ready yet. Events of the first ``STARTUP_GRACE`` seconds are not counted, and a fallback is proposed only
+when it goes on for ``FALLBACK_SPAN`` seconds: three lines in the same minute are one hiccup.
 
 A recurring **fallback** counts too (dossier docs/work/2026-11-18-real-test-problems F): a ``[🔄]`` line (the code took its
 recovery path) is a WARNING, but when it keeps coming the main path stopped working — usually something outside
@@ -21,6 +25,7 @@ import logging
 import re
 import threading
 import time
+from datetime import datetime, timezone
 
 import requests
 
@@ -29,9 +34,13 @@ from hestia_common.redact import redact
 
 logger = logging.getLogger("hestia_argus.forge_proposer")
 
+_STORE = "api/argus-store/records"
 _LEVELS = {"ERROR", "CRITICAL"}
 FALLBACK_MARK = "[🔄]"
 _VOLATILE = re.compile(r"0x[0-9a-f]+|\b[0-9a-f]{8,}\b|\d+(\.\d+)?|'[^']*'|\"[^\"]*\"", re.IGNORECASE)
+
+STARTUP_GRACE = 300.0        # after Argus starts (it starts with everything else): recovery paths are normal here
+FALLBACK_SPAN = 600.0        # a backup path is «recurring» when its first and last line are at least this far apart
 
 _EVENT = re.compile(r"\bevent=([a-z0-9_]+)")
 
@@ -40,7 +49,52 @@ _proposed_at: dict[str, float] = {}
 _samples: dict[str, str] = {}
 _first_seen: dict[str, float] = {}
 _kinds: dict[str, str] = {}
+_started_at = 0.0            # 0 = not started (tests, one manual cycle): no grace
+_pause_writer = None         # callable(area, at) set by load_pauses(); None = memory only
 _lock = threading.Lock()
+
+
+def mark_started(at: float | None = None) -> None:
+    global _started_at
+    _started_at = time.time() if at is None else at
+
+
+def in_startup(at: float | None = None) -> bool:
+    """Whether an event of that moment belongs to the start of the system (or to before it)."""
+    return bool(_started_at) and (time.time() if at is None else at) < _started_at + STARTUP_GRACE
+
+
+def _pause_row(area: str, at: float) -> dict:
+    iso = datetime.fromtimestamp(at, timezone.utc).isoformat()
+    return {"kind": "forge_pause", "id": hashlib.sha1(area.encode()).hexdigest()[:32], "at": iso,
+            "data": {"area": area, "at": at}, "updated_at": datetime.now(timezone.utc).isoformat(), "deleted": False}
+
+
+def load_pauses(route) -> bool:
+    """Read the pauses between proposals from Archive and keep them written there. ``route`` = ``hub_client.route``.
+    False = Archive did not answer (the caller tries again)."""
+    global _pause_writer
+    since = datetime.fromtimestamp(time.time() - max(60, cfg.get_int(cfg.FORGE_COOLDOWN, 0)), timezone.utc).isoformat()
+    ok, res = route("archive", _STORE, "GET", query={"kind": "forge_pause", "at_from": since})
+    if not ok or not isinstance(res, dict):
+        return False
+    with _lock:
+        for row in res.get("rows") or []:
+            data = row.get("data") or {}
+            if data.get("area"):
+                _proposed_at[data["area"]] = max(_proposed_at.get(data["area"], 0.0), float(data.get("at") or 0))
+
+    def write(rows: list[dict]) -> None:
+        done, error = route("archive", _STORE, "PUT", {"rows": rows})
+        if not done:
+            logger.warning("[🔄] event=argus_forge_pause_not_saved error=%s fallback=memory", str(error)[:200])
+    _pause_writer = write
+    return True
+
+
+def _save_pauses(areas: list[str], at: float) -> None:
+    if _pause_writer is not None and areas:
+        _pause_writer([_pause_row(a, at) for a in areas])
 
 
 def signature(service: str, message: str) -> str:
@@ -59,13 +113,16 @@ def kind_of(level: str, message: str) -> str:
     return "fallback" if FALLBACK_MARK in str(message or "") else ""
 
 
-def observe(service: str, level: str, message: str) -> str | None:
-    """Record an error or fallback event.  Returns the signature when a proposal is due."""
+def observe(service: str, level: str, message: str, at: float | None = None) -> str | None:
+    """Record an error or fallback event that happened ``at`` (epoch, default now).  Returns the signature when a
+    proposal is due."""
     kind = kind_of(level, message)
     if not cfg.get_bool(cfg.FORGE_ENABLED) or not kind or service in {"hephaestus", "argus"}:
         return None
+    now = time.time() if at is None else at
+    if in_startup(now):
+        return None
     sig = signature(service, message)
-    now = time.time()
     window = cfg.get_int(cfg.FORGE_WINDOW, 1)
     threshold = cfg.get_int(cfg.FORGE_THRESHOLD, 1)
     cooldown = cfg.get_int(cfg.FORGE_COOLDOWN, 0)
@@ -80,7 +137,9 @@ def observe(service: str, level: str, message: str) -> str | None:
         # «keeps using the backup path» proposals for the assistant at the same minute) become one task.
         # The same event in several services has one cause (a shared part, a service that was not ready): one task too.
         areas = [sig, f"{service}|{kind}", *([f"*|{e[1]}"] if (e := _EVENT.search(str(message))) else [])]
-        if len(hits) < threshold or now - max(_proposed_at.get(a, 0) for a in areas) < cooldown:
+        if len(hits) < threshold or (kind == "fallback" and hits[-1] - hits[0] < FALLBACK_SPAN):
+            return None
+        if now - max(_proposed_at.get(a, 0) for a in areas) < cooldown:
             return None
         for a in areas:
             _proposed_at[a] = now
@@ -116,7 +175,6 @@ def title_for(service: str, kind: str, sample: str) -> str:
 
 
 def _iso(ts: float) -> str:
-    from datetime import datetime, timezone
     return datetime.fromtimestamp(ts, timezone.utc).isoformat(timespec="seconds") if ts else ""
 
 
@@ -167,5 +225,10 @@ def propose(hub_api_url: str, service: str, sig: str) -> bool:
             at = _proposed_at.get(sig)
             for a in [k for k, v in _proposed_at.items() if v == at]:      # the service and the event too: retry on next occurrence
                 _proposed_at.pop(a, None)
+    else:
+        with _lock:
+            at = _proposed_at.get(sig, 0.0)
+            areas = [k for k, v in _proposed_at.items() if v == at]
+        _save_pauses(areas, at)
     logger.info("event=argus_forge_proposal service=%s sig=%s ok=%s", service, sig, ok)
     return ok

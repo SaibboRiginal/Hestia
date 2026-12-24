@@ -205,3 +205,17 @@ def test_a_typed_number_can_have_the_thousands():
     assert inputs.parse(amount, "1.250,50")[:2] == (True, 1250.5)
     assert inputs.parse(amount, "82,5")[:2] == (True, 82.5)
     assert inputs.parse(amount, "ten")[0] is False
+
+
+@pytest.mark.unit
+def test_the_menu_button_is_built_the_way_the_library_wants(monkeypatch):
+    """Review 2026-12-23: the button «Open …» next to the text box never appeared: the library refused it, silently."""
+    from unittest.mock import MagicMock
+
+    from telegram_bot import core, webapp
+    bot = MagicMock()
+    monkeypatch.setattr(core, "bot", bot)
+    monkeypatch.setattr(webapp, "page_url", lambda _p: "https://home.example/")
+    webapp.set_menu_button()
+    button = bot.set_chat_menu_button.call_args.kwargs["menu_button"].to_dict()
+    assert button["type"] == "web_app" and button["web_app"]["url"] == "https://home.example/?tg=1" and button["text"]

@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 import time
 from collections import deque
@@ -47,22 +48,40 @@ def _persist(inc: dict | None) -> None:
     row = {"kind": "incident", "id": snap["id"], "ref_id": snap["service"],
            "at": datetime.fromtimestamp(snap["opened_at"], tz=timezone.utc).isoformat(), "data": snap,
            "updated_at": datetime.now(timezone.utc).isoformat(), "deleted": False}
-    threading.Thread(target=_store_writer, args=(row,), daemon=True, name="argus-journal").start()
+    _store_writer(row)
 
 
-def start_journal(route) -> int:
-    """Reload the journal from Archive and keep writing to it. ``route`` = ``hub_client.route``. Returns rows."""
+def start_journal(route, *, attempts: int = 8, wait: float = 5.0) -> int:
+    """Reload the journal from Archive and keep writing to it. ``route`` = ``hub_client.route``. Returns rows.
+
+    One writer thread: the changes of an incident arrive in the order they happened (a thread each let an older state
+    land last, and a closed incident came back open). Archive starts together with Argus: it is asked again for a few
+    minutes before giving up."""
     global _store_writer
+    rows_to_write: queue.Queue = queue.Queue()
 
-    def write(row: dict) -> None:
-        ok, res = route("archive", _STORE, "PUT", {"rows": [row]}, timeout=8)
-        if not ok:
-            logger.warning("[🔄] event=argus_journal_write_failed id=%s error=%s", row["id"], str(res)[:200])
+    def writer() -> None:
+        while True:
+            row = rows_to_write.get()
+            for pause in (2.0, 10.0, 0.0):
+                ok, res = route("archive", _STORE, "PUT", {"rows": [row]}, timeout=8)
+                if ok or not pause:
+                    break
+                time.sleep(pause)
+            if not ok:
+                logger.warning("[🔄] event=argus_journal_write_failed id=%s error=%s", row["id"], str(res)[:200])
 
-    _store_writer = write
-    ok, res = route("archive", _STORE, "GET", query={"kind": "incident", "order": "-at", "limit": CLOSED_KEPT + 50})
+    threading.Thread(target=writer, daemon=True, name="argus-journal").start()
+    _store_writer = rows_to_write.put
+    for n in range(max(1, attempts)):
+        ok, res = route("archive", _STORE, "GET", query={"kind": "incident", "order": "-at", "limit": CLOSED_KEPT + 50})
+        if ok:
+            break
+        if n + 1 < attempts:
+            time.sleep(min(60.0, wait * 2 ** n))
     rows = (res or {}).get("rows") if ok and isinstance(res, dict) else []
     loaded = 0
+    stale: list[dict] = []
     with _lock:
         for r in reversed(rows or []):           # oldest first: appendleft keeps the newest on top
             inc = dict(r.get("data") or {})
@@ -73,7 +92,19 @@ def start_journal(route) -> int:
                 _closed.appendleft(inc)
             elif inc["service"] not in _open:
                 _open[inc["service"]] = inc
+            elif _open[inc["service"]]["id"] != inc["id"]:      # two open for one service: only the newer goes on
+                known = _open[inc["service"]]
+                older, newer = sorted((known, inc), key=lambda i: i["opened_at"])
+                _open[inc["service"]] = newer
+                older["closed_at"] = newer["opened_at"]
+                _closed.appendleft(older)
+                stale.append(older)
             loaded += 1
+        ordered = sorted(_closed, key=lambda i: i["closed_at"], reverse=True)
+        _closed.clear()
+        _closed.extend(ordered)
+    for inc in stale:
+        _persist(inc)
     logger.info("event=argus_journal_loaded rows=%d", loaded)
     return loaded
 
@@ -171,6 +202,15 @@ def note_recovered(service: str) -> None:
         _closed.appendleft(inc)
     _persist(inc)
     logger.info("event=argus_incident_closed service=%s duration_s=%d", service, int(now - inc["opened_at"]))
+
+
+def forget(service: str) -> None:
+    """A service that left the registry (a computer unlinked): it is not down, it is gone."""
+    with _lock:
+        _last.pop(service, None)
+        _minutes.pop(service, None)
+    note_action(service, "status", tr("No longer part of the system"))
+    note_recovered(service)
 
 
 # ── reading ─────────────────────────────────────────────────────────────────

@@ -38,6 +38,7 @@ from .modules.hermes_settings import DELIVERY_RETRY_INTERVAL, settings as hermes
 from .modules.service import HermesService
 from .modules import ui_view, webpush
 from .modules.notifications import public_voice as notifications_public_voice
+from hestia_common import input_errors
 from hestia_common.plugin_client import PluginClient, page, widget
 from hestia_common.voice_usecases import capabilities as voice_capabilities
 from .modules.notifications import VOICE_USECASES
@@ -50,6 +51,7 @@ SERVICE_VERSION = os.getenv("HERMES_SERVICE_VERSION", "1.0.0")
 UI_DIST = os.getenv("HERMES_UI_DIST", "/ui/dist")   # outside /code: the compose dev mount of src/ must not hide it
 
 app = FastAPI(title="Hestia Hermes", version="1.0.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(hermes_settings.router())

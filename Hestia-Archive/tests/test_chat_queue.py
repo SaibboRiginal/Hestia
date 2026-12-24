@@ -99,3 +99,15 @@ def test_stale_claim_can_be_taken_again(client):
     db.commit()
     again = client.post(f"{BASE}/{item['id']}/claim", params={"stale_seconds": 600})
     assert again.status_code == 200 and again.json()["attempts"] == 2
+
+
+@pytest.mark.api
+def test_a_message_left_by_a_stopped_drain_is_offered_again(client):
+    """Claimed and never finished (the bot stopped while answering): it used to wait for ever."""
+    item = client.post(BASE, json={"client": "telegram", "session_id": "s1", "text": "ciao"}).json()["id"]
+    assert client.post(f"{BASE}/{item}/claim").status_code == 200
+    assert client.get(BASE, params={"client": "telegram"}).json()["items"] == []          # still being answered
+    again = {"client": "telegram", "stale_seconds": 0}
+    assert [i["id"] for i in client.get(BASE, params=again).json()["items"]] == [item]
+    assert client.post(f"{BASE}/{item}/claim").status_code == 409
+    assert client.post(f"{BASE}/{item}/claim", params={"stale_seconds": 0}).status_code == 200

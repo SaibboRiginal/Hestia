@@ -202,7 +202,7 @@ Provider access model (single entry point):
 
 ### Hestia-Atlas 🌐
 Host-side shared web fetch gateway.
-- Runs directly on host OS (not in Docker) for browser-assisted retrieval.
+- Runs directly on host OS (not in Docker) for browser-assisted retrieval, on port **19030**: a port of its own, never one of a container (19014 is Metis).
 - Provides `/api/fetch/html` for modules that need resilient page fetching.
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
 

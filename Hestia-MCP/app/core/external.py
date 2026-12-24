@@ -38,14 +38,14 @@ class AccessCreate(BaseModel):
     name: str = Field(..., description="Who uses it, e.g. 'Claude Code PC'")
     scope: str = Field("read", description="read | write")
     tools: list[str] = Field(default_factory=list, description="[] = every tool open to external AIs")
-    expires_days: int | None = Field(90, description="0 or null = no expiry")
+    expires_days: int | None = Field(90, ge=0, le=36500, description="0 or null = no expiry")
 
 
 class AccessPatch(BaseModel):
     name: str | None = None
     scope: str | None = None
     tools: list[str] | None = None
-    expires_days: int | None = Field(None, description="0 = no expiry")
+    expires_days: int | None = Field(None, ge=0, le=36500, description="0 = no expiry")
 
 
 def _rpc_error(msg_id: Any, code: int, message: str, status: int, headers: dict | None = None) -> JSONResponse:

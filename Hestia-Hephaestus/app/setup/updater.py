@@ -143,7 +143,9 @@ class Updater:
             tags = [t for t in self._git("tag", "-l", "v*.*.*", "--sort=-v:refname").splitlines() if parse(t)]
             newest = tags[0] if tags else ""
             mine = parse(current["tag"]) or (0, 0, 0)
-            if newest and parse(newest) > mine:
+            # Installed from the code of main, after the newest version: that version is not an update, it is older.
+            news = bool(current["tag"]) or self._git("rev-list", "--count", f"HEAD..{newest}", check=False) != "0"
+            if newest and parse(newest) > mine and news:
                 available = {"ref": newest, "label": newest[1:],
                              "major": bool(current["tag"]) and parse(newest)[0] > mine[0]}
         if available:

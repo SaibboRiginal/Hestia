@@ -125,8 +125,8 @@ class RemediationService:
             if task.get("state") != "failed":
                 return task
             task["attempts"] = int(task.get("attempts") or 1) + 1
-            task = self._execute_task(task, approved_by=f"retry:{requested_by}")
-            self._tasks[task_id] = task
+            task["state"] = "running"      # taken: the call itself runs outside the lock (it can last a minute)
+        task = self._execute_task(task, approved_by=f"retry:{requested_by}")
         if task.get("state") == "failed" and int(task.get("attempts") or 1) >= self._max_attempts:
             forge_id = None
             if self.escalate is not None:
@@ -144,19 +144,29 @@ class RemediationService:
         self._notify_change(
             event_type="remediation.retried",
             task=task,
-            message=(f"Hephaestus retry {task.get('attempts')}/{self._max_attempts} for task={task_id}: "
-                     f"state={task.get('state')}"
-                     + (f" → Forge {task.get('forge_task_id')}" if task.get("forge_task_id") else "")),
         )
         return task
 
-    def _notify_change(self, event_type: str, task: dict[str, Any], message: str) -> None:
-        self._logger.info(
-            "event=hephaestus_change_notification event_type=%s task_id=%s message=%s",
-            event_type,
-            str(task.get("task_id") or ""),
-            message,
-        )
+    def _notice(self, task: dict[str, Any]) -> tuple[str, str]:
+        """``(title, text)`` of what happened to a repair, in the owner's words: never ids, states or module names."""
+        label, state = _repair_label(task), str(task.get("state") or "")
+        if task.get("dry_run") and state == "succeeded":
+            return tr("Repair tried without changes"), label
+        if state == "pending_approval":
+            return tr("Repair to approve"), tr("{0}\nApprove it on the Repairs page, or tell me in chat.", label)
+        if state == "succeeded":
+            return tr("Repair done"), label
+        if state == "escalated":
+            return tr("Repair passed to development"), tr("{0}\nIt did not work: I asked for a correction of the code.", label)
+        if state == "rolled_back":
+            return tr("Repair undone"), label
+        again = self.agenda is not None and int(task.get("attempts") or 1) < self._max_attempts
+        return tr("Repair failed"), tr("{0}\nI will try again in a while.", label) if again else label
+
+    def _notify_change(self, event_type: str, task: dict[str, Any]) -> None:
+        title, message = self._notice(task)
+        self._logger.info("event=hephaestus_change_notification event_type=%s task_id=%s state=%s", event_type,
+                          str(task.get("task_id") or ""), task.get("state"))
         if not self._notify_target:
             return
         payload = {
@@ -164,7 +174,10 @@ class RemediationService:
             "event_type": "hephaestus.change",
             "entity_id": str(task.get("task_id") or "hephaestus-task"),
             "payload": {
+                "_title": title,
                 "_message": message,
+                "_source": "hephaestus",
+                "_link": {"module": "hephaestus", "page": "repairs"},
                 "task_id": str(task.get("task_id") or ""),
                 "event_type": event_type,
                 "task": task,
@@ -391,10 +404,6 @@ class RemediationService:
         self._notify_change(
             event_type="remediation.created",
             task=task,
-            message=(
-                f"Hephaestus remediation task created for {request.service} "
-                f"(task={task['task_id']}, state={task['state']}, branch={task['branch']})."
-            ),
         )
         return task
 
@@ -417,23 +426,18 @@ class RemediationService:
             task = self._tasks.get(task_id)
             if not task:
                 return None
+            if str(task.get("state") or "") not in {"pending_approval", "failed"}:
+                return task                # done, undone, running now, or already a development: never twice
             if request.dry_run_override is not None:
                 task["dry_run"] = bool(request.dry_run_override)
-            if str(task.get("state") or "") in {"succeeded", "rolled_back"}:
-                return task
-            task = self._execute_task(
-                task, approved_by=request.approved_by, note=request.note)
-            self._tasks[task_id] = task
+            task["state"] = "running"
+        task = self._execute_task(task, approved_by=request.approved_by, note=request.note)
         self._agenda_sync(task)
 
         self._notify_change(
             event_type="remediation.executed" if str(
                 task.get("state")) == "succeeded" else "remediation.failed",
             task=task,
-            message=(
-                f"Hephaestus remediation execution result for task={task_id} "
-                f"state={task.get('state')} rollback_ref={task.get('rollback_ref')}"
-            ),
         )
         return task
 
@@ -464,32 +468,36 @@ class RemediationService:
             if not task:
                 return None
             state = str(task.get("state") or "")
+            undo = state == "succeeded" and bool(task.get("undoable"))
             if state == "rolled_back":
                 return task
-            if state in {"pending_approval", "failed"}:
-                # never ran, or failed without changes: undo = stop it (no approval wait, no agenda retry)
-                outcome: dict[str, Any] = {"status": "cancelled", "detail": tr("Repair stopped: it had not changed anything.")}
-            elif state == "succeeded" and task.get("undoable"):
-                ok, payload = self._undo_on_target(task)
-                outcome = {"status": "restored" if ok else "failed", "response": payload}
-            else:
-                outcome = {"status": "nothing_to_undo",
-                           "detail": tr("This repair did not change data to restore.")}
+            if undo:
+                task["undoable"] = False       # taken: the call to the module runs outside the lock
+        outcome: dict[str, Any]
+        if state in {"pending_approval", "failed"}:
+            # never ran, or failed without changes: undo = stop it (no approval wait, no agenda retry)
+            outcome = {"status": "cancelled", "detail": tr("Repair stopped: it had not changed anything.")}
+        elif undo:
+            ok, payload = self._undo_on_target(task)
+            outcome = {"status": "restored" if ok else "failed", "response": payload}
+        else:
+            outcome = {"status": "nothing_to_undo",
+                       "detail": tr("This repair did not change data to restore.")}
+        with self._tasks_lock:
             if outcome["status"] in {"cancelled", "restored"}:
                 task["state"] = "rolled_back"
-                task["undoable"] = False
+            elif undo:
+                task["undoable"] = True        # it can be asked again
             task["rollback_result"] = outcome
             task["updated_at"] = datetime.now(timezone.utc).isoformat()
             self._append_task_note(
                 task, f"Rollback requested by {request.requested_by}: {request.reason} -> {outcome['status']}")
-            self._tasks[task_id] = task
         self._agenda_sync(task)
 
         if task["state"] == "rolled_back":
             self._notify_change(
                 event_type="remediation.rolled_back",
                 task=task,
-                message=f"Hephaestus rollback for task={task_id}: {outcome['status']}",
             )
         self._logger.info(
             "event=remediation_rollback_done ms=%d task_id=%s outcome=%s",

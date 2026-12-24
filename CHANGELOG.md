@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-24
+
+- First of three review rounds before 1.1.0: a slow start of the computer no longer fills the development page with tasks, big answers of a tool reach the assistant again, a paused routine switched on again waits for its time, the page reader starts on the computer again (port 19030), a message queued while Hestia stopped is answered, a wrong date is refused in plain words everywhere, «cheapest first» no longer starts from the houses without a price → `docs/work/2026-12-23-three-review-rounds/` [ext-chat]
+
 ## 2026-12-23
 
 - Large photos on the site are sharp again (outfits, clothes, products) and the preview of a document shows every page, not only the first: the size and the page asked were lost on the way → `docs/work/2026-12-22-pages-redesign/` [ai]

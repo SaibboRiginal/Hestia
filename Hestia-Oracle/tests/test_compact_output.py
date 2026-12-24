@@ -77,6 +77,15 @@ class TestTextShaping:
 
 
 @pytest.mark.unit
+def test_lists_inside_a_shortened_list_never_break_it():
+    """Review 2026-12-23: shortening the outer list moved the inner ones, and the next step read a row that was gone."""
+    rows = [{"id": 1}, *({"id": i, "tags": [{"n": f"{i}-{k}" * 20} for k in range(9)]} for i in range(2, 30))]
+    for budget in (100, 300, 900, 3000):
+        shaped = shape({"rows_of": [rows, rows], "other": ["y" * 60] * 7}, budget)
+        assert shaped.cut and len(shaped.text) <= budget + 60
+
+
+@pytest.mark.unit
 class TestBudgetFollowsWindow:
     def _budget(self, window):
         return tool_result_budget(window, 3.0)

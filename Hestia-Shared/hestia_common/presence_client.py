@@ -65,7 +65,7 @@ class PresenceClient:
         self.hub = (hub_api_url or _hub_default()).rstrip("/")
         self._lock = threading.Lock()
         self._cache: tuple[float, dict | None] = (0.0, None)
-        self._failed_at = 0.0
+        self._failed_at = float("-inf")   # not 0: monotonic() counts from boot, a PC just started would look «failed»
         self._last_ping: dict[str, float] = {}
 
     # ── transport ───────────────────────────────────────────────────────────

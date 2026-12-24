@@ -189,7 +189,7 @@ class CoachRouter:
         for n in raw.get("needs") or []:
             try:
                 out.append(validate_need(n))
-            except NeedError as exc:
+            except (ValueError, TypeError) as exc:      # NeedError, or a number that is not one: only that need is left out
                 refused.append({"id": (n or {}).get("id") if isinstance(n, dict) else None, "error": str(exc)})
                 logger.warning("[🔄] event=coach_need_refused module=%s error=%s", self.module, exc)
         return {**self._head(), "start": frm.isoformat(), "end": to.isoformat(),

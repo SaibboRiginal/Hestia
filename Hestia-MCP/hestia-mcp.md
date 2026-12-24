@@ -197,3 +197,5 @@ The commands page shows the choices of a field translated; the value sent stays 
 The token just created is wrapped inside its card on the phone; its title is in the owner's language.
 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): the answer to an external AI when the archive cannot be reached no longer contains the internal address.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the checks on a token no longer stop the other calls; a tool that answers `(ok, payload)` is unwrapped and a failure is marked `isError`; the days of an access have limits.

@@ -16,6 +16,7 @@ from providers.registry import CalendarProviderRegistry
 from providers.mail import mail_gateway, MailUnavailable
 from providers.drive import DriveError, drive_files
 from zoneinfo import ZoneInfo
+from hestia_common import input_errors
 from hestia_common import recap as recap_contract
 from providers.weather import WeatherError, WeatherService, recap_facts
 from schemas.calendar_events import CalendarEvent
@@ -51,6 +52,7 @@ except ModuleNotFoundError:
 logger, log_buffer = setup_service_logging("hestia_hecate")
 
 app = FastAPI(title="Hestia-Hecate Gateway", version="3.1")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 

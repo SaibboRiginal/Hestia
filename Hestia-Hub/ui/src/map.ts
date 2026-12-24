@@ -102,7 +102,7 @@ export class HubMap extends HestiaElement {
         { label: tr('Offline'), value: d.offline_count, tone: d.offline_count ? 'danger' : 'neutral',
           list: (d.services || []).filter((s: any) => !s.online).map((s: any) => s.name),
           delta: d.offline_count ? tr('no signal for 3 min') : '', hint: tr("Online = registered in the last {0} minutes", Math.round(d.online_window_seconds / 60)) },
-        { label: tr('Review'), value: d.revision, hint: tr('It grows with every registration or change of a service') },
+        { label: tr('Revision'), value: d.revision, hint: tr('It grows with every registration or change of a service') },
       ]}></hxk-stat>
       <div class="tools"><input type="search" placeholder=${tr("Search service, node or tag")} .value=${this.filter}
           @input=${(e: any) => (this.filter = e.target.value)}>

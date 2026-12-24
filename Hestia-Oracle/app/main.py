@@ -14,6 +14,7 @@ from typing import Any, Literal, Optional
 from core.oracle_engine import OracleEngine
 from core.services import assistant_profile, chat_sessions
 from core.services import turn_trace
+from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 try:
@@ -32,6 +33,7 @@ except ModuleNotFoundError:
 logger, log_buffer = setup_service_logging("hestia_oracle")
 
 app = FastAPI(title="Hestia Oracle Microservice", version="1.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.startup_utils import widen_threadpool  # noqa: E402
 widen_threadpool(app)   # a call waiting for a model or a routed reply never starves the pages
 app.add_middleware(CORSMiddleware, allow_origins=[

@@ -89,3 +89,19 @@ def test_broken_recipe_is_logged_for_the_monitor(caplog):
 def test_browser_unavailable():
     status, out = recipes.run("page", {"url": "https://a"}, lambda work, t: None, recipes=recipes.load_all())
     assert status == 503
+
+
+def test_page_recipe_opens_the_address_as_it_is():
+    """The whole address was url-encoded («http%3A%2F%2F…»): the browser refused it on every page."""
+    recipe = recipes.load_all()["page"]
+    values = recipes.bind(recipe, {"url": "https://example.com/a?b=1&c=2"})
+    assert recipes._fill(recipe["steps"][0]["url"], values, url=True) == "https://example.com/a?b=1&c=2"
+    status, out = recipes.run("page", {"url": "file:///etc/hosts"}, lambda work, t: None)
+    assert status == 400 and "http" in out["error"]
+
+
+def test_a_browser_that_does_not_start_is_not_a_broken_recipe():
+    def fails(work, timeout):
+        raise RuntimeError("Executable doesn't exist at microsoft-edge")
+    status, out = recipes.run("page", {"url": "https://example.com"}, fails)
+    assert status == 503 and out["status"] == "error"

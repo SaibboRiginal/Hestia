@@ -15,6 +15,7 @@ import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from hestia_common import input_errors
 from hestia_common.i18n import is_yes, t as tr, words  # fixed texts in the owner's language
 
 try:
@@ -88,6 +89,7 @@ agenda = AgendaClient("wardrobe", HUB_API_URL)
 signals = Signals("wardrobe", "wardrobe", evaluate=lambda: wardrobe.signals(), hub_api_url=HUB_API_URL)
 
 app = FastAPI(title="Hestia-Wardrobe", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 

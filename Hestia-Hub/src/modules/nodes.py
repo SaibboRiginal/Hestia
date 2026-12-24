@@ -63,7 +63,7 @@ class Nodes:
         with self._lock:
             if not self._code or self._code["expires"] < time.time():
                 raise NodeError("no active pairing code", 403)
-            if not secrets.compare_digest(str(code).strip(), self._code["code"]):
+            if not secrets.compare_digest(str(code).strip().encode(), self._code["code"].encode()):
                 self._code["tries"] += 1
                 if self._code["tries"] >= CODE_TRIES:
                     self._code = {}

@@ -14,6 +14,7 @@ from fastapi import FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from uuid import uuid4
+from hestia_common import input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -43,6 +44,7 @@ logger, log_buffer = setup_service_logging("hestia_iris")
 settings = SettingsClient("iris").follow_personal()
 
 app = FastAPI(title="Hestia-Iris", version="1.0.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 

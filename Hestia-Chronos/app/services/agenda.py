@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import threading
 import time
 import uuid
@@ -47,6 +48,7 @@ logger = logging.getLogger("hestia_chronos.agenda")
 
 SOURCE = "hestia"
 TYPES = ("event", "task", "job", "window")
+STATUSES = ("confirmed", "tentative", "paused", "cancelled", "completed", "failed")
 _HUB = os.getenv("HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 _TZ_DEFAULT = os.getenv("TZ") or "Europe/Rome"     # infrastructure: container timezone
 
@@ -119,6 +121,7 @@ def _to_item(row: dict) -> dict:
         "user_modified": bool(meta.get("user_modified")),
         "created_by": meta.get("created_by") or "user",
         "last_fired": meta.get("last_fired"),
+        "resumed_at": meta.get("resumed_at"),
         "last_result": meta.get("last_result"),
         "runs": meta.get("runs") or [],
         "attempts": int(meta.get("attempts") or 0),
@@ -128,7 +131,7 @@ def _to_item(row: dict) -> dict:
 
 def _save(item: dict) -> dict:
     meta_keys = ("type", "owner", "tz", "action", "params", "skips", "overrides", "user_modified",
-                 "created_by", "last_fired", "last_result", "runs", "attempts", "parent")
+                 "created_by", "last_fired", "resumed_at", "last_result", "runs", "attempts", "parent")
     payload = {
         "external_id": item["key"],
         "source": SOURCE,
@@ -189,8 +192,29 @@ def _parse(dt: Any, tz: str) -> datetime:
 def _norm_rrule(rule: str | None) -> str | None:
     if not rule:
         return None
-    rule = str(rule).strip()
+    rule = _UNTIL_UTC.sub(_until_local, str(rule).strip())
     return rule if rule.upper().startswith("RRULE:") else f"RRULE:{rule}"
+
+
+# «until» in UTC is what the standard (and Google) writes; rules are read here in local wall time, where the
+# parser refuses it and the item would never fire.
+_UNTIL_UTC = re.compile(r"(?<=UNTIL=)(\d{8}T\d{6})Z", re.I)
+
+
+def _until_local(found: "re.Match[str]") -> str:
+    try:
+        utc = datetime.strptime(found[1].upper(), "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+    except ValueError:
+        return found[0]                          # not a date: refused by ``_check_rrule``
+    return utc.astimezone(ZoneInfo(_TZ_DEFAULT)).strftime("%Y%m%dT%H%M%S")
+
+
+def _check_rrule(rule: str) -> None:
+    """A repetition that cannot be read is refused before it is saved (it would never fire)."""
+    try:
+        rrulestr(rule, dtstart=datetime(2026, 1, 1))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        raise AgendaError(tr("I can't read this repetition: {0}", rule.removeprefix("RRULE:")))
 
 
 def occurrences(item: dict, start: datetime, end: datetime) -> list[dict]:
@@ -207,8 +231,8 @@ def occurrences(item: dict, start: datetime, end: datetime) -> list[dict]:
     overrides = item.get("overrides") or {}
     runs = {r.get("occurrence"): r for r in (item.get("runs") or []) if isinstance(r, dict)}
     out: list[dict] = []
-    # Moved occurrences ("only this one") may come from outside [start, end): widen the base scan.
-    pad = timedelta(days=8) if overrides else timedelta(0)
+    # Moved occurrences ("only this one") may come from outside [start, end): widen the base scan by the longest move.
+    pad = _longest_move(overrides) if overrides else timedelta(0)
     if not item.get("recurrence"):
         starts = [first]
     else:
@@ -237,6 +261,16 @@ def occurrences(item: dict, start: datetime, end: datetime) -> list[dict]:
                     "created_by": item.get("created_by") or "user",
                     "run": _run_view(runs.get(key))})
     return out
+
+
+def _longest_move(overrides: dict) -> timedelta:
+    longest = timedelta(days=8)
+    for nominal, moved in overrides.items():
+        try:
+            longest = max(longest, abs(_parse(moved["start"], "UTC") - _parse(nominal, "UTC")) + timedelta(days=1))
+        except (KeyError, TypeError, ValueError):
+            continue
+    return min(longest, timedelta(days=400))
 
 
 _RUNS_KEEP = 50
@@ -272,7 +306,7 @@ def agenda(start: datetime, end: datetime, owner: str | None = None, type_: str 
             rows.extend(occurrences(item, start, end))
         except Exception as exc:
             logger.warning("[🔄] event=agenda_expand_failed item=%s error=%s", item.get("id"), exc)
-    return sorted(rows, key=lambda r: r["start"])
+    return sorted(rows, key=lambda r: _parse(r["start"], "UTC"))
 
 
 def window_status(key: str, now: datetime | None = None) -> dict:
@@ -311,7 +345,7 @@ def create(*, title: str, type_: str = "event", owner: str = "user", start_at: s
         raise AgendaError(tr("A time window needs an end too."))
     if type_ in {"task", "job"} and action and not (action.get("service") and action.get("path")):
         raise AgendaError("action needs service and path")
-    tz = tz or _TZ_DEFAULT
+    tz = _known_zone(tz)
     item = {
         "key": key or f"{owner}:{uuid.uuid4().hex[:10]}",
         "type": type_, "owner": owner, "title": title, "description": description,
@@ -322,8 +356,7 @@ def create(*, title: str, type_: str = "event", owner: str = "user", start_at: s
         "created_by": created_by, "last_fired": None, "last_result": None, "attempts": 0,
         "parent": (parent or "").strip() or None,
     }
-    if recurrence:
-        rrulestr(item["recurrence"], dtstart=datetime(2026, 1, 1))  # validate early
+    _check(item)
     with _lock:
         return _save(item)
 
@@ -356,7 +389,7 @@ def register_rules(owner: str, rules: list[dict]) -> list[dict]:
         if not key:
             raise AgendaError("each rule needs a stable key")
         current = existing.get(key)
-        if current and (current["user_modified"] or current["status"] == "cancelled"):
+        if current and (current["user_modified"] or current["status"] == "cancelled") and not _retired(current):
             saved.append(_same_words(key, current, rule))          # user decision wins
             continue
         if current:
@@ -369,17 +402,20 @@ def register_rules(owner: str, rules: list[dict]) -> list[dict]:
                     current = get(key)
                 except AgendaError:
                     pass
-                if current["user_modified"] or current["status"] == "cancelled":
+                if (current["user_modified"] or current["status"] == "cancelled") and not _retired(current):
                     saved.append(current)
                     continue
                 item = dict(current)
                 item.update(changed)
+                if _retired(current):
+                    _bring_back(item)
                 if "start_at" in changed:
                     item["start_at"] = _parse(changed["start_at"], item["tz"]).isoformat()
                 if changed.get("end_at"):
                     item["end_at"] = _parse(changed["end_at"], item["tz"]).isoformat()
                 item["recurrence"] = _norm_rrule(item.get("recurrence"))
-                if all(_same(f, item.get(f), current.get(f), item["tz"]) for f in changed):
+                if item["status"] == current["status"] and \
+                        all(_same(f, item.get(f), current.get(f), item["tz"]) for f in changed):
                     saved.append(current)      # hourly re-assert of an unchanged rule: nothing to write
                     continue
                 saved.append(_save(item))
@@ -454,6 +490,9 @@ def restore(key: str, by: str = "user") -> dict:
         if declared.get("end_at"):
             item["end_at"] = _parse(declared["end_at"], item["tz"]).isoformat()
         item["recurrence"] = _norm_rrule(item.get("recurrence"))
+        if item["status"] != "confirmed":
+            _resume(item)
+        item["params"] = {k: v for k, v in (item.get("params") or {}).items() if k != "retired_by_module"}
         item.update(status="confirmed", user_modified=False, attempts=0)
         saved = _save(item)
     logger.info("event=agenda_standard_restored key=%s owner=%s by=%s declared=%s", key, saved["owner"], by,
@@ -482,6 +521,41 @@ def retire_rules(owner: str, keys: list[str]) -> list[str]:
     return retired
 
 
+def _known_zone(tz: str | None) -> str:
+    if not tz:
+        return _TZ_DEFAULT
+    try:
+        ZoneInfo(tz)
+    except (KeyError, ValueError, OSError):
+        raise AgendaError(tr("I don't know this time zone: {0}", tz))
+    return tz
+
+
+def _check(item: dict) -> None:
+    """What could never happen is refused before it is saved."""
+    if item.get("recurrence"):
+        _check_rrule(item["recurrence"])
+    if item.get("end_at") and _parse(item["end_at"], item["tz"]) < _parse(item["start_at"], item["tz"]):
+        raise AgendaError(tr("The end must be after the start."))
+
+
+def _resume(item: dict) -> None:
+    """A repeating rule switched on again starts from now: what fell while it was off is not run on the spot."""
+    item["resumed_at"] = datetime.now(timezone.utc).isoformat()
+    item["attempts"] = 0
+
+
+def _retired(item: dict) -> bool:
+    """Withdrawn by its own module (not a choice of the user): the module may bring it back."""
+    return item["status"] == "cancelled" and bool((item.get("params") or {}).get("retired_by_module"))
+
+
+def _bring_back(item: dict) -> None:
+    item["status"] = "confirmed"
+    item["params"] = {k: v for k, v in (item.get("params") or {}).items() if k != "retired_by_module"}
+    _resume(item)
+
+
 def _open_again(item: dict, start: datetime) -> None:
     """A one-off already done (or failed) and moved to a time still to come is to be done again."""
     if not item.get("recurrence") and item["status"] in ("completed", "failed") and start > datetime.now(timezone.utc):
@@ -489,8 +563,15 @@ def _open_again(item: dict, start: datetime) -> None:
 
 
 def update(ref: str | int, changes: dict, by: str = "user") -> dict:
+    if changes.get("status") and changes["status"] not in STATUSES:
+        raise AgendaError(f"status must be one of {STATUSES}")
+    if changes.get("tz"):
+        _known_zone(changes["tz"])
     with _lock:
         item = get(ref)
+        before = item["status"]
+        if by != "user" and _retired(item) and not changes.get("status"):
+            _bring_back(item)
         for field in ("title", "description", "recurrence", "action", "params", "status", "tz"):
             if field in changes and changes[field] is not None:
                 item[field] = changes[field]
@@ -507,6 +588,12 @@ def update(ref: str | int, changes: dict, by: str = "user") -> dict:
         if changes.get("end_at"):
             item["end_at"] = _parse(changes["end_at"], item["tz"]).isoformat()
         item["recurrence"] = _norm_rrule(item.get("recurrence"))
+        if by == "user" or changes.get("status") == "confirmed":     # from now on it is the user's word, not the module's
+            item["params"] = {k: v for k, v in (item.get("params") or {}).items() if k != "retired_by_module"}
+        if before != "confirmed" and changes.get("status") == "confirmed":
+            _resume(item)
+        if any(changes.get(f) for f in ("start_at", "end_at", "recurrence", "tz")):
+            _check(item)
         if by == "user":
             item["user_modified"] = True
         return _save(item)
@@ -616,6 +703,8 @@ def unskip(ref: str | int, occurrence: str, by: str = "user") -> dict:
     with _lock:
         item = get(ref)
         occ = _parse(occurrence, item["tz"]).astimezone(timezone.utc).isoformat()
+        if occ in item["skips"] and not item.get("recurrence") and item["status"] == "cancelled":
+            item["status"] = "confirmed"         # skipping a one-off dismissed it: taking it back brings it back
         item["skips"] = [s for s in item["skips"] if s != occ]
         if by == "user":
             item["user_modified"] = True
@@ -699,6 +788,8 @@ def run_now(ref: str | int, by: str = "user") -> dict:
             item["status"] = "confirmed" if item.get("recurrence") else "completed"
             item["attempts"] = 0
             reactivated = True
+        elif ok and not item.get("recurrence") and item["status"] == "confirmed":
+            item["status"], item["last_fired"] = "completed", at     # done now: its own time must not do it again
             logger.info("event=agenda_reactivated item=%s status=%s by=%s", item["key"], item["status"], by)
         _save(item)
     return {"ok": ok, "detail": detail, "reactivated": reactivated}
@@ -755,6 +846,8 @@ def tick(now: datetime | None = None) -> dict:
             continue
         try:
             since = _parse(item["last_fired"], "UTC") if item.get("last_fired") else now - timedelta(seconds=_tick_seconds() * 2)
+            if item.get("resumed_at"):
+                since = max(since, _parse(item["resumed_at"], "UTC"))
             flex_info = None
             if item.get("recurrence") and (item.get("params") or {}).get("flex"):
                 due, flex_info = _flex_due(item, since, now)

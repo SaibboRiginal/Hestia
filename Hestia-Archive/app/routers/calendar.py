@@ -1,5 +1,5 @@
 """Calendar item endpoints — provider-agnostic event / task / reminder store."""
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +8,11 @@ from sqlalchemy.orm import Session
 from .. import models, schemas, database
 
 router = APIRouter(prefix="/api/calendar", tags=["calendar"])
+
+
+def _utc(value: Optional[datetime]) -> Optional[datetime]:
+    """A time without a zone is stored as UTC: compared as it is, it would look moved at every sync."""
+    return value.replace(tzinfo=timezone.utc) if value is not None and value.tzinfo is None else value
 
 
 @router.post("/items", response_model=schemas.CalendarItemRead)
@@ -24,12 +29,12 @@ def upsert_calendar_item(
         if existing:
             # nag_enabled is the user's choice (PATCH /nag): provider syncs must not
             # re-enable it every few minutes. A moved event gets reminded again.
-            old_start = existing.start_at
+            old_start, new_start = _utc(existing.start_at), _utc(item.start_at)
             for field, value in item.model_dump(exclude={"external_id", "source", "nag_enabled"}).items():
                 if field == "meta" and value is None:
                     continue          # provider syncs don't carry meta: keep it
                 setattr(existing, field, value)
-            if old_start is not None and item.start_at is not None and old_start != item.start_at:
+            if old_start is not None and new_start is not None and old_start != new_start:
                 existing.last_notified_bucket = None
             db.commit()
             db.refresh(existing)

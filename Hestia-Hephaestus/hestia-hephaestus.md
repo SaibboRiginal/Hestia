@@ -561,3 +561,5 @@ On the phone the lists of the Development page stay inside the screen and their 
 **2026-12-23** (`hestia_common.errors.why`, dossier `docs/work/2026-12-23-github-notices`): when Docker does not answer or a container does not restart, the answer says only the kind of error; the whole text is in the log (`forge_restart_no_docker`, `forge_restart_failed`).
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): last words of the Development page left in Italian now go through `tr`.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a repair runs outside the lock, never twice, and its notices are in plain words. The tasks born from a slow start are withdrawn by themselves, and a limit keeps the queue short. A rollback that clashes answers 409 with the reason; an automatic one that is refused leaves the task «merged» and tells the owner. An update never offers an older version than the one installed. `write_env` changes the line that counts when a key is written twice. The files `.env.*` are closed to the tools of Forge. The time zone of the Claude schedule is checked.

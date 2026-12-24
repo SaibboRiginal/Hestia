@@ -10,6 +10,7 @@ import sys
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from hestia_common import input_errors
 from fastapi import FastAPI, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -97,6 +98,7 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 

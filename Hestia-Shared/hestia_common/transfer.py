@@ -33,6 +33,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
+from urllib.parse import quote
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_common.transfer")
@@ -365,7 +366,14 @@ class Transfer:
 
     # ── files (the module's own Archive blobs) ─────────────────────────────
     def file_get(self, blob_id: str) -> dict:
-        meta = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/meta", timeout=10) or {}
+        if self.hub is None:                         # a module without files (agenda, memory, listings)
+            raise TransferError(tr("file not from this module"), 404)
+        try:
+            meta = self.hub.ok("archive", "GET", f"api/blobs/{quote(str(blob_id), safe='')}/meta", timeout=10) or {}
+        except Exception as exc:
+            if getattr(exc, "status", None) != 404:
+                raise
+            raise TransferError(tr("file not found"), 404)
         if str(meta.get("owner_module") or "") != self.module:
             raise TransferError(tr("file not from this module"), 404)
         data = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=60) or {}
@@ -376,6 +384,8 @@ class Transfer:
         old = str(body.get("id") or "")
         if not old or not body.get("data_b64"):
             raise TransferError(tr("id and data_b64 are required"))
+        if self.hub is None:
+            raise TransferError(tr("file not from this module"), 404)
         r = self.hub.ok("archive", "POST", "api/blobs", body={
             "owner_module": self.module, "content_type": body.get("mime") or "application/octet-stream",
             "data_base64": body["data_b64"], "meta": body.get("meta") or {}}, timeout=60) or {}

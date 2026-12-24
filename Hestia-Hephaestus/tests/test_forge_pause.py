@@ -119,3 +119,40 @@ def test_proposal_keeps_its_title_and_origin(monkeypatch):
     assert task["origin"]["count"] == 3 and len(task["origin"]["line"]) == 1500
     assert forge_service.title_of(task) == task["title"]
     assert forge_service.title_of({"request": "Add ICS export"}) == "Add ICS export"
+
+
+def _proposal(id: str, state: str, minutes: int, **extra) -> dict:
+    return {"id": id, "state": state, "source": "argus", "request": f"A fallback path keeps running in {id}",
+            "services": [id], "context": "log", "created_at": forge_service._now(), "branch": f"auto/forge/{id}",
+            "origin": {"kind": "recurring_fallback", "service": id, "first_seen": "2026-12-23T07:00:00+00:00",
+                       "last_seen": f"2026-12-23T07:{minutes:02d}:00+00:00"}, **extra}
+
+
+def test_proposals_of_a_start_are_thrown_away_on_update(monkeypatch):
+    """2026-12-23: 24 tasks waited on the owner's computer, all from the first minutes after Docker started."""
+    forge = _forge(monkeypatch, paused=False)
+    rows = [_proposal("scout", "queued", 1), _proposal("hera", "scheduled", 0), _proposal("iris", "proposed", 45),
+            _proposal("plutus", "queued", 1, manual_start=True), _proposal("kairos", "awaiting_review", 1),
+            {**_proposal("oracle", "queued", 1), "source": "user"}]
+    forge._tasks = {t["id"]: t for t in rows}
+    assert forge._retire_startup_noise() == 2
+    states = {t["id"]: t["state"] for t in rows}
+    assert states == {"scout": "rejected", "hera": "rejected", "iris": "proposed", "plutus": "queued",
+                      "kairos": "awaiting_review", "oracle": "queued"}
+    # thrown away because of the start: the same trouble, when it is real, can be proposed again
+    assert forge.find_duplicate(rows[0]["request"], "argus", ["scout"], "log") is None
+
+
+def test_a_merged_change_does_not_switch_off_the_automatic_restart(monkeypatch):
+    forge = _forge(monkeypatch, paused=False)
+    forge._deploying = set()
+    forge._tasks = {"a": {"id": "a", "state": "merged", "deploy_plan": {"restart": ["scout"]}}}
+    assert forge.deploying_services() == set()
+    forge._deploying = {"iris"}
+    assert forge.deploying_services() == {"iris"}
+
+
+def test_a_development_scheduled_by_the_owner_starts(monkeypatch):
+    forge = _forge(monkeypatch, paused=False)
+    forge._modes = {"local": "ask", "cloud": "ask"}
+    assert forge.submit(request="Add a dark mode to the map", source="agenda", requested_by="user")["state"] == "queued"

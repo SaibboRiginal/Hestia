@@ -166,3 +166,12 @@ def test_notes_in_italian_once_and_english_when_the_brain_is_off(repos, tmp_path
     off = make(install, tmp_path / "other")
     off.translate = lambda notes: (_ for _ in ()).throw(OSError("brain off"))
     assert off.check()["available"]["notes"] == ["Voice is faster"]
+
+
+def test_code_newer_than_the_last_version_is_not_offered_the_older_one(repos, tmp_path):
+    """Review 2026-12-23: installed from main after the last version, «Update» proposed going back to it."""
+    origin, install = repos
+    commit(origin, {"Hestia-Oracle/app/main.py": "v3\n"}, "three")
+    sh(install, "fetch", "-q", "origin")
+    sh(install, "-c", "advice.detachedHead=false", "checkout", "-q", "origin/main")
+    assert make(install, tmp_path).check()["available"] is None

@@ -625,3 +625,5 @@ declares `params.calendar = {layer, label, detail, page}`. Public holidays: libr
 - New tool `reminder_add` (`POST /api/agenda/calendar/reminder`). A reminder is told at its time (or at 9 without one), not hours before.
 - The sync removes from the Archive the events deleted at the provider, looks 120 days ahead and 7 back (it was 30 and 1).
 - `GET /api/calendar/agenda` (tool `agenda`) also returns `also`: reminders, plan, deadlines, birthdays and holidays of those days.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a repeating rule switched on again starts from now: what fell while it was paused is not run on the spot. A one-off that is run by hand is done and does not run again at its time; taking back the skip of a one-off brings it back. A rule its module had withdrawn (`retired_by_module`) comes back when the module declares it again; one the user deleted never does. An occurrence moved more than eight days away stays on the calendar. A repetition, a time zone, a status or an end that cannot be are refused with the reason; «until» in UTC is read.

@@ -38,6 +38,7 @@ from services import coach as weekly_coach
 from services import notification_worker, sync_worker
 from services import presence as assistant_presence
 from core import presence_settings
+from hestia_common import input_errors
 from hestia_common.i18n import month_name, t as tr, weekday_name  # fixed texts in the owner's language
 
 try:
@@ -123,6 +124,7 @@ class ModuleMaintenanceResponse(BaseModel):
 
 
 app = FastAPI(title="Hestia Chronos", version="1.0.0")
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(CORSMiddleware, allow_origins=[
                    "*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(ui.router())   # GET /api/ui/manifest · GET /ui/webui/chronos.js
@@ -1416,7 +1418,7 @@ class CalendarThing(BaseModel):
 @app.get("/api/agenda/calendar")
 def my_calendar_view(start: str, end: str | None = None, own: bool = False) -> dict:
     """The owner's calendar page: everything with a date from ``start`` to ``end`` (days, both included), in layers."""
-    first = _coach_day(start)
+    first = _coach_day(start) or datetime.now(ZoneInfo(agenda_assistant._TZ_DEFAULT)).date()
     return _calendar_guard(my_calendar.view, first, _coach_day(end) or first, own)
 
 

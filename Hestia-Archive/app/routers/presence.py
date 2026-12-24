@@ -7,7 +7,9 @@ from datetime import datetime, timezone
 from typing import List
 
 from fastapi import APIRouter, Depends
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
 from .. import models, schemas, database
 
@@ -35,15 +37,23 @@ def load_all(db: Session = Depends(database.get_db)):
 
 @router.put("/signals/{key}", response_model=schemas.PresenceSignalResponse)
 def write_signal(key: str, req: schemas.PresenceSignalWrite, db: Session = Depends(database.get_db)):
-    row = db.query(models.PresenceSignal).filter(models.PresenceSignal.key == key).first()
-    if row:
-        row.value, row.meta, row.expires_at = req.value, req.meta or {}, req.expires_at
-    else:
-        row = models.PresenceSignal(key=key, value=req.value, meta=req.meta or {}, expires_at=req.expires_at)
-        db.add(row)
-    db.commit()
-    db.refresh(row)
-    return row
+    for last in (False, True):
+        row = db.query(models.PresenceSignal).filter(models.PresenceSignal.key == key).first()
+        if row:
+            row.value, row.meta, row.expires_at = req.value, req.meta or {}, req.expires_at
+        else:
+            row = models.PresenceSignal(key=key, value=req.value, meta=req.meta or {}, expires_at=req.expires_at)
+            db.add(row)
+        try:
+            db.flush()
+            db.refresh(row)
+            out = schemas.PresenceSignalResponse.model_validate(row)      # read before others can remove it
+            db.commit()
+            return out
+        except (IntegrityError, StaleDataError):                          # written or removed at the same moment
+            db.rollback()
+            if last:
+                raise
 
 
 @router.delete("/signals/{key}")

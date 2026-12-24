@@ -310,3 +310,5 @@ One proposal per event even when more services report it: the areas already cove
 fails. The title is written without the assistant's voice, in the owner's language.
 
 **2026-12-23** (dossier `docs/work/2026-12-23-full-review`): every time in the reports and alerts carries its zone (UTC): without it a page read it as local time.
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the proposals to Forge wait until the services have had time to start (a slow start of the computer gave one task per service), and what recovers by itself is not proposed. Durations are written in the owner's language and never «1 h 60 min».

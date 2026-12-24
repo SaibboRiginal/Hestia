@@ -471,3 +471,5 @@ in the log.
 Outlook's all-day events are created and read as bare dates like Google's, and its times say they are UTC.
 
 in the log. The same when Google fails for another reason: «Google does not answer: try again in a minute.»
+
+**2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): weather: no network is an answer, not an error page; the places kept in memory are not mixed up between languages, alphabets and number of candidates; an hour with its zone is read in the place's own time; after midnight «today» is today.

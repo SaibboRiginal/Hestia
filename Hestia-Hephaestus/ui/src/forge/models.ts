@@ -114,9 +114,9 @@ export const engineLabel = (e: string) => ENGINE_LABEL[e] ?? e;
 export const engineOf = (t: ForgeTask) => ENGINE_LABEL[t.engine || t.engine_requested || ''] ?? t.engine ?? '—';
 
 /** Who asked for a task (Forge ``source``): you, or a module that proposed it on its own. */
-export const USER_SOURCES = ['user', 'telegram', 'ui', 'oracle'];
+export const USER_SOURCES = ['user', 'telegram', 'ui', 'oracle', 'agenda'];
 const SOURCE_LABEL: Record<string, string> = {
-  user: tr('You'), telegram: tr('You (Telegram)'), ui: tr('You (WebUI)'), oracle: tr('You (chat)'), external: tr('External AI'),
+  user: tr('You'), telegram: tr('You (Telegram)'), ui: tr('You (WebUI)'), oracle: tr('You (chat)'), agenda: tr('You (agenda)'), external: tr('External AI'),
   athena: tr('Thoughts'), argus: tr('System health'), 'hephaestus.remediation': tr('Repairs'), metis: tr('Improvement'),
 };
 export const sourceLabel = (source?: string) => SOURCE_LABEL[source || 'user'] ?? (source || tr('You'));

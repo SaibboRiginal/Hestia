@@ -17,7 +17,7 @@ from hestia_common.signals_client import iso_week, last_weeks, metric, signal
 from hestia_common import photos
 from . import domain, stats as stats_mod
 from .domain import Invalid
-from .hub import Hub
+from .hub import Hub, HubError
 from .store import Store, now_iso
 from .suggest import Suggester, season_of
 from hestia_common.i18n import languages, t as tr  # fixed texts in the owner's language
@@ -891,7 +891,12 @@ class Wardrobe:
         """A photo sent in chat with «add to the wardrobe» (Telegram or WebUI): recognise it and save the piece
         with the photo. Answer ``{handled, text}`` for Oracle's attachment hand-off; the text carries the piece id so
         the next turn («no, it's black») reaches the edit tools."""
-        blob = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        try:
+            blob = self.hub.ok("archive", "GET", f"api/blobs/{blob_id}/base64", timeout=30) or {}
+        except HubError as exc:
+            if exc.status != 404:
+                raise
+            raise NotFound(tr("file not found"))
         upload = {"name": "photo.jpg", "mime": blob.get("mime") or "image/jpeg",
                   "data_b64": blob.get("data_b64") or ""}
         guess = self.describe_photo(upload)

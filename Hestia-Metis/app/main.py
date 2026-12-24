@@ -26,6 +26,7 @@ from .core.export import Exporter
 from .core.review import USE_CASE as REVIEW_USE, Review
 from .core.traces import Traces
 from .core.usage import CLIENTS, IDEAS_USE, Usage
+from hestia_common import input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 # ── Shared imports ────────────────────────────────────────────────────────────
@@ -165,6 +166,7 @@ def _pid_alive(pid) -> bool:
 
 # ── Application ───────────────────────────────────────────────────────────────
 app = FastAPI(title="Hestia-Metis", version=SERVICE_VERSION)
+input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

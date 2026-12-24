@@ -11,7 +11,7 @@ import logging
 import sys
 from pathlib import Path
 
-from fastapi import Body
+from fastapi import Body, Query
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -188,7 +188,7 @@ def put_choice(client: str, body: dict = Body(...)):
 
 
 @app.get(f"{API}/upcoming")
-def upcoming(days: int = 60):
+def upcoming(days: int = Query(60, ge=1, le=400)):
     return {"items": look.upcoming(days)}
 
 
