@@ -50,7 +50,10 @@ from core.services.memory_intent import (
     has_preference_intent,
     has_write_intent,
 )
-from core.services.memory_service import MemoryService, by_importance
+from core.services.memory_service import MEMORY_CLASS_PREFERENCE, MemoryService
+from core.services import memory_relevance
+from core.services.embedding_phrases import DOCUMENT, QUERY
+from core.services.memory_vectors import VectorKeeper
 from core.services import confirmations
 from core.services.turn_guards import TurnGuards
 from core.services.module_registry import ModuleToolRegistry
@@ -95,6 +98,8 @@ class TaggedVector(list):
         super().__init__(values)
         self.model = model
 _STARTUP_TS = time.time()
+_RECENT_SECONDS = 60
+_RECENT_MAX = 64
 
 # A quick answer (no tools) that says it did or will do something («I've logged it», «I'll reduce the commitments»),
 # in every language with a words file.
@@ -109,6 +114,12 @@ def _turn_tool_domains(available_domains: list[str], intent) -> list[str]:
     turn. Never every module: ~290 tools / 30-60k tokens per call, more than a local model's whole context
     (bench 2026-10-30, real-model run 2026-12-24)."""
     return [d for d in (intent.valid_domains or []) if d in available_domains and d != "general"]
+
+
+def _last_user_message(history_text: str) -> str:
+    """The owner's message before this one (compacted history), "" when there is none."""
+    found = re.findall(r"^User(?: \[[^\]]*\])?: (.*)$", str(history_text or ""), flags=re.M)
+    return found[-1].strip() if found else ""
 
 
 def _last_assistant_message(history_text: str) -> str:
@@ -228,7 +239,7 @@ def external_agent_system_prompt(preference_facts: list[str], client_instruction
              "Tools: use ONLY the MCP «hestia» tools to read or change the assistant's data; if none is needed "
              "just answer. Important actions ask the owner for confirmation: if the tool says so, report it."]
     if preference_facts:
-        parts.append("OWNER PREFERENCES:\n" + "\n".join(f"- {f}" for f in preference_facts[:10]))
+        parts.append("OWNER PREFERENCES:\n" + "\n".join(f"- {f}" for f in preference_facts))
     if client_instructions:
         parts.append(str(client_instructions).strip())
     return "\n\n".join(p.strip() for p in parts if p and p.strip())
@@ -312,13 +323,21 @@ class OracleEngine:
         _pref_classifier = PreferenceDomainClassifier(
             embed_fn=self._embed, embed_with_fn=lambda model, text: self._agents.embedding.embed_with(model, text))
 
+        _scales = memory_relevance.Scales(lambda tag, text, side: self._agents.embedding.embed_with(tag, text, side))
         self._memory_service = MemoryService(
             archive_url=self._archive_url,
             hub_api_url=self._hub_url,
             scribe_agent=self._agents.generic,
             context_builder=self._context_builder,
             pref_domain_classifier=_pref_classifier,
+            embed_fn=self._embed,
+            query_fn=self._query_vectors,
+            scales=_scales,
         )
+        self._vector_keeper = self._memory_service.keeper = VectorKeeper(
+            chain=self._agents.embedding, archive=self._memory_service._route_archive,
+            memories=lambda: self._memory_service._get_active_memory(memory_class=MEMORY_CLASS_PREFERENCE),
+            areas=_pref_classifier.classify, scales=_scales, tagged=TaggedVector)
 
         from core.services.mood_capture import MoodCapture
         self._mood_capture = MoodCapture(self._hub, self._memory_service.ask_scribe)
@@ -1051,8 +1070,7 @@ class OracleEngine:
                 extra_context or None,
                 current_datetime_context=temporal_context,
                 trace_out=_quick_trace,
-                preference_facts=[str(p.get("fact", "")).strip()
-                                  for p in self._load_preferences(["general"]) if p.get("fact")],
+                preference_facts=self._memories_for(user_message, history_text, intent.valid_domains).all(),
             )
             if save_history:
                 self._save_history(session_id, user_message,
@@ -1108,10 +1126,9 @@ class OracleEngine:
             tr("🧠 Analysing domains: {0}...", ', '.join(intent.valid_domains))
         )
 
-        # Load preferences for agent loop context
-        all_prefs = self._load_preferences(intent.valid_domains)
-        preference_facts = [str(p.get("fact", "")).strip()
-                            for p in all_prefs if p.get("fact")]
+        # What she remembers: how to treat the owner in the fixed part, what fits this message next to it.
+        memories = self._memories_for(user_message, history_text, intent.valid_domains)
+        preference_facts = memories.general
 
         # ── Skill discovery (once per session, embedding-based) ────────────
         # Hermes Agent pattern: progressive disclosure — embed user message,
@@ -1219,7 +1236,7 @@ class OracleEngine:
             domain_tools = self._agent_manifest(
                 domain_tools, live=_live_q, nested_log=_agent_log, user_message=user_message,
                 history_text=history_text, session_id=session_id, origin=origin, mode=mode,
-                datetime_context=temporal_context)
+                datetime_context=temporal_context, memories=memories.all())
 
         # Assemble agent loop client instructions
         agent_loop_client_instructions_parts: list[str] = []
@@ -1249,6 +1266,8 @@ class OracleEngine:
         action_tool_policy = prompt_config.prompt("agent_action_tool_policy").strip()
         if intent.action_intent and action_tool_policy:
             agent_loop_turn_notes_parts.append(action_tool_policy)
+        if memories.note():
+            agent_loop_turn_notes_parts.append(memories.note())
         if athena_hint_prompt_block:
             agent_loop_turn_notes_parts.append(f"ATHENA_ADVISORY_HINTS:\n{athena_hint_prompt_block}")
         if _skill_hint_block:
@@ -1751,9 +1770,9 @@ class OracleEngine:
         tool_count = len(all_commands)
         tool_chars_est = tool_count * 120  # compact name+desc average
         tools_tokens = _est("x" * tool_chars_est)
-        prefs = self._load_preferences(["general"]) or []
+        prefs = self._memory_service.general_facts()
         pref_count = len(prefs)
-        pref_chars = sum(len(str(p.get("fact", ""))) for p in prefs[:10])
+        pref_chars = sum(len(p) for p in prefs)
         pref_tokens = _est("x" * pref_chars)
         system_overhead_chars = 3_500
         system_tokens = _est("x" * system_overhead_chars)
@@ -2508,7 +2527,7 @@ class OracleEngine:
             parameters={
                 "type": "object",
                 "properties": {
-                    "query": {"type": "string", "description": "Keywords to search for in memories"},
+                    "query": {"type": "string", "description": "What to look for: a topic, a name or a question"},
                 },
                 "required": [],
             },
@@ -2602,7 +2621,7 @@ class OracleEngine:
     # ── Turn tools, origin gate, goal rounds (dossier 2026-10-24-whole-cindy-brainstorm) ─────────
     def _agent_manifest(self, tools: list[ToolDefinition], *, live: "queue.Queue[str]", nested_log: list[dict],
                         user_message: str, history_text: str, session_id: str, origin: dict, mode: str,
-                        datetime_context: str) -> list[ToolDefinition]:
+                        datetime_context: str, memories: list[str] | None = None) -> list[ToolDefinition]:
         """Operating mode «agents»: Oracle's own + cross-cutting tools stay, every module's tools go to its agent
         (``core.services.module_agents``). The tools arrive already wrapped by the origin gate and the turn guards."""
         from agents.providers import model_window
@@ -2613,8 +2632,7 @@ class OracleEngine:
             run_loop=run_agent_loop, chain_for=lambda uc: llm_chains.agent_for(uc, voice=True), emit=live.put,
             window_for=lambda chain: model_window(getattr(chain, "provider", ""), getattr(chain, "model_name", "")),
             emit_frame=stream_emitter.emit_agent, owner_message=user_message, history_text=history_text,
-            preference_facts=[str(p.get("fact", "")).strip() for p in self._load_preferences(["general"])
-                              if p.get("fact")],
+            preference_facts=list(memories or []),
             board=module_agents.TurnBoard(), nested_log=nested_log,
             think="deep" if mode == "cot" else mode in ("thinking", "cot", "auto"),
             steps=_os.get_int(_os.AGENTS_STEPS, 1), history_messages=_os.get_int(_os.AGENTS_HISTORY, 0),
@@ -2858,7 +2876,7 @@ class OracleEngine:
         """
         try:
             # Embed the user message for clustering
-            embedding = self._embed(user_message)
+            embedding = self._embed(user_message, QUERY)      # compared with the question of a later turn
 
             payload = {
                 "entity_type": "session_summary",
@@ -2952,14 +2970,31 @@ class OracleEngine:
             )
             return []
 
-    def _embed(self, text: str) -> list[float]:
-        """Embed *text* along the embedding chain.  Rulebook 1.6: WORKS or LOG AND FAIL.
-        The vector carries ``.model`` (``provider/model`` that made it): whoever stores it keeps the model, so a
+    def _recent(self, key: tuple, make):
+        """A turn asks the same vector more than once (memories, skills, documents): the last ones are kept a while."""
+        cache = self.__dict__.setdefault("_recent_vectors", {})
+        now = time.monotonic()
+        hit = cache.get(key)
+        if hit and now - hit[0] < _RECENT_SECONDS:
+            return hit[1]
+        value = make()
+        if value:
+            for old in [k for k, (at, _) in list(cache.items()) if now - at >= _RECENT_SECONDS]:
+                cache.pop(old, None)
+            if len(cache) < _RECENT_MAX:
+                cache[key] = (now, value)
+        return value
+
+    def _embed(self, text: str, side: str = DOCUMENT) -> list[float]:
+        """Embed *text* along the embedding chain, as something kept (``DOCUMENT``) or asked (``QUERY``).  Rulebook 1.6:
+        WORKS or LOG AND FAIL.
+        The vector carries ``.model`` (the model that made it): whoever stores it keeps the model, so a
         search compares it only with a query of the same model (dossier 2026-11-18-real-test-problems E2)."""
+        def make():
+            vector, model = self._agents.embedding.embed_tagged(text, side)
+            return TaggedVector(vector, model) if vector else []
         try:
-            vector, model = self._agents.embedding.embed_tagged(text)
-            if vector:
-                return TaggedVector(vector, model)
+            return self._recent((side, self._agents.embedding.current_tag(), text), make)
         except Exception:
             logger.error("event=embed_failed text_len=%d", len(text or ""), exc_info=True)
         return []
@@ -2969,11 +3004,11 @@ class OracleEngine:
         row with the query of its own model (``query_vectors``); rows stored before models were recorded belong to the
         chain's first model (``untagged_model``). ``{}`` when no model answers."""
         try:
-            rows = self._agents.embedding.embed_all(text)
+            rows = self._recent(("all", self._agents.embedding.current_tag(), text), lambda: [
+                r for r in self._agents.embedding.embed_all(text) if r.get("vector")])
         except Exception:
             logger.error("event=embed_failed text_len=%d", len(text or ""), exc_info=True)
             return {}
-        rows = [r for r in rows if r.get("vector")]
         if not rows:
             return {}
         return {"query_vectors": rows, "untagged_model": self._agents.embedding.primary_tag()}
@@ -3073,7 +3108,7 @@ class OracleEngine:
             ],
             dynamic_sections=[
                 prompt_config.optional_section(
-                    "OWNER PREFERENCES", "\n".join(f"- {f}" for f in (preference_facts or [])[:10])
+                    "OWNER PREFERENCES", "\n".join(f"- {f}" for f in (preference_facts or []))
                 ).strip(),
                 prompt_config.optional_section(
                     "CONVERSATION HISTORY", history_text
@@ -3228,38 +3263,10 @@ class OracleEngine:
             logger.warning(
                 "event=failed_persist_chat_history Failed to persist chat history: %s", exc)
 
-    def _load_preferences(self, valid_domains: list[str]) -> list[dict]:
-        """Load preferences relevant to *valid_domains* (multi-domain aware).
-
-        Preferences with a ``domains`` list (from embedding-based assignment)
-        are included if ANY of their domains match *valid_domains*.
-        Legacy single-``domain`` preferences match directly.
-        ``general`` domain preferences are always included.
-        """
-        all_prefs: list[dict] = []
-        seen: set[str] = set()
-        search_domains = set(valid_domains) | {"general"}
-
-        for domain in sorted(search_domains):
-            rows = self._hub.get(
-                f"/memory/active?domain={domain}&memory_class=durable_user_preference") or []
-            for pref in rows:
-                if str(pref.get("fact") or "").startswith("[CONTROL]"):      # her own settings, not a preference
-                    continue
-                pid = str(pref.get("id") or "")
-                if pid and pid in seen:
-                    continue
-                seen.add(pid)
-                # Check multi-domain compatibility
-                pref_domains = pref.get("domains")
-                if isinstance(pref_domains, list) and pref_domains:
-                    if not search_domains.intersection(pref_domains):
-                        continue  # no domain overlap — skip
-                all_prefs.append(pref)
-        all_prefs = by_importance(all_prefs)       # the prompt keeps only the first ones
-
-        logger.trace(
-            "event=preferences_loaded valid_domains=%s total=%d",
-            valid_domains, len(all_prefs),
-        )
-        return all_prefs
+    def _memories_for(self, user_message: str, history_text: str = "", areas: list[str] | None = None) -> memory_relevance.Chosen:
+        """What she remembers that counts in this answer: how to treat the owner, and what fits the message."""
+        try:
+            return self._memory_service.choose(user_message, _last_user_message(history_text), areas or [])
+        except Exception as exc:  # an answer without memories is better than no answer
+            logger.warning("[🔄] event=memories_failed error=%s fallback=none", exc, exc_info=True)
+            return memory_relevance.Chosen()

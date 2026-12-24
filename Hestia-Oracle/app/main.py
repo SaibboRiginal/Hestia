@@ -77,12 +77,12 @@ _oracle_mcp_tools = [
                 telegram={"section": "Notes and preferences", "primary": 1}),
     MCPTool(
         name="memory_recall",
-        description=(("What the assistant already knows about the user on a topic (keywords), so your answer and its "
+        description=(("What the assistant already knows about the user on a topic or question (found by meaning), so your answer and its "
                       "memory agree. Empty query = the most recent memories. Max 20 rows.")),
         parameters={
             "type": "object",
             "properties": {
-                "query": {"type": "string", "description": "Keywords, e.g. 'gym' or 'food allergies'"},
+                "query": {"type": "string", "description": "Topic or question, e.g. 'gym' or 'what can they not eat'"},
             },
         },
         handler=lambda **kw: engine._memory_service.recall(query=str(kw.get("query", "") or "")),
@@ -928,6 +928,7 @@ def register_on_hub_startup():
         llm_providers.reload_keys()
     except Exception as exc:
         logger.warning("[🔄] event=oracle_keys_reload_failed error=%s", exc)
+    engine._vector_keeper.kick()      # memories and documents without the vector of the model in use
     threading.Thread(target=_log_ollama_context, daemon=True, name="ollama-context-check").start()
     _register_on_hub()
     try:
@@ -1902,6 +1903,7 @@ def get_session_info():
 
 class EmbedRequest(BaseModel):
     text: str
+    side: Literal["query", "document"] = "document"   # what the text is: something asked or something kept
     all: bool = False   # True = for a search: the text embedded by every model of the chain usable now
 
 
@@ -1920,7 +1922,7 @@ def embed_endpoint(req: EmbedRequest):
             first = (query.get("query_vectors") or [{}])[0]
             return {"embedding": first.get("vector") or [], "dimensions": len(first.get("vector") or []),
                     "model": first.get("model") or "", **query}
-        vector = engine._embed(req.text)
+        vector = engine._embed(req.text, req.side)
         return {"embedding": list(vector), "dimensions": len(vector), "model": getattr(vector, "model", "")}
     except Exception as e:
         logger.exception("event=unhandled_error_embed")

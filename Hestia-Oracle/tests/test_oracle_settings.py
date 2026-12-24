@@ -33,7 +33,6 @@ EXPECTED = {
     "OLLAMA_EMBED_TIMEOUT_SEC": ("oracle.provider.ollama.embed_timeout", 60),
     "OLLAMA_TOOL_CALL_MODE": ("oracle.provider.ollama.tool_call_mode", "auto"),
     "ORACLE_MEMORY_NOTICE_WAIT_SECONDS": ("oracle.memory.notice_wait", 8.0),
-    "ORACLE_PREF_DOMAIN_SIM_THRESHOLD": ("oracle.memory.domain_threshold", 0.55),
     "ORACLE_FORCE_TELEGRAM_TARGET": ("oracle.memory.force_owner_target", True),
     "ORACLE_HIGH_IMPACT_APPROVAL_ENABLED": ("oracle.approval.mode", "auto"),
     "ORACLE_HIGH_IMPACT_APPROVAL_TTL_SECONDS": ("oracle.approval.ttl", 3600),

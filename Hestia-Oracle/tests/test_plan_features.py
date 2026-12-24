@@ -29,6 +29,7 @@ def engine():
         bundle.embedding.embed.return_value = [0.1] * 768
         bundle.embedding.embed_tagged.return_value = ([0.1] * 768, "ollama/mock-embed")
         bundle.embedding.embed_all.return_value = [{"model": "ollama/mock-embed", "vector": [0.1] * 768}]
+        bundle.embedding.current_tag.return_value = "ollama/mock-embed"
         bundle.embedding.primary_tag.return_value = "ollama/mock-embed"
         bundle.generic_model_name = "mock-generic"
         mock_create.return_value = bundle
@@ -245,10 +246,11 @@ class TestPreferenceDomains:
         from core.services import oracle_settings
         from core.services.preference_domains import PreferenceDomainClassifier
         clf = PreferenceDomainClassifier(embed_fn=lambda text: [1.0, 0.0])
+        clf.classify("pasta")
         assert "food" in clf._domain_embeddings
         monkeypatch.setitem(oracle_settings.settings._effective, oracle_settings.PREFERENCE_DOMAINS,
                             {"garden": "Plants"})
-        assert clf.classify("roses") == ["general", "garden"]
+        assert clf.classify("roses") == ["garden"]
         assert set(clf._domain_embeddings) == {"garden"}
 
     def test_cosine_identical(self):
@@ -276,41 +278,6 @@ class TestPreferenceDomains:
         classifier = PreferenceDomainClassifier(embed_fn=bad_embed)
         result = classifier.classify("test text")
         assert "general" in result
-
-
-# ── P3a: Multi-domain preference loading ───────────────────────────────────
-
-
-class TestMultiDomainPreferences:
-    """Plan P3a: _load_preferences filters by multi-domain 'domains' list."""
-
-    def test_multi_domain_match(self, engine):
-        """Preference with domains=['calendar','work'] matches calendar query."""
-        engine._hub.get = MagicMock(return_value=[
-            {"id": "1", "fact": "Prefers morning", "domain": "calendar",
-             "domains": ["calendar", "work"], "memory_class": "durable_user_preference"},
-        ])
-        prefs = engine._load_preferences(["calendar"])
-        assert len(prefs) == 1
-        assert prefs[0]["fact"] == "Prefers morning"
-
-    def test_multi_domain_no_match(self, engine):
-        """Preference with domains=['food'] doesn't match calendar query."""
-        engine._hub.get = MagicMock(return_value=[
-            {"id": "2", "fact": "Likes pasta", "domain": "food",
-             "domains": ["food"], "memory_class": "durable_user_preference"},
-        ])
-        prefs = engine._load_preferences(["calendar"])
-        assert len(prefs) == 0
-
-    def test_general_always_included(self, engine):
-        """Preferences with domain='general' always match regardless of query."""
-        engine._hub.get = MagicMock(return_value=[
-            {"id": "3", "fact": "Generic pref", "domain": "general",
-             "domains": ["general"], "memory_class": "durable_user_preference"},
-        ])
-        prefs = engine._load_preferences(["calendar"])
-        assert len(prefs) == 1
 
 
 # ── P2: Thinking mode events ──────────────────────────────────────────────
