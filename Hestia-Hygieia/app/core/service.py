@@ -502,8 +502,8 @@ class Hygieia:
         self.add_photo(p["id"], {}, parts)
         full = " ".join(filter(None, (p.get("brand"), p["name"])))
         return {"handled": True, "product_id": p["id"], "title": full, "undo": undo, "text":
-                tr("I put the picture on {0}. [product {1}]", full, p["id"]) if old else
-                tr("{0} is among your products, in stock. If something is wrong tell me. [product {1}]", full, p["id"])}
+                tr("I put the picture on {0}.", full) if old else
+                tr("{0} is among your products, in stock. If something is wrong tell me.", full)}
 
     def products(self, q: str = "", area: str = "", category: str = "", status: str = "", active: str = "",
                  sort: str = "") -> list[dict]:

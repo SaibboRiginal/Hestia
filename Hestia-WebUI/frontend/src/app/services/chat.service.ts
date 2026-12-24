@@ -651,12 +651,20 @@ export class ChatService {
     this.messages.update(msgs => msgs.map(m => m.id === id ? { ...m, ...fields } : m));
   }
 
+  /** A file sent, as Oracle keeps it: «[File: name] words». */
+  private static readonly FILE = /^\[File: ([^\]]*)\] ?/;
+  private static sent(text = ''): string {
+    const name = ChatService.FILE.exec(text)?.[1];
+    return name === undefined ? text : [name, text.replace(ChatService.FILE, '')].filter(Boolean).join(' — ');
+  }
+
   /** Shows a past conversation (oldest first) instead of the current one; answers continue in it. */
   showHistory(items: HistoryItem[], sessionId: string): void {
     this.clearMessages();
     this.messages.set(items.filter(i => i.role === 'user' || i.role === 'assistant').map(i => ({
       id: uid(), role: i.role as 'user' | 'assistant', sessionId,
-      content: i.role === 'assistant' ? noLeadEmoji(ChatService.answerHtml(i.content)) : i.content || '',
+      content: i.role === 'assistant' ? noLeadEmoji(ChatService.answerHtml(i.content)) : ChatService.sent(i.content),
+      ...(i.role === 'user' && ChatService.FILE.test(i.content || '') ? { icon: 'paperclip' } : {}),
       timestamp: i.at ? new Date(i.at) : new Date(),
       ...(i.model ? { model: i.model } : {}),
       // the reasoning shown while it answered comes back with the answer

@@ -951,7 +951,7 @@ class Wardrobe:
         return {"handled": True, "piece_id": created["id"], "title": created["name"],
                 "undo": {"method": "DELETE", "path": f"/api/wardrobe/pieces/{created['id']}", "query": {"hard": "true"}},
                 "text": tr("Added to the wardrobe: {0}", created['name']) + (f" ({'; '.join(bits)})" if bits else "")
-                        + tr(". If something is off tell me and I'll fix it. [item {0}]", created['id'])}
+                        + tr(". If something is off tell me and I'll fix it.")}
 
     # ── collections (capsule, packing lists, shopping) ─────────────────────
     def collections(self, *, type: str = "", include_archived: bool = False) -> dict:

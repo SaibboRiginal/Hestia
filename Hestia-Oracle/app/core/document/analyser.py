@@ -110,8 +110,9 @@ class DocumentAnalyser:
             logger.info("event=analyser_done session_id=%s total_ms=%s route=handoff service=%s", session_id,
                         int((time.perf_counter() - t0) * 1000), handed["service"])
             yield stream_emitter.emit_final(handed["text"], "document")
-            if handed.get("filing"):
-                yield stream_emitter.emit_changes([self.filing.change(handed["filing"], handed.get("more"))], session_id)
+            change = self.filing.change(handed["filing"], handed.get("more")) if handed.get("filing") else {}
+            if change.get("undo") or change.get("more"):       # already there: nothing was done, nothing to undo
+                yield stream_emitter.emit_changes([change], session_id)
             return
 
         if needs_local_audio:

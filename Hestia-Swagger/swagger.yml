@@ -5174,6 +5174,34 @@ paths:
       responses:
         "200": {description: "meta + text + undo"}
 
+  /oracle/api/files/move:
+    post:
+      tags: [Oracle]
+      summary: Tool file_move over REST (place, file); no file = the last one of the day
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{done, message, change?, undo?, display?}"}
+        "409": {description: "Why it could not, for the owner"}
+
+  /oracle/api/files/undo:
+    post:
+      tags: [Oracle]
+      summary: Tool file_undo over REST (file); no file = the last one of the day
+      servers:
+        - url: http://localhost:19004
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        "200": {description: "{done, message}"}
+        "409": {description: "Why it could not, for the owner"}
+
   /oracle/api/chats:
     get:
       tags: [Oracle]

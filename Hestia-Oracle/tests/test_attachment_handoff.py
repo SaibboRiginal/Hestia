@@ -225,3 +225,18 @@ def test_the_copy_of_an_old_filing_goes_away():
     house.blobs["other"] = base64.b64encode(b"x").decode()
     an.filing._tidy()
     assert list(house.blobs) == ["other"] and not [r for r in house.records.values() if not r["deleted"]]
+
+
+@pytest.mark.unit
+def test_every_tool_can_be_reached_by_the_buttons():
+    """A tool without a path is «Unknown tool» for the site and Telegram: «Undo» and «Change place» did nothing."""
+    import re
+    from pathlib import Path
+    source = Path(__file__).parents[1].joinpath("app", "main.py").read_text(encoding="utf-8")
+    routes = set(re.findall(r'@app\.(?:get|post|put|patch|delete)\("([^"]+)"', source))
+    for block in source.split("MCPTool(")[1:]:
+        name = re.search(r'name="([\w.]+)"', block)
+        path = re.search(r'path="([^"]+)"', block[:4000])
+        assert name and path, block[:120]
+        if name.group(1).startswith("file_"):
+            assert path.group(1) in routes

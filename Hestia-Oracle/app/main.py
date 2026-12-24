@@ -130,7 +130,7 @@ _oracle_mcp_tools = [
             "place": {"type": "string", "description": "Area name: Expenses, Wardrobe, Self care, Documents"},
             "file": {"type": "string", "description": "File id, only when known"}}, "required": ["place"]},
         handler=lambda **kw: engine.filing.move(place=str(kw.get("place") or ""), file=str(kw.get("file") or "")),
-        title="Change place", method="POST", clients=["telegram", "ui"], response_mode="direct",
+        title="Change place", method="POST", path="/api/files/move", clients=["telegram", "ui"], response_mode="direct",
         telegram_visible=False, telegram_group="memory", telegram={"section": "Documents"}),
     MCPTool(
         name="file_undo",
@@ -138,7 +138,7 @@ _oracle_mcp_tools = [
                      "No file = the last one of today."),
         parameters={"type": "object", "properties": {"file": {"type": "string", "description": "File id, only when known"}}},
         handler=lambda **kw: engine.filing.undo(file=str(kw.get("file") or "")),
-        title="Undo the last file", method="POST", clients=["telegram", "ui"], response_mode="direct",
+        title="Undo the last file", method="POST", path="/api/files/undo", clients=["telegram", "ui"], response_mode="direct",
         telegram_visible=False, telegram_group="memory", telegram={"section": "Documents"}),
     # ── Conversations: tags and list (Cindy 26, dossier 2026-10-24-whole-cindy-brainstorm W7) ─────────
     MCPTool(
@@ -644,6 +644,25 @@ def chats_tag(body: dict = Body(...)):
     out = _chats(chat_sessions.tool_tag, **{k: v for k, v in body.items() if k in (
         "tags", "remove", "title", "pinned", "color", "session_id", "replace", "training_off")})
     return _forget_if_excluded(body.get("session_id", ""), body, out)
+
+
+def _filed(out: tuple[bool, Any]):
+    ok, answer = out
+    if not ok:
+        raise HTTPException(409, answer)
+    return answer
+
+
+@app.post("/api/files/move")
+def files_move(body: dict = Body(...)):
+    """``file_move`` over REST (same handler): the buttons of the clients."""
+    return _filed(engine.filing.move(place=str(body.get("place") or ""), file=str(body.get("file") or "")))
+
+
+@app.post("/api/files/undo")
+def files_undo(body: dict = Body(default={})):
+    """``file_undo`` over REST (same handler)."""
+    return _filed(engine.filing.undo(file=str(body.get("file") or "")))
 
 
 @app.get("/api/chats")
