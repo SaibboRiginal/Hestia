@@ -73,7 +73,7 @@ def register(*, quiet_success: bool = False) -> bool:
             # WebUI plugin (Health page, System status widget): manifest URL + version for the Hub catalog.
             **ui.capabilities(ARGUS_SERVICE_BASE_URL),
             # LLM use cases (hestia_common.oracle_usecases shape): chain/mode chosen in Oracle → Models.
-            "llm_usecases": [{"id": "argus.analysis", "label": "Argus · alarm analysis", "chain": "fast",
+            "llm_usecases": [{"id": "argus.analysis", "label": "System health · alarm analysis", "chain": "fast",
                               "help": "Tells and analyses the health alarms of the services.",
                               "thinking": "auto", "mode": "follow"}],
         },

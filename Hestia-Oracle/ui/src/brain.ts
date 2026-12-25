@@ -4,7 +4,7 @@
  * Reads GET /api/ui/activity · /api/ui/stats · /api/ui/code. Numbers are counted since Oracle started (in memory).
  * Tabs «Usage» (<oracle-usage>, calls kept in Archive) and «Models» (<oracle-models>, providers/chains/use cases).
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, ROUTES, ago, cost, dayLabel, ms, num, when } from './util';
 
 export class OracleBrain extends HestiaElement {
@@ -94,8 +94,8 @@ export class OracleBrain extends HestiaElement {
     const rows: any[] = this.stats?.today_by_model || [];
     return html`<hxk-card heading=${tr("Today by use case and model")}>
       ${rows.length ? rows.map(r => html`<div class="row2"><div class="grow">
-          <div class="truncate"><b>${r.label || r.use_case}</b></div>
-          <div class="small muted truncate">${r.provider} · ${r.model}</div></div>
+          <div class="truncate"><b>${r.label}</b></div>
+          <div class="small muted truncate">${r.provider_label || r.provider} · ${r.model_label || r.model}</div></div>
         <div class="num"><div>${num(r.calls)} ${tr("calls")}</div>
           <div class="small muted">${num(r.input_tokens)} / ${num(r.output_tokens)} ${tr("token")}${r.cost_usd ? ` · ${cost(r.cost_usd)}` : ''}</div></div></div>`)
         : html`<hxk-state kind="empty" text=${tr("No calls to the models today.")}></hxk-state>`}
@@ -107,8 +107,8 @@ export class OracleBrain extends HestiaElement {
     if (!rows.length) return nothing;
     return html`<hxk-card heading=${tr("How the models answer")} subtitle=${tr("Average of the last calls per use case")}>
       ${rows.map(r => html`<div class="row2"><div class="grow">
-          <div class="truncate"><b>${r.label || r.use_case}</b> <span class="small muted">${r.calls} ${tr("calls")}</span></div>
-          <div class="small muted truncate">${r.provider} · ${r.model}</div></div>
+          <div class="truncate"><b>${r.label}</b> <span class="small muted">${r.calls} ${tr("calls")}</span></div>
+          <div class="small muted truncate">${r.provider_label || r.provider} · ${r.model_label || r.model}</div></div>
         <div class="num small"><div>${"prompt ~"}${num(r.avg_prompt_tokens)} ${tr("tokens · cache")} ${r.cache_hit_pct}%${r.cache_estimated ? '≈' : ''}</div>
           <div class="muted">${r.tokens_per_second ? `${r.tokens_per_second} token/s · ` : ''}${r.avg_load_ms ? tr("uploading {0} · ", ms(r.avg_load_ms)) : ''}${tr("last")} ${when(r.last_at)}</div></div></div>`)}
     </hxk-card>`;
@@ -119,13 +119,13 @@ export class OracleBrain extends HestiaElement {
     return html`<div class="turn">
       <div class="line"><span class="small muted">${when(t.at)}</span>
         <hxk-badge tone=${route.tone}>${route.label}</hxk-badge>
-        ${t.client ? html`<span class="chip">${t.client}</span>` : nothing}
-        ${(t.domains || []).map((d: string) => html`<span class="chip">${d}</span>`)}
+        ${t.client ? html`<span class="chip">${moduleLabel(t.client)}</span>` : nothing}
+        ${(t.areas || []).map((d: string) => html`<span class="chip">${d}</span>`)}
         <span class="grow"></span><span class="small muted num">${ms(t.ms)}</span></div>
       ${t.preview ? html`<div class="preview" title=${t.preview}>${t.preview}</div>` : nothing}
       ${(t.tools || []).length ? html`<div class="line">${t.tools.map((x: any) => html`<span class=${x.ok ? (x.writes ? 'chip w' : 'chip') : 'chip ko'}
-          title=${x.ok ? (x.writes ? tr('changed something') : tr('reading')) : tr('failed')}>${x.ok ? '' : html`<hxk-icon name="x" size=${11}></hxk-icon> `}${x.tool}</span>`)}</div>` : nothing}
-      <div class="small muted">${t.provider} · ${t.model}${t.usage?.calls ? tr(' · {0} calls · {1} / {2} tokens', t.usage.calls, num(t.usage.input_tokens), num(t.usage.output_tokens)) : ''}${t.usage?.cost_usd ? ` · ${cost(t.usage.cost_usd)}` : ''}</div>
+          title=${x.ok ? (x.writes ? tr('changed something') : tr('reading')) : tr('failed')}>${x.ok ? '' : html`<hxk-icon name="x" size=${11}></hxk-icon> `}${x.label}</span>`)}</div>` : nothing}
+      <div class="small muted">${t.provider_label || t.provider} · ${t.model_label || t.model}${t.usage?.calls ? tr(' · {0} calls · {1} / {2} tokens', t.usage.calls, num(t.usage.input_tokens), num(t.usage.output_tokens)) : ''}${t.usage?.cost_usd ? ` · ${cost(t.usage.cost_usd)}` : ''}</div>
     </div>`;
   }
 
@@ -146,7 +146,7 @@ export class OracleBrain extends HestiaElement {
     return html`<hxk-card heading=${tr("Claude Code")} subtitle=${tr("Development engine (Claude subscription)")}>
       <div class="line" style="margin-bottom:8px">
         <hxk-badge tone=${c.available ? 'success' : 'warning'}>${c.available ? tr('m::ready') : tr('not ready')}</hxk-badge>
-        ${c.available && c.model ? html`<span class="chip">${tr("model")} ${c.model}</span>` : nothing}
+        ${c.available && c.model ? html`<span class="chip">${tr("model")} ${c.model_label || c.model}</span>` : nothing}
         ${c.running ? html`<hxk-badge tone="info">${c.running} ${tr("running")}</hxk-badge>` : nothing}</div>
       ${c.available ? nothing : html`<div class="note">${c.detail}</div>`}
       ${runs.map(r => html`<div class="row2"><div class="grow"><div class="truncate">${r.task || 'task'}</div>

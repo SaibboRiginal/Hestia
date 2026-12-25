@@ -397,7 +397,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 - Live choices: an `enum` or `list` with `options_source` loads its choices from the module (calendars, voice uses,
   Wi-Fi the phone reported); a `list` with choices is a set of checkboxes (saved values never in the list stay ticked);
   an empty live list says «Ancora niente da scegliere: collegalo prima» with a link to Collegamenti. A `model` field
-  offers static `options` as suggestions. Voice JSON editors (`voice_*`) link to the Voice page, tab Engines.
+  is chosen from the live list of its service, by name («Opus 5.6»); it is typed only when the service gives no list. Voice JSON editors (`voice_*`) link to the Voice page, tab Engines.
 - A module chapter = its groups; a group with presets shows *Economico / … /
   Personalizzato* (custom = values match no preset). Settings that declare `row` + `column` render as a table.
 - Settings with `editor: places` (personal «Places», `themis.personal.places`) use `<hx-places-editor>`

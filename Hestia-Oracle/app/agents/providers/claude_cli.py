@@ -64,7 +64,6 @@ class ClaudeCliProvider(LLMProvider):
         {"key": "timeout_sec", "type": "int", "label": "Timeout (seconds)", "default": 300},
     )
     CAPABILITIES = frozenset({"chat", "tools", "vision", "thinking"})
-    MODELS = ("haiku", "sonnet", "opus", "claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
 
     def available(self) -> tuple[bool, str]:
         if not shutil.which(str(self.config.get("bin") or "claude")):
@@ -74,7 +73,9 @@ class ClaudeCliProvider(LLMProvider):
         return True, "ok"
 
     def list_models(self) -> list[str]:
-        return list(self.MODELS)
+        """The models of the subscription, as the program itself tells them (``core.services.claude_program``)."""
+        from core.services import claude_program
+        return [row["value"] for row in claude_program.models()]
 
     def _run(self, model: str, system: str, prompt: str | list[dict], thinking: Any) -> str:
         """One call. *prompt* = the text, or content blocks (pictures, PDFs, text) sent as one JSON message."""

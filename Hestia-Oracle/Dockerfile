@@ -24,12 +24,14 @@ WORKDIR /code
 # ORACLE_INSTALL_CODEX=1 in the root .env to bake it in.
 ARG INSTALL_CLAUDE_CODE=1
 ARG INSTALL_CODEX=0
+# The release passes the newest version, so a cached layer never ships an old program (its models would be old too).
+ARG CLAUDE_CODE_VERSION=latest
 RUN apt-get update && apt-get install -y libpq-dev gcc git curl ca-certificates \
     && if [ "$INSTALL_CLAUDE_CODE" = "1" ] || [ "$INSTALL_CODEX" = "1" ]; then \
          curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
          && apt-get install -y --no-install-recommends nodejs; \
        fi \
-    && if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then npm install -g @anthropic-ai/claude-code; fi \
+    && if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then npm install -g @anthropic-ai/claude-code@"$CLAUDE_CODE_VERSION"; fi \
     && if [ "$INSTALL_CODEX" = "1" ]; then npm install -g @openai/codex; fi \
     && rm -rf /var/lib/apt/lists/*
 

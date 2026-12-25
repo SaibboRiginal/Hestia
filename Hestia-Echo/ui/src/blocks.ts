@@ -3,7 +3,7 @@
  * .env as ECHO_KEY_<NAME>), chains of listen or voice (order = fallback, quota state per step), every use declared by
  * a module → chain / mode. Built like Oracle's «Models». Saves through Themis (PUT /api/voice/blocks/<part>).
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, DIRECTIONS, STATES, clone, slug } from './util';
 
 type Opt = { value: string; label: string };
@@ -259,8 +259,8 @@ export class EchoBlocks extends HestiaElement {
 
   private usecases() {
     const groups: Record<string, any[]> = {};
-    for (const u of this.live?.usecases || []) (groups[u.module || tr('other')] ||= []).push(u);
-    return Object.entries(groups).map(([mod, rows]) => html`<hxk-card heading=${mod}>${rows.map(u => this.ucRow(u))}</hxk-card>`);
+    for (const u of this.live?.usecases || []) (groups[u.module || ''] ||= []).push(u);
+    return Object.entries(groups).map(([mod, rows]) => html`<hxk-card heading=${mod ? moduleLabel(mod) : tr('Other')}>${rows.map(u => this.ucRow(u))}</hxk-card>`);
   }
 
   private saveBar(part: Part) {

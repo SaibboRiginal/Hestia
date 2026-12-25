@@ -25,10 +25,11 @@ def cli_env() -> dict[str, str]:
 
 def load_llm_config() -> dict[str, dict[str, Any]]:
     """Per provider type: its infrastructure config (binaries, logins, env)."""
+    from core.services import claude_program
     creds = Path.home() / ".claude" / ".credentials.json"
     return {
         "claude_cli": {
-            "bin": os.getenv("ORACLE_CLAUDE_BIN", "claude"),
+            "bin": claude_program.path(),
             "authed": bool(os.getenv("CLAUDE_CODE_OAUTH_TOKEN", "").strip()) or creds.exists(),
             "env": cli_env(),
         },

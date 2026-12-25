@@ -347,3 +347,9 @@ def list_models(name: str, use: str = "") -> list[str]:
         except Exception as exc:
             logger.warning("[🔄] event=llm_list_models_failed provider=%s error=%s", name, exc)
     return []
+
+
+def model_options(name: str, use: str = "") -> list[dict[str, str]]:
+    """``list_models`` as choices with the name and the note a person reads: ``[{value, label, note}]``."""
+    from core.services.model_names import model_label, model_note
+    return [{"value": m, "label": model_label(name, m), "note": model_note(name, m)} for m in list_models(name, use)]

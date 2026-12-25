@@ -43,6 +43,7 @@ for every client. Built like Oracle a blocchi: named providers, chains, uses dec
 - **Uses** `echo.usecases`: every module declares its uses in Hub capabilities `voice_usecases`
   (`hestia_common.voice_usecases.usecase(id, label, direction=, chain=, help=, mode=)`); the page chooses chain and
   mode per use. Undeclared uses still work on the default chain of their direction and are listed as «not declared».
+  The page groups them under the name people read (`moduleLabel()`), never the module's own.
 - **Mode** `echo.mode`: `internal` (Echo's chains) or `external` (one engine does everything, `echo.external.provider`
   + `echo.external.model`; Echo is only the door: cuts blocks, keeps audio, counts use). If the external engine fails:
   `echo.external.fallback` = `internal` (back to the chains) or `none` (say it does not work). Each use may override.

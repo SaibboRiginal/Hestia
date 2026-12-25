@@ -26,15 +26,15 @@ llm_capabilities = import_shared_symbol("hestia_common.oracle_usecases", "capabi
 
 # What Athena asks Oracle for (chains chosen by the owner in Oracle → Brain → Models).
 LLM_USECASES = [
-    llm_usecase("athena.strategy", "Athena · strategy and memory", chain="strong",
-                help="Athena's reasoning (proposals, memory consolidation)."),
-    llm_usecase("athena.review", "Athena · answer review", chain="fast",
+    llm_usecase("athena.strategy", "Thoughts · strategy and memory", chain="strong",
+                help="The assistant's reasoning (proposals, putting the memories in order)."),
+    llm_usecase("athena.review", "Thoughts · answer review", chain="fast",
                 help="Rates the quality of the assistant's answers."),
-    llm_usecase("athena.recap", "Athena · daily recap", chain="fast",
+    llm_usecase("athena.recap", "Thoughts · daily recap", chain="fast",
                 help="Writes the evening or morning recap from the facts of the areas (training, expenses, agenda…)."),
-    llm_usecase("athena.today", "Athena · sentence of the day", chain="fast",
+    llm_usecase("athena.today", "Thoughts · sentence of the day", chain="fast",
                 help="Writes the sentence at the top of «Today» from the facts of the day; only when the day changes."),
-    llm_usecase("athena.reflection", "Athena · reflection on your life", chain="strong",
+    llm_usecase("athena.reflection", "Thoughts · reflection on your life", chain="strong",
                 help="Reads the signals of the areas and the links across weeks and writes the observations of the evening recap."),
 ]
 plugin_on_device = import_shared_symbol("hestia_common.plugin_client", "on_device")

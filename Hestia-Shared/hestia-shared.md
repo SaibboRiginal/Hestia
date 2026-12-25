@@ -205,12 +205,12 @@ Add a kind: one line in `NOTICE_KINDS` (+ `_SIGNAL_TO_NOTICE` if it mirrors a si
 A module that asks Oracle for text declares each kind of task as a **use case** `<module>.<task>` with a suggested
 chain (`fast`, `strong`, `code`, `vision`); Marko picks chain, mode (interna/esterna) and thinking for all of them
 in Oracle → Cervello → Modelli. The module never names a provider or a model (dossier
-`docs/work/2026-10-19-oracle-blocks`).
+`docs/work/2026-10-19-oracle-blocks`). People read the label: it names the area («House hunt»), never the module.
 
 ```python
 from hestia_common.oracle_usecases import usecase, capabilities as llm_capabilities
 
-LLM_USECASES = [usecase("scout.listings", "Scout · lettura annunci", chain="fast",
+LLM_USECASES = [usecase("scout.listings", "House hunt · reading the listings", chain="fast",
                         help="Estrae i dati degli annunci dalle mail.")]
 payload["capabilities"].update(llm_capabilities(LLM_USECASES))   # Hub registration (re-sent by the keepalive)
 # call: POST {HUB}/route/oracle/api/llm/generate  body {"prompt": ..., "use_case": "scout.listings"}

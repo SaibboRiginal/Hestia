@@ -3,7 +3,7 @@
  * Cards per module (calls, calls/hour, tokens, cache, cost, fallbacks), calls per day, sessions (tap → their calls),
  * which chain step answered. Reads GET /api/ui/usage?group=…&days=… and /api/ui/usage/calls.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, cost, dayLabel, ms, num } from './util';
 
 const PERIODS = [{ value: '1', label: tr('Today') }, { value: '7', label: tr('7 days') }, { value: '30', label: tr('30 days') }];
@@ -70,13 +70,13 @@ export class OracleUsage extends HestiaElement {
       { label: tr('Tokens in / out'), value: `${num(sum('input_tokens'))} / ${num(sum('output_tokens'))}` },
       { label: tr('From the cache'), value: pct(sum('cached_tokens'), sum('input_tokens')), hint: tr('Part of the prompt already in cache') },
       { label: tr('Cost'), value: cost(sum('cost_usd')), hint: tr('Reported by the provider or by the model Prices') },
-      { label: tr('Fallbacks'), value: num(sum('fallbacks')), hint: tr('Answers given by a model after the first of the chain') },
+      { label: tr('Fallbacks'), value: num(sum('fallbacks')), hint: tr('Answers given by a reserve, because the first model was not there') },
     ]}></hxk-stat>`;
   }
 
   private module(r: any) {
     const hours = Number(this.days) * 24;
-    return html`<hxk-card heading=${r.module}>
+    return html`<hxk-card heading=${r.module_label}>
       <div class="kv"><span class="muted">${tr("Calls")}</span><span>${num(r.calls)} · ${tr("{0} per hour", num(r.calls / hours))}</span></div>
       <div class="kv"><span class="muted">${tr("Tokens in / out")}</span><span>${num(r.input_tokens)} / ${num(r.output_tokens)}</span></div>
       <div class="kv"><span class="muted">${tr("From the cache")}</span><span>${pct(r.cached_tokens, r.input_tokens)}</span></div>
@@ -101,7 +101,7 @@ export class OracleUsage extends HestiaElement {
     const rows: any[] = (this.data?.sessions || []).filter((r: any) => r.session_id).slice(0, 30);
     return html`<hxk-card heading=${tr("Conversations")} subtitle=${tr("Tap a conversation to see its calls")}>
       ${rows.length ? rows.map(r => html`<div class="row2 click" @click=${() => this.openSession(r.session_id)}>
-          <div class="grow"><div class="truncate"><b>${r.client || 'chat'}</b> <span class="small muted">${r.session_id}</span></div>
+          <div class="grow"><div class="truncate"><b>${r.client ? moduleLabel(r.client) : tr('Chat')}</b></div>
             <div class="small muted">${tr("last")} ${at(r.last_at)}</div></div>
           <div class="num small"><div>${num(r.calls)} ${tr("calls ·")} ${cost(r.cost_usd)}</div>
             <div class="muted">${num(r.input_tokens)} / ${num(r.output_tokens)} ${tr("tokens · cache")} ${pct(r.cached_tokens, r.input_tokens)}</div></div></div>`)
@@ -111,11 +111,11 @@ export class OracleUsage extends HestiaElement {
 
   private sessionCalls() {
     if (!this.session) return nothing;
-    return html`<hxk-card heading=${tr("Calls of the conversation")} subtitle=${this.session}>
+    return html`<hxk-card heading=${tr("Calls of the conversation")}>
       <hxk-button slot="actions" variant="ghost" icon="x" @click=${() => { this.session = ''; this.calls = null; }}>${tr("Close")}</hxk-button>
       ${this.calls === null ? html`<hxk-state kind="loading"></hxk-state>` : this.calls.map(c => html`<div class="row2">
-          <div class="grow"><div class="truncate"><b>${c.use_case}</b> <span class="small muted">${c.chain || ''}${c.step ? tr(' · step {0}', c.step + 1) : ''}</span></div>
-            <div class="small muted truncate">${at(c.at)} · ${c.provider} · ${c.model}</div></div>
+          <div class="grow"><div class="truncate"><b>${c.use_label}</b>${c.step ? html` <span class="small muted">${tr('reserve {0}', c.step)}</span>` : nothing}</div>
+            <div class="small muted truncate">${at(c.at)} · ${c.provider_label || c.provider} · ${c.model_label || c.model}</div></div>
           <div class="num small"><div>${c.outcome === 'ok' ? `${num(c.input_tokens)} / ${num(c.output_tokens)} token` : html`<hxk-badge tone="danger">${c.outcome}</hxk-badge>`}</div>
             <div class="muted">${ms(c.duration_ms)}${c.cost_usd ? ` · ${cost(c.cost_usd)}` : ''}${c.cost_kind === 'subscription' ? ' ' + tr('subscription') : ''}</div></div></div>`)}
     </hxk-card>`;
@@ -124,10 +124,10 @@ export class OracleUsage extends HestiaElement {
   private steps() {
     const rows: any[] = this.data?.steps || [];
     if (!rows.length) return nothing;
-    return html`<hxk-card heading=${tr("Who answered")} subtitle=${tr("By use: which step of the chain and how many times")}>
+    return html`<hxk-card heading=${tr("Who answered")} subtitle=${tr("For each use: which model and how many times")}>
       ${rows.slice(0, 40).map(r => html`<div class="row2"><div class="grow">
-          <div class="truncate"><b>${r.use_case}</b> <span class="small muted">${r.chain || ''}${tr(' · step {0}', (r.step || 0) + 1)}</span></div>
-          <div class="small muted truncate">${r.provider} · ${r.model}</div></div>
+          <div class="truncate"><b>${r.use_label}</b>${r.step ? html` <span class="small muted">${tr('reserve {0}', r.step)}</span>` : nothing}</div>
+          <div class="small muted truncate">${r.provider_label || r.provider} · ${r.model_label || r.model}</div></div>
         <div class="num small"><div>${num(r.ok)} ${tr("answers")}</div>
           <div class="muted">${r.quota ? tr('{0} out of quota · ', num(r.quota)) : ''}${r.errors - r.quota > 0 ? tr('{0} errors', num(r.errors - r.quota)) : ''}</div></div></div>`)}
     </hxk-card>`;

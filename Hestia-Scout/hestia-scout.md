@@ -60,7 +60,7 @@ Extraction calls Oracle `POST /api/llm/generate` through Hub (`evaluators/oracle
 `{"prompt", "use_case": "scout.listings"}`: Oracle owns provider keys **and the model choice**. Scout declares the use
 case in its Hub registration (`capabilities.llm_usecases`, `hestia_common.oracle_usecases`, suggested chain `fast`);
 Marko picks its chain in Oracle → Cervello → Modelli. A model out of quota (429) is skipped and the next step of the
-chain answers (the old `SCOUT_LLM_MODELS` hop). No Scout env var for the model.
+chain answers (the old `SCOUT_LLM_MODELS` hop). People read the use as «House hunt · …». No Scout env var for the model.
 
 Per-call timeout = central setting `scout.llm.timeout` (default 120 s, live).
 

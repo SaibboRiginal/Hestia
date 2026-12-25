@@ -55,13 +55,18 @@ const DUR_UNITS = ['ms', 's', 'min', 'h', 'days', 'weeks'];
         }
       }
       @case ('model') {
-        <input class="hx-input mono" [attr.list]="listId()" [value]="text(it.value)" [disabled]="disabled()"
-               [attr.aria-label]="it.label"  [placeholder]="'model name' | tr"
-               (focus)="loadChoices()" (change)="commitText($any($event.target).value)" (keydown.enter)="blur($event)" />
-        <datalist [id]="listId()">
-          @for (o of choices(); track $index) { <option [value]="o.value">{{ o.label }}</option> }
-        </datalist>
-        @if (loadingChoices()) { <span class="hint">{{ "loading models…" | tr }}</span> }
+        @if (options().length) {
+          <select class="hx-select" [disabled]="disabled()" [attr.aria-label]="it.label" (change)="pick($any($event.target).value)">
+            @for (o of options(); track $index) {
+              <option [value]="'' + $index" [selected]="same(o.value, it.value)">{{ o.label }}</option>
+            }
+          </select>
+        } @else if (loadingChoices()) { <span class="hint">{{ "loading models…" | tr }}</span> }
+        @else {
+          <input class="hx-input mono" [value]="text(it.value)" [disabled]="disabled()"
+                 [attr.aria-label]="it.label"  [placeholder]="'model name' | tr"
+                 (change)="commitText($any($event.target).value)" (keydown.enter)="blur($event)" />
+        }
       }
       @case ('int') { <ng-container [ngTemplateOutlet]="dur() ? durTpl : num" /> }
       @case ('float') { <ng-container [ngTemplateOutlet]="dur() ? durTpl : slider() ? sliderTpl : num" /> }
@@ -166,7 +171,6 @@ export class SettingControlComponent {
 
   readonly choices = signal<SettingOption[]>([]);
   readonly loadingChoices = signal(false);
-  readonly listId = computed(() => 'opts-' + this.item().key.replace(/[^a-z0-9]/gi, '-'));
 
   /** Static choices, or the ones the owning module gives (calendars, engines…), loaded once per setting. The current
    *  value stays in the list even when the module no longer offers it, so it is never shown as something else. */
@@ -179,7 +183,7 @@ export class SettingControlComponent {
       return [...list, ...extra.map(v => ({ value: v, label: String(v) }))];
     }
     const v = it.value;
-    if (it.type !== 'enum' || v === '' || v == null || list.some(o => this.same(o.value, v))) return list;
+    if (!(it.type === 'enum' || (it.type === 'model' && list.length)) || v === '' || v == null || list.some(o => this.same(o.value, v))) return list;
     return [...list, { value: v, label: String(v) }];
   });
   readonly dynamicEmpty = computed(() => {
@@ -192,7 +196,7 @@ export class SettingControlComponent {
   constructor() {
     effect(() => {
       const it = this.item();
-      if ((it.type !== 'enum' && it.type !== 'list') || !it.options_source || it.options?.length || this.loadedKey === it.key) return;
+      if (!['enum', 'list', 'model'].includes(it.type) || !it.options_source || it.options?.length || this.loadedKey === it.key) return;
       this.loadedKey = it.key;
       untracked(() => this.loadChoices().then(() => this.loaded.set(true)));
     });

@@ -16,7 +16,8 @@ const OTHER = '\u0000other';
  * (embedding) chain and the voice chains.
  *
  * Properties: `steps` (ChainStep[]), `providers` (ChainOpt[] the user can pick), `choices` ({provider: ChainOpt[]} of
- * the models that fit this chain; missing = not loaded yet, empty = the provider gives no list → free text),
+ * the models that fit this chain; missing = not loaded yet, empty = the provider gives no list → free text: a model
+ * the provider lists is only chosen, never typed),
  * `states` (ChainStepState per step), `field` ('model' | 'voice'), `pickLabel`, `addLabel`, `max` (0 = no limit).
  * Events: `steps-change` (detail = new steps), `need-choices` (detail = provider, when its list is missing),
  * `retry` (detail = {index, step}).
@@ -111,7 +112,7 @@ export class HxkChain extends LitElement {
       ${!value ? html`<option value="" selected disabled>${list ? tr('Choose…') : tr('Loading…')}</option>` : nothing}
       ${!known ? html`<option value=${value} selected>${value}</option>` : nothing}
       ${opts.map(o => html`<option value=${o.value} ?selected=${o.value === value}>${o.label}</option>`)}
-      <option value=${OTHER}>${tr('Another one (write its name)…')}</option>
+      ${this.field === 'model' ? nothing : html`<option value=${OTHER}>${tr('Another one (write its name)…')}</option>`}
     </select>`;
   }
 
