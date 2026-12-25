@@ -3886,7 +3886,7 @@ paths:
   /api/gateway/auth/callback/google:
     get:
       tags: [Hecate]
-      summary: Loopback redirect target of the Google OAuth flow (completes it, returns HTML)
+      summary: Loopback redirect target of the Google OAuth flow (completes it, returns HTML; an error is told in plain words, never raw)
       servers:
         - url: http://localhost:19003
       parameters:

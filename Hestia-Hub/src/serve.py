@@ -7,10 +7,8 @@ from .modules.door import LAN_PORT, PORT
 
 
 def _listen(port: int) -> socket.socket:
-    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-    s.bind(("0.0.0.0", port))
-    s.listen(2048)
+    # Every address of the container: who reaches it from outside is decided by the ports compose publishes.
+    s = socket.create_server(("", port), backlog=2048)
     s.set_inheritable(True)
     return s
 

@@ -345,3 +345,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
 
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): `POST /api/push/send` {title, message, link} → {sent}: one push to every subscribed device outside the list of notifications, for what a device must get by itself (the new address of the way from outside home).
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the text of a phone notice loses its tags with a linear regex.
