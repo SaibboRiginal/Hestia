@@ -47,7 +47,7 @@ runs by hand: Actions → Installer → Run workflow → «real_run» (builds ma
 ready-made images, like a new user: run it after every release) or «upgrade» (before a release: the published
 version filled with data moves to the branch with images built from scratch; `from` = an older release to start from; also lists the libraries that changed and, in a browser, opens every page on
 computer and phone, looks at the characters (they leave «Send» free) and lets an external AI in, `flows release`) or «raspberry» (the branch as the always-on home on an ARM machine without Docker and Ollama: the guided setup in a browser, every step once, the power cut twice; every
-module but training on, Claude starts, it fits in 4 GB of memory, disk it takes). Actions → Release images → «try» builds
+module but training on, Claude starts, it fits in 4 GB of memory, disk it takes; at the same time, on another machine, «reinstall»: removed with its data and installed again, nothing downloaded twice; it can also be started alone). Actions → Release images → «try» builds
 every image for both architectures and publishes nothing; «test» with a branch publishes it as `<service>-test` (ARM only, no release), and
 `install.sh --test BRANCH` installs it on a real Raspberry before the release. Windows end to end (Docker Desktop, WSL2 reboot):
 Marko. Satellites: Hub unit/api tests (`Hestia-Hub/tests/test_hub_nodes.py`: pairing, token, address check, relay
