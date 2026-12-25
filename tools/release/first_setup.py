@@ -119,9 +119,11 @@ def first(page: Page) -> None:
     page.screenshot(path=SHOTS / "home.png")
     assert not me.faults, "\n".join(me.faults)
 
-    until("every download is done", lambda: all(d["state"] == "done" for d in routed("echo", "api/voice/downloads")["downloads"]), 600)
-    spoken = routed("echo", "api/voice/speak", {"text": "Hello, I am ready.", "use_case": "voice"}, timeout=180)
-    print("ok  it speaks", {k: v for k, v in spoken.items() if k in ("provider", "duration_s", "mime_type")})
+    until("the listening and the voice are downloaded", lambda: not routed("echo", "api/voice/models/prefetch", {})["queued"], 600)
+    spoken = routed("echo", "api/voice/speak", {"text": "Hello, I am ready.", "language": "en"}, timeout=180)
+    heard = routed("echo", "api/voice/transcribe", {"audio_b64": spoken["audio_b64"], "mime_type": spoken["mime_type"], "language": "en"}, timeout=180)
+    assert "ready" in heard["text"].lower(), f"it heard: {heard['text']}"
+    print("ok  it speaks and hears itself:", heard["text"])
     copy = routed("archive", "api/backup/safety", {})
     print("ok  copy on this computer", copy)
 
