@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-25
 
+- What Hestia downloads (models, voices, modules) stays when it is removed, on Linux in one folder, and a new install uses it again; the installer says every 20 seconds what it is doing and how far it is → `docs/work/2026-12-25-from-zero-and-power-cut/` [ext-chat]
 - Guided setup, after the real run: «Remove this service» works (its question was invisible there), a Claude subscription whose 5-hour limit is used up counts as connected and says when it is back, developments resume at that hour too → `docs/work/2026-12-24-clear-model-choice/` [ext-chat]
 - From zero at the first try: local models install on a bare Linux too, Hestia comes back by itself after a power cut on every system, a copy of the data on the computer every 8 minutes and a repair by itself when a power cut ruins them, free services first in the setup; a run that starts from nothing repeats it all before every release → `docs/work/2026-12-25-from-zero-and-power-cut/` [ext-chat]
 - The models are chosen on one page: one row for each job (talking with you, thinking hard, code, photos, background work, memories) with its list of models in order, from any local or cloud service, each one configurable; also in words, with a confirmation. The guided setup has the same page: connect a service and every list fills itself. The confirmations asked from the small chat of a page are now visible → `docs/work/2026-12-24-clear-model-choice/` [ext-chat]

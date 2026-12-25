@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -73,3 +73,15 @@ On Marko's Raspberry the step of Ollama stood still for 25 minutes: 1.8 GB, of w
 - The brain's image is about 200 MB lighter to download (npm's leftover cache, a compiler nobody uses); the same compiler left Telegram's (74 of 127 MB).
 - The voice's image leaves out the 3D graphics files that come with ffmpeg. A ready-made static ffmpeg was lighter still, but
   it is of 2024 and gets no security updates.
+
+## v1.6 After the first round on the real Raspberry (54 minutes, of which 25 for Ollama and 23 for the modules)
+Marko: «una cartella specifica della nostra app per i download», «il prossimo giro deve essere molto più veloce e avere anche il progresso».
+- Linux: `/var/lib/hestia-downloads` with `ollama`, `voice`, `claude`, outside Hestia's folder. Models and voices already on the
+  computer are moved there. An Ollama that Hestia did not install keeps its own folder. Compose reads `HESTIA_VOICE_FILES` and
+  `HESTIA_CLAUDE_FILES`; without them everything is as before (Windows, macOS, installs of older versions until the next run).
+- `--uninstall --purge` deletes the data and keeps downloads and modules; `--downloads` deletes those too. Modules left from an
+  earlier Hestia count for the free space asked (8 GB). With `--test` the modules of the try before, now without a name, go.
+- One helper (`still_there`) prints a line every 20 seconds in every step: how long, how many modules, MB, GB on the disk. It is
+  silent while the password or an answer is awaited.
+- At the end the address on the home network comes first on an always-on home or over ssh; memory rounded as it is sold (4 GB, not
+  3); the free space told is what is left at the end.

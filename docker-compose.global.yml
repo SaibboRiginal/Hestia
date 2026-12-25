@@ -148,6 +148,8 @@ services:
     volumes:
       - ./Hestia-Oracle/app:/code
       - ./Hestia-Shared/hestia_common:/code/hestia_common
+      # The newer copy of the Claude program; the Linux installer sets the folder, which outlives a removal of Hestia.
+      - ${HESTIA_CLAUDE_FILES:-./Hestia-Oracle/app/data/claude-code}:/code/data/claude-code
       # Claude Code ("code" use case, Forge engine `claude`) works in Forge task worktrees:
       # same absolute paths as in Hephaestus so git worktree links resolve.
       - ./:/repo
@@ -628,7 +630,8 @@ services:
     volumes:                                                 # ui/dist is baked in the image: no ui mount
       - ./Hestia-Echo/app:/code/app
       - ./Hestia-Shared/hestia_common:/code/hestia_common
-      - hestia_echo_models:/models
+      # HESTIA_VOICE_FILES = a folder (the Linux installer sets it: /var/lib/hestia-downloads/voice), else a volume.
+      - ${HESTIA_VOICE_FILES:-hestia_echo_models}:/models
     depends_on:
       hub:
         condition: service_started
