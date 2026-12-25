@@ -73,6 +73,12 @@ def api_key(name: str) -> str:
     return (os.getenv(key_env(name)) or "").strip()
 
 
+def claude_token_set() -> bool:
+    """Whether the Claude subscription has its code (or a login on this machine)."""
+    from agents.llm_config import load_llm_config
+    return bool(load_llm_config()["claude_cli"]["authed"])
+
+
 def ollama_host() -> str:
     """Ollama base address from infrastructure env (``OLLAMA_URL`` may carry an ``/api/...`` path)."""
     raw = os.getenv("OLLAMA_API_URL") or os.getenv("OLLAMA_URL") or "http://localhost:11434"

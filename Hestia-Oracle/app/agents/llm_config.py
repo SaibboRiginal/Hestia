@@ -19,8 +19,17 @@ PROVIDER_KEY_PREFIX = "ORACLE_KEY_"
 
 def cli_env() -> dict[str, str]:
     """Environment for a CLI subprocess: Oracle's env minus every API key."""
-    return {k: v for k, v in os.environ.items()
-            if k not in ANTHROPIC_KEY_VARS and not k.startswith(PROVIDER_KEY_PREFIX)}
+    env = {k: v for k, v in os.environ.items()
+           if k not in ANTHROPIC_KEY_VARS and not k.startswith(PROVIDER_KEY_PREFIX)}
+    if claude_token():
+        env["CLAUDE_CODE_OAUTH_TOKEN"] = claude_token()
+    return env
+
+
+def claude_token() -> str:
+    """The code of the Claude subscription: the one typed on the page Models (``ORACLE_KEY_CLAUDE``, read again
+    without a restart), else the one of the guided setup."""
+    return (os.getenv("ORACLE_KEY_CLAUDE") or os.getenv("CLAUDE_CODE_OAUTH_TOKEN") or "").strip()
 
 
 def load_llm_config() -> dict[str, dict[str, Any]]:
@@ -30,7 +39,7 @@ def load_llm_config() -> dict[str, dict[str, Any]]:
     return {
         "claude_cli": {
             "bin": claude_program.path(),
-            "authed": bool(os.getenv("CLAUDE_CODE_OAUTH_TOKEN", "").strip()) or creds.exists(),
+            "authed": bool(claude_token()) or creds.exists(),
             "env": cli_env(),
         },
     }

@@ -31,7 +31,7 @@ _ARG_SCHEMA = {"type": "string", "description": ("Only the name of what is delet
                                                  "date if it helps («dinner of 3 May»): no verb. They read it on the card.")}
 _DELETES = re.compile(r"(?:^|[_.])(?:delete|remove|forget|unlink|purge|cancel)(?:$|[_.])")   # tool names
 _ASKS_ITSELF = re.compile(r"confirm|propose", re.IGNORECASE)                      # said in its description
-_PROPOSES = frozenset({"settings_propose", "forge_develop", "ask_user"})
+_PROPOSES = frozenset({"settings_propose", "models_choose", "forge_develop", "ask_user"})
 _AUTO = word_regex(r"(?<!\w)(?:{0})", "oracle.no_confirm")
 _YES = word_regex(r"^\s*(?:{0}|{1})[\s!.]*$", "common.yes", "common.yes_word")
 _NO = word_regex(r"^\s*(?:{0}|{1})[\s!.]*$", "common.no", "common.no_word")

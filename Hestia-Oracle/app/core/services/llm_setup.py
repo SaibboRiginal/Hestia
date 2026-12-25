@@ -41,7 +41,8 @@ CATALOG: list[dict[str, Any]] = [
         {"model": "qwen3:8b", "size_gb": 5.2, "good": "Faster, a bit less accurate."}]},
 ]
 RECIPES = ("locale", "cloud", "both", "claude")
-CHAT_CHAINS = ("fast", "strong", "code", "vision")
+CLAUDE_FIRST = "sonnet"      # the subscription's model before the owner picks one
+CHAT_CHAINS = ("chat", "fast", "strong", "code", "vision")
 
 
 def recommend(vram_gb: float = 0, ram_gb: float = 0) -> dict[str, Any]:
@@ -452,8 +453,10 @@ def plan_chains(recipe: str, local_model: str, cloud: list[str], current: dict[s
             steps = local_steps
         elif recipe == "cloud":
             steps = cloud_steps
-        else:   # both, claude (the chains stay the fallback of the external brain)
+        else:   # both, claude
             steps = local_steps + cloud_steps
+        if recipe == "claude" and not any(s["provider"] == "claude" for s in steps):   # the subscription answers first
+            steps = [{"provider": "claude", "model": CLAUDE_FIRST}] + steps
         steps = _in_order(steps, order)
         own = (modes or {}).get(name) or {}
         own_steps = [{"provider": p, "model": m} for p, m in
@@ -465,7 +468,8 @@ def plan_chains(recipe: str, local_model: str, cloud: list[str], current: dict[s
             first = {"provider": own.get("provider") or "ollama", "model": own["model"]}
             steps = [first] + [s for s in steps if s != first]
         if steps:
-            out[name] = {"label": out.get(name, default).get("label") or default["label"], "steps": steps}
+            # ``set``: written by the owner, this list alone decides who answers (page Models, ``model_choice``).
+            out[name] = {"label": out.get(name, default).get("label") or default["label"], "steps": steps, "set": True}
     if "cloud" in out and cloud:
         steps = _in_order(cloud_steps_of(llm_chains.DEFAULT_CHAINS["cloud"]["steps"]), order)
         if steps:
@@ -523,13 +527,14 @@ def _as_lists(cloud_models: dict | None) -> dict[str, list[str]]:
 def summary(chains: dict[str, dict]) -> str:
     """One sentence: who answers first, and who if not («X answers you on your computer; if it is not there, Y.»)."""
     from core.services import llm_providers
-    steps = (chains.get("fast") or {}).get("steps") or []
+    from core.services.model_names import model_label
+    steps = (chains.get("chat") or chains.get("fast") or {}).get("steps") or []
     if not steps:
         return tr("No model chosen.")
 
     def say(step: dict) -> str:
         where = tr("on your computer") if llm_providers.is_local(step["provider"]) else tr("in the cloud")
-        return f"{step['model']} {where}"
+        return f"{model_label(step['provider'], step['model'])} {where}"
     text = tr("{0} answers you", say(steps[0]))
     if len(steps) > 1:
         text += tr("; if missing, {0}", say(steps[1]))
@@ -581,16 +586,9 @@ def apply(recipe: str, local_model: str = "", cloud: list[str] | None = None, lo
                          order=order)
     if not oracle_settings.settings.put(oracle_settings.CHAINS_KEY, chains, actor="user", reason=tr("Guided setup")):
         return {"ok": False, "detail": tr("The settings did not accept the choice.")}
-    if recipe == "claude":
-        for key, value in ((oracle_settings.BRAIN_MODE, "external"), (oracle_settings.BRAIN_AGENT, "claude"),
-                           (oracle_settings.BRAIN_FALLBACK, "internal")):
-            oracle_settings.settings.put(key, value, actor="user", reason=tr("Guided setup"))
     logger.info("event=llm_setup_applied recipe=%s local=%s/%s cloud=%s", recipe, local_provider, local_model or "-",
                 ",".join(cloud or []) or "-")
-    text = summary(chains)
-    if recipe == "claude":
-        text = tr("Claude answers you with your subscription; if missing, ") + text[0].lower() + text[1:]
-    return {"ok": True, "detail": text, "chains": chains}
+    return {"ok": True, "detail": summary(chains), "chains": chains}
 
 
 def machine() -> dict[str, Any]:

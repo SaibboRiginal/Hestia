@@ -2,6 +2,7 @@ import { afterRenderEffect, ChangeDetectionStrategy, Component, ElementRef, Host
 import { Router } from '@angular/router';
 import { FollowScroll, IconComponent, ToastService } from '../ui';
 import { assistantName, tr, TrPipe } from '../core/i18n';
+import { QuestionCardComponent } from '../features/chat/question-card.component';
 import { ChatService } from '../services/chat.service';
 import { ChatsService } from '../services/chats.service';
 import { LiveVoiceService } from '../services/live-voice.service';
@@ -15,7 +16,7 @@ import { SessionService } from '../services/session.service';
  */
 @Component({
   selector: 'hx-mascot-chat',
-  imports: [TrPipe, IconComponent],
+  imports: [TrPipe, IconComponent, QuestionCardComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (mascot.chatOpen()) {
@@ -36,6 +37,7 @@ import { SessionService } from '../services/session.service';
             }
           } @empty { <div class="empty">{{ "Ask me anything, or tell me what to do." | tr }}</div> }
         </div>
+        @if (chat.pendingQuestion(); as q) { <div class="ask"><hx-question-card [question]="q" [compact]="true" (answered)="answer(q.questionId, $event)" /></div> }
         <div class="in">
           <textarea #ta rows="1" [placeholder]="'Write to {assistant}…' | tr" [value]="mascot.draft()" (input)="mascot.draft.set($any($event.target).value)"
                     (keydown)="onKey($event)" [attr.aria-label]="'Message' | tr"></textarea>
@@ -57,6 +59,7 @@ import { SessionService } from '../services/session.service';
     .a { max-width: 95%; font-size: 14px; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
     .a :is(p, ul, ol) { margin: 0 0 6px; } .a.muted { color: var(--text-3); }
     .empty { margin: auto; text-align: center; color: var(--text-3); font-size: 13.5px; max-width: 30ch; }
+    .ask { padding: 0 10px; }
     .in { display: flex; align-items: flex-end; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
     textarea { flex: 1; resize: none; max-height: 120px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 10px;
                font: inherit; font-size: 14px; background: var(--surface); color: var(--text); }
@@ -129,6 +132,9 @@ export class MascotChatComponent {
     void this.chat.sendMessage(t, this.session.sessionId() || '', 'auto', 'generic');
     this.mascot.draft.set('');
   }
+
+  /** A choice or a confirmation is answered right here: what was asked in the box of a page never waits unseen. */
+  answer(id: string, value: string) { this.chat.answerQuestion(id, value, this.session.sessionId() || ''); }
 
   onKey(e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); this.send(); }

@@ -373,6 +373,9 @@ export class PluginsService {
     return () => set.delete(entry);
   }
 
+  /** The open pages read their data again: something changed outside of them. */
+  readAgain(): void { this.emitAll('refresh'); }
+
   private emitAll(ev: HostEvent): void { for (const m of this.listeners.keys()) this.emit(m, ev); }
 
   /** Calls a plugin's own module through the WebUI proxy (path must be under its api_prefix, else 403). */

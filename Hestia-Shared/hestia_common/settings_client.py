@@ -427,6 +427,14 @@ class SettingsClient:
             return False
         return True
 
+    def took(self, key: str, value: Any) -> None:
+        """A value just accepted by Themis (``put``), used at once: who saves and reads again must not see the old one
+        while the push is on its way."""
+        with self._lock:
+            if key in self._defs and self._defs[key].get("apply") == "live":
+                self._stored[key] = value
+                self._effective[key] = value
+
     # ── standard endpoints ──────────────────────────────────────────────────
     def router(self):
         """``GET /api/settings/effective`` and ``POST /api/settings/reload`` for Themis."""

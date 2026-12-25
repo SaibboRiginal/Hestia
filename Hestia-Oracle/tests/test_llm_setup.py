@@ -54,7 +54,7 @@ def test_summary_sentence():
     chains = {"fast": {"steps": [{"provider": "ollama", "model": "qwen3:8b"},
                                    {"provider": "gemini", "model": "gemini-flash-latest"}]}}
     assert llm_setup.summary(chains) == ("Ti risponde qwen3:8b sul tuo computer; "
-                                         "se non c'è, gemini-flash-latest nel cloud.")
+                                         "se non c'è, Gemini Flash nel cloud.")
 
 
 def test_apply_writes_chains_through_settings(monkeypatch):
@@ -62,9 +62,10 @@ def test_apply_writes_chains_through_settings(monkeypatch):
     monkeypatch.setattr(oracle_settings.settings, "put",
                         lambda key, value, actor="", reason="": stored.setdefault(key, value) or True)
     result = llm_setup.apply("claude", "qwen3:8b", [])
-    assert result["ok"] and result["detail"].startswith("Ti risponde Claude")
-    assert stored[oracle_settings.BRAIN_MODE] == "external"
-    assert stored[oracle_settings.CHAINS_KEY]["fast"]["steps"][0]["model"] == "qwen3:8b"
+    assert result["ok"] and result["detail"].startswith("Ti risponde Sonnet")
+    chat = stored[oracle_settings.CHAINS_KEY]["chat"]      # the list says it all: no separate «brain mode»
+    assert oracle_settings.BRAIN_MODE not in stored and chat["set"]
+    assert [s["provider"] for s in chat["steps"]] == ["claude", "ollama"] and chat["steps"][1]["model"] == "qwen3:8b"
 
 
 def test_test_without_key_says_so(monkeypatch):

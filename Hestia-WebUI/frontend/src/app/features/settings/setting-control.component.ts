@@ -271,7 +271,7 @@ export class SettingControlComponent {
   }
 
   editorLink(editor?: string): { path: string; query: Record<string, string>; label: string } | null {
-    if (editor?.startsWith('llm_')) return { path: '/p/oracle/brain', query: { tab: 'models' }, label: tr('Change the models') };
+    if (editor?.startsWith('llm_')) return { path: '/p/oracle/models', query: {}, label: tr('Change the models') };
     if (editor?.startsWith('voice_')) return { path: '/p/echo/voice', query: { tab: 'engines' }, label: tr('Change the voice engines') };
     return null;
   }
