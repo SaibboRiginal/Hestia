@@ -8285,7 +8285,7 @@
   "Gmail instant notices: subscription": "Avvisi immediati di Gmail: sottoscrizione",
   "The pull subscription Hestia reads (projects/<project>/subscriptions/<sub>).": "La sottoscrizione pull che Hestia legge (projects/<progetto>/subscriptions/<sub>).",
   "If on, no development task starts by itself (ideas of the assistant, error fixes, repairs, Claude windows): they stay proposed quietly until you press Start. Your direct requests start anyway.": "Se attivo nessun task di sviluppo parte da solo (idee dell'assistente, correzioni di errori, riparazioni, finestre Claude): restano proposti in silenzio finché non premi Avvia. Le tue richieste dirette partono comunque.",
-  "Who writes the code when you ask for a change. «Assistant» uses the models of the use «Development» (Brain → Models). If it is not available the next one is used.": "Chi scrive il codice quando chiedi una modifica. «Assistente» usa i modelli dell'uso «Sviluppo» (Cervello → Modelli). Se non è disponibile si passa al successivo.",
+  "Who writes the code when you ask for a change. «Assistant» uses the models of the use «Development» (page Models). If it is not available the next one is used.": "Chi scrive il codice quando chiedi una modifica. «Assistente» usa i modelli dell'uso «Sviluppo» (pagina Modelli). Se non è disponibile si passa al successivo.",
   "How much autonomy development has when it uses only local (free) models.": "Quanta autonomia ha lo sviluppo quando usa solo modelli locali (gratis).",
   "How much autonomy development has when it uses paid or pay-per-use engines.": "Quanta autonomia ha lo sviluppo quando usa motori a pagamento o a consumo.",
   "After the deploy, if a service does not answer healthy, the merge is undone and the service restarted.": "Dopo il deploy, se un servizio non risponde sano, il merge viene annullato e il servizio riavviato.",
@@ -10887,5 +10887,10 @@
   "Email · prepared answers": "Email · risposte pronte",
   "When you open a mail that waits: what they want in one sentence and two answers to choose from. You send.": "Quando apri una mail in attesa: cosa vogliono in una frase e due risposte tra cui scegliere. La mandi tu.",
   "Download it": "Scaricalo",
-  "Download started: I use it as soon as it is here.": "Sto scaricando: lo uso appena arriva."
+  "Download started: I use it as soon as it is here.": "Sto scaricando: lo uso appena arriva.",
+  "Connect at least one service, or a program on your computer: without a model I can't answer you.": "Collega almeno un servizio, o un programma sul tuo computer: senza un modello non posso risponderti.",
+  "Who does what": "Chi fa cosa",
+  "With which models do I think?": "Con quali modelli penso?",
+  "Connect at least one service or program: I'll choose the right model for each job, and you change what you want.": "Collega almeno un servizio o un programma: scelgo io il modello adatto a ogni lavoro, e tu cambi quello che vuoi.",
+  "I download it when you go on.": "Lo scarico quando vai avanti."
 }

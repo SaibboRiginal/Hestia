@@ -155,10 +155,26 @@ class TestUiApi:
         assert caps["ui_manifest"].endswith("/api/ui/manifest") and caps["ui_version"]
 
 
-# ── Cervello → Modelli / Uso (dossier 2026-10-19-oracle-blocks) ─────────────
+# ── page Models / Uso (dossier 2026-10-19-oracle-blocks) ─────────────
 
 @pytest.mark.api
 class TestModelsTab:
+    def test_the_page_reads_and_refuses_in_words(self, client):
+        page = client.get("/api/ui/models/choice").json()
+        assert {"chat", "strong", "code", "vision", "fast", "embedding"} <= {r["id"] for r in page["rows"]}
+        assert all("key" not in s for s in page["services"])                       # never a key, only whether it is there
+        assert client.put("/api/ui/models/choice/nothing", json={"steps": [{"provider": "gemini", "model": "m"}]}).status_code == 404
+        refused = client.put("/api/ui/models/choice/chat", json={"steps": []})
+        assert refused.status_code == 400 and refused.json()["detail"]
+        assert client.delete("/api/ui/models/services/nobody").status_code == 404
+
+    def test_the_setup_goes_on_only_when_somebody_can_answer(self, client, monkeypatch):
+        from core.services import model_choice, model_start
+        monkeypatch.setattr(model_choice, "services", lambda: [])
+        out = client.post("/api/llm/setup/apply").json()
+        assert out["ok"] is False and out["detail"]
+        assert client.post("/api/ui/models/start").json()["rows"]
+
     def test_quota_reset_one_pair(self, client):
         from core.services import llm_chains
         import time as _t

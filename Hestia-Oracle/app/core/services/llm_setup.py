@@ -6,11 +6,9 @@ What the setup screen needs from Oracle, and only from Oracle (it owns the provi
   models on the PC with the video card), found by asking their usual port, each with the models it really has and a warning on those bigger than the video
   card. Hestia keeps no model list of its own for them: the program knows;
 - ``CATALOG``: a few suggested models per hardware tier, shown only when nothing is installed (Ollama downloads them);
-- ``recommend(vram_gb, ram_gb)``: the tier for this PC and its preselected models;
+- ``recommend(vram_gb, ram_gb)``: the tier for this PC and its advised model;
 - ``test(provider, model)``: one tiny real call with a model the provider really lists, answer in plain words;
-- ``apply(...)``: adds a found program as a provider block, writes ``oracle.chains`` from the user's choice (local
-  program + model, cloud services in order with their models, memory (embedding) models in order, only when the user
-  changed them: every stored vector keeps the model that made it, so nothing is re-read);
+- ``summary(chains)``: who answers the owner, in one sentence (the lists themselves: ``model_choice``, ``model_start``);
 - ``pull`` / ``pulls``: Ollama downloads in the background with progress (``/api/pull`` stream), so the screen can
   show them while the user answers the next questions.
 """
@@ -40,22 +38,17 @@ CATALOG: list[dict[str, Any]] = [
         {"model": "qwen3:14b", "size_gb": 9.3, "good": "Reasons better, great for tools."},
         {"model": "qwen3:8b", "size_gb": 5.2, "good": "Faster, a bit less accurate."}]},
 ]
-RECIPES = ("locale", "cloud", "both", "claude")
-CLAUDE_FIRST = "sonnet"      # the subscription's model before the owner picks one
-CHAT_CHAINS = ("chat", "fast", "strong", "code", "vision")
 
 
 def recommend(vram_gb: float = 0, ram_gb: float = 0) -> dict[str, Any]:
-    """Tier for the detected hardware, its preselected chat model and the recipe to preselect. A computer whose
-    memory cannot hold the tier's model (a 4 GB Raspberry Pi) gets none preselected: the cloud answers there."""
-    from core.services.model_library import fit, recommended_memory
+    """The tier of this computer and its advised model ('' when its memory cannot hold it, e.g. a 4 GB Raspberry Pi:
+    the cloud answers there)."""
+    from core.services.model_library import fit
     vram = float(vram_gb or 0)
     tier = next(t for t in CATALOG if vram <= t["max_vram"])
     first = tier["chat"][0]
     model = "" if fit(first["size_gb"], {"ram_gb": ram_gb, "vram_gb": vram}) == "heavy" else first["model"]
-    recipe = "both" if vram >= 8 else ("cloud" if float(ram_gb or 0) and float(ram_gb) < 12 else "both")
-    return {"tier": tier["tier"], "label": tier["label"], "chat": tier["chat"], "model": model,
-            "embedding": recommended_memory({"ram_gb": ram_gb, "vram_gb": vram})[0], "recipe": recipe}
+    return {"tier": tier["tier"], "model": model}
 
 
 def local_models(vram_gb: float = 0) -> list[dict[str, Any]]:
@@ -215,52 +208,6 @@ def runtimes(vram_gb: float = 0, hosts: str | list[str] | None = None) -> list[d
     return rows
 
 
-def ensure_runtime(name: str, runtime: dict | None = None) -> bool:
-    """A found program becomes a provider block the first time the user picks it: type ``openai`` (or ``ollama`` on
-    another computer) with its address. ``runtime {url, type, label}`` comes from ``runtimes`` (another computer);
-    without it the program is one of ``RUNTIMES`` on this computer."""
-    from core.services import llm_providers, oracle_settings
-    if llm_providers.providers().get(name):
-        return True
-    runtime = runtime or {}
-    url = str(runtime.get("url") or "")
-    spec = next((r for r in RUNTIMES if r["name"] == name), None)
-    if url:
-        host = urlsplit(url).hostname or ""
-        if not url.startswith("http://") or not HOST_RE.fullmatch(host):
-            return False
-        entry = {"type": "ollama" if runtime.get("type") == "ollama" else "openai",
-                 "label": str(runtime.get("label") or name)[:80], "url": url}
-    elif spec is not None:
-        entry = {"type": "openai", "label": tr("{0} (local)", spec['label']), "url": f"http://{_host()}:{spec['port']}/v1"}
-    else:
-        return False
-    current = oracle_settings.settings.get(oracle_settings.PROVIDERS_KEY)
-    provs = {k: dict(v) for k, v in (current if isinstance(current, dict) and current
-                                     else llm_providers.DEFAULT_PROVIDERS).items()}
-    provs[name] = entry
-    ok = oracle_settings.settings.put(oracle_settings.PROVIDERS_KEY, provs, actor="user",
-                                      reason=tr("Guided setup: {0}", entry['label']))
-    logger.info("event=llm_setup_runtime_added provider=%s ok=%s", name, ok)
-    return bool(ok)
-
-
-def catalog(vram_gb: float = 0, ram_gb: float = 0, hosts: str | list[str] | None = None) -> dict[str, Any]:
-    from core.services import llm_chains, llm_providers
-    installed = llm_providers.list_models("ollama") if llm_providers.get("ollama") else []
-    cloud = [{"name": p["name"], "label": p["label"], "type": p["type"], "key_env": p["key_env"],
-              "key_set": p["key_set"], "available": p["available"]}
-             for p in llm_providers.public_view() if not llm_providers.is_local(p["name"])]
-    found = runtimes(vram_gb, hosts)
-    emb_steps = (llm_chains.chains().get(llm_chains.EMBEDDING_CHAIN) or {}).get("steps") or []
-    embedding = (emb_steps or [{}])[0]
-    return {"recommended": recommend(vram_gb, ram_gb), "tiers": CATALOG, "installed": installed,
-            "local": next((r["models"] for r in found if r["name"] == "ollama"), []), "runtimes": found,
-            "embedding": {"provider": embedding.get("provider", ""), "model": embedding.get("model", "")},
-            "embedding_steps": [{"provider": s.get("provider", ""), "model": s.get("model", "")} for s in emb_steps],
-            "ollama": found[0]["found"], "cloud": cloud, "recipes": list(RECIPES)}
-
-
 def _ollama_up() -> bool:
     import requests
     from core.services import llm_providers
@@ -351,7 +298,9 @@ def test(provider: str, model: str = "") -> dict[str, Any]:
         logger.info("event=llm_setup_test_ok provider=%s models=%s via=list", provider, len(models))
         return {"ok": True, "detail": tr("The key works: {0} models available.", len(models)), "model": chosen,
                 "models": models, "recommended": recommended(provider, models), "embed": embed}
-    return _tiny_call(provider, model or _default_model(provider))
+    # the subscription: its lightest model, by the short name its program always knows
+    light = "haiku" if llm_providers.type_of(provider) == "claude_cli" else ""
+    return _tiny_call(provider, model or light or _default_model(provider))
 
 
 def is_chat(name: str) -> bool:
@@ -414,115 +363,7 @@ def _default_model(provider: str) -> str:
     return models[0] if models else ""
 
 
-# ── Apply the choice ────────────────────────────────────────────────────────
-
-def plan_chains(recipe: str, local_model: str, cloud: list[str], current: dict[str, dict],
-                local_provider: str = "ollama", cloud_models: dict[str, list[str] | str] | None = None,
-                embedding: dict | None = None, modes: dict[str, dict] | None = None,
-                order: list[dict] | None = None) -> dict[str, dict]:
-    """New ``oracle.chains`` for a recipe. ``order``: the setup's «Chosen» list (``{provider, model}``, model empty =
-    every model of that service) to put the chosen steps in the user's order, the local one included; a step it does
-    not name keeps its place after the named ones. ``modes``: per chat chain (``strong``, ``code``, ``vision``) a model
-    chosen for that mode only (``{provider, model}``): it answers first there, the general choice follows as fallback. Pure function (tests): local steps use ``local_provider``/``local_model``;
-    each chosen cloud service uses the models picked for it in order (``cloud_models``, one or more: the next one takes
-    over when the first fails), or its default models; the embedding
-    chain changes only when ``embedding`` names another model; chains the setup does not know stay."""
-    from core.services import llm_chains, llm_providers
-    out = {name: dict(chain) for name, chain in current.items()}
-    cloud = [c for c in cloud if c]
-    picked = _as_lists(cloud_models)
-
-    def cloud_steps_of(default_steps: list[dict]) -> list[dict]:
-        steps: list[dict] = []
-        for provider in cloud:
-            if provider in picked:
-                steps.extend({"provider": provider, "model": m} for m in picked[provider])
-                continue
-            own = [dict(s) for s in default_steps if s["provider"] == provider]
-            if not own:   # a chosen provider the default chain does not list: its first default model
-                model = _default_model(provider)
-                own = [{"provider": provider, "model": model}] if model else []
-            steps.extend(own)
-        return [s for s in steps if not llm_providers.is_local(s["provider"])]
-
-    for name in CHAT_CHAINS:
-        default = llm_chains.DEFAULT_CHAINS.get(name, {"label": name.capitalize(), "steps": []})
-        local_steps = [{"provider": local_provider or "ollama", "model": local_model}] if local_model else []
-        cloud_steps = cloud_steps_of(default["steps"])
-        if recipe == "locale":
-            steps = local_steps
-        elif recipe == "cloud":
-            steps = cloud_steps
-        else:   # both, claude
-            steps = local_steps + cloud_steps
-        if recipe == "claude" and not any(s["provider"] == "claude" for s in steps):   # the subscription answers first
-            steps = [{"provider": "claude", "model": CLAUDE_FIRST}] + steps
-        steps = _in_order(steps, order)
-        own = (modes or {}).get(name) or {}
-        own_steps = [{"provider": p, "model": m} for p, m in
-                     ((s.get("provider") or "ollama", s.get("model") or _default_model(s.get("provider") or "ollama"))
-                      for s in (own.get("steps") or []) if isinstance(s, dict)) if m]
-        if own_steps:   # the mode has its own whole list, in the user's order
-            steps = own_steps
-        elif own.get("model"):
-            first = {"provider": own.get("provider") or "ollama", "model": own["model"]}
-            steps = [first] + [s for s in steps if s != first]
-        if steps:
-            # ``set``: written by the owner, this list alone decides who answers (page Models, ``model_choice``).
-            out[name] = {"label": out.get(name, default).get("label") or default["label"], "steps": steps, "set": True}
-    if "cloud" in out and cloud:
-        steps = _in_order(cloud_steps_of(llm_chains.DEFAULT_CHAINS["cloud"]["steps"]), order)
-        if steps:
-            out["cloud"] = {"label": out["cloud"].get("label") or "Cloud", "steps": steps}
-    wanted = [{"provider": s["provider"], "model": s["model"]} for s in embedding_steps(embedding)]
-    if wanted:
-        now = [{"provider": s.get("provider"), "model": s.get("model")}
-               for s in (out.get(llm_chains.EMBEDDING_CHAIN) or {}).get("steps") or []]
-        if now != wanted:
-            out[llm_chains.EMBEDDING_CHAIN] = {"label": "Embedding", "steps": wanted}
-    return out
-
-
-def embedding_steps(embedding: dict | None) -> list[dict]:
-    """The memory models chosen in the setup, in order: ``{steps: [{provider, model, url?, type?, label?}]}`` (the
-    first is used, the next ones when it is not available) or one ``{provider, model}`` (older clients)."""
-    emb = embedding or {}
-    raw = emb.get("steps") if isinstance(emb.get("steps"), list) else [emb]
-    out = []
-    for s in raw:
-        if isinstance(s, dict) and s.get("model"):
-            step = {"provider": s.get("provider") or "ollama", "model": str(s["model"])}
-            step.update({k: s[k] for k in ("url", "type", "label") if s.get(k)})
-            if not any(o["provider"] == step["provider"] and o["model"] == step["model"] for o in out):
-                out.append(step)
-    return out
-
-
-def _in_order(steps: list[dict], order: list[dict] | None) -> list[dict]:
-    """``steps`` sorted by the user's «Chosen» order; steps it does not name stay after, in their own order."""
-    wanted = [o for o in (order or []) if isinstance(o, dict) and o.get("provider")]
-    if not wanted:
-        return steps
-
-    def rank(item: tuple[int, dict]) -> tuple[int, int]:
-        i, s = item
-        for pos, o in enumerate(wanted):
-            if o["provider"] == s["provider"] and (not o.get("model") or o["model"] == s["model"]):
-                return (0, pos)
-        return (1, i)
-    return [s for _, s in sorted(enumerate(steps), key=rank)]
-
-
-def _as_lists(cloud_models: dict | None) -> dict[str, list[str]]:
-    """``{service: [models]}`` from the setup's choice (a single name is still accepted)."""
-    out: dict[str, list[str]] = {}
-    for k, v in (cloud_models or {}).items():
-        models = [v] if isinstance(v, str) else list(v or [])
-        models = [str(m) for m in models if m]
-        if models:
-            out[k] = list(dict.fromkeys(models))
-    return out
-
+# ── What was chosen, in words ────────────────────────────────────────────────
 
 def summary(chains: dict[str, dict]) -> str:
     """One sentence: who answers first, and who if not («X answers you on your computer; if it is not there, Y.»)."""
@@ -539,56 +380,6 @@ def summary(chains: dict[str, dict]) -> str:
     if len(steps) > 1:
         text += tr("; if missing, {0}", say(steps[1]))
     return text + "."
-
-
-def _live_models(cloud: list[str], picked: dict[str, list[str]]) -> dict[str, list[str]]:
-    """For each chosen service without a picked model whose default models it no longer lists (a retired alias),
-    a model it does list: the chains never start with a name that answers «not found»."""
-    from core.services import llm_chains, llm_providers
-    out: dict[str, list[str]] = {}
-    for provider in cloud:
-        if picked.get(provider) or llm_providers.type_of(provider) == "claude_cli":
-            continue
-        listed = llm_providers.list_models(provider)
-        defaults = {s["model"] for c in llm_chains.DEFAULT_CHAINS.values() for s in c["steps"] if s["provider"] == provider}
-        if listed and defaults and not defaults <= set(listed):
-            models = recommended(provider, listed)
-            if models:
-                out[provider] = models
-                model = models[0]
-                logger.info("[🔄] event=llm_setup_default_model_gone provider=%s using=%s", provider, model)
-    return out
-
-
-def apply(recipe: str, local_model: str = "", cloud: list[str] | None = None, local_provider: str = "ollama",
-          cloud_models: dict[str, list[str] | str] | None = None, embedding: dict | None = None,
-          local_runtime: dict | None = None, modes: dict[str, dict] | None = None,
-          order: list[dict] | None = None) -> dict[str, Any]:
-    from core.services import llm_chains, oracle_settings
-    if recipe not in RECIPES:
-        return {"ok": False, "detail": tr("Invalid choice.")}
-    local_provider = local_provider or "ollama"
-    if recipe != "cloud" and local_model and not ensure_runtime(local_provider, local_runtime):
-        return {"ok": False, "detail": tr("I can't add that program to the settings.")}
-    for emb in embedding_steps(embedding):
-        if not ensure_runtime(emb["provider"], {k: emb.get(k, "") for k in ("url", "type", "label")}):
-            return {"ok": False, "detail": tr("I can't add that program to the settings.")}
-    modes = {k: v for k, v in (modes or {}).items()
-             if k in CHAT_CHAINS and isinstance(v, dict) and (v.get("model") or v.get("steps"))}
-    for own in modes.values():
-        for step in ([s for s in own.get("steps") or [] if isinstance(s, dict)] or [own]):
-            if (step.get("model") or step.get("url")) and not ensure_runtime(step.get("provider") or "ollama", {k: step.get(k, "") for k in ("url", "type", "label")}):
-                return {"ok": False, "detail": tr("I can't add that program to the settings.")}
-    chosen = _as_lists(cloud_models)
-    cloud_models = {**_live_models(list(cloud or []), chosen), **chosen}
-    chains = plan_chains(recipe, local_model if recipe != "cloud" else "", list(cloud or []), llm_chains.chains(),
-                         local_provider=local_provider, cloud_models=cloud_models, embedding=embedding, modes=modes,
-                         order=order)
-    if not oracle_settings.settings.put(oracle_settings.CHAINS_KEY, chains, actor="user", reason=tr("Guided setup")):
-        return {"ok": False, "detail": tr("The settings did not accept the choice.")}
-    logger.info("event=llm_setup_applied recipe=%s local=%s/%s cloud=%s", recipe, local_provider, local_model or "-",
-                ",".join(cloud or []) or "-")
-    return {"ok": True, "detail": summary(chains), "chains": chains}
 
 
 def machine() -> dict[str, Any]:

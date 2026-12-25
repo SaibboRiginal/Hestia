@@ -69,15 +69,16 @@ a Forge prompt goes through `hestia_common.redact`. Read `docs/MARKO-RULES.md` b
   (type = standard: ollama | openai | anthropic | gemini | claude_cli; keys only in env `ORACLE_KEY_<NAME>`),
   reusable **chains** `oracle.chains` (ordered provider/model steps; a quota error skips that model until its reset),
   **use cases** `<module>.<task>` declared by each module in its Hub registration (`capabilities.llm_usecases` via
-  `hestia_common.oracle_usecases`) and mapped to chain/mode/thinking in `oracle.usecases`. One editor: Oracle →
-  Cervello → Modelli. A new module that needs an LLM declares its use cases; it never names a provider or model.
+  `hestia_common.oracle_usecases`) and mapped to chain/mode/thinking in `oracle.usecases`. One editor: the page
+  **Models** (`model_choice.py`, `<oracle-models>`), the same in Settings and in the guided setup. A new module that needs an LLM declares its use cases; it never names a provider or model.
 - **LLM bus** (`core/services/llm_bus.py`, dossier `docs/work/2026-11-16-bus-llm`): each call to a local model waits
   for one of `oracle.bus.local_workers` workers (default 1: the owner's PC runs one model at a time); owner turns
   (`chat`) go before `background`; cloud steps and embeddings skip it. Never add another LLM queue or lock.
   A call whose caller gave up (Hub `X-Hestia-Deadline`) never runs; the owner's turn stops a running background Ollama
   call, which goes back in line (`ollama_post`, `llm_bus.Preempted`). New Ollama calls go through `ollama_post`.
 - Brain mode `oracle.brain.mode` interna (chains) | esterna (Claude Code / Codex run the loop with Hestia's tools
-  through `core.services.mcp_bridge`; Archive stays the session truth). Usage rows → Archive `llm-usage`.
+  through `core.services.mcp_bridge`; Archive stays the session truth). A list written on the page Models (`set`) decides alone,
+  Claude included; the mode counts only for lists never written there and for Codex. Usage rows → Archive `llm-usage`.
 - `/api/llm/generate {prompt, use_case, voice?}` plain prompt (`voice: true` = a text for the owner, written as the assistant; never write «Sei Hestia…» in a module); `/api/llm/chat {use_case, messages, tools}` OpenAI-compatible
   along the use case's chain (Forge: `forge.code`).
 - `/api/llm/code`: Claude Code CLI (`claude -p`) in a Forge worktree under `/forge/worktrees`, auth

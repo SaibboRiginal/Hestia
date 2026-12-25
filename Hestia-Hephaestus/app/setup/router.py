@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
-from typing import Any
 
 import requests
 from fastapi import APIRouter, HTTPException
@@ -22,26 +21,6 @@ class Step(BaseModel):
     step: str
 
 
-class BrainTest(BaseModel):
-    provider: str
-    model: str = ""
-    key: str = ""
-
-
-class BrainApply(BaseModel):
-    recipe: str
-    local_model: str = ""
-    local_provider: str = "ollama"
-    cloud: list[str] = Field(default_factory=list)
-    cloud_models: dict[str, list[str] | str] = Field(default_factory=dict)
-    embedding: dict[str, Any] = Field(default_factory=dict)   # {steps: [{provider, model, url?…}]} memory models in order
-    local_runtime: dict[str, str] = Field(default_factory=dict)
-    modes: dict[str, dict[str, Any]] = Field(default_factory=dict)   # per mode strong/code/vision: {steps: [{provider, model}]}
-    order: list[dict[str, str]] = Field(default_factory=list)   # «Chosen» in the user's order: [{provider, model}]
-    keys: dict[str, str] = Field(default_factory=dict)
-    claude_token: str = ""
-
-
 class VoiceTest(BaseModel):
     provider: str
     key: str = ""
@@ -51,10 +30,6 @@ class VoiceApply(BaseModel):
     # one step or several in order (a local engine, then cloud services as fallbacks)
     listen: dict | list = Field(default_factory=list)
     speak: dict | list = Field(default_factory=list)
-
-
-class Model(BaseModel):
-    model: str
 
 
 class Token(BaseModel):
@@ -171,29 +146,6 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
     def complete():
         return {"status": "ok", **service.mark(completed=True)}
 
-    # ── Brain ──
-    @router.get("/brain/catalog")
-    def brain_catalog(hosts: str = ""):
-        """``hosts``: other computers of the home network to look on too (comma separated)."""
-        hw = service.hardware()
-        return service.oracle("GET", "/api/llm/setup/catalog", timeout=40,
-                              query={"vram_gb": hw.get("vram_gb") or 0, "ram_gb": hw.get("ram_gb") or 0, "hosts": hosts})
-
-    @router.post("/brain/test")
-    def brain_test(req: BrainTest):
-        if req.key:
-            try:
-                done = service.set_secrets({f"ORACLE_KEY_{req.provider.upper().replace('-', '_')}": req.key})
-            except secrets.SecretRefused as exc:
-                refused(exc)
-            oracle = done["services"].get("oracle", {})
-            if not oracle.get("applied"):
-                return {"status": "ok", "ok": False, "detail": tr("I couldn't save the key.")}
-            if oracle.get("recreated"):
-                service._wait_oracle()
-        return service.oracle("POST", "/api/llm/setup/test", body={"provider": req.provider, "model": req.model},
-                              timeout=60)
-
     # ── Connections (hestia_common.connections): a card of a module saves its own key ──
     @router.post("/connection-secret")
     def connection_secret(body: dict):
@@ -240,20 +192,10 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         service.mark("voice", voice={"listen": req.listen, "speak": req.speak})
         return {"status": "ok", "ok": True, **{k: v for k, v in out.items() if k != "status"}}
 
+    # ── Models (chosen on Oracle's own page inside the setup) ──
     @router.post("/brain/apply")
-    def brain_apply(req: BrainApply):
-        try:
-            result = service.apply_brain(req.recipe, req.local_model, req.cloud, req.keys, req.claude_token,
-                                         local_provider=req.local_provider, cloud_models=req.cloud_models,
-                                         embedding=req.embedding, local_runtime=req.local_runtime, modes=req.modes,
-                                         order=req.order)
-        except secrets.SecretRefused as exc:
-            refused(exc)
-        return {"status": "ok", **result}
-
-    @router.post("/brain/pull")
-    def brain_pull(req: Model):
-        return service.oracle("POST", "/api/llm/setup/pull", body={"model": req.model})
+    def brain_apply():
+        return {"status": "ok", **service.apply_brain()}
 
     @router.post("/brain/hello")
     def brain_hello():

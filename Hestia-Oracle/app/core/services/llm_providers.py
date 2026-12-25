@@ -178,6 +178,25 @@ def missing_model(name: str, model: str) -> bool:
     return have is not None and want.lower() not in have
 
 
+_awake: dict[str, tuple[float, bool]] = {}
+
+
+def awake(name: str) -> bool:
+    """A program on one of the owner's computers answers now (asked at most every 10 seconds). For what the pages show:
+    a call never asks first, it moves to the next model by itself."""
+    import requests
+    ptype, now = type_of(name), time.monotonic()
+    when, ok = _awake.get(name, (0.0, False))
+    if not when or now - when > 10:
+        try:
+            ok = requests.get(f"{url(name).rstrip('/')}/{'api/version' if ptype == 'ollama' else 'models'}", timeout=2).status_code < 500
+        except Exception as exc:
+            logger.info("[🔄] event=llm_program_off provider=%s error=%s", name, str(exc)[:160])
+            ok = False
+        _awake[name] = (now, ok)
+    return ok
+
+
 def available(name: str, model: str = "") -> tuple[bool, str]:
     """Whether a provider can be called now (key present, CLI logged in…); with *model*, on an Ollama, also whether
     that model is there."""

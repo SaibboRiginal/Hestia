@@ -3,7 +3,8 @@
  * list of models from any service or computer; each model and each service is configured from here. Every change is
  * saved at once (GET/PUT /api/ui/models/choice…, …/services…): the answer is the page as it is after the change.
  *
- * `embedded` = inside another page (the guided setup): no head, no box in words.
+ * In the guided setup (`ctx.params.place` = setup) the same page without head and box in words, the services first:
+ * there the lists nobody touched fill themselves with the models of what gets connected (POST /api/ui/models/start).
  */
 import { HestiaElement, html, css, nothing, locale, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
 import { API } from './util';
@@ -31,11 +32,11 @@ function when(iso: string): string {
 }
 
 export class OracleModels extends HestiaElement {
-  static properties = { ...HestiaElement.properties, embedded: { type: Boolean }, rows: { state: true }, services: { state: true },
+  static properties = { ...HestiaElement.properties, rows: { state: true }, services: { state: true },
     error: { state: true }, open: { state: true }, source: { state: true }, find: { state: true }, all: { state: true },
     tune: { state: true }, models: { state: true }, updating: { state: true }, library: { state: true }, win: { state: true },
     form: { state: true }, busy: { state: true }, said: { state: true }, found: { state: true }, uses: { state: true } };
-  declare embedded: boolean; declare rows: Row[] | null; declare services: Service[]; declare error: string;
+  declare rows: Row[] | null; declare services: Service[]; declare error: string;
   /** The open job, the service its candidates are taken from ('' = all), the words typed, every candidate shown. */
   declare open: string; declare source: string; declare find: string; declare all: boolean;
   /** The step whose settings are open («provider|model»), the search of new local models open, the uses listed. */
@@ -45,7 +46,7 @@ export class OracleModels extends HestiaElement {
   declare busy: string; declare said: { ok: boolean; text: string } | null; declare found: Found[] | null;
 
   static styles = [...HestiaElement.styles, talkStyles, css`
-    .box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl, 24px); padding: 6px 22px; }
+    .box { container-type: inline-size; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl, 24px); padding: 6px 22px; }
     .job { padding: 16px 0; border-top: 1px solid var(--border); }
     .job:first-child { border-top: 0; }
     .top { display: grid; grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; }
@@ -94,8 +95,8 @@ export class OracleModels extends HestiaElement {
     .form h3 { font-size: 14px; font-weight: 600; color: var(--text-2); margin-top: 4px; }
     button:focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
     @media (pointer: coarse) { .i { width: 40px; } }
-    @media (max-width: 720px) {
-      .box { padding: 2px 14px; }
+    @media (max-width: 720px) { .box { padding: 2px 14px; } }
+    @container (max-width: 640px) {
       .top { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 12px; }
       .top .who { grid-column: 2 / -1; grid-row: 2; }
       .in { margin-left: 0; padding: 10px; }
@@ -105,7 +106,7 @@ export class OracleModels extends HestiaElement {
   `];
 
   constructor() {
-    super(); this.embedded = false; this.rows = null; this.services = []; this.error = ''; this.open = ''; this.source = ''; this.find = '';
+    super(); this.rows = null; this.services = []; this.error = ''; this.open = ''; this.source = ''; this.find = '';
     this.all = false; this.tune = ''; this.models = {}; this.updating = ''; this.library = false; this.win = null;
     this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false;
   }
@@ -119,8 +120,10 @@ export class OracleModels extends HestiaElement {
   // ── reading and saving ─────────────────────────────────────────────────
   private take(data: any) { this.rows = data.rows || []; this.services = data.services || []; }
 
+  private get setup() { return (this.ctx as any)?.params?.place === 'setup'; }
+
   private async load() {
-    const r = await this.host.api('GET', `${API}/models/choice`);
+    const r = this.setup ? await this.host.api('POST', `${API}/models/start`) : await this.host.api('GET', `${API}/models/choice`);
     if (!r.ok) { this.error = r.error || tr('Not available right now'); return; }
     this.error = '';
     if (!this.pending) this.take(r.data);
@@ -207,6 +210,7 @@ export class OracleModels extends HestiaElement {
   /** What a model of the list cannot do now, in one sentence ('' = it answers). */
   private why(s: Step): string {
     if (s.exhausted_until) return tr('Paused, back {0}.', when(s.exhausted_until));
+    if (!s.available && this.setup && this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready)) return tr('I download it when you go on.');
     return s.available ? '' : tr('Skipped: {0}', s.detail);
   }
 
@@ -482,11 +486,13 @@ export class OracleModels extends HestiaElement {
   private body() {
     if (this.error) return html`<hxk-state kind="error" text=${this.error} @retry=${() => this.load()}></hxk-state>`;
     if (!this.rows) return html`<hxk-state kind="loading"></hxk-state>`;
-    return html`<div class="box">${this.rows.map(r => this.job(r))}</div>${this.servicesPart()}${this.dialog()}`;
+    const jobs = html`<div class="box">${this.rows.map(r => this.job(r))}</div>`;
+    return this.setup ? html`${this.servicesPart()}<h2>${tr('Who does what')}</h2>${jobs}${this.dialog()}`
+      : html`${jobs}${this.servicesPart()}${this.dialog()}`;
   }
 
   render() {
-    if (this.embedded) return html`<div class="col" style="gap:12px">${this.body()}</div>`;
+    if (this.setup) return html`<div class="col" style="gap:12px">${this.body()}</div>`;
     return html`<div class="page">
       <hxk-hero kicker=${tr('Models')} heading=${tr('Who does what, for me.')} sub=${tr('The first of the list answers; if it is not there, the next one does.')}></hxk-hero>
       ${this.body()}

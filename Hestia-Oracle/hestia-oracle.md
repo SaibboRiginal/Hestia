@@ -15,7 +15,7 @@ The conversational AI brain of Hestia. Receives messages from interface services
 ## Core Features
 
 ### Universal LLM Connector — providers, chains, use cases (dossier `docs/work/2026-10-19-oracle-blocks`)
-Three object settings (Themis, live; edited in WebUI → Oracle → **Cervello → Modelli**):
+Three object settings (Themis, live; edited on the page **Models**, below):
 - **Providers** `oracle.providers` = `{name: {type, label, url}}`. Type = the standard it speaks: `ollama`,
   `openai` (any OpenAI-compatible server: llama-server, vLLM, DeepSeek, OpenRouter), `anthropic` (Anthropic API or a
   compatible endpoint), `gemini`, `claude_cli` (Claude subscription through the `claude` CLI). Defaults: `ollama`
@@ -41,6 +41,10 @@ Three object settings (Themis, live; edited in WebUI → Oracle → **Cervello �
   2.5-flash-lite in 2026-10), served by the API version `v1beta`: Oracle asks for it by name (`GEMINI_API_VERSION`), because
   google-genai 3 defaults to `v1`, where they are 404. Gemini native tools send each tool's JSON Schema as `parameters_json_schema` (the
   OpenAPI-subset `parameters` refused `contentMediaType` and arrays without `items`, failing the whole call).
+  `chat` = the conversation and `fast` = the work in the background (split 2026-12-25; a home saved before has no `chat`:
+  it is a copy of its `fast`; an undeclared use falls back to `fast`). Two marks on a chain: `set: true` = this list
+  alone decides who answers, Claude's subscription included (else the older brain mode adds its model on top);
+  `auto: true` = filled by Hestia (`model_start`), it may change when another service is connected.
   Code: `core/services/llm_chains.py`.
 - **Use cases** `oracle.usecases` = `{use case: {chain, mode, thinking}}` overrides. Oracle's own: `oracle.general`
   (chat, classify, tools, memory, format), `oracle.reasoning`, `oracle.code`, `oracle.documents` (vision),
@@ -78,6 +82,10 @@ Three object settings (Themis, live; edited in WebUI → Oracle → **Cervello �
 - `UniversalAgent.ask_with_attachment(file_bytes, mime_type, user_message)` enables multimodal reasoning over images and PDFs (see Multimodal below).
 
 ### Brain mode: interna / esterna (§D)
+- Since 2026-12-25 a list written on the page Models decides alone: its first usable step of type `claude_cli` runs the
+  turn as the external agent (with that model and its reasoning), any other step runs the internal loop, and when Claude
+  does not answer the next model of the list takes the turn (Claude rests 60 s). The settings below count only for a list
+  never written there and for Codex, which is not a service of the page.
 - `oracle.brain.mode` = `internal` (default: classifier, Rapida/Pensata/CoT, agent loop, chains) or `external`: an agent
   CLI runs the tool loop — `oracle.brain.agent` = `claude` (Claude Code, subscription login `CLAUDE_CODE_OAUTH_TOKEN`)
   or `codex` (Codex, `codex login`, image built with `ORACLE_INSTALL_CODEX=1`, login mounted in `/root/.codex`),
@@ -473,8 +481,10 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/ui/activity?limit=` | Recent chat turns, newest first (route, domains, tools ok/failed, model/provider, ms, LLM usage of the turn) + last user activity |
 | `GET` | `/api/ui/stats?days=` | LLM use: tokens/cost per day (≤31), today per use case × provider × model, rolling averages per use case |
 | `GET` | `/api/ui/code` | Claude Code status (`/api/llm/code/status`) + recent runs (`running`, `runs[]`: task folder, state, ok, ms, turns, cost) |
-| `GET` | `/api/ui/models` · `/api/ui/models/list?provider=` | Tab Modelli: providers (no keys), standards, chains with step state, use cases, overrides, modes · model names of a provider |
-| `PUT` | `/api/ui/models/{providers\|chains\|usecases}` | `{value}` → stored through Themis (actor user); 400 invalid, 502 Themis refused |
+| `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now |
+| `PUT` `DELETE` `POST` | `/api/ui/models/choice/{row}` · `…/choice/{use_case}/own` | New list `{steps}` · back to the common list · a list only for one use |
+| `PUT` `DELETE` `POST` | `/api/ui/models/services/{name}` · `…/{name}/test` | Connect or rename (`{label, url}`) · disconnect (its models leave every list) · does it answer (then the untouched lists use it) |
+| `POST` | `/api/ui/models/start` | The page inside the guided setup: untouched lists filled, then the page |
 | `POST` | `/api/ui/models/providers/{name}/key` `{key}` | The key typed on a provider's card (empty = removed): `ORACLE_KEY_<NAME>` through Hephaestus (`hestia_common.connections.send_keys`), used at once, never returned |
 | `POST` | `/api/ui/models/quota/reset?provider=&model=` | «Try again now»: forget a quota state |
 | `GET` | `/api/ui/usage` · `/api/ui/usage/calls` | Tab Uso: same as `/api/llm/usage` · `/api/llm/usage/calls` |
@@ -610,7 +620,7 @@ map (`agent_action_tool_policy`, overridable in the prompts file), not env.
 
 | Group | Keys (default) |
 |---|---|
-| Modelli | `oracle.providers`, `oracle.chains`, `oracle.usecases` (object, editor Cervello → Modelli), `oracle.quota.cooldown_minutes` (60), `oracle.brain.mode` (interna), `.agent` (claude), `.model` (sonnet), `.fallback` (interna) |
+| Modelli | `oracle.providers`, `oracle.chains`, `oracle.usecases` (object, editor page Models), `oracle.quota.cooldown_minutes` (60), `oracle.brain.mode` (interna), `.agent` (claude), `.model` (sonnet), `.fallback` (interna) |
 | Uso | `oracle.usage.retention_days` (90), `oracle.pricing` (`{"provider/model": {in, out, cached}}` $ per Mtok, `{}`) |
 | Agente | `oracle.agent.max_turns` (25), `.max_tokens` (0 = no limit), `.early_exit_no_tool_turns` (2), `.max_parallel_tools` (8); loop guard `oracle.agent.rounds.{ripetizioni 4, finestra 12, attesa_secondi 30, verifiche 3}`; goal `oracle.goal.rounds` (8), `.giri_per_risposta` (3) |
 | Contesto | `oracle.context.history_messages` (6), `.history_message_chars` (500), `.entities` (12), `.entity_field_chars` (280), `.compact_trigger_messages` (20), `.compact_keep_recent` (6), `.today_agenda` (on); `oracle.chat.awareness_lines` (3); `oracle.provider.ollama.tool_call_mode` (auto/native/text), `.thinking_families` (gemma4, gemma3, qwen3…); `oracle.provider.llamacpp.slots` (3) |
@@ -721,7 +731,7 @@ agent loop no longer injects a duplicated `RESULTS_DICT` block and keeps paralle
 
 ### Claude for chat (provider types `anthropic` and `claude_cli`)
 
-Put them as steps of a chain (Cervello → Modelli); skipped while not configured.
+Put them as steps of a chain (page Models); skipped while not configured.
 - **`anthropic` — default provider `claude-api` "Claude (chiave API)"**: official `anthropic` SDK, key
   `ORACLE_KEY_CLAUDE_API` (never `ANTHROPIC_API_KEY`, which would switch Forge's Claude Code to paid API billing); its
   address can point at any Anthropic-compatible endpoint (e.g. DeepSeek's).
@@ -851,6 +861,24 @@ started, the older copy removed). Every call of the program goes through `claude
 `core/services/model_names.py` gives the name of a model («Opus 5.6»), of a service and of a use; `/api/ui/*` answers
 carry them as `*_label` beside the ids, and the pages show only those: ids, chain names and session ids never reach a page.
 
+## Page «Models» (dossier `docs/work/2026-12-24-clear-model-choice`, `core/services/model_choice.py`)
+
+The one place where models are chosen, `<oracle-models>` (`ui/src/models.ts`), in Settings and inside the guided setup.
+One row per job (`JOBS`: talking, thinking hard, code, photos and documents, background work, finding memories), each an
+ordered list of models from any service or computer: add, order, remove, how much a model thinks, what does it now when
+the first is out. «What uses this list» shows the uses, and one of them can get a list of its own (chain `use.<use>`).
+Below, the services and computers: key or code, name, address, try, disconnect, connect another (`PRESETS`, a program
+found at home or on another computer, any address of the OpenAI standard). A program at home that is off is not «ready»
+(`llm_providers.awake`, asked at most every 10 s, only for the pages). Every change is saved at once.
+
+In words («for the code use Opus, then Gemini»): tool `models_choose` proposes the new list through Themis and the owner
+confirms on the card; `models_in_use` says what answers now and what could be chosen.
+
+**A new home** (`core/services/model_start.py`): the lists nobody touched fill themselves from what is connected, a
+suited model for each job (Claude by size, a service's own light and strong models, the local model that fits the
+computer; background work on the graphics card from 8 GB; one memory model only). It runs when the setup opens and when
+a service passes its try. A list chosen by the owner, before or now, is never touched.
+
 ## WebUI plugin: Cervello (core module, Sistema section)
 
 Places (2026-11-27, dossier `docs/work/2026-11-27-webui-rethink`): **Memoria** and **File condivisi** (the old
@@ -866,7 +894,8 @@ small `/api/ui/*` views instead of calling them directly). The Hub registration 
 
 | Kind | Id | What |
 |---|---|---|
-| page (order 120) | `cervello` → `<oracle-brain>` | Tabs **Attività** · **Uso** (`<oracle-usage>`: rows from Archive per module — calls, calls/hour, tokens, cache %, largest prompt vs window, avg time, cost, fallbacks/errors/quota —, calls per day, conversations → their calls, which chain step answered) · **Modelli** (`<oracle-models>`: use cases by module → chain/mode/thinking, chains in the SDK `<hxk-chain>` editor (ordered list, move up/down, a model picker that lists only the models that fit the chain: chat or embedding, from the provider's own capabilities — Gemini methods, Ollama `/api/show` capabilities — else the name), «Limit reached: available again …» + «Try again now»; mode, reasoning and chain names behind «Show the advanced settings», providers with standard, address and key status; saves through Themis). Attività: KPIs of today, last 40 turns (route rapida/conversazione/agente, client, domains, tools — failed in red, writes in amber —, provider · model, ms, calls/tokens/cost of the turn), tokens per day (14 d) + cost line, today per use case/model, rolling stats per use case (prompt size, cache hit, token/s, load), Claude Code (ready or why not, runs). Auto-refresh 30 s; Oracle down → «Oracle non raggiungibile» |
+| page (order 119) | `models` → `<oracle-models>` | The page Models, above |
+| page (order 120) | `brain` («Consumption») → `<oracle-brain>` | Tabs **Attività** · **Uso** (`<oracle-usage>`: rows from Archive per module — calls, calls/hour, tokens, cache %, largest prompt vs window, avg time, cost, fallbacks/errors/quota —, calls per day, conversations → their calls, which chain step answered). Attività: KPIs of today, last 40 turns (route rapida/conversazione/agente, client, domains, tools — failed in red, writes in amber —, provider · model, ms, calls/tokens/cost of the turn), tokens per day (14 d) + cost line, today per use case/model, rolling stats per use case (prompt size, cache hit, token/s, load), Claude Code (ready or why not, runs). Auto-refresh 30 s; Oracle down → «Oracle non raggiungibile» |
 | widget | `uso-oggi` → `<oracle-usage-widget>` (s/m/l) | «Uso modelli oggi»: calls, tokens, cost, top models; opens Cervello |
 | page (order 121) | `documenti` → `<oracle-documents>` | Ported from the built-in WebUI page (SPEC §A4). Documents in Archive (title, file, type, size, passages, uses, summary, domain, tags), domain chips, semantic search (the chat's `DocumentRAG`, passages with distance), *Aggiungi file* (SDK `host.upload`, ≤ 8 MB from the browser and ≤ `oracle.documents.max_archive_mb`; archived in background like a chat attachment, the page polls until it appears), *Tieni per sempre* / temporaneo, delete, *Chiedi a Hestia*. Oracle/Archive down → «Oracle non raggiungibile» |
 
@@ -888,56 +917,24 @@ Tests that stub the chat engine replace `main.engine` with their own `MagicMock`
 
 **2026-10-29 (texts for people, dossier `docs/work/2026-10-29-frontend-review-and-tests`)**: Plugin title «Assistant»; the brain page is «Requests and models» («What the assistant does: requests, models, tokens»); widget offline text «Assistant not reachable».
 
-## Guided setup «Brain» (`core/services/llm_setup.py`, dossier `docs/work/2026-10-30-one-click-setup`)
+## Guided setup «Models» (`core/services/llm_setup.py`, dossier `docs/work/2026-10-30-one-click-setup`)
 
-The setup's brain screen asks Oracle (through Hephaestus and the Hub), never a model provider directly:
+The setup shows the page Models itself, so the choices are saved there at once. What it is made of:
 
-- `GET /api/llm/setup/catalog?vram_gb=&ram_gb=&hosts=`: `runtimes` = the programs for local models at home, found by
-  asking their usual port on the same host as Ollama (`host.docker.internal`) and on each other computer of `hosts`
-  (e.g. Hestia on a Raspberry, the models on the PC): Ollama (11434, `/api/tags` with size,
-  parameters, quantization), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000) through their
-  OpenAI-compatible `/v1/models`. Each row: `{name, label, type, url, host, site, found, configured, models[],
-  embed[]}` (`host` empty = this PC; on another computer only what answers, named `<program>-<address>`, and the
-  setup sends `local_runtime {url, type, label}` / `embedding {…, url, type, label}` so `ensure_runtime` makes it a
-  block of type `ollama` or `openai`); `setup/test` also returns `embed[]` (the service's embedding models, e.g.
-  Gemini's, used for the memory when nothing runs at home); a model
-  has `fits: false` when its file is bigger than the video card (programs that do not say the size: no warning).
-  Hestia keeps no model list for them: the program knows. `CATALOG` (no video card → `gemma4:e4b`; 6–11 GB →
-  `qwen3:8b`; 12 GB+ → `qwen3:14b`) holds the recommended ones, shown before the search (below, «Any local model»). Also: the preselected recipe
-  (`both` with ≥ 8 GB of video memory; `cloud` with little RAM), the memory's `embedding` model now, cloud
-  providers (`key_set` only, never the key; a provider is cloud when `llm_providers.is_local` says no: type, then
-  address, so an OpenAI-compatible block on `localhost` or a home address is local).
-- `POST /api/llm/setup/test {provider, model?}`: the «Test» spends no tokens: it reads the provider's model list
-  with its key (Gemini `v1beta/models`, OpenAI-compatible `/models`, Anthropic `/v1/models`); the list answering
-  proves the key, 400/401/403 = «The key is not valid.», 429 = works but out of quota. Answer `{ok, detail, model,
-  models[], recommended[], embed[]}`: `models` = only the chat models for the «Models» picker (`is_chat`: no
-  embedding, speech, picture or live-audio models), `embed` = the embedding ones for «Memory» (e.g. Gemini's
-  `gemini-embedding-001`), `model` = the one to try (the one asked if
-  listed, else Hestia's default if listed, else the cheapest-looking: Gemini «flash-lite», then «flash»),
-  `recommended` = the models preselected in order once the key works (`recommended()`: defaults still listed, then
-  for Gemini a stable «flash-lite» and «flash», never speech/picture/live models), so nothing is asked. Only a service
-  with no list to read (Claude subscription) gets one tiny real call.
+- `runtimes(vram_gb, hosts)`: the programs for local models at home, found by asking their usual port on the same host as
+  Ollama (`host.docker.internal`) and on each other computer of `hosts` (e.g. Hestia on a Raspberry, the models on the
+  PC): Ollama (11434), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000). Hestia keeps no model list for them:
+  the program knows. `CATALOG` (no video card → `gemma4:e4b`; 6–11 GB → `qwen3:8b`; 12 GB+ → `qwen3:14b`) holds the
+  advised ones (`recommend`), none when the memory cannot hold it.
+- `test(provider)`: spends no tokens: it reads the service's model list with its key (Gemini `v1beta/models`,
+  OpenAI-compatible `/models`, Anthropic `/v1/models`); 400/401/403 = «The key is not valid.», 429 = works but out of
+  quota. Only the Claude subscription gets one tiny real call, on its lightest model.
 - `POST /api/llm/setup/reload-keys` (round 6): Oracle re-reads the `ORACLE_KEY_*` lines of its own `.env`
   (`Hestia-Oracle/app/.env`, `llm_providers.reload_keys` → `hestia_common.env_keys`) into its environment and answers
   the names that have a value (never a value). Hephaestus calls it right after writing a key, so a key is tried in a
   second instead of re-creating the container; also run at startup.
-- `POST /api/llm/setup/apply {recipe, local_model, local_provider?, cloud[], cloud_models?, embedding?, modes?, order?}`
-  (`modes {potente|codice|visione: {steps: [{provider, model}]}}` = a mode's own whole list in order, a step without
-  model takes the service's default; the old single `{provider, model}` still goes first before Generale;
-  `order` = the setup's «Chosen» list `[{provider, model}]`, model empty = every model of that service: the chat
-  steps follow it, so a cloud model can come before the local one; steps it does not name stay after): a program
-  picked from `runtimes` that is not a block yet becomes one (`ensure_runtime`: type `openai`, its address, label
-  «LM Studio (locale)»…). Then `oracle.chains` through Themis (actor user, reason «Guided setup»):
-  `fast/strong/code/vision` get the local step (`local_provider`/`local_model`) and the cloud services in the
-  chosen order, each with the models picked for it in order (`cloud_models {service: [models]}`, a single name still
-  accepted; the next model takes over when the first fails) or its default models; a chosen service that no
-  longer lists its default model (a retired alias) gets one it lists. `cloud` gets the cloud services; `embedding`
-  changes only when `embedding {provider, model}` names another model (changing it re-indexes the memory; a cloud
-  embedding model such as Gemini's is accepted). `modes {potente|codice|visione: {provider, model, url?, type?,
-  label?}}` («By mode»): that model answers first in that chain, the general choice follows as fallback; a mode
-  not named stays the same as `fast`. Recipe
-  `claude` also sets the brain mode `external` with agent `claude` and fallback `internal`. Answer: one sentence («Ti
-  risponde X sul tuo computer; se non c'è, Y nel cloud.»).
+- `POST /api/llm/setup/apply` (`model_start.confirm`): «Next» of the setup. Refused, in words, when nothing could answer
+  the owner; else the local models chosen and not here yet start to download, and `detail` says who answers.
 - `POST /api/llm/setup/pull {model}` / `GET /api/llm/setup/pulls`: Ollama downloads through
   `hestia_common.downloads` (source `ollama`, progress summed over the layers, state `data/downloads.json`), also at
   `/api/downloads` (pause, resume, retry, cancel; «Delete» = Ollama `/api/delete` to free space). Idempotent per

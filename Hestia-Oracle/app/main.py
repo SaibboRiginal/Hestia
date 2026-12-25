@@ -398,6 +398,13 @@ def ui_models_choice():
     return {"status": "ok", **model_choice.view()}
 
 
+@app.post("/api/ui/models/start")
+def ui_models_start():
+    """The page inside the guided setup: the lists nobody touched get the models of what is connected, then the page."""
+    from core.services import model_start
+    return _choice(model_start.fill)
+
+
 @app.put("/api/ui/models/choice/{row}")
 def ui_models_choice_save(row: str, req: UiSteps):
     """The new list of a job: ``{steps: [{provider, model, thinking?}]}``."""
@@ -435,9 +442,12 @@ def ui_models_service_drop(name: str):
 
 @app.post("/api/ui/models/services/{name}/test")
 def ui_models_service_test(name: str):
-    """Does it answer? ``{ok, detail}`` in plain words, without spending tokens where there is a list to read."""
-    from core.services import llm_setup
+    """Does it answer? ``{ok, detail}`` in plain words, without spending tokens where there is a list to read. When it
+    does, the lists nobody touched yet use it too."""
+    from core.services import llm_setup, model_start
     out = llm_setup.test(name)
+    if out.get("ok"):
+        _choice(model_start.fill)
     return {"status": "ok", "ok": bool(out.get("ok")), "detail": out.get("detail") or ""}
 
 
@@ -493,40 +503,9 @@ def ui_models_library_cancel(body: dict):
         raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
-class SetupTest(BaseModel):
-    provider: str
-    model: str = ""
-
-
-class SetupApply(BaseModel):
-    recipe: Literal["locale", "cloud", "both", "claude"]
-    local_model: str = ""
-    local_provider: str = "ollama"
-    cloud: list[str] = Field(default_factory=list)
-    cloud_models: dict[str, list[str] | str] = Field(default_factory=dict)
-    embedding: dict[str, Any] = Field(default_factory=dict)   # {steps: [{provider, model, url?…}]} memory models in order
-    local_runtime: dict[str, str] = Field(default_factory=dict)   # {url, type, label}: a program on another computer
-    modes: dict[str, dict[str, Any]] = Field(default_factory=dict)   # per mode (strong, code, vision): {steps: [...]} its own list, or one model
-    order: list[dict[str, str]] = Field(default_factory=list)   # «Chosen» in the user's order: [{provider, model}]
-
-
 class SetupMachine(BaseModel):
     address: str = ""
     name: str = ""
-
-
-@app.get("/api/llm/setup/catalog")
-def llm_setup_catalog(vram_gb: float = 0, ram_gb: float = 0, hosts: str = ""):
-    """Guided setup «Brain»: recommended models for this hardware, installed ones, cloud providers (no keys)."""
-    from core.services import llm_setup
-    return {"status": "ok", **llm_setup.catalog(vram_gb, ram_gb, hosts)}
-
-
-@app.post("/api/llm/setup/test")
-def llm_setup_test(req: SetupTest):
-    """«Test»: one tiny real call to a provider → ``{ok, detail}`` in plain words."""
-    from core.services import llm_setup
-    return {"status": "ok", **llm_setup.test(req.provider, req.model)}
 
 
 @app.post("/api/llm/setup/reload-keys")
@@ -537,15 +516,11 @@ def llm_setup_reload_keys():
 
 
 @app.post("/api/llm/setup/apply")
-def llm_setup_apply(req: SetupApply):
-    """The user's choice in the setup → ``oracle.chains`` (+ brain mode for «claude») through Themis."""
-    from core.services import llm_setup
-    result = llm_setup.apply(req.recipe, req.local_model, req.cloud, local_provider=req.local_provider,
-                             cloud_models=req.cloud_models, embedding=req.embedding, local_runtime=req.local_runtime,
-                             modes=req.modes, order=req.order)
-    if not result.get("ok"):
-        raise HTTPException(status_code=502, detail=result.get("detail"))
-    return {"status": "ok", **result}
+def llm_setup_apply():
+    """«Next» on the models of the guided setup: ``{ok, detail}`` in plain words; the local models chosen and not here
+    yet start to download."""
+    from core.services import model_start
+    return {"status": "ok", **model_start.confirm()}
 
 
 @app.post("/api/llm/setup/pull")
@@ -1868,9 +1843,10 @@ def llm_generate_endpoint(req: dict, request: Request):
     rule as the chat), the module sends only the data and what to say. Default false: a plain tool call.
     ``use_case`` (declared by the module in its Hub registration) picks the chain (setting oracle.usecases,
     default «General use»); the chain tries its steps in order and skips the ones out of quota.
-    Returns: {"response": "...", "model": "...", "provider": "...", "use_case": "...", "chain": "..."}
+    Returns: {"response": "...", "model": "...", "model_label": "<the name people read>", "provider": "...", "use_case": "...", "chain": "..."}
     """
     from core.services import llm_chains
+    from core.services.model_names import model_label
     prompt = str(req.get("prompt") or "").strip()
     if not prompt:
         raise HTTPException(status_code=400, detail="prompt required")
@@ -1885,7 +1861,7 @@ def llm_generate_endpoint(req: dict, request: Request):
         try:   # external agent, one shot without tools
             text = external_agent.ask(prompt, system=_prompt_config.system_identity() if voice else "",
                                       use_case=use_case)
-            return {"response": text, "model": cfg["model"], "provider": cfg["agent"], "use_case": use_case,
+            return {"response": text, "model": cfg["model"], "model_label": model_label("claude", cfg["model"]), "provider": cfg["agent"], "use_case": use_case,
                     "chain": f"agent:{cfg['agent']}"}
         except external_agent.AgentError as exc:
             if not external_agent.falls_back(use_case):
@@ -1907,7 +1883,7 @@ def llm_generate_endpoint(req: dict, request: Request):
         logger.exception("event=unhandled_error_llm_generate_endpoint use_case=%s", use_case)
         raise HTTPException(status_code=500, detail=why(exc))
     step = llm_chains.last_answered() or {}
-    return {"response": text, "model": step.get("model", ""), "provider": step.get("provider", ""),
+    return {"response": text, "model": step.get("model", ""), "model_label": model_label(step.get("provider", ""), step.get("model", "")), "provider": step.get("provider", ""),
             "use_case": use_case, "chain": step.get("chain", "")}
 
 

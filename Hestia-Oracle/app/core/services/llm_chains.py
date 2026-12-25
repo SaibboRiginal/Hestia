@@ -282,7 +282,7 @@ def chains() -> dict[str, dict]:
             continue
         steps = [s for s in (raw.get("steps") or []) if isinstance(s, dict)
                  and str(s.get("provider") or "").strip() and str(s.get("model") or "").strip()]
-        out[str(name)] = {"label": str(raw.get("label") or name), "steps": steps, **({"set": True} if raw.get("set") else {})}
+        out[str(name)] = {"label": str(raw.get("label") or name), "steps": steps, **{k: True for k in ("set", "auto") if raw.get(k)}}
     if "chat" not in out and "fast" in out:      # saved before the conversation had its own list: it was this one
         out["chat"] = {**out["fast"], "label": DEFAULT_CHAINS["chat"]["label"], "steps": [dict(s) for s in out["fast"]["steps"]]}
     return out

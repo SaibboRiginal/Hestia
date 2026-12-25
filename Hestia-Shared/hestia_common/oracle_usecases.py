@@ -3,7 +3,7 @@
 A module that asks Oracle for text (``POST /api/llm/generate`` with ``use_case``) declares each kind of task as a
 use case, with a suggested chain (``fast``, ``strong``, ``code``…). The declaration rides in the module's Hub
 registration (``capabilities.llm_usecases``, re-sent by the keepalive), so nothing else to call or retry. Marko
-picks the chain and mode of every use case in one place (Oracle → Brain → Models); the module never names a
+picks the chain and mode of every use case in one place (the page Models); the module never names a
 provider or a model.
 
     from hestia_common.oracle_usecases import usecase, capabilities as llm_capabilities

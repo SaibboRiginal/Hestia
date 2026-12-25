@@ -2,7 +2,7 @@
 
 Scout holds no API key and no model choice: it calls Oracle's ``/api/llm/generate`` via Hub
 with ``use_case: scout.listings`` (declared in Scout's Hub registration, ``LLM_USECASES``). The chain of models
-(and the skip of models out of quota) is Oracle's: Oracle → Brain → Models.
+(and the skip of models out of quota) is Oracle's: the page Models.
 """
 from __future__ import annotations
 

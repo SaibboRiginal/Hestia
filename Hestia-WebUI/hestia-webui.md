@@ -410,8 +410,8 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
 - `<hx-setting-control>` (`setting-control.component.ts`) picks the input by type (toggle, segmented ≤4 short
   options else dropdown, number + unit, model name with suggestions from `options`, 24h time, text, list one per
   line, JSON). An `object` setting with an `editor` hint (`llm_providers`, `llm_chains`, `llm_usecases`: Oracle's
-  providers, chains and use cases) also shows the link «Edit in Oracle · Brain · Models» to its dedicated
-  editor (`/p/oracle/brain`, tab Modelli); the JSON stays editable. Emits only complete values; Themis validates
+  providers, chains and use cases) also shows the link to the page
+  Models (`/p/oracle/models`); the JSON stays editable. Emits only complete values; Themis validates
   and its Italian error goes to a toast.
   Reusable outside the page (chat quick menu, P4).
 - `central-settings.store.ts`: loads every setting once (`items` without filters), reloads what Themis answers after every change (toast with *Annulla*) and polls
@@ -692,32 +692,26 @@ emoji that module texts carry for Telegram (`noEmoji`). Favicon `/icon.svg`.
 ## Guided setup «Welcome» (dossier `docs/work/2026-10-30-one-click-setup`)
 
 `/setup` (`features/setup/`; the old `/welcome` redirects there) is a full-screen page outside the shell, one
-question per screen: Inizio → **Modelli → Memoria** → models ready → **Ascolto → Voce** → Telegram → Backup →
+question per screen: Inizio → **Models** → models ready → **Ascolto → Voce** → Telegram → Backup →
 calendar, mail and Garmin → outside home → «All set». Layout (round 7): one centred column; a bar on top with
 the step («3/11 Memoria», with the number of downloads running) that opens a drop-down with every step (a row jumps
 back) and the downloads (every module's, with progress and time left, `/api/webui/downloads`), and «I finish after»;
 a thin progress line; the buttons (Indietro · Più tardi · Avanti) in a footer always visible. One short line under
-each title, nothing about modules or features outside the setup. The four bold steps are ONE component,
-`setup-chain`, only the module behind it changes: on top «Chosen» (what is used, in order, each with ↑ ↓ and ×;
-the local one first by default, then any order, local and cloud models mixed: sent as `order` for the models,
-as the order of the steps for the voice), below two tabs. «Local» (this computer or another of the home network) = one choice from
+each title, nothing about modules or features outside the setup. **Models** (2026-12-25) is the page Models of Oracle's
+plugin itself (`<hx-plugin-outlet element="oracle-models">`, `ctx.params.place` = `setup`): services first, then who does
+what, memory included; connecting a service fills the lists by itself, every change is saved there, and «Next»
+(`brain/apply`) goes on only when somebody can answer. Ascolto and Voce are ONE component,
+`setup-chain`, only the direction changes: on top «Chosen» (what is used, in order, each with ↑ ↓ and ×;
+the local one first by default, then any order, local and cloud mixed), below two tabs. «Local» (this computer or another of the home network) = one choice from
 `setup-pick` (search box always shown, the same icons in every step, filter chips by model family / program /
-engine, first few and «Mostra tutti»; tap the chosen one again to leave it out), the links to install Ollama or LM
-Studio when nothing is found, and «Is it on another computer in the network?» (remembered in the browser, sent as `?hosts=`
-to both catalogs, «Search again» looks again for models and speech programs). In Modelli (every mode) and Memoria the
-same search box also looks on the internet: `<hx-models>` (the SDK element `<hxk-models>`, the same of Brain → Models,
-dossier `docs/work/2026-12-24-any-local-model`) shows under the list the recommended models and any other of the Ollama
-library and Hugging Face, each version with its size and whether it suits the computer, «Download» with its progress and
-«Stop»; the one downloaded becomes the choice at once. Ascolto and Voce have it too, on Echo (`library` = `listen` | `voice`):
-any faster-whisper model, the voices other people publish; «Search again» there keeps what was chosen. When the models cannot be read (a module restarting) the step says so and reads them again by itself, instead of «no program found». Ascolto and Voce are not among the steps when
+engine, first few and «Mostra tutti»; tap the chosen one again to leave it out), and «Is it on another computer in the network?» (remembered in the browser, sent as `?hosts=`
+to the catalog, «Search again» looks again for speech programs). The search box also looks on the internet: `<hx-models>`
+(the SDK element `<hxk-models>`, the same of the page Models, dossier `docs/work/2026-12-24-any-local-model`), on Echo
+(`library` = `listen` | `voice`): any faster-whisper model, the voices other people publish; «Search again» there keeps what was chosen. Ascolto and Voce are not among the steps when
 `voice_available` is false (Hephaestus: a «central» home installed up to 1.1.1 has no voice). Notes and «Recommended» come from Echo, which knows whether the computer is small; each cloud service links to its key page. «Cloud» = one row per service that
 opens in place: key typed once and tried in a second (a saved key is checked by itself), «The key works» with
-the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key (or
-the Claude code) is already saved, in every step. Modelli lists only chat models and has a tab per mode
-(Generale, Ragionamento, Codice, Immagini): the three others say «The same as General» (ticked by default);
-unticked, the mode gets its own copy of the same step, with its own «Chosen» to change and reorder (sent as
-`modes {mode: {steps: [{provider, model}]}}`; the keys are shared between the modes, the model lists are read by
-each step when a service is opened). «The models are ready» shows the assistant's first message, written
+the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key is
+already saved. «The models are ready» shows the assistant's first message, written
 with the models just chosen (`brain/hello`, «Written with <model>»), drawn by the chat's own `hx-assistant-text`
 (`features/chat/assistant-text.component.ts`: prose, answer blocks, typing dots, caret), so it looks like the chat; when the local model is still downloading it
 writes again once the download is over. In Voce every voice has «Ascolta», in the lists too, before choosing it (a short sentence with that voice,
@@ -726,10 +720,8 @@ writes again once the download is over. In Voce every voice has «Ascolta», in 
 to play says so (never a silent play); every sound goes through the site's one player (`VoiceService.play`), so a
 new try stops the one playing (chat included), a second tap on the same voice stops it, and a late answer never
 plays over a newer one. Voce says it speaks in the language you write in; voices are filtered by a language selector next to the
-search (`setup-pick`, items with `lang`; default the chosen voice's language), never the language in every name, and under the local list (in every step) «Altri programmi gratis» lists the programs not found yet
-(Modelli: LM Studio…; Voce: Chatterbox, Kokoro-FastAPI, Speaches) with their site. Memoria is the same step on embedding models, several in order like
-Modelli (2026-11-18: each stored vector keeps the model that made it, so the next ones are a real fallback and nothing
-is re-read; Gemini's `gemini-embedding-001` too); it sends `embedding: {steps}` only when the list changed. The recipe comes from what is chosen. Ascolto and
+search (`setup-pick`, items with `lang`; default the chosen voice's language), never the language in every name, and under the local list «Altri programmi gratis» lists the programs not found yet
+(Chatterbox, Kokoro-FastAPI, Speaches) with their site. Ascolto and
 Voce: one local engine (with a line per engine when there are several), then optional cloud services; «Conferma» on
 Voce writes both chains and queues the downloads. The «I tuoi servizi» screen mounts `<hx-connections place="setup">`, the same list as the
 Connections page (every module's services, every service the same card):
@@ -739,7 +731,7 @@ and «Copy», a warning with «Try again» when no address comes in 90 s. «All 
 back to it. In the cloud rows a saved key
 is never typed again: its model list is read at once (no tokens), «Save and try» saves a new one. `setupGuard`
 redirects only when Hestia itself is opened (home), so a link opened from the setup in another tab (Download,
-Connections) opens that page. Every choice (local, memory's, cloud models, voices) uses the same card picker
+Connections) opens that page. Every choice of the voice uses the same card picker
 `setup-pick` (search always, first 5 and «Mostra tutti», the chosen one always visible). The Hub client has no
 global timeout (the old 30 s cap cut the 180 s setup calls, e.g. saving a key while the module restarts); each call
 sets its own, and the setup re-reads the state when an answer is lost. «From outside home» starts in the background

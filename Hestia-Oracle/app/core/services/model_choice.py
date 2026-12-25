@@ -57,12 +57,21 @@ def _step(step: dict) -> dict:
     from core.services import llm_chains, llm_providers
     from core.services.model_names import model_label, provider_label
     provider, model = step["provider"], step["model"]
-    ok, detail = llm_providers.available(provider, model)
+    ok, detail = state(provider, model)
     until = llm_chains.exhausted_until(provider, model)
     return {"provider": provider, "model": model, "thinking": str(step.get("thinking") or ""),
             "model_label": model_label(provider, model), "provider_label": provider_label(provider),
             "available": ok, "detail": "" if ok else why_not(provider, detail),
             "exhausted_until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else ""}
+
+
+def state(provider: str, model: str = "") -> tuple[bool, str]:
+    """Whether it can answer now; a program at home that is off cannot, whatever its settings say."""
+    from core.services import llm_providers
+    ok, detail = llm_providers.available(provider, model)
+    if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider) and not llm_providers.awake(provider):
+        return False, tr("The program is off.")
+    return ok, detail
 
 
 def why_not(provider: str, detail: str) -> str:
@@ -132,7 +141,7 @@ def services() -> list[dict]:
     for name in names:
         prov = known.get(name)
         ptype = (prov or PRESETS[name])["type"]
-        ok, detail = llm_providers.available(name) if prov else (False, "")
+        ok, detail = state(name) if prov else (False, "")
         local = llm_providers.is_local(name) if prov else False
         cloud = not local
         key_set = bool(prov) and (llm_providers.claude_token_set() if ptype == "claude_cli" else bool(llm_providers.api_key(name)))
