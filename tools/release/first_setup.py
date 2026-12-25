@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""The guided setup from zero, done in a browser like the owner does it: every step once, no second try.
+
+    python tools/release/first_setup.py            all the steps on a Hestia just installed (Ollama on this machine)
+    python tools/release/first_setup.py --after    after a power cut: everything is on again and nothing is lost
+
+Used by the «raspberry» job of ``.github/workflows/installer.yml`` before every release (dossier
+``docs/work/2026-12-25-from-zero-and-power-cut``). Any failed request, error text or button that stays grey stops it, with a
+picture in ``.cloud-test/first-setup/``.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import Page, sync_playwright
+
+WEB, HUB = "http://localhost:19015", "http://localhost:19001/api"
+CHAT_MODEL = "qwen3:0.6b"                       # the smallest that answers: this checks the road, not the answer
+OWNER = "Ada"
+SHOTS = Path(".cloud-test/first-setup")
+LANG = sys.argv[sys.argv.index("--lang") + 1] if "--lang" in sys.argv else "en"
+WORDS = {} if LANG == "en" else json.loads((Path(__file__).resolve().parents[2] / f"Hestia-Shared/hestia_common/locales/{LANG}/messages.json").read_text(encoding="utf-8"))
+ASLEEP = {"hestia_telegram", "hestia_metis"}    # no bot yet; no training on an always-on home
+
+
+def t(text: str) -> str:
+    """The page's own words in the language of this installation."""
+    return WORDS.get(text) or WORDS.get(f"alt::{text}") or text
+
+
+def routed(service: str, path: str, body: dict | None = None, method: str | None = None, timeout: int = 60) -> dict:
+    call = {"method": method or ("POST" if body is not None else "GET"), "headers": {}, "query": {}, "body": body or {},
+            "timeout_seconds": timeout}
+    req = urllib.request.Request(f"{HUB}/route/{service}/{path}", json.dumps(call).encode(), {"Content-Type": "application/json"})
+    with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout + 10) as resp:
+        out = json.load(resp)
+    assert int(out["status_code"]) < 400, f"{service}/{path}: {out}"
+    return out["payload"]
+
+
+def until(what: str, ready, seconds: int):
+    end = time.monotonic() + seconds
+    last = None
+    while time.monotonic() < end:
+        try:
+            last = ready()
+            if last:
+                return last
+        except Exception as exc:                  # noqa: BLE001 - still starting
+            last = exc
+        time.sleep(3)
+    raise AssertionError(f"{what}: not in {seconds} s ({last})")
+
+
+class Owner:
+    def __init__(self, page: Page):
+        self.page, self.faults, self.step = page, [], ""
+        page.on("response", lambda r: r.status >= 400 and self.faults.append(f"{self.step}: {r.status} {r.url}"))
+        page.on("pageerror", lambda e: self.faults.append(f"{self.step}: {e}"))
+
+    def at(self, title: str) -> None:
+        self.step = title
+        self.page.get_by_role("heading", name=t(title), exact=False).first.wait_for(timeout=30_000)
+        self.page.wait_for_timeout(1500)
+
+    def go(self, seconds: int = 60) -> None:
+        """The main button of the step, once it is not grey."""
+        button = self.page.locator(".navrow button").last
+        until(f"«{self.step}»: the button stays grey", button.is_enabled, seconds)
+        self.page.screenshot(path=SHOTS / f"{len(list(SHOTS.glob('*.png'))):02d}.png")
+        button.click()
+        print(f"ok  {self.step}")
+
+    def press(self, name: str) -> None:
+        self.page.get_by_role("button", name=t(name), exact=True).first.click()
+
+
+def first(page: Page) -> None:
+    me = Owner(page)
+    page.goto(f"{WEB}/setup")
+    me.at("Hi, I'm"); me.go()
+    me.at("What's your name?"); page.locator("input.hx-input").first.fill(OWNER); me.go()
+
+    me.at("With which models does it think?")
+    page.get_by_role("tab", name=t("Local")).click()
+    here = page.locator("app-setup-chain").get_by_text(CHAT_MODEL, exact=True)
+    if not here.count():
+        page.locator("input.search").fill(CHAT_MODEL)
+        page.locator("hxk-models .m .head", has_text="qwen3").first.wait_for(timeout=60_000)
+        row = page.locator("hxk-models .m", has_text="qwen3").first
+        if row.locator(".head").get_attribute("aria-expanded") != "true":
+            row.locator(".head").click()
+        size = row.locator(".v", has_text="0.6b").first
+        size.wait_for(timeout=60_000)
+        size.get_by_role("button", name=t("Download")).click()
+        until("the chat model is downloaded and chosen", lambda: page.locator(".navrow button").last.is_enabled(), 600)
+    else:
+        here.first.click()
+    me.go()
+
+    me.at("With which model does it remember?"); me.go()
+    me.at("The models are ready")
+    until("the first words of the assistant", lambda: page.get_by_text(t("Written with")).count(), 600)
+    me.go()
+    me.at("How does it listen to you?"); me.go()
+    me.at("With which voice does it answer you?"); me.go()
+    me.at("Telegram"); me.press("Later")
+    me.at("Backup password"); me.press("Generate one"); me.go()
+    me.at("Your services"); me.go()
+    me.at("Away from home"); me.press("Later")
+    me.at("All set"); me.go()
+    page.wait_for_url(lambda url: "/setup" not in url, timeout=30_000)
+    page.wait_for_timeout(5000)
+    page.screenshot(path=SHOTS / "home.png")
+    assert not me.faults, "\n".join(me.faults)
+
+    until("every download is done", lambda: all(d["state"] == "done" for d in routed("echo", "api/voice/downloads")["downloads"]), 600)
+    spoken = routed("echo", "api/voice/speak", {"text": "Hello, I am ready.", "use_case": "voice"}, timeout=180)
+    print("ok  it speaks", {k: v for k, v in spoken.items() if k in ("provider", "duration_s", "mime_type")})
+    copy = routed("archive", "api/backup/safety", {})
+    print("ok  copy on this computer", copy)
+
+
+def kept() -> dict:
+    state = routed("hephaestus", "api/setup/state")
+    return {"completed": state["completed"], "backup": state["backup"]["passphrase"], "recipe": state["brain"]["recipe"]}
+
+
+def after(page: Page) -> None:
+    def down() -> list[str]:
+        rows = subprocess.run(["docker", "ps", "-a", "--format", "{{.Names}} {{.Status}}"], capture_output=True, text=True, check=True)
+        return [r for r in rows.stdout.splitlines() if r.startswith("hestia_") and " Up " not in r and r.split()[0] not in ASLEEP]
+    until("every module is on again by itself", lambda: not down(), 300)
+    until("the site answers", lambda: urllib.request.urlopen(WEB, timeout=5).status == 200, 120)
+    state = until("the choices are still there", kept, 120)
+    assert state["completed"] and state["backup"] and state["recipe"], state
+    page.goto(WEB)
+    page.wait_for_timeout(6000)
+    assert "/setup" not in page.url, "the setup starts again"
+    page.screenshot(path=SHOTS / "after.png")
+    print("ok  all on again, nothing lost", state)
+
+
+def main() -> int:
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_context(viewport={"width": 1100, "height": 900}, locale="en-US").new_page()
+        page.set_default_timeout(20_000)
+        try:
+            (after if "--after" in sys.argv else first)(page)
+        except Exception as exc:                  # noqa: BLE001 - said, with a picture
+            page.screenshot(path=SHOTS / "failed.png")
+            print(f"FAILED {type(exc).__name__}: {exc}\n--- on the page ---\n{page.locator('body').inner_text()[:1500]}")
+            return 1
+        finally:
+            browser.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

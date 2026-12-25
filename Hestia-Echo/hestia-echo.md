@@ -226,3 +226,5 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 ### Tried with a real AI (2026-12-24, dossier `docs/work/2026-12-24-oracle-real-ai`)
 
 `voice_dictionary` answers a `note` (which words are in use, after how many corrections one enters); the area names the dictionary of the owner's words.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Setup catalog: `free` marks the cloud services with a free part without a card (Groq, ElevenLabs), listed first; Groq is not offered as a voice outside English; other speech programs are not suggested on a small computer.

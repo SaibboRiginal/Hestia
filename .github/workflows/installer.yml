@@ -199,8 +199,15 @@ jobs:
   raspberry:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.raspberry }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
+      - name: A machine with nothing on it
+        run: |
+          sudo systemctl disable --now docker docker.socket containerd || true
+          sudo apt-get purge -y -qq 'docker*' 'moby*' containerd.io > /dev/null || true
+          sudo rm -rf /var/lib/docker /var/lib/containerd /etc/docker
+          sudo apt-get remove -y -qq zstd > /dev/null || true
+          if command -v docker || command -v ollama; then exit 1; fi
       - name: Install this branch as the central home
         run: |
           git clone --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" "$HOME/Hestia"
@@ -213,6 +220,33 @@ jobs:
           docker ps -a --format '{{.Names}} {{.Status}}' | sort
           if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|metis) ' | grep -v ' Up '; then exit 1; fi
           if docker ps --format '{{.Names}}' | grep -E '^hestia_metis$'; then exit 1; fi
+      - name: The guided setup from zero, every step once
+        run: |
+          sudo chmod 666 /var/run/docker.sock              # the docker group counts from the next login
+          cd "$HOME/Hestia"
+          python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # not needed, and apt stops when that site is down
+          "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
+          "$HOME/venv/bin/python" tools/release/first_setup.py
+      - name: The power goes, and comes back
+        run: |
+          systemctl is-enabled docker ollama
+          sudo iptables -S HESTIA-OLLAMA                   # its models answer this machine only, not the home network
+          power_off() {
+            sudo systemctl kill -s KILL docker containerd ollama
+            sudo pkill -9 -f containerd-shim || true
+            for s in $(systemctl list-units 'docker-*.scope' --plain --no-legend | awk '{print $1}'); do sudo systemctl kill -s KILL "$s" || true; done
+          }
+          back() { sudo systemctl reset-failed || true; sudo systemctl start containerd docker ollama; sudo chmod 666 /var/run/docker.sock; }
+          cd "$HOME/Hestia"
+          power_off; back
+          "$HOME/venv/bin/python" tools/release/first_setup.py --after
+          # The worst case: the disk lost the database's own file.
+          power_off
+          sudo dd if=/dev/zero of=/var/lib/docker/volumes/hestia_hestia_archive_pgdata/_data/global/pg_control bs=8192 count=1 conv=notrunc
+          back; sleep 60
+          "$HOME/venv/bin/python" tools/release/first_setup.py --after
+          docker exec hestia_archive cat /code/backups/rescue-last.json | grep '"ok": true'
       - name: Claude runs there (no account here, so it must answer that the sign-in is refused)
         run: |
           docker exec hestia_oracle claude --version
@@ -252,12 +286,15 @@ jobs:
           if docker ps -a --format '{{.Names}} {{.Status}}' | grep '^hestia_' | grep -vE '^hestia_(telegram|metis) ' | grep -v ' Up '; then exit 1; fi
           sudo umount /mnt/full
       - name: Every page, the characters and the page that lets an external AI in, in a browser
-        run: |
-          cd "$HOME/Hestia"
-          python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
-          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # not needed, and apt stops when that site is down
-          "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
-          "$HOME/venv/bin/python" tools/cloud_test.py flows release
+        run: cd "$HOME/Hestia" && "$HOME/venv/bin/python" tools/cloud_test.py flows release
+      - name: Pictures of the setup
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: first-setup
+          path: ~/Hestia/.cloud-test/first-setup/
+          if-no-files-found: ignore
+          include-hidden-files: true
       - name: Memory and disk it takes
         if: always()
         run: |

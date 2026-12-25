@@ -1,0 +1,41 @@
+# SPEC — From zero at the first try, and a power cut that loses nothing
+
+| | |
+|---|---|
+| **Version** | 1.0 |
+| **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
+| **Status** | Asked by Marko 2026-12-25, in progress |
+
+Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
+
+## 1. Today (tried from zero on main `e4ba5e34`)
+- On a Linux without `zstd` Ollama did not install: no local models, only a note at the end.
+- Docker and Ollama found already on were never set to start with the computer; Docker Desktop has that off by default.
+- What the owner saves is on the disk at once (Postgres; his message too, before the answer). At risk: small state files
+  replaced without waiting for the disk (keys, Google sign-in, registry, setup), and the database's own files if the
+  microSD is ruined: the only copy was on Google Drive, once a day, with a passphrase.
+- Setup: paid cloud voices before free ones, Groq offered as a voice (it has no Italian), other programs recommended with
+  Ollama already on, models called only «base»; Ollama open to the whole home network.
+
+## 2. Decisions
+- `hestia_common.safe_file`: content on the disk, then the change of name. Same in the WebUI (`SafeFile`).
+- **Safety copy**: agenda job `archive.safety_copy` every 8 minutes, only when something changed (rows that move by
+  themselves do not count, to spare the microSD), last 3, no passphrase, in the volume of the backups. About 0.2 MB.
+- **Repair by itself**: for ten minutes after a start Hephaestus looks at the database. Only if it stops saying that its
+  files are ruined, and a copy exists: folder moved to `damaged-db`, new database, Archive puts the newest copy back and
+  tells the owner from which hour. Any other trouble is left alone.
+- **Start with the computer**: Linux `systemctl enable`; Windows and Mac open Docker Desktop at sign-in (a restart without
+  anybody needs the automatic sign-in of the system: said at the end of the install).
+- Always-on home: 14 GB free are enough. `--purge` removes the images too.
+- Ollama answers this machine and its containers only (`HESTIA-OLLAMA` rule at every start); a satellite stays open.
+- **Before every release** the «raspberry» run starts from a machine without Docker and Ollama, does the guided setup in
+  a browser once (`tools/release/first_setup.py`), cuts the power twice (the second with the database ruined) and checks.
+
+## 3. New feature checklist (`docs/MARKO-RULES.md`)
+Owner: Archive (copy), Hephaestus (containers), installers. No new setting. Schedule in the agenda. Texts English + `tr`.
+
+## 4. Acceptance criteria
+- [x] The guided setup from zero, every step once, without an error
+- [x] Everything on again by itself after a power cut; ruined database rebuilt from the copy
+- [ ] The same on an ARM machine that starts with nothing
+- [ ] On Marko's Raspberry with the next version (thread «Preparare il Raspberry passo passo»)

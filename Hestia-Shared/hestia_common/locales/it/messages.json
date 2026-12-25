@@ -10790,5 +10790,11 @@
   "At the end you come back here by yourself.": "Alla fine torni qui da solo.",
   "Your Google Cloud access is of the old type: from another computer or from the phone the last page has to be copied by hand.": "Il tuo accesso Google Cloud è del vecchio tipo: da un altro computer o dal telefono l'ultima pagina va copiata a mano.",
   "With one of type «Web application» you come back here by yourself: «Change Google Cloud access» tells how, once.": "Con uno di tipo «Applicazione web» torni qui da solo: «Cambia accesso Google Cloud» ti dice come fare, una volta sola.",
-  "Open the link from any device and grant access to Calendar and Gmail. The last page has a button that copies its address: paste it here in chat and it's done.": "Apri il link da qualsiasi dispositivo e dai l'accesso a Calendar e Gmail. L'ultima pagina ha un pulsante che copia il suo indirizzo: incollalo qui in chat e hai finito."
+  "Open the link from any device and grant access to Calendar and Gmail. The last page has a button that copies its address: paste it here in chat and it's done.": "Apri il link da qualsiasi dispositivo e dai l'accesso a Calendar e Gmail. L'ultima pagina ha un pulsante che copia il suo indirizzo: incollalo qui in chat e hai finito.",
+  "Data repaired": "Dati riparati",
+  "Data damaged": "Dati danneggiati",
+  "A power cut had damaged the data. I put back the copy of {0:%d/%m/%Y %H:%M}: what came after is lost.": "La corrente mancata aveva danneggiato i dati. Ho rimesso la copia del {0:%d/%m/%Y %H:%M}: quello che è venuto dopo è perso.",
+  "A power cut damaged the data and no copy on this computer opens. If you have a backup on Google Drive, restore it from Settings.": "La corrente mancata ha danneggiato i dati e nessuna copia su questo computer si apre. Se hai un backup su Google Drive, ripristinalo dalle Impostazioni.",
+  "Copy on this computer": "Copia su questo computer",
+  "A copy of the data on this computer when something changed: if a power cut damages them, they come back from here.": "Una copia dei dati su questo computer quando è cambiato qualcosa: se manca la corrente e si rovinano, tornano da qui."
 }

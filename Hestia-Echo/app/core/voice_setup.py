@@ -54,6 +54,7 @@ SMALL_ENGINE_NOTES = {
 }
 SMALL_WHISPER_NOTES = {"tiny": "The lightest, makes more mistakes.", "base": "The best one for this computer."}
 #: Cloud services: what they cost, in one line.
+FREE_CLOUD = ("groq", "elevenlabs")          # a free part without a card: listed first
 CLOUD_NOTES = {
     "groq": "Free up to a daily limit. Recommended for listening.",
     "google": "Free up to a monthly limit, but it asks for a card.",
@@ -222,6 +223,8 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             std = STANDARDS[p["type"]]
             if direction not in std.directions:
                 continue
+            if direction == "voice" and p["name"] == "groq" and not language.startswith("en"):
+                continue                               # its voices speak English and Arabic only
             state = blocks.provider_state(p)
             ready = state in ("ready", "not_installed", "downloading") if p["type"] in LOCAL_TYPES else state == "ready"
             models = _items(std.models(p)) if ready and direction == "listen" else []
@@ -229,6 +232,7 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             if p["type"] == "whisper_local":
                 models = [{**m, "note": (SMALL_WHISPER_NOTES.get(m["id"], tr("Too heavy for this computer.") if m["id"] in std.SIZES else "")
                                          if small else WHISPER_NOTES.get(m["id"], ""))} for m in models]
+            models = [{**m, "label": f"Whisper {m['label']}"} for m in models] if p["type"] == "whisper_local" else models
             if small and p["type"] == "kokoro":
                 voices = [{**v, "note": tr("Too heavy for this computer.")} for v in voices]
             if p["type"] == first[direction][0]:       # the one to pick when nothing was chosen yet
@@ -238,6 +242,7 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             home = p["type"] in LOCAL_TYPES or (p["type"] in ("openai", "wyoming") and is_home(p.get("url") or ""))
             rows.append({"name": p["name"], "label": p["label"], "type": p["type"], "local": home,
                          "note": engine_notes.get(p["type"], "") if home else CLOUD_NOTES.get(p["name"], ""),
+                         "free": not home and p["name"] in FREE_CLOUD,
                          "needs_key": bool(std.needs_key) or state == "no_key", "key": bool(p["key"]),
                          "state": state, "models": models, "voices": voices})
         for f in found:
@@ -247,14 +252,14 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
             rows.append({"name": f["name"], "label": f["label"], "type": f["type"], "local": True, "found": True,
                          "url": f["url"], "note": tr("{0} Found on {1}.", ENGINE_NOTES[f['type']], f['where']),
                          "needs_key": False, "key": False, "state": "ready", "models": models, "voices": voices})
-        rows.sort(key=lambda r: (not r["local"], r["type"] != first[direction][0]))
+        rows.sort(key=lambda r: (not r["local"], r["type"] != first[direction][0], not r.get("free"), r["name"] == "openai"))
         chain = chains.get(direction) or {"steps": []}
         steps = [{"provider": s.get("provider", ""), "model": s.get("model", ""), "voice": s.get("voice", "")}
                  for s in chain.get("steps") or [] if s.get("provider")]
         # ``current`` = the first step (kept for older pages), ``steps`` = the whole chain in order.
         have = [f["name"] for f in found] + [p["name"] for p in blocks.providers().values()]
         programs = [{"name": sp["name"], "label": sp["label"], "site": sp["site"], "note": sp["note"]}
-                    for sp in SPEECH_PROGRAMS if sp.get("site") and direction in sp["dirs"]
+                    for sp in SPEECH_PROGRAMS if sp.get("site") and direction in sp["dirs"] and not small
                     and not any(h == sp["name"] or h.startswith(sp["name"] + "-") for h in have)]
         out[direction] = {"providers": rows, "current": steps[0] if steps else {"provider": "", "model": "", "voice": ""},
                           "steps": steps, "programs": programs}

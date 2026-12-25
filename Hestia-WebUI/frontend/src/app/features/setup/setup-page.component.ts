@@ -669,7 +669,7 @@ export class SetupPageComponent {
   }
   voiceCloudRows(dir: VoiceDir): ServiceRow[] {
     return (this.voiceCat()?.[dir].providers || []).filter(p => !p.local).map(p => ({
-      name: p.name, label: p.label, kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
+      name: p.name, label: p.label, tag: p.free ? tr('alt::Free') : '', kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
   }
   private voiceTesters: Partial<Record<VoiceDir, (name: string, key: string) => Promise<ServiceCheck>>> = {};
   /** «Try» of a voice service (a typed key is saved first, then its list is read: nothing spent). */
@@ -1007,8 +1007,8 @@ export class SetupPageComponent {
   found = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => r.found));
   missing = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => !r.found && !r.host));
   foundNames(): string { const l = this.found().map(r => r.label); return l.length > 1 ? tr('{0} and {1}', l.slice(0, -1).join(', '), l[l.length - 1]) : l[0] || ''; }
-  /** The programs to install when none is found at home (the same list for Models and Memory). */
-  programs = computed<HomeProgram[]>(() => this.missing().map(r => ({ name: r.name, label: r.label, site: r.site, note: this.runtimeText(r) })));
+  /** The programs to install, only when none is found at home (the same list for Models and Memory). */
+  programs = computed<HomeProgram[]>(() => this.found().length ? [] : this.missing().map(r => ({ name: r.name, label: r.label, site: r.site, note: this.runtimeText(r) })));
   /** Every model of every program found, in one searchable list (the ones to download are searched under it). */
   localItems = computed<PickItem[]>(() => {
     const many = this.found().length > 1;

@@ -364,6 +364,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    compare → gate (503) → rename swap, old database kept as `hestia_memory_prev` for undo → new data epoch: module
    stores answer `epoch`, module mirrors (Hercules, Hygieia, Wardrobe, Plutus) reload. SPEC
    `docs/work/2026-10-20-backup-drive`.
+4. Power cut: job `archive.safety_copy` (every 8 minutes) → Archive `POST /api/backup/safety` → `backups/safety/`. Ruined
+   database: Hephaestus moves its files aside + `rescue.json` → empty database → Archive restores the newest copy.
 
 ### Guided setup flow («Benvenuto», dossier `docs/work/2026-10-30-one-click-setup`)
 1. Installer → `.hestia-install/hardware.json` → browser `/setup` → WebUI `/api/webui/setup/*` → Hub →

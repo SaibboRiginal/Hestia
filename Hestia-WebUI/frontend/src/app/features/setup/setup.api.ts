@@ -42,7 +42,7 @@ export interface BrainCatalog {
 /** A speech service of the setup «Voice» (Echo's blocks): local engines first, then cloud ones (key needed). */
 export interface VoiceOption { id: string; label: string; note?: string; lang?: string; lang_label?: string; recommended?: boolean; }
 export interface VoiceProvider { name: string; label: string; type: string; local: boolean; needs_key: boolean; key: boolean;
-  state: string; models: VoiceOption[]; voices: VoiceOption[]; note?: string; found?: boolean; url?: string; }
+  state: string; models: VoiceOption[]; voices: VoiceOption[]; note?: string; found?: boolean; free?: boolean; url?: string; }
 /** ``url``/``type``/``label`` only for a speech program found at home that is not a block yet. */
 export interface VoiceStep { provider: string; model: string; voice: string; url?: string; type?: string; label?: string; }
 /** Per direction: the services, the first step now and the whole chain in order. */

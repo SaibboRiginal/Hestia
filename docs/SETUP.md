@@ -8,7 +8,7 @@
 ## Installer
 
 `install.ps1` (Windows; `Install-Hestia.cmd` is its double-click launcher) and `install.sh` (Linux; macOS only on the
-simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, or 8 where Hestia already runs, internet, virtualization,
+simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, 14 for an always-on home, 8 where Hestia already runs, internet, virtualization,
 free ports: a busy one is named with what holds it, and another Hestia already on is offered to be stopped) → git → WSL2 + Docker Desktop (Windows) / Docker Engine + compose (Linux) → Ollama on the host (no model: the
 setup downloads the one you pick) → Hestia where you launch it (that folder if it is already Hestia, otherwise a `Hestia` folder inside it;
 from a system folder or a drive root `%USERPROFILE%\Hestia` / `~/Hestia`) → `.env` files (`tools/init_env.py --generate-secrets`
@@ -47,11 +47,15 @@ to free space; a download checks the free disk before starting and resumes after
 `/setup`.
 
 **Always-on Raspberry Pi with Claude as brain.** Raspberry Pi 4 or 5 with 4 GB of memory or more, Raspberry Pi OS
-Lite **64-bit**, 20 GB free (an SSD lasts longer than a card). Install with `--role central`, then open the address
+Lite **64-bit**, 14 GB free (an SSD lasts longer than a card). Install with `--role central`, then open the address
 the installer prints from any device at home. Claude Code is already inside Hestia: for the sign-in code run
 `docker exec -it hestia_oracle claude setup-token` there (lasts one year, Pro or Max), and paste it in the guided
 setup. Claude has no model for the memory: choose a small local one. The browser gives the microphone only to
 `https` or `localhost` pages.
+
+**Power cut and restart.** Hestia comes back by itself: on Linux with the computer, on Windows and Mac when you sign in (turn
+on the automatic sign-in of the system for a restart without you). What you save is on the disk at once; a copy of the data
+is made on the computer every 8 minutes when something changed, and if a power cut ruins them they come back from it.
 
 **Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role central`;
 on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the

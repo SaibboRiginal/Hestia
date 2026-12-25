@@ -199,3 +199,5 @@ The map says how long ago in the owner's language and shows the names of the mod
 **Copy on the devices** (2026-12-24): the `bundle` entry of the catalog carries the module's `offline` block as declared (`hestia_common.plugin_client.on_device`).
 
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): `src/serve.py` opens the two doors with `socket.create_server`; who reaches them is decided by the ports compose publishes.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): The registry and the machines are written with `safe_file` (whole after a power cut).

@@ -933,3 +933,5 @@ Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passe
 `OwnerPrefsService` (`core/prefs/`) keeps theme, style, characters, reasoning, notices and home in Themis under one prefix, `webui.look.*`
 (declared in `WebUISettings.cs`). The browser holds only a copy to draw at once; a change made without network leaves later. What an older
 browser had saved is taken once.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): State files (`TokenManager`, `DeviceRegistry`, `DoneOnce`) go through `SafeFile`. Setup: free voice services carry «Free», other programs for models are shown only when none is found.
