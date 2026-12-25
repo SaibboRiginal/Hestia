@@ -6,5 +6,6 @@
 - [x] `tools/release/first_setup.py` and the «raspberry» run
 - [x] Main with the new models page merged, `first_setup.py` follows it
 - [x] Found by the runs: no model too big on a small computer; the first words come before the background work
-- [ ] «raspberry» run green
+- [x] On ARM: setup every step once, power cut twice (the second with the database ruined): all back, nothing lost
+- [ ] «raspberry» run green to the end
 - [ ] PR merged

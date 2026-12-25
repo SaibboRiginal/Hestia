@@ -257,7 +257,9 @@ jobs:
         run: |
           sudo swapoff -a
           docker ps -q | xargs docker stop -t 5 > /dev/null
-          curl -fsS http://localhost:11434/api/pull -d '{"model": "qwen3-embedding:0.6b"}' | tail -n 1
+          # On 4 GB the cloud does the talking: the small chat model of the setup above goes, the memory's own one stays.
+          ollama rm qwen3:0.6b
+          memory=$(ollama list | awk 'NR == 2 {print $1}'); ollama list
           sudo systemctl restart ollama
           # A file in memory that cannot be swapped takes the rest. A 4 GB Raspberry has 3.6 GB, and its system without a
           # screen takes about 0.4: 3200 MB are left to Hestia (this machine's own system is heavier, so it is not counted).
@@ -271,7 +273,7 @@ jobs:
           for _ in $(seq 40); do awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo; sleep 1; done | sort -n | sed -n '1s/$/ MB free at the lowest, while everything starts/p'
           for _ in $(seq 60); do curl -fsS -o /dev/null http://localhost:19015 2>/dev/null && break; sleep 5; done
           sleep 60; room 'Hestia on, at rest'
-          curl -fsS -o /dev/null http://localhost:11434/api/embed -d '{"model": "qwen3-embedding:0.6b", "input": "hello"}'
+          curl -fsS -o /dev/null http://localhost:11434/api/embed -d "{\"model\": \"$memory\", \"input\": \"hello\"}"
           room 'with the memory model loaded'
           for n in 1 2 3; do
             docker exec -e CLAUDE_CODE_OAUTH_TOKEN=not-a-real-token hestia_oracle timeout 90 claude -p hi > /dev/null 2>&1 &
