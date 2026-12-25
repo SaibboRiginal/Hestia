@@ -50,15 +50,19 @@ export class OracleModels extends HestiaElement {
     .box { container-type: inline-size; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl, 24px); padding: 6px 22px; }
     .job { padding: 16px 0; border-top: 1px solid var(--border); }
     .job:first-child { border-top: 0; }
-    .top { display: grid; grid-template-columns: 44px minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 14px; align-items: center; }
+    .top { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; align-items: start; }
     .ic { width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; }
     .t { min-width: 0; }
+    .sub { margin: 2px 0 0; font-size: 13.5px; color: var(--text-3); }
+    .who { min-width: 0; display: flex; flex-direction: column; } .who .none { font-weight: 600; } .who .off { font-size: 13px; color: var(--warning); }
+    .plus { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; min-height: 34px; align-self: flex-start; } .plus.last { margin: 6px 0; }
     .t b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
     .t span { display: block; font-size: 13.5px; color: var(--text-3); overflow-wrap: anywhere; }
     .t .off { color: var(--warning); }
     .in { margin: 14px 0 0 58px; padding: 14px; border-radius: 18px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
     .m .why .link { padding: 0; font-size: inherit; }
-    .step, .cand { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 8px 8px 8px 14px; }
+    .step { padding: 1px 0; }
+    .cand { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 8px 8px 8px 14px; }
     .line { display: flex; align-items: center; gap: 10px; }
     .n { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 700;
       background: var(--accent-soft); color: var(--accent); }
@@ -98,10 +102,10 @@ export class OracleModels extends HestiaElement {
     @media (pointer: coarse) { .i { width: 40px; } }
     @media (max-width: 720px) { .box { padding: 2px 14px; } }
     @container (max-width: 640px) {
-      .top { grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 12px; }
-      .top .who { grid-column: 2 / -1; grid-row: 2; }
+      .top { grid-template-columns: 44px minmax(0, 1fr); gap: 8px 12px; }
+      .top .who { grid-column: 1 / -1; }
       .in { margin-left: 0; padding: 10px; }
-      .step .line { flex-wrap: wrap; gap: 4px 10px; } .step .m { flex-basis: 60%; } .acts { margin-left: auto; }
+      .step .m small { display: block; margin: 0; }
       .tune { margin-left: 4px; }
     }
   `];
@@ -225,29 +229,22 @@ export class OracleModels extends HestiaElement {
     return s ? tr('Now {0} answers', s.model_label) : this.why(row.steps[0]);
   }
 
+  /** A job: what it is, its list with order and removal always in sight, and «Add a model», the only thing that opens. */
   private job(row: Row) {
-    const open = this.open === row.id;
-    const [first, second] = row.steps;
-    const then = second ? tr('then {0}', second.model_label) + (row.steps.length > 2 ? '…' : '') : '';
+    const open = this.open === row.id, first = row.steps[0];
     return html`<section class="job">
       <div class="top"><span class="ic" style=${this.tone(row.id)}><hxk-icon name=${row.icon} size="21"></hxk-icon></span>
         <div class="t"><b>${row.label}</b><span>${row.help}</span></div>
-        <div class="t who">${first ? html`<b>${first.model_label}</b><span>${[first.provider_label, then].filter(Boolean).join(' · ')}</span>`
-            : html`<b>${tr('No model')}</b>`}${first && this.why(first) ? html`<span class="off">${this.now(row)}</span>` : nothing}</div>
-        ${open ? html`<hxk-button aria-label=${tr('Close {0}', row.label)} @click=${() => this.toggle(row)}>${tr('Close')}</hxk-button>`
-          : html`<hxk-button aria-label=${tr('Change {0}', row.label)} @click=${() => this.toggle(row)}>${tr('Change')}</hxk-button>`}</div>
-      ${open ? this.editor(row) : nothing}</section>`;
-  }
-
-  private editor(row: Row) {
-    return html`<div class="in">
-      ${repeat(row.steps, s => `${s.provider}|${s.model}`, (s, i) => this.stepLine(row, s, i))}
-      ${this.picker(row)}
-      ${this.usesPart(row)}</div>`;
+        <div class="who">
+          ${first ? repeat(row.steps, s => `${s.provider}|${s.model}`, (s, i) => this.stepLine(row, s, i)) : html`<b class="none">${tr('No model')}</b>`}
+          ${first && this.why(first) && row.steps.length > 1 ? html`<span class="off">${this.now(row)}</span>` : nothing}
+          <button class="link plus" aria-expanded=${open} aria-label=${open ? tr('Close {0}', row.label) : tr('Add a model: {0}', row.label)}
+            @click=${() => this.toggle(row)}><hxk-icon name=${open ? 'x' : 'plus'} size="16"></hxk-icon>${open ? tr('Close') : tr('Add a model')}</button></div></div>
+      ${open ? html`<div class="in">${this.picker(row)}${this.setup ? nothing : this.usesPart(row)}</div>` : nothing}</section>`;
   }
 
   private stepLine(row: Row, s: Step, i: number) {
-    const id = `${s.provider}|${s.model}`, open = this.tune === id, last = row.steps.length - 1, why = this.why(s);
+    const id = `${row.id}|${s.provider}|${s.model}`, open = this.tune === id, last = row.steps.length - 1, why = this.why(s);
     const move = (to: number) => { const next = [...row.steps]; next.splice(i, 1); next.splice(to, 0, s); this.setSteps(row, next); };
     const thinking = (value: string) => this.setSteps(row, row.steps.map(x => x === s ? { ...s, thinking: value } : x));
     return html`<div class="step"><div class="line"><span class="n">${i + 1}</span>
@@ -256,16 +253,20 @@ export class OracleModels extends HestiaElement {
             : this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready) ? html`<button class="link" data-dense @click=${() => this.download(row, s)}>${tr('Download it')}</button>` : nothing}</span>` : nothing}</div>
         <div class="acts">
           <button class="i" aria-label=${tr('Settings of {0}', s.model_label)} aria-expanded=${open} @click=${() => { this.tune = open ? '' : id; }}><hxk-icon name="settings"></hxk-icon></button>
-          <button class="i" aria-label=${tr('Move {0} up', s.model_label)} ?disabled=${!i} @click=${() => move(i - 1)}><hxk-icon name="chevron-up"></hxk-icon></button>
-          <button class="i" aria-label=${tr('Move {0} down', s.model_label)} ?disabled=${i === last} @click=${() => move(i + 1)}><hxk-icon name="chevron-down"></hxk-icon></button>
-          <button class="i" aria-label=${tr('Remove {0}', s.model_label)} ?disabled=${!last} title=${last ? nothing : tr('At least one model is needed: add another one first.')}
-            @click=${() => this.setSteps(row, row.steps.filter(x => x !== s))}><hxk-icon name="x"></hxk-icon></button></div></div>
+          ${last ? html`<button class="i" aria-label=${tr('Move {0} up', s.model_label)} ?disabled=${!i} @click=${() => move(i - 1)}><hxk-icon name="chevron-up"></hxk-icon></button>
+          <button class="i" aria-label=${tr('Move {0} down', s.model_label)} ?disabled=${i === last} @click=${() => move(i + 1)}><hxk-icon name="chevron-down"></hxk-icon></button>` : nothing}
+          <button class="i" aria-label=${tr('Remove {0}', s.model_label)} @click=${() => this.remove(row, s)}><hxk-icon name="x"></hxk-icon></button></div></div>
       ${open ? html`<div class="tune">
         ${row.use === 'chat' ? html`<span>${tr('It thinks before answering')}</span>
           <span class="seg" role="group" aria-label=${tr('It thinks before answering')}>${[['', tr('Automatic')], ['true', tr('Always')], ['false', tr('Never')]].map(([v, l]) =>
             html`<button aria-pressed=${s.thinking === v} @click=${() => thinking(v)}>${l}</button>`)}</span>` : nothing}
         ${this.services.some(x => x.name === s.provider) ? html`<button class="link" @click=${() => this.show(s.provider)}>${tr('Settings of {0}', s.provider_label)}</button>` : nothing}
       </div>` : nothing}</div>`;
+  }
+
+  private remove(row: Row, s: Step) {
+    if (row.steps.length < 2) { this.host.toast(tr('At least one model is needed: add another one first.'), 'warning'); return; }
+    this.setSteps(row, row.steps.filter(x => x !== s));
   }
 
   private async retry(s: Step) {
@@ -349,14 +350,13 @@ export class OracleModels extends HestiaElement {
   }
 
   private servicesPart() {
-    return html`<h2>${tr('Where the models come from')}</h2>
+    return html`<div><h2>${tr('Connected services')}</h2><p class="sub">${tr('The models come from here: cloud services, or programs on your computers.')}</p></div>
       <div class="box">${this.services.filter(s => this.inHome(s)).map(s => html`<div class="svc">
           <span class="ic" style=${this.tone(s.ready ? 'vision' : '')}><hxk-icon name=${s.local ? 'laptop' : 'cloud'} size="18"></hxk-icon></span>
           <div class="t"><b>${s.label}</b><span class=${s.ready ? '' : 'off'}>${s.ready ? (s.local ? tr('Local, ready') : tr('Cloud, ready')) : s.detail}</span></div>
-          <hxk-button aria-label=${tr('Settings of {0}', s.label)} @click=${() => this.show(s.name)}>${s.ready ? tr('Configure') : tr('Connect')}</hxk-button></div>`)}
-        <div class="svc"><span class="ic" style=${this.tone('')}><hxk-icon name="plus" size="18"></hxk-icon></span>
-          <div class="t"><b>${tr('Add other models')}</b><span>${tr('Any cloud service, or a program on one of your computers')}</span></div>
-          <hxk-button @click=${() => this.connect()}>${tr('Connect')}</hxk-button></div></div>`;
+          <div class="acts"><button class="i" aria-label=${tr('Settings of {0}', s.label)} @click=${() => this.show(s.name)}><hxk-icon name="settings"></hxk-icon></button>
+            <button class="i" aria-label=${tr('Remove {0}', s.label)} @click=${() => this.removeService(s)}><hxk-icon name="x"></hxk-icon></button></div></div>`)}
+        <button class="link plus last" @click=${() => this.connect()}><hxk-icon name="plus" size="16"></hxk-icon>${tr('Connect another service')}</button></div>`;
   }
 
   private show(name: string) {
@@ -512,8 +512,8 @@ export class OracleModels extends HestiaElement {
   private body() {
     if (this.error) return html`<hxk-state kind="error" text=${this.error} @retry=${() => this.load()}></hxk-state>`;
     if (!this.rows) return html`<hxk-state kind="loading"></hxk-state>`;
-    const jobs = html`<div class="box">${this.rows.map(r => this.job(r))}</div>`;
-    return this.setup ? html`${this.servicesPart()}<h2>${tr('Who does what')}</h2>${jobs}${this.dialog()}`
+    const jobs = html`<div class="box">${this.rows.filter(r => r.job || !this.setup).map(r => this.job(r))}</div>`;
+    return this.setup ? html`${this.servicesPart()}<div><h2>${tr('Which model I use for…')}</h2><p class="sub">${tr('The arrows change the order, the cross removes.')}</p></div>${jobs}${this.dialog()}`
       : html`${jobs}${this.servicesPart()}${this.dialog()}`;
   }
 

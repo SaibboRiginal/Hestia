@@ -18,11 +18,11 @@ logger = logging.getLogger("hestia_oracle.model_choice")
 # chain → (label, help, icon, words the assistant's tool accepts)
 JOBS: dict[str, tuple[str, str, str, str]] = {
     "chat": ("Talking with you", "The answers of every day", "chat", "talk"),
-    "strong": ("Thinking hard", "When you choose Thinking or CoT, and long analyses", "clock", "thinking"),
-    "code": ("Writing code", "When you ask me to change something in me", "code", "code"),
-    "vision": ("Looking at photos and documents", "Clothes, receipts, PDF", "camera", "photos"),
-    "fast": ("Background work", "Notices, evening recap, email, expenses", "zap", "background"),
-    "embedding": ("Finding memories again", "Among all you told me, it finds what is needed now", "bookmark", "memory"),
+    "strong": ("Hard questions", "When I have to think it over", "clock", "thinking"),
+    "code": ("Writing code", "When you ask me to add or fix a function", "code", "code"),
+    "vision": ("Photos and documents", "Clothes, receipts, PDF", "camera", "photos"),
+    "fast": ("What I do on my own", "Notices, evening recap, email, expenses", "zap", "background"),
+    "embedding": ("Finding memories again", "A special model, made only to search", "bookmark", "memory"),
 }
 OWN = "use."
 # Cloud services offered by «Connect» (the ones of ``DEFAULT_PROVIDERS`` first). Only names and public addresses.

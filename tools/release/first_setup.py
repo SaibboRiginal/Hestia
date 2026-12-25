@@ -81,25 +81,23 @@ class Owner:
         self.press_named(t(name))
 
     def open_job(self, index: int) -> None:
-        """Opens or closes a job of the models."""
-        self.page.locator(".job").nth(index).locator(".top button").click()
+        """Opens or closes «Add a model» of a job."""
+        self.page.locator(".job").nth(index).locator(".plus").click()
         self.page.wait_for_timeout(500)
 
     def only_chat_model(self, index: int) -> None:
         """This job keeps the smallest model alone: a bigger one would be downloaded for nothing."""
         job = self.page.locator(".job").nth(index)
-        if job.locator(".who b").inner_text() == CHAT_MODEL and not job.get_by_text(t("then {0}").split("{0}")[0]).count():
-            return
-        self.open_job(index)
         if not job.locator(".step", has_text=CHAT_MODEL).count():
+            self.open_job(index)
             job.get_by_role("button", name=t("Add {0}").replace("{0}", CHAT_MODEL), exact=True).click()
-        until("the small model is in the list", job.locator(".step", has_text=CHAT_MODEL).count, 30)
+            until("the small model is in the list", job.locator(".step", has_text=CHAT_MODEL).count, 30)
+            self.open_job(index)
         others = job.locator(".step").filter(has_not_text=CHAT_MODEL)
         while others.count():
             left = others.count()
             others.first.get_by_role("button", name=t("Remove {0}").split("{0}")[0]).click()
             until("the bigger model leaves the list", lambda: others.count() < left, 30)
-        self.open_job(index)
 
     def press_named(self, name: str) -> None:
         self.page.get_by_role("button", name=name, exact=True).first.click()
@@ -112,7 +110,7 @@ def first(page: Page) -> None:
     me.at("What's your name?"); page.locator("input.hx-input").first.fill(OWNER); me.go()
 
     me.at("With which models do I think?")
-    page.locator(".job").first.locator(".who b").wait_for(timeout=60_000)   # the lists fill themselves from what answers
+    page.locator(".job").first.locator(".who b").first.wait_for(timeout=60_000)   # the lists fill themselves from what answers
     if CHAT_MODEL not in page.locator(".job").first.inner_text():
         me.open_job(0)
         me.press("Download another model")
