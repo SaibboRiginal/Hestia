@@ -5,9 +5,6 @@ FROM python:3.12-slim
 WORKDIR /code
 ENV PYTHONPATH=/code
 
-# Install system dependencies required for psycopg2 (Postgres client)
-RUN apt-get update && apt-get install -y libpq-dev gcc && rm -rf /var/lib/apt/lists/*
-
 # Copy requirements first (cached independently of code changes)
 COPY Hestia-Telegram/requirements.txt /code/requirements.txt
 
