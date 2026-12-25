@@ -211,7 +211,7 @@ jobs:
       - name: Install this branch as the central home
         run: |
           git clone --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" "$HOME/Hestia"
-          bash "$HOME/Hestia/install.sh" --dir "$HOME/Hestia" --channel latest --role central --no-browser
+          bash "$HOME/Hestia/install.sh" --dir "$HOME/Hestia" --channel latest --role central --no-browser --lang it
       - name: Every module of the central home on, training not here
         run: |
           uname -m
@@ -227,7 +227,7 @@ jobs:
           python3 -m venv "$HOME/venv" && "$HOME/venv/bin/pip" install -q playwright
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*   # not needed, and apt stops when that site is down
           "$HOME/venv/bin/python" -m playwright install --with-deps chromium > playwright.txt 2>&1 || { tail -n 20 playwright.txt; exit 1; }
-          "$HOME/venv/bin/python" tools/release/first_setup.py
+          "$HOME/venv/bin/python" tools/release/first_setup.py --lang it
       - name: The power goes, and comes back
         run: |
           systemctl is-enabled docker ollama
@@ -240,12 +240,12 @@ jobs:
           back() { sudo systemctl reset-failed || true; sudo systemctl start containerd docker ollama; sudo chmod 666 /var/run/docker.sock; }
           cd "$HOME/Hestia"
           power_off; back
-          "$HOME/venv/bin/python" tools/release/first_setup.py --after
+          "$HOME/venv/bin/python" tools/release/first_setup.py --lang it --after
           # The worst case: the disk lost the database's own file.
           power_off
           sudo dd if=/dev/zero of=/var/lib/docker/volumes/hestia_hestia_archive_pgdata/_data/global/pg_control bs=8192 count=1 conv=notrunc
           back; sleep 60
-          "$HOME/venv/bin/python" tools/release/first_setup.py --after
+          "$HOME/venv/bin/python" tools/release/first_setup.py --lang it --after
           docker exec hestia_archive cat /code/backups/rescue-last.json | grep '"ok": true'
       - name: Claude runs there (no account here, so it must answer that the sign-in is refused)
         run: |
