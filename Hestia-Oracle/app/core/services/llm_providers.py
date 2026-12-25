@@ -153,8 +153,9 @@ _installed: dict[str, tuple[float, frozenset[str] | None]] = {}
 
 
 def forget_installed() -> None:
-    """A model was downloaded or removed: the next question reads the list again."""
+    """A model was downloaded or removed, a program was just looked for: the next question asks again."""
     _installed.clear()
+    _awake.clear()
 
 
 def missing_model(name: str, model: str) -> bool:

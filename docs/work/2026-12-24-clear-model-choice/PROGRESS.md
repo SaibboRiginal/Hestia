@@ -21,4 +21,5 @@
 - [x] Tried on the test bench, computer and phone; flow in `tools/cloud_test/flows_release.py`
 - [x] Tests, docs, swagger
 - [x] The answer of «Test» never carries the raw error of a service (note 111 of the code analysis)
+- [x] «Connect»: services with a free part first with the mark, programs to install only when none is found, «Search again»
 - [ ] The owner looks at it with the next version

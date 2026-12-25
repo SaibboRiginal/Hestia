@@ -453,11 +453,16 @@ def ui_models_service_test(name: str):
 
 @app.get("/api/ui/models/found")
 def ui_models_found(hosts: str = ""):
-    """The programs for local models that answer now, on this computer and on the computers named in ``hosts``."""
-    from core.services import llm_setup
+    """The programs for local models that answer now, on this computer and on the computers named in ``hosts``; when
+    none does, ``programs`` = the ones to install."""
+    from core.services import llm_providers, llm_setup
+    rows = llm_setup.runtimes(0, hosts)
+    llm_providers.forget_installed()             # what was off a moment ago may be on: the lists look again
     return {"status": "ok", "found": [{**{k: r[k] for k in ("name", "label", "url", "host", "type", "configured")},
                                        "models": len(r["models"]) + len(r["embed"])}
-                                      for r in llm_setup.runtimes(0, hosts) if r["found"]]}
+                                      for r in rows if r["found"]],
+            "programs": [] if hosts or any(r["found"] for r in rows) else
+            [{k: r[k] for k in ("name", "label", "site")} for r in rows]}
 
 
 @app.get("/api/ui/models/library")

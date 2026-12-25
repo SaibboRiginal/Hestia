@@ -5088,7 +5088,7 @@ paths:
       parameters:
         - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house (comma separated, at most 4)"}
       responses:
-        "200": {description: "{status, found[{name,label,url,host,type,configured,models}]} (models = how many)"}
+        "200": {description: "{status, found[{name,label,url,host,type,configured,models}], programs[{name,label,site}]} (models = how many; programs = the ones to install, only when none answers)"}
 
   /oracle/api/embed:
     post:

@@ -13,7 +13,7 @@ type Step = { provider: string; model: string; thinking: string; model_label: st
 type Use = { id: string; label: string; help: string };
 type Row = { id: string; label: string; help: string; icon: string; own: boolean; job: boolean; use: 'chat' | 'embedding'; uses: Use[]; steps: Step[] };
 type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; needs: string;
-  detail: string; url: string; key_link: string; lists: boolean };
+  detail: string; url: string; key_link: string; lists: boolean; free: boolean };
 type Model = { value: string; label: string; note?: string };
 type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; models: number };
 /** What the window shows: a service's own settings, or the ways to connect a new one. */
@@ -44,6 +44,7 @@ export class OracleModels extends HestiaElement {
   declare models: Record<string, Model[]>; declare updating: string;
   declare win: Window; declare form: { key: string; label: string; url: string; host: string };
   declare busy: string; declare said: { ok: boolean; text: string } | null; declare found: Found[] | null;
+  private programs: { name: string; label: string; site: string }[] = [];
 
   static styles = [...HestiaElement.styles, talkStyles, css`
     .box { container-type: inline-size; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-xl, 24px); padding: 6px 22px; }
@@ -88,7 +89,7 @@ export class OracleModels extends HestiaElement {
     .svc:first-child { border-top: 0; } .svc .ic { width: 38px; height: 38px; border-radius: 11px; } .svc .t b { font-size: 14.5px; }
     .form { display: flex; flex-direction: column; gap: 14px; }
     .say { font-size: 13.5px; } .say.ko { color: var(--danger); } .say.ok { color: var(--success); }
-    .pick { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; color: var(--text); text-align: left; cursor: pointer; padding: 11px 12px;
+    .pick { box-sizing: border-box; text-decoration: none; display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; color: var(--text); text-align: left; cursor: pointer; padding: 11px 12px;
       background: var(--surface); border: 1px solid var(--border); border-radius: 13px; }
     .pick:hover { border-color: var(--border-strong); background: var(--surface-2); }
     .pick .m small { display: block; margin: 1px 0 0; }
@@ -369,9 +370,19 @@ export class OracleModels extends HestiaElement {
     this.busy = 'search';
     const r = await this.host.api('GET', `${API}/models/found`, { query: hosts ? { hosts } : {} });
     this.busy = '';
+    this.programs = r.ok ? r.data.programs || [] : [];
     this.found = r.ok ? r.data.found || [] : [];
     if (hosts) this.said = this.found!.some(f => f.host) ? null
       : { ok: false, text: tr('Nothing answers there. The computer must be on, and its program must accept connections from the network.') };
+  }
+
+  /** «Search again» after installing a program: one already known only has to be ready, so the window has done its job. */
+  private async again() {
+    await this.search('');
+    const here = this.found || [];
+    if (!here.length) return;
+    await this.load();
+    if (here.every(f => f.configured)) { this.win = null; this.host.toast(tr('{0} is ready', here.map(f => f.label).join(', ')), 'success'); }
   }
 
   private field(k: 'key' | 'label' | 'url' | 'host', label: string, extra: { type?: string; placeholder?: string; help?: string } = {}) {
@@ -453,17 +464,21 @@ export class OracleModels extends HestiaElement {
   }
 
   private connectForm() {
-    const clouds = this.services.filter(s => !s.local && !this.inHome(s));
+    const clouds = this.services.filter(s => !s.local && !this.inHome(s)).sort((a, b) => Number(b.free) - Number(a.free));
     const off = this.services.filter(s => s.local && !this.inHome(s));
     const fresh = (this.found || []).filter(f => !f.configured);
-    const pick = (icon: string, title: string, sub: string, act: () => void) => html`<button class="pick" @click=${act}><hxk-icon name=${icon} size="19"></hxk-icon>
-      <span class="m"><b>${title}</b><small>${sub}</small></span><hxk-icon name="chevron-right"></hxk-icon></button>`;
+    const pick = (icon: string, title: string, sub: string, act: () => void, free = false) => html`<button class="pick" @click=${act}><hxk-icon name=${icon} size="19"></hxk-icon>
+      <span class="m"><b>${title}</b>${free ? html` <hxk-badge tone="success">${tr('alt::Free')}</hxk-badge>` : nothing}<small>${sub}</small></span><hxk-icon name="chevron-right"></hxk-icon></button>`;
     return html`<div class="form">
-      ${clouds.length ? html`<h3>${tr('Cloud')}</h3>${clouds.map(s => pick('cloud', s.label, s.needs === 'code' ? tr('With your subscription, nothing more to pay') : tr('With a key'), () => this.show(s.name)))}` : nothing}
+      ${clouds.length ? html`<h3>${tr('Cloud')}</h3>${clouds.map(s => pick('cloud', s.label, s.needs === 'code' ? tr('With your subscription, nothing more to pay') : tr('With a key'), () => this.show(s.name), s.free))}` : nothing}
       <h3>${tr('Local')}</h3>
       ${this.found === null ? html`<span class="small muted">${tr('Looking on this computer…')}</span>`
         : fresh.map(f => pick('laptop', f.label, tr('{0} models', f.models), () => { this.form = { ...this.form, label: f.label, url: f.url, key: '' }; void this.saveService(null, f.name); }))}
-      ${off.map(s => pick('laptop', s.label, s.detail, () => this.show(s.name)))}
+      ${this.programs.length ? html`<span class="small muted">${tr('No program for the models found. Install one, open it and search again: they are free.')}</span>
+        ${this.programs.map(p => html`<a class="pick" href=${p.site} target="_blank" rel="noopener"><hxk-icon name="download" size="19"></hxk-icon>
+          <span class="m"><b>${p.label}</b><small>${this.about(p.name)}</small></span><hxk-icon name="chevron-right"></hxk-icon></a>`)}
+        <div><hxk-button ?loading=${this.busy === 'search'} @click=${() => this.again()}>${tr('Search again')}</hxk-button></div>` : nothing}
+      ${off.filter(s => !this.programs.some(p => p.name.startsWith(s.name))).map(s => pick('laptop', s.label, s.detail, () => this.show(s.name)))}
       <div class="row" style="align-items:flex-end"><div class="grow">${this.field('host', tr('Name or address of another computer'), { placeholder: '192.168.1.20' })}</div>
         <hxk-button ?disabled=${!this.form.host.trim()} ?loading=${this.busy === 'search'} @click=${() => this.search(this.form.host.trim())}>${tr('Search')}</hxk-button></div>
       <h3>${tr('Any other service')}</h3>
@@ -473,6 +488,13 @@ export class OracleModels extends HestiaElement {
       ${this.said && !this.said.ok ? html`<div class="say ko" role="status">${this.said.text}</div>` : nothing}
       <div><hxk-button variant="primary" ?disabled=${!this.form.label.trim() || !this.form.url.trim()} ?loading=${this.busy === 'save'}
         @click=${() => this.addOther()}>${tr('Connect')}</hxk-button></div></div>`;
+  }
+
+  /** What a program to install is like, in one line. */
+  private about(name: string): string {
+    return name === 'ollama' ? tr('The simplest: {assistant} downloads by {g:herself|himself} the models suited to your graphics card.')
+      : name === 'lmstudio' ? tr('With a window to search and download the models. Then turn on the local server.')
+      : tr('The models are downloaded from there.');
   }
 
   private addOther() {

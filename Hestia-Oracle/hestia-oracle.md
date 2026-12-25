@@ -481,7 +481,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/ui/activity?limit=` | Recent chat turns, newest first (route, domains, tools ok/failed, model/provider, ms, LLM usage of the turn) + last user activity |
 | `GET` | `/api/ui/stats?days=` | LLM use: tokens/cost per day (≤31), today per use case × provider × model, rolling averages per use case |
 | `GET` | `/api/ui/code` | Claude Code status (`/api/llm/code/status`) + recent runs (`running`, `runs[]`: task folder, state, ok, ms, turns, cost) |
-| `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now |
+| `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now (none: `programs`, the ones to install) |
 | `PUT` `DELETE` `POST` | `/api/ui/models/choice/{row}` · `…/choice/{use_case}/own` | New list `{steps}` · back to the common list · a list only for one use |
 | `PUT` `DELETE` `POST` | `/api/ui/models/services/{name}` · `…/{name}/test` | Connect or rename (`{label, url}`) · disconnect (its models leave every list) · does it answer (then the untouched lists use it) |
 | `POST` | `/api/ui/models/start` | The page inside the guided setup: untouched lists filled, then the page |

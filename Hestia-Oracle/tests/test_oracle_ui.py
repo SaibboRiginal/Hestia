@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import time
 import pytest
 from hestia_common.i18n import t as tr
 from fastapi.testclient import TestClient
@@ -182,3 +183,19 @@ class TestModelsTab:
         llm_chains._exhausted[("gemini", "b")] = _t.time() + 600
         client.post("/api/ui/models/quota/reset", params={"provider": "gemini", "model": "a"})
         assert set(llm_chains.exhausted_for("gemini")) == {"b"}
+
+
+@pytest.mark.api
+def test_programs_to_install_only_when_none_answers(client, monkeypatch):
+    from core.services import llm_providers, llm_setup, model_choice
+    row = {"name": "ollama", "label": "Ollama", "url": "", "host": "", "type": "ollama", "configured": True,
+           "site": "https://ollama.com/download", "models": [], "embed": []}
+    monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": False}])
+    out = client.get("/api/ui/models/found").json()
+    assert out["found"] == [] and out["programs"] == [{"name": "ollama", "label": "Ollama", "site": row["site"]}]
+    monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": True}])
+    llm_providers._awake["ollama"] = (time.monotonic(), False)
+    out = client.get("/api/ui/models/found").json()
+    assert out["found"][0]["name"] == "ollama" and out["programs"] == []
+    assert not llm_providers._awake                                      # just switched on: nobody remembers it off
+    assert {s["name"] for s in model_choice.services() if s["free"]} == set(model_choice.FREE)

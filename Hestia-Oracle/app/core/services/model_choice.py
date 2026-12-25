@@ -36,6 +36,7 @@ PRESETS: dict[str, dict[str, str]] = {
     "groq": {"type": "openai", "label": "Groq", "url": "https://api.groq.com/openai/v1"},
     "mistral": {"type": "openai", "label": "Mistral", "url": "https://api.mistral.ai/v1"},
 }
+FREE = ("gemini", "groq", "openrouter")          # a free part without a card: listed first, with the mark
 KEY_LINKS = {"gemini": "https://aistudio.google.com/apikey", "deepseek": "https://platform.deepseek.com/api_keys",
              "claude-api": "https://console.anthropic.com/settings/keys", "openai": "https://platform.openai.com/api-keys",
              "openrouter": "https://openrouter.ai/keys", "groq": "https://console.groq.com/keys",
@@ -152,7 +153,7 @@ def services() -> list[dict]:
                     "needs": "code" if ptype == "claude_cli" else "key" if cloud else "address",
                     "detail": "" if ready else why_not(name, detail) if prov else tr("The key is missing."),
                     "url": llm_providers.url(name) if prov and ptype in ("ollama", "openai", "llamacpp", "anthropic") else "",
-                    "key_link": KEY_LINKS.get(name, ""), "lists": ptype == "claude_cli"})
+                    "key_link": KEY_LINKS.get(name, ""), "free": name in FREE, "lists": ptype == "claude_cli"})
     return out
 
 
