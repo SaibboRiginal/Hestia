@@ -909,7 +909,7 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   a run read from its middle too (`\d+\s*m`, `\s*,`) starts only at its beginning: `(?<!\d)\d+`, `(?<!\s)\s*`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
-- an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
+- an answer, a page included (Google's sign-in), never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log. It holds for
   the 5xx answers too: a database error would carry the SQL;
 - a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls

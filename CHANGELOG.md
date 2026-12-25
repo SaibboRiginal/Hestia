@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-25
 
+- Three notes of the code analysis closed: errors on Google's last page, the text of the phone notices, the Hub's doors → `docs/work/2026-12-24-real-test-fixes/` [ai]
 - The app of phone and tablet opens the day's pages, the month calendar and the statistics without network, also those never opened and the day after (what the assistant thinks of you, costs and technical checks still need it); what is marked without network is seen at once and is not written twice → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
 - From the owner's real test, second part: linking Google comes back to Hestia by itself from any computer or phone (once, a new access of type «Web application» in Google Cloud: the card guides), Gmail's instant notices are an optional line inside Google instead of a second entry, the evening recap shows its buttons once, the initial setup can be resumed from Today, Home and Settings, the pet stands only on what is seen and no longer gets stuck at the side of the window, the assistant no longer flies across the page at every scroll → `docs/work/2026-12-24-real-test-fixes/` [ext-chat]
 

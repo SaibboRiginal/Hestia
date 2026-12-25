@@ -1581,7 +1581,7 @@ def gateway_auth_callback_google(code: str = "", state: str = "", error: str = "
                 title=tr("One step left"), tone="info", copy=True,
                 text=tr("Google said yes. Copy the address of this page and paste it where you started: Connections, Google.")),
                 status_code=409)
-        return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), text=str(exc), hint=exc.hint, tone="bad"),
+        return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), text=why(exc), hint=exc.hint, tone="bad"),
                             status_code=exc.status_code)
     if result["status"] != "authorized":
         return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), tone="bad",

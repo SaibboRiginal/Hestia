@@ -197,3 +197,5 @@ The map says how long ago in the owner's language and shows the names of the mod
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): the address of a routed call is encoded again before it leaves, so names with spaces or `#` reach the service; an envelope that is not valid is a 422; a service that is off no longer slows the list of tools of the others (1.5 s, asked again after 30 s). The port answers to programs and to pages of home only (`web_origin`): a script of another site gets 403. the standalone compose of the module builds again (from the repository: the shared code lives outside its folder).
 
 **Copy on the devices** (2026-12-24): the `bundle` entry of the catalog carries the module's `offline` block as declared (`hestia_common.plugin_client.on_device`).
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): `src/serve.py` opens the two doors with `socket.create_server`; who reaches them is decided by the ports compose publishes.
