@@ -96,6 +96,30 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.item.service }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.item.service }}-${{ matrix.arch }}
 
+  # Ollama for a small ARM computer, without the graphics libraries (install.sh takes it instead of 1.8 GB).
+  ollama:
+    needs: plan
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build it, and try that it starts
+        env:
+          IMAGE: ${{ needs.plan.outputs.package }}:ollama-cpu
+          PUSH: ${{ !inputs.try }}
+        run: |
+          docker build --provenance=false --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "$IMAGE" -f tools/release/ollama-cpu.Dockerfile tools/release
+          docker images "$IMAGE"
+          if [ "$PUSH" = true ]; then docker push -q "$IMAGE"; fi
+
   manifest:
     needs: [plan, build]
     if: ${{ !cancelled() && !inputs.try }}

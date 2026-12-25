@@ -4,3 +4,4 @@
 - v1.1 — 2026-12-25 — a small computer never downloads a model it cannot run; the first message of the assistant goes before the background work and has five minutes — faults found by the from-zero runs — Hestia AI proactive
 - v1.2 — 2026-12-25 — test images of a branch and `install.sh --test` — Marko wants the from-zero try on his own Raspberry before the release — user via external chat
 - v1.3 — 2026-12-25 — the installer waits for the automatic updates of the system — «Could not get lock» on the real Raspberry — user via external chat
+- v1.4 — 2026-12-25 — small Ollama for ARM, progress of its download, password asked once for real — the install on the real Raspberry stood still for 25 minutes — user via external chat

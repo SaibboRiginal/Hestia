@@ -216,6 +216,13 @@ wait_apt() {
   done
 }
 
+# «The password at most once»: sudo forgets it after about 15 minutes, and a download can be longer. Until the end it is
+# renewed every minute; before he has typed it this does nothing.
+keep_sudo() {
+  { [ -n "$SUDO" ] && [ "$DRY_RUN" = 0 ]; } || return 0
+  (while sleep 50; do kill -0 $$ 2>/dev/null || exit 0; sudo -n -v || true; done) >/dev/null 2>&1 </dev/null &
+}
+
 pkg_install() {  # pkg_install <package...>
   wait_apt
   case "$PKG" in
@@ -452,12 +459,62 @@ ensure_docker() {
 # ── 5. Ollama (native on the host: GPU on Linux, Metal on Mac) ──────────────────────────────────────────────────
 ollama_up() { curl -fsS --max-time 3 http://127.0.0.1:11434/api/version >/dev/null 2>&1; }
 
+# A small ARM computer without an NVIDIA card: Ollama's own files without the graphics libraries, 25 MB instead of 1.8 GB
+# (tools/release/ollama-cpu.Dockerfile). The service is written like Ollama's installer does. False = the full one is needed.
+ollama_small() {
+  case "$(uname -m)" in aarch64|arm64) ;; *) return 1 ;; esac
+  { has systemctl && ! has nvidia-smi && [ ! -e /proc/driver/nvidia ] && [ ! -e /etc/nv_tegra_release ]; } || return 1
+  local image="${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:ollama-cpu" box="hestia_ollama_files" out group done=1
+  if [ "$DRY_RUN" = 1 ]; then run "${DOCKER[@]}" pull "$image"; return 0; fi
+  out="$(mktemp -d)"
+  dk rm -f "$box" >/dev/null 2>&1 || true
+  if retry "$(t "Installing Ollama")" run "${DOCKER[@]}" pull -q "$image" && run "${DOCKER[@]}" create --name "$box" "$image" \
+    && run "${DOCKER[@]}" cp "$box:/bin" "$out/bin" && run "${DOCKER[@]}" cp "$box:/lib" "$out/lib" \
+    && run $SUDO mkdir -p /usr/local/bin /usr/local/lib/ollama && run $SUDO cp -a "$out/lib/ollama/." /usr/local/lib/ollama/ \
+    && run $SUDO install -o0 -g0 -m755 "$out/bin/ollama" /usr/local/bin/ollama \
+    && run $SUDO chown -R 0:0 /usr/local/lib/ollama && run /usr/local/bin/ollama --version; then
+    id ollama >/dev/null 2>&1 || run $SUDO useradd -r -s /bin/false -U -m -d /usr/share/ollama ollama || true
+    for group in render video; do
+      if getent group "$group" >/dev/null 2>&1; then run $SUDO usermod -a -G "$group" ollama || true; fi
+    done
+    run $SUDO usermod -a -G ollama "$(id -un)" || true
+    printf '%s\n' '[Unit]' 'Description=Ollama Service' 'After=network-online.target' '' '[Service]' \
+      'ExecStart=/usr/local/bin/ollama serve' 'User=ollama' 'Group=ollama' 'Restart=always' 'RestartSec=3' '' \
+      '[Install]' 'WantedBy=default.target' | $SUDO tee /etc/systemd/system/ollama.service >/dev/null \
+      && run $SUDO systemctl daemon-reload && run $SUDO systemctl enable ollama && run $SUDO systemctl restart ollama && done=0
+  fi
+  dk rm -f "$box" >/dev/null 2>&1 || true
+  dk rmi "$image" >/dev/null 2>&1 || true
+  $SUDO rm -rf "$out"
+  if [ "$done" != 0 ]; then
+    log "[🔄] ollama_small_failed fallback=full"
+    has systemctl && run $SUDO rm -f /usr/local/bin/ollama
+  fi
+  return "$done"
+}
+
+# Ollama's own installer says nothing for the whole download (1.8 GB): every minute the screen says it goes on.
+ollama_full() {
+  say "$(t "It is a big download (about 2 GB, only the program): it can take 20 minutes or more.")"
+  run_sh "curl -fsSL https://ollama.com/install.sh | sh" &
+  local job=$! waited=0
+  while kill -0 "$job" 2>/dev/null; do
+    sleep 2; waited=$((waited + 2))
+    if [ $((waited % 60)) = 0 ] && [ "$DRY_RUN" = 0 ]; then
+      say "$(t "…still downloading Ollama: {0} minutes, {1} MB on the disk so far" "$((waited / 60))" \
+        "$(du -sm /usr/local/lib/ollama 2>/dev/null | cut -f1 || true)")"
+    fi
+  done
+  wait "$job"
+}
+
 ensure_ollama() {
   if ! has ollama && ! ollama_up; then
-    say "$(t "Installing Ollama (the models on your computer)…")"
-    if [ "$OS" = linux ]; then
+    say "$(t "Installing Ollama, the program that runs the models on this computer (no model yet: you choose them later)…")"
+    if [ "$OS" = linux ] && ollama_small; then :
+    elif [ "$OS" = linux ]; then
       has zstd || pkg_install zstd || true   # Ollama's installer unpacks with it, and a small Debian does not have it
-      retry "$(t "Installing Ollama")" run_sh "curl -fsSL https://ollama.com/install.sh | sh" || {
+      retry "$(t "Installing Ollama")" ollama_full || {
         note "$(t "Ollama did not install: Hestia will use cloud models. You can install it later from https://ollama.com.")"
         return 0; }
     else
@@ -967,6 +1024,7 @@ main() {
   detect_os
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
   say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
+  keep_sudo
   preflight
   resolve_role
   ensure_git;    state_mark git

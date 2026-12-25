@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -57,3 +57,10 @@ Seen on Marko's Raspberry: a computer just turned on runs its automatic updates 
 for it (20 minutes at most, said on the screen) before every package and before Docker's own script.
 - The step «Backup password» starts the data module again and now waits until it answers: the next page read the settings
   while it was still closed (found by the from-zero run).
+
+## v1.4 Ollama on a small ARM computer
+On Marko's Raspberry the step of Ollama stood still for 25 minutes: 1.8 GB, of which 1.78 are NVIDIA libraries it cannot use.
+- «Release images» also publishes `hestia:ollama-cpu`: the official program without those libraries (25 MB).
+  `install.sh` takes its files on an ARM computer without an NVIDIA card; anything wrong → Ollama's own installer as before.
+- The full download says it is only the program, how big, and every minute how far it is.
+- sudo is renewed until the end: the password is asked once even when a step lasts longer than its 15 minutes.
