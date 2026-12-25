@@ -852,7 +852,7 @@ No model name of Claude is written in the code. With an API key the list is the 
 what the `claude` program answers in the handshake of its streaming protocol (`core/services/claude_program.py`): no
 message, no tokens, kept for an hour; when it does not answer, the last list read, else the short names. The program knows
 only the models of its own version, so: the image is built with the newest one (`CLAUDE_CODE_VERSION`, passed by the
-release), and Oracle keeps a newer copy in `data/claude-code` when there is one (npm registry, looked at when a list is
+release), and Oracle keeps a newer copy in `data/claude-code` (another folder with `HESTIA_CLAUDE_FILES`) when there is one (npm registry, looked at when a list is
 opened, at most once a week, or with «Update the list of models»; about 300 MB, only with 2 GB free, used only after it has
 started, the older copy removed). Every call of the program goes through `claude_program.path()`.
 

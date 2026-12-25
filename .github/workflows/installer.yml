@@ -289,6 +289,27 @@ jobs:
           sudo umount /mnt/full
       - name: Every page, the characters and the page that lets an external AI in, in a browser
         run: cd "$HOME/Hestia" && "$HOME/venv/bin/python" tools/cloud_test.py flows release
+      - name: Removed with all its data and installed again, nothing downloaded twice
+        run: |
+          cp "$HOME/Hestia/install.sh" "$HOME/again.sh"
+          ollama list | awk 'NR > 1 {print $1}' | sort | tee before.txt; test -s before.txt
+          sudo test -d /var/lib/hestia-downloads/ollama/blobs
+          grep '^HESTIA_VOICE_FILES=/var/lib/hestia-downloads/voice' "$HOME/Hestia/.env"
+          images=$(docker images -q | sort -u | wc -l)
+          script -qec "bash $HOME/again.sh --dir $HOME/Hestia --uninstall --purge --lang en" /dev/null <<< DELETE
+          test ! -e "$HOME/Hestia"
+          test -z "$(docker volume ls -q --filter label=com.docker.compose.project=hestia)"
+          test "$(docker images -q | sort -u | wc -l)" = "$images"
+          # As on a computer that had an older Hestia: Ollama gone, its models still where Ollama keeps them by itself.
+          sudo systemctl disable --now ollama
+          sudo mv /var/lib/hestia-downloads/ollama /usr/share/ollama/.ollama/models
+          sudo rm -rf /etc/systemd/system/ollama.service.d /etc/systemd/system/ollama.service /usr/local/bin/ollama /usr/local/lib/ollama
+          git clone --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}.git" "$HOME/Hestia"
+          bash "$HOME/Hestia/install.sh" --dir "$HOME/Hestia" --channel latest --role central --no-browser --lang it | tee again.txt
+          ollama list | awk 'NR > 1 {print $1}' | sort | diff before.txt -
+          sudo test -d /var/lib/hestia-downloads/ollama/blobs
+          test "$(systemctl is-active ollama)" = active
+          curl -fsS -o /dev/null http://localhost:19015/setup
       - name: Pictures of the setup
         if: always()
         uses: actions/upload-artifact@v7

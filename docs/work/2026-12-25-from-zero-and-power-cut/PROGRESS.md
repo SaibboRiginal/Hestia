@@ -9,4 +9,7 @@
 - [x] On ARM: setup every step once, power cut twice (the second with the database ruined): all back, nothing lost
 - [x] «raspberry» run: light Ollama, setup, power cut twice, Claude, 4 GB
 - [x] Installer from the real Raspberry: waits for apt, password once, light Ollama, progress of the downloads
-- [ ] PR merged
+- [x] PR #230 merged, «raspberry» green on main
+- [x] v1.6: downloads folder, reuse after a removal, steady progress (tried by hand with the 1.1.1 modules)
+- [ ] «raspberry» run with the removal and second install
+- [ ] Models step of the setup fixed (thread of the models page), then new test images and the next real round

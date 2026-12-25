@@ -176,7 +176,7 @@ decoding calls PyAV with an argument PyAV ≥ 14 no longer has (every transcript
 ## Configuration (infrastructure only)
 
 `ECHO_KEY_<NAME>` (keys of cloud providers, `Hestia-Echo/app/.env`; typed on the provider's card or in the guided setup, never by hand), `ECHO_MODELS_DIR` (`/models`, volume
-`hestia_echo_models`: Whisper, Piper and Kokoro files are downloaded on first use or by `/models/prefetch`), `HUB_API_URL`, `TZ`.
+`hestia_echo_models`, or the folder in `HESTIA_VOICE_FILES`: Whisper, Piper and Kokoro files are downloaded on first use or by `/models/prefetch`), `HUB_API_URL`, `TZ`.
 
 ## Tests
 

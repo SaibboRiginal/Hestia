@@ -46,7 +46,6 @@ Downloading the model {0} (only once)...	Scarico il modello {0} (una volta sola)
 Downloading the model {0} (only once)…	Scarico il modello {0} (una volta sola)…
 Downloading the modules	Download dei moduli
 Downloading the ready-made modules of version {0}...	Scarico i moduli pronti della versione {0}...
-Downloading the ready-made modules of version {0}…	Scarico i moduli pronti della versione {0}…
 Downloading {0}	Download di {0}
 Every module is on.	Tutti i moduli sono accesi.
 Free space: {0} GB. Enough for Hestia; it may not be enough for large local models.	Spazio libero: {0} GB. Basta per Hestia; per i modelli locali grandi potrebbe non bastare.
@@ -189,8 +188,15 @@ Test version {0}	Versione di prova {0}
 The computer is updating itself: I wait for it to finish, then I go on…	Il computer si sta aggiornando da solo: aspetto che finisca, poi vado avanti…
 Installing Ollama, the program that runs the models on this computer (no model yet: you choose them later)…	Installo Ollama, il programma che fa girare i modelli su questo computer (ancora nessun modello: li scegli dopo)…
 It is a big download (about 2 GB, only the program): it can take 20 minutes or more.	È un download grande (circa 2 GB, solo il programma): può volerci anche più di 20 minuti.
-…still downloading Ollama: {0} minutes, {1} MB on the disk so far	…scarico ancora Ollama: {0} minuti, {1} MB sul disco finora
 No graphics card here: I take the light Ollama. If there is one, run the same command again with --gpu yes.	Qui non c'è una scheda grafica: prendo Ollama leggero. Se invece c'è, rilancia lo stesso comando con --gpu yes.
 --gpu wants yes, no or auto	--gpu vuole yes, no oppure auto
-…downloading and unpacking: {0} minutes, {1} GB of about 7	…scarico e preparo: {0} minuti, {1} GB su circa 7
-…downloading and unpacking: {0} minutes, {1} GB so far	…scarico e preparo: {0} minuti, {1} GB finora
+…{0} min {1} s: {2}	…{0} min {1} s: {2}
+{0} of {1} modules ready, {2} MB downloaded, {3} GB written on the disk	{0} moduli pronti su {1}, {2} MB scaricati, {3} GB scritti sul disco
+downloading Ollama, {0} MB on the disk so far	scarico Ollama, {0} MB sul disco finora
+I move the models already on this computer into {0}: they are not downloaded again.	Sposto i modelli già presenti su questo computer in {0}: non li riscarico.
+Downloading the ready-made modules of version {0}: those already on the disk are not downloaded again…	Scarico i moduli già pronti della versione {0}: quelli già sul disco non li riscarico…
+What was downloaded stays, so a new install is quick: the modules in Docker, models and voices. To delete that too: --uninstall --purge --downloads.	Quello che è stato scaricato resta, così una nuova installazione è veloce: i moduli in Docker, i modelli e le voci. Per cancellare anche quello: --uninstall --purge --downloads.
+The downloads have been deleted too.	Cancellati anche i file scaricati.
+Hestia is ready: open {0} in the browser of your computer or phone (same home network).	Hestia è pronta: apri {0} nel browser del tuo computer o telefono (stessa rete di casa).
+...{0} min {1} s: {2} of {3} modules ready, {4} MB downloaded	...{0} min {1} s: {2} moduli pronti su {3}, {4} MB scaricati
+What was downloaded stays, so a new install is quick: the modules in Docker, models and voices. To delete that too: -Uninstall -Purge -Downloads.	Quello che è stato scaricato resta, così una nuova installazione è veloce: i moduli in Docker, i modelli e le voci. Per cancellare anche quello: -Uninstall -Purge -Downloads.

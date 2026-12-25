@@ -32,6 +32,7 @@ ACTION="install"
 RAM_GB=0
 FREE_GB=0
 PURGE=0
+WIPE_DOWNLOADS=0   # --downloads, with --uninstall --purge: also what was downloaded
 DRY_RUN=0
 OPEN_BROWSER=1
 WEBUI_URL="http://localhost:19015"
@@ -40,6 +41,11 @@ HUB_URL="http://localhost:19001"
 PROJECT="hestia"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/hestia-install"
 LOG_FILE="$STATE_DIR/install.log"
+NOW_FILE="$STATE_DIR/now"          # the step on the screen, read by still_there
+PULL_FILE="$STATE_DIR/pull"        # what the download of the modules has said so far
+# Linux: the one folder of what Hestia downloads (Ollama's models, voices, the newer Claude program). It is outside
+# Hestia's folder on purpose: removing Hestia keeps it, and the next install finds everything there.
+DOWNLOADS_DIR="${HESTIA_DOWNLOADS_DIR:-/var/lib/hestia-downloads}"
 STATE_FILE="$STATE_DIR/state"
 SUDO=""
 DOCKER=(docker)
@@ -99,10 +105,51 @@ t() {
 }
 
 # ── output ─────────────────────────────────────────────────────────────────────────────────────────────────────
-say()  { printf '\033[1;33m[Hestia]\033[0m %s\n' "$*"; log "say msg=\"$*\""; }
-ok()   { printf '\033[1;32m[Hestia]\033[0m %s\n' "$*"; log "ok msg=\"$*\""; }
+say()  { printf '\033[1;33m[Hestia]\033[0m %s\n' "$*"; log "say msg=\"$*\""; now "$*"; }
+ok()   { printf '\033[1;32m[Hestia]\033[0m %s\n' "$*"; log "ok msg=\"$*\""; now "$*"; }
+now()  { printf '%s\n%s\n' "$RANDOM$RANDOM" "$*" > "$NOW_FILE" 2>/dev/null || true; }   # "" = silent (a question is open)
 note() { NOTES+=("$*"); }
 log()  { mkdir -p "$STATE_DIR" 2>/dev/null && printf '%s event=%s\n' "$(date -u +%FT%TZ)" "$*" >> "$LOG_FILE" || true; }
+
+# The screen never stands still: when a step has said nothing new for 20 seconds a line says which one is running, for how
+# long, and how far a download is. One helper for every step, from the beginning to the end.
+STILL_PID=""
+still_there() {
+  [ "$DRY_RUN" = 0 ] || return 0
+  (
+    set +e; trap - ERR EXIT
+    last="" waited=0
+    while sleep 5 >/dev/null 2>&1; do
+      kill -0 $$ 2>/dev/null || exit 0
+      { read -r id; read -r step; } < "$NOW_FILE" 2>/dev/null || continue
+      if [ "$id" != "$last" ]; then last="$id"; waited=0; continue; fi
+      waited=$((waited + 5))
+      { [ -n "$step" ] && [ $((waited % 20)) = 0 ]; } || continue
+      # sudo may be waiting for the password: a line here would hide its question.
+      if pgrep -x sudo >/dev/null 2>&1 && ! sudo -n true 2>/dev/null; then continue; fi
+      printf '         %s\n' "$(t "…{0} min {1} s: {2}" "$((waited / 60))" "$((waited % 60))" "$(how_far "$step")")"
+    done
+  ) </dev/null &
+  STILL_PID=$!
+  trap 'kill "$STILL_PID" 2>/dev/null || true' EXIT
+}
+
+how_far() {  # how_far <step>: the numbers of the download that is running, or the step itself
+  local mb count disk
+  if [ -f "$PULL_FILE" ]; then
+    mb="$(awk '/ Downloading/ && match($0, /[0-9.]+[kMG]?B/) { v = substr($0, RSTART, RLENGTH); u = 1e-6
+        if (v ~ /kB/) u = 0.001; else if (v ~ /MB/) u = 1; else if (v ~ /GB/) u = 1000
+        got[$1] = v * u } END { for (l in got) sum += got[l]; printf "%d", sum }' "$PULL_FILE" 2>/dev/null)"
+    count="$(sed -n 's/^count //p' "$PULL_FILE" 2>/dev/null | tail -n 1)"; count="${count:-0 0 0}"
+    disk="$(docker_free_mb)"; disk=$(( (${count##* } - disk) / 100 )); [ "$disk" -ge 0 ] || disk=0
+    count="${count% *}"
+    t "{0} of {1} modules ready, {2} MB downloaded, {3} GB written on the disk" "${count% *}" "${count#* }" "${mb:-0}" "$((disk / 10)).$((disk % 10))"
+  elif [ -f "$NOW_FILE.ollama" ]; then
+    t "downloading Ollama, {0} MB on the disk so far" "$(du -sm /usr/local/lib/ollama 2>/dev/null | cut -f1 || true)"
+  else
+    printf '%s' "$1"
+  fi
+}
 
 fail() {
   printf '\n\033[1;31m[Hestia] %s\033[0m %s\n' "$(t "I stopped:")" "$1"
@@ -124,6 +171,7 @@ Hestia installer (Linux, macOS)
   --lang CODE           language of the messages, e.g. en, it (default: the computer's)
   --update / --repair   same as no option: resume, repair, update
   --uninstall [--purge] stop Hestia (data kept); --purge also deletes data after typing DELETE (the word in your language)
+                        what was downloaded stays for the next install; add --downloads to delete that too
   --dry-run             only print what it would do
   --no-browser          do not open the browser at the end
   --role all            everything on this machine (default)
@@ -160,6 +208,8 @@ retry() {  # retry <what> <cmd...>: 3 tries, backoff 2/4/8 s
   done
   return 1
 }
+
+hestia_images() { dk images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | { grep -E "^${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:|^hestia-[a-z]+:" || true; }; }
 
 has() { command -v "$1" >/dev/null 2>&1; }
 has_tty() { (: < /dev/tty) 2>/dev/null; }   # someone to ask: the file is always there, a terminal behind it is not
@@ -244,7 +294,8 @@ preflight() {
   say "$(t "Checking the computer…")"
   local parent
   if [ "$OS" = linux ]; then
-    RAM_GB=$(( $(awk '/MemTotal/ {print $2}' /proc/meminfo) / 1024 / 1024 ))
+    # Rounded up: the system keeps a part for itself, and a computer sold with 4 GB says 3.7.
+    RAM_GB=$(( ($(awk '/MemTotal/ {print $2}' /proc/meminfo) + 1048575) / 1048576 ))
   else
     RAM_GB=$(( $(sysctl -n hw.memsize) / 1024 / 1024 / 1024 ))
   fi
@@ -257,11 +308,12 @@ preflight() {
   local need=20
   [ "$ROLE" = central ] && need=14
   grep -qx healthy "$STATE_FILE" 2>/dev/null && [ -f "$HESTIA_DIR/docker-compose.global.yml" ] && need=8
+  # The modules of a Hestia removed earlier are still on the disk: they are used again.
+  if [ "$need" != 8 ] && has docker && docker_ready && [ "$(hestia_images | grep -c .)" -ge 20 ]; then need=8; fi
   if [ "$FREE_GB" -lt "$need" ]; then
     if [ "$need" = 8 ]; then fail "$(t "at least {0} GB free are needed on {1} to update, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"; fi
     fail "$(t "at least {0} GB free (better 30) are needed on {1}, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"
   fi
-  [ "$FREE_GB" -lt 30 ] && note "$(t "Free space: {0} GB. Enough for Hestia; it may not be enough for large local models." "${FREE_GB}")"
   has curl || pkg_install curl || fail "$(t "'curl' is missing and I cannot install it.")"
   retry "$(t "Internet connection")" curl -fsS --max-time 15 -o /dev/null "${HESTIA_REPO_URL%.git}.git/info/refs?service=git-upload-pack" \
     || fail "$(t "I cannot reach github.com: check the internet connection.")"
@@ -322,6 +374,7 @@ ports_check() {
   place="${where:-$(t "another folder")}"
   running="$(dk ps --format '{{.Names}}' 2>/dev/null | grep '^hestia_' | tr '\n' ' ')"
   say "$(t "Another Hestia is already on ({0}) and holds the ports Hestia needs." "$place")"
+  now ""
   has_tty && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
   has_tty || answer="n"
   case "$answer" in [nN]*) fail "$(t "stop the other Hestia first (docker stop on its containers), then run again.")" ;; esac
@@ -512,19 +565,36 @@ ollama_small() {
   return "$done"
 }
 
-# Ollama's own installer says nothing for the whole download (1.8 GB): every minute the screen says it goes on.
+# Ollama's own installer says nothing for the whole download (1.8 GB): still_there reads how much is on the disk.
 ollama_full() {
+  local done=0
   say "$(t "It is a big download (about 2 GB, only the program): it can take 20 minutes or more.")"
-  run_sh "curl -fsSL https://ollama.com/install.sh | sh" &
-  local job=$! waited=0
-  while kill -0 "$job" 2>/dev/null; do
-    sleep 2; waited=$((waited + 2))
-    if [ $((waited % 60)) = 0 ] && [ "$DRY_RUN" = 0 ]; then
-      say "$(t "…still downloading Ollama: {0} minutes, {1} MB on the disk so far" "$((waited / 60))" \
-        "$(du -sm /usr/local/lib/ollama 2>/dev/null | cut -f1 || true)")"
-    fi
-  done
-  wait "$job"
+  [ "$DRY_RUN" = 1 ] || : > "$NOW_FILE.ollama"
+  run_sh "curl -fsSL https://ollama.com/install.sh | sh" || done=1
+  rm -f "$NOW_FILE.ollama"
+  return "$done"
+}
+
+# The models of an Ollama installed by Hestia live in the downloads folder; those already on the computer go there, and
+# are not downloaded again. An Ollama the owner had before keeps its own place: other programs may count on it.
+OLLAMA_OURS=0
+ollama_models_folder() {
+  local store="$DOWNLOADS_DIR/ollama" old=/usr/share/ollama/.ollama/models conf=/etc/systemd/system/ollama.service.d/downloads.conf
+  { [ "$OLLAMA_OURS" = 1 ] || [ -e "$OLLAMA_SMALL_MARK" ]; } || return 0
+  { [ "$DRY_RUN" = 0 ] && [ ! -f "$conf" ] && has systemctl && id ollama >/dev/null 2>&1; } || return 0
+  run $SUDO systemctl stop ollama || true
+  run $SUDO mkdir -p "$DOWNLOADS_DIR"
+  run $SUDO rmdir "$store" || true   # an empty one would only get the old folder inside it
+  if $SUDO test -d "$old" && ! $SUDO test -e "$store"; then
+    say "$(t "I move the models already on this computer into {0}: they are not downloaded again." "$DOWNLOADS_DIR")"
+    run $SUDO mv "$old" "$store" || true
+  fi
+  if run $SUDO mkdir -p "$store" "${conf%/*}" && run $SUDO chown -R ollama:ollama "$store"; then
+    printf '%s\n' '[Service]' "Environment=\"OLLAMA_MODELS=$store\"" | run $SUDO tee "$conf"
+  fi
+  run $SUDO systemctl daemon-reload || true
+  run $SUDO systemctl start ollama || true
+  sleep 3
 }
 
 ensure_ollama() {
@@ -544,7 +614,9 @@ ensure_ollama() {
         note "$(t "Ollama did not install: Hestia will use cloud models. You can install it from https://ollama.com.")"
         return 0; }
     fi
+    OLLAMA_OURS=1
   fi
+  [ "$OS" = linux ] && ollama_models_folder
   if ! ollama_up; then
     if [ "$OS" = linux ]; then run $SUDO systemctl enable --now ollama || run_sh "nohup ollama serve >/dev/null 2>&1 &" || true
     else run brew services start ollama || run open -a Ollama || true; fi
@@ -818,6 +890,36 @@ ensure_env() {
   fail "$(t "I cannot prepare the configuration files (.env).")"
 }
 
+# Voices and the newer Claude program go in the downloads folder (Linux); on macOS they stay in their Docker volume, which
+# --purge keeps. What an older install had elsewhere is brought along.
+downloads_folder() {
+  { [ "$OS" = linux ] && [ "$DRY_RUN" = 0 ]; } || return 0
+  local volume="${PROJECT}_hestia_echo_models" old="$HESTIA_DIR/Hestia-Oracle/app/data/claude-code"
+  grep -q '^HESTIA_VOICE_FILES=.' "$HESTIA_DIR/.env" 2>/dev/null && return 0
+  run $SUDO mkdir -p "$DOWNLOADS_DIR/voice" "$DOWNLOADS_DIR/claude" || { log "[🔄] downloads_folder_failed fallback=volume"; return 0; }
+  if dk volume inspect "$volume" >/dev/null 2>&1; then
+    run "${DOCKER[@]}" run --rm -v "$volume:/from:ro" -v "$DOWNLOADS_DIR/voice:/to" python:3.12-slim cp -an /from/. /to/ \
+      || { log "[🔄] voices_not_moved fallback=volume"; return 0; }
+  fi
+  if $SUDO test -f "$old/state.json" && ! $SUDO test -e "$DOWNLOADS_DIR/claude/state.json"; then
+    run $SUDO cp -a "$old/." "$DOWNLOADS_DIR/claude/" && run $SUDO rm -rf "$old" || true
+  fi
+  set_root_env HESTIA_VOICE_FILES "$DOWNLOADS_DIR/voice"
+  set_root_env HESTIA_CLAUDE_FILES "$DOWNLOADS_DIR/claude"
+}
+
+# Copies that nothing uses any more: the volume whose voices are now in the folder, and the modules of the try before
+# this one (only with --test: they have no name left).
+old_copies() {
+  [ "$DRY_RUN" = 0 ] || return 0
+  if grep -q '^HESTIA_VOICE_FILES=.' "$HESTIA_DIR/.env" 2>/dev/null; then
+    dk volume rm "${PROJECT}_hestia_echo_models" >> "$LOG_FILE" 2>&1 || true
+  fi
+  [ -n "$TEST_REF" ] || return 0
+  dk images -q -f dangling=true -f "label=org.opencontainers.image.version=test" 2>/dev/null | sort -u \
+    | xargs -r "${DOCKER[@]}" rmi >> "$LOG_FILE" 2>&1 || true
+}
+
 # ── 8–9. images, start, health ─────────────────────────────────────────────────────────────────────────────────
 start_stack() {
   dk network inspect hestia_net >/dev/null 2>&1 || run "${DOCKER[@]}" network create hestia_net \
@@ -825,7 +927,7 @@ start_stack() {
   local services=() svc
   while IFS= read -r svc; do [ -n "$svc" ] && services+=("$svc"); done < <(role_services)
   if [ -n "$VERSION_TAG" ]; then
-    say "$(t "Downloading the ready-made modules of version {0}…" "${VERSION_TAG}")"
+    say "$(t "Downloading the ready-made modules of version {0}: those already on the disk are not downloaded again…" "${VERSION_TAG}")"
     retry "$(t "Downloading the modules")" pull_with_progress --ignore-pull-failures ${services[@]+"${services[@]}"} \
       || note "$(t "Some modules did not download: I build them here.")"
   else
@@ -864,31 +966,16 @@ telegram_configured() {  # the value is never read into a variable or printed
 # Free space where Docker keeps its images, in MB (0 = unknown).
 docker_free_mb() { { df -Pm /var/lib/docker 2>/dev/null || df -Pm / 2>/dev/null || true; } | awk 'NR == 2 {print $4 + 0}'; }
 
-# One module can be most of the download, and unpacking it on a microSD takes long: every minute a line says how far it is.
-still_pulling() {
-  local before now minutes=0
-  before="$(docker_free_mb)"
-  while sleep 60 >/dev/null 2>&1; do
-    minutes=$((minutes + 1)); now="$(docker_free_mb)"
-    now=$(( (before - now) * 10 / 1024 )); [ "$now" -ge 0 ] || now=0
-    if [ "$ROLE" = central ] && [ "$now" -lt 70 ]; then
-      say "$(t "…downloading and unpacking: {0} minutes, {1} GB of about 7" "$minutes" "$((now / 10)).$((now % 10))")"
-    else
-      say "$(t "…downloading and unpacking: {0} minutes, {1} GB so far" "$minutes" "$((now / 10)).$((now % 10))")"
-    fi
-  done
-}
-
 # The download of the ready-made modules takes minutes: every module that arrives is shown (name, done/total), so a
 # slow line never looks frozen. The full compose output still goes to the log.
 pull_with_progress() {
   if [ "$DRY_RUN" = 1 ]; then printf '  [dry-run] docker compose pull %s\n' "$*"; return 0; fi
   log "compose args=\"pull $*\""
-  local seen=" " got=" " nseen=0 ndone=0 line raw what name mark rc_file
-  rc_file="$(mktemp)"
-  still_pulling & local ticking=$!
+  local seen=" " got=" " nseen=0 ndone=0 line raw what name mark rc_file free
+  rc_file="$(mktemp)"; free="$(docker_free_mb)"; : > "$PULL_FILE"   # still_there reads it
   { compose pull "$@" 2>&1; echo $? > "$rc_file"; } | while IFS= read -r line; do
-    # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log.
+    # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log: it only feeds the numbers.
+    case "$line" in *" Downloading "*) printf '%s\n' "$line" >> "$PULL_FILE" ;; esac
     case "$line" in *[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]" Downloading"*|\
                     *" Extracting"*|*" Waiting"*|*" Verifying"*) continue ;; esac
     printf '%s\n' "$line" >> "$LOG_FILE"
@@ -898,14 +985,14 @@ pull_with_progress() {
     case "$raw" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) continue ;; esac
     name="$(printf '%s' "$raw" | sed -nE 's/.*:([a-z0-9]+)-([0-9]+\.[0-9]+\.[0-9]+|test).*/\1/p')"
     [ -n "$name" ] || { name="${raw%%:*}"; name="${name##*/}"; }
-    case "$seen" in *" $name "*) ;; *) seen="$seen$name "; nseen=$((nseen + 1)) ;; esac
+    case "$seen" in *" $name "*) ;; *) seen="$seen$name "; nseen=$((nseen + 1)); printf 'count %s %s %s\n' "$ndone" "$nseen" "$free" >> "$PULL_FILE" ;; esac
     [ "$what" = Pulling ] && continue
     case "$got" in *" $name "*) continue ;; esac
-    got="$got$name "; ndone=$((ndone + 1))
+    got="$got$name "; ndone=$((ndone + 1)); printf 'count %s %s %s\n' "$ndone" "$nseen" "$free" >> "$PULL_FILE"
     if [ "$what" = Pulled ]; then mark="$(t "ready")"; else mark="$(t "not downloaded")"; fi
     printf '         %s %s (%s/%s)\n' "$name" "$mark" "$ndone" "$nseen"
   done
-  kill "$ticking" 2>/dev/null || true; wait "$ticking" 2>/dev/null || true
+  rm -f "$PULL_FILE"
   local rc; rc="$(cat "$rc_file" 2>/dev/null)"; rm -f "$rc_file"
   [ "${rc:-1}" = 0 ]
 }
@@ -976,10 +1063,16 @@ finish() {
     if [ "$OS" = mac ]; then open "$SETUP_URL" || true
     elif has xdg-open && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then xdg-open "$SETUP_URL" >/dev/null 2>&1 || true; fi
   fi
+  [ "$DRY_RUN" = 1 ] || FREE_GB=$(( $(df -Pk "$HESTIA_DIR" | awk 'NR==2 {print $4}') / 1024 / 1024 ))   # what is left now
+  [ "$FREE_GB" -ge 30 ] || note "$(t "Free space: {0} GB. Enough for Hestia; it may not be enough for large local models." "${FREE_GB}")"
   echo
-  ok "$(t "Hestia is ready: {0} (the guided setup is at {1})" "$WEBUI_URL" "$SETUP_URL")"
   # An always-on home often has no screen: localhost would mean nothing on the computer in front of the person.
-  [ -z "$LAN_IP" ] || printf '         %s\n' "$(t "From another device at home: {0}" "${SETUP_URL/localhost/$LAN_IP}")"
+  if [ -n "$LAN_IP" ] && { [ -n "${SSH_CONNECTION:-}" ] || [ "$ROLE" = central ]; }; then
+    ok "$(t "Hestia is ready: open {0} in the browser of your computer or phone (same home network)." "${SETUP_URL/localhost/$LAN_IP}")"
+  else
+    ok "$(t "Hestia is ready: {0} (the guided setup is at {1})" "$WEBUI_URL" "$SETUP_URL")"
+    [ -z "$LAN_IP" ] || printf '         %s\n' "$(t "From another device at home: {0}" "${SETUP_URL/localhost/$LAN_IP}")"
+  fi
   local n
   for n in ${NOTES[@]+"${NOTES[@]}"}; do printf '         · %s\n' "$n"; done
   printf '         %s\n' "$(t "To update or repair: run this same command again.")"
@@ -988,27 +1081,48 @@ finish() {
 
 # ── uninstall ──────────────────────────────────────────────────────────────────────────────────────────────────
 uninstall() {
-  [ -f "$HESTIA_DIR/docker-compose.global.yml" ] || fail "$(t "I cannot find Hestia in {0} (use --dir)." "$HESTIA_DIR")"
+  if [ "$WIPE_DOWNLOADS" = 1 ] && [ "$PURGE" = 1 ] && [ ! -e "$HESTIA_DIR" ]; then log "uninstall only=downloads"
+  else [ -f "$HESTIA_DIR/docker-compose.global.yml" ] || fail "$(t "I cannot find Hestia in {0} (use --dir)." "$HESTIA_DIR")"; fi
   docker_ready || fail "$(t "Docker does not answer: start it and run again.")"
   if [ "$PURGE" = 1 ]; then
     say "$(t "WARNING: I delete Hestia AND ALL ITS DATA (memories, chats, settings). There is no way back.")"
     local typed=""
     word="$(t "DELETE")"
+    now ""
     has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
-    run_quiet_compose down -v --remove-orphans || true
-    # Its downloaded modules too, about 9 GB. Docker, Ollama and its models stay: other programs may use them.
-    [ "$DRY_RUN" = 1 ] || dk images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
-      | { grep -E "^${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:|^hestia-[a-z]+:" || true; } | xargs -r docker rmi >> "$LOG_FILE" 2>&1 || true
+    if [ -e "$HESTIA_DIR" ]; then run_quiet_compose down --remove-orphans || true; fi
+    if [ "$DRY_RUN" = 0 ]; then
+      # Every volume of Hestia holds data, except the one of the voices: that is a download.
+      dk volume ls -q --filter "label=com.docker.compose.project=$PROJECT" 2>/dev/null \
+        | { if [ "$WIPE_DOWNLOADS" = 1 ]; then cat; else grep -v '_hestia_echo_models$' || true; fi; } \
+        | xargs -r "${DOCKER[@]}" volume rm >> "$LOG_FILE" 2>&1 || true
+    fi
+    if [ -f "$TR_FILE" ]; then cp "$TR_FILE" "$STATE_DIR/texts.tsv" && TR_FILE="$STATE_DIR/texts.tsv"; fi   # it goes with the folder
     # The data folders were written by the containers, as root: without sudo they would stay there.
     run rm -rf "$HESTIA_DIR" || run $SUDO rm -rf "$HESTIA_DIR" \
       || fail "$(t "I cannot delete the folder {0}: delete it by hand." "$HESTIA_DIR")"
-    run rm -rf "$STATE_DIR"
     ok "$(t "Hestia and its data have been deleted.")"
+    if [ "$WIPE_DOWNLOADS" = 1 ]; then wipe_downloads
+    else say "$(t "What was downloaded stays, so a new install is quick: the modules in Docker, models and voices. To delete that too: --uninstall --purge --downloads.")"; fi
+    run rm -rf "$STATE_DIR"
   else
     run_quiet_compose down --remove-orphans || true
     ok "$(t "Hestia is off and the containers removed. The data stay (folder {0} and Docker volumes); --purge to delete them." "$HESTIA_DIR")"
   fi
+}
+
+# Docker and Ollama themselves stay: other programs may use them. Ollama's folder is emptied, not removed (it could not
+# make it again by itself).
+wipe_downloads() {
+  [ "$DRY_RUN" = 0 ] || { printf '  [dry-run] rm modules and %s\n' "$DOWNLOADS_DIR"; return 0; }
+  hestia_images | xargs -r "${DOCKER[@]}" rmi >> "$LOG_FILE" 2>&1 || true
+  if [ -d "$DOWNLOADS_DIR" ]; then
+    run $SUDO rm -rf "$DOWNLOADS_DIR/voice" "$DOWNLOADS_DIR/claude" || true
+    run $SUDO find "$DOWNLOADS_DIR/ollama" -mindepth 1 -delete || true
+    if has systemctl; then run $SUDO systemctl try-restart ollama || true; fi
+  fi
+  ok "$(t "The downloads have been deleted too.")"
 }
 
 # ── main ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -1023,6 +1137,7 @@ parse_args() {
       --update|--repair) ACTION=install ;;
       --uninstall) ACTION=uninstall ;;
       --purge) PURGE=1 ;;
+      --downloads) WIPE_DOWNLOADS=1 ;;
       --dry-run) DRY_RUN=1 ;;
       --no-browser) OPEN_BROWSER=0 ;;
       --lang) UI_LANG="$(lang_code "$2")"; shift ;;
@@ -1065,6 +1180,8 @@ main() {
   mkdir -p "$STATE_DIR"
   log "install_start action=$ACTION channel=$CHANNEL dry_run=$DRY_RUN"
   detect_os
+  rm -f "$PULL_FILE" "$NOW_FILE.ollama"
+  still_there
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
   say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
   keep_sudo
@@ -1079,9 +1196,11 @@ main() {
   ensure_code;   state_mark code
   write_hardware
   ensure_env;    state_mark env
+  downloads_folder
   link_machine
   start_stack;   state_mark started
   wait_healthy;  state_mark healthy
+  old_copies
   finish
 }
 
