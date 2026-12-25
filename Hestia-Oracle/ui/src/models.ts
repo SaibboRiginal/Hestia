@@ -255,7 +255,7 @@ export class OracleModels extends HestiaElement {
           <button class="i" aria-label=${tr('Settings of {0}', s.model_label)} aria-expanded=${open} @click=${() => { this.tune = open ? '' : id; }}><hxk-icon name="settings"></hxk-icon></button>
           ${last ? html`<button class="i" aria-label=${tr('Move {0} up', s.model_label)} ?disabled=${!i} @click=${() => move(i - 1)}><hxk-icon name="chevron-up"></hxk-icon></button>
           <button class="i" aria-label=${tr('Move {0} down', s.model_label)} ?disabled=${i === last} @click=${() => move(i + 1)}><hxk-icon name="chevron-down"></hxk-icon></button>` : nothing}
-          <button class="i" aria-label=${tr('Remove {0}', s.model_label)} @click=${() => this.remove(row, s)}><hxk-icon name="x"></hxk-icon></button></div></div>
+          <button class="i" aria-label=${tr('Remove {0}', s.model_label)} @click=${() => this.removeStep(row, s)}><hxk-icon name="x"></hxk-icon></button></div></div>
       ${open ? html`<div class="tune">
         ${row.use === 'chat' ? html`<span>${tr('It thinks before answering')}</span>
           <span class="seg" role="group" aria-label=${tr('It thinks before answering')}>${[['', tr('Automatic')], ['true', tr('Always')], ['false', tr('Never')]].map(([v, l]) =>
@@ -264,7 +264,7 @@ export class OracleModels extends HestiaElement {
       </div>` : nothing}</div>`;
   }
 
-  private remove(row: Row, s: Step) {
+  private removeStep(row: Row, s: Step) {
     if (row.steps.length < 2) { this.host.toast(tr('At least one model is needed: add another one first.'), 'warning'); return; }
     this.setSteps(row, row.steps.filter(x => x !== s));
   }
