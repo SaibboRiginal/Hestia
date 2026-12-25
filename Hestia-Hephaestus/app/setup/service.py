@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import secrets
+from hestia_common import safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup")
@@ -53,10 +54,7 @@ class SetupService:
             return {}
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(self.state_path)
+        safe_file.write_json(self.state_path, data, indent=2)
 
     def hardware(self) -> dict[str, Any]:
         data = {**self.hardware_raw(), **self._hardware_now()}

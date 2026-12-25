@@ -39,6 +39,7 @@ from .claude_budget import ClaudeBudget, ClaudeBudgetState, ClaudeSchedule
 from .agent_tools import run_test_command
 from .config import ENGINE_GROUP, ForgeConfig, engine_group, normalize_engine
 from ..core.shared_imports import import_shared_symbol
+from hestia_common import safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 PresenceClient = import_shared_symbol("hestia_common.presence_client", "PresenceClient")
@@ -320,9 +321,9 @@ class Forge:
         try:
             self.cfg.settings_file.parent.mkdir(parents=True, exist_ok=True)
             from dataclasses import asdict
-            self.cfg.settings_file.write_text(json.dumps({
+            safe_file.write_json(self.cfg.settings_file, {
                 "claude_schedule": asdict(self.claude_budget.schedule),
-                "claude_state": asdict(self.claude_budget.state)}), encoding="utf-8")
+                "claude_state": asdict(self.claude_budget.state)})
         except Exception as exc:
             logger.warning("[🔄] event=forge_settings_save_failed error=%s", exc)
 
@@ -341,10 +342,7 @@ class Forge:
             # The last 200, and every older one still waiting for somebody: a proposal is not lost because many came after.
             payload = {"tasks": [t for t in rows[:-200] if t.get("state") in OPEN_STATES] + rows[-200:]}
         try:
-            self.cfg.state_file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.cfg.state_file.with_suffix(".tmp")
-            tmp.write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(self.cfg.state_file)
+            safe_file.write_json(self.cfg.state_file, payload, indent=1)
         except Exception as exc:
             logger.warning("[🔄] event=forge_state_save_failed error=%s", exc)
 

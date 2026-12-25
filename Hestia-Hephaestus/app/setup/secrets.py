@@ -15,6 +15,7 @@ import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from hestia_common import safe_file
 
 logger = logging.getLogger("hestia_hephaestus.setup.secrets")
 
@@ -110,10 +111,13 @@ def write_env(path: Path, key: str, value: str) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".env.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())              # on the disk before it replaces the old one: a power cut never empties it
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o777)
     _give_to_owner(tmp, path.parent)
     os.replace(tmp, path)
+    safe_file.settle(path.parent)
 
 
 def _give_to_owner(tmp: str, folder: Path) -> None:

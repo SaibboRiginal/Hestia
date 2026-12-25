@@ -218,11 +218,13 @@ preflight() {
   log "preflight ram_gb=$RAM_GB free_gb=$FREE_GB"
   [ "$RAM_GB" -lt 8 ] && note "$(t "You have {0} GB of RAM: Hestia works, but local models need at least 16. Use cloud models." "${RAM_GB}")"
   # Once Hestia runs here its modules are already on the disk: an update or a repair needs at most the new ones.
+  # An always-on small home has no training module: about 9 GB in all, and a 32 GB microSD is enough.
   local need=20
+  [ "$ROLE" = central ] && need=14
   grep -qx healthy "$STATE_FILE" 2>/dev/null && [ -f "$HESTIA_DIR/docker-compose.global.yml" ] && need=8
   if [ "$FREE_GB" -lt "$need" ]; then
     if [ "$need" = 8 ]; then fail "$(t "at least {0} GB free are needed on {1} to update, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"; fi
-    fail "$(t "at least 20 GB free (better 30) are needed on {0}, there are {1}. Free some space." "$parent" "${FREE_GB}")"
+    fail "$(t "at least {0} GB free (better 30) are needed on {1}, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"
   fi
   [ "$FREE_GB" -lt 30 ] && note "$(t "Free space: {0} GB. Enough for Hestia; it may not be enough for large local models." "${FREE_GB}")"
   has curl || pkg_install curl || fail "$(t "'curl' is missing and I cannot install it.")"
@@ -363,6 +365,30 @@ wait_docker() {  # wait_docker <seconds> <message>
   done
 }
 
+# After a power cut Hestia comes back alone: every container restarts with Docker, so Docker (and Ollama) must start with
+# the computer also where they were already here and never set to do it.
+start_with_computer() {
+  if [ "$OS" = linux ]; then
+    has systemctl || { [ "$DRY_RUN" = 1 ] || note "$(t "This system has no systemd: check that Docker starts with the computer.")"; return 0; }
+    local unit
+    for unit in docker ollama; do
+      systemctl list-unit-files "$unit.service" 2>/dev/null | grep -q "^$unit.service" || continue
+      systemctl is-enabled --quiet "$unit" 2>/dev/null || run $SUDO systemctl enable "$unit" \
+        || note "$(t "{0} does not start with the computer: turn it on with sudo systemctl enable {0}" "$unit")"
+    done
+    return 0
+  fi
+  # Docker Desktop has its own «start when you sign in» off: this opens it at every sign-in, without its window.
+  local plist="$HOME/Library/LaunchAgents/com.hestia.docker.plist"
+  [ "$DRY_RUN" = 1 ] && { printf '  [dry-run] Docker Desktop at every sign-in: %s\n' "$plist"; return 0; }
+  mkdir -p "${plist%/*}"
+  printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+    '<key>Label</key><string>com.hestia.docker</string>' '<key>RunAtLoad</key><true/>' \
+    '<key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-g</string><string>-j</string><string>-a</string><string>Docker</string></array>' \
+    '</dict></plist>' > "$plist"
+  note "$(t "Hestia comes back by itself when you sign in to the Mac. For a restart without you, turn on the automatic sign-in of macOS.")"
+}
+
 ensure_docker() {
   docker_ready && { ensure_compose; return 0; }
   if [ "$OS" = linux ]; then
@@ -394,6 +420,7 @@ ensure_ollama() {
   if ! has ollama && ! ollama_up; then
     say "$(t "Installing Ollama (the models on your computer)…")"
     if [ "$OS" = linux ]; then
+      has zstd || pkg_install zstd || true   # Ollama's installer unpacks with it, and a small Debian does not have it
       retry "$(t "Installing Ollama")" run_sh "curl -fsSL https://ollama.com/install.sh | sh" || {
         note "$(t "Ollama did not install: Hestia will use cloud models. You can install it later from https://ollama.com.")"
         return 0; }
@@ -421,7 +448,9 @@ ollama_reachable_from_docker() {
   [ "$DRY_RUN" = 1 ] && return 0
   local probe=(run --rm --add-host host.docker.internal:host-gateway curlimages/curl:8.10.1 -fsS --max-time 5
                http://host.docker.internal:11434/api/version)
-  dk "${probe[@]}" >/dev/null 2>&1 && return 0
+  if ! grep -qs OLLAMA_HOST /etc/systemd/system/ollama.service.d/hestia.conf; then   # ours is rewritten when it changes
+    dk "${probe[@]}" >/dev/null 2>&1 && return 0
+  fi
   has systemctl && systemctl list-unit-files ollama.service >/dev/null 2>&1 || {
     note "$(t "The containers cannot reach Ollama: start it with OLLAMA_HOST=0.0.0.0 ollama serve.")"
     return 0; }
@@ -439,9 +468,20 @@ ollama_bind_all() {
     return 0
   fi
   if has systemctl && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
-    if ! grep -qs 'OLLAMA_HOST=0.0.0.0' /etc/systemd/system/ollama.service.d/hestia.conf; then
-      run $SUDO mkdir -p /etc/systemd/system/ollama.service.d
-      run_sh "printf '[Service]\nEnvironment=OLLAMA_HOST=0.0.0.0:11434\n' | $SUDO tee /etc/systemd/system/ollama.service.d/hestia.conf"
+    # Ollama has no password: only the containers of this machine reach it, never the rest of the home network. A
+    # satellite is the exception, because the central home uses its graphics card. The rule is made at every start.
+    local conf=/etc/systemd/system/ollama.service.d/hestia.conf want="[Service]
+Environment=OLLAMA_HOST=0.0.0.0:11434" door
+    if [ "$ROLE" = satellite ]; then
+      door="for t in iptables ip6tables; do \$\$t -D INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA; done; true"
+    else
+      door="for t in iptables ip6tables; do \$\$t -N HESTIA-OLLAMA; \$\$t -F HESTIA-OLLAMA; for i in lo docker0 br-+; do \$\$t -A HESTIA-OLLAMA -i \$\$i -j RETURN; done; \$\$t -A HESTIA-OLLAMA -j DROP; \$\$t -C INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA || \$\$t -I INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA; done; true"
+    fi
+    want="$want
+ExecStartPre=-+/bin/sh -c '$door'"
+    if [ "$(cat "$conf" 2>/dev/null)" != "$want" ]; then
+      run $SUDO mkdir -p "${conf%/*}"
+      printf '%s\n' "$want" | run $SUDO tee "$conf" >/dev/null
       run $SUDO systemctl daemon-reload && run $SUDO systemctl restart ollama || true
       [ "$DRY_RUN" = 1 ] || sleep 3
     fi
@@ -457,7 +497,7 @@ ollama_bind_all() {
       for p in 11434 19031; do run $SUDO ufw allow from 10.0.0.0/8 to any port "$p" proto tcp || true; done
     fi
   else
-    note "$(t "Ollama now also listens on the home network (port 11434): do not open that port on the router.")"
+    [ "$ROLE" != satellite ] || note "$(t "Ollama now also listens on the home network (port 11434): do not open that port on the router.")"
   fi
 }
 
@@ -815,6 +855,9 @@ uninstall() {
     has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     run_quiet_compose down -v --remove-orphans || true
+    # Its downloaded modules too, about 9 GB. Docker, Ollama and its models stay: other programs may use them.
+    [ "$DRY_RUN" = 1 ] || dk images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
+      | { grep -E "^${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:|^hestia-[a-z]+:" || true; } | xargs -r docker rmi >> "$LOG_FILE" 2>&1 || true
     # The data folders were written by the containers, as root: without sudo they would stay there.
     run rm -rf "$HESTIA_DIR" || run $SUDO rm -rf "$HESTIA_DIR" \
       || fail "$(t "I cannot delete the folder {0}: delete it by hand." "$HESTIA_DIR")"
@@ -886,6 +929,7 @@ main() {
   ensure_docker; state_mark docker
   ports_check
   ensure_ollama; state_mark ollama
+  start_with_computer
   own_files
   ensure_code;   state_mark code
   write_hardware

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
+from hestia_common import safe_file
 
 logger = logging.getLogger("hestia_hecate.google")
 
@@ -295,14 +296,7 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
         serialized = json.dumps(token_data, indent=2)
         with _TOKEN_FILE_LOCK:
             try:
-                _TOKEN_FILE.parent.mkdir(parents=True, exist_ok=True)
-                tmp = _TOKEN_FILE.with_suffix(".tmp")
-                tmp.write_text(serialized, encoding="utf-8")
-                try:
-                    os.chmod(tmp, 0o600)            # readable only by the account Hestia runs with
-                except OSError:
-                    pass
-                tmp.replace(_TOKEN_FILE)
+                safe_file.write_text(_TOKEN_FILE, serialized, mode=0o600)   # only the account Hestia runs with reads it
                 _revoked_file().unlink(missing_ok=True)
                 logger.info(
                     "event=google_token_persisted path=%s", _TOKEN_FILE)

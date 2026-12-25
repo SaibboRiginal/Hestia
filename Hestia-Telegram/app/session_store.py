@@ -3,16 +3,14 @@ import os
 import threading
 import uuid
 from typing import Any
+from hestia_common import safe_file
 
 _lock = threading.RLock()        # the bot answers from several threads: one reads and writes the files at a time
 
 
 def _write(path: str, content: dict) -> None:
     """Whole file or nothing: a half-written one read as «no conversations» would lose them all."""
-    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-    with open(f"{path}.tmp", "w") as handle:
-        json.dump(content, handle, indent=4)
-    os.replace(f"{path}.tmp", path)
+    safe_file.write_json(path, content, indent=4)
 
 
 def load_sessions(state_file: str) -> dict[str, str]:

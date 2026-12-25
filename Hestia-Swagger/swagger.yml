@@ -12273,6 +12273,15 @@ paths:
         "200": {description: OK}
         "409": {description: "{error: busy} — another backup job is running"}
 
+  /api/backup/safety:
+    post:
+      tags: [Archive — Backup]
+      summary: "Copy of the database on this computer (agenda job archive.safety_copy, every 8 minutes): writes only when something changed, keeps the last 3 → {copied, name?, size?, rows?, busy?}"
+      servers:
+        - url: http://localhost:19002
+      responses:
+        "200": {description: OK}
+
   /api/backup/verify:
     post:
       tags: [Archive — Backup]

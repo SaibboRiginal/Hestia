@@ -70,7 +70,7 @@ public class TokenManager
                 CreatedAt = _tokenCreatedAt,
                 ExpiresAt = _tokenExpiresAt,
             };
-            File.WriteAllText(StateFile, JsonSerializer.Serialize(state));
+            SafeFile.WriteAllText(StateFile, JsonSerializer.Serialize(state));
         }
         catch (Exception ex) { _logger.LogWarning(ex, "event=token_save_file_failed"); }
     }

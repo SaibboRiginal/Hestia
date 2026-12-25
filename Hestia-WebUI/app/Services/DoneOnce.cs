@@ -50,8 +50,7 @@ public class DoneOnce
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-                File.WriteAllText(_file + ".tmp", JsonSerializer.Serialize(_done));
-                File.Move(_file + ".tmp", _file, true);
+                SafeFile.WriteAllText(_file, JsonSerializer.Serialize(_done));
             }
             catch (Exception ex) { _logger.LogWarning("[🔄] event=done_not_saved error={Error}", ex.Message); }
         }

@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
+from hestia_common import safe_file
 
 logger = logging.getLogger("hestia_hecate.outlook")
 
@@ -54,14 +55,7 @@ def save_refresh_token(token: str) -> None:
     if not token:
         path.unlink(missing_ok=True)
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"refresh_token": token}), encoding="utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    tmp.replace(path)
+    safe_file.write_json(path, {"refresh_token": token}, mode=0o600)
     logger.info("event=outlook_token_saved")
 
 

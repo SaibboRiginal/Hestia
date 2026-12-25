@@ -93,6 +93,8 @@ remediation_service.attach_agenda(forge.agenda, _escalate_to_forge)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    from .setup import db_rescue
+    db_rescue.watch()
     startup_wait_timeout = 0.0
     try:
         startup_wait_timeout = float(

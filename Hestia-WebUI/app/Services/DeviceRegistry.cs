@@ -352,11 +352,7 @@ public class DeviceRegistry
     /// <summary>Written aside and moved over: a power cut never leaves half a file.</summary>
     private void Save()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(_file)!);
-        var tmp = _file + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(_state));
-        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        File.Move(tmp, _file, overwrite: true);
+        SafeFile.WriteAllText(_file, JsonSerializer.Serialize(_state), ownerOnly: true);
         _savedVisits = _now();
     }
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from providers.google import GmailHistoryExpired, GoogleMailAuthError, is_revoked
+from hestia_common import safe_file
 
 logger = logging.getLogger("hestia_hecate.mail_watch")
 
@@ -47,10 +48,7 @@ class MailWatcher:
 
     def _save(self) -> None:
         try:
-            self.state_file.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.state_file.with_suffix(".tmp")       # a stop half way never loses the point reached
-            tmp.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
-            tmp.replace(self.state_file)
+            safe_file.write_json(self.state_file, self.state, indent=2)     # a stop half way never loses the point reached
         except Exception as exc:
             logger.warning("[🔄] event=mail_watch_state_save_failed error=%s", exc)
 

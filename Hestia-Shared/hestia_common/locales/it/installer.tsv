@@ -16,7 +16,7 @@
 [Hestia] Type {0} to confirm	[Hestia] Scrivi {0} per confermare
 at least 20 GB free (better 30) are needed on drive {0}:, there are {1}. Free some space.	servono almeno 20 GB liberi (meglio 30) sul disco {0}:, ce ne sono {1}. Libera spazio.
 at least {0} GB free are needed on {1} to update, there are {2}. Free some space.	per aggiornare servono almeno {0} GB liberi su {1}, ce ne sono {2}. Libera un po' di spazio.
-at least 20 GB free (better 30) are needed on {0}, there are {1}. Free some space.	servono almeno 20 GB liberi (meglio 30) su {0}, ce ne sono {1}. Libera spazio.
+at least {0} GB free (better 30) are needed on {1}, there are {2}. Free some space.	servono almeno {0} GB liberi (meglio 30) su {1}, ce ne sono {2}. Libera spazio.
 Bringing up the stopped containers...	Avvio i container fermi...
 Building the modules	Costruzione dei moduli
 Building the modules (the first time takes a while, then it is quick)...	Costruisco i moduli (la prima volta ci vuole un po', poi è veloce)...
@@ -31,7 +31,6 @@ Docker Desktop does not answer: open it, accept the license, wait for «running�
 Docker Desktop does not answer: open it, wait for <<Engine running>> and run again. If it asks you to sign out of Windows and back in, do it.	Docker Desktop non risponde: aprilo, aspetta che dica «Engine running» e rilancia. Se chiede di uscire e rientrare in Windows, fallo.
 Docker Desktop does not install: download it from https://docker.com/products/docker-desktop and run again.	Docker Desktop non si installa: scaricalo da https://docker.com/products/docker-desktop e rilancia.
 Docker Desktop does not install: download it from https://docker.com/products/docker-desktop, install it and run again.	Docker Desktop non si installa: scaricalo da https://docker.com/products/docker-desktop, installalo e rilancia.
-Docker Desktop starts by itself with the computer: leave it so, Hestia comes back with it.	Docker Desktop parte da solo quando accendi il computer: lascialo così, Hestia si riaccende con lui.
 Docker does not answer: start Docker Desktop and run again.	Docker non risponde: avvia Docker Desktop e rilancia.
 Docker does not answer: start it and run again.	Docker non risponde: avvialo e rilancia.
 Docker is installed but does not start. Try: sudo systemctl start docker	Docker è installato ma non parte. Prova: sudo systemctl start docker
@@ -181,3 +180,8 @@ Installing Python	Installazione di Python
 Preparing the web search	Preparazione della ricerca sul web
 Python did not install: the web search and the reading of house listings stay off. Install Python 3.12 from https://python.org and run again.	Python non si è installato: la ricerca sul web e la lettura degli annunci di case restano spente. Installa Python 3.12 da https://python.org e rilancia.
 The web search is not ready yet: it tries again by itself every time Windows starts.	La ricerca sul web non è ancora pronta: riprova da sola a ogni avvio di Windows.
+This system has no systemd: check that Docker starts with the computer.	Questo sistema non ha systemd: controlla che Docker parta con il computer.
+{0} does not start with the computer: turn it on with sudo systemctl enable {0}	{0} non parte con il computer: attivalo con sudo systemctl enable {0}
+Hestia comes back by itself when you sign in to the Mac. For a restart without you, turn on the automatic sign-in of macOS.	Hestia si riaccende da sola quando entri nel Mac. Per un riavvio senza di te, attiva l'accesso automatico di macOS.
+Hestia comes back by itself when you sign in to Windows. For a restart without you, turn on the automatic sign-in of Windows.	Hestia si riaccende da sola quando entri in Windows. Per un riavvio senza di te, attiva l'accesso automatico di Windows.
+Turn on <<Start Docker Desktop when you sign in>> in the settings of Docker Desktop: Hestia comes back with it.	Attiva «Start Docker Desktop when you sign in» nelle impostazioni di Docker Desktop: Hestia si riaccende con lui.
