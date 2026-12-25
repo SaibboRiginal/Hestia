@@ -77,7 +77,7 @@ def _forge(monkeypatch, tmp_path) -> Forge:
     forge.agenda = _Agenda()
     forge.artifacts = _Artifacts()
     forge.presence = SimpleNamespace(signal=lambda *a, **k: None)
-    forge.claude_budget = SimpleNamespace(mark_exhausted=lambda: "2026-10-25T05:00:00+00:00",
+    forge.claude_budget = SimpleNamespace(mark_exhausted=lambda said="": "2026-10-25T05:00:00+00:00",
                                           looks_like_limit=lambda text: "limit" in text)
     forge.notified = []
     monkeypatch.setattr(Forge, "_save", lambda self: None)

@@ -73,6 +73,11 @@ def api_key(name: str) -> str:
     return (os.getenv(key_env(name)) or "").strip()
 
 
+def secret_env(name: str) -> str:
+    """The line of Oracle's .env with the key, or the code of the subscription, typed on the page."""
+    return "ORACLE_KEY_CLAUDE" if type_of(name) == "claude_cli" else key_env(name)
+
+
 def claude_token_set() -> bool:
     """Whether the Claude subscription has its code (or a login on this machine)."""
     from agents.llm_config import load_llm_config

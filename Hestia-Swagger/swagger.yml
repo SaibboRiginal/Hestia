@@ -5071,13 +5071,13 @@ paths:
   /oracle/api/ui/models/services/{name}/test:
     post:
       tags: [Oracle]
-      summary: Does it answer, in plain words; when it does the untouched lists use it
+      summary: Does it answer, in plain words; when it does the untouched lists use it (limited = the access is good, its limit is used up now)
       servers:
         - url: http://localhost:19004
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{status, ok, detail}"}
+        "200": {description: "{status, ok, limited, detail}"}
 
   /oracle/api/ui/models/found:
     get:

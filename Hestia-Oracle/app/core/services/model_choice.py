@@ -256,7 +256,8 @@ def save_service(name: str, label: str = "", url: str = "") -> str:
 
 
 def drop_service(name: str) -> None:
-    """Remove a service and its models from every list (a list left empty keeps them: something must answer)."""
+    """Remove a service and its models from every list. A list it held alone stays empty and untouched: what is
+    connected, now or later, fills it (``model_start.fill``)."""
     from core.services import llm_chains, llm_providers, oracle_settings
     provs = {n: {k: p[k] for k in ("type", "label", "url")} for n, p in llm_providers.providers().items()}
     if name not in provs or len(provs) < 2:
@@ -266,9 +267,9 @@ def drop_service(name: str) -> None:
         kept = [s for s in chain["steps"] if s["provider"] != name]
         if len(kept) == len(chain["steps"]):
             continue
-        if not kept:
-            raise ChoiceError(tr("It is the only one in a list: add another model there first."))
         chain["steps"], changed = kept, True
+        if not kept:
+            chain.update(set=True, auto=True)
     if changed:
         _put(oracle_settings.CHAINS_KEY, chains)
     _put(oracle_settings.PROVIDERS_KEY, {n: p for n, p in provs.items() if n != name})

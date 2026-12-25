@@ -11,5 +11,5 @@
 - [x] Installer from the real Raspberry: waits for apt, password once, light Ollama, progress of the downloads
 - [x] PR #230 merged, «raspberry» green on main
 - [x] v1.6: downloads folder, reuse after a removal, steady progress (tried by hand with the 1.1.1 modules)
-- [ ] «raspberry» run with the removal and second install
+- [x] «raspberry» run with the removal and second install (run 51806722839)
 - [ ] Models step of the setup fixed (thread of the models page), then new test images and the next real round

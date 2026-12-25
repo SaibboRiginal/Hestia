@@ -927,3 +927,5 @@ Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passe
 browser had saved is taken once.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): State files (`TokenManager`, `DeviceRegistry`, `DoneOnce`) go through `SafeFile`. Setup: free voice services carry «Free», other programs for models are shown only when none is found.
+
+**2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `<hx-toast-host>` and `<hx-dialog-host>` live in the root of the app (`app.component.ts`), so messages and questions show also outside the shell (guided setup, sign-in).
