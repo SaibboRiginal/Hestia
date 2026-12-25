@@ -246,7 +246,7 @@ every client. An exercise is found by name or by id.
 ### How did it go? (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 For who trains with the gym's own app and types nothing there. `app/core/after.py`, page `done` (`ui/src/done.ts`):
 - which workout (any plan, any day, the likely one first) or an activity (run, walk, stretching…), the weights of the last time, «All the same» or what
-  changed by buttons or words («bench 62.5, rows 4x10, the rest the same»), then easy · right · hard. No model: it works without the brain and without network.
+  changed by buttons or words («bench 62.5, rows 4x10, the rest the same»), then easy · right · hard. Repeated spaces in the words count as one. No model: it works without the brain and without network.
 - `POST /done` carries the id made on the device (twice = once) and `at`, the time it was really done; the answer says records and the weights for next time.
 - Chat and Telegram: tool `fitness_log_done`, the assistant asks the few questions by herself.
 - The plan of the gym comes in from a screenshot (`/plan-photo`, or a photo in chat): read by Oracle `hercules.plan_photo`, looked at, then saved.

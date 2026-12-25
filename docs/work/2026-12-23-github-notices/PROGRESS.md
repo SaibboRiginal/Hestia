@@ -11,3 +11,4 @@
 - [x] Analysis of main after the three review rounds: the one new note and the answers like it
 - [x] Analysis of the final commit of 1.1.0 (02d0de7b): 0 notes in the four languages
 - [x] Hercules `test_signals.py` red on that commit only from the late afternoon: three check-ins 20 hours apart fell on two days, now 24 hours apart; the suite passes at every hour
+- [x] Analysis of main before the release after 1.1.1 (up to #234): one note in the log of the device registry, closed; a slow pattern in the Hercules «how it went» words, made linear

@@ -103,7 +103,7 @@ class After:
         return None
 
     def _change(self, row: dict, what: str) -> bool:
-        what = re.sub(r"\s*(kg|lb)\b", "", what.lower()).strip()
+        what = re.sub(r" ?(kg|lb)\b", "", " ".join(what.lower().split())).strip()
         sets = _SETS.match(what)
         load = re.match(r"^(\+?)(\d{1,4}(?:[.,]\d{1,2})?)(?: ?[x×*] ?(\d{1,3}))?$", what)
         if sets and int(sets["sets"]) <= 10:

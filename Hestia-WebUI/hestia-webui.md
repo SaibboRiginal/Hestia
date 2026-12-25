@@ -871,7 +871,7 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 **2026-12-23** (dossier `docs/work/2026-12-23-github-notices`): the answer sent with a 👍/👎 is turned into plain words by the browser's parser (`textOnly`).
 
 **Log lines** (2026-12-23, `docs/work/2026-12-23-github-notices`): a value that came from a request is written in the log
-with `Services/LogText.Line`, which keeps it on one line.
+with `Services/LogText.Line`, which keeps it on one line. The kind and the client of a new device too (2026-12-25).
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): at startup the queued messages that a stopped run left half way are taken again at once. In the talk by voice a piece lost on the way sends the whole recording at the end, and an answer that cannot be spoken gives the turn back to the person. `GET /api/webui/settings` is a 503 when the settings cannot be read (it used to answer with defaults, and the next save wiped the instructions); after a save `settings` is null when it cannot be read again. An answer to a question carries its conversation. «Undo» of a quick action undoes the day it was marked for. The box of «Search everything» reads numbers as the language writes them. Pages follow the answer with one `FollowScroll`; copying works without https. The door for tools on this PC checks where the page comes from. The search box names the areas that did not answer («Missing here…») instead of a plain «Nothing found»; the packet of the page carries the local hour; the restore point before an import holds every record.
 

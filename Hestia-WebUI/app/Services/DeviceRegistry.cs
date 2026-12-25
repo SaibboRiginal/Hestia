@@ -237,7 +237,7 @@ public class DeviceRegistry
         _state.Devices.Add(d);
         _state.Closed = true;
         Save();
-        _logger.LogInformation("event=device_added client={Client} kind={Kind}", client, kind);
+        _logger.LogInformation("event=device_added client={Client} kind={Kind}", LogText.Line(client), LogText.Line(kind));
         return (d.Id, token);
     }
 
