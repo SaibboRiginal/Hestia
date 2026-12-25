@@ -203,7 +203,11 @@ export class OracleModels extends HestiaElement {
     const same = this.open === row.id;
     this.open = same ? '' : row.id;
     this.source = ''; this.find = ''; this.all = false; this.tune = ''; this.library = false; this.uses = false;
-    if (!same) this.need(row);
+    if (same) return;
+    // The models of a computer change on their own: one downloaded from another job is offered here too.
+    const mine = this.services.filter(s => s.type === 'ollama').map(s => `${s.name}|${row.use}`);
+    this.models = Object.fromEntries(Object.entries(this.models).filter(([k]) => !mine.includes(k)));
+    this.need(row);
   }
 
   private tone(id: string) { const [color, soft] = toneColor(TONES[id] || 'neutral'); return `color:${color};background:${soft}`; }

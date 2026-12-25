@@ -45,3 +45,4 @@ Owner: Archive (copy), Hephaestus (containers), installers. No new setting. Sche
   run. A job nothing here can do now has no model.
 - «The models are ready»: the first message waited in line behind the modules' background work and gave up after two
   minutes. It now counts as the owner's request (it goes first) and has five minutes.
+- Page of the models: a model downloaded from one job was not offered in the others until the page was opened again.

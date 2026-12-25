@@ -123,8 +123,10 @@ def first(page: Page) -> None:
         size = row.locator(".v", has_text="0.6b").first
         size.wait_for(timeout=60_000)
         size.get_by_role("button", name=t("Download")).click()
-        until("the chat model is downloaded and chosen", lambda: page.locator(".job").first.locator(".step", has_text=CHAT_MODEL).count(), 600)
-        me.open_job(0)
+        until("the chat model is downloaded and chosen", lambda: page.locator(".job").first.locator(".step", has_text=CHAT_MODEL).count(), 60)
+        me.open_job(0)                              # closed while it still downloads, like an owner in a hurry
+        until("the chat model is on the computer", lambda: any(m["name"] == CHAT_MODEL for m in json.load(
+            urllib.request.build_opener(urllib.request.ProxyHandler({})).open("http://localhost:11434/api/tags", timeout=5))["models"]), 600)
     for index in range(page.locator(".job").count() - 1):       # the last one is the memory: its own model
         me.only_chat_model(index)
     me.go()
