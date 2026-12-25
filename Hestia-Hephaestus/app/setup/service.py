@@ -235,6 +235,17 @@ class SetupService:
         self.mark("brain", brain={"done": True, "summary": str(result.get("detail") or "")})
         return {"ok": True, "detail": result.get("detail", "")}
 
+    def _models_back_at(self) -> str:
+        """The hour the first model for talking answers again, when they are all out of quota ('' = another reason)."""
+        try:
+            rows = self.oracle("GET", "/api/ui/models/choice", timeout=30).get("rows") or []
+        except Exception as exc:
+            logger.warning("[🔄] event=setup_models_state_unknown error=%s", str(exc)[:200])
+            return ""
+        steps = [s for r in rows if r.get("id") == "chat" for s in r.get("steps") or [] if s.get("available")]
+        paused = [str(s.get("exhausted_until") or "") for s in steps]
+        return min(paused)[11:16] if paused and all(paused) else ""
+
     def brain_hello(self) -> dict[str, Any]:
         """«The models are ready»: the assistant writes its first message with the models just chosen, so the user
         sees them answer (Oracle's general chain through the use case ``hephaestus.setup``). The owner is in front of
@@ -248,6 +259,9 @@ class SetupService:
                               timeout=300, headers=origin.headers("user", "setup"))
         except Exception as exc:
             logger.warning("[🔄] event=setup_hello_failed error=%s", str(exc)[:200])
+            back = self._models_back_at()
+            if back:
+                return {"ok": False, "detail": tr("The models are connected, but their limit is used up now: they answer again at {0}. You can go on.", back)}
             return {"ok": False, "detail": tr("The models did not answer. Check the keys or the local program.")}
         text = str(out.get("response") or "").strip()
         if not text:

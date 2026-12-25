@@ -349,13 +349,13 @@ export class OracleModels extends HestiaElement {
   }
 
   private servicesPart() {
-    return html`<h2>${tr('Services and computers')}</h2>
+    return html`<h2>${tr('Where the models come from')}</h2>
       <div class="box">${this.services.filter(s => this.inHome(s)).map(s => html`<div class="svc">
           <span class="ic" style=${this.tone(s.ready ? 'vision' : '')}><hxk-icon name=${s.local ? 'laptop' : 'cloud'} size="18"></hxk-icon></span>
           <div class="t"><b>${s.label}</b><span class=${s.ready ? '' : 'off'}>${s.ready ? (s.local ? tr('Local, ready') : tr('Cloud, ready')) : s.detail}</span></div>
           <hxk-button aria-label=${tr('Settings of {0}', s.label)} @click=${() => this.show(s.name)}>${s.ready ? tr('Configure') : tr('Connect')}</hxk-button></div>`)}
         <div class="svc"><span class="ic" style=${this.tone('')}><hxk-icon name="plus" size="18"></hxk-icon></span>
-          <div class="t"><b>${tr('Another service or computer')}</b><span>${tr('Any cloud service, or a program on one of your computers')}</span></div>
+          <div class="t"><b>${tr('Add other models')}</b><span>${tr('Any cloud service, or a program on one of your computers')}</span></div>
           <hxk-button @click=${() => this.connect()}>${tr('Connect')}</hxk-button></div></div>`;
   }
 
@@ -417,7 +417,7 @@ export class OracleModels extends HestiaElement {
     this.busy = 'try';
     const r = await this.host.api('POST', `${API}/models/services/${encodeURIComponent(name)}/test`);
     this.busy = '';
-    this.said = r.ok ? { ok: r.data.ok, text: r.data.ok ? tr('It answers.') : r.data.detail } : { ok: false, text: r.error || tr('Not available right now') };
+    this.said = r.ok ? { ok: r.data.ok, text: r.data.ok && !r.data.limited ? tr('It answers.') : r.data.detail } : { ok: false, text: r.error || tr('Not available right now') };
     await this.load();
     this.forget(name);
   }

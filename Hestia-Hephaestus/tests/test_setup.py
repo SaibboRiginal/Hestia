@@ -327,6 +327,19 @@ def test_the_models_step_is_done_only_when_somebody_can_answer(tmp_path):
     assert service.state()["brain"] == {"done": True, "summary": "Sonnet answers you."}
 
 
+def test_brain_hello_says_when_the_limit_comes_back(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    step = {"available": True, "exhausted_until": "2026-12-25T16:20"}
+
+    def hub_call(service, path, **kw):
+        if path.endswith("/generate"):
+            raise RuntimeError("503")
+        return {"rows": [{"id": "chat", "steps": [step]}]}
+    out = SetupService(repo, tmp_path / "data", hub_call=hub_call).brain_hello()
+    assert out["ok"] is False and "16:20" in out["detail"]
+
+
 def test_brain_hello_is_written_by_the_chosen_models(tmp_path):
     """Round 7: «I modelli sono pronti» shows the assistant's own first message (Oracle, use case hephaestus.setup)."""
     seen = []

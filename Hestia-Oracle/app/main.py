@@ -435,9 +435,13 @@ def ui_models_service_save(name: str, req: UiService):
 
 @app.delete("/api/ui/models/services/{name}")
 def ui_models_service_drop(name: str):
-    """Disconnect a service: its models leave every list."""
-    from core.services import model_choice
-    return _choice(model_choice.drop_service, name)
+    """Disconnect a service: its key is forgotten, its models leave every list, and the lists left empty take the ones
+    of what stays connected."""
+    from core.services import llm_providers, model_choice, model_start
+    if name in llm_providers.providers() and os.getenv(llm_providers.secret_env(name)):
+        ui_models_provider_key(name, {"key": ""})
+    _choice(model_choice.drop_service, name)
+    return _choice(model_start.fill)
 
 
 @app.post("/api/ui/models/services/{name}/test")
@@ -448,7 +452,7 @@ def ui_models_service_test(name: str):
     out = llm_setup.test(name)
     if out.get("ok"):
         _choice(model_start.fill)
-    return {"status": "ok", "ok": bool(out.get("ok")), "detail": out.get("detail") or ""}
+    return {"status": "ok", "ok": bool(out.get("ok")), "limited": bool(out.get("limited")), "detail": out.get("detail") or ""}
 
 
 @app.get("/api/ui/models/found")
@@ -571,7 +575,7 @@ def ui_models_provider_key(name: str, body: dict):
     if name not in llm_providers.providers():
         raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
     try:
-        env = "ORACLE_KEY_CLAUDE" if llm_providers.type_of(name) == "claude_cli" else llm_providers.key_env(name)
+        env = llm_providers.secret_env(name)
         send_keys("oracle", {env: clean_key(body.get("key"))})
     except ConnectError as exc:
         raise HTTPException(status_code=422, detail=str(exc))

@@ -237,3 +237,36 @@ def test_test_lists_only_chat_models_and_embed_apart(monkeypatch):
     out = llm_setup.test("gemini")
     assert out["models"] == ["gemini-2.5-flash"]
     assert out["embed"] == ["gemini-embedding-001"]
+
+
+def test_a_reached_limit_means_the_access_is_good(monkeypatch):
+    """The real words of Claude's program (25/12/2026): «Save and try» called them a failure."""
+    import agents.universal_agent as ua
+    from core.services import llm_chains
+
+    class _Agent:
+        def __init__(self, **kw):
+            pass
+
+        def ask(self, prompt):
+            raise RuntimeError("claude CLI failed rc=1: You've hit your 5-hour limit · resets 4:20pm (Europe/Rome)")
+    monkeypatch.setattr(ua, "UniversalAgent", _Agent)
+    monkeypatch.setattr(llm_providers, "available", lambda name, model="": (True, "ok"))
+    try:
+        result = llm_setup.test("claude")
+        assert result["ok"] and result["limited"] and ":20" in result["detail"]
+        assert llm_chains.exhausted_until("claude", result["model"])
+    finally:
+        llm_chains.clear_exhausted()
+
+
+@pytest.mark.parametrize("said, now, back", [
+    ("You've hit your 5-hour limit · resets 4:20pm (Europe/Rome)", "2026-12-25T15:22+01:00", "2026-12-25T16:20+01:00"),
+    ("You've hit your session limit · resets 1am (Europe/Rome)", "2026-12-25T22:00+01:00", "2026-12-26T01:00+01:00"),
+    ("You've hit your weekly limit · resets Jan 2, 9am (UTC)", "2026-12-28T10:00+00:00", "2027-01-02T09:00+00:00"),
+    ("Claude AI usage limit reached|1798210800", "2026-12-25T10:00+00:00", "2026-12-25T15:00+00:00")])
+def test_the_limit_of_claude_says_when_it_comes_back(said, now, back):
+    from datetime import datetime
+    from hestia_common import claude_limit
+    assert claude_limit.reached(said)
+    assert claude_limit.resets_at(said, datetime.fromisoformat(now).timestamp()) == datetime.fromisoformat(back).timestamp()

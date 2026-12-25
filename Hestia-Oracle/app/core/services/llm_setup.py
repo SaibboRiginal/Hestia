@@ -20,6 +20,7 @@ import os
 import re
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -328,9 +329,16 @@ def recommended(provider: str, listed: list[str], limit: int = 2) -> list[str]:
     return out[:limit]
 
 
+def _when(until: float) -> str:
+    """«at 16:20», with the day when it is not today."""
+    at = datetime.fromtimestamp(until)
+    return tr("at {0}", f"{at:%H:%M}") if at.date() == datetime.now().date() else tr("on {0} at {1}", f"{at.day}/{at.month}", f"{at:%H:%M}")
+
+
 def _tiny_call(provider: str, model: str) -> dict[str, Any]:
     """One tiny real call («ok»), for services whose model list cannot be read."""
     from agents.universal_agent import UniversalAgent
+    from core.services import llm_chains
     if not model:
         return {"ok": False, "detail": tr("No model to try."), "models": []}
     started = time.monotonic()
@@ -339,12 +347,14 @@ def _tiny_call(provider: str, model: str) -> dict[str, Any]:
                                 label="oracle.setup").ask("Reply only with: ok")
     except Exception as exc:
         text = str(exc)
+        if llm_chains.is_quota_error(exc):       # it knows who we are: the access is good, only not now
+            until = llm_chains.mark_exhausted(provider, model, exc)
+            return {"ok": True, "limited": True, "model": model, "models": [], "detail": tr(
+                "The access works. Its limit is used up now: it answers again {0}.", _when(until))}
         logger.info("[🔄] event=llm_setup_test_failed provider=%s model=%s error=%s", provider, model, text[:200])
         low = text.lower()
         if any(w in low for w in ("401", "403", "api key", "invalid", "permission", "unauthorized")):
             return {"ok": False, "detail": tr("The key is not valid."), "models": []}
-        if any(w in low for w in ("429", "quota", "resource_exhausted")):
-            return {"ok": True, "detail": tr("The key works, but today's quota is used up."), "model": model, "models": []}
         return {"ok": False, "detail": tr("It does not answer now: try again in a minute."), "models": []}
     ms = int((time.monotonic() - started) * 1000)
     logger.info("event=llm_setup_test_ok provider=%s model=%s ms=%s via=call", provider, model, ms)

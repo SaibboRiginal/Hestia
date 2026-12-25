@@ -21,10 +21,11 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, time, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
+from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 _DAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}   # Claude CLI output (English)
-_LIMIT_PATTERN = re.compile(r"usage limit|limit reached|rate.?limit|quota", re.I)
+_LIMIT_PATTERN = re.compile(r"rate.?limit|quota", re.I)
 
 
 def _parse_hhmm(text: str) -> time:
@@ -136,11 +137,14 @@ class ClaudeBudget:
         for old in sorted(self.state.night_starts)[:-14]:
             self.state.night_starts.pop(old, None)
 
-    def mark_exhausted(self, now: datetime | None = None) -> str:
-        reset = self.next_reset(now)
+    def mark_exhausted(self, said: str = "", now: datetime | None = None) -> str:
+        """Blocked until the moment Claude itself *said* (the 5-hour limit comes back the same day), else the weekly reset."""
+        now = now or self.now()
+        at = claude_limit.resets_at(said, now.timestamp())
+        reset = datetime.fromtimestamp(at, self._tz()) if at > now.timestamp() else self.next_reset(now)
         self.state.blocked_until = reset.isoformat()
         return self.state.blocked_until
 
     @staticmethod
     def looks_like_limit(text: str) -> bool:
-        return bool(_LIMIT_PATTERN.search(str(text or "")))
+        return claude_limit.reached(text) or bool(_LIMIT_PATTERN.search(str(text or "")))

@@ -5,7 +5,7 @@ import { AuthService } from '../services/auth.service';
 import { SignalRService } from '../services/signalr.service';
 import { SessionService } from '../services/session.service';
 import { SettingsService } from '../services/settings.service';
-import { ButtonComponent, DialogHostComponent, IconComponent, LogoComponent, ResizeHandleComponent, ToastHostComponent, ToastService, savedWidth } from '../ui';
+import { ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, ToastService, savedWidth } from '../ui';
 import { AssistantDrawerComponent } from '../features/assistant/assistant-drawer.component';
 import { AssistantService } from '../services/assistant.service';
 import { NotificationsService } from '../services/notifications.service';
@@ -39,7 +39,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  */
 @Component({
   selector: 'app-shell',
-  imports: [TrPipe, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, ToastHostComponent, DialogHostComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
+  imports: [TrPipe, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
@@ -246,8 +246,6 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     @defer (on idle) { <hx-command-palette /> }
     <hx-appearance-layer />
     @defer (when live.on) { <hx-live-overlay /> }
-    <hx-toast-host />
-    <hx-dialog-host />
     <!-- One page of the space (or of the page) on screen. -->
     <ng-template #own let-t let-active="active">
       <a class="item two" [class.off]="!t.online" [class.active]="t.id === active" [routerLink]="t.link" [attr.aria-current]="t.id === active ? 'page' : null" (click)="mobileOpen.set(false)">

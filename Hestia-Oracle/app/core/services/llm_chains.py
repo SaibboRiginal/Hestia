@@ -20,6 +20,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any, Iterator
+from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 from core.services import embedding_phrases, llm_bus
@@ -110,7 +111,7 @@ def is_quota_error(exc: BaseException) -> bool:
     if _status(exc) == 429:
         return True
     text = str(exc).lower()
-    return any(word in text for word in _QUOTA_WORDS)
+    return claude_limit.reached(text) or any(word in text for word in _QUOTA_WORDS)
 
 
 def _midnight_pacific(now: float) -> float:
@@ -130,6 +131,8 @@ def reset_at(exc: BaseException, now: float | None = None) -> float:
     from core.services import oracle_settings
     now = time.time() if now is None else now
     text = str(exc)
+    if claude_limit.reached(text) and claude_limit.resets_at(text, now) > now:
+        return claude_limit.resets_at(text, now)
     if re.search(r"per ?day|perday|daily", text, re.IGNORECASE):
         return _midnight_pacific(now)
     headers = getattr(getattr(exc, "response", None), "headers", None) or {}
