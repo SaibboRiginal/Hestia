@@ -192,3 +192,5 @@ It is a big download (about 2 GB, only the program): it can take 20 minutes or m
 …still downloading Ollama: {0} minutes, {1} MB on the disk so far	…scarico ancora Ollama: {0} minuti, {1} MB sul disco finora
 No graphics card here: I take the light Ollama. If there is one, run the same command again with --gpu yes.	Qui non c'è una scheda grafica: prendo Ollama leggero. Se invece c'è, rilancia lo stesso comando con --gpu yes.
 --gpu wants yes, no or auto	--gpu vuole yes, no oppure auto
+…downloading and unpacking: {0} minutes, {1} GB of about 7	…scarico e preparo: {0} minuti, {1} GB su circa 7
+…downloading and unpacking: {0} minutes, {1} GB so far	…scarico e preparo: {0} minuti, {1} GB finora

@@ -861,6 +861,24 @@ telegram_configured() {  # the value is never read into a variable or printed
   grep -Eq '^TELEGRAM_BOT_TOKEN=.+' "$HESTIA_DIR/Hestia-Telegram/app/.env" 2>/dev/null
 }
 
+# Free space where Docker keeps its images, in MB (0 = unknown).
+docker_free_mb() { { df -Pm /var/lib/docker 2>/dev/null || df -Pm / 2>/dev/null || true; } | awk 'NR == 2 {print $4 + 0}'; }
+
+# One module can be most of the download, and unpacking it on a microSD takes long: every minute a line says how far it is.
+still_pulling() {
+  local before now minutes=0
+  before="$(docker_free_mb)"
+  while sleep 60 >/dev/null 2>&1 </dev/null; do
+    minutes=$((minutes + 1)); now="$(docker_free_mb)"
+    now=$(( (before - now) * 10 / 1024 )); [ "$now" -ge 0 ] || now=0
+    if [ "$ROLE" = central ] && [ "$now" -lt 70 ]; then
+      say "$(t "…downloading and unpacking: {0} minutes, {1} GB of about 7" "$minutes" "$((now / 10)).$((now % 10))")"
+    else
+      say "$(t "…downloading and unpacking: {0} minutes, {1} GB so far" "$minutes" "$((now / 10)).$((now % 10))")"
+    fi
+  done
+}
+
 # The download of the ready-made modules takes minutes: every module that arrives is shown (name, done/total), so a
 # slow line never looks frozen. The full compose output still goes to the log.
 pull_with_progress() {
@@ -868,6 +886,7 @@ pull_with_progress() {
   log "compose args=\"pull $*\""
   local seen=" " got=" " nseen=0 ndone=0 line raw what name mark rc_file
   rc_file="$(mktemp)"
+  still_pulling & local ticking=$!
   { compose pull "$@" 2>&1; echo $? > "$rc_file"; } | while IFS= read -r line; do
     # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log.
     case "$line" in *[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]" Downloading"*|\
@@ -877,7 +896,7 @@ pull_with_progress() {
     [ -n "$raw" ] || continue
     what="${raw##* }"; raw="${raw% *}"
     case "$raw" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) continue ;; esac
-    name="$(printf '%s' "$raw" | sed -nE 's/.*:([a-z0-9]+)-[0-9]+\.[0-9]+\.[0-9]+.*/\1/p')"
+    name="$(printf '%s' "$raw" | sed -nE 's/.*:([a-z0-9]+)-([0-9]+\.[0-9]+\.[0-9]+|test).*/\1/p')"
     [ -n "$name" ] || { name="${raw%%:*}"; name="${name##*/}"; }
     case "$seen" in *" $name "*) ;; *) seen="$seen$name "; nseen=$((nseen + 1)) ;; esac
     [ "$what" = Pulling ] && continue
@@ -886,6 +905,7 @@ pull_with_progress() {
     if [ "$what" = Pulled ]; then mark="$(t "ready")"; else mark="$(t "not downloaded")"; fi
     printf '         %s %s (%s/%s)\n' "$name" "$mark" "$ndone" "$nseen"
   done
+  kill "$ticking" 2>/dev/null || true; wait "$ticking" 2>/dev/null || true
   local rc; rc="$(cat "$rc_file" 2>/dev/null)"; rm -f "$rc_file"
   [ "${rc:-1}" = 0 ]
 }

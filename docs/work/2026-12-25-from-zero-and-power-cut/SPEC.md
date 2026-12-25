@@ -68,3 +68,5 @@ On Marko's Raspberry the step of Ollama stood still for 25 minutes: 1.8 GB, of w
   they are: compose changed them at the next start, and the backups made before would not open.
 - v1.5, Marko: «facciamo scegliere o in automatico […] oppure manualmente». Every Linux computer: the card is found by itself
   (NVIDIA or AMD on the PCI bus, WSL, Jetson); `--gpu yes|no` decides instead. Run again with a card now there → full Ollama.
+- The download of the modules says every minute how many GB are on the disk (Marko in front of «1/3» for minutes: «cosa sta
+  facendo ora?»); the names of a test version are read too.
