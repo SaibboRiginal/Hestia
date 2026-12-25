@@ -68,6 +68,24 @@ def test_merged_env_updates_and_adds():
     assert secrets.merged_env(["A=1", "B=2"], {"A": "9", "C": "3"}) == ["A=9", "B=2", "C=3"]
 
 
+def test_the_next_page_waits_for_the_module_started_again():
+    """The backup password starts Archive again: whoever read the settings in the meantime got a 503."""
+    from fastapi import HTTPException
+    from app.setup.router import answers_again
+    asked = []
+
+    def call(service, path, timeout=0):
+        asked.append((service, path))
+        if len(asked) < 3:
+            raise HTTPException(status_code=502)
+        return {}
+    assert answers_again(call, pause=0)("archive") and asked == [("archive", "/health")] * 3
+    assert answers_again(call, pause=0)("telegram") and len(asked) == 3
+    def never(*a, **k):
+        raise HTTPException(status_code=502)
+    assert answers_again(never, seconds=0)("archive") is False
+
+
 def test_set_secrets_recreates_each_service_once_and_never_logs_values(tmp_path, caplog):
     calls = []
     service = SetupService(_repo(tmp_path), tmp_path / "data",

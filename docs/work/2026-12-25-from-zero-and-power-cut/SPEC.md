@@ -55,3 +55,5 @@ A published version later replaces it with the normal update.
 ## v1.3 The system updating itself while Hestia installs
 Seen on Marko's Raspberry: a computer just turned on runs its automatic updates and holds the lock of apt. `install.sh` waits
 for it (20 minutes at most, said on the screen) before every package and before Docker's own script.
+- The step «Backup password» starts the data module again and now waits until it answers: the next page read the settings
+  while it was still closed (found by the from-zero run).

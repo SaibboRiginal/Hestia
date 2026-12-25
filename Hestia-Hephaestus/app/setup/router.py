@@ -3,6 +3,7 @@ one-time code). Values of secrets go in, never out: responses only say whether a
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 import requests
@@ -84,6 +85,24 @@ def hub_caller(hub_api_url: str):
     return call
 
 
+def answers_again(call, seconds: int = 90, pause: float = 1.0):
+    """Waits until a module just re-created answers through the Hub: everything else needs Archive, and the next page of
+    the setup must not find it closed. Telegram is left out: with a wrong token it never answers, its page says why."""
+    def health(service: str) -> bool:
+        if service == "telegram":
+            return True
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            try:
+                call(service, "/health", timeout=5)
+                return True
+            except HTTPException:
+                time.sleep(pause)
+        logger.warning("[🔄] event=setup_recreated_silent service=%s waited=%ss", service, seconds)
+        return False
+    return health
+
+
 def hermes_notifier(hub_api_url: str):
     """Update notices for the owner through Hermes (one live notice, key ``hephaestus.update``)."""
     from ..core.shared_imports import import_shared_symbol
@@ -122,7 +141,8 @@ def notes_translator(hub_api_url: str):
 
 def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel=lambda: "stable",
                         unhealthy=None) -> tuple[APIRouter, SetupService]:
-    service = SetupService(repo, data_dir, hub_call=hub_caller(hub_api_url))
+    call = hub_caller(hub_api_url)
+    service = SetupService(repo, data_dir, hub_call=call, health=answers_again(call))
     tunnel.init(data_dir)   # downloads of Hephaestus (the cloudflared image): /api/downloads, page Download
     router = APIRouter(prefix="/api/setup", tags=["setup"])
     updater = Updater(repo, data_dir, channel=channel, unhealthy=unhealthy, notify=hermes_notifier(hub_api_url),
