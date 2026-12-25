@@ -868,7 +868,7 @@ docker_free_mb() { { df -Pm /var/lib/docker 2>/dev/null || df -Pm / 2>/dev/null 
 still_pulling() {
   local before now minutes=0
   before="$(docker_free_mb)"
-  while sleep 60 >/dev/null 2>&1 </dev/null; do
+  while sleep 60 >/dev/null 2>&1; do
     minutes=$((minutes + 1)); now="$(docker_free_mb)"
     now=$(( (before - now) * 10 / 1024 )); [ "$now" -ge 0 ] || now=0
     if [ "$ROLE" = central ] && [ "$now" -lt 70 ]; then
