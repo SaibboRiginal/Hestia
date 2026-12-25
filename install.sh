@@ -585,7 +585,7 @@ ollama_models_folder() {
   run $SUDO systemctl stop ollama || true
   run $SUDO mkdir -p "$DOWNLOADS_DIR"
   run $SUDO rmdir "$store" || true   # an empty one would only get the old folder inside it
-  if $SUDO test -d "$old" && ! $SUDO test -e "$store"; then
+  if $SUDO test -d "$old/manifests" && ! $SUDO test -e "$store"; then   # no manifests = no model there
     say "$(t "I move the models already on this computer into {0}: they are not downloaded again." "$DOWNLOADS_DIR")"
     run $SUDO mv "$old" "$store" || true
   fi
