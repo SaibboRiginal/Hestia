@@ -342,6 +342,6 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
 
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): `POST /api/push/send` {title, message, link} → {sent}: one push to every subscribed device outside the list of notifications, for what a device must get by itself (the new address of the way from outside home).

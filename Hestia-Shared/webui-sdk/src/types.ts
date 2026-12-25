@@ -56,6 +56,9 @@ export interface KeyValueStore {
 
 export type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline';
 
+/** A mark made without network, still to be sent (`path` = the module's own address). */
+export interface WaitingMark { method: string; path: string; query: Record<string, string>; body: any; at: string }
+
 export interface HestiaHost {
   readonly sdk: '1';
   readonly module: string;
@@ -92,6 +95,9 @@ export interface HestiaHost {
   readonly config: { get<T = any>(key: string, fallback?: T): T; set(key: string, value: unknown): Promise<void> };
   /** IndexedDB key/value store namespaced 'hestia.<module>.<name>' (offline data, sync queues). */
   store(name: string): KeyValueStore;
+  /** The marks of this module that wait for the network, in the order of the taps. The page draws them as done: a tap
+   *  that seems lost is made twice. Empty when nothing waits (an older WebUI may lack it: `host.waiting?.()`). */
+  waiting?(): WaitingMark[];
   readonly online: boolean;
   on(event: HostEvent, cb: () => void): () => void;
   /** Tells the site what the owner just did (docs/work/2026-11-27-webui-rethink piece 4): the WebUI turns it into a

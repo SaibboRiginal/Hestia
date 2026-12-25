@@ -508,7 +508,7 @@ learned, the memory review, the docs check) reached no client. Its area in the c
 
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): the skill curator asks Archive for the skills with their vectors (`include_embedding=true`), which the list of memories now leaves out. A memory Athena saves has no vector or area: Oracle adds them at the next turn.
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep only the day (`/api/athena/today`), without the headline (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep only the day (`/api/athena/today`), without the headline (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
 
 ### The path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `app/core/path.py`: the steps of every module with `capabilities.day_endpoint` (`hestia_common.day_steps`) and the calendar on one line of time. The weekly plan

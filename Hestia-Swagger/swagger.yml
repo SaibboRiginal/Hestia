@@ -14529,7 +14529,7 @@ paths:
       parameters:
         - {name: fresh, in: query, required: false, schema: {type: boolean}, description: "skip the 15 s cache"}
       responses:
-        "200": {description: "{revision, ui_revision, modules[], contributions.webui.{bundle,page,widget,quick_action}[]}; each page carries `place` (space | agenda | assistant | notifications | system, empty = from the module kind) and `parent` (sub-page = tab of its parent)"}
+        "200": {description: "{revision, ui_revision, modules[], contributions.webui.{bundle,page,widget,quick_action}[]}; each page carries `place` (space | agenda | assistant | notifications | system, empty = from the module kind) and `parent` (sub-page = tab of its parent); a bundle carries `offline` when its data may stay on the owner's device: {hide[], paths[], prices?, writes[], ready[]?}, `ready` = addresses the app of phone and tablet reads by itself ({day}, {day-30}, {month_first}, {month_last} are filled in, for today and tomorrow)"}
 
   /api/webui/plugins/{module}/bundle/{file}:
     get:

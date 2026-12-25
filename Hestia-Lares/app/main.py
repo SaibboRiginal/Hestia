@@ -210,7 +210,8 @@ kit.capabilities(transfer.capabilities)
 kit.on_warm(ha_card.apply_now)          # Themis values are there once the module is warm
 kit.on_warm(lambda: threading.Thread(target=_listen, daemon=True, name="lares-ha-ws").start())
 app.include_router(connections.router())
-kit.webui(offline=on_device(), icon="home", color="teal", description="The house on Home Assistant: lights, shutters, climate, scenes, quick actions.",
+kit.webui(offline=on_device(ready=[
+        "/api/home/status"]), icon="home", color="teal", description="The house on Home Assistant: lights, shutters, climate, scenes, quick actions.",
           pages=[page("home", "Home", element="lares-home", icon="home", order=230,
                       help="The house now, the quick actions and all Home Assistant devices by type.")],
           widgets=[widget("home", "Home", element="lares-widget", sizes=["s", "m", "l"], size="m", auto=True,

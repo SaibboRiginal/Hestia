@@ -95,4 +95,4 @@ The average mood is written with the decimal mark of the owner's language (`disp
 
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a quiet capture without a note keeps the note already written; «inf» is refused as any wrong number.
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; mood and diary can be written without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; mood and diary can be written without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`); what waits is drawn as done.
