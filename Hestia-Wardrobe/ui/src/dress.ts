@@ -3,7 +3,7 @@
  * sideways and says «I wear this». Already dressed: what is on, and the way back.
  */
 import { css, html, nothing, talkStyles, tapStyles, tr } from '@hestia/webui-sdk';
-import { API, WardrobeElement, call, img, photo, wardrobeStyles } from './util';
+import { API, WardrobeElement, call, img, localDay, photo, wardrobeStyles } from './util';
 
 export class WardrobeDress extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, d: { state: true }, busy: { state: true }, other: { state: true } };
@@ -22,15 +22,27 @@ export class WardrobeDress extends WardrobeElement {
     const r = await this.host.api('GET', `${API}/dress`);
     if (r.ok) this.d = r.data; else this.d ??= null;
   }
+  /** The day with what he put on, or took off, without network. */
+  private get seen(): any {
+    if (!this.d) return this.d;
+    let worn = this.d.date && this.d.date !== localDay() ? null : this.d.worn;                 // the copy of yesterday
+    for (const w of this.host.waiting?.() ?? []) {
+      const b = w.body ?? {}, gone = w.method === 'DELETE' && /\/wears\/([^/]+)$/.exec(w.path)?.[1];
+      if (gone) { if (worn && String(worn.id) === decodeURIComponent(gone)) worn = null; continue; }
+      if (w.method !== 'POST' || !w.path.endsWith('/wears') || new Date(w.at).toDateString() !== new Date().toDateString()) continue;
+      const i = this.d.items.find((x: any) => b.outfit_id ? x.outfit_id === b.outfit_id : b.piece_ids && !x.outfit_id && x.slots.map((s: any) => s.piece_id).join() === b.piece_ids.join());
+      if (i) worn = { photo: i.photo, pieces: i.pieces, outfit_id: i.outfit_id, outfit_name: i.saved ? i.name : '', label: (i.pieces ?? []).map((p: any) => p.name).join(', ') };
+    }
+    return { ...this.d, worn };
+  }
   private async wear(i: any) {
     this.busy = i.key;
     const r = await call(this.host, 'POST', '/wears', i.outfit_id ? { outfit_id: i.outfit_id } : { piece_ids: i.slots.map((s: any) => s.piece_id) });
     if (r.ok) { this.other = false; await this.load(); this.host.toast(r.data.label || tr('Marked'), 'success', { label: tr('Undo'), run: () => this.off(r.data.id) }); }
-    // No network: it waits on the device, and here it is already on.
-    if (r.status === 202) { this.other = false; this.d = { ...this.d, worn: { photo: i.photo, pieces: i.pieces, outfit_id: i.outfit_id, outfit_name: i.saved ? i.name : '', label: (i.pieces ?? []).map((p: any) => p.name).join(', ') } }; }
+    if (r.status === 202) this.other = false;                               // it waits on the device: `seen` has it on
     this.busy = '';
   }
-  private async off(id: string) { const r = await call(this.host, 'DELETE', `/wears/${id}`); if (r.ok) await this.load(); }
+  private async off(id: string) { const r = await call(this.host, 'DELETE', `/wears/${id}`); if (r.ok) await this.load(); else this.requestUpdate(); }
   private picture(i: any) {
     if (i.photo) return html`<img src=${photo(this.host, i.photo, 'medium')} alt="" @error=${(e: Event) => ((e.target as HTMLElement).hidden = true)} @load=${(e: Event) => ((e.target as HTMLElement).hidden = false)}>`;
     return html`<span class="mix">${(i.pieces ?? []).slice(0, 4).map((p: any) => html`<span>${img(this.host, p.photo, '')}</span>`)}</span>`;
@@ -41,7 +53,7 @@ export class WardrobeDress extends WardrobeElement {
       <button class="pickb" @click=${() => this.host.navigate('start')}>${tr('I start from an item')}</button><button class="pickb" @click=${() => this.host.navigate('outfit')}>${tr('All outfits')}</button></div>`;
   }
   render() {
-    const d = this.d;
+    const d = this.seen;
     if (d === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (d === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const on = d.worn && !this.other ? d.worn : null, n = d.items.length;

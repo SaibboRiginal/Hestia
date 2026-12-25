@@ -46,7 +46,15 @@ async function ask(e, limit = 0) {
 async function soon(e, ms) {
   const cache = await caches.open(DATA), url = new URL(e.request.url);
   url.searchParams.delete('token');
-  const live = ask(e).then(async r => { if (r.ok) await cache.put(url.href, r.clone()); return r; });
+  const live = ask(e).then(async r => {
+    // Texts without the assistant's name = settings that did not answer: English for a moment, never the copy to keep.
+    if (r.ok && url.pathname.includes('/i18n') && !(await r.clone().text()).includes('"assistant"')) return (await cache.match(url.href)) || r;
+    if (r.ok) {
+      if (url.searchParams.has('v')) for (const k of await cache.keys()) if (k.url.split('?')[0] === url.href.split('?')[0]) await cache.delete(k);   // the version before
+      await cache.put(url.href, r.clone());
+    }
+    return r;
+  });
   const kept = await cache.match(url.href);
   if (!kept) return live;
   e.waitUntil(live.catch(() => {}));

@@ -761,11 +761,15 @@ written in plain English in the module and translated where it is shown.
 **2026-12-24** (dossier `docs/work/2026-12-24-memory-by-meaning`): translations of the memory settings («Memories used in an answer», the areas with several descriptions).
 
 **On the owner's devices** (2026-12-24, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`):
-- `plugin_client.on_device(hide, paths, prices, writes)`, passed as `webui(offline=…)`: what a phone or tablet may keep of
-  the module. Nothing declared = nothing kept. Expenses, costs and bank data never.
+- `plugin_client.on_device(hide, paths, prices, writes, ready)`, passed as `webui(offline=…)`: what a phone or tablet may keep of
+  the module. Nothing declared = nothing kept. Expenses, costs and bank data never. `ready` = what the pages read when they
+  open, written exactly as they ask it (`{day}` = today and tomorrow, `{day-30}` = 30 days before, `{month_first}` / `{month_last}` = the weeks a month calendar draws): the app takes it by itself, so a page never opened
+  and the morning after open without network. A new page of a module adds its address there.
 - `hestia_common.occurred`: `accept(app)` in `main.py`, then `occurred.now()` for «now» and «today»: a thing marked
   without network is written at the moment of the tap (header `X-Hestia-At`, at most 60 days back). `module_kit` uses it.
 - SDK: a component with `load()` and no `refresh` handler of its own reads itself again on `refresh`. A write may answer
-  `status` 202 (it waits on the device): close the form, do not read the result.
+  `status` 202 (it waits on the device): close the form, do not read the result. `host.waiting()` = the module's marks still
+  to send: the page draws them as done (a tap that seems lost is made twice). A copy can be of yesterday: a page of the day
+  checks the date before saying «done».
 
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): words `telegram.connect` («connect me») and the Italian texts of the page «Connection».

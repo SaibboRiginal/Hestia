@@ -297,7 +297,8 @@ def _relation(value: str | None) -> str:
 kit.search("People", rows=people.list, title=lambda p: p["name"], icon="user", order=30,
            hint=lambda p: _relation(p.get("relation")), link=lambda p: f"person/{p['id']}",
            more=lambda p: [p.get("relation"), p.get("notes"), p.get("likes"), [g.get("text") for g in p.get("gift_ideas") or []], [f.get("text") for f in p.get("facts") or []]])
-kit.webui(offline=on_device(writes=[
+kit.webui(offline=on_device(ready=[
+        f"{API}"], writes=[
             f"POST {API}/*/contact", f"POST {API}/*/gift", f"POST {API}/*/gift/*/done", f"POST {API}/*/like",
             f"POST {API}/*/fact"]), icon="user", color="pink", description="The important people: dates in the calendar, tastes, gift ideas.",
           pages=[page("people", "People", element="hera-people", icon="user", order=90, inside="Who I care about",

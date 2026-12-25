@@ -16,6 +16,7 @@ public class I18nController : ControllerBase
     private readonly HubClient _hub;
     private readonly Texts _texts;
     private readonly ILogger<I18nController> _logger;
+    private static JsonElement? _last;
 
     public I18nController(HubClient hub, Texts texts, ILogger<I18nController> logger)
     {
@@ -70,10 +71,12 @@ public class I18nController : ControllerBase
         if (status < 400 && payload.ValueKind == JsonValueKind.Object && payload.TryGetProperty("messages", out _))
         {
             _texts.Use(payload);
+            _last = payload.Clone();
             return payload;
         }
-        // Unreachable settings: the English source texts (empty map), never an error page.
+        // Settings that do not answer for a moment: the texts of before; never read yet = the English source, never an error page.
         _logger.LogWarning("[🔄] event=webui_i18n_unavailable status={Status}", status);
+        if (_last is { } last) return last;
         return new { language = "en", messages = new Dictionary<string, string>() };
     }
 }

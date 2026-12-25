@@ -926,7 +926,12 @@ ui = PluginClient("hercules", title="Training", icon="dumbbell", color="red",
                   description="Programs, live workout even offline, records and progress.", dist=UI_DIST,
                   version=SERVICE_VERSION)
 ui.webui(
-    offline=on_device(writes=[
+    offline=on_device(ready=[
+        f"{API}/done?date={{day}}",
+        f"{API}/bootstrap",
+        f"{API}/week",
+        f"{API}/goals",
+        f"{API}/stats?per=week&count=12"], writes=[
         f"POST {API}/done", f"PUT {API}/done/*", f"DELETE {API}/done/*", f"POST {API}/days/skip", f"DELETE {API}/days/skip",
         f"POST {API}/activities/*/slots/*/done", f"POST {API}/activities/*/slots/*/missed"]),
     entry="hercules.js", api_prefix=f"{API}/",

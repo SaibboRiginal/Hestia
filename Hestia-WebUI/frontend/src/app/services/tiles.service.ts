@@ -61,18 +61,23 @@ export class TilesService {
   private async read(p: PluginPage): Promise<void> {
     if (!p.tile?.source || !p.online) return;
     const r = await this.plugins.call<TileView>(p.module, 'GET', p.tile.source);
-    if (r.ok && r.data && typeof r.data === 'object') this.tiles.update(t => ({ ...t, [p.id]: r.data }));
+    if (r.ok && r.data && typeof r.data === 'object') this.tiles.update(t => ({ ...t, [p.id]: ofToday(r.data) }));
   }
 
   private keep(): void {
     try { localStorage.setItem(COPY, JSON.stringify(Object.fromEntries(Object.entries(this.tiles()).filter(([, t]) => t.keep)
       .map(([id, t]) => [id, this.plugins.forDevice(id.split('.')[0], t)]).filter(([, t]) => t)))); } catch { /* private mode */ }
   }
-  /** Yesterday's «done» is not today's. */
   private kept(): Record<string, TileView> {
     try {
-      const all = JSON.parse(localStorage.getItem(COPY) || '{}') as Record<string, TileView>, today = new Date().toDateString();
-      return Object.fromEntries(Object.entries(all).map(([id, t]) => [id, new Date(t.updated_at).toDateString() === today ? t : { ...t, done: false }]));
+      const all = JSON.parse(localStorage.getItem(COPY) || '{}') as Record<string, TileView>;
+      return Object.fromEntries(Object.entries(all).map(([id, t]) => [id, ofToday(t)]));
     } catch { return {}; }
   }
+}
+
+/** Yesterday's numbers and «done» are not today's: without network the card says only its name, until the true answer. */
+function ofToday(t: TileView): TileView {
+  if (!t.updated_at || new Date(t.updated_at).toDateString() === new Date().toDateString()) return t;
+  return { value: '', text: '', done: false, keep: t.keep, updated_at: t.updated_at, ...(t.done ? {} : { photo: t.photo }) };
 }

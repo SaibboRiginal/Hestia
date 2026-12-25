@@ -277,7 +277,11 @@ kit.agenda_rules(lambda: [
     signals_rule("psyche", tr("Mood"), path=f"{API}/signals/run", tz=kit.tz),
 ])
 kit.on_warm(signals.changed)
-kit.webui(offline=on_device(writes=[
+kit.webui(offline=on_device(ready=[
+        f"{API}/today?date={{day}}",
+        f"{API}/options",
+        f"{API}/trend",
+        f"{API}/history?days=366"], writes=[
             f"POST {API}", f"POST {API}/tap", f"POST {API}/checkin"]), icon="smile", color="yellow", description="How you are over time: days, energy, trend.",
           pages=[page("mood", "Mood", element="psyche-mood", icon="smile", order=240, inside="Today",
                       help="How you feel day by day. When you say how you are in chat («today I'm tired») the assistant records it by itself; here you see it, fix it or remove it."),

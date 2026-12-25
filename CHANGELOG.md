@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-25
+
+- The app of phone and tablet opens the day's pages, the month calendar and the statistics without network, also those never opened and the day after (what the assistant thinks of you, costs and technical checks still need it); what is marked without network is seen at once and is not written twice → `docs/work/2026-12-24-app-on-phone-and-tablet/` [ext-chat]
+
 ## 2026-12-24
 
 - The day in one tap: a new first page for phone, tablet and computer with the assistant, big living cards and your favourites in your order, and beside it the path of the day, ready every morning, where each thing is done with one tap; what to wear, the face, how the training went and what you ate take a few taps and nothing to type. The past shows only what you really did, the home dresses up on holidays and your look follows you on every device → `docs/work/2026-12-24-day-in-one-tap/` [ext-chat]

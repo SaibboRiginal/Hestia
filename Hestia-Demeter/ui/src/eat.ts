@@ -3,7 +3,7 @@
  * restaurant, with rough calories; one tap writes it. A new dish is a name, said once; a photo only when he wants.
  */
 import { HestiaElement, css, html, nothing, talkStyles, tapStyles, tr } from '@hestia/webui-sdk';
-import { call, foodSide, foodStyles, num, slotIcon } from './util';
+import { call, foodSide, foodStyles, localDay, num, slotIcon, withWaiting } from './util';
 
 const fresh = () => crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
@@ -37,6 +37,14 @@ export class DemeterEat extends HestiaElement {
     }
     this.d = r.data; this.slotName = r.data.slot; if (!this.place) this.every = r.data.dishes;
   }
+  /** The day as he left it, also what he wrote without network. */
+  private get day() {
+    const old = this.d.today, own = old.meals.filter((m: any) => !m.date || m.date === localDay()), late = own.length < old.meals.length;   // the copy of yesterday
+    const d = { ...this.d, planned: this.d.planned?.date === localDay() ? this.d.planned : null }, t = late ? { ...old, meals: own, kcal: own.reduce((n: number, m: any) => n + (m.kcal || 0), 0) } : old, plan = d.planned && this.host.waiting?.().some((w: any) => w.path.endsWith('/plan/eaten') && w.body?.date === d.planned.date && w.body?.slot === d.planned.slot);
+    const meals = withWaiting(this.host, localDay(), t.meals, { dish: id => [...this.every, ...d.dishes].find(x => x.id === id), plan: slot => (d.planned?.slot === slot ? d.planned : null) });
+    const more = meals.filter(m => m.waits).reduce((n, m) => n + (m.kcal || 0), 0) - t.meals.filter((m: any) => !meals.some(x => x.id === m.id)).reduce((n: number, m: any) => n + (m.kcal || 0), 0);
+    return { ...d, planned: plan ? null : d.planned, today: { ...t, meals, kcal: Math.max(0, (t.kcal || 0) + more) } };
+  }
   private pick(k: 'slotName' | 'place', v: string) { this[k] = k === 'place' && this.place === v ? '' : v; void this.load(); }
   private async eat(body: any, key: string) {
     if (this.busy) return;
@@ -49,7 +57,7 @@ export class DemeterEat extends HestiaElement {
     this.host.toast(r.data.kcal === null || r.data.kcal === undefined ? tr("Written. I'm working out the calories.") : tr('Written: {0}', r.data.text), 'success', { label: tr('Undo'), run: () => this.drop(r.data.id) });
     await this.load();
   }
-  private async drop(id: string) { const r = await call(this.host, 'DELETE', `/meals/${id}`); if (r.ok) await this.load(); }
+  private async drop(id: string) { const r = await call(this.host, 'DELETE', `/meals/${id}`); if (r.ok) await this.load(); else this.requestUpdate(); }
   private async planned(p: any) {
     this.busy = 'plan';
     const r = await call(this.host, 'POST', '/plan/eaten', { date: p.date, slot: p.slot });
@@ -75,10 +83,9 @@ export class DemeterEat extends HestiaElement {
   private about(d: any): string { return [d.kcal ? tr('about {0} calories', num(d.kcal)) : '', !this.place && d.place ? d.place : ''].filter(Boolean).join(' · '); }
 
   render() {
-    const d = this.d;
-    if (d === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
-    if (d === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
-    const t = d.today, set = (k: string) => (e: any) => (this.edit = { ...this.edit, [k]: e.detail });
+    if (this.d === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
+    if (this.d === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
+    const d = this.day, t = d.today, set = (k: string) => (e: any) => (this.edit = { ...this.edit, [k]: e.detail });
     return html`<div class="page">
       <hxk-hero kicker=${tr('Nutrition')} heading=${tr('What did you eat?')} sub=${t.kcal_target ? tr('{0} calories so far, out of {1}.', num(t.kcal), num(t.kcal_target)) : t.kcal ? tr('So far {0} calories.', num(t.kcal)) : ''}></hxk-hero>
       <div class="picks" role="group" aria-label=${tr('Meal')}>${d.slots.map((s: any) => html`<button class="pickb" aria-pressed=${s.id === d.slot} @click=${() => this.pick('slotName', s.id)}>${s.name}</button>`)}</div>
@@ -88,15 +95,15 @@ export class DemeterEat extends HestiaElement {
       ${this.where ? html`<div class="card sheet new"><input autofocus placeholder=${tr('Name of the restaurant')} @keydown=${(e: any) => { if (e.key === 'Enter' && e.target.value.trim()) { this.place = e.target.value.trim(); this.where = false; void this.load(); } }}></div>` : nothing}
       <div class="dishes">
         ${d.planned && !this.place ? html`<button class="dish plan" ?disabled=${!!this.busy} @click=${() => this.planned(d.planned)}><b>${d.planned.text}</b><small>${tr('what you had planned')}</small></button>` : nothing}
-        ${d.dishes.map((x: any) => html`<span class="wrapd"><button class="dish" ?disabled=${!!this.busy} @click=${() => this.eat({ dish: x.id }, x.id)}
+        ${d.dishes.map((x: any) => html`<span class="wrapd"><button class="dish" ?disabled=${!!this.busy} @click=${() => this.eat({ dish: x.id, text: x.name }, x.id)}
             @contextmenu=${(e: Event) => { e.preventDefault(); this.edit = { ...x }; }}><b>${x.name}</b><small>${this.about(x) || tr("I'm counting…")}</small></button>
           <button class="mo" data-dense title=${tr('Correct')} aria-label=${tr('Correct {0}', x.name)} @click=${() => (this.edit = { ...x })}><hxk-icon name="edit" size="16"></hxk-icon></button></span>`)}</div>
       ${d.dishes.length ? nothing : html`<p class="muted" style="margin:0;font-size:15px">${this.place ? tr('Nothing from here yet. Write it once: next time it is a button.') : tr('Write what you ate once: next time it is a button.')}</p>`}
       <div class="card sheet new"><input placeholder=${this.place ? tr('A new dish from {0}', this.place) : tr('A new dish, in two words')} .value=${this.text} @input=${(e: any) => { this.text = e.target.value; }} @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') this.write(); }}>
         ${this.text.trim() ? html`<button class="tap main" ?disabled=${!!this.busy} @click=${() => this.write()}>${this.kcal ? tr('Write, about {0}', num(this.kcal)) : tr('Write it')}</button>`
           : html`<button class="tap" ?disabled=${!!this.busy} title=${tr('From a photo')} aria-label=${tr('From a photo')} @click=${() => this.look()}><hxk-icon name=${this.busy === 'photo' ? 'hourglass' : 'camera'} size="20"></hxk-icon></button>`}</div>
-      ${t.meals.length ? html`<h2>${tr('Written today')}</h2><div class="card sheet">${t.meals.map((m: any) => html`<div class="ate">${slotIcon(m.slot)}<span class="g">${m.text}</span><small>${m.kcal === null ? tr("I'm counting…") : num(m.kcal)}</small>
-          <hxk-button variant="ghost" icon="x" title=${tr('Take it back')} @click=${() => this.drop(m.id)}></hxk-button></div>`)}</div>` : nothing}
+      ${t.meals.length ? html`<h2>${tr('Written today')}</h2><div class="card sheet">${t.meals.map((m: any) => html`<div class="ate">${slotIcon(m.slot)}<span class="g">${m.text}</span><small>${m.kcal !== null ? num(m.kcal) : m.waits ? tr('to send') : tr("I'm counting…")}</small>
+          <hxk-button variant="ghost" icon="x" ?hidden=${!m.id} title=${tr('Take it back')} @click=${() => this.drop(m.id)}></hxk-button></div>`)}</div>` : nothing}
       <hxk-say placeholder=${tr('At lunch a carbonara at Gino…')} .hints=${{ page: 'what did you eat', slot: d.slot, ...(this.place ? { place: this.place } : {}) }}></hxk-say>
       ${this.edit ? html`<hxk-dialog open heading=${tr('Correct the dish')} @close=${() => (this.edit = null)}><div class="form">
           <hxk-field label=${tr('What')} .value=${this.edit.name} @change=${set('name')}></hxk-field><hxk-field label=${tr('Restaurant')} .value=${this.edit.place || ''} @change=${set('place')}></hxk-field>
