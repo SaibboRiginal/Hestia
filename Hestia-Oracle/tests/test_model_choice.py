@@ -111,11 +111,11 @@ def test_any_service_can_be_connected_and_removed(home):
         model_choice.save_service("x", "X", "")
 
 
-def test_a_service_alone_in_a_list_is_not_removed():
+def test_a_service_alone_in_a_list_can_be_removed_and_the_list_waits_for_the_next_one():
     model_choice.save("chat", [GEMINI])
-    with pytest.raises(model_choice.ChoiceError):
-        model_choice.drop_service("gemini")
-    assert "gemini" in llm_providers.providers()
+    model_choice.drop_service("gemini")
+    assert "gemini" not in llm_providers.providers() and _row("chat")["steps"] == []
+    assert llm_chains.chains()["chat"]["auto"]                  # the next service connected fills it
 
 
 def test_services_never_show_a_key(monkeypatch):

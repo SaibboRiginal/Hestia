@@ -953,16 +953,16 @@ class Forge:
         self.artifacts.write_text(task["id"], "engine.log", result.log_tail)
         if engine.name == "claude" and not result.ok and self.claude_budget.looks_like_limit(
                 f"{result.summary} {result.log_tail}"):
-            self._wait_for_limit(task, worktree)
+            self._wait_for_limit(task, worktree, f"{result.summary} {result.log_tail}")
             return None
         return result
 
     LIMIT_MAX_RESTARTS = 3
 
-    def _wait_for_limit(self, task: dict, worktree: Path) -> None:
+    def _wait_for_limit(self, task: dict, worktree: Path, said: str = "") -> None:
         """Claude limit: the task waits for the reset instead of failing (Cindy 15). Partial work is kept on
         ``refs/forge/resume/<id>``; a one-off agenda task at the reset time resumes it («continue»)."""
-        until = self.claude_budget.mark_exhausted()
+        until = self.claude_budget.mark_exhausted(said)
         self._save_settings()
         # A fact for the presence engine ("Tired" overlay): no Claude quota left until the reset.
         self.presence.signal("resource.claude_quota_left", 0, meta={"until": until},

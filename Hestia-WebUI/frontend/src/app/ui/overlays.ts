@@ -208,7 +208,7 @@ export class MenuComponent {
 
 export interface Toast { id: number; text: string; tone: 'info' | 'success' | 'danger' | 'warning'; action?: { label: string; run: () => void }; }
 
-/** inject(ToastService).show('Saved', 'success') — rendered by <hx-toast-host> (once, in the shell). */
+/** inject(ToastService).show('Saved', 'success') — rendered by <hx-toast-host> (once, in the root of the app). */
 @Injectable({ providedIn: 'root' })
 export class ToastService {
   readonly toasts = signal<Toast[]>([]);
@@ -272,7 +272,7 @@ interface ChoiceRequest { title: string; message: string; options: ChoiceOption<
 /**
  * const ok = await inject(DialogService).confirm('Cancel the rule?', 'It will not run any more.');
  * const which = await dialogs.choose('Move…', '', [{value:'one',label:'Only this one'},{value:'all',label:'The whole series'}]);
- * Resolves null on cancel. Rendered by <hx-dialog-host> (once, in the shell).
+ * Resolves null on cancel. Rendered by <hx-dialog-host> (once, in the root of the app).
  */
 @Injectable({ providedIn: 'root' })
 export class DialogService {

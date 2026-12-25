@@ -483,7 +483,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/ui/code` | Claude Code status (`/api/llm/code/status`) + recent runs (`running`, `runs[]`: task folder, state, ok, ms, turns, cost) |
 | `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now (none: `programs`, the ones to install) |
 | `PUT` `DELETE` `POST` | `/api/ui/models/choice/{row}` · `…/choice/{use_case}/own` | New list `{steps}` · back to the common list · a list only for one use |
-| `PUT` `DELETE` `POST` | `/api/ui/models/services/{name}` · `…/{name}/test` | Connect or rename (`{label, url}`) · disconnect (its models leave every list) · does it answer (then the untouched lists use it) |
+| `PUT` `DELETE` `POST` | `/api/ui/models/services/{name}` · `…/{name}/test` | Connect or rename (`{label, url}`) · disconnect (its key is forgotten, its models leave every list; a list left empty is filled by what stays or comes next) · does it answer (then the untouched lists use it; `limited` = the access is good, its limit is used up now) |
 | `POST` | `/api/ui/models/start` | The page inside the guided setup: untouched lists filled, then the page |
 | `POST` | `/api/ui/models/providers/{name}/key` `{key}` | The key typed on a provider's card (empty = removed): `ORACLE_KEY_<NAME>` through Hephaestus (`hestia_common.connections.send_keys`), used at once, never returned |
 | `POST` | `/api/ui/models/quota/reset?provider=&model=` | «Try again now»: forget a quota state |
@@ -1049,3 +1049,5 @@ The step «rereading the conversation» shown while the assistant works is in th
 - `memory_vectors.VectorKeeper`: memories, passages and documents without a vector of the model in use get it in background
   (start of Oracle, a chat turn; no timer), so the model can be changed at any time. It stops when the model does not answer
   (`[🔄] event=memory_vectors_paused`) and goes on at the next turn. Skills learned by Athena keep their vector.
+
+**2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): the limit of the Claude subscription is recognised by `hestia_common.claude_limit` («You've hit your 5-hour limit · resets 4:20pm (Europe/Rome)»): the pair is paused until the hour Claude says, and «Save and try» counts it as a working access.
