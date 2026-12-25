@@ -384,7 +384,8 @@ jobs:
       - name: Fill it with data
         run: |
           cd "$HOME/Hestia"
-          curl -fsS -o /dev/null -X POST http://localhost:19015/api/webui/plugins/mcp/call/api/mcp/accesses \
+          # The pages of the modules arrive some seconds after «every module is on»: until then their calls are refused.
+          curl -fsS --retry 30 --retry-delay 2 --retry-all-errors -o /dev/null -X POST http://localhost:19015/api/webui/plugins/mcp/call/api/mcp/accesses \
             -H 'content-type: application/json' -d '{"name": "Bench", "scope": "read"}'
           python3 tools/cloud_test.py flows hercules hygieia wardrobe life > flows.txt || true   # chat steps need a model
           tail -n 1 flows.txt
