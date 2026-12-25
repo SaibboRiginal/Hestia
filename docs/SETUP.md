@@ -21,10 +21,17 @@ inside a throwaway `python:3.12-slim` container: random `HESTIA_DB_PASSWORD` on 
 | `--dir PATH` / `-Dir PATH` | install folder |
 | `--channel stable` (default for a new install; a re-run keeps the channel in use) / `latest` | latest release with ready-made images · latest code on `main`, built locally |
 | `--lang en\|it` / `-Lang en\|it` | language of the messages; default the computer's (Italian when it is in Italian, otherwise English); `HESTIA_LANG` does the same for `irm \| iex` |
-| `--uninstall` / `-Uninstall` | stop and remove the containers, data kept; add `--purge` / `-Purge` (type DELETE, or the word in your language) to delete data too |
+| `--uninstall` / `-Uninstall` | stop and remove the containers, data kept; add `--purge` / `-Purge` (type DELETE, or the word in your language) to delete data too. What was downloaded (modules, models, voices) stays, and a new install uses it again; `--downloads` / `-Downloads` deletes that as well |
 | `--dry-run` / `-DryRun`, `--no-browser` / `-NoBrowser` | print the steps only · do not open the browser |
 | `--role all\|central\|satellite` / `-Role` | everything here (default) · always-on home without training (its voice uses cloud services or light local ones) · only voice and training, near a video card (a re-run keeps the role) |
 | `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (code from Sistema → Macchine on the central one) |
+
+**Where the downloads go.** On Linux one folder, `/var/lib/hestia-downloads`, outside Hestia's own: `ollama` (the models,
+when Hestia installed Ollama; those already on the computer are moved there), `voice` (listening and voice models), `claude`
+(the newer copy of the Claude program). It outlives a removal of Hestia. On Windows and macOS the voices stay in the Docker
+volume `hestia_hestia_echo_models`, which `--purge` keeps, and Ollama keeps its own folder. The modules are Docker images:
+Docker keeps them, and downloads only the parts that changed. No model is downloaded by the installer: only what you pick in
+the setup. While a step is long a line every 20 seconds says which one it is, for how long, and how much has arrived.
 
 Every step retries (2/4/8 s) and has a fallback (e.g. winget → direct installer; get.docker.com → distro package;
 git → zip download; pull → local build); a stop always says the one thing to do, and running the same line again

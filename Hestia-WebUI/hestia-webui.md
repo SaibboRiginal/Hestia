@@ -698,8 +698,8 @@ the step («3/11 Memoria», with the number of downloads running) that opens a d
 back) and the downloads (every module's, with progress and time left, `/api/webui/downloads`), and «I finish after»;
 a thin progress line; the buttons (Indietro · Più tardi · Avanti) in a footer always visible. One short line under
 each title, nothing about modules or features outside the setup. **Models** (2026-12-25) is the page Models of Oracle's
-plugin itself (`<hx-plugin-outlet element="oracle-models">`, `ctx.params.place` = `setup`): services first, then who does
-what, memory included; connecting a service fills the lists by itself, every change is saved there, and «Next»
+plugin itself (`<hx-plugin-outlet element="oracle-models">`, `ctx.params.place` = `setup`): services first, each with settings and a cross, then
+the list of each job, memory included, with arrows and cross always in sight (only «Add a model» opens); connecting a service fills the lists by itself, every change is saved there, and «Next»
 (`brain/apply`) goes on only when somebody can answer. Ascolto and Voce are ONE component,
 `setup-chain`, only the direction changes: on top «Chosen» (what is used, in order, each with ↑ ↓ and ×;
 the local one first by default, then any order, local and cloud mixed), below two tabs. «Local» (this computer or another of the home network) = one choice from

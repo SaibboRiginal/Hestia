@@ -19,6 +19,7 @@ param(
     [switch]$Repair,
     [switch]$Uninstall,
     [switch]$Purge,
+    [switch]$Downloads,                # with -Uninstall -Purge: also what was downloaded (modules and voices)
     [switch]$DryRun,
     [switch]$NoBrowser,
     [switch]$Resume,
@@ -239,7 +240,8 @@ function Invoke-ComposePull {
     if ($script:VersionTag -and (Test-Path (Join-Path $Dir 'docker-compose.images.yml'))) { $files += @('-f', 'docker-compose.images.yml') }
     if ($DryRun) { Write-Host "  [dry-run] docker compose pull $($args -join ' ')"; return $true }
     $env:HESTIA_VERSION = ([string]$script:VersionTag).TrimStart('v')
-    $script:PullSeen = @{}; $script:PullDone = @{}
+    $script:PullSeen = @{}; $script:PullDone = @{}; $script:PullBytes = @{}
+    $clock = [Diagnostics.Stopwatch]::StartNew(); $script:PullTold = 0
     Push-Location $Dir
     try {
         Write-Log "compose args=`"pull $($args -join ' ')`""
@@ -247,6 +249,15 @@ function Invoke-ComposePull {
             $line = [string]$_
             # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log: writing each one slowed
             # the download itself on Windows and buried what matters.
+            if ($line -match '^\s*([0-9a-f]{12})\s+Downloading\D*([0-9.]+)([kMG]?)B') {
+                $script:PullBytes[$Matches[1]] = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture) * $(switch ($Matches[3]) { 'G' { 1000 } 'M' { 1 } 'k' { 0.001 } default { 0 } })
+            }
+            # Never a still screen: every 20 seconds how far it is.
+            if ($clock.Elapsed.TotalSeconds - $script:PullTold -ge 20) {
+                $script:PullTold = $clock.Elapsed.TotalSeconds
+                $mb = [math]::Round(($script:PullBytes.Values | Measure-Object -Sum).Sum)
+                Write-Host ('         ' + (T '...{0} min {1} s: {2} of {3} modules ready, {4} MB downloaded' $clock.Elapsed.Minutes $clock.Elapsed.Seconds $script:PullDone.Count $script:PullSeen.Count $mb))
+            }
             if ($line -match '^\s*[0-9a-f]{12}\s+(Downloading|Extracting|Waiting|Verifying)') { return }
             Write-Log "  | $line"
             if ($line -match '(\S+)\s+(Pulling|Pulled|Error)\b' -and $Matches[1] -notmatch '^[0-9a-f]{12}$') {
@@ -267,7 +278,7 @@ function Invoke-ComposePull {
 # -- 0. preflight -------------------------------------------------------------------------------------------------
 function Test-Preflight {
     Say (T 'Checking the computer...')
-    $ramGb = [math]::Floor((Get-CimInstance -ErrorAction Stop Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+    $ramGb = [math]::Ceiling((Get-CimInstance -ErrorAction Stop Win32_ComputerSystem).TotalPhysicalMemory / 1GB)   # 16 GB sold = 15.7 seen
     $drive = (Split-Path -Qualifier $Dir).TrimEnd(':')
     $freeGb = [math]::Floor((Get-PSDrive -ErrorAction Stop $drive).Free / 1GB)
     $script:RamGb = $ramGb; $script:FreeGb = $freeGb
@@ -811,11 +822,22 @@ function Remove-Hestia {
         if ($typed -cne $word) { Stop-Install (T 'I deleted nothing (no confirmation).') }
         Stop-Atlas
         Remove-Item $DockerLink -ErrorAction SilentlyContinue
-        Invoke-Compose down -v --remove-orphans | Out-Null
+        Invoke-Compose down --remove-orphans | Out-Null
+        if (-not $DryRun) {
+            # Every volume of Hestia holds data, except the one of the voices: that is a download, and stays with the modules.
+            $volumes = @(& docker volume ls -q --filter "label=com.docker.compose.project=$Project" 2>$null)
+            if (-not $Downloads) { $volumes = @($volumes | Where-Object { $_ -notmatch '_hestia_echo_models$' }) }
+            foreach ($v in $volumes) { & docker volume rm $v 2>&1 | Out-Null }
+            if ($Downloads) {
+                & docker images --format '{{.Repository}}:{{.Tag}}' 2>$null | Where-Object { $_ -match '^ghcr\.io/saibboriginal/hestia:|^hestia-[a-z]+:' } |
+                    ForEach-Object { & docker rmi $_ 2>&1 | Out-Null }
+            }
+        }
         # Windows does not delete the folder a program stands in (the installer is usually launched from there).
         if (-not $DryRun) { Set-Location $env:USERPROFILE; [Environment]::CurrentDirectory = $env:USERPROFILE }
         if (-not $DryRun) { Remove-Item $Dir -Recurse -Force; Remove-Item $StateDir -Recurse -Force -ErrorAction SilentlyContinue }
         Ok (T 'Hestia and its data have been deleted.')
+        if (-not $Downloads) { Say (T 'What was downloaded stays, so a new install is quick: the modules in Docker, models and voices. To delete that too: -Uninstall -Purge -Downloads.') }
     } else {
         Stop-Atlas
         Invoke-Compose down --remove-orphans | Out-Null
