@@ -12,4 +12,6 @@
 - [x] PR #230 merged, «raspberry» green on main
 - [x] v1.6: downloads folder, reuse after a removal, steady progress (tried by hand with the 1.1.1 modules)
 - [x] «raspberry» run with the removal and second install (run 51806722839)
-- [ ] Models step of the setup fixed (thread of the models page), then new test images and the next real round
+- [x] Models step of the setup fixed (#233, #234); 1.2.0 published on 82edaf90 after every check
+- [x] Checks: removal and second install on their own machine (input `reinstall`), «upgrade» waits for the pages
+- [ ] Round from zero with 1.2.0 on the real Raspberry
