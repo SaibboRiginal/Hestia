@@ -14,10 +14,10 @@ using Hestia.WebUI.Services;
 public class SetupController : ControllerBase
 {
     private const string Svc = "hephaestus";
-    private static readonly HashSet<string> Gets = new() { "state", "brain/catalog", "brain/pulls", "voice/catalog", "machines", "tunnel", "update" };
+    private static readonly HashSet<string> Gets = new() { "state", "brain/pulls", "voice/catalog", "machines", "tunnel", "update" };
     private static readonly HashSet<string> Posts = new()
     {
-        "later", "complete", "brain/test", "brain/apply", "brain/pull", "brain/hello", "voice/test", "voice/apply", "voice/preview", "voice/hear", "telegram/token", "telegram/code", "backup",
+        "later", "complete", "brain/apply", "brain/hello", "voice/test", "voice/apply", "voice/preview", "voice/hear", "telegram/token", "telegram/code", "backup",
         "machines/pair", "machines/revoke", "machines/brain", "tunnel", "update/check", "update/apply", "update/back",
     };
     private readonly HubClient _hub;

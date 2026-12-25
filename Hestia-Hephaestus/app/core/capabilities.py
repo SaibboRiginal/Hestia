@@ -13,7 +13,7 @@ except ModuleNotFoundError:  # local runs without PYTHONPATH
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 
 # What Forge asks Oracle for: the built-in engine ``oracle`` walks this use case's chain
-# (chosen by the owner in Oracle → Brain → Models; a ``claude`` step there also sets Claude Code's model).
+# (chosen by the owner in the page Models; a ``claude`` step there also sets Claude Code's model).
 FORGE_USECASE = "forge.code"
 LLM_USECASES = [llm_usecase(FORGE_USECASE, "Development · writing the code", chain="code",
                             help="The model that writes the code, when the development does not use Claude Code."),
@@ -23,7 +23,7 @@ LLM_USECASES = [llm_usecase(FORGE_USECASE, "Development · writing the code", ch
                             help="Splits a big job into pieces and chooses for each one whether it is simple or hard."),
                 llm_usecase("hephaestus.updates", "What's new in an update", chain="fast",
                             help="Rewrites in plain words what's new in a new version before asking whether to install it."),
-                llm_usecase("hephaestus.setup", "First greeting of the setup", chain="fast",
+                llm_usecase("hephaestus.setup", "First greeting of the setup", chain="chat",
                             help="The message the assistant greets you with right after you chose the models in the setup.")]
 
 

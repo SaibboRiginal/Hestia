@@ -3,6 +3,7 @@
 - the two characters of the site: every ready one has its picture, and the chosen ones are really drawn on the page;
 - every page opens, on the computer and on the phone, without an error and without scrolling sideways;
 - the characters do not stand on «Send» of the writing boxes;
+- the models step of the guided setup is the page Models: every job has its row and «Next» goes on when somebody answers;
 - an external AI asks for access: the consent page opens, «Allow» sends the person back to the AI and its token works.
 """
 from __future__ import annotations
@@ -124,6 +125,29 @@ def flow_release(_ctx: dict) -> None:
         need(seen and not bad, f"{len(bad)} of {seen} boxes: {bad[:8]}")
         return f"{seen} writing boxes: nobody stands on «Send»"
     step(A, "The characters leave «Send» free")(sending)
+
+    def models():
+        pw, br = browser()
+        try:
+            pg = br.new_page(viewport={"width": 390, "height": 844})
+            pg.goto(f"{WEBUI}/setup?step=models", wait_until="networkidle", timeout=60000)
+            pg.locator(".job").nth(5).wait_for(timeout=30000)
+            jobs, empty = pg.locator(".job .who").all_inner_texts(), ui("No model")
+            need(empty not in [j.strip() for j in jobs], f"a job without a model: {jobs}")
+            wide = pg.evaluate("document.documentElement.scrollWidth - window.innerWidth")
+            need(wide <= 4, f"scrolls sideways by {wide}px")
+            pg.get_by_role("button", name=ui("alt::Next"), exact=True).click()
+            # a home just installed has nothing connected: there it says what is missing instead of going on
+            done = pg.get_by_role("heading", name=ui("The models are ready"))
+            missing = pg.get_by_text(ui("Connect at least one service, or a program on your computer: without a model I can't answer you."))
+            done.or_(missing).first.wait_for(timeout=60000)
+            went = done.count() > 0
+            pg.screenshot(path=str(SHOTS / "release_setup_models.png"))
+        finally:
+            br.close()
+            pw.stop()
+        return f"{len(jobs)} jobs with their models, then " + ("the first message" if went else "«connect one»: nothing is connected here")
+    step(A, "The guided setup chooses the models on the same page")(models)
 
     def consent():
         code, reg = http("POST", f"{WEBUI}/oauth/register", {"client_name": "Banco AI", "redirect_uris": [BACK],

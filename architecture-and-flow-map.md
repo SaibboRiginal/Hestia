@@ -315,7 +315,7 @@ the owner: Oracle adds who speaks and the personal «Language»), Forge and Ward
 `/api/llm/chat` — always via Hub. Callers name a `use_case` `<module>.<task>` (e.g. `scout.listings`, `athena.strategy`,
 `forge.code`) and declare it in their Hub registration (`capabilities.llm_usecases`, `hestia_common.oracle_usecases`);
 Oracle maps each use case to a named chain of provider/model steps (quota skip) and a brain mode (interna / esterna =
-Claude Code or Codex with Hestia's tools over MCP), all chosen in Oracle → Cervello → Modelli, never env in the caller.
+Claude Code or Codex with Hestia's tools over MCP), all chosen in the page Models, never env in the caller.
 Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
 Lists of models: site → Oracle `/api/ui/models/list` → the service itself (Models API, Ollama, the `claude` program's
 handshake); «Update the list of models» → `/api/ui/models/list/refresh` → npm registry → a newer copy of the program.
@@ -370,19 +370,18 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 ### Guided setup flow («Benvenuto», dossier `docs/work/2026-10-30-one-click-setup`)
 1. Installer → `.hestia-install/hardware.json` → browser `/setup` → WebUI `/api/webui/setup/*` → Hub →
    Hephaestus `/api/setup/*` (state in `Hestia-Hephaestus/data/setup.json`).
-2. Brain: Hephaestus → Hub → Oracle `/api/llm/setup/catalog` (Oracle asks the PC's model programs on their ports:
-   Ollama `/api/tags`, LM Studio/Jan/llama.cpp/vLLM `/v1/models` on the host); a key → Hephaestus writes
-   `ORACLE_KEY_<NAME>` into `Hestia-Oracle/app/.env` → Hub → Oracle `setup/reload-keys` (Oracle re-reads its .env:
-   the key works in a second; only if that fails `hestia_oracle` is re-created through the Docker API and waited for) →
-   Oracle `setup/test` (model from the service's own list); choice → Oracle `setup/apply` → Themis `oracle.providers`
-   (a found program becomes a block) and `oracle.chains` (actor user) → Oracle `setup/pull` (Ollama downloads only).
+2. Models: `/setup` mounts `<oracle-models>` → plugin proxy → Oracle `/api/ui/models/*` (the same page of the settings):
+   programs found on the PC's ports (`…/found`), a key → Hephaestus `/api/setup/connection-secret` writes
+   `ORACLE_KEY_<NAME>` into `Hestia-Oracle/app/.env` → Oracle `setup/reload-keys` (works in a second), `…/services/{name}/test`
+   → the untouched lists fill themselves (`model_start`) → Themis `oracle.chains` (actor user). «Next» → Hephaestus
+   `/api/setup/brain/apply` → Oracle `setup/apply` (somebody can answer? then the missing Ollama downloads).
    Any listening model or voice: the same element → Echo `/api/voice/library*` → Hugging Face → `hestia_common.downloads`.
-   Any other local model: `<hxk-models>` (setup and Brain → Models) → plugin proxy → Oracle `/api/ui/models/library*` →
+   Any other local model: `<hxk-models>` (setup and Models) → plugin proxy → Oracle `/api/ui/models/library*` →
    Ollama library, its registry and Hugging Face (names and sizes) + Hephaestus `/api/setup/state` (memory, disk) →
    Ollama `/api/pull` through `hestia_common.downloads`.
 2b. Voice: Hephaestus → Hub → Echo `/api/voice/setup/catalog?hosts=` (Echo's blocks per direction ascolto/voce, plus
    speech programs found at home: Speaches/LocalAI `/v1/models`, Wyoming `describe`, on this computer and the named
-   ones; the brain catalog takes the same `hosts`); a key →
+   ones); a key →
    Hephaestus writes `ECHO_KEY_<NAME>` into `Hestia-Echo/app/.env` → Echo `setup/reload-keys` (re-create only as
    fallback) → Echo
    `setup/test` (the service's voice/model list, no audio; `recommended` preselected) → `setup/apply` with the steps

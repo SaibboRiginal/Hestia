@@ -68,6 +68,7 @@ refuse it as «not allowed»; 2026-12-14).
   An answer looks its proposal up by id (`proposal_id` filter), so a proposal older than the newest 200 is still
   found (before 2026-11-27 it answered «unknown proposal»). The card text never names a module: who proposes is
   «{assistant}», «{assistant} (chat)» or «<name> (external AI)», and labels and choices are in the owner's language.
+  A value made of parts (the lists of models) is never shown raw on the card: the proposer's own words say the change.
 - **Unknown key** (real-model bench, 2026-10-30): a proposal for a key that does not exist answers 404 «… cerca la
   chiave esatta con settings_search. Chiavi vicine: …» (keys matching the words of the guess, else the personal
   ones, chat first) so the model retries with the right key. Confirm cards and messages show option labels

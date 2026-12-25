@@ -5,22 +5,19 @@ import { PickItem, SetupPickComponent } from './setup-pick.component';
 import { ModelPick, ModelsComponent, ModelTarget, ModelUse } from './models.component';
 import { tr, TrPipe } from '../../core/i18n';
 
-/** A program to install when nothing is found (Ollama, LM Studio…). */
+/** A speech program to install when nothing is found. */
 export interface HomeProgram { name: string; label: string; site: string; note: string; }
-/** A cloud service of a step: a model service (Gemini, a key, the Claude subscription) or a speech service. */
+/** A cloud service of a step. */
 export interface ServiceRow {
   name: string;
   label: string;
   tag?: string;
   /** One short line: what it is or what it costs. */
   note?: string;
-  /** 'key': checked at once by reading the service's list; 'token': a code saved with the choice; 'none': nothing to type. */
-  kind: 'key' | 'token' | 'none';
+  /** 'key': checked at once by reading the service's list; 'none': nothing to type. */
+  kind: 'key' | 'none';
   keySet: boolean;
   keyLink?: string;
-  tokenHint?: string;
-  tokenLabel?: string;
-  tokenPlaceholder?: string;
 }
 /** «Try»: the key works or not, what the service has (models or voices) and the ones to choose by themselves. */
 export interface ServiceCheck { ok: boolean; detail?: string; options: PickItem[]; recommended: string[]; }
@@ -155,15 +152,7 @@ export function keyStep(key: string, home: string): { provider: string; model: s
             </button>
             @if (open() === p.name) {
               <div class="svc-body">
-                @if (p.kind === 'token') {
-                  @if (p.tokenHint) { <p class="hint">{{ p.tokenHint }}</p> }
-                  <input class="hx-input mono" type="password" autocomplete="off" [attr.aria-label]="p.tokenLabel || ('Code' | tr)"
-                         [ngModel]="tokens()[p.name] || ''" (ngModelChange)="typeToken(p.name, $event)"
-                         [placeholder]="p.keySet ? ('Already entered: leave empty to keep it' | tr) : (p.tokenPlaceholder || ('Paste the code here' | tr))" />
-                  <div class="row">
-                    <button hx-btn [variant]="inUse(p.name) ? 'ghost' : 'primary'" [disabled]="!ready()[p.name]" (click)="useService(p.name)">{{ inUse(p.name) ? ('Remove' | tr) : ('Use' | tr) }}</button>
-                  </div>
-                } @else if (p.kind === 'key' && (!ready()[p.name] || editKey().includes(p.name))) {
+                @if (p.kind === 'key' && (!ready()[p.name] || editKey().includes(p.name))) {
                   @if (testing() === p.name && !keys[p.name]) {
                     <p class="hint"><hx-spinner /> {{ "Trying the saved key…" | tr }}</p>
                   } @else {
@@ -277,8 +266,6 @@ export class SetupChainComponent {
   picks = model<Record<string, string[]>>({});
   /** Per service: usable (key works, or a code typed / saved). */
   ready = model<Record<string, boolean>>({});
-  /** Codes typed for 'token' services (sent with the choice). */
-  tokens = model<Record<string, string>>({});
   /** «Chosen» in the user's order (keys of ``chosenKeys``), set by ↑ ↓: local and cloud mixed freely. */
   rank = model<string[]>([]);
 
@@ -318,7 +305,6 @@ export class SetupChainComponent {
         for (const p of rows) {
           if (!order.includes(p.name)) continue;
           if (p.kind === 'none') this.mark(p.name, true);
-          else if (p.kind === 'token') this.mark(p.name, p.keySet || !!(this.tokens()[p.name] || '').trim());
           else if (p.keySet && !this.asked.has(p.name)) { this.asked.add(p.name); void this.check(p.name, false); }
         }
       });
@@ -414,10 +400,6 @@ export class SetupChainComponent {
     // of Models is its own step sharing the same keys), so «ready» alone does not mean the models are known
     if (opening && p.kind === 'key' && (p.keySet || this.ready()[p.name]) && !(p.name in this.lists()) && this.testing() !== p.name) void this.check(p.name, false);
   }
-  typeToken(name: string, value: string) {
-    this.tokens.set({ ...this.tokens(), [name]: value });
-    this.mark(name, !!this.row(name)?.keySet || !!value.trim());
-  }
   openKey(name: string) { this.editKey.set([...this.editKey().filter(n => n !== name), name]); }
 
   status(p: ServiceRow): string {
@@ -427,7 +409,6 @@ export class SetupChainComponent {
     }
     if (p.kind === 'none') return p.note || '';
     if (this.ready()[p.name]) return tr('Ready: choose here');
-    if (p.kind === 'token') return p.keySet ? tr('Code entered') : (p.note || tr('The code is needed'));
     return p.keySet ? tr('Key saved') : (p.note || tr('A key is needed'));
   }
 

@@ -68,6 +68,14 @@ def _describe(value: Any, d: dict | None = None) -> str:
     return _short(value, 160)
 
 
+def _change(value: Any, current: Any, d: dict, reason: str) -> tuple[str, str]:
+    """``(the change, the reason)`` for a card. A value made of parts (the lists of models) reads as raw data: then the
+    proposer's own words say the change, and nothing is repeated as a reason."""
+    if isinstance(value, dict) and value and all(isinstance(v, dict) for v in value.values()) and reason:
+        return reason, ""
+    return f"{_describe(current, d)} → {_describe(value, d)}", reason
+
+
 class Themis:
     def __init__(self, hub: Hub, registry: Registry):
         self.hub = hub
@@ -514,10 +522,10 @@ class Themis:
             who = tr("{0} (external AI)", proposer[len('external:'):])
         else:
             who = tr("{assistant} (chat)") if proposer == "oracle" else tr("{assistant}")
-        text = tr("⚙️ {0} proposes to change «{1}»: {2} → {3}.", who, tr(d.get('label') or d.get('key')),
-                  _describe(current, d), _describe(row.get('value'), d))
-        if row.get("reason"):
-            text += tr("\nReason: {0}", row['reason'])
+        change, reason = _change(row.get("value"), current, d, str(row.get("reason") or ""))
+        text = tr("⚙️ {0} proposes to change «{1}»: {2}.", who, tr(d.get('label') or d.get('key')), change)
+        if reason:
+            text += tr("\nReason: {0}", reason)
         return text
 
     @staticmethod
@@ -533,9 +541,10 @@ class Themis:
         """Card for the chat that asked (Oracle ``question`` packet, kind confirm). Answer = one action id,
         routed by Oracle through Hub with ``<client>`` replaced by the answering client."""
         pid = str(row.get("proposal_id") or "")
-        prompt = f"«{tr(d.get('label') or d.get('key'))}»: {_describe(current, d)} → {_describe(row.get('value'), d)}"
-        if row.get("reason"):
-            prompt += f"\n{row['reason']}"
+        change, reason = _change(row.get("value"), current, d, str(row.get("reason") or ""))
+        prompt = f"«{tr(d.get('label') or d.get('key'))}»: {change}"
+        if reason:
+            prompt += f"\n{reason}"
         actions = self._decision_actions(pid)
         return {"question_id": f"themis:{pid}", "header": tr("Do you confirm the change?"), "prompt": prompt,
                 "options": [{"label": a["label"], "value": a["id"]} for a in actions],

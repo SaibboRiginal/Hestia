@@ -29,7 +29,7 @@ from core.services.memory_intent import asks_to_remember, has_deprecate_intent, 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
 MAX_WRITES = 6
-PROPOSE_ONLY = frozenset({"settings_propose", "forge_develop", "ask_user"})
+PROPOSE_ONLY = frozenset({"settings_propose", "models_choose", "forge_develop", "ask_user"})
 MEMORY_TOOLS = frozenset({"memory.save", "memory.forget"})
 
 # Words of the owner in every language with a words file (hestia_common.i18n.words, docs/LANGUAGES.md).

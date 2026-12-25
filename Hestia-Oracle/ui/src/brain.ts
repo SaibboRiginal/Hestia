@@ -2,7 +2,7 @@
  * <oracle-brain> — "Brain": what Oracle does inside. Recent turns (route, domains, tools, model/provider, ms,
  * tokens), LLM use today per use case/model, tokens and cost per day, rolling stats per use case, Claude Code.
  * Reads GET /api/ui/activity · /api/ui/stats · /api/ui/code. Numbers are counted since Oracle started (in memory).
- * Tabs «Usage» (<oracle-usage>, calls kept in Archive) and «Models» (<oracle-models>, providers/chains/use cases).
+ * Tab «Usage» (<oracle-usage>, calls kept in Archive). Who answers what is chosen on the page «Models» (./models).
  */
 import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API, ROUTES, ago, cost, dayLabel, ms, num, when } from './util';
@@ -40,8 +40,9 @@ export class OracleBrain extends HestiaElement {
 
   connectedCallback() {
     super.connectedCallback();
-    const tab = String(this.ctx?.query?.tab || '');   // «Change the models» in Settings opens the Models tab
-    if (tab === 'use' || tab === 'models') this.tab = tab;
+    const tab = String(this.ctx?.query?.tab || '');
+    if (tab === 'models') { this.host.navigate('models'); return; }   // an older link: the models have their own page
+    if (tab === 'use') this.tab = tab;
     this.load();
     this.onHost('refresh', () => this.load());
     this.onHost('visible', () => this.load());
@@ -159,7 +160,7 @@ export class OracleBrain extends HestiaElement {
   }
 
   private tabs() {
-    const items = [['activity', tr('Activity')], ['use', tr('Usage')], ['models', tr('Models')]];
+    const items = [['activity', tr('Activity')], ['use', tr('Usage')]];
     return html`<div class="tabs" role="tablist">${items.map(([id, label]) => html`<button role="tab" aria-selected=${this.tab === id}
       @click=${() => { this.tab = id; }}>${label}</button>`)}</div>`;
   }
@@ -177,11 +178,10 @@ export class OracleBrain extends HestiaElement {
 
   render() {
     return html`<div class="page">
-      <hxk-page-head heading=${tr("Requests and models")} sub=${tr("What the assistant does: requests, models, tokens")} ask=${tr("Requests and models")}>
+      <hxk-page-head heading=${tr("Consumption")} sub=${tr("What the assistant does: requests, models, tokens")} ask=${tr("Consumption")}>
         ${this.tab === 'activity' ? html`<hxk-button variant="ghost" icon="refresh" title=${tr("Refresh")} ?loading=${this.loading} @click=${() => this.load()}></hxk-button>` : nothing}</hxk-page-head>
       ${this.tabs()}
-      ${this.tab === 'use' ? html`<oracle-usage .host=${this.host}></oracle-usage>`
-        : this.tab === 'models' ? html`<oracle-models .host=${this.host}></oracle-models>` : this.activityTab()}
+      ${this.tab === 'use' ? html`<oracle-usage .host=${this.host}></oracle-usage>` : this.activityTab()}
     </div>`;
   }
 }

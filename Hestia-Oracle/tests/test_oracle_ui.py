@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
+import time
 import pytest
 from hestia_common.i18n import t as tr
 from fastapi.testclient import TestClient
@@ -155,26 +156,25 @@ class TestUiApi:
         assert caps["ui_manifest"].endswith("/api/ui/manifest") and caps["ui_version"]
 
 
-# ── Cervello → Modelli / Uso (dossier 2026-10-19-oracle-blocks) ─────────────
+# ── page Models / Uso (dossier 2026-10-19-oracle-blocks) ─────────────
 
 @pytest.mark.api
 class TestModelsTab:
-    def test_models_view_has_no_keys(self, client, monkeypatch):
-        monkeypatch.setenv("ORACLE_KEY_DEEPSEEK", "sk-secret")
-        out = client.get("/api/ui/models").json()
-        assert "sk-secret" not in str(out)
-        assert {"providers", "types", "chains", "usecases", "modes"} <= set(out)
-        assert any(u["id"] == "oracle.general" for u in out["usecases"])
+    def test_the_page_reads_and_refuses_in_words(self, client):
+        page = client.get("/api/ui/models/choice").json()
+        assert {"chat", "strong", "code", "vision", "fast", "embedding"} <= {r["id"] for r in page["rows"]}
+        assert all("key" not in s for s in page["services"])                       # never a key, only whether it is there
+        assert client.put("/api/ui/models/choice/nothing", json={"steps": [{"provider": "gemini", "model": "m"}]}).status_code == 404
+        refused = client.put("/api/ui/models/choice/chat", json={"steps": []})
+        assert refused.status_code == 400 and refused.json()["detail"]
+        assert client.delete("/api/ui/models/services/nobody").status_code == 404
 
-    def test_write_goes_through_themis_and_validates(self, client, monkeypatch):
-        from core.services import oracle_settings
-        puts = []
-        monkeypatch.setattr(oracle_settings.settings, "put", lambda k, v, **kw: puts.append((k, v, kw)) or True)
-        ok = client.put("/api/ui/models/chains", json={"value": {"fast": {"steps": [{"provider": "ollama", "model": "m"}]}}})
-        assert ok.status_code == 200 and puts[0][0] == oracle_settings.CHAINS_KEY and puts[0][2]["actor"] == "user"
-        assert client.put("/api/ui/models/providers", json={"value": {"x": {"type": "nope"}}}).status_code == 400
-        assert client.put("/api/ui/models/chains", json={"value": {"c": {}}}).status_code == 400
-        assert client.put("/api/ui/models/other", json={"value": {}}).status_code == 404
+    def test_the_setup_goes_on_only_when_somebody_can_answer(self, client, monkeypatch):
+        from core.services import model_choice, model_start
+        monkeypatch.setattr(model_choice, "services", lambda: [])
+        out = client.post("/api/llm/setup/apply").json()
+        assert out["ok"] is False and out["detail"]
+        assert client.post("/api/ui/models/start").json()["rows"]
 
     def test_quota_reset_one_pair(self, client):
         from core.services import llm_chains
@@ -183,3 +183,19 @@ class TestModelsTab:
         llm_chains._exhausted[("gemini", "b")] = _t.time() + 600
         client.post("/api/ui/models/quota/reset", params={"provider": "gemini", "model": "a"})
         assert set(llm_chains.exhausted_for("gemini")) == {"b"}
+
+
+@pytest.mark.api
+def test_programs_to_install_only_when_none_answers(client, monkeypatch):
+    from core.services import llm_providers, llm_setup, model_choice
+    row = {"name": "ollama", "label": "Ollama", "url": "", "host": "", "type": "ollama", "configured": True,
+           "site": "https://ollama.com/download", "models": [], "embed": []}
+    monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": False}])
+    out = client.get("/api/ui/models/found").json()
+    assert out["found"] == [] and out["programs"] == [{"name": "ollama", "label": "Ollama", "site": row["site"]}]
+    monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": True}])
+    llm_providers._awake["ollama"] = (time.monotonic(), False)
+    out = client.get("/api/ui/models/found").json()
+    assert out["found"][0]["name"] == "ollama" and out["programs"] == []
+    assert not llm_providers._awake                                      # just switched on: nobody remembers it off
+    assert {s["name"] for s in model_choice.services() if s["free"]} == set(model_choice.FREE)

@@ -33,6 +33,10 @@ def _step(provider: str, model: str, **extra) -> dict:
 
 
 DEFAULT_CHAINS: dict[str, dict] = {
+    # The conversation; «fast» is the work in the background. A home saved before the two were split: see ``chains``.
+    "chat": {"label": "Talking with you", "steps": [
+        _step("llamacpp", "locale"), _step("ollama", "gemma4:e4b"), _step("gemini", "gemini-flash-lite-latest"),
+        _step("gemini", "gemini-flash-latest")]},
     # llama-server first (brainstorm D17: slots + saved context); skipped at once when it is not running.
     # Gemini by alias (…-latest): Google retires dated models for new keys (2.0-flash, 2.5-flash-lite in 2026-10).
     "fast": {"label": "Fast", "steps": [
@@ -60,7 +64,7 @@ DESCRIBE_PROMPT = ("Describe this image for someone who cannot see it: what is i
 
 # Oracle's own use cases: id → (label, chain, thinking, help). Internal slot names (AgentBundle) in SLOTS.
 ORACLE_USECASES: dict[str, tuple[str, str, str, str]] = {
-    "oracle.general": ("General use", "fast", "auto",
+    "oracle.general": ("General use", "chat", "auto",
                         "Chat, classification, tool choice, memory."),
     "oracle.reasoning": ("Reasoning", "strong", "true", "Long analyses and complex reasoning."),
     "oracle.code": ("Code", "code", "auto", "Code generation and fixing in chat."),
@@ -278,8 +282,48 @@ def chains() -> dict[str, dict]:
             continue
         steps = [s for s in (raw.get("steps") or []) if isinstance(s, dict)
                  and str(s.get("provider") or "").strip() and str(s.get("model") or "").strip()]
-        out[str(name)] = {"label": str(raw.get("label") or name), "steps": steps}
+        out[str(name)] = {"label": str(raw.get("label") or name), "steps": steps, **{k: True for k in ("set", "auto") if raw.get(k)}}
+    if "chat" not in out and "fast" in out:      # saved before the conversation had its own list: it was this one
+        out["chat"] = {**out["fast"], "label": DEFAULT_CHAINS["chat"]["label"], "steps": [dict(s) for s in out["fast"]["steps"]]}
     return out
+
+
+def steps_of(chain: str, own_mode: str = "follow") -> list[dict]:
+    """The steps of a chain as they answer. A list never written on the page Models (``set``) starts with the model of
+    the older «brain mode» external, when that is on (``own_mode`` = the mode of the single use): what the page shows
+    is what answers."""
+    from core.services import external_agent, llm_providers
+    entry = chains().get(chain) or {"steps": []}
+    steps = entry["steps"]
+    if entry.get("set") or chain in (EMBEDDING_CHAIN, "vision") or own_mode == "internal":
+        return steps
+    cfg = external_agent.settings_now()
+    if cfg["agent"] != "claude" or (cfg["mode"] != "external" and own_mode != "external"):
+        return steps
+    if steps and llm_providers.type_of(steps[0]["provider"]) == "claude_cli":
+        return steps
+    provider = next((n for n, p in llm_providers.providers().items() if p["type"] == "claude_cli"), "")
+    if not provider:
+        return steps
+    first = _step(provider, cfg["model"] or "sonnet")
+    return [first, *[s for s in steps if (s["provider"], s["model"]) != (first["provider"], first["model"])]]
+
+
+def first_step(uc: str) -> dict | None:
+    """The step that would answer *uc* now (configured, available, not out of quota)."""
+    from core.services import llm_providers
+    return next((s for s in chain_steps(uc) if not exhausted_until(s["provider"], s["model"])
+                 and llm_providers.available(s["provider"], s["model"])[0]), None)
+
+
+def rest(uc: str, step: dict, seconds: int = 60) -> None:
+    """*step* just failed: skip it for a moment, when another one can answer *uc*."""
+    from core.services import llm_providers
+    others = [s for s in chain_steps(uc) if s != step and not exhausted_until(s["provider"], s["model"])
+              and llm_providers.available(s["provider"], s["model"])[0]]
+    if others:
+        with _lock:
+            _exhausted[(step["provider"], step["model"])] = time.time() + seconds
 
 
 _agent_usecases: dict[str, dict] = {}
@@ -360,7 +404,7 @@ def note_usecase(uc: str) -> None:
 
 def usecase_config(uc: str) -> dict:
     """Effective config of a use case: ``{id, chain, thinking, mode, declared}`` (overrides → declaration →
-    «General use»). An unknown chain name falls back to «General use»'s chain."""
+    «General use»). An unknown chain name falls back to the background work's chain."""
     from core.services import oracle_settings
     uc = str(uc or GENERAL).strip().lower()
     declared = declared_usecases()
@@ -371,13 +415,13 @@ def usecase_config(uc: str) -> dict:
     overrides = overrides if isinstance(overrides, dict) else {}
     general = {**declared[GENERAL], **(overrides.get(GENERAL) or {})}
     own = dict(overrides.get(uc) or {}) if isinstance(overrides.get(uc), dict) else {}
-    base = decl if decl and decl.get("chain") else general
-    chain = str(own.get("chain") or base.get("chain") or general["chain"])
     all_chains = chains()
+    # Not declared, or a chain that is gone: work of a module in the background, never the owner's conversation.
+    spare = "fast" if uc != GENERAL and "fast" in all_chains else general["chain"]
+    chain = str(own.get("chain") or (decl or {}).get("chain") or spare)
     if chain not in all_chains:
-        logger.warning("[🔄] event=llm_usecase_unknown_chain use_case=%s chain=%s fallback=%s",
-                       uc, chain, general["chain"])
-        chain = general["chain"]
+        logger.warning("[🔄] event=llm_usecase_unknown_chain use_case=%s chain=%s fallback=%s", uc, chain, spare)
+        chain = spare
     mode = str(own.get("mode") or (decl or {}).get("mode") or "follow")
     return {"id": uc, "chain": chain, "thinking": str(own.get("thinking") or (decl or general).get("thinking")
                                                       or "auto").lower(),
@@ -386,7 +430,7 @@ def usecase_config(uc: str) -> dict:
 
 def chain_steps(uc: str) -> list[dict]:
     cfg = usecase_config(uc)
-    return chains().get(cfg["chain"], {}).get("steps", [])
+    return steps_of(cfg["chain"], cfg["mode"])
 
 
 # ── Thinking per step ──────────────────────────────────────────────────────────
@@ -462,7 +506,7 @@ class ChainAgent:
         """(index, step, agent) of the usable steps now: provider configured/available, not exhausted."""
         cfg = usecase_config(self.use_case)
         out = []
-        for i, step in enumerate(chains().get(cfg["chain"], {}).get("steps", [])):
+        for i, step in enumerate(steps_of(cfg["chain"], cfg["mode"])):
             if exhausted_until(step["provider"], step["model"]):
                 continue
             from core.services import llm_providers

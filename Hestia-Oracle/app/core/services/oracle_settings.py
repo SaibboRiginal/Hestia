@@ -55,7 +55,7 @@ def _definitions() -> list[dict]:
         setting(PROVIDERS_KEY, "Providers", "object", DEFAULT_PROVIDERS, group="Models", order=0,
                 editor="llm_providers",
                 help="Where the models run: on this computer or on online services."),
-        setting(CHAINS_KEY, "Model chains", "object", DEFAULT_CHAINS, group="Models", order=1,
+        setting(CHAINS_KEY, "Models for each job", "object", DEFAULT_CHAINS, group="Models", order=1,
                 editor="llm_chains",
                 help="Which models answer, in order: when one runs out, the next one takes over until the first is back."),
         setting(USECASES_KEY, "Module uses", "object", {}, group="Models", order=2, editor="llm_usecases",

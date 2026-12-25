@@ -276,8 +276,10 @@ ui = PluginClient("oracle", title="Assistant", icon="brain", color="purple", kin
                   description="How the assistant works: requests, models used, tokens and costs, documents, memory.",
                   version=os.getenv("ORACLE_SERVICE_VERSION", "1.0.0"))
 ui.webui(entry="oracle.js", api_prefix="/api/ui/",
-         pages=[page("brain", "Requests and models", element="oracle-brain", icon="brain", order=120,
-                     help="What Oracle does: latest requests (domain, tools, model, times), Claude Code status; Usage tab (calls, tokens, cache and costs per module and conversation) and Models tab (providers, model chains, use chosen by each module)."),
+         pages=[page("models", "Models", element="oracle-models", icon="brain", order=119,
+                     help="Which models do each job (talking, thinking hard, code, photos, background work, memories), in order, from any service or computer, and the services themselves: key, address, state."),
+                page("brain", "Consumption", element="oracle-brain", icon="chart", order=120,
+                     help="What the assistant does: latest requests (domain, tools, model, times), Claude Code status, and how much it uses (calls, tokens, cache and costs per module and conversation)."),
                 page("documents", "Shared files", element="oracle-documents", icon="file", order=121, place="assistant",
                      help="The files you shared with {assistant} (in chat or from here): search them like the chat does, add new ones, keep them forever or delete them.")],
          widgets=[widget("usage-today", "Model usage today", element="oracle-usage-widget", sizes=["s", "m", "l"],
@@ -334,31 +336,12 @@ def ui_code():
     return {"status": "ok", **state, **runs()}
 
 
-# ── Brain → Models and Usage tabs (dossier docs/work/2026-10-19-oracle-blocks §D-E) ──────────────────
-_MODEL_PARTS = {"providers": _oracle_settings.PROVIDERS_KEY, "chains": _oracle_settings.CHAINS_KEY,
-                "usecases": _oracle_settings.USECASES_KEY}
-
-
+# ── Pages Models and Usage (dossiers docs/work/2026-10-19-oracle-blocks §D-E, 2026-12-24-clear-model-choice) ──
 class SetupPull(BaseModel):
     model: str
     provider: str = "ollama"
     url: str = ""        # an Ollama found on another computer of the house that is not a provider yet
     use: str = ""        # chat | embedding: what it is chosen for
-
-
-class UiModelsWrite(BaseModel):
-    value: dict
-
-
-@app.get("/api/ui/models")
-def ui_models():
-    """Providers (no keys), standards, chains with each step's state, use cases by module, modes."""
-    from core.services import llm_chains, llm_providers
-    return {"status": "ok", "providers": llm_providers.public_view(),
-            "types": [{"value": k, "label": v} for k, v in llm_providers.TYPES.items()],
-            "chains": llm_chains.chains_view(), "usecases": llm_chains.usecases_view(),
-            "overrides": _oracle_settings.settings.get(_oracle_settings.USECASES_KEY, {}) or {},
-            "modes": [{"value": m, "label": label} for m, label in llm_chains.MODES]}
 
 
 @app.get("/api/ui/models/list")
@@ -388,6 +371,100 @@ def ui_models_list_refresh(provider: str):
 
 
 # ── Any local model: search, versions, download (docs/work/2026-12-24-any-local-model), element <hxk-models> ──
+# ── The page «Models»: one list per job, the services behind them (docs/work/2026-12-24-clear-model-choice part 2) ──
+class UiSteps(BaseModel):
+    steps: list[dict]
+
+
+class UiService(BaseModel):
+    label: str = ""
+    url: str = ""
+
+
+def _choice(fn, *args) -> dict:
+    """Run a change of the page and answer with the page as it is after it."""
+    from core.services import model_choice
+    try:
+        fn(*args)
+    except model_choice.ChoiceError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+    return {"status": "ok", **model_choice.view()}
+
+
+@app.get("/api/ui/models/choice")
+def ui_models_choice():
+    """Every job with its ordered models, and every service with its state (never a key)."""
+    from core.services import model_choice
+    return {"status": "ok", **model_choice.view()}
+
+
+@app.post("/api/ui/models/start")
+def ui_models_start():
+    """The page inside the guided setup: the lists nobody touched get the models of what is connected, then the page."""
+    from core.services import model_start
+    return _choice(model_start.fill)
+
+
+@app.put("/api/ui/models/choice/{row}")
+def ui_models_choice_save(row: str, req: UiSteps):
+    """The new list of a job: ``{steps: [{provider, model, thinking?}]}``."""
+    from core.services import model_choice
+    return _choice(model_choice.save, row, req.steps)
+
+
+@app.post("/api/ui/models/choice/{use_case}/own")
+def ui_models_choice_own(use_case: str):
+    """A list only for this use, starting as a copy of the one it follows."""
+    from core.services import model_choice
+    return _choice(model_choice.give_own, use_case)
+
+
+@app.delete("/api/ui/models/choice/{row}")
+def ui_models_choice_drop(row: str):
+    """The use with a list of its own goes back to the list of its job."""
+    from core.services import model_choice
+    return _choice(model_choice.drop_own, row)
+
+
+@app.put("/api/ui/models/services/{name}")
+def ui_models_service_save(name: str, req: UiService):
+    """Connect a service (a known one, or any address of the usual standard) or change its name and address."""
+    from core.services import model_choice
+    return _choice(model_choice.save_service, name, req.label, req.url)
+
+
+@app.delete("/api/ui/models/services/{name}")
+def ui_models_service_drop(name: str):
+    """Disconnect a service: its models leave every list."""
+    from core.services import model_choice
+    return _choice(model_choice.drop_service, name)
+
+
+@app.post("/api/ui/models/services/{name}/test")
+def ui_models_service_test(name: str):
+    """Does it answer? ``{ok, detail}`` in plain words, without spending tokens where there is a list to read. When it
+    does, the lists nobody touched yet use it too."""
+    from core.services import llm_setup, model_start
+    out = llm_setup.test(name)
+    if out.get("ok"):
+        _choice(model_start.fill)
+    return {"status": "ok", "ok": bool(out.get("ok")), "detail": out.get("detail") or ""}
+
+
+@app.get("/api/ui/models/found")
+def ui_models_found(hosts: str = ""):
+    """The programs for local models that answer now, on this computer and on the computers named in ``hosts``; when
+    none does, ``programs`` = the ones to install."""
+    from core.services import llm_providers, llm_setup
+    rows = llm_setup.runtimes(0, hosts)
+    llm_providers.forget_installed()             # what was off a moment ago may be on: the lists look again
+    return {"status": "ok", "found": [{**{k: r[k] for k in ("name", "label", "url", "host", "type", "configured")},
+                                       "models": len(r["models"]) + len(r["embed"])}
+                                      for r in rows if r["found"]],
+            "programs": [] if hosts or any(r["found"] for r in rows) else
+            [{k: r[k] for k in ("name", "label", "site")} for r in rows]}
+
+
 @app.get("/api/ui/models/library")
 def ui_models_library(q: str = "", use: str = "chat", provider: str = "ollama", url: str = ""):
     """Models that can be downloaded, read live: the Ollama library and Hugging Face. Without text also the
@@ -431,63 +508,9 @@ def ui_models_library_cancel(body: dict):
         raise HTTPException(status_code=exc.status, detail=str(exc))
 
 
-@app.put("/api/ui/models/{part}")
-def ui_models_write(part: str, req: UiModelsWrite):
-    """Marko's edit from the page Models (providers | chains | usecases): stored through Themis."""
-    from core.services import llm_providers
-    key = _MODEL_PARTS.get(part)
-    if not key:
-        raise HTTPException(status_code=404, detail="part must be providers | chains | usecases")
-    value = req.value
-    if part == "providers":
-        bad = [n for n, p in value.items() if not isinstance(p, dict) or p.get("type") not in llm_providers.TYPES]
-        if bad or not value:
-            raise HTTPException(status_code=400, detail=f"unknown standard for: {', '.join(bad) or 'empty'}")
-    elif part == "chains":
-        if not value or any(not isinstance(c, dict) or not isinstance(c.get("steps"), list) for c in value.values()):
-            raise HTTPException(status_code=400, detail="every chain needs a list of steps")
-    elif part == "usecases":
-        if any(not isinstance(v, dict) for v in value.values()):
-            raise HTTPException(status_code=400, detail="every use case needs an object")
-    if not _oracle_settings.settings.put(key, value, actor="user", reason=tr("WebUI Brain → Models")):
-        raise HTTPException(status_code=502, detail="Themis did not accept the change")
-    return {"status": "ok", "key": key}
-
-
-class SetupTest(BaseModel):
-    provider: str
-    model: str = ""
-
-
-class SetupApply(BaseModel):
-    recipe: Literal["locale", "cloud", "both", "claude"]
-    local_model: str = ""
-    local_provider: str = "ollama"
-    cloud: list[str] = Field(default_factory=list)
-    cloud_models: dict[str, list[str] | str] = Field(default_factory=dict)
-    embedding: dict[str, Any] = Field(default_factory=dict)   # {steps: [{provider, model, url?…}]} memory models in order
-    local_runtime: dict[str, str] = Field(default_factory=dict)   # {url, type, label}: a program on another computer
-    modes: dict[str, dict[str, Any]] = Field(default_factory=dict)   # per mode (strong, code, vision): {steps: [...]} its own list, or one model
-    order: list[dict[str, str]] = Field(default_factory=list)   # «Chosen» in the user's order: [{provider, model}]
-
-
 class SetupMachine(BaseModel):
     address: str = ""
     name: str = ""
-
-
-@app.get("/api/llm/setup/catalog")
-def llm_setup_catalog(vram_gb: float = 0, ram_gb: float = 0, hosts: str = ""):
-    """Guided setup «Brain»: recommended models for this hardware, installed ones, cloud providers (no keys)."""
-    from core.services import llm_setup
-    return {"status": "ok", **llm_setup.catalog(vram_gb, ram_gb, hosts)}
-
-
-@app.post("/api/llm/setup/test")
-def llm_setup_test(req: SetupTest):
-    """«Test»: one tiny real call to a provider → ``{ok, detail}`` in plain words."""
-    from core.services import llm_setup
-    return {"status": "ok", **llm_setup.test(req.provider, req.model)}
 
 
 @app.post("/api/llm/setup/reload-keys")
@@ -498,15 +521,11 @@ def llm_setup_reload_keys():
 
 
 @app.post("/api/llm/setup/apply")
-def llm_setup_apply(req: SetupApply):
-    """The user's choice in the setup → ``oracle.chains`` (+ brain mode for «claude») through Themis."""
-    from core.services import llm_setup
-    result = llm_setup.apply(req.recipe, req.local_model, req.cloud, local_provider=req.local_provider,
-                             cloud_models=req.cloud_models, embedding=req.embedding, local_runtime=req.local_runtime,
-                             modes=req.modes, order=req.order)
-    if not result.get("ok"):
-        raise HTTPException(status_code=502, detail=result.get("detail"))
-    return {"status": "ok", **result}
+def llm_setup_apply():
+    """«Next» on the models of the guided setup: ``{ok, detail}`` in plain words; the local models chosen and not here
+    yet start to download."""
+    from core.services import model_start
+    return {"status": "ok", **model_start.confirm()}
 
 
 @app.post("/api/llm/setup/pull")
@@ -552,10 +571,11 @@ def ui_models_provider_key(name: str, body: dict):
     if name not in llm_providers.providers():
         raise HTTPException(status_code=404, detail=tr("Save the new provider first, then its key."))
     try:
-        send_keys("oracle", {llm_providers.key_env(name): clean_key(body.get("key"))})
+        env = "ORACLE_KEY_CLAUDE" if llm_providers.type_of(name) == "claude_cli" else llm_providers.key_env(name)
+        send_keys("oracle", {env: clean_key(body.get("key"))})
     except ConnectError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
-    return {"status": "ok", "key_set": bool(llm_providers.api_key(name))}
+    return {"status": "ok", "key_set": bool(os.getenv(env))}
 
 
 @app.post("/api/ui/models/quota/reset")
@@ -1828,9 +1848,10 @@ def llm_generate_endpoint(req: dict, request: Request):
     rule as the chat), the module sends only the data and what to say. Default false: a plain tool call.
     ``use_case`` (declared by the module in its Hub registration) picks the chain (setting oracle.usecases,
     default «General use»); the chain tries its steps in order and skips the ones out of quota.
-    Returns: {"response": "...", "model": "...", "provider": "...", "use_case": "...", "chain": "..."}
+    Returns: {"response": "...", "model": "...", "model_label": "<the name people read>", "provider": "...", "use_case": "...", "chain": "..."}
     """
     from core.services import llm_chains
+    from core.services.model_names import model_label
     prompt = str(req.get("prompt") or "").strip()
     if not prompt:
         raise HTTPException(status_code=400, detail="prompt required")
@@ -1839,15 +1860,16 @@ def llm_generate_endpoint(req: dict, request: Request):
     if voice:
         prompt = f"{_prompt_config.prompt('module_voice_instruction')}\n\n{prompt}"
     from core.services import external_agent
-    if external_agent.mode_for(use_case) == "external":
+    # With a list of the page Models its own steps answer (the subscription too): one shot needs no tools.
+    if external_agent.mode_for(use_case) == "external" and not external_agent.by_list(use_case):
+        cfg = external_agent.brain(use_case)
         try:   # external agent, one shot without tools
             text = external_agent.ask(prompt, system=_prompt_config.system_identity() if voice else "",
                                       use_case=use_case)
-            cfg = external_agent.brain()
-            return {"response": text, "model": cfg["model"], "provider": cfg["agent"], "use_case": use_case,
+            return {"response": text, "model": cfg["model"], "model_label": model_label("claude", cfg["model"]), "provider": cfg["agent"], "use_case": use_case,
                     "chain": f"agent:{cfg['agent']}"}
         except external_agent.AgentError as exc:
-            if external_agent.brain()["fallback"] != "internal":
+            if not external_agent.falls_back(use_case):
                 raise HTTPException(status_code=503, detail=f"external agent: {exc}")
             logger.warning("[🔄] event=llm_generate_external_failed use_case=%s fallback=internal error=%s",
                            use_case, str(exc)[:200])
@@ -1866,7 +1888,7 @@ def llm_generate_endpoint(req: dict, request: Request):
         logger.exception("event=unhandled_error_llm_generate_endpoint use_case=%s", use_case)
         raise HTTPException(status_code=500, detail=why(exc))
     step = llm_chains.last_answered() or {}
-    return {"response": text, "model": step.get("model", ""), "provider": step.get("provider", ""),
+    return {"response": text, "model": step.get("model", ""), "model_label": model_label(step.get("provider", ""), step.get("model", "")), "provider": step.get("provider", ""),
             "use_case": use_case, "chain": step.get("chain", "")}
 
 

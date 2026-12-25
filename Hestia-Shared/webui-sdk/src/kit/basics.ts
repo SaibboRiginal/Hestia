@@ -167,7 +167,9 @@ export class HxkIcon extends LitElement {
 
 export class HxkButton extends LitElement {
   static properties = { variant: { reflect: true }, icon: {}, disabled: { type: Boolean, reflect: true },
-                        loading: { type: Boolean }, size: { reflect: true } };
+                        loading: { type: Boolean }, size: { reflect: true }, label: { attribute: 'aria-label' } };
+  /** What the button does, for who listens: read again when it changes. */
+  declare label: string;
   declare variant: 'default' | 'primary' | 'ghost' | 'danger';
   declare icon: string;
   declare disabled: boolean;
@@ -191,9 +193,9 @@ export class HxkButton extends LitElement {
     button:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
     .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
   `];
-  constructor() { super(); this.variant = 'default'; this.icon = ''; this.disabled = false; this.loading = false; this.size = 'md'; }
+  constructor() { super(); this.variant = 'default'; this.icon = ''; this.disabled = false; this.loading = false; this.size = 'md'; this.label = ''; }
   render() {
-    const name = this.getAttribute('aria-label') || this.title || (this.textContent?.trim() ? '' : iconName(this.icon));
+    const name = this.label || this.title || (this.textContent?.trim() ? '' : iconName(this.icon));
     return html`<button ?disabled=${this.disabled || this.loading} part="button" aria-label=${name || nothing} title=${this.title ? nothing : name && !this.textContent?.trim() ? name : nothing}>
       ${this.loading ? html`<hxk-icon class="spin" name="refresh"></hxk-icon>` : this.icon ? html`<hxk-icon name=${this.icon}></hxk-icon>` : nothing}
       <slot></slot></button>`;

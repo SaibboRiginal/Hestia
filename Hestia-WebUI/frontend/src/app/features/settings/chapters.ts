@@ -32,7 +32,7 @@ export const CHAPTERS: Chapter[] = [
   { id: 'health', part: 'system', label: tr('How it is going'), icon: 'heart', help: tr('Checks, limits and repairs.'), personal: [],
     modules: ['argus', 'hub'], pages: ['app.system', 'app.setup', 'argus.health', 'argus.performance', 'hub.map', 'hephaestus.repairs'] },
   { id: 'models', part: 'system', label: tr('Models and usage'), icon: 'brain', help: tr('Who thinks for me, and how much it uses.'), personal: [],
-    modules: ['oracle', 'mcp', 'atlas'], pages: ['oracle.brain', 'echo.voice', 'mcp.commands'] },
+    modules: ['oracle', 'mcp', 'atlas'], pages: ['oracle.models', 'oracle.brain', 'echo.voice', 'mcp.commands'] },
   { id: 'links', part: 'system', label: tr('Connections'), icon: 'link', help: tr('Accounts, devices and services.'), personal: [],
     keys: ['chronos.sync.'], modules: ['hecate', 'iris'], pages: ['app.connections', 'app.devices', 'app.machines', 'app.download'] },
   { id: 'copies', part: 'system', label: tr('Updates and copies'), icon: 'refresh', help: tr('New versions, copies of your data, export and import.'), personal: ['transfer'],

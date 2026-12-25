@@ -111,7 +111,7 @@ def test_external_brain_reads_the_notes_of_this_message(monkeypatch):
             runs.append(kw)
             return {"text": "ok", "session_id": "ext-1", "usage": {}}
     monkeypatch.setitem(external_agent._ADAPTERS, "fake", Fake)
-    monkeypatch.setattr(external_agent, "brain", lambda: {"agent": "fake", "model": "m", "fallback": "internal"})
+    monkeypatch.setattr(external_agent, "brain", lambda *_a: {"agent": "fake", "model": "m", "fallback": "internal"})
     external_agent._sessions.clear()
     external_agent._internal_at.clear()
     for text, notes in (("ciao", "NOW: 10:00"), ("e poi?", "NOW: 10:05")):

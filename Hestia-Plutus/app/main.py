@@ -98,7 +98,7 @@ hub = Hub(HUB_API_URL)
 store = Store(hub)
 
 
-# What Expenses asks Oracle for (the chain is chosen by the owner in Oracle → Brain → Models).
+# What Expenses asks Oracle for (the chain is chosen by the owner in the page Models).
 LLM_USECASE = "plutus.reading"
 LLM_USECASES = [llm_usecase(LLM_USECASE, "Expenses · emails and statements", chain="fast",
                             help="Reads the emails or statements the automatic reader doesn't understand and proposes the categories.")]

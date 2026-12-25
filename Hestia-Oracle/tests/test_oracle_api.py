@@ -345,7 +345,7 @@ class TestOracleLlmGenerateEndpoint:
         resp = client.post("/api/llm/generate", json={"prompt": "test"})
 
         assert resp.status_code == 503
-        assert "fast" in resp.json()["detail"] and "ollama/a" in resp.json()["detail"]
+        assert "chat" in resp.json()["detail"] and "ollama/a" in resp.json()["detail"]
 
     def test_usage_reads_archive_store(self, oracle_client, monkeypatch):
         client, _ = oracle_client

@@ -73,6 +73,12 @@ def api_key(name: str) -> str:
     return (os.getenv(key_env(name)) or "").strip()
 
 
+def claude_token_set() -> bool:
+    """Whether the Claude subscription has its code (or a login on this machine)."""
+    from agents.llm_config import load_llm_config
+    return bool(load_llm_config()["claude_cli"]["authed"])
+
+
 def ollama_host() -> str:
     """Ollama base address from infrastructure env (``OLLAMA_URL`` may carry an ``/api/...`` path)."""
     raw = os.getenv("OLLAMA_API_URL") or os.getenv("OLLAMA_URL") or "http://localhost:11434"
@@ -147,8 +153,9 @@ _installed: dict[str, tuple[float, frozenset[str] | None]] = {}
 
 
 def forget_installed() -> None:
-    """A model was downloaded or removed: the next question reads the list again."""
+    """A model was downloaded or removed, a program was just looked for: the next question asks again."""
     _installed.clear()
+    _awake.clear()
 
 
 def missing_model(name: str, model: str) -> bool:
@@ -170,6 +177,25 @@ def missing_model(name: str, model: str) -> bool:
             have = None
         _installed[name] = (now, have)
     return have is not None and want.lower() not in have
+
+
+_awake: dict[str, tuple[float, bool]] = {}
+
+
+def awake(name: str) -> bool:
+    """A program on one of the owner's computers answers now (asked at most every 10 seconds). For what the pages show:
+    a call never asks first, it moves to the next model by itself."""
+    import requests
+    ptype, now = type_of(name), time.monotonic()
+    when, ok = _awake.get(name, (0.0, False))
+    if not when or now - when > 10:
+        try:
+            ok = requests.get(f"{url(name).rstrip('/')}/{'api/version' if ptype == 'ollama' else 'models'}", timeout=2).status_code < 500
+        except Exception as exc:
+            logger.info("[🔄] event=llm_program_off provider=%s error=%s", name, str(exc)[:160])
+            ok = False
+        _awake[name] = (now, ok)
+    return ok
 
 
 def available(name: str, model: str = "") -> tuple[bool, str]:

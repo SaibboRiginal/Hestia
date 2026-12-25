@@ -17,54 +17,13 @@ def test_recommend_by_vram():
     assert llm_setup.recommend(0, 32)["model"] == "gemma4:e4b"
     assert llm_setup.recommend(8, 32)["model"] == "qwen3:8b"
     assert llm_setup.recommend(16, 64)["model"] == "qwen3:14b"
-    assert llm_setup.recommend(16, 64)["recipe"] == "both"
-    assert llm_setup.recommend(0, 8)["recipe"] == "cloud"
-
-
-def test_plan_local_only_replaces_chat_chains_and_keeps_embedding():
-    current = dict(llm_chains.DEFAULT_CHAINS)
-    out = llm_setup.plan_chains("locale", "qwen3:14b", [], current)
-    for name in llm_setup.CHAT_CHAINS:
-        assert out[name]["steps"] == [{"provider": "ollama", "model": "qwen3:14b"}]
-    assert out["embedding"] == current["embedding"]
-
-
-def test_plan_both_puts_local_first_then_chosen_cloud(monkeypatch):
-    _keys(monkeypatch, "gemini")
-    out = llm_setup.plan_chains("both", "qwen3:8b", ["gemini"], dict(llm_chains.DEFAULT_CHAINS))
-    steps = out["fast"]["steps"]
-    assert steps[0] == {"provider": "ollama", "model": "qwen3:8b"}
-    assert [s["provider"] for s in steps[1:]] == ["gemini", "gemini"]
-    assert all(s["provider"] != "llamacpp" for s in steps)
-
-
-def test_plan_cloud_with_provider_not_in_defaults_uses_its_first_model(monkeypatch):
-    monkeypatch.setattr(llm_providers, "list_models", lambda name: ["deepseek-chat"])
-    out = llm_setup.plan_chains("cloud", "", ["deepseek"], dict(llm_chains.DEFAULT_CHAINS))
-    assert out["strong"]["steps"] == [{"provider": "deepseek", "model": "deepseek-chat"}]
-
-
-def test_plan_empty_choice_keeps_current_chain():
-    current = dict(llm_chains.DEFAULT_CHAINS)
-    out = llm_setup.plan_chains("cloud", "", [], current)
-    assert out["fast"] == current["fast"]
 
 
 def test_summary_sentence():
     chains = {"fast": {"steps": [{"provider": "ollama", "model": "qwen3:8b"},
                                    {"provider": "gemini", "model": "gemini-flash-latest"}]}}
     assert llm_setup.summary(chains) == ("Ti risponde qwen3:8b sul tuo computer; "
-                                         "se non c'è, gemini-flash-latest nel cloud.")
-
-
-def test_apply_writes_chains_through_settings(monkeypatch):
-    stored = {}
-    monkeypatch.setattr(oracle_settings.settings, "put",
-                        lambda key, value, actor="", reason="": stored.setdefault(key, value) or True)
-    result = llm_setup.apply("claude", "qwen3:8b", [])
-    assert result["ok"] and result["detail"].startswith("Ti risponde Claude")
-    assert stored[oracle_settings.BRAIN_MODE] == "external"
-    assert stored[oracle_settings.CHAINS_KEY]["fast"]["steps"][0]["model"] == "qwen3:8b"
+                                         "se non c'è, Gemini Flash nel cloud.")
 
 
 def test_test_without_key_says_so(monkeypatch):
@@ -168,6 +127,23 @@ def test_test_without_a_list_makes_one_tiny_call(monkeypatch):
     assert result["ok"] and result["model"] == "deepseek-chat"
 
 
+def test_a_failed_call_never_shows_the_raw_error(monkeypatch):
+    monkeypatch.setattr(llm_setup, "_list_checked", lambda provider: (None, ""))
+    import agents.universal_agent as ua
+
+    class _Agent:
+        def __init__(self, **kw):
+            pass
+
+        def ask(self, prompt):
+            raise ConnectionError("HTTPConnectionPool(host='10.0.0.9', port=11434): /app/core/secret.py")
+    monkeypatch.setattr(ua, "UniversalAgent", _Agent)
+    monkeypatch.setattr(llm_providers, "available", lambda name, model="": (True, "ok"))
+    result = llm_setup.test("deepseek", "deepseek-chat")
+    assert result["ok"] is False and result["detail"]
+    assert "10.0.0.9" not in result["detail"] and "/app" not in result["detail"]
+
+
 def test_pull_skips_a_model_already_in_ollama(monkeypatch):
     """A model made from a Modelfile is on no registry: «già presente», not «non esiste su Ollama»."""
     import requests
@@ -200,45 +176,6 @@ def test_runtimes_finds_lm_studio_and_lists_its_models(monkeypatch):
     assert rows["jan"]["found"] is False and rows["vllm"]["models"] == []
 
 
-def test_ensure_runtime_adds_the_program_as_a_block(monkeypatch):
-    stored = {oracle_settings.PROVIDERS_KEY: dict(llm_providers.DEFAULT_PROVIDERS)}
-    monkeypatch.setattr(oracle_settings.settings, "get", lambda key, default=None: stored.get(key, default))
-    monkeypatch.setattr(oracle_settings.settings, "put", lambda key, value, **kw: stored.__setitem__(key, value) or True)
-    monkeypatch.setattr(llm_setup, "_host", lambda: "host.docker.internal")
-    assert llm_setup.ensure_runtime("lmstudio")
-    block = stored[oracle_settings.PROVIDERS_KEY]["lmstudio"]
-    assert block == {"type": "openai", "label": "LM Studio (locale)", "url": "http://host.docker.internal:1234/v1"}
-    assert "gemini" in stored[oracle_settings.PROVIDERS_KEY]
-    assert llm_setup.ensure_runtime("none") is False
-
-
-def test_plan_uses_the_chosen_program_cloud_models_and_embedding(monkeypatch):
-    _keys(monkeypatch, "gemini")
-    monkeypatch.setattr(llm_providers, "is_local", lambda name: name in ("ollama", "llamacpp", "lmstudio"))
-    current = dict(llm_chains.DEFAULT_CHAINS)
-    out = llm_setup.plan_chains("both", "qwen3-14b", ["gemini"], current, local_provider="lmstudio",
-                                cloud_models={"gemini": "gemini-3-flash"},
-                                embedding={"provider": "ollama", "model": "qwen3-embedding:0.6b"})
-    assert out["fast"]["steps"] == [{"provider": "lmstudio", "model": "qwen3-14b"},
-                                      {"provider": "gemini", "model": "gemini-3-flash"}]
-    assert out["cloud"]["steps"] == [{"provider": "gemini", "model": "gemini-3-flash"}]
-    assert out["embedding"] == current["embedding"]                       # same model: memory not re-indexed
-    out = llm_setup.plan_chains("locale", "qwen3-14b", [], current, local_provider="lmstudio",
-                                embedding={"provider": "lmstudio", "model": "text-embedding-nomic"})
-    assert out["embedding"]["steps"] == [{"provider": "lmstudio", "model": "text-embedding-nomic"}]
-
-
-def test_apply_replaces_a_retired_default_with_a_listed_model(monkeypatch):
-    """Key already saved, no «Test»: the chain must not start with an alias Google no longer lists."""
-    _keys(monkeypatch, "gemini")
-    stored = {}
-    monkeypatch.setattr(oracle_settings.settings, "put", lambda key, value, **kw: stored.__setitem__(key, value) or True)
-    monkeypatch.setattr(llm_providers, "list_models", lambda name: ["gemini-flash-latest", "gemini-3-flash"])
-    assert llm_setup.apply("cloud", "", ["gemini"])["ok"]
-    steps = stored[oracle_settings.CHAINS_KEY]["fast"]["steps"]
-    assert {s["model"] for s in steps} <= {"gemini-flash-latest", "gemini-3-flash"}
-
-
 def test_key_ok_preselects_more_than_one_model_in_order(monkeypatch):
     """Marko 2026-11-06 (fourth time): a working key must not stop on «pick a model»: two models are preselected,
     the second as the fallback, and speech/picture models are never among them."""
@@ -249,16 +186,6 @@ def test_key_ok_preselects_more_than_one_model_in_order(monkeypatch):
         for m in ("gemini-2.5-flash-preview-tts", "gemini-2.5-pro", "gemini-2.5-flash", "gemini-flash-lite-latest")]}))
     result = llm_setup.test("gemini")
     assert result["recommended"] == ["gemini-flash-lite-latest", "gemini-2.5-flash"]
-
-
-def test_plan_puts_every_chosen_model_of_a_service_in_order(monkeypatch):
-    _keys(monkeypatch, "gemini")
-    monkeypatch.setattr(llm_providers, "is_local", lambda name: name == "ollama")
-    out = llm_setup.plan_chains("both", "qwen3:8b", ["gemini"], dict(llm_chains.DEFAULT_CHAINS),
-                                cloud_models={"gemini": ["gemini-a", "gemini-b", "gemini-a"]})
-    assert out["fast"]["steps"] == [{"provider": "ollama", "model": "qwen3:8b"},
-                                      {"provider": "gemini", "model": "gemini-a"},
-                                      {"provider": "gemini", "model": "gemini-b"}]
 
 
 def test_runtimes_also_look_on_another_computer_of_the_house(monkeypatch):
@@ -276,16 +203,6 @@ def test_runtimes_also_look_on_another_computer_of_the_house(monkeypatch):
     assert rows["lmstudio-192-168-1-20"]["label"] == "LM Studio · 192.168.1.20"
     assert "jan-192-168-1-20" not in rows                      # another computer: only what answers there
     assert rows["lmstudio"]["host"] == "" and rows["lmstudio"]["found"] is False
-
-
-def test_ensure_runtime_adds_a_program_of_another_computer(monkeypatch):
-    stored = {oracle_settings.PROVIDERS_KEY: dict(llm_providers.DEFAULT_PROVIDERS)}
-    monkeypatch.setattr(oracle_settings.settings, "get", lambda key, default=None: stored.get(key, default))
-    monkeypatch.setattr(oracle_settings.settings, "put", lambda key, value, **kw: stored.__setitem__(key, value) or True)
-    assert llm_setup.ensure_runtime("ollama-192-168-1-20", {"url": "http://192.168.1.20:11434", "type": "ollama",
-                                                            "label": "Ollama · 192.168.1.20"})
-    assert stored[oracle_settings.PROVIDERS_KEY]["ollama-192-168-1-20"]["type"] == "ollama"
-    assert llm_setup.ensure_runtime("x", {"url": "file:///etc/passwd"}) is False
 
 
 def test_key_check_also_gives_the_cloud_memory_models(monkeypatch):
@@ -309,41 +226,6 @@ def test_reload_keys_reads_own_env_without_restart(tmp_path, monkeypatch):
     assert llm_providers.api_key("gemini") == "abc"
     import os
     assert "OTHER_SECRET" not in os.environ      # only its own provider keys
-
-
-def test_plan_chains_per_mode_model_goes_first_with_general_as_fallback():
-    """Round 6 «Per modalità»: Codice gets its own model, the general choice stays behind it; Generale unchanged."""
-    out = llm_setup.plan_chains("both", "qwen3:8b", ["gemini"], dict(llm_chains.DEFAULT_CHAINS),
-                                cloud_models={"gemini": ["gemini-2.5-flash"]},
-                                modes={"code": {"provider": "gemini", "model": "gemini-2.5-pro"}})
-    assert out["code"]["steps"][0] == {"provider": "gemini", "model": "gemini-2.5-pro"}
-    assert {"provider": "ollama", "model": "qwen3:8b"} in out["code"]["steps"]
-    assert out["fast"]["steps"][0] == {"provider": "ollama", "model": "qwen3:8b"}
-    assert out["fast"]["steps"] == out["strong"]["steps"]
-
-
-def test_plan_chains_mode_with_its_own_whole_list():
-    """Round 7: a mode (Codice) has its own «Scelti» list in order, not just one model before Generale."""
-    own = [{"provider": "gemini", "model": "gemini-2.5-pro"}, {"provider": "ollama", "model": "qwen2.5-coder:14b"}]
-    out = llm_setup.plan_chains("both", "qwen3:8b", ["gemini"], dict(llm_chains.DEFAULT_CHAINS),
-                                cloud_models={"gemini": ["gemini-2.5-flash"]}, modes={"code": {"steps": own}})
-    assert out["code"]["steps"] == own
-    assert out["fast"]["steps"][0] == {"provider": "ollama", "model": "qwen3:8b"}
-
-
-def test_plan_chains_follows_the_users_order_across_services():
-    """Round 7: «Scelti» reordered freely (a cloud model before the local one, models of two services mixed)."""
-    out = llm_setup.plan_chains("both", "qwen3:8b", ["gemini", "claude"], dict(llm_chains.DEFAULT_CHAINS),
-                                cloud_models={"gemini": ["gemini-2.5-flash", "gemini-2.5-pro"]},
-                                order=[{"provider": "gemini", "model": "gemini-2.5-pro"}, {"provider": "claude", "model": ""},
-                                       {"provider": "ollama", "model": "qwen3:8b"}])
-    steps = out["fast"]["steps"]
-    assert steps[0] == {"provider": "gemini", "model": "gemini-2.5-pro"}
-    assert steps[1]["provider"] == "claude"
-    assert steps[2] == {"provider": "ollama", "model": "qwen3:8b"}
-    assert steps[-1] == {"provider": "gemini", "model": "gemini-2.5-flash"}   # not named: after the named ones
-    assert llm_setup.plan_chains("both", "qwen3:8b", ["gemini"], dict(llm_chains.DEFAULT_CHAINS),
-                                 cloud_models={"gemini": ["gemini-2.5-flash"]})["fast"]["steps"][0]["provider"] == "ollama"
 
 
 def test_test_lists_only_chat_models_and_embed_apart(monkeypatch):

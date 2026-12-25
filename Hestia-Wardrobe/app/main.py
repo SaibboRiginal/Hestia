@@ -955,7 +955,7 @@ except NameError:
 
 
 # ── Hub registration ─────────────────────────────────────────────────────────
-# LLM use cases: the chain (it must see images) is chosen in Oracle → Brain → Models.
+# LLM use cases: the chain (it must see images) is chosen in the page Models.
 LLM_USECASES = [llm_usecase("wardrobe.photo", "Wardrobe · item photos", chain="vision",
                             help="Describes the photo of a new item (name, category, colours, style).")]
 
