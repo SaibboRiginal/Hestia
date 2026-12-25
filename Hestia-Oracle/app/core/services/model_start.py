@@ -46,8 +46,11 @@ def _local_chat(service: dict, job: str, cloud: bool) -> list[str]:
         return good[:1]
     if cloud and (job == "vision" or name != "ollama"):
         return []                                         # the cloud does it: nothing heavy to download for this
+    if job == "vision":
+        size = next(m["size_gb"] for tier in llm_setup.CATALOG for m in tier["chat"] if m["model"] == EYES)
+        return [] if model_library.fit(size, hw) in ("heavy", "disk") else [EYES]
     advice = llm_setup.recommend(hw.get("vram_gb") or 0, hw.get("ram_gb") or 0)["model"]
-    return [EYES if job == "vision" else advice] if advice else []
+    return [advice] if advice else []
 
 
 def _cloud_chat(service: dict, job: str) -> list[str]:
@@ -96,7 +99,9 @@ def fill() -> bool:
             near = [] if name == "cloud" else [{"provider": s["name"], "model": m} for s in home
                                                 for m in _local_chat(s, job, bool(far))]
             steps = near + far if job == "fast" and (hw.get("vram_gb") or 0) >= LOCAL_FIRST_VRAM else far + near
-        if steps and steps != chain["steps"]:
+        # A job nothing here can do stays without a model: the list Hestia is born with would download gigabytes that a
+        # small computer cannot run.
+        if (steps or name in model_choice.JOBS and name != llm_chains.EMBEDDING_CHAIN) and steps != chain["steps"]:
             new[name] = {"label": chain["label"], "steps": steps, "set": True, "auto": True}
     if not new:
         return False

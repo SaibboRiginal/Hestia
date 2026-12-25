@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -39,3 +39,9 @@ Owner: Archive (copy), Hephaestus (containers), installers. No new setting. Sche
 - [x] Everything on again by itself after a power cut; ruined database rebuilt from the copy
 - [ ] The same on an ARM machine that starts with nothing
 - [ ] On Marko's Raspberry with the next version (thread «Preparare il Raspberry passo passo»)
+
+## v1.1 Found by the from-zero runs
+- With no cloud connected yet, a 4 GB computer kept the lists Hestia is born with: «Next» would download 6.6 GB it cannot
+  run. A job nothing here can do now has no model.
+- «The models are ready»: the first message waited in line behind the modules' background work and gave up after two
+  minutes. It now counts as the owner's request (it goes first) and has five minutes.

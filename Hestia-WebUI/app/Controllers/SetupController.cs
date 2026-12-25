@@ -41,7 +41,7 @@ public class SetupController : ControllerBase
     [HttpPost("{**path}")]
     public Task<IActionResult> Post(string path, [FromBody] JsonElement? body = null)
         => Posts.Contains(path)
-            ? Forward(HttpMethod.Post, path, body is JsonElement b ? b : new { }, path.StartsWith("brain/") || path.StartsWith("voice/") || path == "tunnel" || path.StartsWith("update/") ? 180 : 60)
+            ? Forward(HttpMethod.Post, path, body is JsonElement b ? b : new { }, path == "brain/hello" ? 310 : path.StartsWith("brain/") || path.StartsWith("voice/") || path == "tunnel" || path.StartsWith("update/") ? 180 : 60)
             : Task.FromResult<IActionResult>(NotFound());
 
     private async Task<IActionResult> Forward(HttpMethod method, string path, object? body, double timeout,

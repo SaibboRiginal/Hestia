@@ -65,10 +65,10 @@ class Passphrase(BaseModel):
 
 def hub_caller(hub_api_url: str):
     def call(service: str, path: str, method: str = "GET", body: dict | None = None, query: dict | None = None,
-             timeout: float = 30) -> dict:
+             timeout: float = 30, headers: dict | None = None) -> dict:
         try:
             resp = requests.post(f"{hub_api_url}/route/{service}/{path.lstrip('/')}",
-                                 json={"method": method, "headers": {}, "query": query or {}, "body": body,
+                                 json={"method": method, "headers": headers or {}, "query": query or {}, "body": body,
                                        "timeout_seconds": timeout}, timeout=timeout + 5)
             resp.raise_for_status()
         except requests.RequestException as exc:

@@ -77,7 +77,31 @@ class Owner:
         print(f"ok  {self.step}")
 
     def press(self, name: str) -> None:
-        self.page.get_by_role("button", name=t(name), exact=True).first.click()
+        self.press_named(t(name))
+
+    def open_job(self, index: int) -> None:
+        """Opens or closes a job of the models."""
+        self.page.locator(".job").nth(index).locator(".top button").click()
+        self.page.wait_for_timeout(500)
+
+    def only_chat_model(self, index: int) -> None:
+        """This job keeps the smallest model alone: a bigger one would be downloaded for nothing."""
+        job = self.page.locator(".job").nth(index)
+        if job.locator(".who b").inner_text() == CHAT_MODEL and not job.get_by_text(t("then {0}").split("{0}")[0]).count():
+            return
+        self.open_job(index)
+        if not job.locator(".step", has_text=CHAT_MODEL).count():
+            job.get_by_role("button", name=t("Add {0}").replace("{0}", CHAT_MODEL), exact=True).click()
+        until("the small model is in the list", job.locator(".step", has_text=CHAT_MODEL).count, 30)
+        others = job.locator(".step").filter(has_not_text=CHAT_MODEL)
+        while others.count():
+            left = others.count()
+            others.first.get_by_role("button", name=t("Remove {0}").split("{0}")[0]).click()
+            until("the bigger model leaves the list", lambda: others.count() < left, 30)
+        self.open_job(index)
+
+    def press_named(self, name: str) -> None:
+        self.page.get_by_role("button", name=name, exact=True).first.click()
 
 
 def first(page: Page) -> None:
@@ -86,24 +110,24 @@ def first(page: Page) -> None:
     me.at("Hi, I'm"); me.go()
     me.at("What's your name?"); page.locator("input.hx-input").first.fill(OWNER); me.go()
 
-    me.at("With which models does it think?")
-    page.get_by_role("tab", name=t("Local")).click()
-    here = page.locator("app-setup-chain").get_by_text(CHAT_MODEL, exact=True)
-    if not here.count():
+    me.at("With which models do I think?")
+    page.locator(".job").first.locator(".who b").wait_for(timeout=60_000)   # the lists fill themselves from what answers
+    if CHAT_MODEL not in page.locator(".job").first.inner_text():
+        me.open_job(0)
+        me.press("Download another model")
         page.locator("input.search").fill(CHAT_MODEL)
-        page.locator("hxk-models .m .head", has_text="qwen3").first.wait_for(timeout=60_000)
-        row = page.locator("hxk-models .m", has_text="qwen3").first
+        row = page.locator("hxk-models .m", has=page.locator(".head", has_text="qwen3")).first
+        row.wait_for(timeout=60_000)
         if row.locator(".head").get_attribute("aria-expanded") != "true":
             row.locator(".head").click()
         size = row.locator(".v", has_text="0.6b").first
         size.wait_for(timeout=60_000)
         size.get_by_role("button", name=t("Download")).click()
-        until("the chat model is downloaded and chosen", lambda: page.locator(".navrow button").last.is_enabled(), 600)
-    else:
-        here.first.click()
+        until("the chat model is downloaded and chosen", lambda: page.locator(".job").first.locator(".step", has_text=CHAT_MODEL).count(), 600)
+        me.open_job(0)
+    for index in range(page.locator(".job").count() - 1):       # the last one is the memory: its own model
+        me.only_chat_model(index)
     me.go()
-
-    me.at("With which model does it remember?"); me.go()
     me.at("The models are ready")
     until("the first words of the assistant", lambda: page.get_by_text(t("Written with")).count(), 600)
     me.go()
@@ -130,7 +154,7 @@ def first(page: Page) -> None:
 
 def kept() -> dict:
     state = routed("hephaestus", "api/setup/state")
-    return {"completed": state["completed"], "backup": state["backup"]["passphrase"], "recipe": state["brain"]["recipe"]}
+    return {"completed": state["completed"], "backup": state["backup"]["passphrase"], "brain": state["brain"]["done"]}
 
 
 def after(page: Page) -> None:
@@ -140,7 +164,7 @@ def after(page: Page) -> None:
     until("every module is on again by itself", lambda: not down(), 300)
     until("the site answers", lambda: urllib.request.urlopen(WEB, timeout=5).status == 200, 120)
     state = until("the choices are still there", kept, 120)
-    assert state["completed"] and state["backup"] and state["recipe"], "a choice of the setup is gone"
+    assert state["completed"] and state["backup"] and state["brain"], "a choice of the setup is gone"
     page.goto(WEB)
     page.wait_for_timeout(6000)
     assert "/setup" not in page.url, "the setup starts again"

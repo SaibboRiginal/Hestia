@@ -877,7 +877,8 @@ confirms on the card; `models_in_use` says what answers now and what could be ch
 **A new home** (`core/services/model_start.py`): the lists nobody touched fill themselves from what is connected, a
 suited model for each job (Claude by size, a service's own light and strong models, the local model that fits the
 computer; background work on the graphics card from 8 GB; one memory model only). It runs when the setup opens and when
-a service passes its try. A list chosen by the owner, before or now, is never touched.
+a service passes its try. A list chosen by the owner, before or now, is never touched. A job nothing connected can do on
+this computer stays without a model: a 4 GB Raspberry Pi never downloads 6.6 GB it cannot run.
 
 ## WebUI plugin: Cervello (core module, Sistema section)
 

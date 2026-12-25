@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from hestia_common import origin
+
 from app.setup import secrets
 from app.setup.service import SetupService
 
@@ -299,13 +301,13 @@ def test_the_models_step_is_done_only_when_somebody_can_answer(tmp_path):
 def test_brain_hello_is_written_by_the_chosen_models(tmp_path):
     """Round 7: «I modelli sono pronti» shows the assistant's own first message (Oracle, use case hephaestus.setup)."""
     seen = []
-    def hub_call(svc, path, method="GET", body=None, query=None, timeout=30):
-        seen.append((svc, path, body.get("use_case")))
+    def hub_call(svc, path, method="GET", body=None, query=None, timeout=30, headers=None):
+        seen.append((svc, path, body.get("use_case"), origin.parse(headers)["level"]))
         return {"response": "Ciao, sono pronta.", "model": "gemini-flash-latest", "model_label": "Gemini Flash", "provider": "gemini"}
     repo = _repo(tmp_path)
     out = SetupService(repo, tmp_path / "data", hub_call=hub_call).brain_hello()
     assert out == {"ok": True, "text": "Ciao, sono pronta.", "model": "Gemini Flash", "provider": "gemini"}
-    assert seen == [("oracle", "/api/llm/generate", "hephaestus.setup")]
+    assert seen == [("oracle", "/api/llm/generate", "hephaestus.setup", "user")]      # the owner waits: before the background work
     def down(*a, **k):
         raise RuntimeError("503")
     assert SetupService(repo, tmp_path / "data", hub_call=down).brain_hello()["ok"] is False
