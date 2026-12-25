@@ -305,7 +305,8 @@ app.include_router(_llm_setup.downloads().router())
 def ui_activity(limit: int = 30):
     """Recent chat turns (newest first) + last real user interaction (page Brain)."""
     ts = _LAST_USER_ACTIVITY["ts"]
-    rows = activity_log.recent(limit)
+    from core.services.model_names import turn_named
+    rows = [turn_named(row) for row in activity_log.recent(limit)]
     return {"status": "ok", "count": len(rows), "turns": rows, "last_user_activity_ts": ts or None,
             "idle_seconds": int(time.time() - ts) if ts else None}
 
@@ -314,29 +315,23 @@ def ui_activity(limit: int = 30):
 def ui_stats(days: int = 14):
     """LLM use from the in-memory llm_stats: per day (tokens, cost), today per use case/model, and the
     rolling averages per use case (prompt size, cache hit, speed). Counted since Oracle started."""
+    from core.services.model_names import named, use_label
     out = llm_stats.daily(days)
-    for row in out["today_by_model"]:
-        row["label"] = _use_case_label(row["use_case"])
-    use_cases = [{"use_case": uc, "label": _use_case_label(uc), **row}
+    out["today_by_model"] = [{**named(row), "label": use_label(row["use_case"])} for row in out["today_by_model"]]
+    use_cases = [{**named({"use_case": uc, **row}), "label": use_label(uc)}
                  for uc, row in sorted(llm_stats.summary().items())]
     return {"status": "ok", **out, "use_cases": use_cases}
-
-
-def _use_case_label(use_case: str) -> str:
-    """Italian name of a use case (declared by Oracle or by its module) or of an agent slot."""
-    from core.services import llm_chains
-    if use_case == "claude_code":
-        return "Claude Code (Forge)"
-    use_case = llm_chains.SLOTS.get(use_case, use_case)
-    entry = llm_chains.declared_usecases().get(use_case)
-    return entry["label"] if entry else use_case
 
 
 @app.get("/api/ui/code")
 def ui_code():
     """Claude Code ("code" use case): ready or why not, plus the recent Forge runs."""
     from core.services.claude_code_runner import runs, status
-    return {"status": "ok", **status(), **runs()}
+    from core.services.model_names import model_label
+    state = status()
+    if state.get("model"):
+        state["model_label"] = model_label("claude", state["model"]) if state["model"] != "default" else tr("The program's own")
+    return {"status": "ok", **state, **runs()}
 
 
 # ── Brain → Models and Usage tabs (dossier docs/work/2026-10-19-oracle-blocks §D-E) ──────────────────
@@ -372,7 +367,24 @@ def ui_models_list(provider: str, use: str = ""):
     from core.services import llm_providers
     if not llm_providers.get(provider):
         raise HTTPException(status_code=404, detail="unknown provider")
-    return {"status": "ok", "provider": provider, "use": use, "models": llm_providers.list_models(provider, use)}
+    from core.services import claude_program
+    newer = llm_providers.type_of(provider) == "claude_cli" and claude_program.refresh()
+    options = llm_providers.model_options(provider, use)
+    return {"status": "ok", "provider": provider, "use": use, "models": [o["value"] for o in options],
+            "options": options, "updating": bool(newer)}
+
+
+@app.post("/api/ui/models/list/refresh")
+def ui_models_list_refresh(provider: str):
+    """«Update the list»: look now for the newest models of the Claude subscription (its program is renewed when there
+    is a newer one, in the background); every other service is simply read again."""
+    from core.services import claude_program, llm_providers
+    if not llm_providers.get(provider):
+        raise HTTPException(status_code=404, detail="unknown provider")
+    if llm_providers.type_of(provider) != "claude_cli":
+        return {"status": "ok", "updating": False}
+    claude_program.forget()
+    return {"status": "ok", "updating": claude_program.refresh(force=True)}
 
 
 # ── Any local model: search, versions, download (docs/work/2026-12-24-any-local-model), element <hxk-models> ──
@@ -557,12 +569,17 @@ def ui_models_quota_reset(provider: str = "", model: str = ""):
 @app.get("/api/ui/usage")
 def ui_usage(group: str = "module", days: int = 7, module: str = "", session_id: str = "", use_case: str = ""):
     """Tab Usage: same as ``GET /api/llm/usage``."""
-    return llm_usage_endpoint(group=group, days=days, module=module, session_id=session_id, use_case=use_case)
+    return _named_rows(llm_usage_endpoint(group=group, days=days, module=module, session_id=session_id, use_case=use_case))
+
+
+def _named_rows(data: dict) -> dict:
+    from core.services.model_names import named
+    return {**data, "rows": [named(r) for r in data.get("rows") or [] if isinstance(r, dict)]}
 
 
 @app.get("/api/ui/usage/calls")
 def ui_usage_calls(days: int = 7, module: str = "", session_id: str = "", use_case: str = "", limit: int = 100):
-    return llm_usage_calls_endpoint(days=days, module=module, session_id=session_id, use_case=use_case, limit=limit)
+    return _named_rows(llm_usage_calls_endpoint(days=days, module=module, session_id=session_id, use_case=use_case, limit=limit))
 
 
 # ── Documents page (SPEC §A4): documents in Archive, same search and archiving pipeline as the chat ─────────
@@ -825,7 +842,18 @@ def ui_documents_delete(document_id: str):
 def llm_models_endpoint(provider: str = "ollama", use: str = ""):
     """Model choices of a named provider (chain editor in Models); ``use`` = chat | embedding → only those that fit."""
     from core.services import llm_providers
-    return {"provider": provider, "options": [{"value": m, "label": m} for m in llm_providers.list_models(provider, use)]}
+    return {"provider": provider, "options": llm_providers.model_options(provider, use)}
+
+
+@app.get("/api/llm/brain/models")
+def llm_brain_models_endpoint(agent: str = "claude"):
+    """Choices of «External agent model» (Themis ``options_source``)."""
+    from core.services import claude_program
+    from core.services.model_names import model_label
+    if agent == "codex":
+        return {"options": [{"value": v, "label": label} for v, label in _oracle_settings.CODEX_MODELS]}
+    claude_program.refresh()
+    return {"options": [{"value": r["value"], "label": model_label("claude", r["value"])} for r in claude_program.models()]}
 
 
 @app.get("/api/llm/providers")

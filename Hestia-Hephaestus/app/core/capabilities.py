@@ -15,11 +15,11 @@ except ModuleNotFoundError:  # local runs without PYTHONPATH
 # What Forge asks Oracle for: the built-in engine ``oracle`` walks this use case's chain
 # (chosen by the owner in Oracle → Brain → Models; a ``claude`` step there also sets Claude Code's model).
 FORGE_USECASE = "forge.code"
-LLM_USECASES = [llm_usecase(FORGE_USECASE, "Forge · development", chain="code",
-                            help="The model that writes the code when Forge uses the Oracle engine."),
-                llm_usecase("forge.review", "Forge · automatic review", chain="strong",
+LLM_USECASES = [llm_usecase(FORGE_USECASE, "Development · writing the code", chain="code",
+                            help="The model that writes the code, when the development does not use Claude Code."),
+                llm_usecase("forge.review", "Development · automatic review", chain="strong",
                             help="The independent reviewer that reads diff and tests before you approve."),
-                llm_usecase("forge.plan", "Forge · split into pieces", chain="strong",
+                llm_usecase("forge.plan", "Development · split into pieces", chain="strong",
                             help="Splits a big job into pieces and chooses for each one whether it is simple or hard."),
                 llm_usecase("hephaestus.updates", "What's new in an update", chain="fast",
                             help="Rewrites in plain words what's new in a new version before asking whether to install it."),

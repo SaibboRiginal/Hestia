@@ -3,7 +3,7 @@
  * .env as ORACLE_KEY_<NAME>), reusable chains of provider/model steps (order = fallback, quota state per step),
  * every use case declared by a module → chain / mode / thinking. Saves through Themis (PUT /api/ui/models/<part>).
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 import { API } from './util';
 
 type Opt = { value: string; label: string };
@@ -28,12 +28,12 @@ function slug(s: string): string {
 export class OracleModels extends HestiaElement {
   static properties = { ...HestiaElement.properties, data: { state: true }, error: { state: true }, providers: { state: true },
                         chains: { state: true }, overrides: { state: true }, dirty: { state: true }, saving: { state: true },
-                        models: { state: true }, advanced: { state: true }, library: { state: true } };
+                        models: { state: true }, advanced: { state: true }, library: { state: true }, updating: { state: true } };
   declare data: any; declare error: string; declare providers: Record<string, any>; declare chains: Record<string, any>;
   declare overrides: Record<string, any>; declare dirty: Record<string, boolean>; declare saving: string;
-  declare models: Record<string, string[]>; declare advanced: boolean;
+  declare models: Record<string, Opt[]>; declare advanced: boolean;
   /** The chain whose search of new local models is open ('' = none). */
-  declare library: string;
+  declare library: string; declare updating: string;
 
   static styles = [...HestiaElement.styles, css`
     .section { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -52,7 +52,7 @@ export class OracleModels extends HestiaElement {
 
   constructor() {
     super(); this.data = null; this.error = ''; this.providers = {}; this.chains = {}; this.overrides = {};
-    this.dirty = {}; this.saving = ''; this.models = {}; this.advanced = false; this.library = '';
+    this.dirty = {}; this.saving = ''; this.models = {}; this.advanced = false; this.library = ''; this.updating = '';
   }
 
   connectedCallback() {
@@ -98,8 +98,36 @@ export class OracleModels extends HestiaElement {
     this.asking.add(key);                                   // no second request while this one runs
     const r = await this.host.api('GET', `${API}/models/list`, { query: { provider, use } });
     this.asking.delete(key);
-    this.models = { ...this.models, [key]: r.ok ? r.data.models || [] : [] };
+    this.models = { ...this.models, [key]: r.ok ? r.data.options || [] : [] };
+    if (r.ok && r.data.updating) this.readAgain(provider);
   }
+
+  /** A newer list is on its way (a download in the background): read it again when it is here, at most 5 minutes. */
+  private readAgain(provider: string, left = 15) {
+    if (this.waiting.has(provider)) return;
+    this.waiting.add(provider);
+    window.setTimeout(async () => {
+      if (!this.isConnected) { this.waiting.delete(provider); return; }
+      const r = await this.host.api('GET', `${API}/models/list`, { query: { provider, use: 'chat' } });
+      this.waiting.delete(provider);
+      if (r.ok) this.models = { ...this.models, [`${provider}|chat`]: r.data.options || [] };
+      if (r.ok && r.data.updating && left > 1) this.readAgain(provider, left - 1);
+      else if (this.updating === provider) { this.updating = ''; this.host.toast(tr('List of models updated'), 'success'); }
+    }, 20000);
+  }
+
+  private async updateList(provider: string) {
+    this.updating = provider;
+    const r = await this.host.api('POST', `${API}/models/list/refresh`, { query: { provider } });
+    if (r.ok && r.data.updating) { this.readAgain(provider); return; }
+    this.updating = '';
+    if (!r.ok) { this.host.toast(tr('I could not update the list. Try again in a moment.'), 'warning'); return; }
+    const next = { ...this.models }; delete next[`${provider}|chat`]; this.models = next;
+    await this.loadModels(provider, 'chat');
+    this.host.toast(tr('List of models updated'), 'success');
+  }
+
+  private waiting = new Set<string>();
 
   private asking = new Set<string>();
 
@@ -111,7 +139,7 @@ export class OracleModels extends HestiaElement {
     const out: Record<string, any> = {};
     for (const p of Object.keys(this.providers)) {
       const list = this.models[`${p}|${use}`];
-      if (list) out[p] = list.map(m => ({ value: m, label: m }));
+      if (list) out[p] = list;
     }
     return out;
   }
@@ -162,7 +190,7 @@ export class OracleModels extends HestiaElement {
     const p = this.providers[name];
     const live = (this.data?.providers || []).find((x: any) => x.name === name) || {};
     const set = (k: string, v: any) => { this.providers = { ...this.providers, [name]: { ...p, [k]: v } }; this.touch('providers'); };
-    return html`<hxk-card heading=${p.label || name} subtitle=${name}>
+    return html`<hxk-card heading=${tr(p.label || name)}>
       <hxk-button slot="actions" variant="ghost" icon="trash" @click=${() => this.removeProvider(name)}>${tr("alt::Remove")}</hxk-button>
       <div class="grid2">
         <hxk-field label=${tr("Visible name")} .value=${p.label} @change=${(e: CustomEvent) => set('label', e.detail)}></hxk-field>
@@ -175,6 +203,8 @@ export class OracleModels extends HestiaElement {
         <hxk-badge tone=${live.available ? 'success' : 'warning'}>${live.available ? tr('m::ready') : tr('not ready')}</hxk-badge>
         ${!live.available && live.detail ? html`<span class="muted">${live.detail}</span>` : nothing}
       </div>
+      ${live.name && p.type === 'claude_cli' ? html`<div class="actions"><hxk-button variant="ghost" icon="refresh" ?disabled=${this.updating === name}
+        @click=${() => this.updateList(name)}>${this.updating === name ? tr('Looking for new models…') : tr('Update the list of models')}</hxk-button></div>` : nothing}
       ${live.name && !['ollama', 'claude_cli'].includes(p.type) ? this.keyRow(name, live, !!live.key_set) : nothing}
     </hxk-card>`;
   }
@@ -208,7 +238,7 @@ export class OracleModels extends HestiaElement {
 
   private chainCard(name: string) {
     const c = this.chains[name];
-    const provOpts = Object.entries<any>(this.providers).map(([n, p]) => ({ value: n, label: p.label || n }));
+    const provOpts = Object.entries<any>(this.providers).map(([n, p]) => ({ value: n, label: tr(p.label || n) }));
     const embedding = this.useOf(name) === 'embedding';
     return html`<hxk-card heading=${c.label || name} subtitle=${embedding ? tr('For the memory: finding notes and documents again') : ''}>
       <hxk-button slot="actions" variant="ghost" icon="trash" @click=${() => this.removeChain(name)}>${tr("Delete")}</hxk-button>
@@ -225,7 +255,7 @@ export class OracleModels extends HestiaElement {
   /** The Ollama programs among the providers: where a searched model can be downloaded. */
   private get ollamas() {
     return Object.entries<any>(this.providers).filter(([n, p]) => p.type === 'ollama' && (this.data?.providers || []).some((x: any) => x.name === n))
-      .map(([n, p]) => ({ provider: n, label: p.label || n }));
+      .map(([n, p]) => ({ provider: n, label: tr(p.label || n) }));
   }
 
   /** A model chosen from the search goes at the end of the list (the order is changed there), once. */
@@ -287,8 +317,8 @@ export class OracleModels extends HestiaElement {
 
   private usecases() {
     const groups: Record<string, any[]> = {};
-    for (const u of this.data?.usecases || []) (groups[u.module || tr('other')] ||= []).push(u);
-    return Object.entries(groups).map(([mod, rows]) => html`<hxk-card heading=${mod}>${rows.map(u => this.ucRow(u))}</hxk-card>`);
+    for (const u of this.data?.usecases || []) (groups[u.module || ''] ||= []).push(u);
+    return Object.entries(groups).map(([mod, rows]) => html`<hxk-card heading=${mod ? moduleLabel(mod) : tr('Other')}>${rows.map(u => this.ucRow(u))}</hxk-card>`);
   }
 
   private saveBar(part: 'providers' | 'chains' | 'usecases') {

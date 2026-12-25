@@ -4699,7 +4699,7 @@ paths:
           schema: { type: string, example: chat }
       responses:
         "200":
-          description: "{options: [{value, label}]} — Ollama installed models, Gemini curated list, Anthropic Models API, OpenAI-compatible /models, Claude CLI haiku/sonnet/opus"
+          description: "{options: [{value, label}]} — Ollama installed models, Gemini curated list, Anthropic Models API, OpenAI-compatible /models, the models the Claude program lists for the subscription"
           content:
             application/json:
               schema: { type: object }
@@ -4735,6 +4735,17 @@ paths:
           description: "Every step of the chain failed or is out of quota (detail names the chain and each step)"
         "504":
           description: "The caller's deadline (Hub header X-Hestia-Deadline) passed while the call waited for the local model: it was not run"
+
+  /api/llm/brain/models:
+    get:
+      tags: [Oracle]
+      summary: Models of the external agent (choices of the setting oracle.brain.model), read live from the program
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: agent, in: query, required: false, schema: {type: string, default: claude}, description: "claude | codex"}
+      responses:
+        "200": {description: "{options: [{value, label}]}"}
 
   /api/llm/providers:
     get:
@@ -5000,7 +5011,19 @@ paths:
         - {name: provider, in: query, required: true, schema: {type: string}}
         - {name: use, in: query, required: false, description: "chat | embedding: only the models that fit", schema: {type: string}}
       responses:
-        "200": {description: "{status, provider, use, models: [string]}"}
+        "200": {description: "{status, provider, use, models: [string], options: [{value, label, note}], updating: bool (a newer list of the subscription's models is on its way)}"}
+        "404": {description: Unknown provider}
+
+  /oracle/api/ui/models/list/refresh:
+    post:
+      tags: [Oracle]
+      summary: Look now for a newer list of the subscription's models, in the background (real path /api/ui/models/list/refresh)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: provider, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, updating}"}
         "404": {description: Unknown provider}
 
   /oracle/api/ui/models/library:

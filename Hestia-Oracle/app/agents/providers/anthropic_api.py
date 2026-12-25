@@ -35,7 +35,6 @@ class AnthropicProvider(LLMProvider):
         {"key": "timeout_sec", "type": "int", "label": "Timeout (seconds)", "default": 180},
     )
     CAPABILITIES = frozenset({"chat", "tools", "stream", "vision", "thinking"})
-    MODELS = ("claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5")
 
     def __init__(self, config: dict[str, Any] | None = None):
         super().__init__(config)
@@ -48,14 +47,14 @@ class AnthropicProvider(LLMProvider):
         return True, "ok"
 
     def list_models(self) -> list[str]:
-        if self.available()[0]:
-            try:
-                ids = [m.id for m in self.client.models.list()]
-                if ids:
-                    return ids
-            except Exception as exc:
-                logger.warning("[🔄] event=anthropic_list_models_failed error=%s using=builtin", exc)
-        return list(self.MODELS)
+        """The service's own list, newest first; without a key there is nothing to choose yet."""
+        if not self.available()[0]:
+            return []
+        try:
+            return [m.id for m in self.client.models.list()]
+        except Exception as exc:
+            logger.warning("[🔄] event=anthropic_list_models_failed error=%s", exc)
+            return []
 
     @property
     def client(self):

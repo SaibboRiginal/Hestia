@@ -33,7 +33,7 @@ export class OracleUsageWidget extends HestiaElement {
       <div class="big">${num(t.calls)} <span class="small muted" style="font-weight:400">${tr("calls")}</span></div>
       <div class="small muted">${num(t.input_tokens)} / ${num(t.output_tokens)} ${tr("token")}${t.cost_usd ? ` · ${cost(t.cost_usd)}` : ''}</div>
       ${size === 's' ? nothing : rows.length
-        ? rows.slice(0, size === 'm' ? 2 : 6).map(r => html`<div class="r"><span class="truncate">${r.label || r.use_case} · ${r.model}</span>
+        ? rows.slice(0, size === 'm' ? 2 : 6).map(r => html`<div class="r"><span class="truncate">${r.label} · ${r.model_label || r.model}</span>
             <span>${num(r.calls)}</span></div>`)
         : html`<div class="small muted">${tr("No calls today.")}</div>`}
     </div>`;

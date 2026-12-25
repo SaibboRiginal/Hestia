@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-25
+
+- The models have names people understand on every page (no more internal names), and the Claude ones are read live from Anthropic: a new model shows without waiting for a new Hestia, chosen from the list instead of typed → `docs/work/2026-12-24-clear-model-choice/` [ext-chat]
+
 ## 2026-12-24
 
 - The day in one tap: a new first page for phone, tablet and computer with the assistant, big living cards and your favourites in your order, and beside it the path of the day, ready every morning, where each thing is done with one tap; what to wear, the face, how the training went and what you ate take a few taps and nothing to type. The past shows only what you really did, the home dresses up on holidays and your look follows you on every device → `docs/work/2026-12-24-day-in-one-tap/` [ext-chat]

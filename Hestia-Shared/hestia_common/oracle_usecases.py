@@ -8,7 +8,7 @@ provider or a model.
 
     from hestia_common.oracle_usecases import usecase, capabilities as llm_capabilities
 
-    LLM_USECASES = [usecase("scout.listings", "Scout · reading listings", chain="fast",
+    LLM_USECASES = [usecase("scout.listings", "House hunting · reading listings", chain="fast",
                             help="Extracts the listing data from the mails.")]
     payload["capabilities"].update(llm_capabilities(LLM_USECASES))
     ... json={"prompt": prompt, "use_case": "scout.listings"}
