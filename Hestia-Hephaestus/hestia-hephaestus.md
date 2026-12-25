@@ -565,3 +565,5 @@ On the phone the lists of the Development page stay inside the screen and their 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): `setup/db_rescue.py`: for ten minutes after a start, a database that stops saying its files are ruined is moved aside and made again, only when a safety copy exists; Archive fills it. The setup state, `.env` and Forge files are written with `safe_file`.
+
+**2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): a development stopped by Claude's limit resumes at the hour Claude says (`claude_limit.resets_at`), not always at the weekly reset; the first message of the guided setup says when the models are back if their limit is used up.

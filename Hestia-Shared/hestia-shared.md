@@ -777,3 +777,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): `host.openConnection(id, true)` opens a card and begins its sign-in (`<hxk-connections>` `start`); `back` hands the card what a provider's page answered. Every press on a card says where the site is open (`?browser=`): a connector reads it with `connections.browser_address()` to be brought back there (Google).
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): `hestia_common.safe_file` (`write_text`, `write_json`, `settle`): the content is on the disk before the change of name, so a power cut leaves the old file or the new one, never half. Italian texts of the safety copy and of the installers.
+
+**2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `hestia_common.claude_limit`: `reached(text)` and `resets_at(text)` for the words of Claude's program about its limits (used by Oracle and Hephaestus).

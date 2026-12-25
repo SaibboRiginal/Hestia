@@ -23,3 +23,9 @@
 - [x] The answer of «Test» never carries the raw error of a service (note 111 of the code analysis)
 - [x] «Connect»: services with a free part first with the mark, programs to install only when none is found, «Search again»
 - [ ] The owner looks at it with the next version
+
+## Part 4 — after the owner's real run (2026-12-25)
+- [x] «Remove this service» and «Remove the key» ask their question in the guided setup too (the hosts were only in the shell)
+- [x] «Save and try» with the Claude limit used up: access good, back at the hour Claude says; same words read by the chat and the developments
+- [x] Heading in plain words
+- [ ] Remove and order the models without opening anything, and what fills the lists: drawing shown, waiting for his choice
