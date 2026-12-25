@@ -2,7 +2,7 @@
  * <hxk-models> — any local model, searched, measured and downloaded where it is chosen
  * (docs/work/2026-12-24-any-local-model; Marko 2026-12-24: «if I want to download a model, it must download it»).
  *
- * One element for the guided setup (Models, Memory, Listening, Voice), Brain → Models and Voice → Engines. It talks to
+ * One element for the guided setup (Models, Memory, Listening, Voice), page Models and Voice → Engines. It talks to
  * the module that owns the use, same doors: Oracle (`/api/ui/models/library…`) or Echo (`/api/voice/library…`): the recommended models first, then what the Ollama library and Hugging Face have for the
  * text typed. A row opens on its versions, each with its size and whether it suits the computer; «Download» starts there
  * and shows its progress, «Stop» gives it up.

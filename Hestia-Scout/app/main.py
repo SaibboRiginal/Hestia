@@ -56,7 +56,7 @@ except ModuleNotFoundError:
 
 logger, log_buffer = setup_service_logging("hestia_scout")
 
-# What Scout asks Oracle for (the chain is chosen by the owner in Oracle → Brain → Models).
+# What Scout asks Oracle for (the chain is chosen by the owner in the page Models).
 LLM_USECASES = [llm_usecase("scout.listings", "House hunting · reading listings", chain="fast",
                             help="Reads the data of the listings from the emails of the portals.")]
 

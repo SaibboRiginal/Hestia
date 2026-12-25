@@ -42,6 +42,8 @@ from core.services.chat_classifier import ChatClassifier, QUICK_CHAT_CONFIDENCE_
 from core.services import stream_emitter
 from core.services import user_questions
 from core.services import chat_sessions
+from core.services import model_choice
+from core.services import oracle_settings
 from core.services import prompt_config
 from core.services.context_builder import ContextBuilder
 from core.services.memory_intent import (
@@ -1359,7 +1361,7 @@ class OracleEngine:
                 # Writes the agent already did must not run twice (Cindy 2): the internal loop continues from them.
                 _agent_did = list(getattr(exc, "log", None) or [])
                 _prior_actions = [e for e in _agent_did if e.get("ok")]
-                if external_agent.brain()["fallback"] != "internal":
+                if not external_agent.falls_back(chat_use_case):
                     answer, tokens, tool_log = (tr("⚠️ The external agent did not answer. Try again shortly."),
                                                 [tr("⚠️ The external agent did not answer. Try again shortly.")], _agent_did)
                 else:
@@ -2556,6 +2558,29 @@ class OracleEngine:
         tools.append(ToolDefinition(
             name="chat_list", description=chat_sessions.LIST_DESCRIPTION, parameters=chat_sessions.LIST_PARAMETERS,
             handler=_chat_list_handler, title=tr("Your conversations"), method="GET"))
+
+        # ── Which model does what, asked in words («for the code use Opus»): only a proposal, the owner confirms ──
+        def _models_choose_handler(**kw) -> tuple[bool, dict]:
+            names = kw.get("models")
+            try:
+                value, words = model_choice.wish(str(kw.get("job") or ""), names if isinstance(names, list) else [str(names or "")])
+            except model_choice.ChoiceError as exc:
+                return (False, {"error": str(exc), "models": model_choice.names()})
+            ok, out = self._hub.route_to_service(
+                service="themis", path="api/settings/proposals", method="POST", query={},
+                body={"key": oracle_settings.CHAINS_KEY, "value": value, "reason": words},
+                timeout=self._policy_timeout("action_service_route"), headers=self._trace_headers(session_id))
+            if not ok or not isinstance(out, dict):
+                return (ok, out)
+            # The card says it all: the whole value (every list) is nothing the model needs to read.
+            return (True, {"status": out.get("status"), "change": words, "confirm": out.get("confirm")})
+
+        tools.append(ToolDefinition(
+            name="models_choose", description=model_choice.CHOOSE, parameters=model_choice.CHOOSE_PARAMETERS,
+            handler=_models_choose_handler, writes=True, title=tr("Choose the models"), method="POST"))
+        tools.append(ToolDefinition(
+            name="models_in_use", description=model_choice.IN_USE, parameters={"type": "object", "properties": {}},
+            handler=lambda **_kw: (True, model_choice.in_use()), title=tr("Models in use"), method="GET"))
 
         # ── Asking the user (always available, v3 A): the turn stops on it ─────
         tools.append(ToolDefinition(

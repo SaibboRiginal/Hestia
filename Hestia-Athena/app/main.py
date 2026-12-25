@@ -24,7 +24,7 @@ plugin_client = import_shared_symbol("hestia_common.plugin_client", "PluginClien
 llm_usecase = import_shared_symbol("hestia_common.oracle_usecases", "usecase")
 llm_capabilities = import_shared_symbol("hestia_common.oracle_usecases", "capabilities")
 
-# What Athena asks Oracle for (chains chosen by the owner in Oracle → Brain → Models).
+# What Athena asks Oracle for (chains chosen by the owner in the page Models).
 LLM_USECASES = [
     llm_usecase("athena.strategy", "Thoughts · strategy and memory", chain="strong",
                 help="The assistant's reasoning (proposals, putting the memories in order)."),

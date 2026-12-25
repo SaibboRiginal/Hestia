@@ -153,7 +153,7 @@ user/Argus ──► POST /forge/tasks ──► proposed ─approve─► queue
 
 | Engine | What | Where configured |
 |---|---|---|
-| `oracle` | Built-in agent; each turn goes to Oracle `/api/llm/chat` with use case **`forge.code`** (declared by Hephaestus in its Hub registration), which walks its chain (default `code`: local Ollama first, then cloud steps; quota skip) | **Oracle → Cervello → Modelli**: chain of `forge.code` |
+| `oracle` | Built-in agent; each turn goes to Oracle `/api/llm/chat` with use case **`forge.code`** (declared by Hephaestus in its Hub registration), which walks its chain (default `code`: local Ollama first, then cloud steps; quota skip) | **the page Models**: chain of `forge.code` |
 | `claude` | Claude Code (Pro/Max subscription) run **by Oracle** in the shared task worktree (`POST /api/llm/code`) | **Oracle**: build `--build-arg INSTALL_CLAUDE_CODE=1`, `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` in Oracle's `.env` (plan limits) |
 
 Old names `local`, `cloud`, `builtin`, `ollama` (tasks, settings, agenda rules) are read as `oracle`.
@@ -436,15 +436,14 @@ The context of a Forge task prompt passes through `hestia_common.redact.redact` 
 ## Guided setup «Welcome» (`app/setup/`, dossier `docs/work/2026-10-30-one-click-setup`)
 
 Hephaestus owns the setup's writes because it already has the repo (`/repo`, where the `.env` files are) and the
-Docker socket. Endpoints `/api/setup/*` (state, later, complete, brain/catalog|test|apply|pull|pulls,
+Docker socket. Endpoints `/api/setup/*` (state, later, complete, brain/apply|hello|pulls,
 telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/api/webui/setup/*`) and, for
 `telegram/claim` only, by the Telegram bot.
 
 - `setup/secrets.py`: whitelist `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_ID` (→ `Hestia-Telegram/app/.env`, telegram),
   `CLAUDE_CODE_OAUTH_TOKEN`, `HF_TOKEN`, `ORACLE_KEY_<NAME>` (→ `Hestia-Oracle/app/.env`, oracle), `ECHO_KEY_<NAME>`
   (→ `Hestia-Echo/app/.env`, echo: the speech services' keys of the setup «Voice», `/api/setup/voice/*` forwards to
-  Echo's `/api/voice/setup/*`; `voice/apply` takes per direction a list of steps in order, and `brain/apply` takes
-  `cloud_models {service: [models]}` in order, both passed on as they are),
+  Echo's `/api/voice/setup/*`; `voice/apply` takes per direction a list of steps in order, passed on as it is),
   `HESTIA_BACKUP_PASSPHRASE` (→ root `.env`, archive). Values: one line of printable ASCII; ids numeric; bot token
   in BotFather form. Written atomically (active line, else the commented `# KEY=` line, else appended) and given to the owner of
   the folder (this container is root: on Linux the installer run by the user must read them); a value is
@@ -461,16 +460,12 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
 - Keys in seconds (round 6): for Oracle and Echo provider keys (`ORACLE_KEY_*`, `ECHO_KEY_*`, `service.LIVE`),
   `set_secrets` writes the `.env` and then asks the module to re-read it (`POST /api/llm/setup/reload-keys`,
   `/api/voice/setup/reload-keys` through the Hub); only when that fails or the key name does not come back the
-  container is re-created as below. Each service result says `reloaded`, `recreated`, `applied`; `brain/test`,
-  `brain/apply` and `voice/test` wait for health only after a re-create. `brain/apply` also takes `modes`
-  («By mode»: `potente|codice|visione` → `{provider, model}`, passed to Oracle and kept in the brain state with
-  the memory's `embedding`; an Ollama model named there is downloaded too) and `order` (the «Chosen» list in the
-  user's order, local and cloud mixed: passed to Oracle and kept in the brain state, so the setup shows it again);
-  a mode in `modes` can carry its own `steps` list (Ollama models in it are pulled, kept in the state too).
-  `embedding` is the memory's models in order, `{steps: [{provider, model, url?…}]}` (2026-11-18; one
-  `{provider, model}` from an older page still works): each Ollama one is pulled.
+  container is re-created as below. Each service result says `reloaded`, `recreated`, `applied`; `voice/test` waits
+  for health only after a re-create.
+  `POST /api/setup/brain/apply` (no body, 2026-12-25): the models are chosen on Oracle's page Models inside the setup; this
+  asks Oracle whether somebody can answer (it starts the missing downloads) and keeps `brain {done, summary}` in the state.
   `POST /api/setup/brain/hello`: the assistant's first message for «I modelli sono pronti», asked to Oracle (`voice: true`: Oracle writes as the assistant; the prompt holds only what to say, the data and the format, never a language: Oracle writes in the personal «Lingua»)
-  `/api/llm/generate` with the use case `hephaestus.setup` (chain veloce) → `{ok, text, model, provider}`.
+  `/api/llm/generate` with the use case `hephaestus.setup` (chain `chat`) → `{ok, text, model, provider}` (`model` = the name people read).
   `voice/preview` and `voice/hear` pass the setup's «Ascolta» / «Try speaking» to Echo `/api/voice/setup/*`.
 - `recreate_with_env`: `env_file` is read only when a container is created, so a restart would not see a new key.
   The container is re-created through the Docker API with the same image, mounts, ports, networks/aliases, restart
@@ -481,10 +476,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   at every request: the file says 3 for the 3.7 GB of a Raspberry Pi). Telegram link: a 6-digit one-time code (10
   minutes, 5 tries, compared in constant time); the bot, while `ALLOWED_USER_ID` is empty, forwards a 6-digit
   message to `telegram/claim` and the sender becomes the owner (the bot is re-created 3 s later, after its reply).
-  The brain itself is Oracle's (`/api/llm/setup/*`): Hephaestus writes the keys, waits for Oracle's health, then
-  forwards the choice (local program and model, cloud services with their models, the memory's model) and starts
-  the Ollama downloads (chat model when the program is Ollama + the memory's model when it is Ollama's); LM Studio,
-  Jan, llama.cpp and vLLM already have the model the user picked from their own list.
+  The models themselves are Oracle's (page Models).
 - **Macchine** (§4.0, 2026-10-31): `GET /api/setup/machines` → `{this: {role, hardware}, nodes, brain_on}` (role
   from `hardware.json`, written by the installer: `all` · `centrale` · `satellite`; `hardware.lan_ip`; `brain_on` =
   the address whose Ollama the brain uses, empty = this machine). `POST /api/setup/machines/pair` → Hub

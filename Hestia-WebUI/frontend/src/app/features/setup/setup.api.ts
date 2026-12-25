@@ -10,33 +10,11 @@ export interface SetupState {
   voice_available?: boolean;
   later: string[];
   voice?: { listen?: VoiceStep | VoiceStep[]; speak?: VoiceStep | VoiceStep[] };
-  brain: { recipe?: string; local_model?: string; local_provider?: string; cloud?: string[];
-           cloud_models?: Record<string, string | string[]>; summary?: string;
-           embedding?: { provider?: string; model?: string }; modes?: Record<string, { provider?: string; model?: string; steps?: { provider: string; model: string }[] }>;
-           order?: { provider: string; model: string }[] };
+  /** ``done`` (``recipe`` on a home set up before 1.2): somebody can answer; ``summary`` = who, in one sentence. */
+  brain: { done?: boolean; recipe?: string; summary?: string };
   hardware: { os?: string; ram_gb?: number; gpu?: string; vram_gb?: number; free_gb?: number };
   telegram: { token: boolean; owner: boolean; linked: boolean; code_active: boolean };
   backup: { passphrase: boolean };
-  claude: { token: boolean };
-}
-export interface CatalogModel { model: string; size_gb: number; good: string; }
-/** A chat model a program on this computer already has (size 0 = the program does not say). */
-export interface LocalModel { model: string; size_gb: number; params: string; quant: string; fits: boolean; }
-/** A program for local models (Ollama, LM Studio, Jan, llama.cpp, vLLM): found on its usual port or not. */
-/** ``host`` empty = this computer; else another computer of the house (``type`` ollama | openai). */
-export interface Runtime { name: string; label: string; url: string; site: string; found: boolean; configured: boolean;
-  models: LocalModel[]; embed: string[]; host?: string; type?: string; }
-export interface CloudProvider { name: string; label: string; type: string; key_set: boolean; available: boolean; }
-export interface BrainCatalog {
-  recommended: { tier: string; label: string; chat: CatalogModel[]; model: string; embedding: CatalogModel; recipe: string };
-  installed: string[];
-  local?: LocalModel[];
-  runtimes?: Runtime[];
-  /** The memory's first model now, and all its models in order (each stored vector keeps the model that made it). */
-  embedding?: { provider: string; model: string };
-  embedding_steps?: { provider: string; model: string }[];
-  ollama: boolean;
-  cloud: CloudProvider[];
 }
 /** Any module's download (models through Ollama, voices in Hestia's data folder), as the Download page lists them. */
 /** A speech service of the setup «Voice» (Echo's blocks): local engines first, then cloud ones (key needed). */
@@ -54,16 +32,6 @@ export interface Download { module?: string; id: string; what: string; source?: 
   state: 'queued' | 'running' | 'paused' | 'done' | 'error'; size: number; done: number;
   speed?: number; eta_s?: number | null; error?: string; }
 export interface Outcome { ok: boolean; detail?: string; }
-/** «Try»: the model tried ('' = pick another) and the chat models the service really has. */
-export interface TestOutcome extends Outcome { model?: string; models?: string[]; recommended?: string[]; embed?: string[]; }
-type RuntimeRef = { url?: string; type?: string; label?: string };
-export interface BrainChoice { local_provider: string; cloud_models: Record<string, string[]>;
-  /** Memory models in order (the first is used, the next ones when it is not available); null = unchanged. */
-  embedding: { steps: ({ provider: string; model: string } & RuntimeRef)[] } | null; local_runtime: RuntimeRef;
-  /** «Per mode»: strong / code / vision with their own model (first there, the general choice after). */
-  modes: Record<string, { steps: ({ provider: string; model: string } & RuntimeRef)[] }>;
-  /** «Chosen» in the user's order, local and cloud mixed. */
-  order?: { provider: string; model: string }[]; }
 export interface TunnelState { on: boolean; url: string; detail?: string; phase?: '' | 'start' | 'download' | 'address' | 'ready' | 'error'; }
 
 @Injectable({ providedIn: 'root' })
@@ -77,8 +45,6 @@ export class SetupApi {
   state() { return this.get<SetupState>('state'); }
   later(step: string) { return this.post<SetupState>('later', { step }); }
   complete() { return this.post<SetupState>('complete'); }
-  /** ``hosts``: other computers of the house to look on too. */
-  catalog(hosts: string[] = []) { return this.get<BrainCatalog>('brain/catalog' + (hosts.length ? `?hosts=${encodeURIComponent(hosts.join(','))}` : '')); }
   /** «Listen» on a chosen voice / «Try» of listening, with that provider only (nothing saved). */
   voicePreview(provider: string, voice: string, model = '') {
     return this.post<{ ok: boolean; audio_b64?: string; mime_type?: string; detail?: string }>('voice/preview', { provider, voice, model });
@@ -88,12 +54,8 @@ export class SetupApi {
   }
   /** «The models are ready»: the assistant's first message, written with the models just chosen. */
   hello() { return this.post<{ ok: boolean; text?: string; model?: string; provider?: string; detail?: string }>('brain/hello'); }
-  test(provider: string, key = '', model = '') { return this.post<TestOutcome>('brain/test', { provider, key, model }); }
-  apply(recipe: string, local_model: string, cloud: string[], claude_token: string, choice: BrainChoice) {
-    return this.post<Outcome>('brain/apply', { recipe, local_model, cloud, claude_token, local_provider: choice.local_provider,
-      cloud_models: choice.cloud_models, embedding: choice.embedding || {}, local_runtime: choice.local_runtime || {},
-      modes: choice.modes || {}, order: choice.order || [] });
-  }
+  /** The models are chosen on their own page (saved there at once): here only «done», refused when nobody can answer. */
+  apply() { return this.post<Outcome>('brain/apply'); }
   /** Setup «Voice»: the speech services (Echo), «Try» (a typed key is saved first), the choice → Echo's chains. */
   voiceCatalog(hosts: string[] = []) { return this.get<VoiceCatalog>('voice/catalog' + (hosts.length ? `?hosts=${encodeURIComponent(hosts.join(','))}` : '')); }
   voiceTest(provider: string, key = '') {

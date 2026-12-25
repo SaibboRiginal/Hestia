@@ -31,7 +31,6 @@ CODE_TRIES = 5
 LIVE = {**{m: ("/api/connections/reload-keys", f"{m.upper()}_KEY_") for m in secrets.CONNECTION_MODULES},
         "oracle": ("/api/llm/setup/reload-keys", "ORACLE_KEY_"),
         "echo": ("/api/voice/setup/reload-keys", "ECHO_KEY_")}
-EMBEDDING_MODEL = "qwen3-embedding:0.6b"   # the model of Oracle's default «embedding» chain
 
 
 class SetupService:
@@ -121,7 +120,6 @@ class SetupService:
             "telegram": {**telegram, "linked": telegram["token"] and telegram["owner"],
                          "code_active": self._code_active()},
             "backup": {"passphrase": secrets.is_set(self.repo, "HESTIA_BACKUP_PASSPHRASE")},
-            "claude": {"token": secrets.is_set(self.repo, "CLAUDE_CODE_OAUTH_TOKEN")},
         }
 
     def mark(self, step: str = "", later: bool = False, completed: bool = False, **extra) -> dict[str, Any]:
@@ -227,59 +225,13 @@ class SetupService:
             raise RuntimeError("hub not available")
         return self.hub_call("oracle", path, method=method, body=body, query=query, timeout=timeout)
 
-    def apply_brain(self, recipe: str, local_model: str, cloud: list[str], keys: dict[str, str],
-                    claude_token: str = "", local_provider: str = "ollama",
-                    cloud_models: dict[str, list[str] | str] | None = None, embedding: dict[str, Any] | None = None,
-                    local_runtime: dict[str, str] | None = None,
-                    modes: dict[str, dict[str, Any]] | None = None,
-                    order: list[dict[str, str]] | None = None) -> dict[str, Any]:
-        values = {f"ORACLE_KEY_{name.upper().replace('-', '_')}": key for name, key in keys.items() if key}
-        if claude_token:
-            values["CLAUDE_CODE_OAUTH_TOKEN"] = claude_token
-        if values:
-            done = self.set_secrets(values)
-            oracle = done["services"].get("oracle", {})
-            if not oracle.get("applied", True):
-                return {"ok": False, "detail": tr("I couldn't restart the brain with the new keys.")}
-            if oracle.get("recreated"):
-                self._wait_oracle()
-        local_provider = local_provider or "ollama"
-        emb = {k: v for k, v in (embedding or {}).items() if v}
-        # memory models in order ({steps: [...]}, or one {provider, model} from an older page)
-        emb_steps = [s for s in (emb.get("steps") if isinstance(emb.get("steps"), list) else [emb])
-                     if isinstance(s, dict) and s.get("model")]
-        result = self.oracle("POST", "/api/llm/setup/apply",
-                             body={"recipe": recipe, "local_model": local_model, "local_provider": local_provider,
-                                   "cloud": cloud, "cloud_models": cloud_models or {}, "embedding": emb,
-                                   "local_runtime": local_runtime or {}, "modes": modes or {},
-                                   "order": order or []})
-        # Only Ollama downloads by itself; LM Studio, Jan… already have the model the user picked from their list.
-        pulls = []
-        if local_model and recipe != "cloud" and local_provider == "ollama":
-            pulls.append(local_model)
-        for step in emb_steps:
-            if (step.get("provider") or "ollama") == "ollama" and step["model"] not in pulls:
-                pulls.append(step["model"])
-        if not emb_steps and local_model and recipe != "cloud":
-            # The memory's model: downloaded here when missing (the installer pulls no model).
-            pulls.append(EMBEDDING_MODEL)
-        for v in (modes or {}).values():
-            for step in ([s for s in v.get("steps") or [] if isinstance(s, dict)] or [v]):
-                if (step.get("provider") or "ollama") == "ollama" and step.get("model") and step["model"] not in pulls:
-                    pulls.append(step["model"])
-        for model in pulls:
-            self.oracle("POST", "/api/llm/setup/pull", body={"model": model})
-        self.mark("brain", brain={"recipe": recipe, "local_model": local_model, "local_provider": local_provider,
-                                     "cloud": cloud, "cloud_models": cloud_models or {},
-                                     "embedding": emb, "modes": {k: {"provider": v.get("provider", ""), "model": v.get("model", ""),
-                                                                      "steps": [{"provider": s.get("provider", ""),
-                                                                                 "model": s.get("model", "")}
-                                                                                for s in v.get("steps") or []
-                                                                                if isinstance(s, dict)]}
-                                                                  for k, v in (modes or {}).items()},
-                                     "order": [{"provider": o.get("provider", ""), "model": o.get("model", "")}
-                                               for o in (order or [])],
-                                     "summary": result.get("detail", "")})
+    def apply_brain(self) -> dict[str, Any]:
+        """The models are chosen on the page itself (Oracle saves every change at once): here only «done», with who
+        answers in one sentence; Oracle starts the downloads of the local models that are not there yet."""
+        result = self.oracle("POST", "/api/llm/setup/apply", body={}, timeout=60)
+        if not result.get("ok"):
+            return {"ok": False, "detail": str(result.get("detail") or "")}
+        self.mark("brain", brain={"done": True, "summary": str(result.get("detail") or "")})
         return {"ok": True, "detail": result.get("detail", "")}
 
     def brain_hello(self) -> dict[str, Any]:
@@ -297,7 +249,7 @@ class SetupService:
         text = str(out.get("response") or "").strip()
         if not text:
             return {"ok": False, "detail": str(out.get("detail") or tr("The models did not answer."))[:300]}
-        return {"ok": True, "text": text[:600], "model": out.get("model", ""), "provider": out.get("provider", "")}
+        return {"ok": True, "text": text[:600], "model": out.get("model_label") or out.get("model", ""), "provider": out.get("provider", "")}
 
     def echo(self, method: str, path: str, body: dict | None = None, timeout: float = 30,
              query: dict | None = None) -> dict:
@@ -323,13 +275,3 @@ class SetupService:
                 time.sleep(2)
         logger.warning("[🔄] event=setup_echo_slow_restart waited=90")
         return True
-
-    def _wait_oracle(self, timeout: float = 90) -> None:
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            try:
-                self.oracle("GET", "/health", timeout=3)
-                return
-            except Exception:
-                time.sleep(2)
-        logger.warning("[🔄] event=setup_oracle_slow_restart waited=%s", timeout)

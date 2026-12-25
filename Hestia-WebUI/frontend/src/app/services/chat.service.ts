@@ -589,6 +589,10 @@ export class ChatService {
     if (qid.startsWith('themis:')) {
       void import('../features/plugins/plugins.service').then(m => setTimeout(() => void this.injector.get(m.PluginsService).loadConfig(), 800));
     }
+    // Something was done from the chat while a page is open next to it: the page shows it at once.
+    if (event.kind === 'action.done') {
+      void import('../features/plugins/plugins.service').then(m => setTimeout(() => this.injector.get(m.PluginsService).readAgain(), 800));
+    }
     const n: ChatNotice = {
       id: uid(), kind: event.kind || 'info', level: event.level || 'info',
       icon: event.icon || 'info', emoji: event.emoji, title: event.title || tr('Info'),

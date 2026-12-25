@@ -12,7 +12,7 @@ type ModelsElement = HTMLElement & { host?: object; use?: string; targets?: Mode
 
 /**
  * <hx-models> — any local model, searched and downloaded where it is chosen: the kit element `<hxk-models>` of the
- * plugin SDK (the same one of Brain → Models and Voice → Engines) with its module's host, inside the guided setup.
+ * plugin SDK (the same one of page Models and Voice → Engines) with its module's host, inside the guided setup.
  * Dossier docs/work/2026-12-24-any-local-model.
  */
 @Component({

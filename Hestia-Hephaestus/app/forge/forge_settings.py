@@ -53,7 +53,7 @@ settings.declare([
             help="If a module proposes a task equal or very similar to one of the last days (even rejected) I don't create another. 0 = check off. Your requests are not filtered."),
     setting(ENGINE, "Default development engine", "enum", "oracle", group=_FORGE,
             options=_ENGINES, order=0,
-            help="Who writes the code when you ask for a change. «Assistant» uses the models of the use «Development» (Brain → Models). If it is not available the next one is used."),
+            help="Who writes the code when you ask for a change. «Assistant» uses the models of the use «Development» (page Models). If it is not available the next one is used."),
     # Safety switches: the assistant can read them but never propose a change.
     setting(MODE["local"], "Permissions · local engine", "enum", "auto", group=_FORGE,
             options=_MODES, order=1, oracle="read",

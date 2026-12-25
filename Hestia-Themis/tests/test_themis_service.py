@@ -147,6 +147,15 @@ def test_external_ai_proposal_names_the_access():
 
 
 @pytest.mark.unit
+def test_a_proposal_of_lists_says_the_change_in_words_never_raw_data():
+    themis = Themis(FakeArchive(), Registry(None))
+    value = {"code": {"label": "Code", "steps": [{"provider": "claude", "model": "opus"}]}}
+    text = themis._proposal_text({"key": "oracle.chains", "label": "Modelli", "module": "oracle"},
+                                 {"proposer": "oracle", "value": value, "reason": "Scrivere codice: Opus"}, "normal")
+    assert text.count("Scrivere codice: Opus") == 1 and "{" not in text and "steps" not in text
+
+
+@pytest.mark.unit
 def test_unknown_key_proposal_names_the_close_keys():
     """A real model guessed «response_style»: the error points at settings_search and the close keys (2026-10-30)."""
     fake = FakeArchive()

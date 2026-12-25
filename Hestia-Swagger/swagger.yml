@@ -4974,14 +4974,121 @@ paths:
       responses:
         "200": {description: "{status, available, detail, model?, running, runs: [{task, started_at, state: running|done|failed, ok, ms, turns, cost_usd, error}]}"}
 
-  /oracle/api/ui/models:
+  /oracle/api/ui/models/choice:
     get:
       tags: [Oracle]
-      summary: Tab Models — providers (no keys), standards, chains with step state, use cases, overrides, modes (real path /api/ui/models)
+      summary: Page Models — every job with its ordered models, every service with its state (never a key; real path /api/ui/models/choice)
       servers:
         - url: http://localhost:19004
       responses:
-        "200": {description: "{status, providers[], types[{value,label}], chains{}, usecases[], overrides{}, modes[{value,label}]}"}
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+
+  /oracle/api/ui/models/start:
+    post:
+      tags: [Oracle]
+      summary: The page inside the guided setup — the lists nobody touched get the models of what is connected (real path /api/ui/models/start)
+      servers:
+        - url: http://localhost:19004
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+
+  /oracle/api/ui/models/choice/{row}:
+    put:
+      tags: [Oracle]
+      summary: The new ordered list of a job, saved through Themis (actor user)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: row, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [steps], properties: {steps: {type: array, items: {type: object, required: [provider, model], properties: {provider: {type: string}, model: {type: string}, thinking: {type: string, enum: ['', 'true', 'false']}}}}}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: "Unknown list, use or service"}
+        "502": {description: Themis refused the change}
+    delete:
+      tags: [Oracle]
+      summary: A use with a list of its own goes back to the list of its job
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: row, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: "Unknown list, use or service"}
+        "502": {description: Themis refused the change}
+
+  /oracle/api/ui/models/choice/{use_case}/own:
+    post:
+      tags: [Oracle]
+      summary: A list only for this use, starting as a copy of the one it follows
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: use_case, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: "Unknown list, use or service"}
+        "502": {description: Themis refused the change}
+
+  /oracle/api/ui/models/services/{name}:
+    put:
+      tags: [Oracle]
+      summary: Connect a service (a known one, or any address of the OpenAI standard) or change its name and address
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, properties: {label: {type: string}, url: {type: string}}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: "Unknown list, use or service"}
+        "502": {description: Themis refused the change}
+    delete:
+      tags: [Oracle]
+      summary: Disconnect a service — its models leave every list
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: "Unknown list, use or service"}
+        "502": {description: Themis refused the change}
+
+  /oracle/api/ui/models/services/{name}/test:
+    post:
+      tags: [Oracle]
+      summary: Does it answer, in plain words; when it does the untouched lists use it
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, ok, detail}"}
+
+  /oracle/api/ui/models/found:
+    get:
+      tags: [Oracle]
+      summary: Programs for local models that answer now, on this computer and on the ones named in hosts
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house (comma separated, at most 4)"}
+      responses:
+        "200": {description: "{status, found[{name,label,url,host,type,configured,models}], programs[{name,label,site}]} (models = how many; programs = the ones to install, only when none answers)"}
 
   /oracle/api/embed:
     post:
@@ -5093,24 +5200,6 @@ paths:
       responses:
         "200": {description: download row}
         "404": {description: Unknown download}
-
-  /oracle/api/ui/models/{part}:
-    put:
-      tags: [Oracle]
-      summary: Save providers | chains | usecases through Themis (actor user; real path /api/ui/models/{part})
-      servers:
-        - url: http://localhost:19004
-      parameters:
-        - {name: part, in: path, required: true, schema: {type: string, enum: [providers, chains, usecases]}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, required: [value], properties: {value: {type: object}}}
-      responses:
-        "200": {description: "{status, key}"}
-        "400": {description: "Invalid value (unknown standard, chain without steps)"}
-        "502": {description: Themis refused the change}
 
   /oracle/api/ui/models/providers/{name}/key:
     post:
@@ -5530,35 +5619,6 @@ paths:
         "200": {description: "{status: deleted, document_id}"}
         "404": {description: Document not found}
 
-  /api/llm/setup/catalog:
-    get:
-      tags: [Oracle]
-      summary: "Guided setup «Brain» — programs for local models found at home (this PC and the computers in hosts: Ollama, LM Studio, Jan, llama.cpp, vLLM) with their real models, suggestions for the hardware (query vram_gb, ram_gb), cloud providers (no keys)"
-      servers:
-        - url: http://localhost:19004
-      parameters:
-        - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house to look on too (comma separated, at most 4)"}
-      responses:
-        "200": {description: "{recommended {tier,label,chat[],model,embedding,recipe}, tiers, installed, local[], runtimes[{name,label,type,url,host,site,found,configured,models[{model,size_gb,params,quant,fits}],embed[]}] (host '' = this PC; on another computer only what answers, named <program>-<address>), embedding {provider,model}, ollama, cloud[{name,label,type,key_env,key_set,available}], recipes}"}
-
-  /api/llm/setup/test:
-    post:
-      tags: [Oracle]
-      summary: "Guided setup «Test» — reads the provider's model list with its key (no tokens spent; one tiny call only when there is no list), answer in plain words"
-      servers:
-        - url: http://localhost:19004
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                provider: {type: string}
-                model: {type: string, description: "empty = Hestia's default if the provider lists it, else its first chat model"}
-      responses:
-        "200": {description: "{ok, detail, model, models[], recommended[], embed[]} (models = chat models only; embed = the embedding models for «Memory»; recommended = the models preselected in order once the key works: defaults still listed, then the cheapest-looking chat models; never speech/picture ones)"}
-
   /api/llm/setup/reload-keys:
     post:
       tags: [Oracle]
@@ -5571,27 +5631,11 @@ paths:
   /api/llm/setup/apply:
     post:
       tags: [Oracle]
-      summary: "Guided setup choice → oracle.chains (and brain mode for recipe claude) through Themis, actor user"
+      summary: "«Next» on the models of the guided setup: refused when nothing can answer, else the missing local models start to download"
       servers:
         - url: http://localhost:19004
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                recipe: {type: string, enum: [locale, cloud, both, claude]}
-                local_model: {type: string}
-                local_provider: {type: string, description: "provider block or found program (ollama, lmstudio, jan, llamacpp-pc, vllm); a found program becomes a block", default: ollama}
-                cloud: {type: array, items: {type: string}}
-                cloud_models: {type: object, additionalProperties: {oneOf: [{type: array, items: {type: string}}, {type: string}]}, description: "provider → models picked from its list, in order (the next takes over when the first fails); a single name is still accepted"}
-                embedding: {type: object, properties: {provider: {type: string}, model: {type: string}}, description: "the memory's model (at home or a cloud one, e.g. gemini-embedding-001); only a different one changes the chain (re-index)"}
-                modes: {type: object, additionalProperties: {type: object, properties: {provider: {type: string}, model: {type: string}, steps: {type: array, items: {type: object, properties: {provider: {type: string}, model: {type: string}}}}}}, description: "strong|code|vision → {steps: [...]} the mode's own whole list in order (or one {provider, model} first, the general choice after)"}
-                order: {type: array, items: {type: object, properties: {provider: {type: string}, model: {type: string}}}, description: "«Chosen» in the user's order (local and cloud mixed); model empty = every model of that service; unnamed steps stay after"}
       responses:
-        "200": {description: "{ok, detail} (detail = one-sentence summary)"}
-        "502": {description: Themis refused or unreachable}
+        "200": {description: "{status, ok, detail, downloads?} (detail = who answers, or what is missing, in one sentence)"}
 
   /api/llm/setup/pull:
     post:
@@ -8717,79 +8761,14 @@ paths:
       responses:
         "200": {description: ok}
 
-  /api/setup/brain/catalog:
-    get:
-      tags: [Hephaestus]
-      summary: "Oracle's setup catalog for the detected hardware (→ Oracle via Hub), hosts passed on"
-      servers:
-        - url: http://localhost:19010
-      parameters:
-        - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house to look on too (comma separated, at most 4)"}
-      responses:
-        "200": {description: ok}
-
-  /api/setup/brain/test:
-    post:
-      tags: [Hephaestus]
-      summary: Save ORACLE_KEY_<PROVIDER> (if given), re-create Oracle, then «Test» (→ Oracle via Hub)
-      servers:
-        - url: http://localhost:19010
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                provider: {type: string}
-                model: {type: string}
-                key: {type: string, description: written to Hestia-Oracle/app/.env, never returned}
-      responses:
-        "200": {description: "{ok, detail, model, models[]} (Oracle's answer)"}
-        "400": {description: key or value refused}
-
   /api/setup/brain/apply:
     post:
       tags: [Hephaestus]
-      summary: Write keys / Claude token, re-create Oracle, apply the brain choice, start the Ollama downloads (other programs already have the model)
+      summary: "The models step of the setup is done (→ Oracle /api/llm/setup/apply); keeps who answers in the state"
       servers:
         - url: http://localhost:19010
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                recipe: {type: string}
-                local_model: {type: string}
-                local_provider: {type: string, default: ollama}
-                cloud: {type: array, items: {type: string}}
-                cloud_models: {type: object, additionalProperties: {type: string}}
-                embedding: {type: object, properties: {provider: {type: string}, model: {type: string}}}
-                modes: {type: object, additionalProperties: {type: object, properties: {provider: {type: string}, model: {type: string}, steps: {type: array, items: {type: object, properties: {provider: {type: string}, model: {type: string}}}}}}, description: "strong|code|vision → {steps: [...]} the mode's own whole list in order (or one {provider, model} first, the general choice after)"}
-                order: {type: array, items: {type: object, properties: {provider: {type: string}, model: {type: string}}}, description: "«Chosen» in the user's order (local and cloud mixed); model empty = every model of that service; unnamed steps stay after"}
-                keys: {type: object, description: "provider → key (written to Oracle's .env, then Oracle re-reads it; re-create only as fallback)"}
-                claude_token: {type: string}
       responses:
-        "200": {description: "{ok, detail}"}
-
-  /api/setup/brain/pull:
-    post:
-      tags: [Hephaestus]
-      summary: "Download one Ollama model (→ Oracle)"
-      servers:
-        - url: http://localhost:19010
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                model: {type: string}
-      responses:
-        "200": {description: ok}
+        "200": {description: "{status, ok, detail}"}
 
   /api/setup/brain/hello:
     post:
@@ -14628,12 +14607,12 @@ paths:
   /api/webui/setup/{path}:
     get:
       tags: [WebUI]
-      summary: "Guided setup «Welcome» and Machines reads: state, brain/catalog, brain/pulls, machines, tunnel, update (→ Hephaestus /api/setup/*)"
+      summary: "Guided setup «Welcome» and Machines reads: state, brain/pulls, machines, tunnel, update (→ Hephaestus /api/setup/*)"
       responses:
         "200": {description: ok}
     post:
       tags: [WebUI]
-      summary: "Guided setup «Welcome» and Machines writes: later, complete, brain/test|apply|pull, telegram/token|code, backup, machines/pair|revoke|brain, tunnel, update/check|apply|back (→ Hephaestus; telegram/claim is not forwarded)"
+      summary: "Guided setup «Welcome» and Machines writes: later, complete, brain/apply|hello, telegram/token|code, backup, machines/pair|revoke|brain, tunnel, update/check|apply|back (→ Hephaestus; telegram/claim is not forwarded)"
       responses:
         "200": {description: ok}
 

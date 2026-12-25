@@ -4,25 +4,20 @@ import { marked } from 'marked';
 import { Router, RouterLink } from '@angular/router';
 import { UI } from '../../ui';
 import { ConnectionsComponent } from '../connections/connections.component';
+import { PluginOutletComponent } from '../plugins/plugin-outlet.component';
 import { PluginsService } from '../plugins/plugins.service';
 import { ModelTarget } from './models.component';
-import { HomeProgram, ServiceCheck, ServiceRow, SetupChainComponent, chosenKeys, keyStep, ranked } from './setup-chain.component';
+import { ServiceCheck, ServiceRow, SetupChainComponent, chosenKeys, keyStep, ranked } from './setup-chain.component';
 import { PickItem, family } from './setup-pick.component';
 import { AssistantTextComponent } from '../chat/assistant-text.component';
 import { MicRecorder, VoiceService, b64ToBlob, blobToB64 } from '../../services/voice.service';
 import { DEFAULT_ASSISTANT, IdentityService } from '../../services/identity.service';
-import { BrainCatalog, BrainChoice, CloudProvider, Download, LocalModel, Runtime, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
+import { Download, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
 import { locale, tr, TrPipe } from '../../core/i18n';
 import { copyText } from '../../core/clipboard';
 
-type Screen = 'welcome' | 'who' | 'models' | 'memory' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
-/** What the server stores, derived from the choices: something at home, something in the cloud, or both. «claude»
- * (Claude Code as the whole brain) is not offered here: the Claude subscription is one of the cloud services. */
-type Recipe = 'locale' | 'cloud' | 'both';
+type Screen = 'welcome' | 'who' | 'models' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
 type VoiceDir = 'listen' | 'voice';
-/** A mode with its own list: the same four choices as the step of General. */
-interface ModeChoice { home: string; order: string[]; picks: Record<string, string[]>; rank: string[]; }
-const CLAUDE_TYPE = 'claude_cli';
 /** Where to get a key, by provider type or name. */
 const KEY_LINKS: Record<string, string> = {
   gemini: 'https://aistudio.google.com/apikey',
@@ -38,7 +33,7 @@ const SCREEN_KEY = 'hestia_setup_screen';
 const HOSTS_KEY = 'hestia_setup_hosts';
 /** The steps list (from the bar on top): one line per screen. */
 const TITLES: Record<Screen, string> = {
-  welcome: tr('Start'), who: tr('You and me'), models: tr('Models'), memory: tr('Memory'), brain: tr('Models ready'), listen: tr('Listening'),
+  welcome: tr('Start'), who: tr('You and me'), models: tr('Models'), brain: tr('Models ready'), listen: tr('Listening'),
   voice: tr('Voice'), telegram: 'Telegram', backup: tr('Backup'), external_ais: tr('Calendar and Garmin'), away: tr('Outside home'), ready: tr('End'),
 };
 /** No address after this long: say so instead of a spinner forever. */
@@ -56,12 +51,12 @@ function store(key: string, value: string): void {
  * question per screen with the buttons always at the bottom; on top the step («3/11 Memory») opens the list of the
  * steps and the downloads. The recommended answer is preselected, «Later» on the optional ones. Every answer is
  * saved at once (server side), and the screen is remembered, so closing the browser resumes where it was. Secrets go
- * to Hephaestus and never come back. Local models come from the programs found on the PC (Ollama, LM Studio, Jan,
- * llama.cpp, vLLM), cloud models from the service's own list: Hestia keeps no model list of its own.
+ * to Hephaestus and never come back. The models are chosen on the page Models itself (Oracle's plugin), the same
+ * one of the settings: every change is saved there at once.
  */
 @Component({
   selector: 'app-setup-page',
-  imports: [TrPipe, ...UI, FormsModule, RouterLink, SetupChainComponent, ConnectionsComponent, AssistantTextComponent],
+  imports: [TrPipe, ...UI, FormsModule, RouterLink, SetupChainComponent, ConnectionsComponent, PluginOutletComponent, AssistantTextComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="bar">
@@ -110,7 +105,7 @@ function store(key: string, value: string): void {
     }
 
     <main class="scroll">
-      <div class="col">
+      <div class="col" [class.wide]="screen() === 'models'">
         @if (!state()) {
           <div class="center">
             @if (loadError()) {
@@ -155,58 +150,9 @@ function store(key: string, value: string): void {
             }
 
             @case ('models') {
-              <h1>{{ "With which models does it think?" | tr }}</h1>
-              <p class="lead">{{ "Choose at least one, local or cloud. Each mode can have its own." | tr }}</p>
-              <div class="modetabs" role="tablist"  [attr.aria-label]="'alt::Mode' | tr">
-                @for (m of modeList; track m.id) {
-                  <button type="button" role="tab" [attr.aria-selected]="modeTab() === m.id" [class.on]="modeTab() === m.id" (click)="modeTab.set(m.id)">
-                    {{ m.label }}<small>{{ m.id === 'general' ? ('for everything' | tr) : modeOwn()[m.id] ? ('its own' | tr) : ('like General' | tr) }}</small>
-                  </button>
-                }
-              </div>
-              @if (!catalog()) {
-                <p class="fact" role="status"><hx-spinner /> {{ catalogFailed() ? ("I can't read the models right now: I'm trying again by myself." | tr) : ('Reading the models…' | tr) }}</p>
-              } @else if (modeTab() === 'general') {
-                <app-setup-chain [homeItems]="localItems()" [home]="localKey()" (homeChange)="pickLocalKey($event)" [programs]="programs()"
-                                 [homeEmpty]="'No program for the models found. Install one (they are free), open it and press «Search again».' | tr"
-                                 [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
-                                 [services]="cloudRows()" [tester]="chatTester" [(order)]="cloudPicked" [(picks)]="cloudModel" [(ready)]="cloudReady" [(tokens)]="cloudTokens" [(rank)]="cloudRank"
-                                 library="chat" [targets]="targets()" (fetched)="fetched($event)" />
-              } @else {
-                @for (m of modeList; track m.id) {
-                  @if (modeTab() === m.id) {
-                    <label class="same">
-                      <input type="checkbox" [checked]="!modeOwn()[m.id]" (change)="toggleMode(m.id)" />
-                      <span><b>{{ "The same as General" | tr }}</b><small>{{ m.help }}</small></span>
-                    </label>
-                    @if (modeOwn()[m.id]; as own) {
-                      <app-setup-chain [homeItems]="localItems()" [home]="own.home" (homeChange)="setMode(m.id, 'home', $event)" [programs]="programs()"
-                                       [homeEmpty]="'No program for the models found.' | tr"
-                                       [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
-                                       library="chat" [targets]="targets()" (fetched)="fetched($event)"
-                                       [services]="cloudRows()" [tester]="chatTester" [(ready)]="cloudReady" [(tokens)]="cloudTokens"
-                                       [order]="own.order" (orderChange)="setMode(m.id, 'order', $event)"
-                                       [picks]="own.picks" (picksChange)="setMode(m.id, 'picks', $event)"
-                                       [rank]="own.rank" (rankChange)="setMode(m.id, 'rank', $event)" />
-                    }
-                  }
-                }
-              }
-            }
-
-            @case ('memory') {
-              <h1>{{ "With which model does it remember?" | tr }}</h1>
-              <p class="lead">{{ "It's used to find memories and documents again. You can choose more than one: the next ones answer when the first is not available." | tr }}</p>
-              @if (!catalog()) {
-                <p class="fact" role="status"><hx-spinner /> {{ catalogFailed() ? ("I can't read the models right now: I'm trying again by myself." | tr) : ('Reading the models…' | tr) }}</p>
-              } @else {
-              <app-setup-chain [homeItems]="embedHomeItems()" [(home)]="embedHome" [programs]="programs()"
-                               [homeEmpty]="'No program for the models found. Install one (they are free) and press «Search again», or choose a cloud service.' | tr"
-                               [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
-                               [services]="embedRows()" [tester]="embedTester" [cloudEmpty]="'No cloud service with models for the memory.' | tr"
-                               library="embedding" [targets]="targets()" (fetched)="fetched($event)"
-                               [(order)]="embedOrder" [(picks)]="embedPicks" [(ready)]="embedReady" [(tokens)]="embedTokens" />
-              }
+              <h1>{{ "With which models do I think?" | tr }}</h1>
+              <p class="lead">{{ "Connect at least one service or program: I'll choose the right model for each job, and you change what you want." | tr }}</p>
+              <hx-plugin-outlet module="oracle" element="oracle-models" [ctx]="modelsCtx" />
             }
 
             @case ('brain') {
@@ -406,6 +352,7 @@ function store(key: string, value: string): void {
     .more { font-size: 12px; display: inline-flex; gap: 4px; align-items: center; padding: 0 8px 6px; }
     .scroll { overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
     .col { width: 100%; max-width: 640px; margin: 0 auto; padding: 0 20px; box-sizing: border-box; }
+    main .col.wide { max-width: 900px; }
     main .col { padding-top: 36px; padding-bottom: 40px; display: flex; flex-direction: column; gap: 16px; }
     .center { display: grid; place-items: center; gap: 12px; padding: 48px 0; text-align: center; color: var(--text-2); }
     .hero { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; padding-top: 24px; }
@@ -421,16 +368,8 @@ function store(key: string, value: string): void {
     .note { font-size: 13px; color: var(--text-3); line-height: 1.5; margin: 0; }
     code { font-family: var(--font-mono); font-size: 13px; background: var(--surface-2); padding: 1px 5px; border-radius: var(--radius-xs); }
     .howto { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--text-2); line-height: 1.5; }
-    .same b, .rrow b { font-size: 14px; font-weight: 600; }
-    .same small, .rrow small { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
-    .modetabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
-    .modetabs button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 8px 12px 9px; border: 0; border-bottom: 2px solid transparent;
-                       margin-bottom: -1px; background: none; color: var(--text-2); font-size: 14px; font-weight: 600; white-space: nowrap; }
-    .modetabs button small { font-size: 11px; font-weight: 400; color: var(--text-3); }
-    .modetabs button.on { color: var(--text); border-bottom-color: var(--accent); }
-    .same { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: pointer; }
-    .same input { margin-top: 3px; accent-color: var(--accent); width: 16px; height: 16px; flex: none; }
-    .same span { display: flex; flex-direction: column; gap: 1px; }
+    .rrow b { font-size: 14px; font-weight: 600; }
+    .rrow small { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
     .outlets { display: flex; flex-direction: column; gap: 12px; }
     .outlets hx-connections { flex: none; }
     .engines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-3); line-height: 1.45; }
@@ -469,12 +408,10 @@ export class SetupPageComponent {
   private player = inject(VoiceService);
   private trialTicket = 0;
   private router = inject(Router);
-  readonly claudeType = CLAUDE_TYPE;
   /** The list of the steps + the downloads, opened from the step on the bar at the top. */
   panel = signal(false);
 
   state = signal<SetupState | null>(null);
-  catalog = signal<BrainCatalog | null>(null);
   downloads = signal<Download[]>([]);
   loadError = signal('');
   busy = signal(false);
@@ -483,27 +420,6 @@ export class SetupPageComponent {
   code = signal('');
   searching = signal(false);
 
-  /** The home choice of «Models» as «program|model» ('' = nothing at home). */
-  localKey = signal('');
-  localProvider = computed(() => this.localKey().split('|')[0] || 'ollama');
-  localModel = computed(() => this.localKey().split('|').slice(1).join('|'));
-  useLocal = computed(() => !!this.localModel());
-  useCloud = computed(() => this.cloudPicked().length > 0);
-  recipe = computed<Recipe>(() => this.useLocal() && this.useCloud() ? 'both' : this.useLocal() ? 'locale' : 'cloud');
-  /** «Memory»: one model, at home («program|model») or one cloud service with one model. */
-  embedHome = signal('');
-  embedOrder = signal<string[]>([]);
-  embedPicks = signal<Record<string, string[]>>({});
-  embedReady = signal<Record<string, boolean>>({});
-  embedTokens = signal<Record<string, string>>({});
-  /** The chosen cloud services, in the order they are tried. */
-  cloudPicked = signal<string[]>([]);
-  /** Per service: the models chosen, in order (the next takes over when the first fails); usable or not; the Claude code. */
-  cloudModel = signal<Record<string, string[]>>({});
-  cloudReady = signal<Record<string, boolean>>({});
-  cloudTokens = signal<Record<string, string>>({});
-  /** «Chosen» of Models in the user's order (local and cloud mixed), sent as ``order``. */
-  cloudRank = signal<string[]>([]);
   botToken = '';
   passphrase = '';
   /** «Tu e io»: who the owner is and who the assistant is (personal settings, live for every module). */
@@ -519,8 +435,9 @@ export class SetupPageComponent {
   screen = signal<Screen>('welcome');
   /** The furthest screen reached in this run: the summary jumps back freely, forward only up to here. */
   reached = signal(0);
-  /** The screens: Models, Memory, Listening and Voice are the same step (app-setup-chain) on a different module. */
-  private static readonly ALL: Screen[] = ['welcome', 'who', 'models', 'memory', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready'];
+  /** «Models» is the page Models itself; Listening and Voice are the same step (app-setup-chain). */
+  readonly modelsCtx = { surface: 'page', id: 'models', params: { place: 'setup' } };
+  private static readonly ALL: Screen[] = ['welcome', 'who', 'models', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready'];
   /** Where Hestia is installed without the voice (Raspberry, 2026-12-24) its two steps are not there. */
   private withoutVoice = computed(() => this.state()?.voice_available === false);
   screens = computed<Screen[]>(() => SetupPageComponent.ALL.filter(s => !this.withoutVoice() || (s !== 'listen' && s !== 'voice')));
@@ -719,20 +636,19 @@ export class SetupPageComponent {
   constructor() {
     inject(PluginsService).start();   // the «Google» and «Garmin» cards of the external AIs screen are Hecate's plugin elements
     const timer = setInterval(() => this.poll(), 3000);
-    inject(DestroyRef).onDestroy(() => { clearInterval(timer); if (this.retryTimer) clearTimeout(this.retryTimer); this.retryTimer = null; });
+    inject(DestroyRef).onDestroy(() => { clearInterval(timer); });
     void this.load();
   }
 
   async load() {
     this.loadError.set('');
     try {
-      const [state, catalog] = await Promise.all([this.api.state(), this.api.catalog(this.hosts()).catch(() => null)]);
+      const state = await this.api.state();
       this.state.set(state);
-      if (catalog) this.useCatalog(catalog, state, true); else this.retryCatalog();
       const saved = stored(SCREEN_KEY) as Screen;
       const asked = this.router.parseUrl(this.router.url).queryParams['step'] as Screen;   // a link to one step (Backup → passphrase)
       this.screen.set(this.screens().includes(asked) ? asked : this.screens().includes(saved) ? saved : this.firstOpen(state));
-      this.reached.set(state.brain.recipe ? this.screens().length - 1 : this.index());
+      this.reached.set(this.modelsDone(state) ? this.screens().length - 1 : this.index());
       if (this.screen() === 'listen' || this.screen() === 'voice') void this.loadVoice();
       if (this.screen() === 'brain') void this.sayHello();
       this.api.tunnel().then(t => this.tunnel.set(t)).catch(() => undefined);
@@ -749,76 +665,11 @@ export class SetupPageComponent {
     }
   }
 
-  /** The models could not be read (a module restarting): said as it is, never «no program found», and read again until
-   * they come (Raspberry, 2026-12-24). */
-  catalogFailed = signal(false);
-  private retryTimer: ReturnType<typeof setTimeout> | null = null;
-  private retryCatalog(wait = 3000) {
-    this.catalogFailed.set(true);
-    if (this.retryTimer) clearTimeout(this.retryTimer);
-    this.retryTimer = setTimeout(() => {
-      if (this.catalog()) return;
-      this.api.catalog(this.hosts()).then(c => { if (!this.catalog()) this.useCatalog(c, this.state()!, true); })
-        .catch(() => { if (this.retryTimer) this.retryCatalog(Math.min(wait * 2, 15000)); });
-    }, wait);
-  }
-
-  /** Apply a catalog: the saved answers first, otherwise the best guess (first fitting model of the first program
-   * found). A cloud service is preselected only when its key (or the Claude code) is already saved. */
-  private useCatalog(catalog: BrainCatalog, state: SetupState, first: boolean) {
-    this.catalog.set(catalog);
-    const found = (catalog.runtimes || []).filter(r => r.found);
-    const has = (p: string, m: string) => found.some(r => r.name === p && r.models.some(x => x.model === m));
-    const savedProvider = state.brain.local_provider || 'ollama';
-    const keep = this.localModel() && (has(this.localProvider(), this.localModel()) || this.chosenHere.has(this.localKey()));
-    if (!keep && !(first && state.brain.recipe === 'cloud')) {
-      const firstFit = found.map(r => ({ r, m: r.models.find(m => m.fits) || r.models[0] })).find(x => x.m);
-      if (state.brain.local_model && has(savedProvider, state.brain.local_model)) this.localKey.set(`${savedProvider}|${state.brain.local_model}`);
-      else if (firstFit) this.localKey.set(`${firstFit.r.name}|${firstFit.m!.model}`);
-      else if (found.some(r => r.name === 'ollama') && (state.brain.local_model || catalog.recommended.model)) this.localKey.set(`ollama|${state.brain.local_model || catalog.recommended.model}`);
-      else this.localKey.set('');
-    }
-    if (first) {
-      const cloud = catalog.cloud;
-      const keyed = (p: CloudProvider) => p.type === CLAUDE_TYPE ? !!state.claude.token || p.available : p.key_set;
-      let picked = (state.brain.cloud || []).filter(n => cloud.some(p => p.name === n));
-      if (!state.brain.recipe) picked = cloud.filter(keyed).map(p => p.name);
-      this.cloudPicked.set(picked);
-      const models: Record<string, string[]> = {};
-      for (const [k, v] of Object.entries(state.brain.cloud_models || {})) models[k] = (Array.isArray(v) ? v : [v]).filter(Boolean);
-      this.cloudModel.set(models);
-      const own: Record<string, ModeChoice> = {};
-      for (const [k, v] of Object.entries(state.brain.modes || {})) {
-        const steps = (v?.steps?.length ? v.steps : v?.model ? [v] : []) as { provider?: string; model?: string }[];
-        if (steps.length) own[k] = this.modeFromSteps(steps.map(x => ({ provider: x.provider || 'ollama', model: x.model || '' })));
-      }
-      this.modeOwn.set(own);
-      // «Chosen» in the saved order (local and cloud mixed)
-      const lk = this.localKey();
-      const rank = (state.brain.order || []).map(o => lk && o.provider === this.localProvider() && o.model === this.localModel() ? 'h'
-        : o.model ? `m:${o.provider}:${o.model}` : `s:${o.provider}`);
-      this.cloudRank.set(rank.length && lk && !rank.includes('h') ? ['h', ...rank] : rank);
-      // «Memory»: the model in use (at home or in the cloud), else the recommended one at home
-      const steps = catalog.embedding_steps?.length ? catalog.embedding_steps : catalog.embedding?.model ? [catalog.embedding] : [];
-      const order: string[] = []; const picks: Record<string, string[]> = {}; let home = '';
-      for (const s of steps) {
-        const provider = s.provider || 'ollama';
-        if (cloud.some(p => p.name === provider)) {
-          if (!order.includes(provider)) order.push(provider);
-          picks[provider] = [...(picks[provider] || []), s.model];
-        } else if (!home) home = `${provider}|${s.model}`;
-      }
-      // never chosen and not on the computer: the recommended one instead of the factory default
-      if (!state.brain.recipe && home.startsWith('ollama|') && !this.embedHere(home)) home = found.some(r => r.name === 'ollama') ? `ollama|${catalog.recommended.embedding.model}` : home;
-      this.embedOrder.set(order); this.embedPicks.set(picks); this.embedHome.set(home);
-    }
-    const inUse = catalog.embedding?.model ? `${catalog.embedding.provider || 'ollama'}|${catalog.embedding.model}` : '';
-    if (!this.embedOrder().length && !this.embedItemsHas(this.embedHome()) && !this.chosenHere.has(this.embedHome()) && (!inUse || this.embedHome() !== inUse || !found.some(r => r.name === inUse.split('|')[0]))) this.embedHome.set(this.embedHomeItems()[0]?.id
-      || (found.some(r => r.name === 'ollama') ? `ollama|${catalog.recommended.embedding.model}` : ''));
-  }
+  /** Somebody can answer (chosen here, or on a home set up before). */
+  private modelsDone(s: SetupState | null): boolean { return !!(s?.brain.done || s?.brain.recipe); }
 
   private firstOpen(s: SetupState): Screen {
-    if (!s.brain.recipe) return 'welcome';
+    if (!this.modelsDone(s)) return 'welcome';
     for (const step of ['telegram', 'backup'] as Screen[]) if (!this.stepDone(step) && !s.later.includes(step)) return step;
     return 'ready';
   }
@@ -851,7 +702,7 @@ export class SetupPageComponent {
   title(s: Screen): string { return TITLES[s]; }
   canJump(s: Screen): boolean {
     const i = this.screens().indexOf(s);
-    if (s === 'brain') return !!this.state()?.brain.recipe;
+    if (s === 'brain') return this.modelsDone(this.state());
     return i <= this.reached() || !!this.state()?.completed;      // opened again from Settings: any step
   }
   jump(s: Screen) { if (this.canJump(s)) { this.go(s); this.panel.set(false); } }
@@ -861,7 +712,7 @@ export class SetupPageComponent {
     switch (s) {
       case 'welcome': return this.reached() > 0;
       case 'who': return !!this.identity.ownerName();
-      case 'models': case 'memory': case 'brain': return !!st.brain.recipe;
+      case 'models': case 'brain': return this.modelsDone(st);
       case 'listen': case 'voice': return this.voiceQueued();
       case 'telegram': return st.telegram.linked;
       case 'backup': return st.backup.passphrase;
@@ -883,8 +734,6 @@ export class SetupPageComponent {
     const st = this.state();
     if (!st) return '';
     switch (s) {
-      case 'models': return [this.localModel(), ...this.cloudPicked().map(n => this.cloudLabel(n))].filter(Boolean).join(', ');
-      case 'memory': return this.embeddingList().map(c => c.model).join(', ');
       case 'listen': case 'voice': return this.voiceQueued() ? tr('Choice') : st.later.includes('voice') ? tr('Later') : '';
       case 'telegram': return st.telegram.linked ? tr('Linked') : st.later.includes('telegram') ? tr('Later') : '';
       case 'backup': return st.backup.passphrase ? tr('Ready') : st.later.includes('backup') ? tr('Later') : '';
@@ -912,13 +761,12 @@ export class SetupPageComponent {
   private helloWait = false;
 
   /** «All ready»: one row per choice, a tap goes back to it. */
-  recapSteps(): Screen[] { return (['who', 'models', 'memory', 'voice', 'telegram', 'backup', 'away'] as Screen[]).filter(s => this.screens().includes(s)); }
+  recapSteps(): Screen[] { return (['who', 'models', 'voice', 'telegram', 'backup', 'away'] as Screen[]).filter(s => this.screens().includes(s)); }
   recapText(s: Screen): string {
     const st = this.state()!;
     switch (s) {
       case 'who': return this.identity.ownerName() ? tr("{0} and {1}.", this.identity.ownerCall() || this.identity.ownerName(), this.identity.assistant()) : tr('You haven\'t told me your name yet.');
       case 'models': return st.brain.summary || tr('pl::Not chosen yet.');
-      case 'memory': { const list = this.embeddingList(); return list.length ? list.map(c => c.model).join(', ') : this.catalog()?.embedding?.model || tr('Not chosen yet.'); }
       case 'voice': return this.voiceQueued() ? tr('Chosen.') : tr('Later.');
       case 'telegram': return st.telegram.linked ? tr('Linked.') : tr('Later.');
       case 'backup': return st.backup.passphrase ? tr('Ready.') : tr('Later.');
@@ -930,9 +778,6 @@ export class SetupPageComponent {
   canNext(): boolean {
     switch (this.screen()) {
       case 'who': return !!this.ownerName.trim();
-      case 'models': return (this.useLocal() || this.useCloud()) && this.cloudPicked().every(n => this.cloudReady()[n])
-        && Object.values(this.modeOwn()).every(c => (!!c.home || c.order.length > 0) && c.order.every(n => this.cloudReady()[n]));
-      case 'memory': return this.embedOrder().every(n => this.embedReady()[n]) && (!!this.embeddingWanted() || !!this.catalog()?.embedding?.model);
       case 'listen': case 'voice': return this.voiceQueued() || this.voiceOk(this.screen() as VoiceDir);
       case 'telegram': return this.state()!.telegram.linked || (!this.code() && !this.state()!.telegram.token && !!this.botToken.trim());
       case 'backup': return this.state()!.backup.passphrase || this.passphrase.length >= 12;
@@ -943,7 +788,6 @@ export class SetupPageComponent {
   nextLabel(): string {
     switch (this.screen()) {
       case 'welcome': return tr('Let\'s start');
-      case 'memory': return tr('Confirm');
       case 'telegram': return this.state()!.telegram.linked || this.code() || this.state()!.telegram.token ? tr('alt::Next') : tr('alt::Link');
       case 'backup': return this.state()!.backup.passphrase ? tr('alt::Next') : tr('Save');
       case 'voice': return this.voiceQueued() ? tr('alt::Next') : tr('Confirm');
@@ -1002,56 +846,11 @@ export class SetupPageComponent {
     this.forward();
   }
 
-  // ── Model on the computer ──
-  gb(n: number): string { return n.toLocaleString(locale()); }
-  found = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => r.found));
-  missing = computed<Runtime[]>(() => (this.catalog()?.runtimes || []).filter(r => !r.found && !r.host));
-  foundNames(): string { const l = this.found().map(r => r.label); return l.length > 1 ? tr('{0} and {1}', l.slice(0, -1).join(', '), l[l.length - 1]) : l[0] || ''; }
-  /** The programs to install, only when none is found at home (the same list for Models and Memory). */
-  programs = computed<HomeProgram[]>(() => this.found().length ? [] : this.missing().map(r => ({ name: r.name, label: r.label, site: r.site, note: this.runtimeText(r) })));
-  /** Every model of every program found, in one searchable list (the ones to download are searched under it). */
-  localItems = computed<PickItem[]>(() => {
-    const many = this.found().length > 1;
-    const out: PickItem[] = [];
-    for (const r of this.found()) {
-      for (const m of r.models) {
-        out.push({ id: `${r.name}|${m.model}`, title: m.model, warn: !m.fits, group: many ? r.label : family(m.model),
-                   note: [many ? r.label : '', this.localText(m)].filter(Boolean).join(' · ') });
-      }
-    }
-    return out;
-  });
-  /** A tap on the list (again on the chosen one = nothing at home). */
-  pickLocalKey(key: string) { this.localKey.set(key); }
-  /** Chosen from the search and still downloading: no program lists them yet, but the choice stays. */
-  private chosenHere = new Set<string>();
-  fetched(key: string) { this.chosenHere.add(key); void this.refreshDownloads(); }
-  /** The Ollama programs found at home: where a searched model can be downloaded. */
-  targets = computed<ModelTarget[]>(() => this.found().filter(r => r.name === 'ollama' || r.type === 'ollama')
-    .map(r => ({ provider: r.name, label: r.label, ...(r.host && !r.configured ? { url: r.url } : {}) })), { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
-  localText(m: LocalModel): string {
-    const what = [m.params, m.quant].filter(Boolean).join(' · ');
-    const size = m.size_gb ? `${this.gb(m.size_gb)} GB` : '';
-    const vram = Math.round(this.state()?.hardware?.vram_gb || 0);
-    const warn = m.fits ? '' : tr("Bigger than the graphics card ({0} GB): it works, but slower.", vram);
-    return [[what, size].filter(Boolean).join(', '), warn].filter(Boolean).join(' ');
-  }
-  runtimeText(r: Runtime): string {
-    return r.name === 'ollama' ? tr('The simplest: {assistant} downloads by {g:herself|himself} the models suited to your graphics card.')
-      : r.name === 'lmstudio' ? tr('With a window to search and download the models. Then turn on the local server.')
-      : tr('The models are downloaded from there.');
-  }
-  runtimeLabel(name: string): string { return (this.catalog()?.runtimes || []).find(r => r.name === name)?.label || name; }
-  /** «Search again» / another computer added: the models and the speech programs are looked for again. */
+  /** «Search again» / another computer added: the speech programs are looked for again. */
   async searchAgain() {
     this.searching.set(true);
-    try {
-      const voice = ['listen', 'voice'].includes(this.screen()) || !!this.voiceCat();
-      await Promise.all([
-        this.api.catalog(this.hosts()).then(c => this.useCatalog(c, this.state()!, false)).catch(() => undefined),
-        // already open: only the lists are read again, what was chosen stays
-        !voice ? Promise.resolve() : this.voiceCat() ? this.api.voiceCatalog(this.hosts()).then(c => this.voiceCat.set(c)).catch(() => undefined) : this.loadVoice(),
-      ]);
+    try {   // already open: only the lists are read again, what was chosen stays
+      if (this.voiceCat()) await this.api.voiceCatalog(this.hosts()).then(c => this.voiceCat.set(c)).catch(() => undefined); else await this.loadVoice();
     } finally { this.searching.set(false); }
   }
   // ── Other computers of the house (Hestia on a Raspberry, the models on the PC): remembered in this browser ──
@@ -1069,157 +868,11 @@ export class SetupPageComponent {
     await this.searchAgain();
   }
 
-  // ── Memory: the same step on the embedding models ──
-  /** At home: the model in use (when it still runs there), every embedding model the programs have (the ones to
-   * download are searched under the list, the recommended one first). */
-  embedHomeItems = computed<PickItem[]>(() => {
-    const now = this.catalog()?.embedding;
-    const nowKey = now?.model ? `${now.provider || 'ollama'}|${now.model}` : '';
-    const many = this.found().length > 1;
-    const out: PickItem[] = [];
-    const nowHome = nowKey && this.embedHere(nowKey);   // still to download: it is in «Chosen», and in the search below
-    if (nowHome) out.push({ id: nowKey, title: now!.model, tag: tr('alt::Now'), note: many ? this.runtimeLabel(now!.provider || 'ollama') : '' });
-    for (const r of this.found()) {
-      for (const m of r.embed) if (`${r.name}|${m}` !== nowKey) out.push({ id: `${r.name}|${m}`, title: m, note: many ? r.label : '', group: many ? r.label : family(m) });
-    }
-    return out;
-  });
-  /** That memory model is really in its program (the one in use may still have to be downloaded). */
-  private embedHere(key: string): boolean { return this.found().some(r => r.embed.some(m => `${r.name}|${m}` === key)); }
-  private embedItemsHas(id: string): boolean { return !!id && this.embedHomeItems().some(i => i.id === id); }
-  /** The cloud services that can have memory models (not the Claude subscription, not Anthropic: they have none). */
-  embedRows = computed<ServiceRow[]>(() => this.cloudRows().filter(r => {
-    const t = this.catalog()?.cloud.find(c => c.name === r.name)?.type;
-    return t !== CLAUDE_TYPE && t !== 'anthropic';
-  }));
-  /** The memory models chosen, in order: the one at home first, then the cloud services in their order. */
-  embeddingList(): { provider: string; model: string }[] {
-    const out: { provider: string; model: string }[] = [];
-    if (this.embedHome()) { const [provider, ...rest] = this.embedHome().split('|'); out.push({ provider, model: rest.join('|') }); }
-    for (const n of this.embedOrder()) for (const m of this.embedPicks()[n] || []) out.push({ provider: n, model: m });
-    return out;
-  }
-  embeddingWanted(): { provider: string; model: string } | null { return this.embeddingList()[0] || null; }
-  /** What to send: nothing when the list stays the one in use and its model is already there (else it is downloaded). */
-  private embeddingChoice(): { steps: ({ provider: string; model: string } & { url?: string; type?: string; label?: string })[] } | null {
-    const list = this.embeddingList();
-    const now = (this.catalog()?.embedding_steps || []).map(s => `${s.provider || 'ollama'}|${s.model}`).join(',');
-    if (!list.length || (list.map(s => `${s.provider}|${s.model}`).join(',') === now && (!this.embedHome() || this.embedHere(this.embedHome())))) return null;
-    return { steps: list.map(s => ({ ...s, ...this.runtimeOf(s.provider) })) };
-  }
-  /** A program on another computer of the house: its address goes with the choice, so it becomes a block. */
-  private runtimeOf(name: string): { url?: string; type?: string; label?: string } {
-    const r = this.found().find(x => x.name === name);
-    return r?.host && !r.configured ? { url: r.url, type: r.type, label: r.label } : {};
-  }
-
-  // ── Modes: Reasoning, Code, Images use General's list unless one gets its own (the same step) ──
-  readonly modeList = [
-    { id: 'general', label: tr('General'), help: '' },
-    { id: 'strong', label: tr('Reasoning'), help: tr('For the hard questions.') },
-    { id: 'code', label: tr('Code'), help: tr('When it writes or fixes code.') },
-    { id: 'vision', label: tr('Images'), help: tr('Photos and documents to look at.') },
-  ];
-  modeTab = signal('general');
-  /** Per mode with its own list: the same choices as General (local, services in order, models, «Chosen» order). */
-  modeOwn = signal<Record<string, ModeChoice>>({});
-  /** «Same as General» off → a copy of General to change; on → back to General. */
-  toggleMode(mode: string) {
-    const next = { ...this.modeOwn() };
-    if (next[mode]) delete next[mode];
-    else next[mode] = { home: this.localKey(), order: [...this.cloudPicked()], picks: { ...this.cloudModel() }, rank: [...this.cloudRank()] };
-    this.modeOwn.set(next);
-  }
-  setMode<K extends keyof ModeChoice>(mode: string, field: K, value: ModeChoice[K]) {
-    const cur = this.modeOwn()[mode];
-    if (cur) this.modeOwn.set({ ...this.modeOwn(), [mode]: { ...cur, [field]: value } });
-  }
-  /** A saved list → the step's choices: a step on a program found here (or not a cloud service) is the local one. */
-  private modeFromSteps(steps: { provider: string; model: string }[]): ModeChoice {
-    const cloud = new Set((this.catalog()?.cloud || []).map(c => c.name));
-    const out: ModeChoice = { home: '', order: [], picks: {}, rank: [] };
-    for (const st of steps) {
-      if (!cloud.has(st.provider)) { if (!out.home) { out.home = `${st.provider}|${st.model}`; out.rank.push('h'); } continue; }
-      if (!out.order.includes(st.provider)) out.order.push(st.provider);
-      if (st.model) out.picks[st.provider] = [...(out.picks[st.provider] || []), st.model];
-      out.rank.push(st.model ? `m:${st.provider}:${st.model}` : `s:${st.provider}`);
-    }
-    return out;
-  }
-  /** What to send for each mode with its own list: its steps in the «Chosen» order (a program elsewhere with its address). */
-  private modeSteps(): BrainChoice['modes'] {
-    const out: BrainChoice['modes'] = {};
-    for (const [mode, c] of Object.entries(this.modeOwn())) {
-      const steps = ranked(chosenKeys(c.home, c.order, c.picks), c.rank).map(k => {
-        const st = keyStep(k, c.home);
-        return k === 'h' ? { ...st, ...this.runtimeOf(st.provider) } : st;
-      });
-      if (steps.length) out[mode] = { steps };
-    }
-    return out;
-  }
-
-  // ── Cloud services (the same cards as the voice's cloud services) ──
-  keyLink(p: CloudProvider): string { return KEY_LINKS[p.type] || KEY_LINKS[p.name] || ''; }
-  cloudLabel(name: string): string { const p = this.catalog()?.cloud.find(c => c.name === name); return p?.label || name; }
-  cloudRows = computed<ServiceRow[]>(() => (this.catalog()?.cloud || []).map(p => p.type === CLAUDE_TYPE ? {
-      name: p.name, label: p.label || p.name, kind: 'token' as const, keySet: !!this.state()?.claude.token || p.available,
-      note: tr('Your Claude Pro or Max subscription.'), tokenLabel: tr('Claude subscription code'), tokenPlaceholder: 'sk-ant-oat…',
-      tokenHint: tr('In the terminal type «claude setup-token», sign in with your Claude account (Pro or Max), then paste here the code it gives you.'),
-    } : {
-      name: p.name, label: p.label || p.name, kind: 'key' as const, keySet: p.key_set, keyLink: this.keyLink(p),
-      tag: p.type === 'gemini' ? tr('alt::Free') : '', note: p.type === 'gemini' ? tr('Free key from Google.') : '',
-    }));
-  /** Per cloud service: its chat models (for «Per mode») and its memory models, read by «Try». */
-  private embedLists: Record<string, string[]> = {};
-  /** «Try» of a brain service: a typed key is saved once (the module re-reads it in a second), then its model list is
-   * read (no tokens spent). The same check serves Models (chat models) and Memory (embedding models). */
-  private async brainCheck(name: string, key: string) {
-    const markKey = () => this.catalog.set({ ...this.catalog()!, cloud: this.catalog()!.cloud.map(c => c.name === name ? { ...c, key_set: true } : c) });
-    try {
-      const r = await this.api.test(name, key);
-      if (key) markKey();
-      return r;
-    } catch (e) {
-      // A slow answer can be lost while the key was saved: if it is there, read the list again.
-      const saved = key ? await this.api.catalog().then(c => c.cloud.find(x => x.name === name)?.key_set).catch(() => false) : false;
-      if (saved) { markKey(); return this.api.test(name, ''); }
-      throw new Error(setupError(e));
-    }
-  }
-  readonly chatTester = async (name: string, key: string): Promise<ServiceCheck> => {
-    const r = await this.brainCheck(name, key);
-    const options = (r.models || []).map(m => ({ id: m, title: m, icon: 'zap', group: family(m) }));
-    this.embedLists[name] = r.embed || [];
-    return { ok: r.ok, detail: r.detail, recommended: r.recommended || [], options };
-  };
-  readonly embedTester = async (name: string, key: string): Promise<ServiceCheck> => {
-    const r = await this.brainCheck(name, key);
-    const embed = r.embed || [];
-    this.embedLists[name] = embed;
-    const ok = r.ok && embed.length > 0;
-    return { ok, detail: ok ? tr("The key works: {0} for the memory.", embed.length === 1 ? tr('one model') : tr('{0} models', embed.length))
-                            : r.ok ? tr('This service has no models for the memory.') : r.detail,
-             recommended: embed.slice(0, 1), options: embed.map(m => ({ id: m, title: m, icon: 'zap', group: family(m) })) };
-  };
-
   private async applyBrain() {
-    const r = this.recipe();
-    const local = this.localModel();
-    const cloud = this.cloudPicked();
-    const used = [...cloud, ...Object.values(this.modeOwn()).flatMap(c => c.order)];
-    const claude = used.find(n => this.catalog()?.cloud.find(p => p.name === n)?.type === CLAUDE_TYPE);
-    const models: Record<string, string[]> = {};
-    for (const n of cloud) if (this.cloudModel()[n]?.length) models[n] = this.cloudModel()[n];
-    const modes = this.modeSteps();
-    const out = await this.api.apply(r, local, cloud, claude ? (this.cloudTokens()[claude] || '').trim() : '', {
-      local_provider: this.localProvider(), cloud_models: models, embedding: this.embeddingChoice(),
-      local_runtime: local ? this.runtimeOf(this.localProvider()) : {}, modes,
-      order: ranked(chosenKeys(local ? this.localKey() : '', cloud, models), this.cloudRank()).map(k => keyStep(k, this.localKey())),
-    });
+    const out = await this.api.apply();
     if (!out.ok) { this.formError.set(out.detail || tr('I couldn\'t save the choice.')); return; }
-    this.cloudTokens.set({});
-    await Promise.all([this.refresh(), this.refreshDownloads(), this.api.catalog(this.hosts()).then(c => this.catalog.set(c)).catch(() => undefined)]);
+    this.hello.set(null);                          // written again by the models of now
+    await Promise.all([this.refresh(), this.refreshDownloads()]);
     this.forward();
   }
 

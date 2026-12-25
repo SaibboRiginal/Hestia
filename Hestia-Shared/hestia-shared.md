@@ -204,7 +204,7 @@ Add a kind: one line in `NOTICE_KINDS` (+ `_SIGNAL_TO_NOTICE` if it mirrors a si
 
 A module that asks Oracle for text declares each kind of task as a **use case** `<module>.<task>` with a suggested
 chain (`fast`, `strong`, `code`, `vision`); Marko picks chain, mode (interna/esterna) and thinking for all of them
-in Oracle → Cervello → Modelli. The module never names a provider or a model (dossier
+in the page Models. The module never names a provider or a model (dossier
 `docs/work/2026-10-19-oracle-blocks`). People read the label: it names the area («House hunt»), never the module.
 
 ```python
@@ -385,7 +385,7 @@ below its Themis settings; the element calls only the module's `api_prefix` like
 One contract for every external thing a module needs (an account, a device, a program at home): **who talks to the
 service declares its connection**, the WebUI page **Connections** draws all of them with one card
 (`<hxk-connections>` of the SDK, also in the guided setup and in Ctrl+K). Same pattern for the local models: `<hxk-models>`
-(dossier `docs/work/2026-12-24-any-local-model`), the search and download of any model, in the guided setup, in Brain → Models
+(dossier `docs/work/2026-12-24-any-local-model`), the search and download of any model, in the guided setup, in page Models
 (Oracle) and in Voice → Engines (Echo: `use` = `listen` | `voice`); whether a model suits the computer =
 `hestia_common.model_fit` (`fit`, `hardware(hub)`); events `pick`, `done`, `dropped`. The page around it says when the lists cannot be read and reads them again by itself. Echo reads `hardware` too, to know at start whether the computer is small (light default voices).
 

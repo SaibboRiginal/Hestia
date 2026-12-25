@@ -50,18 +50,65 @@ class AgentError(RuntimeError):
 
 # ── settings ─────────────────────────────────────────────────────────────────
 
-def brain() -> dict[str, str]:
+def settings_now() -> dict[str, str]:
     from core.services import oracle_settings as s
     get = s.settings.get
     return {"mode": str(get(s.BRAIN_MODE, "internal") or "internal"), "agent": str(get(s.BRAIN_AGENT, "claude") or "claude"),
             "model": str(get(s.BRAIN_MODEL, "") or "").strip(), "fallback": str(get(s.BRAIN_FALLBACK, "internal") or "internal")}
 
 
+def _claude_step(use_case: str) -> dict | None:
+    """The first usable step of *use_case*'s list, when it is the Claude subscription: Claude itself runs the turn."""
+    from core.services import llm_chains, llm_providers
+    step = llm_chains.first_step(use_case)
+    return step if step and llm_providers.type_of(step["provider"]) == "claude_cli" else None
+
+
+def brain(use_case: str = "oracle.general") -> dict[str, str]:
+    """The settings plus the model that answers *use_case*: the one of its list."""
+    cfg = settings_now()
+    if cfg["agent"] == "claude":
+        step = _claude_step(use_case)
+        if step:
+            cfg.update(model=step["model"], provider=step["provider"],
+                       effort={"true": "high", "false": "low"}.get(str(step.get("thinking") or ""), ""))
+    return cfg
+
+
 def mode_for(use_case: str) -> str:
-    """internal | external for *use_case*: its own mode (Models) or, with «follow», the global one."""
+    """internal | external for *use_case*: external when the first usable model of its list is the Claude subscription
+    (a list written on the page Models, or the older brain mode), or when Codex is the external agent."""
     from core.services import llm_chains
-    own = llm_chains.usecase_config(use_case)["mode"]
-    return own if own in ("internal", "external") else ("external" if brain()["mode"] == "external" else "internal")
+    conf = llm_chains.usecase_config(use_case)
+    if conf["mode"] == "internal":
+        return "internal"
+    if _chosen(conf["chain"]):
+        return "external" if _claude_step(use_case) else "internal"
+    cfg = settings_now()
+    if conf["mode"] != "external" and cfg["mode"] != "external":
+        return "internal"
+    if cfg["agent"] == "claude" and cfg["fallback"] == "internal":      # out of quota: the next of the list, at once
+        first = next(iter(llm_chains.chain_steps(use_case)), None)
+        if first and llm_chains.exhausted_until(first["provider"], first["model"]):
+            return "internal"
+    return "external"
+
+
+def by_list(use_case: str) -> bool:
+    """Whether *use_case* follows a list written on the page Models."""
+    from core.services import llm_chains
+    return _chosen(llm_chains.usecase_config(use_case)["chain"])
+
+
+def _chosen(chain: str) -> bool:
+    """Whether the owner wrote this list on the page Models: then it alone decides."""
+    from core.services import llm_chains
+    return bool((llm_chains.chains().get(chain) or {}).get("set"))
+
+
+def falls_back(use_case: str) -> bool:
+    """Whether another model answers when the external agent did not: always with a list of the page Models."""
+    return by_list(use_case) or settings_now()["fallback"] == "internal"
 
 
 def available(agent: str = "") -> tuple[bool, str]:
@@ -181,7 +228,7 @@ def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: 
              use_case: str = "oracle.general", turn_notes: str = "", inbox: list | None = None) -> tuple[str, list[dict]]:
     """One chat turn by the external agent with Hestia's tools. Returns (answer, tool log). *turn_notes*: what holds
     for this message only (time, presence, quoted message, voice…), so it goes with the message, resumed or not."""
-    cfg = brain()
+    cfg = brain(use_case)
     adapter = _ADAPTERS.get(cfg["agent"])
     if adapter is None:
         raise AgentError(f"unknown agent {cfg['agent']!r}")
@@ -204,7 +251,7 @@ def run_turn(*, session_id: str, user_message: str, system_prompt: str, primer: 
 
 def ask(prompt: str, system: str = "", use_case: str = "oracle.general") -> str:
     """One shot without tools (``/api/llm/generate`` of a use case in external)."""
-    cfg = brain()
+    cfg = brain(use_case)
     adapter = _ADAPTERS.get(cfg["agent"])
     if adapter is None:
         raise AgentError(f"unknown agent {cfg['agent']!r}")
@@ -214,6 +261,17 @@ def ask(prompt: str, system: str = "", use_case: str = "oracle.general") -> str:
     return _timed(adapter, use_case, cfg, system, prompt, "", "")["text"]
 
 
+def _step_failed(use_case: str, cfg: dict, exc: Exception) -> None:
+    """The next model of the list takes over: no second try of the one that has just failed."""
+    from core.services import llm_chains
+    if not cfg.get("provider"):
+        return
+    if llm_chains.is_quota_error(exc):
+        llm_chains.mark_exhausted(cfg["provider"], cfg["model"], exc)
+    else:
+        llm_chains.rest(use_case, {"provider": cfg["provider"], "model": cfg["model"]})
+
+
 def _timed(adapter, use_case: str, cfg: dict, system: str, prompt: str, resume: str, token: str) -> dict:
     from core.services import llm_stats, llm_usage
     model = cfg["model"] or adapter.DEFAULT_MODEL
@@ -221,11 +279,13 @@ def _timed(adapter, use_case: str, cfg: dict, system: str, prompt: str, resume: 
         t0 = time.perf_counter()
         try:
             result = adapter.run(model=cfg["model"], system=system, prompt=prompt, resume=resume,
-                                 bridge=_bridge_server(token) if token else None)
+                                 bridge=_bridge_server(token) if token else None,
+                                 **({"effort": cfg["effort"]} if cfg.get("effort") else {}))
         except Exception as exc:
             llm_usage.finish(usage, "error", str(exc)[:300])
             logger.warning("[🔄] event=external_agent_failed agent=%s model=%s error=%s", cfg["agent"], model,
                            str(exc)[:300])
+            _step_failed(use_case, cfg, exc)
             raise AgentError(str(exc)) from exc
         u = result.get("usage") or {}
         llm_stats.record(f"agent:{cfg['agent']}", cfg["agent"], model, prompt_tokens=int(u.get("input", 0)),
@@ -265,15 +325,18 @@ class ClaudeCodeAgent:
         if not shutil.which(cls.bin()):
             return False, "claude CLI not installed (ORACLE_INSTALL_CLAUDE_CODE=1)"
         creds = Path.home() / ".claude" / ".credentials.json"
-        if not os.getenv("CLAUDE_CODE_OAUTH_TOKEN", "").strip() and not creds.exists():
+        from agents.llm_config import claude_token
+        if not claude_token() and not creds.exists():
             return False, "no subscription login (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`)"
         return True, "ok"
 
     @classmethod
-    def command(cls, model: str, system: str, resume: str, mcp_file: str) -> list[str]:
+    def command(cls, model: str, system: str, resume: str, mcp_file: str, effort: str = "") -> list[str]:
         cmd = [cls.bin(), "-p", "--output-format", "json", "--tools", ""]
         if model:
             cmd += ["--model", model]
+        if effort:
+            cmd += ["--effort", effort]
         if system:
             cmd += ["--system-prompt", system]
         if mcp_file:
@@ -285,12 +348,13 @@ class ClaudeCodeAgent:
         return cmd
 
     @classmethod
-    def run(cls, *, model: str, system: str, prompt: str, resume: str, bridge: dict | None) -> dict:
+    def run(cls, *, model: str, system: str, prompt: str, resume: str, bridge: dict | None,
+            effort: str = "") -> dict:
         with tempfile.NamedTemporaryFile("w", suffix=".json", prefix="oracle-mcp-", delete=False) as fh:
             json.dump({"mcpServers": {"hestia": bridge}} if bridge else {"mcpServers": {}}, fh)
             mcp_file = fh.name
         try:
-            proc = _subprocess(cls.command(model, system, resume, mcp_file if bridge else ""), prompt, _timeout())
+            proc = _subprocess(cls.command(model, system, resume, mcp_file if bridge else "", effort), prompt, _timeout())
         finally:
             os.unlink(mcp_file)
         try:

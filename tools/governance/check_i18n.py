@@ -56,6 +56,13 @@ def _tool_names(call: ast.Call):
                 yield v.value
 
 
+def _use_names(call: ast.Call):
+    """The label and the help of a use of the models or of the voice (``usecase(id, label, help=…)``)."""
+    for v in [*call.args[1:2], *[kw.value for kw in call.keywords if kw.arg in ("label", "help")]]:
+        if isinstance(v, ast.Constant) and isinstance(v.value, str) and _WORDS.search(v.value):
+            yield v.value
+
+
 def python_texts():
     """(path, text) of every ``tr("literal")`` in the modules and the host tools (tests excluded)."""
     for path in sorted([*ROOT.glob("Hestia-*/**/*.py"), *ROOT.glob("tools/*.py"), *ROOT.glob("tools/cloud_test/*.py")]):
@@ -68,6 +75,8 @@ def python_texts():
         for n in ast.walk(tree):
             if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "MCPTool":
                 yield from ((path, text) for text in _tool_names(n))
+            if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("usecase", "llm_usecase", "voice_usecase"):
+                yield from ((path, text) for text in _use_names(n))
             if (isinstance(n, ast.Call) and getattr(n.func, "id", "") == "tr" and n.args
                     and isinstance(n.args[0], ast.Constant) and isinstance(n.args[0].value, str)
                     and _WORDS.search(re.sub(r"\{[^{}]*\}", "", n.args[0].value))):

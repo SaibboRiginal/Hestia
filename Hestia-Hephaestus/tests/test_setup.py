@@ -281,21 +281,19 @@ def test_tunnel_joins_the_compose_group_of_the_stack(monkeypatch):
     tunnel.stop(dock)
 
 
-def test_apply_brain_mode_lists_and_order_pass_through_and_are_kept(tmp_path):
-    """Round 7: each mode can have its own ordered list; Ollama models in it are pulled; state keeps it for the page."""
+def test_the_models_step_is_done_only_when_somebody_can_answer(tmp_path):
+    """The lists are Oracle's: here only «done» with the sentence of who answers, kept for the summary of the setup."""
+    answer = {"ok": False, "detail": "connect one"}
     calls = []
+
     def hub_call(svc, path, method="GET", body=None, query=None, timeout=30):
-        calls.append((path, body))
-        return {"detail": "ok"}
+        calls.append((svc, path, method))
+        return answer
     service = SetupService(_repo(tmp_path), tmp_path / "data", hub_call=hub_call)
-    steps = [{"provider": "gemini", "model": "gemini-2.5-pro"}, {"provider": "ollama", "model": "qwen2.5-coder:14b"}]
-    order = [{"provider": "gemini", "model": "gemini-2.5-flash"}, {"provider": "ollama", "model": "qwen3:8b"}]
-    service.apply_brain("both", "qwen3:8b", ["gemini"], {}, modes={"code": {"steps": steps}}, order=order)
-    apply = next(b for p, b in calls if p == "/api/llm/setup/apply")
-    assert apply["modes"]["code"]["steps"] == steps and apply["order"] == order
-    assert {"model": "qwen2.5-coder:14b"} in [b for p, b in calls if p == "/api/llm/setup/pull"]
-    brain = service._load()["brain"]
-    assert brain["modes"]["code"]["steps"] == steps and brain["order"] == order
+    assert service.apply_brain() == {"ok": False, "detail": "connect one"} and not service.state()["brain"]
+    answer = {"ok": True, "detail": "Sonnet answers you."}
+    assert service.apply_brain()["ok"] and calls[-1] == ("oracle", "/api/llm/setup/apply", "POST")
+    assert service.state()["brain"] == {"done": True, "summary": "Sonnet answers you."}
 
 
 def test_brain_hello_is_written_by_the_chosen_models(tmp_path):
@@ -303,10 +301,10 @@ def test_brain_hello_is_written_by_the_chosen_models(tmp_path):
     seen = []
     def hub_call(svc, path, method="GET", body=None, query=None, timeout=30):
         seen.append((svc, path, body.get("use_case")))
-        return {"response": "Ciao, sono pronta.", "model": "qwen3:8b", "provider": "ollama"}
+        return {"response": "Ciao, sono pronta.", "model": "gemini-flash-latest", "model_label": "Gemini Flash", "provider": "gemini"}
     repo = _repo(tmp_path)
     out = SetupService(repo, tmp_path / "data", hub_call=hub_call).brain_hello()
-    assert out == {"ok": True, "text": "Ciao, sono pronta.", "model": "qwen3:8b", "provider": "ollama"}
+    assert out == {"ok": True, "text": "Ciao, sono pronta.", "model": "Gemini Flash", "provider": "gemini"}
     assert seen == [("oracle", "/api/llm/generate", "hephaestus.setup")]
     def down(*a, **k):
         raise RuntimeError("503")
