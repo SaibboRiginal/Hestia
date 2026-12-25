@@ -70,7 +70,11 @@ UI_DIST = os.getenv("CHRONOS_UI_DIST", "/ui/dist")   # outside /code: the compos
 ui = PluginClient("chronos", title="Assistant agenda", icon="repeat", color="amber", kind="core", dist=UI_DIST,
                   description="What the assistant does on its own and when: runs, errors, rules, routines, special events.",
                   version=os.getenv("CALENDAR_SERVICE_VERSION", "1.0.0"))
-ui.webui(offline=on_device(), entry="chronos.js", api_prefix="/api/agenda/",
+ui.webui(offline=on_device(ready=[
+        "/api/agenda/calendar?start={month_first}&end={month_last}&own=false",
+        "/api/agenda/planned",
+        "/api/agenda/special",
+        "/api/agenda/coach/week"]), entry="chronos.js", api_prefix="/api/agenda/",
          pages=[page("calendar", "Calendar", element="chronos-calendar", icon="calendar", order=60, place="agenda",
                      help="Everything with a date in one place: your calendars, reminders, workouts, deadlines, birthdays and holidays. By days, week or month; drag to move, click a day to add."),
                 page("agenda", "{assistant}'s agenda", element="chronos-agenda", icon="calendar", order=150,

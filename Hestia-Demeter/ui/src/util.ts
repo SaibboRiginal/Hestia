@@ -13,6 +13,21 @@ export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: 
   if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), r.status === 202 ? 'info' : 'warning');
   return r;
 }
+/** The meals of a day with those that wait for the network; `name(dish id)` and `plan(slot)` say what a tap meant. */
+export function withWaiting(host: HestiaHost, day: string, meals: any[], known: { dish?(id: string): any; plan?(slot: string): any } = {}): any[] {
+  let out = [...meals];
+  for (const w of host.waiting?.() ?? []) {
+    const p = w.path.slice(API.length), b = w.body ?? {}, id = /^\/meals\/([^/]+)$/.exec(p)?.[1];
+    if (id && w.method === 'DELETE') out = out.filter(m => m.id !== decodeURIComponent(id));
+    else if (id && w.method === 'PUT') out = out.map(m => (m.id === decodeURIComponent(id) ? { ...m, ...b } : m));
+    else if (w.method === 'POST' && ['/eat', '/meals', '/plan/eaten'].includes(p) && (b.date || localDay(new Date(b.at || w.at))) === day) {
+      const d = p === '/plan/eaten' ? known.plan?.(b.slot) : b.dish ? known.dish?.(b.dish) : null;
+      const text = d?.name || d?.text || b.text;
+      if (text && !out.some(m => b.id && m.id === b.id)) out.push({ id: b.id || '', slot: b.slot || 'snack', text, kcal: b.kcal ?? d?.kcal ?? null, protein: b.protein ?? d?.protein ?? null, date: day, waits: true });
+    }
+  }
+  return out;
+}
 export const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const noon = (iso: string) => new Date(iso + 'T12:00:00');
 export const shift = (iso: string, n: number) => { const d = noon(iso); d.setDate(d.getDate() + n); return localDay(d); };

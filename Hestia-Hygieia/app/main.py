@@ -683,7 +683,19 @@ ui = PluginClient("hygieia", title="Self care", icon="sparkle", color="pink",
                   description="Routines, products, what to do today in one tap, statistics and history.", dist=UI_DIST,
                   version=SERVICE_VERSION)
 ui.webui(
-    offline=on_device(hide=["price", "price_per_use", "budget"], writes=[
+    offline=on_device(ready=[
+        f"{API}/today?date={{day}}",
+        f"{API}/today",
+        f"{API}/alerts",
+        f"{API}/stats?days=90",
+        f"{API}/timeline?days=730",
+        f"{API}/period?date={{day-30}}",
+        f"{API}/meta",
+        f"{API}/products",
+        f"{API}/routines?archived=false",
+        f"{API}/journal?area=face",
+        f"{API}/shopping",
+        f"{API}/works"], hide=["price", "price_per_use", "budget"], writes=[
             f"POST {API}/routines/*/done", f"DELETE {API}/routines/*/done", f"POST {API}/routines/*/tick",
             f"POST {API}/routines/*/skip", f"DELETE {API}/logs/*", f"POST {API}/quick/routine/*",
             f"DELETE {API}/quick/routine/*", f"POST {API}/quick/product/*", f"DELETE {API}/quick/product/*",

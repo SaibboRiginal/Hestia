@@ -189,6 +189,7 @@ class TestKeptOnTheDevice:
         assert "offline" not in ui.manifest()["clients"]["webui"]
         ui.webui(entry="scout.js", offline=on_device(hide=["price", "price"], paths=["/api/ui/houses"]))
         assert ui.manifest()["clients"]["webui"]["offline"] == {"hide": ["price"], "paths": ["/api/ui/houses"], "writes": []}
+        assert on_device(ready=["/api/ui/houses?day={day}"])["ready"] == ["/api/ui/houses?day={day}"]
 
     def test_money_modules_keep_nothing(self):
         from pathlib import Path

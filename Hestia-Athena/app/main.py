@@ -175,7 +175,8 @@ ui = plugin_client("athena", title="Thoughts", icon="zap", color="amber", kind="
                    description="What {assistant} thinks on {g:her|his} own: observes, proposes, filters with the score, acts.",
                    version=SERVICE_VERSION)
 ui.webui(
-    offline=plugin_on_device(paths=["/api/athena/today"], hide=["headline"], writes=[f"POST {API}/day/skip"]),
+    offline=plugin_on_device(ready=[
+        "/api/athena/today"], paths=["/api/athena/today"], hide=["headline"], writes=[f"POST {API}/day/skip"]),
     entry="athena.js", api_prefix=f"{API}/",
     pages=[plugin_page("diary", "Diary", element="athena-diary", icon="note", order=100, place="assistant",
                        help="What the assistant did, told you, learned and noticed, day by day, with the reason. Her questions wait on top: you answer there."),

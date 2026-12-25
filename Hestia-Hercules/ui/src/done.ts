@@ -50,6 +50,19 @@ export class HerculesDone extends HestiaElement {
     const w = this.d.workouts.find((x: any) => x.id === id);
     if (w?.exercises) this.d = { ...this.d, chosen: id, name: w.name, exercises: w.exercises }; else void this.load(id);
   }
+  /** Today's list with what he wrote without network. */
+  private get written(): any[] {
+    let out = this.d.done_today.filter((x: any) => !x.at || localDay(x.at) === today());       // not those of yesterday's copy
+    for (const w of this.host.waiting?.() ?? []) {
+      const b = w.body ?? {}, gone = w.method === 'DELETE' && /\/done\/([^/]+)$/.exec(w.path)?.[1];
+      if (gone) out = out.filter((x: any) => x.id !== decodeURIComponent(gone));
+      else if (w.method === 'POST' && w.path === `${API}/done` && (b.date || localDay(new Date(b.at || w.at))) === today() && !out.some((x: any) => x.id === b.id)) {
+        const name = (b.kind ? this.d.activities : this.d.workouts).find((x: any) => x.id === (b.kind || b.template_id))?.name;
+        if (name) out.push({ id: b.id, name });
+      }
+    }
+    return out;
+  }
   private act(k: string) { this.kind = k; this.step = 'look'; this.km = 0; this.min = k === 'stretch' ? 10 : 30; }
 
   // ── what changed ────────────────────────────────────────────────────
@@ -145,7 +158,7 @@ export class HerculesDone extends HestiaElement {
     return html`<div class="page">
       <hxk-hero kicker=${tr('Training')} heading=${over ? tr('Well done!') : tr('How did it go?')} sub=${over ? '' : this.kind || !d.chosen ? '' : d.exercises.some((e: any) => e.seen) ? tr('These are the numbers of the last time.') : tr('These are the numbers of the plan.')}></hxk-hero>
       ${over ? this.saved() : html`
-        ${d.done_today.length && this.date === today() ? html`<div class="card sheet">${d.done_today.map((x: any) => html`<div class="was"><hxk-icon name="check-circle" size="18"></hxk-icon><span>${tr('Already written today: {0}', x.name)}</span><hxk-button variant="ghost" @click=${() => this.undo(x.id)}>${tr('Undo')}</hxk-button></div>`)}</div>` : nothing}
+        ${this.written.length && this.date === today() ? html`<div class="card sheet">${this.written.map((x: any) => html`<div class="was"><hxk-icon name="check-circle" size="18"></hxk-icon><span>${tr('Already written today: {0}', x.name)}</span><hxk-button variant="ghost" @click=${() => this.undo(x.id)}>${tr('Undo')}</hxk-button></div>`)}</div>` : nothing}
         <div class="picks" role="group" aria-label=${tr('What did you do?')}>${d.workouts.map((w: any) => html`<button class="pickb" aria-pressed=${!this.kind && w.id === d.chosen} @click=${() => this.pick(w.id)}>${w.name}</button>`)}
           ${d.activities.map((a: any) => html`<button class="pickb" aria-pressed=${this.kind === a.id} @click=${() => this.act(a.id)}><hxk-icon name=${ICON[a.id] ?? 'pulse'} size="17"></hxk-icon>${a.name}</button>`)}</div>
         ${this.days()}${this.kind ? this.activity() : this.workoutCard()}

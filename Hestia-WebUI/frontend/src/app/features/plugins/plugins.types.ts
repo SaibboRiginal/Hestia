@@ -95,7 +95,7 @@ export interface SearchHit { title: string; hint: string; icon: string; link: st
 
 export interface PluginBundle { id: string; module: string; entry: string; api_prefix: string; sdk: string; version: string; online: boolean;
   /** What the owner's devices may keep of this module; none = nothing. */
-  offline?: { hide: string[]; paths: string[]; prices?: boolean; writes?: string[] }; }
+  offline?: { hide: string[]; paths: string[]; prices?: boolean; writes?: string[]; ready?: string[] }; }
 
 export interface PluginCatalog {
   revision: number;

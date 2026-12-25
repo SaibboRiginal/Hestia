@@ -918,6 +918,14 @@ Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passe
   `{status: 202, ok: false}`: it closes its form as if done. A write with a price in it is never kept. It leaves in order
   when Hestia answers again, with `X-Hestia-Op` (its name: `Services/DoneOnce.cs` does it once, names kept 90 days in
   `/app/data/done.json`) and `X-Hestia-At` (the moment of the tap). One refused is told to the owner, not retried.
+  The same mark repeated within two minutes is one, unless another on the same address came between (ticked, taken back,
+  ticked again). `host.waiting()` gives them to the page, which draws them as done.
+- **Always here** (`PluginsService.prepare()`, only in the app of phone and tablet): while connected, at most every half hour, it
+  takes the bundles of the modules and the addresses in `ready`, one at a time, also for tomorrow. The month calendar of today
+  is among them; other months and the details of a single item (a garment, a person) stay only once opened. The assistant's
+  inner pages and the technical checks (agenda runs and rules, deliveries) are not taken.
+- A copy of yesterday never says «done»: tiles of the home without numbers, the day's path not shown. The language file is
+  not replaced by the English one when the settings do not answer for a moment.
 - `services/connection.service.ts` knows whether Hestia answers (`/health`); the rail shows «offline» and how many
   things wait. Logout clears copy and queue.
 

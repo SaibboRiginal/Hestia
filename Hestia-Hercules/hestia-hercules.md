@@ -241,7 +241,7 @@ every client. An exercise is found by name or by id.
 
 `fitness_adapt_today` is read-only: it proposes, `fitness_apply_adaptation` changes the workout.
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (a live session keeps its own copy, as before) (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (a live session keeps its own copy, as before) (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`); what waits is drawn as done.
 
 ### How did it go? (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 For who trains with the gym's own app and types nothing there. `app/core/after.py`, page `done` (`ui/src/done.ts`):

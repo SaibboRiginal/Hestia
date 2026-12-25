@@ -151,16 +151,18 @@ def search(id: str, label: str, path: str, *, icon: str = "", order: int = 100) 
 
 
 def on_device(*, hide: list[str] | None = None, paths: list[str] | None = None, prices: bool = False,
-              writes: list[str] | None = None) -> dict:
+              writes: list[str] | None = None, ready: list[str] | None = None) -> dict:
     """What a device may keep of this module, to open its pages without network. ``hide`` = fields never written on the
     device (money: prices, amounts); ``paths`` = only the answers under these addresses (empty = all the module's);
     ``prices`` = the sums written in its texts are not the owner's money (the price of a house) and may stay;
     ``writes`` = «POST /api/x/*/done»: what the owner may do without network (``*`` = one piece of the address). It waits
     on the device and leaves by itself, once, with the time it happened (``hestia_common.occurred``). Only things that
     are still right hours later: never a command (a light, a send) or something whose answer the page needs.
+    ``ready`` = what the pages read when they open, exactly as they ask it («/api/x/today?date={day}», ``{day}`` = today
+    and tomorrow, ``{day-30}`` = 30 days before, ``{month_first}``/``{month_last}`` = the weeks of a month calendar): the app of phone and tablet takes it by itself, so a page never opened, and the day after, open too.
     Expenses, costs and bank data never stay on a device: a module that has only those declares nothing."""
     return {"hide": sorted(set(hide or [])), "paths": list(paths or []), **({"prices": True} if prices else {}),
-            "writes": list(writes or [])}
+            "writes": list(writes or []), **({"ready": list(ready)} if ready else {})}
 
 
 class PluginClient:

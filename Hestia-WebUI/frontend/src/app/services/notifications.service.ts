@@ -3,6 +3,7 @@ import { OwnerPrefsService } from '../core/prefs/owner-prefs.service';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { NavigationEnd, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { ConnectionService } from './connection.service';
 import { HermesPush, SignalRService } from './signalr.service';
 import { MetisService } from './metis.service';
 import { ToastService } from '../ui';
@@ -67,6 +68,7 @@ export class NotificationsService {
   private signalR = inject(SignalRService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private connection = inject(ConnectionService);
   private metis = inject(MetisService);
   private base = '/api/webui/notifications';
 
@@ -132,7 +134,7 @@ export class NotificationsService {
       this.hasMore.set(items.length >= 40);
       if (res?.counts) this.counts.set(res.counts);
     } catch {
-      this.toast.error(tr('Notifications not available right now'));
+      if (this.connection.online()) this.toast.error(tr('Notifications not available right now'));     // without network the strip on top says it
     } finally {
       this.loading.set(false);
     }

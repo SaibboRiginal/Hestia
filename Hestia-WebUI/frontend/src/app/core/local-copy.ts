@@ -8,6 +8,20 @@
  * written in a text, or next to a currency, goes too, unless the module says its prices are nobody's expenses (houses).
  */
 export interface OfflineRule { hide: string[]; paths: string[]; prices?: boolean }
+/** What a module asks to have always here (`ready` of its declaration), as real addresses. `{day}` = the day, `{day-30}` =
+ *  30 days before it, `{month_first}` and `{month_last}` = the whole weeks around its month, as a calendar draws them.
+ *  Written for today and for tomorrow, so the morning after opens without network too. */
+export function readyNow(ready: string[] | undefined, now = new Date()): string[] {
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const on = (a: string, n: number) => {
+    const y = now.getFullYear(), d = now.getDate() + n, base = new Date(y, now.getMonth(), d, 12), m = base.getMonth();
+    const first = new Date(base.getFullYear(), m, 1, 12), last = new Date(base.getFullYear(), m + 1, 0, 12);
+    first.setDate(first.getDate() - (first.getDay() + 6) % 7); last.setDate(last.getDate() + (7 - last.getDay()) % 7);
+    return a.replaceAll('{month_first}', iso(first)).replaceAll('{month_last}', iso(last))
+      .replace(/\{day([+-]\d{1,3})?\}/g, (_, by) => iso(new Date(base.getFullYear(), m, base.getDate() + Number(by ?? 0), 12)));
+  };
+  return [...new Set((ready ?? []).flatMap(a => [on(a, 0), on(a, 1)]))];
+}
 export interface Kept { data: unknown; at: number }
 interface Meta { url: string; module: string; at: number; used: number; size: number }
 

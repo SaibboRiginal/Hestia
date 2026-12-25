@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.5 |
+| **Version** | 1.6 |
 | **Source** | user via external chat (2026-12-24, go given the same day) |
 | **Status** | Approved, trial on the owner's phone first |
 
@@ -32,7 +32,8 @@ network, with every tap instant. No domain, no paid service. Each device is reco
    rewritten: with a slow or missing network a page opens with the last answer kept on the device and reads itself
    again when the real one arrives. A write the module lists waits on the device and leaves by itself, in order, with
    an id (sending twice does it once) and the time it really happened. What was not opened for longest leaves first,
-   over 500 MB (fixed). Hercules keeps its own copy of a live session, which already works this way.
+   over 500 MB (fixed). The app also takes by itself what every page reads when it opens, for today and tomorrow, and a
+   page draws as done what still waits. Hercules keeps its own copy of a live session, which already works this way.
    The owner's look (theme, style, characters, favourites, order) lives in Themis and is part of the copy, read before
    the first drawing: every device looks the same at once.
    **Never kept on the device: expenses, costs, bank data**; a module declares what may be kept, and without a

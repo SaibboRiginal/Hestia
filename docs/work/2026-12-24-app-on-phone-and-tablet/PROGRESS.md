@@ -9,4 +9,5 @@
 - [x] C: copy of the pages on the device and queue of what is marked without network (pictures and the app's own first start: E)
 - [x] D: «Connect me» from the app and from Telegram
 - [x] E: the real app at the fixed address, pictures kept on the device
+- [x] Pages without network, also never opened and the day after; marks still to send are seen (bench: 57 pages, 46 open, 11 need the network on purpose: what the assistant thinks and knows, technical checks of the agenda and of the notifications)
 - [ ] Owner: a new version published and installed, then the app on the OnePlus and the Samsung
