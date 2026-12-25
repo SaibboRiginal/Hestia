@@ -116,16 +116,19 @@ class MailWatcher:
                               last_new=len(headers), last_source=source, pending=[],
                               pushed_total=int(self.state.get("pushed_total") or 0) + len(headers))
             self._save()
+            self.gateway.note()
             if headers:
                 logger.info("event=mail_watch_pushed new=%d source=%s trigger=%s", len(headers), source, trigger)
             return {"status": "ok", "new": len(headers), "source": source}
         except GoogleMailAuthError as exc:
+            self.gateway.note(exc)
             self.gateway.reset()
             self.state["last_error"] = str(exc)[:300]
             self._save()
             logger.warning("[🔄] event=mail_watch_auth_failed error=%s", exc)
             return {"status": "skipped", "reason": "gmail_auth", "action_required": "reauth_google"}
         except Exception as exc:
+            self.gateway.note(exc)
             if is_revoked(exc):
                 self.gateway.reset()
             self.state["last_error"] = str(exc)[:300]

@@ -10,7 +10,7 @@ import { MascotService, Moment, PACE_CHOICES, StageOrder } from '../../services/
 import { NotificationsService } from '../../services/notifications.service';
 import { PresenceService } from '../../services/presence.service';
 import { VoiceService } from '../../services/voice.service';
-import { AssistantAct, AssistantBrain, Doing, freeSpot } from './assistant-brain';
+import { AssistantAct, AssistantBrain, Doing, waitingSpot } from './assistant-brain';
 import { Body } from './body';
 import { REACH } from './path';
 import { Mark, PetAct, PetBrain, Senses } from './pet-brain';
@@ -95,7 +95,8 @@ interface Grab { who: 'assistant' | 'pet'; id: number; dx: number; dy: number; x
   styles: [`
     :host { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; z-index: 690; }
     .c { position: fixed; left: 0; top: 0; width: 0; height: 0; will-change: transform; visibility: hidden; }
-    .c.on { visibility: visible; }
+    .c.on { visibility: visible; transition: opacity .16s ease; }
+    .c.away { opacity: 0; }
     .front { z-index: 1; }                                     /* in her arms it is in front of her */
     .sign { position: absolute; left: calc(var(--dx, 0px) - 8px); top: calc(var(--head, -60px) - 20px); width: 16px; text-align: center; font: 800 17px/1 var(--font-sans, sans-serif); color: var(--text-2);
             pointer-events: none; opacity: 0; filter: drop-shadow(0 0 1.5px var(--bg)) drop-shadow(0 0 1.5px var(--bg)); animation: hx-sign 1.3s ease-out both; }
@@ -251,6 +252,7 @@ export class CharactersComponent {
     this.abort.abort();
     cancelAnimationFrame(this.frameId);
     clearTimeout(this.timerId);
+    clearTimeout(this.unseen);
     this.mascot.present.set(false);
     this.mascot.stage = null;
     this.mascot.scene = null;
@@ -313,7 +315,7 @@ export class CharactersComponent {
       // While the window changes only what is known moves; it is read again, and everybody told, when it stops.
       if (now - this.resizedAt < .2) { this.world.resize(); this.her.home = this.homeNow(); }
       else { this.resizing = false; this.goHome(true); this.scanAt = -9; }
-    } else if (now - this.scrolledAt < .15) { this.reading = null; this.world.follow(); }
+    } else if (now - this.scrolledAt < .15) { this.reading = null; this.world.follow(); this.rideSeat(); }
     else if (this.reading) this.readSome(now);
     else if ((this.wantScan && now - this.scanAt > (this.body.moving ? .5 : 1.5)) || now - this.scanAt > 5 || this.scrolledAt > this.scanAt) {
       this.wantScan = false;
@@ -349,16 +351,43 @@ export class CharactersComponent {
     if (!this.herSprite.char || this.her.held) return;
     const { w, h } = PAGE.assistant.hit, u = this.unit, { x, y } = this.her.home;
     const seat = this.seat();
-    if (seat) { this.her.aside = seat; return; }
-    const spot = freeSpot({ x, y }, w * u, h * u, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight });
-    this.her.aside = spot.x === x && spot.y === y ? null : spot;
+    const left = this.onSeat && !seat, taken = seat && !this.onSeat;
+    this.onSeat = seat;
+    if (seat) { this.her.aside = seat; this.homeFree = 0; if (taken) this.moveUnseen(); return; }
+    const spot = waitingSpot({ x, y }, left ? null : this.her.aside, w * u, h * u, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight }, this.homeFree, this.now());
+    this.her.aside = spot.aside;
+    this.homeFree = spot.freeAt;
+    if (left) this.moveUnseen();
+  }
+
+  /** From home to the seat of a page and back: she fades and is there. Flying across the window at every page and every
+   *  scroll was too much (Marko 2026-12-24); she flies only for an errand, or a few steps aside. */
+  private moveUnseen(): void {
+    const to = () => this.her.aside ?? this.her.home, box = this.herBox()?.nativeElement;
+    if (this.her.held || this.her.flying || Math.hypot(to().x - this.her.x, to().y - this.her.y) < 200) return;
+    if (this.still || !box) { this.her.appear(to().x, to().y); return; }
+    box.classList.add('away');
+    this.her.waits = true;
+    clearTimeout(this.unseen);
+    this.unseen = setTimeout(() => { this.her.waits = false; if (!this.her.held) this.her.appear(to().x, to().y); box.classList.remove('away'); this.wake(); }, 170);
+  }
+  private unseen: ReturnType<typeof setTimeout> | undefined;
+  private homeFree = 0;
+  private onSeat: { x: number; y: number } | null = null;
+
+  /** The page scrolls under her seat: she goes along, she does not fly after it. */
+  private rideSeat(): void {
+    const from = this.onSeat, el = from && this.seatOf();
+    if (!from || !el) return;
+    const at = this.seatPoint(el.getBoundingClientRect());
+    this.her.carry(at.x - from.x, at.y - from.y);
+    this.onSeat = at;
   }
 
   /** A page keeps a seat for the assistant next to its sentence («Today»: `data-assistant-seat`; module pages: the
    *  SDK's `hxk-hero`), unless moved away from it. */
   private seat(): { x: number; y: number } | null {
-    const own = this.mascot.seat();
-    const el = document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
+    const el = this.seatOf();
     this.seatZoom = 1;
     if (!el) { this.leftSeat = false; return null; }
     const r = el.getBoundingClientRect();
@@ -367,8 +396,15 @@ export class CharactersComponent {
     // She fits the seat whatever figure she has: a tall one must not stand on the words or on the box under it.
     const tall = PAGE.assistant.tall * this.unit;
     this.seatZoom = Math.min(Number((el as HTMLElement).dataset['zoom']) || 1, r.height * 1.1 / tall);
+    return this.seatPoint(r);
+  }
+  private seatOf(): Element | null {
+    const own = this.mascot.seat();
+    return document.querySelector('[data-assistant-seat]') ?? (own?.isConnected ? own : null);
+  }
+  private seatPoint(r: DOMRect): { x: number; y: number } {
     // The frame has room over her head: it is her body that stands in the middle of the seat.
-    const over = (this.herSprite.char?.frame.h ?? 60) * this.scale('assistant') - tall * this.seatZoom;
+    const over = (this.herSprite.char?.frame.h ?? 60) * this.scale('assistant') - PAGE.assistant.tall * this.unit * this.seatZoom;
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 - over / 2 };
   }
   private leftSeat = false;
@@ -387,6 +423,7 @@ export class CharactersComponent {
     this.brain.hand.size = { w: w * 1.15 * u, h: h * 1.1 * u };
     const hu = u * this.seatZoom;
     this.her.hand.size = { w: PAGE.assistant.hit.w * hu, h: PAGE.assistant.hit.h * hu };
+    REACH.x1 = half; REACH.x2 = this.world.width - half;
     this.brain.bounds = { x1: half, x2: this.world.width - half, floor: this.world.floor };
     const pet = this.look.pet();
     const typing = deepActive();

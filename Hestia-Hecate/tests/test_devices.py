@@ -230,7 +230,7 @@ def test_connections_are_in_the_manifest_under_the_gateway_prefix():
     web = main.ui.manifest()["clients"]["webui"]
     assert web["api_prefix"] == "/api/gateway/" and web["entry"] == "" and not web.get("page")
     ids = [c["id"] for c in web["connection"]]
-    assert {"google", "outlook", "gmail_push", "garmin", "phone"} <= set(ids)
+    assert {"google", "outlook", "garmin", "phone"} <= set(ids)
     assert {c["source"] for c in web["connection"]} == {"/api/gateway/connections"}
     assert main.ui.capabilities("http://h:1")["ui_manifest"] == "http://h:1/api/ui/manifest"
 

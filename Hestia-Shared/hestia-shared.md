@@ -769,3 +769,5 @@ written in plain English in the module and translated where it is shown.
   `status` 202 (it waits on the device): close the form, do not read the result.
 
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): words `telegram.connect` («connect me») and the Italian texts of the page «Connection».
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): `host.openConnection(id, true)` opens a card and begins its sign-in (`<hxk-connections>` `start`); `back` hands the card what a provider's page answered. Every press on a card says where the site is open (`?browser=`): a connector reads it with `connections.browser_address()` to be brought back there (Google).

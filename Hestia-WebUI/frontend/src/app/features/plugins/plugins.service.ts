@@ -507,8 +507,8 @@ export class PluginsService {
       link: (page: string, params?: Record<string, string>, other?: string) => svc.link(other || module, page, params),
       openSetting: (key?: string) =>
         void svc.router.navigate(['/settings'], { queryParams: key ? { key } : { tab: 'system', module } }),
-      openConnection: (id?: string) =>
-        void svc.router.navigate(['/connections'], { queryParams: id ? { open: id.includes('.') ? id : `${module}.${id}` } : {} }),
+      openConnection: (id?: string, start?: boolean) =>
+        void svc.router.navigate(['/connections'], { queryParams: id ? { open: id.includes('.') ? id : `${module}.${id}`, ...(start ? { start: 1 } : {}) } : {} }),
       toast: (text: string, t?: string, action?: { label: string; run: () => void }) => svc.toasts.show(text, text === tr('Saved here: I send it as soon as you are connected') ? 'info' : tone(t), action, action ? 6000 : 4500),
       confirm: (title: string, text: string, o?: { label?: string; danger?: boolean }) => svc.dialogs.confirm(title, text, o?.label ?? tr('Confirm'), !!o?.danger),
       assistant: (o: { label: string; hints?: Record<string, string | number>; prompt?: string; suggestions?: string[] }) =>

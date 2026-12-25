@@ -4,6 +4,7 @@ import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http'
 import { NavigationEnd, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { HermesPush, SignalRService } from './signalr.service';
+import { MetisService } from './metis.service';
 import { ToastService } from '../ui';
 import { tr } from '../core/i18n';
 
@@ -20,7 +21,9 @@ export type NotificationLevel = 'info' | 'success' | 'warning' | 'error';
 export type NotificationFilter = 'unread' | 'pending' | 'all';
 export type ToastMode = 'all' | 'important' | 'none';
 
-export interface NotificationAction { id: string; label: string; style: string; }
+export interface NotificationAction { id: string; label: string; style: string;
+  /** `<module>.<id>`: the button opens that card in Connections and starts the sign-in; the notice stays until it is linked. */
+  connection?: string; }
 export interface NotificationAnswer {
   action_id?: string; label?: string; by?: string; at?: string; status?: string; outcome_text?: string;
 }
@@ -64,6 +67,7 @@ export class NotificationsService {
   private signalR = inject(SignalRService);
   private toast = inject(ToastService);
   private router = inject(Router);
+  private metis = inject(MetisService);
   private base = '/api/webui/notifications';
 
   readonly items = signal<HestiaNotification[]>([]);
@@ -153,12 +157,19 @@ export class NotificationsService {
   }
 
   async answer(n: HestiaNotification, action: NotificationAction): Promise<void> {
+    if (action.connection) {
+      void this.markSeen(n);
+      void this.router.navigate(['/connections'], { queryParams: { open: action.connection, start: 1 } });
+      return;
+    }
     this.busy.set(n.id);
     try {
-      const res = await firstValueFrom(this.http.post<{ status: string; answer: NotificationAnswer }>(
+      const res = await firstValueFrom(this.http.post<{ status: string; answer: NotificationAnswer; execute?: string; command?: string }>(
         `${this.base}/${n.id}/answer`, { actionId: action.id }));
       this.applyAnswer(n.id, res?.answer ?? { label: action.label, by: CLIENT, status: 'done' });
-      this.toast.success(res?.answer?.outcome_text || action.label);
+      // A button that starts a tool: Hermes only hands it over, this client runs it.
+      if (res?.execute === 'command' && res.command) this.metis.open(res.command, {}, action.label);
+      else this.toast.success(res?.answer?.outcome_text || action.label);
     } catch (err) {
       const e = err as HttpErrorResponse;
       if (e.status === 409) {
@@ -265,6 +276,13 @@ export function plain(html: string): string {
   // DOMParser runs no scripts/handlers (unlike innerHTML on a detached element).
   const doc = new DOMParser().parseFromString(html.replace(/<br\s*\/?>/gi, ' '), 'text/html');
   return noEmoji(doc.body.textContent || '');
+}
+
+/** The same with the lines of a list kept apart: «Sleep 7 h · 4 notices», never one word against the next. */
+export function lines(html: string): string {
+  if (typeof DOMParser === 'undefined') return html;
+  return textOnly(html.replace(/<br\s*\/?>/gi, '\n')).split('\n')
+    .map(l => noEmoji(l).replace(/^[\u2713\u2714•·*\-\s]+/, '')).filter(Boolean).join(' · ').replace(/([:.!?…]) · /g, '$1 ');
 }
 
 /** Modules write emoji for Telegram; the WebUI draws icons by level instead (DESIGN-SYSTEM: no emoji). */

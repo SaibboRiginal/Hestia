@@ -1,4 +1,13 @@
-"""Google OAuth 2.0 authorization-code flow (loopback redirect + PKCE).
+"""Google OAuth 2.0 authorization-code flow (PKCE).
+
+Two kinds of Google client, told apart by ``client_kind()``:
+
+* ``web`` (what the card's guide asks for): Google sends the browser to one fixed page, ``RETURN_PAGE`` (published
+  from ``Hestia-WebUI/phone-app``), which reads in ``state`` where the owner has the site open and brings them back
+  there with the answer. It completes by itself from any device of the owner. That page keeps nothing, and the code it
+  sees is worth nothing without the client secret and the PKCE verifier, which stay here.
+* ``desktop`` (clients made before 2026-12-24): Google accepts only loopback addresses, that is the computer of the
+  browser; elsewhere the address of the last page is copied by hand.
 
 Why this module exists
 ----------------------
@@ -52,7 +61,9 @@ DEFAULT_SCOPES = [
     "https://www.googleapis.com/auth/drive.file",   # only the files Hestia creates (.hestia folder: backups)
 ]
 DEFAULT_REDIRECT_URI = "http://localhost:19003/api/gateway/auth/callback/google"
+RETURN_PAGE = "https://saibboriginal.github.io/Hestia/google.html"
 PENDING_TTL_SECONDS = 15 * 60
+_done_state = ""          # the last sign-in finished: its page read again (reload, preview) is not a failure
 
 _LOCK = threading.Lock()
 
@@ -60,8 +71,9 @@ _LOCK = threading.Lock()
 class GoogleOAuthError(Exception):
     """User-facing OAuth error with an HTTP status hint."""
 
-    def __init__(self, message: str, status_code: int = 400, hint: str = "") -> None:
+    def __init__(self, message: str, status_code: int = 400, hint: str = "", elsewhere: bool = False) -> None:
         super().__init__(message)
+        self.elsewhere = elsewhere      # Google said yes, but this Hestia did not start this sign-in
         self.status_code = status_code
         self.hint = hint
 
@@ -86,6 +98,7 @@ def redirect_uri() -> str:
     """Redirect URI resolution:
 
     1. ``GOOGLE_OAUTH_REDIRECT_URI`` when public (a localhost value yields to the tunnel);
+       then ``RETURN_PAGE`` when the client is of type Web;
     2. public Cloudflare tunnel URL for Hecate, read from ``GOOGLE_TUNNEL_URL_FILE``
        (default ``/code/data/tunnel-url.txt``, written by ``cloudflare-tunnel.bat``):
        the callback then works from ANY device (phone included), no copy-paste;
@@ -95,6 +108,8 @@ def redirect_uri() -> str:
     explicit = os.getenv("GOOGLE_OAUTH_REDIRECT_URI", "").strip()
     if explicit and is_public_redirect(explicit):
         return explicit
+    if client_kind() == "web":
+        return RETURN_PAGE
     # An explicit *localhost* value (old .env default) must not hide the tunnel.
     tunnel_file = Path(os.getenv("GOOGLE_TUNNEL_URL_FILE", "/code/data/tunnel-url.txt"))
     try:
@@ -134,6 +149,11 @@ def is_public_redirect(uri: str) -> bool:
     return bool(host) and host not in {"localhost", "127.0.0.1", "::1"}
 
 
+def client_kind() -> str:
+    """``web`` | ``desktop``. A client saved before the kind was kept is ``desktop``: the guide asked for that one."""
+    return "web" if os.getenv("HECATE_KEY_GOOGLE_CLIENT_KIND", "").strip() == "web" else "desktop"
+
+
 def client_credentials() -> tuple[str, str]:
     """The owner's own OAuth client typed in the «Google» card (Connections or the guided setup):
     ``HECATE_KEY_GOOGLE_CLIENT_ID`` / ``HECATE_KEY_GOOGLE_CLIENT_SECRET`` in Hecate's own .env, written by Hestia
@@ -141,30 +161,34 @@ def client_credentials() -> tuple[str, str]:
     return (os.getenv("HECATE_KEY_GOOGLE_CLIENT_ID", "").strip(), os.getenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "").strip())
 
 
-def parse_client(client_id: str = "", client_secret: str = "", raw_json: str = "") -> tuple[str, str]:
+def parse_client(client_id: str = "", client_secret: str = "", raw_json: str = "") -> tuple[str, str, str]:
     """The two values typed, or the JSON file Google Cloud lets you download (``{"installed": {...}}`` or
-    ``{"web": {...}}``). Raises ``GoogleOAuthError`` with a plain-words message when it does not look right."""
+    ``{"web": {...}}``) → ``(id, secret, kind)``. Typed by hand = ``web``, what the guide asks for. Raises ``GoogleOAuthError`` with a plain-words message when it does not look right."""
+    kind = "web"
     if raw_json.strip():
         try:
             data = json.loads(raw_json)
         except ValueError:
             raise GoogleOAuthError(tr("The file is not valid JSON."))
-        inner = data.get("installed") or data.get("web") or data if isinstance(data, dict) else {}
+        data = data if isinstance(data, dict) else {}
+        inner = data.get("installed") or data.get("web") or data
+        kind = "desktop" if data.get("installed") else "web"
         client_id, client_secret = str(inner.get("client_id") or ""), str(inner.get("client_secret") or "")
     client_id, client_secret = client_id.strip(), client_secret.strip()
     if not client_id.endswith(".apps.googleusercontent.com") or len(client_id) > 200:
         raise GoogleOAuthError(tr("The client ID ends with .apps.googleusercontent.com: copy it from Google Cloud."))
     if not (8 <= len(client_secret) <= 200) or any(c.isspace() for c in client_secret):
         raise GoogleOAuthError(tr("The client secret does not look right: copy it from Google Cloud."))
-    return client_id, client_secret
+    return client_id, client_secret, kind
 
 
-def save_client(client_id: str, client_secret: str) -> None:
+def save_client(client_id: str, client_secret: str, kind: str = "web") -> None:
     """Keep the OAuth client in Hecate's .env (through Hephaestus, re-read at once); the secret is never logged nor
     returned. Raises ``connections.ConnectError`` when it could not be saved."""
     import connections   # Hecate's connectors (top-level module of the app)
-    connections.hub.save_secrets({"google_client_id": client_id, "google_client_secret": client_secret})
-    logger.info("event=google_client_saved source=webui")
+    connections.hub.save_secrets({"google_client_id": client_id, "google_client_secret": client_secret,
+                                  "google_client_kind": kind})
+    logger.info("event=google_client_saved source=webui kind=%s", kind)
 
 
 def _pending_file() -> Path:
@@ -241,16 +265,24 @@ def _pkce_pair() -> tuple[str, str]:
     return verifier, challenge
 
 
-def start() -> dict:
-    """Create a new pending flow and return the authorization URL."""
+def _state(back: str) -> str:
+    """The random proof of this sign-in and, for ``RETURN_PAGE``, where the site is open and its language."""
+    from hestia_common.i18n import current
+    where = base64.urlsafe_b64encode(json.dumps({"o": back, "l": current()}, separators=(",", ":")).encode()).rstrip(b"=").decode("ascii")
+    return f"{secrets.token_urlsafe(24)}.{where}"
+
+
+def start(back: str = "") -> dict:
+    """Create a new pending flow and return the authorization URL. ``back``: where the owner has the site open
+    (``hestia_common.connections.browser_address``), empty from the chat."""
     client_id, client_secret = client_credentials()
     if not client_id or not client_secret:
         raise GoogleOAuthError(
             tr("Google's access is not set up yet: type the client ID and secret in Connections, Google."))
 
-    state = secrets.token_urlsafe(24)
     verifier, challenge = _pkce_pair()
     redirect = redirect_uri()
+    state = _state(back) if redirect == RETURN_PAGE else secrets.token_urlsafe(24)
     params = {
         "client_id": client_id,
         "redirect_uri": redirect,
@@ -317,10 +349,11 @@ def complete(raw_code: str, state: str | None = None) -> dict:
     with _LOCK:
         session = _load_pending()
     if not session:
-        raise GoogleOAuthError(tr("This sign-in has expired: start again with «Link Google»."), status_code=404)
+        raise GoogleOAuthError(tr("This sign-in has expired: start again with «Link Google»."), status_code=404,
+                               elsewhere=bool(code and state))
     if state and state != session.get("state"):
         raise GoogleOAuthError(
-            tr("This address belongs to an earlier attempt: use the last page that opened."))
+            tr("This address belongs to an earlier attempt: use the last page that opened."), elsewhere=True)
 
     client_id, client_secret = client_credentials()
     try:
@@ -360,8 +393,10 @@ def complete(raw_code: str, state: str | None = None) -> dict:
     expires_in = int(payload.get("expires_in") or 3600)
     expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=expires_in - 60)
     granted = str(payload.get("scope") or " ".join(scopes())).split()
+    global _done_state
     with _LOCK:
         _clear_pending()
+        _done_state = str(session.get("state") or "")
     logger.info("event=google_oauth_exchange_ok scopes=%s", ",".join(granted))
     return {
         "token": payload.get("access_token"),
@@ -373,12 +408,15 @@ def complete(raw_code: str, state: str | None = None) -> dict:
     }
 
 
+def already_done(state: str) -> bool:
+    return bool(state) and secrets.compare_digest(state.encode(), _done_state.encode())
+
+
 def _hint_for(error: str) -> str:
     hints = {
         "invalid_grant": tr("The code was already used or has expired: start again with «Link Google»."),
-        "redirect_uri_mismatch": tr("In Google Cloud add {0} to the authorized redirect addresses of your client, or "
-                                    "use a client of type Desktop app.", redirect_uri()),
+        "redirect_uri_mismatch": tr("In Google Cloud add {0} to the authorized redirect addresses of your client.", redirect_uri()),
         "invalid_client": tr("The client ID or secret is wrong, or the client was deleted: type them again in Connections, Google."),
-        "unauthorized_client": tr("This type of client does not work here: create one of type Desktop app."),
+        "unauthorized_client": tr("This type of client does not work here: create one of type Web application."),
     }
     return hints.get(error, "")

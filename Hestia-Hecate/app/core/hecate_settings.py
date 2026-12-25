@@ -61,11 +61,11 @@ settings.declare([
             help="The home Wi-Fi networks: when the phone is connected to one of these you are «home». Tick the phone's network once it has sent its state; none = the phone must say it itself."),
     setting(PHONE_APPS, "Apps to listen to", "list", [], group="Phone",
             help="Notifications from these apps (e.g. the bank, Satispay) go to the modules that use them, like expenses. Empty = all the phone sends."),
-    # Set from the «Gmail instant notices» card (Connections): Settings shows a link to it.
-    setting(GMAIL_PUSH_TOPIC, "Gmail instant notices: topic", "string", "", group="Email", editor="connection:hecate.gmail_push",
+    # Set from the «Google» card (Connections), its optional instant notices: Settings shows a link to it.
+    setting(GMAIL_PUSH_TOPIC, "Gmail instant notices: topic", "string", "", group="Email", editor="connection:hecate.google",
             advanced=True, help="The Google Cloud Pub/Sub topic Gmail writes to (projects/<project>/topics/<topic>)."),
     setting(GMAIL_PUSH_SUBSCRIPTION, "Gmail instant notices: subscription", "string", "", group="Email",
-            editor="connection:hecate.gmail_push", advanced=True,
+            editor="connection:hecate.google", advanced=True,
             help="The pull subscription Hestia reads (projects/<project>/subscriptions/<sub>)."),
     # Set from the «External MCP servers» card (Connections); the keys are HECATE_KEY_MCP_<NAME>.
     setting(MCP_SERVERS, "External MCP servers", "object", [], group="External services",

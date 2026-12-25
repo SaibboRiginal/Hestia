@@ -17,6 +17,7 @@ export class Body {
   private top = 0;
   private jump: Exclude<Step, { kind: 'walk' }> | null = null;
   private tries = 0;
+  private stuck = 0;
 
   constructor(readonly speed = { walk: 95, run: 260 }) {}
 
@@ -45,7 +46,15 @@ export class Body {
   /** One step of time; true on the frame it lands. */
   tick(dt: number, platforms: Platform[], bounds: { x1: number; x2: number; floor: number }): boolean {
     if (this.held) return false;
-    if (this.on) { this.walk(dt, platforms); this.keepInside(bounds); return false; }
+    if (this.on) {
+      const was = this.x;
+      this.walk(dt, platforms);
+      this.keepInside(bounds);
+      // Something holds it (the side of the window, a page that moves): it gives up, it never walks on the spot.
+      this.stuck = this.goal && this.on && Math.abs(this.x - was) < .01 ? this.stuck + dt : 0;
+      if (this.stuck > .4) { this.stuck = 0; this.stop(); }
+      return false;
+    }
     const before = this.y;
     this.vy = Math.min(1500, this.vy + GRAVITY * dt);
     this.x += this.vx * dt;

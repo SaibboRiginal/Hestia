@@ -9,7 +9,9 @@ SPEC: docs/work/2026-10-10-hermes-global-notifications/SPEC.md
   the request came from; the others get it ``silent`` for their inbox).
 - Actions: ``{id, label, style, service, method, path, body}`` (Hermes routes the
   answer to the asking module via Hub; ``"<client>"`` in body = answering client)
-  or legacy ``{text, command}`` (the answering client runs the Hub command).
+  or legacy ``{text, command}`` (the answering client runs the Hub command). ``connection: "<module>.<id>"`` beside it:
+  a client with the «Connections» page opens that card and starts the link instead of answering; the notice stays
+  until the module ``closes`` it, so it never disappears before the thing is done.
 - Repeat chains (SPEC 2026-10-17-hermes-repeat-notifications): an event with
   ``replaces: <key>`` is a new occurrence of the same reminder; the previous open
   one is ``superseded`` on every client, so at most one is live, and Hermes keeps
@@ -187,6 +189,8 @@ def normalize_actions(raw: Any) -> list[dict[str, Any]]:
             item["command"] = str(act["command"]).strip()
         else:
             continue
+        if re.fullmatch(r"[a-z0-9_-]{1,40}\.[a-z0-9_-]{1,40}", str(act.get("connection") or "")):
+            item["connection"] = str(act["connection"])
         if act.get("resolves"):
             item["resolves"] = True   # answering with it ends a repeat chain
         actions.append(item)
@@ -261,7 +265,8 @@ def asks(spec: dict[str, Any]) -> bool:
 
 
 def public_actions(actions: list[dict[str, Any]]) -> list[dict[str, str]]:
-    return [{"id": a["id"], "label": a["label"], "style": a.get("style", "default")} for a in actions]
+    return [{"id": a["id"], "label": a["label"], "style": a.get("style", "default"),
+             **({"connection": a["connection"]} if a.get("connection") else {})} for a in actions]
 
 
 def _replace_client(value: Any, client: str) -> Any:
