@@ -70,6 +70,9 @@ export class TodayService {
       const r = await this.plugins.call<TodayView>('athena', 'GET', '/api/athena/today');
       this.failed.set(!r.ok);
       if (!r.ok || !r.data?.timeline) return;
+      // Without network the copy can be of yesterday: its steps, already done, are not today's.
+      const now = new Date(), day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      if (r.data.date < day && !this.plugins.online()) { this.failed.set(true); return; }
       // Until the new sentence is there, the one on screen for the same day stays: no flicker of the fixed one.
       const old = this.view();
       // The copy of this device has no sentence: the one on screen, or what comes next.

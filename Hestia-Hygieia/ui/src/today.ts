@@ -4,9 +4,10 @@
  */
 import { HestiaElement, css, html, nothing, talkStyles, locale, tr } from '@hestia/webui-sdk';
 import { careSide, careStyles, howLong } from './care';
-import { API, addDays, call, dayLabel, hygieiaStyles, icon, productName, search, secs, STEP_STATE, today } from './util';
+import { API, addDays, call, dayLabel, hygieiaStyles, icon, localDay, productName, search, secs, STEP_STATE, today } from './util';
 
 /** Wait timers survive page changes (one per step). */
+const WAITS = 'waits';                                                       // written here, not yet sent
 const timers: Record<string, number> = {};
 const LOOK: Record<string, [string, number]> = { morning: ['sun', 5], evening: ['moon', 2], anytime: ['sparkle', 8] };
 const FEEL: Array<[string, string]> = [['good', tr('skin::Good')], ['dry', tr('skin::Dry')], ['irritated', tr('skin::Irritated')]];
@@ -48,13 +49,36 @@ export class HygieiaToday extends HestiaElement {
   }
   private go(n: number) { const d = addDays(this.date, n); if (d > today()) return; this.date = d; this.live = this.now; this.plan = undefined; this.open = ''; void this.load(); }
 
+  /** The day with what he marked without network: a tick that seems lost is made twice. */
+  private get seen(): any {
+    const p = this.plan, marks = this.host.waiting?.() ?? [];
+    if (!p || !marks.length) return p;
+    let { skin, routines } = p;
+    for (const w of marks) {
+      const day = w.body?.date || w.query.date || localDay(new Date(w.at));
+      if (day !== this.date) continue;
+      if (w.path === `${API}/skin`) { skin = w.body?.feel ?? null; continue; }
+      const [, id, what] = /\/routines\/([^/]+)\/(tick|done|skip)$/.exec(w.path) ?? [];
+      if (!id) continue;
+      routines = routines.map((r: any) => {
+        if (r.routine_id !== decodeURIComponent(id)) return r;
+        if (what === 'skip') return { ...r, skipped_id: r.skipped_id || WAITS };
+        const on = what === 'tick' ? w.body?.done !== false : w.method === 'POST', one = what === 'tick' && w.body?.step_id !== '*' ? w.body?.step_id : '';
+        const steps = r.steps.map((s: any) => (one ? s.step_id === one : on ? s.include : true) ? { ...s, done: on } : s);
+        const some = steps.length ? steps.some((s: any) => s.done) : on, all = some && steps.every((s: any) => s.done || !s.include);
+        return { ...r, steps, log_id: some ? r.log_id || WAITS : null, complete: all, done_at: all ? r.done_at || w.at : null, skipped_id: some ? '' : r.skipped_id };
+      });
+    }
+    return { ...p, skin, routines };
+  }
+
   // ── what one can do ─────────────────────────────────────────────────
   private put(plan: any) { this.plan = { ...this.plan, routines: this.plan.routines.map((r: any) => r.routine_id === plan.routine_id ? plan : r) }; }
   private async tick(r: any, step: string, done: boolean) {
     this.busy = r.routine_id;
     const a = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/tick`, { body: { step_id: step, done, date: this.date } });
     this.busy = '';
-    if (!a.ok) return;
+    if (!a.ok) { this.requestUpdate(); return; }
     this.put(a.data);
     if (step === '*' && done) this.host.toast(tr('Done: {0}', r.name), 'success', { label: tr('Undo'), run: () => this.restore(r) });
     void this.load();                                                      // a step done here can close one of another routine
@@ -68,16 +92,17 @@ export class HygieiaToday extends HestiaElement {
   /** A routine without steps is one press, done or not. */
   private async whole(r: any) {
     const a = r.log_id ? await call(this.host, 'DELETE', `${API}/routines/${r.routine_id}/done`, { query: { date: this.date } }) : await call(this.host, 'POST', `${API}/routines/${r.routine_id}/done`, { body: { date: this.date } });
-    if (a.ok) await this.load();
+    if (a.ok) await this.load(); else this.requestUpdate();
   }
   private async skip(r: any) {
     const a = await call(this.host, 'POST', `${API}/routines/${r.routine_id}/skip`, { body: { date: this.date } });
     if (a.ok) { this.host.toast(tr('{0} skipped', r.name), 'neutral', { label: tr('Undo'), run: () => this.unskip(a.data.id) }); this.open = ''; await this.load(); }
+    else { if (a.status === 202) this.open = ''; this.requestUpdate(); }
   }
   private async unskip(id: string) { await call(this.host, 'DELETE', `${API}/logs/${id}`); await this.load(); }
   private async feel(f: string) {
-    const a = await call(this.host, 'PUT', `${API}/skin`, { body: { date: this.date, feel: this.plan.skin === f ? null : f } });
-    if (a.ok) this.plan = { ...this.plan, skin: a.data.feel };
+    const a = await call(this.host, 'PUT', `${API}/skin`, { body: { date: this.date, feel: this.seen.skin === f ? null : f } });
+    if (a.ok) this.plan = { ...this.plan, skin: a.data.feel }; else this.requestUpdate();
   }
   private async again(a: any) {
     const r = await call(this.host, 'POST', `${API}/products/${a.product_id}/repurchase`, { body: {} });
@@ -110,7 +135,7 @@ export class HygieiaToday extends HestiaElement {
   private left(r: any) { return r.steps.filter((s: any) => s.include && !s.done); }
   private get half() { return this.now && new Date().getHours() < 14 ? 'morning' : 'evening'; }
   private words(): [string, string] {
-    const rs = this.plan.routines, todo = rs.filter((r: any) => this.active(r) && !r.complete && !r.skipped_id);
+    const rs = this.seen.routines, todo = rs.filter((r: any) => this.active(r) && !r.complete && !r.skipped_id);
     if (!rs.length) return [tr('What do you use, and when?'), tr('Tell me your routine in one sentence, or build it here. No fixed times, just how often.')];
     if (!this.now) { const n = rs.filter((r: any) => r.log_id).length; return [n ? tr('What you did that day.') : tr('Nothing written on this day.'), '']; }
     const morning = rs.filter((r: any) => r.slot === 'morning' && this.active(r)), said = morning.length && morning.every((r: any) => r.complete) ? tr('The morning is already done.') : '';
@@ -140,7 +165,7 @@ export class HygieiaToday extends HestiaElement {
       ${shown ? html`${r.steps.map((s: any) => this.step(r, s))}
         ${r.complete && r.steps.length ? nothing : html`<div class="acts">${r.steps.length ? html`<hxk-button variant="primary" ?loading=${this.busy === r.routine_id} @click=${() => this.tick(r, '*', true)}>${tr('All done')}</hxk-button>`
           : html`<hxk-button variant=${r.log_id ? 'default' : 'primary'} @click=${() => this.whole(r)}>${r.log_id ? tr('Undo') : tr('f::Done')}</hxk-button><hxk-button @click=${() => this.host.navigate('routine/' + r.routine_id)}>${tr('Add the steps')}</hxk-button>`}
-          ${r.log_id ? nothing : r.skipped_id ? html`<hxk-button @click=${() => this.unskip(r.skipped_id)}>${tr("I'm not skipping it")}</hxk-button>` : html`<hxk-button @click=${() => this.skip(r)}>${r.slot === 'evening' && this.now ? tr("Not tonight") : tr('Not today')}</hxk-button>`}</div>`}` : nothing}</div>`;
+          ${r.log_id ? nothing : r.skipped_id === WAITS ? nothing : r.skipped_id ? html`<hxk-button @click=${() => this.unskip(r.skipped_id)}>${tr("I'm not skipping it")}</hxk-button>` : html`<hxk-button @click=${() => this.skip(r)}>${r.slot === 'evening' && this.now ? tr("Not tonight") : tr('Not today')}</hxk-button>`}</div>`}` : nothing}</div>`;
   }
   private ending() {
     const out = this.alerts.filter(a => a.type === 'restock').slice(0, 2), old = this.alerts.filter(a => a.type === 'expiry').slice(0, 2);
@@ -156,7 +181,7 @@ export class HygieiaToday extends HestiaElement {
         ${items.length ? nothing : html`<div class="empty">${tr('No product in use.')} <button class="link" @click=${() => this.host.navigate('products', { new: '1' })}>${tr('Add one')}</button></div>`}</div>`}</hxk-dialog>`;
   }
   render() {
-    const p = this.plan;
+    const p = this.seen;
     if (p === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (p === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const [heading, sub] = this.words(), of = (...slots: string[]) => p.routines.filter((r: any) => slots.includes(r.slot)).sort((a: any, b: any) => +this.active(b) - +this.active(a));

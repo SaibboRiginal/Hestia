@@ -20,5 +20,15 @@
  "This device is connected": "Questo dispositivo è collegato",
  "Hestia at home: {0}": "Hestia a casa: {0}",
  "Open Hestia": "Apri Hestia",
- "Use this address": "Usa questo indirizzo"
+ "Use this address": "Usa questo indirizzo",
+ "Nothing to do here": "Qui non c'è niente da fare",
+ "This page only brings Google back to Hestia. You can close it.": "Questa pagina serve solo a riportare Google da Hestia. Puoi chiuderla.",
+ "Copy the address": "Copia l'indirizzo",
+ "Copied": "Copiato",
+ "One step left": "Manca un passo",
+ "Copy the address of this page and paste it in the chat with Hestia, where you started.": "Copia l'indirizzo di questa pagina e incollalo nella chat con Hestia, da dove sei partito.",
+ "Back to Hestia…": "Torno da Hestia…",
+ "Back to Hestia": "Torna da Hestia",
+ "If it does not open, check that you are on the wifi of your home and try again.": "Se non si apre, controlla di essere sul wifi di casa e riprova.",
+ "Go on only if this is the address where you opened Hestia:": "Vai avanti solo se è l'indirizzo dove hai aperto Hestia:"
 }

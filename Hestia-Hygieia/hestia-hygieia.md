@@ -219,7 +219,7 @@ The timeline names areas and scores of the diary in the owner's language, scores
 
 Products and routines are found in the owner's words (`hestia_common.search.named`).
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without prices and budget; routines and diary can be marked without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without prices and budget; routines and diary can be marked without network and leave later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`); what waits is drawn as done.
 
 ### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `app/core/day.py`: `GET /tile` (steps of this part of the day on a ring) and one step per routine (`GET /api/module/day`), the face before everything else, done in one tap.

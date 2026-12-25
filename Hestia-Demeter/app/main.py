@@ -487,7 +487,15 @@ kit.caps.update({**recap.capabilities(), **day_capabilities(), **llm_capabilitie
     usecase(MENU_USE, "Nutrition · ideas for meals", chain="fast",
             help="Finds dishes for the next meal and for the empty meals of the week, and what to buy for them.")])})
 kit.capabilities(transfer.capabilities)
-kit.webui(offline=on_device(writes=[
+kit.webui(offline=on_device(ready=[
+        f"{API}/usual?limit=24",
+        f"{API}/today?day={{day}}",
+        f"{API}/today",
+        f"{API}/week",
+        f"{API}/shopping",
+        f"{API}/supplements?all=true",
+        f"{API}/diet",
+        f"{API}/history?days=30"], writes=[
             f"POST {API}/meals", f"POST {API}/eat", f"PUT {API}/dishes/*", f"DELETE {API}/dishes/*", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
             f"PUT {API}/plan", f"DELETE {API}/plan", f"POST {API}/shopping", f"PUT {API}/shopping/*",
             f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",

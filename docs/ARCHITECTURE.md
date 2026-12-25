@@ -194,7 +194,7 @@ Provider access model (single entry point):
 - **Mail watcher (one per mailbox):** Chronos job `hecate.mail_watch` (default every 15 min, Themis
   `hecate.mail.watch_interval`) → Gmail history API (`historyId` cursor in `data/mail_watch.json`; expired → `[🔄]`
   search fallback). Optional real push: Gmail `users.watch` + Pub/Sub **streaming pull** (no public URL needed, linked
-  from the «Gmail instant notices» card in Connections, renewed by `hecate.mail_watch_renew`); then the check slows to a safety net
+  from «New emails at once» in the Google card of Connections, renewed by `hecate.mail_watch_renew`); then the check slows to a safety net
   (`hecate.mail.safety_interval`). New mails go to Iris `POST /api/email/incoming`. Hecate never decides who gets a mail.
 - **Weather** (Open-Meteo, free, no key): `/api/gateway/weather/now|forecast|at|place|places`, tools
   `weather_now`/`weather_forecast` (tool domain `weather`). Places come from the personal setting
@@ -909,7 +909,7 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   a run read from its middle too (`\d+\s*m`, `\s*,`) starts only at its beginning: `(?<!\d)\d+`, `(?<!\s)\s*`;
 - a file path is never built from a typed value: pick the entry from the folder's list;
 - a log line says how many secrets or fields, never which; a secret has one place;
-- an answer never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
+- an answer, a page included (Google's sign-in), never carries the raw text of an exception: `hestia_common.errors.why(exc)` keeps the message of an error
   raised on purpose and says only the kind of the others (`ConnectionError`); the whole error goes in the log. It holds for
   the 5xx answers too: a database error would carry the SQL;
 - a wrong date or an enormous number sent by a caller is a 422, not a 500: every service calls
@@ -952,7 +952,8 @@ See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a conc
 the app reaches Hestia at home (`http://hestia.local:19015`, browser permission «local network») or through the tunnel.
 Expenses, costs and bank data are never kept on a device. Every device is recognised once (WebUI, «Devices and access»).
 A module declares what a device may keep and what may be done without network (`on_device` in its manifest); without it
-nothing stays. A module whose writes may wait takes «now» and «today» from `hestia_common.occurred`, never from the clock.
+nothing stays. What its pages read when they open goes in `ready`: the app takes it by itself, also for tomorrow, and a page
+draws as done what still waits (`host.waiting()`). A module whose writes may wait takes «now» and «today» from `hestia_common.occurred`, never from the clock.
 Pictures of the modules that declare it are kept too (300 MB, the oldest leave first), and leave the device at logout.
 The app of phone and tablet takes its pages from the installed Hestia and follows only addresses signed by her
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»).

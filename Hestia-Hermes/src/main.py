@@ -70,7 +70,9 @@ service = HermesService()
 ui = PluginClient("hermes", title="Notifications", icon="bell", color="teal", kind="core", dist=UI_DIST,
                   description="Notifications and where they arrived: held back, silent, withdrawn, answered.",
                   version=SERVICE_VERSION)
-ui.webui(offline=on_device(), entry="hermes.js", api_prefix="/api/ui/",
+ui.webui(offline=on_device(ready=[
+        "/api/ui/inbox?filter=unread&limit=40",
+        "/api/ui/inbox/counts"]), entry="hermes.js", api_prefix="/api/ui/",
          pages=[page("notifications", "Notifications", element="hermes-inbox", icon="bell", order=140, place="notifications",
                      badge={"source": "/api/ui/inbox/counts", "field": "unread"},
                      help="The list of notifications, the same on every client (read here = read on Telegram): to read, to answer, all; the buttons answer the module that asked."),

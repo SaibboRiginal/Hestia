@@ -12,9 +12,10 @@ import { CentralSettingsApi, apiError } from '../settings/central-settings.api';
 import {
   Dashboard, DashboardItem, PluginBundle, PluginCatalog, PluginModule, PluginPage, PluginWidget, QuickActionDef, WidgetSize, SideGroup, SideLink, SideMonth,
 } from './plugins.types';
-import { cleaned, mayKeep } from '../../core/local-copy';
+import { cleaned, mayKeep, readyNow } from '../../core/local-copy';
 import { kvStore } from '../../core/kv-store';
 import { Outbox, Sent, Waiting, mayWait } from '../../core/outbox';
+import { phoneApp } from '../../core/phone-app';
 import { uid } from '../../core/uid';
 import { DeviceCopy } from '../../services/device-copy.service';
 import { ConnectionService } from '../../services/connection.service';
@@ -164,6 +165,7 @@ export class PluginsService {
       this.catalogError.set(false);
       try { localStorage.setItem(CATALOG_COPY, JSON.stringify(cat)); } catch { /* private mode or full */ }
       void this.refreshBadges();
+      void this.prepare();
       if (!prev) void this.copy.keepOnly(m => !!cat.contributions?.webui?.bundle?.find(b => b.module === m)?.offline);
       // A bundle whose version changed is reloaded on next use (elements already defined stay: definePlugin is idempotent).
       for (const b of cat.contributions?.webui?.bundle ?? []) {
@@ -342,10 +344,9 @@ export class PluginsService {
     if (existing) return existing;
     const bundle = this.bundles().get(module);
     if (!bundle?.entry) return Promise.resolve(false);
-    const file = bundle.entry.replace(/^\/ui\/webui\//, '');
     const p = (async () => {
       try {
-        const code = await firstValueFrom(this.http.get(`${BASE}/${encodeURIComponent(module)}/bundle/${file}?v=${encodeURIComponent(bundle.version)}`, { responseType: 'text' }));
+        const code = await firstValueFrom(this.http.get(bundleFile(bundle), { responseType: 'text' }));
         const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
         try { await dynamicImport(url); } finally { URL.revokeObjectURL(url); }
         return true;
@@ -382,10 +383,9 @@ export class PluginsService {
 
   async call<T = unknown>(module: string, method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}):
       Promise<{ status: number; ok: boolean; data: T; error?: string }> {
-    const qs = new URLSearchParams();
-    for (const [k, v] of Object.entries(opts.query ?? {})) if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
-    const url = `${BASE}/${encodeURIComponent(module)}/call/${path.replace(/^\//, '')}${qs.toString() ? '?' + qs : ''}`;
+    const url = address(module, path, opts.query);
     const verb = method.toUpperCase();
+    await this.outbox.ready;                                               // a page draws what waits together with the answer
     const rule = this.bundles().get(module)?.offline;
     const keep = verb === 'GET' && mayKeep(rule, path);
     const kept = keep ? await this.copy.get(url) : null;
@@ -421,6 +421,32 @@ export class PluginsService {
       this.emit(module, 'refresh');
     });
     return old;
+  }
+
+  /** The app of phone and tablet takes, while it is connected, the pages never opened yet and the day of tomorrow. */
+  private preparedAt = 0;
+  private preparing = false;
+  async prepare(): Promise<void> {
+    if (!phoneApp || this.preparing || !this.connection.online() || this.waiting() || Date.now() - this.preparedAt < 30 * 60_000) return;
+    this.preparing = true;
+    const start = Date.now();
+    try {
+      await new Promise(r => setTimeout(r, 3000));                          // first the page he is looking at
+      // The texts in the owner's language: read before entering, and the entrance empties the copy.
+      await firstValueFrom(this.http.get('/api/webui/i18n.js', { responseType: 'text' })).catch(() => undefined);
+      for (const b of [...this.bundles().values()].filter(x => x.offline && x.online !== false)) {
+        const file = bundleFile(b);
+        if (file) await firstValueFrom(this.http.get(file, { responseType: 'text' })).catch(() => undefined);     // the worker keeps it
+        for (const a of readyNow(b.offline!.ready)) {
+          if (!this.connection.online()) return;
+          const [path, query] = a.split('?'), url = address(b.module, path, Object.fromEntries(new URLSearchParams(query)));
+          if (!mayKeep(b.offline, path) || ((await this.copy.get(url))?.at ?? 0) > start - 10 * 60_000) continue;
+          const r = await this.ask(b.module, 'GET', url, undefined);
+          if (r.ok) await this.copy.put(url, b.module, cleaned(r.data, b.offline!, m => this.keepsNothing(m)));
+        }
+      }
+      this.preparedAt = Date.now();
+    } finally { this.preparing = false; }
   }
 
   /** What waits for the network, in order (core/outbox.ts). */
@@ -507,8 +533,8 @@ export class PluginsService {
       link: (page: string, params?: Record<string, string>, other?: string) => svc.link(other || module, page, params),
       openSetting: (key?: string) =>
         void svc.router.navigate(['/settings'], { queryParams: key ? { key } : { tab: 'system', module } }),
-      openConnection: (id?: string) =>
-        void svc.router.navigate(['/connections'], { queryParams: id ? { open: id.includes('.') ? id : `${module}.${id}` } : {} }),
+      openConnection: (id?: string, start?: boolean) =>
+        void svc.router.navigate(['/connections'], { queryParams: id ? { open: id.includes('.') ? id : `${module}.${id}`, ...(start ? { start: 1 } : {}) } : {} }),
       toast: (text: string, t?: string, action?: { label: string; run: () => void }) => svc.toasts.show(text, text === tr('Saved here: I send it as soon as you are connected') ? 'info' : tone(t), action, action ? 6000 : 4500),
       confirm: (title: string, text: string, o?: { label?: string; danger?: boolean }) => svc.dialogs.confirm(title, text, o?.label ?? tr('Confirm'), !!o?.danger),
       assistant: (o: { label: string; hints?: Record<string, string | number>; prompt?: string; suggestions?: string[] }) =>
@@ -531,6 +557,7 @@ export class PluginsService {
           if (!(await svc.saveConfig(CFG.prefs, next)) && svc.prefs() === next) svc.prefs.set(prev);
         },
       },
+      waiting: () => svc.outbox.of(module),
       store: (name: string) => kvStore(`hestia.${module}.${name}`),
       get online() { return svc.online(); },
       on: (ev: HostEvent, cb: () => void) => svc.on(module, ev, cb),
@@ -553,6 +580,17 @@ export class PluginsService {
       phone: window.innerWidth < 861,
     };
   }
+}
+
+/** The address of a module's call: a page and `prepare()` must write it the same way, the copy is found by it. */
+function address(module: string, path: string, query: Record<string, unknown> = {}): string {
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+  return `${BASE}/${encodeURIComponent(module)}/call/${path.replace(/^\//, '')}${qs.toString() ? '?' + qs : ''}`;
+}
+
+function bundleFile(b: PluginBundle): string {
+  return b.entry ? `${BASE}/${encodeURIComponent(b.module)}/bundle/${b.entry.replace(/^\/ui\/webui\//, '')}?v=${encodeURIComponent(b.version)}` : '';
 }
 
 // ── helpers ────────────────────────────────────────────────────────────

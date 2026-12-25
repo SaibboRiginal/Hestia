@@ -13,11 +13,40 @@ test('every file the worker keeps is published', () => {
   assert.deepEqual(list.filter(f => !existsSync(dir + f)), []);
 });
 
+test('the page of Google\'s return goes alone only to a home address, else asks or copies', async () => {
+  const run = async (o, extra = 'code=c1') => {
+    const state = 'x.' + Buffer.from(JSON.stringify({ o, l: 'en' })).toString('base64url');
+    const shown = [], went = [];
+    const location = { search: `?state=${state}&${extra}`, href: `https://saibboriginal.github.io/Hestia/google.html?state=${state}&${extra}`, origin: 'https://saibboriginal.github.io', replace: u => went.push(u) };
+    const document = { documentElement: {}, createElement: () => ({}), getElementById: () => ({ replaceChildren: (...k) => shown.push(...k.map(e => e.textContent)) }) };
+    new Function('document', 'location', 'navigator', 'fetch', read('google.js'))(document, location, { languages: ['en'] }, null);
+    await new Promise(r => setTimeout(r));
+    return { shown, went: went[0] && new URL(went[0]) };
+  };
+  for (const home of ['http://hestia.local:19015/', 'http://192.168.1.20:19015/', 'http://localhost:19015/', 'https://saibboriginal.github.io/Hestia/']) {
+    const { went } = await run(home);
+    assert.equal(went.origin + went.pathname, home + 'connections');
+    assert.equal(new URLSearchParams(went.searchParams.get('back')).get('code'), 'c1');
+  }
+  for (const away of ['https://a.trycloudflare.com/', 'http://192.168.1.20.evil.example/', 'https://saibboriginal.github.io/Other/']) {
+    const { went, shown } = await run(away);
+    assert.equal(went, undefined);
+    assert.ok(shown.includes(new URL(away).host) && shown.includes('Open Hestia'));
+  }
+  for (const none of ['', 'javascript:alert(1)', 'http://hestia.local@evil.example/']) {
+    const { went, shown } = await run(none);
+    assert.equal(went, undefined);
+    assert.ok(shown.includes('Copy the address'));
+  }
+  assert.ok((await run('http://hestia.local/', 'error=access_denied')).went.searchParams.get('back').includes('error=access_denied'));
+});
+
 test('every text of the first connection is in Italian too, and none is left over', () => {
-  const said = [...read('connect.js').matchAll(/\b(?:tr|title|text|button|start)\('((?:[^'\\]|\\.)+)'/g)].map(m => m[1]);
+  const pages = read('connect.js') + read('google.js');
+  const said = [...pages.matchAll(/\b(?:tr|title|text|button|start)\('((?:[^'\\]|\\.)+)'/g)].map(m => m[1]);
   const known = JSON.parse(read('locales/it.json'));
   assert.deepEqual(said.filter(s => !known[s]), []);
-  assert.deepEqual(Object.keys(known).filter(s => !read('connect.js').includes(s)), []);
+  assert.deepEqual(Object.keys(known).filter(s => !pages.includes(s)), []);
 });
 
 test('the shortcuts of both languages open the same pages', () => {

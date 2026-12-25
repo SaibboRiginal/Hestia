@@ -580,7 +580,16 @@ def _agenda_rules() -> list[dict]:
 ui = PluginClient("wardrobe", title="Wardrobe", icon="shirt", color="purple",
                   description="Items, accessories, outfits and what to wear.", dist=UI_DIST, version=SERVICE_VERSION)
 ui.webui(
-    offline=on_device(hide=["price", "cost_per_wear", "budget"], writes=[
+    offline=on_device(ready=[
+        f"{API}/dress",
+        f"{API}/meta",
+        f"{API}/pieces?status=active,laundry,lent,stored,to_repair&limit=1000&sort=name",
+        f"{API}/pieces?limit=600&sort=recent&kind=garment,shoes",
+        f"{API}/pieces?limit=600&sort=recent&kind=accessory",
+        f"{API}/outfits?limit=1000&sort=favorites",
+        f"{API}/outfits?sort=favorites&limit=400",
+        f"{API}/collections",
+        f"{API}/stats"], hide=["price", "cost_per_wear", "budget"], writes=[
             f"POST {API}/outfits/*/worn", f"DELETE {API}/outfits/*/worn/today", f"POST {API}/wears",
             f"DELETE {API}/wears/*", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
             f"POST {API}/collections/*/check"]),

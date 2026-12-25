@@ -852,7 +852,7 @@ export class SetupPageComponent {
   canJump(s: Screen): boolean {
     const i = this.screens().indexOf(s);
     if (s === 'brain') return !!this.state()?.brain.recipe;
-    return i <= this.reached();
+    return i <= this.reached() || !!this.state()?.completed;      // opened again from Settings: any step
   }
   jump(s: Screen) { if (this.canJump(s)) { this.go(s); this.panel.set(false); } }
   isDone(s: Screen): boolean {

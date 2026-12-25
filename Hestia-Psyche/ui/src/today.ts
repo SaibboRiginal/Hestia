@@ -20,12 +20,20 @@ export class PsycheMood extends HestiaElement {
   private async load() {
     const day = this.day, r = await call(this.host, 'GET', `/today?date=${day}`);
     if (day !== this.day) return;
-    if (!r.ok) { this.data ??= null; return; }
+    if (!r.ok) {                                                             // no network: a day never read is still to be written
+      this.data ??= this.host.online ? null : { date: day, items: [], summary: null, recent: [], captured: null, entries: 0 };
+      return;
+    }
     this.data = r.data; moodSide(this.host, 'mood', r.data.entries);
   }
   private go(day: string) { if (day > today()) return; this.day = day; this.data = undefined; this.draft = {}; this.fresh = false; void this.load(); }
   /** What the page writes on: the last entry of the day, or a new one. */
-  private get cur() { return this.fresh ? null : this.data?.items[0] ?? null; }
+  private get cur() { return this.fresh ? null : this.unsent ?? this.data?.items[0] ?? null; }
+  /** What he wrote of this day without network, still to send. */
+  private get unsent(): any {
+    const w = (this.host.waiting?.() ?? []).filter((x: any) => x.method === 'POST' && x.path === '/api/mood' && x.body?.mood && x.body.date === this.day).at(-1);
+    return w ? { id: '', labels: [], causes: [], ...w.body } : null;
+  }
   private get now() { return this.day === today(); }
   private value(k: string) { return this.cur ? this.cur[k] : this.draft[k]; }
 

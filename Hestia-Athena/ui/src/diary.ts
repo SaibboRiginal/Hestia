@@ -119,9 +119,9 @@ export class AthenaDiary extends HestiaElement {
     const busy = this.busy === e.id, q = e.question;
     const link = e.link?.page ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.host.navigate(e.link.page, e.link.params || {}, e.link.module || undefined)}>${tr('Show me')}</hxk-button>` : nothing;
     if (e.form || (q && q.multiple)) return html`<div class="acts"><hxk-button size="sm" variant="primary" @click=${() => this.host.navigate('notifications', { focus: e.notice }, 'hermes')}>${tr('Answer')}</hxk-button></div>`;
-    const opts: any[] = q ? (q.options || []).map((o: any) => ({ label: o.label, body: { answer: o.value } })) : (e.actions || []).map((a: any) => ({ label: a.label, body: { action_id: a.id } }));
+    const opts: any[] = q ? (q.options || []).map((o: any) => ({ label: o.label, body: { answer: o.value } })) : (e.actions || []).map((a: any) => ({ label: a.label, connection: a.connection, body: { action_id: a.id } }));
     const text = this.free[e.id] || '';
-    return html`${opts.length ? html`<div class="acts">${opts.map((o, i) => html`<hxk-button size="sm" variant=${i ? 'secondary' : 'primary'} ?disabled=${busy} @click=${() => this.answer(e, o.body, o.label)}>${o.label}</hxk-button>`)}${link}</div>` : nothing}
+    return html`${opts.length ? html`<div class="acts">${opts.map((o, i) => html`<hxk-button size="sm" variant=${i ? 'secondary' : 'primary'} ?disabled=${busy} @click=${() => (o.connection ? this.host.openConnection(o.connection, true) : this.answer(e, o.body, o.label))}>${o.label}</hxk-button>`)}${link}</div>` : nothing}
       ${q && (q.allow_other || !opts.length) ? html`<form class="free" @submit=${(ev: Event) => { ev.preventDefault(); if (text.trim()) void this.answer(e, { answer: text.trim() }, tr('Answer sent')); }}>
         <input .value=${text} placeholder=${tr('Your answer')} aria-label=${tr('Your answer')} @input=${(ev: any) => (this.free = { ...this.free, [e.id]: ev.target.value })}>
         <hxk-button size="sm" ?disabled=${busy || !text.trim()} @click=${() => text.trim() && this.answer(e, { answer: text.trim() }, tr('Answer sent'))}>${tr('Send')}</hxk-button></form>` : nothing}`;

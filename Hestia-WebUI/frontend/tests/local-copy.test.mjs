@@ -10,7 +10,7 @@ import { build } from 'esbuild';
 const out = join(mkdtempSync(join(tmpdir(), 'copy-')), 'copy.mjs');
 const { outputFiles } = await build({ stdin: { contents: "export * from './local-copy'; export * from './outbox';", resolveDir: fileURLToPath(new URL('../src/app/core/', import.meta.url)), loader: 'ts' }, bundle: true, format: 'esm', write: false });
 writeFileSync(out, outputFiles[0].text);
-const { cleaned, mayKeep, toDrop, mayWait, Outbox } = await import(pathToFileURL(out).href);
+const { cleaned, mayKeep, toDrop, readyNow, mayWait, Outbox } = await import(pathToFileURL(out).href);
 const secret = m => m === 'plutus';
 
 test('a module that declares nothing keeps nothing', () => {
@@ -59,8 +59,9 @@ test('what waits survives a restart, leaves in order and once, and stops when no
   const keep = { load: async () => disk && structuredClone(disk), save: async r => { disk = structuredClone(r); } };
   const row = (op, at = '2026-12-24T10:00:00Z') => ({ op, module: 'food', method: 'POST', url: '/x', body: { op }, at });
   const box = new Outbox(keep, () => {});
-  await box.add(row('a')); await box.add(row('b')); await box.add(row('c'));
+  await box.add(row('a'));
   await box.add({ ...row('a2', '2026-12-24T10:01:00Z'), body: { op: 'a' } });        // tapped again: once
+  await box.add(row('b')); await box.add(row('c'));
   const again = new Outbox(keep, () => {}), seen = [];
   await again.ready;
   assert.equal(again.count, 3);
@@ -68,6 +69,22 @@ test('what waits survives a restart, leaves in order and once, and stops when no
   assert.deepEqual([seen, disk.map(r => r.op)], [['a', 'b'], ['b', 'c']]);
   assert.equal(await again.flush(async r => (r.op === 'b' ? 'refused' : 'done')), 1);
   assert.deepEqual(disk, []);
+});
+
+test('a page reads the marks of its module, and ticked, taken back, ticked again are three', async () => {
+  const box = new Outbox({ load: async () => undefined, save: async () => {} }, () => {});
+  const tick = (done, s, module = 'care') => box.add({ op: s, module, method: 'POST', url: `/api/webui/plugins/${module}/call/api/care/1/tick?day=x`, body: { done }, at: `2026-12-24T10:00:0${s}Z` });
+  await tick(true, '1'); await tick(true, '2'); await tick(false, '3'); await tick(true, '4'); await tick(true, '5', 'food');
+  assert.deepEqual(box.of('care').map(m => m.body.done), [true, false, true]);
+  assert.deepEqual([box.of('care')[0].path, box.of('care')[0].query], ['/api/care/1/tick', { day: 'x' }]);
+});
+
+test('what is always here: today and tomorrow, also at the end of the month', () => {
+  assert.deepEqual(readyNow(['/api/care/today?date={day}', '/api/care/meta'], new Date(2026, 11, 31, 23, 50)),
+    ['/api/care/today?date=2026-12-31', '/api/care/today?date=2027-01-01', '/api/care/meta']);
+  assert.deepEqual(readyNow(['/s?date={day-30}', '/c?start={month_first}&end={month_last}'], new Date(2026, 11, 25)),
+    ['/s?date=2026-11-25', '/s?date=2026-11-26', '/c?start=2026-11-30&end=2027-01-03']);
+  assert.deepEqual(readyNow(undefined), []);
 });
 
 test('a full disk is not told as saved', async () => {

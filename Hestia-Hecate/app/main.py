@@ -1,3 +1,4 @@
+import json
 import logging
 import os
 import requests
@@ -21,6 +22,7 @@ from providers.weather import WeatherError, WeatherService, recap_facts
 from schemas.calendar_events import CalendarEvent
 import devices_api
 import connections
+from hestia_common.connections import browser_address
 
 from core.registry import get_fetcher_class, FETCHER_REGISTRY
 from core.archive_client import ArchiveClient
@@ -349,40 +351,91 @@ def _calendars() -> CalendarProviderRegistry:
 _registry_retry_at = 0.0
 
 
+# On the site the button opens the Google card and starts the sign-in; elsewhere (Telegram) the command does it.
+_REAUTH_ACTIONS = [{"text": "🔑 Sign in to Google again", "command": "gateway_auth_initiate_google", "connection": "hecate.google"}]
+
+
+def _google_was_linked() -> bool:
+    """Linked now, or until Google took the access back. Never linked = nothing to «sign in again» to."""
+    return bool(_provider_env_is_configured("google") or _google_provider.was_revoked())
+
+
+def _calendar_lost() -> bool:
+    """Google's calendar is not read either: the whole account is to link again."""
+    return _google_provider.was_revoked() or "google" in _calendar_registry.unavailable
+
+
+def _tell_google_lost() -> None:
+    """One notice for the account, not one for the calendar and one for the mail with the same button."""
+    _notify_action_required(
+        "reauth_google_calendar",
+        tr("I can't see your calendar or your mail: Google is not connected. Sign in again with the button below."),
+        actions=_REAUTH_ACTIONS, title=tr("Google not connected"))
+    _google_notices_over("reauth_google_gmail")
+
+
+def _tell_mail_trouble(trouble: str) -> None:
+    """The one notice about the mail that cannot be read, with the way out that works for that reason."""
+    if trouble == "api_off":
+        _notify_action_required(
+            "reauth_google_gmail", tr("I can't read your mail: Gmail API is off in your Google Cloud project. Turn it on there and I start reading by myself."),
+            title=tr("Gmail is off"))
+        return
+    if trouble == "access" and _calendar_lost():
+        _tell_google_lost()
+        return
+    text = (tr("I see your calendar but not your mail: Google did not give me the permission to read it. Press the button and on Google's page also allow reading your email.")
+            if trouble == "scope" else tr("I can't read your mail: Google is not connected. Sign in again with the button below."))
+    _notify_action_required("reauth_google_gmail", text, actions=_REAUTH_ACTIONS, title=tr("Gmail not connected"))
+
+
+def _google_notices_over(*actions: str) -> None:
+    """What the notices asked for is done (or no longer wanted): Hermes takes them away from every client."""
+    for action in actions:
+        _action_notify_cooldown.pop(action, None)
+        try:
+            requests.post(f"{HUB_API_URL}/route/hermes/api/events/ingest", timeout=10, json={
+                "method": "POST", "headers": {}, "query": {}, "timeout_seconds": 8,
+                "body": {"event_type": "service.action_required", "domain": "system", "entity_id": f"hecate-{action}.ok",
+                         "payload": {"closes": f"hecate.{action}", "decision": "done", "outcome_text": tr("Google linked."),
+                                     "_source": "hecate", "service": "hecate"}}})
+        except Exception as exc:
+            logger.warning("[🔄] event=google_notice_close_failed action=%s error=%s fallback=next_check", action, exc)
+
+
+_GOOGLE_NOTICES = ("reauth_google_calendar", "reauth_google_gmail", "google_reauth_failed", "google_reauth_timeout")
+
+
 def _check_auth_and_notify() -> None:
     """Check configured providers for auth failures and notify the user.
 
     Called once at startup after Hub registration succeeds.  Idempotent —
     Hermes deduplicates duplicate notifications.
     """
-    _reauth_actions = [
-        {"text": "🔑 Sign in to Google again", "command": "gateway_auth_initiate_google"},
-    ]
-
     # 1) Calendar provider check
     registry_status = _calendars().status_report()
     unavailable = registry_status.get("unavailable", {})
-    linked = _provider_env_is_configured("google") or _google_provider.was_revoked()
-    if "google" in unavailable and linked and _google_provider.is_transient(unavailable["google"]):
+    linked = _google_was_linked()
+    if not linked:
+        _google_notices_over(*_GOOGLE_NOTICES)
+        return
+    if "google" in unavailable and _google_provider.is_transient(unavailable["google"]):
         logger.warning("[🔄] event=google_not_reachable_yet fallback=next_check")
         return                              # no network or Google away: linking again would not help
-    if "google" in unavailable and linked:
-        logger.warning("event=google_calendar_unavailable reason=%s", str(unavailable["google"])[:200])
-        _notify_action_required(
-            "reauth_google_calendar",
-            tr("I can't see your calendar: Google is not connected. Sign in again with the button below."),
-            actions=_reauth_actions, title=tr("Google Calendar not connected"),
-        )
+    if _calendar_lost():
+        logger.warning("event=google_calendar_unavailable reason=%s", str(unavailable.get("google") or "revoked")[:200])
+        _tell_google_lost()
+        return
+    _google_notices_over("reauth_google_calendar", "google_reauth_failed", "google_reauth_timeout")
 
     # 2) Mail provider check (lazy-init — force init to detect auth state)
     mail = _get_mail_provider()
-    if not mail.is_available() and linked and not _google_provider.is_transient(mail._init_error):
-        logger.warning("event=gmail_unavailable reason=%s", str(mail._init_error or "not available")[:200])
-        _notify_action_required(
-            "reauth_google_gmail",
-            tr("I can't read your mail: Google is not connected. Sign in again with the button below."),
-            actions=_reauth_actions, title=tr("Gmail not connected"),
-        )
+    trouble = mail_gateway.trouble()
+    if trouble:
+        logger.warning("event=gmail_unavailable trouble=%s reason=%s", trouble, str(mail._init_error or "refused")[:200])
+        _tell_mail_trouble(trouble)
+    elif mail.is_available():
+        _google_notices_over("reauth_google_gmail")
 
 
 def _get_mail_provider():
@@ -1107,9 +1160,6 @@ def gateway_weather_places():
                         for r in rows]}
 
 
-_REAUTH_ACTIONS = [{"text": "🔑 Sign in to Google again", "command": "gateway_auth_initiate_google"}]
-
-
 class MailSendRequest(BaseModel):
     """An email the owner approved in Iris' outbox: never a text, so no caller can send one of its own."""
     id: str
@@ -1136,9 +1186,8 @@ def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
     if exc.auth_required:
         # The technical reason stays in the log; the owner reads what to do.
         logger.warning("event=gmail_unavailable reason=%s", str(exc)[:200])
-        _notify_action_required(
-            "reauth_google_gmail", tr("I can't read your mail: Google is not connected. Sign in again with the button below."),
-            actions=_REAUTH_ACTIONS, title=tr("Gmail not connected"))
+        if _google_was_linked():         # never linked: whoever asked says so, there is no sign-in to repeat
+            _tell_mail_trouble(mail_gateway.trouble() or "access")
     return {"status": "error", "query": q, "count": 0, "messages": [],
             "error": _mail_problem(exc),
             "action_required": "reauth_google" if exc.auth_required else None}
@@ -1371,7 +1420,7 @@ hecate_settings.on_change(_on_mail_settings)
 
 
 def _restart_gmail_push() -> None:
-    """The «Gmail instant notices» card changed: agenda rules (renew job on/off, safety interval) and the stream."""
+    """The instant notices of the Google card changed: agenda rules (renew job on/off, safety interval) and the stream."""
     threading.Thread(target=lambda: mail_agenda.register(_mail_agenda_rules()), daemon=True,
                      name="hecate-mail-agenda").start()
     if not gmail_pubsub.configured():
@@ -1435,11 +1484,14 @@ def gateway_auth_google_state():
     cid, secret = google_oauth.client_credentials()
     session = google_oauth.pending() or {}
     redirect = google_oauth.redirect_uri()
+    # Google can take the access back while the calendar still holds it: then it is not linked, whatever the calendar says.
+    revoked = _google_provider.was_revoked()
+    linked = "google" in _calendar_registry.active_names and not revoked
     return {"status": "ok", "client_set": bool(cid and secret),
-            "linked": "google" in _calendar_registry.active_names,
+            "linked": linked, "mail_trouble": mail_gateway.trouble() if linked else "",
             "pending": bool(session), "auth_url": session.get("auth_url") or "", "redirect_uri": redirect,
-            "public_redirect": google_oauth.is_public_redirect(redirect),
-            "error": "" if "google" in _calendar_registry.active_names
+            "public_redirect": google_oauth.is_public_redirect(redirect), "client_kind": google_oauth.client_kind(),
+            "error": "" if linked else "invalid_grant" if revoked
             else str(_calendar_registry.unavailable.get("google") or "")[:300]}
 
 
@@ -1448,12 +1500,12 @@ def gateway_auth_google_client(body: dict = Body(...)):
     """The OAuth client typed in the WebUI (id + secret, or the JSON downloaded from Google Cloud): kept in Hecate's
     .env through Hestia (``hestia_common.connections``), used at once (no restart). The secret never comes back."""
     try:
-        cid, secret = google_oauth.parse_client(str(body.get("client_id") or ""), str(body.get("client_secret") or ""),
+        cid, secret, kind = google_oauth.parse_client(str(body.get("client_id") or ""), str(body.get("client_secret") or ""),
                                                 str(body.get("json") or ""))
     except google_oauth.GoogleOAuthError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     try:
-        google_oauth.save_client(cid, secret)
+        google_oauth.save_client(cid, secret, kind)
     except connections.ConnectError as exc:
         raise HTTPException(status_code=502, detail=str(exc))
     return {"status": "ok", "client_set": True}
@@ -1516,32 +1568,44 @@ def gateway_auth_callback_google(code: str = "", state: str = "", error: str = "
     """
     import html as _html
 
-    raw = f"?error={error}" if error else f"?code={code}&state={state}"
+    done = dict(title=tr("Google is linked"), text=tr("You can close this page."), tone="ok")
+    if not error and google_oauth.already_done(state):
+        return HTMLResponse(_callback_html(**done))
     try:
-        result = _finish_google_oauth(raw, state=state or None)
-    except HTTPException as exc:
-        detail = exc.detail if isinstance(exc.detail, dict) else {"error": str(exc.detail)}
-        msg = _html.escape(str(detail.get("error", "")))
-        hint = _html.escape(str(detail.get("hint", "")))
-        return HTMLResponse(
-            _callback_html(icon="❌", title=tr("Authorization failed"),
-                                        detail=f"{msg}<br><br>{hint}"),
-            status_code=exc.status_code)
-    if result["status"] == "authorized":
-        scopes = ", ".join(s.rsplit("/", 1)[-1] for s in result.get("granted_scopes", [])) or tr("none")
-        return HTMLResponse(_callback_html(
-            icon="✅", title=tr("Authorization completed!"),
-            detail=tr("Google is connected to {assistant} (scope: {0}). You can close this page and go back to Telegram.", _html.escape(scopes))))
-    return HTMLResponse(_callback_html(
-        icon="⚠️", title=tr("Token saved, provider not active"),
-        detail=_html.escape(str(result.get("unavailable")))))
+        result = _apply_google_token(google_oauth.complete(f"?error={error}" if error else f"?code={code}&state={state}", state=state or None))
+    except google_oauth.GoogleOAuthError as exc:
+        logger.warning("event=google_oauth_callback_error elsewhere=%s error=%s", exc.elsewhere, exc)
+        if exc.elsewhere:
+            # The browser is on another computer than the Hestia being linked, and one answers here too.
+            return HTMLResponse(_callback_html(
+                title=tr("One step left"), tone="info", copy=True,
+                text=tr("Google said yes. Copy the address of this page and paste it where you started: Connections, Google.")),
+                status_code=409)
+        return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), text=why(exc), hint=exc.hint, tone="bad"),
+                            status_code=exc.status_code)
+    if result["status"] != "authorized":
+        return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), tone="bad",
+                                           text=tr("Google said yes, but the calendar does not answer. Try «Link again» in Connections.")))
+    trouble = mail_gateway.trouble()
+    if trouble:
+        done = dict(title=tr("The calendar is linked, the mail is not"), text=connections.GoogleConnector._mail_words(trouble), tone="info")
+    return HTMLResponse(_callback_html(**done))
 
 
 # ── HTML template for the OAuth callback page ──────────────────────────
-def _callback_html(**kw) -> str:
-    """The Google sign-in result page, titled with the assistant's chosen name (docs/work/2026-11-17-client-names)."""
+def _callback_html(*, title: str, text: str, tone: str, hint: str = "", copy: bool = False) -> str:
+    """The last page of the Google sign-in, with the look of the site and the assistant's chosen name. Every text is
+    escaped here."""
+    import html as _html
     from hestia_common.i18n import identity_now
-    return _OAUTH_CALLBACK_HTML.format(name=identity_now().get("assistant") or "Hestia", lang=current(), **kw)
+    marks = {"ok": "M5 12.5l4.5 4.5L19 7.5", "bad": "M12 7v6M12 16.6v.4", "info": "M12 7.2v.2M12 11v6"}
+    button = (f'<button id="copy">{_html.escape(tr("Copy the address"))}</button>'
+              f'<script>const b=document.getElementById("copy");b.onclick=async()=>{{try{{await navigator.clipboard.writeText(location.href)}}'
+              f'catch{{const t=document.createElement("textarea");t.value=location.href;document.body.append(t);t.select();document.execCommand("copy");t.remove()}}'
+              f'b.textContent=b.dataset.ok}};b.dataset.ok={json.dumps(tr("Copied")).replace("<", chr(92) + "u003c")}</script>') if copy else ""
+    return _OAUTH_CALLBACK_HTML.format(
+        name=_html.escape(identity_now().get("assistant") or "Hestia"), lang=current(), title=_html.escape(title),
+        text=_html.escape(text), hint=f"<p>{_html.escape(hint)}</p>" if hint else "", tone=tone, mark=marks[tone], button=button)
 
 
 _OAUTH_CALLBACK_HTML = """\
@@ -1550,28 +1614,32 @@ _OAUTH_CALLBACK_HTML = """\
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{name} — {title}</title>
+<meta name="referrer" content="no-referrer">
+<title>{title} · {name}</title>
 <style>
-  body {{
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    display: flex; justify-content: center; align-items: center;
-    min-height: 100vh; margin: 0; background: #0f0f0f; color: #e0e0e0;
-  }}
-  .card {{
-    background: #1a1a1a; border: 1px solid #2a2a2a; border-radius: 12px;
-    padding: 40px 48px; max-width: 480px; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,0.4);
-  }}
-  .icon {{ font-size: 48px; margin-bottom: 16px; }}
-  h1 {{ font-size: 20px; font-weight: 600; margin: 0 0 12px 0; color: #fff; }}
-  p {{ font-size: 14px; line-height: 1.6; color: #999; margin: 0; }}
+  :root {{ color-scheme: light dark; --bg: #f5f6f7; --card: #fff; --line: #dfe3e6; --text: #16212a; --soft: #56636e;
+    --ok: #1f8a5b; --bad: #c63f3f; --info: #2f6f9f; --main: #16212a; --on: #fff; }}
+  @media (prefers-color-scheme: dark) {{ :root {{ --bg: #0b161c; --card: #11212a; --line: #22363f; --text: #eaf1f4; --soft: #a4b5bd;
+    --ok: #4cc38a; --bad: #ef7b7b; --info: #78b7e0; --main: #eaf1f4; --on: #0b161c; }} }}
+  * {{ box-sizing: border-box; }}
+  body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--bg); color: var(--text);
+    font: 16px/1.55 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }}
+  main {{ width: 100%; max-width: 440px; padding: 32px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }}
+  svg {{ display: block; width: 40px; height: 40px; margin-bottom: 18px; fill: none; stroke: var(--{tone}); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }}
+  h1 {{ margin: 0 0 8px; font-size: 22px; line-height: 1.25; letter-spacing: -.01em; }}
+  p {{ margin: 0; color: var(--soft); overflow-wrap: anywhere; }} p + p {{ margin-top: 10px; }}
+  button {{ margin-top: 22px; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--main); color: var(--on);
+    font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }}
+  button:focus-visible {{ outline: 3px solid var(--info); outline-offset: 2px; }}
 </style>
 </head>
 <body>
-<div class="card">
-  <div class="icon">{icon}</div>
+<main>
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" /><path d="{mark}" /></svg>
   <h1>{title}</h1>
-  <p>{detail}</p>
-</div>
+  <p>{text}</p>{hint}
+  {button}
+</main>
 </body>
 </html>"""
 
@@ -1685,14 +1753,17 @@ def _initiate_google_oauth() -> dict:
 
 def _initiate_google_redirect_flow() -> dict:
     try:
-        started = google_oauth.start()
+        started = google_oauth.start(browser_address())
     except google_oauth.GoogleOAuthError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.to_detail())
     redirect = started["redirect_uri"]
     public = google_oauth.is_public_redirect(redirect)
     _pending_auth["google"] = {"auth_url": started["auth_url"], "mode": "redirect",
                                "redirect_uri": redirect}
-    if public:
+    if redirect == google_oauth.RETURN_PAGE:
+        instructions = (
+            tr("Open the link from any device and grant access to Calendar and Gmail. The last page has a button that copies its address: paste it here in chat and it's done."))
+    elif public:
         instructions = (
             tr("Open the link from any device (phone, PC) and grant access to Calendar and Gmail: the return goes through the public tunnel and the sign-in completes by itself (you'll get a confirmation on Telegram)."))
     else:
@@ -1836,7 +1907,7 @@ def _start_google_device_auto_poll() -> None:
                 _notify_action_required(
                     "google_reauth_failed",
                     tr("Google did not complete the sign-in. Try again with the button below."), title=tr("Google sign-in failed"),
-                    actions=[{"text": "🔑 Sign in to Google again", "command": "gateway_auth_initiate_google"}],
+                    actions=_REAUTH_ACTIONS,
                 )
                 return
             if result.get("error") == "slow_down":
@@ -1848,7 +1919,7 @@ def _start_google_device_auto_poll() -> None:
         _notify_action_required(
             "google_reauth_timeout",
             tr("The sign-in took too long. Restart it with the button below."), title=tr("Google sign-in expired"),
-            actions=[{"text": "🔑 Sign in to Google again", "command": "gateway_auth_initiate_google"}],
+            actions=_REAUTH_ACTIONS,
         )
 
     threading.Thread(target=_auto_poller, daemon=True, name="google-auto-poll").start()
@@ -1861,6 +1932,7 @@ def _apply_google_token(token_data: dict) -> dict:
     GoogleCalendarProvider.persist_token(token_data)
     _pending_auth.pop("google", None)
     refreshed = _refresh_calendar_registry()
+    mail_gateway.note()
     mail_gateway.reset()  # rebuild Gmail with the new scopes
     drive_files.reset()   # Drive folders are found again with the new token
     active = refreshed.get("active", [])
@@ -1869,6 +1941,7 @@ def _apply_google_token(token_data: dict) -> dict:
     logger.info("event=google_oauth_complete active_providers=%s granted_scopes=%s", active, granted)
     if ok:
         gmail_ok = "https://www.googleapis.com/auth/gmail.readonly" in granted
+        _google_notices_over(*[a for a in _GOOGLE_NOTICES if gmail_ok or a != "reauth_google_gmail"])
         _notify_action_required(
             "google_reauth_complete",
             tr("✅ <b>Google</b> is connected to {assistant}.\n\n")
@@ -2012,20 +2085,29 @@ def _google_words(fn):
     return run
 
 
+def _complete_google_card(code: str) -> None:
+    """What the page of Google's return (or the owner's paste) brought back to the card."""
+    if google_oauth.already_done(google_oauth.parse_code_input(code)[1] or ""):
+        return                                   # the page read again
+    if _complete_google_oauth({"code": code})["status"] != "authorized":
+        raise connections.ConnectError(tr("Google said yes, but the calendar does not answer. Try «Link again» in Connections."))
+
+
 connections.register(connections.GoogleConnector(
     state=gateway_auth_google_state,
     save_client=_google_words(lambda v: gateway_auth_google_client(v)),
     initiate=_google_words(_initiate_google_oauth),
-    complete=_google_words(lambda code: _complete_google_oauth({"code": code})),
-    cancel=lambda: gateway_auth_cancel("google"), unlink=lambda: _google_unlink()))
-connections.register(connections.GmailPushConnector(
-    settings=hecate_settings, topic_key=gmail_pubsub.TOPIC, subscription_key=gmail_pubsub.SUBSCRIPTION, status=gmail_push.status,
-    restart=lambda: _restart_gmail_push()))
+    complete=_google_words(_complete_google_card),
+    cancel=lambda: gateway_auth_cancel("google"), unlink=lambda: _google_unlink(),
+    instant=connections.GmailInstant(
+        settings=hecate_settings, topic_key=gmail_pubsub.TOPIC, subscription_key=gmail_pubsub.SUBSCRIPTION, status=gmail_push.status,
+        restart=lambda: _restart_gmail_push())))
 
 
 def _google_unlink() -> None:
     """The saved access is deleted (the Google app typed in the card stays: linking again is one button)."""
     _google_provider.forget_token()
+    _google_notices_over(*_GOOGLE_NOTICES)
     if os.getenv(_google_provider.SERVICE_ACCOUNT_KEY):
         connections.hub.save_secret("google_service_account", "")
     _reinit_calendar_registry()

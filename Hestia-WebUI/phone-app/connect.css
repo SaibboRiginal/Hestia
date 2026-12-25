@@ -7,6 +7,7 @@ main { display: grid; gap: 14px; }
 h2 { font-size: 21px; line-height: 1.25; } p { color: var(--soft); }
 .picture { display: block; width: 100%; max-width: 300px; margin: 4px auto; }
 .bad { color: var(--bad); }
+.site { color: var(--text); font-weight: 650; overflow-wrap: anywhere; }
 button, .button { display: flex; align-items: center; justify-content: center; min-height: 54px; padding: 0 16px; width: 100%; font: inherit; font-weight: 650; text-decoration: none; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: inherit; }
 button.main, .button.main { background: var(--accent); color: var(--on); border: 0; } button:disabled { opacity: .6; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

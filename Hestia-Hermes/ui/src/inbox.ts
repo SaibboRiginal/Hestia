@@ -297,6 +297,7 @@ export class HermesInbox extends HestiaElement {
   }
 
   private async answer(n: any, a: any) {
+    if (a.connection) { this.host.openConnection(a.connection, true); return; }   // the notice stays until it is linked
     this.busy = n.id;
     const r = await this.host.api('POST', `${API}/inbox/${encodeURIComponent(n.id)}/answer`, { body: { action_id: a.id } });
     this.busy = '';

@@ -71,7 +71,10 @@ plugin = PluginClient("scout", title="House hunting", icon="home", color="amber"
                       description="Houses found in the listing emails: list, favourites, statistics.",
                       dist=_dist_dir(), version=os.getenv("SCOUT_SERVICE_VERSION", "1.0.0"))
 plugin.webui(
-    offline=on_device(prices=True),
+    offline=on_device(ready=[
+        "/api/ui/listings?sort=best&offset=0&limit=60",
+        "/api/ui/overview",
+        "/api/ui/stats"], prices=True),
     entry="scout.js", api_prefix="/api/ui/",
     pages=[
         page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20, tile={"source": "/api/ui/tile", "rank": 60},

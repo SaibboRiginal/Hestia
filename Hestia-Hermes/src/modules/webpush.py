@@ -27,7 +27,7 @@ logger = logging.getLogger("hestia_hermes.webpush")
 
 CLIENT = "webui"
 _STORE = "api/hermes-store/records"
-_TAGS = re.compile(r"<[^>]+>")
+_TAGS = re.compile(r"<[^<>]+>")
 
 
 PUBLIC_ENV = "HERMES_KEY_VAPID_PUBLIC"

@@ -23,6 +23,7 @@ export const toneOf = (color: string) => TONES[color] ?? 'var(--accent)';
 /** The app's own pages of Settings → System (next to the system modules' pages). */
 export const SYSTEM_APP_PAGES: NavLink[] = [
   { id: 'app.system', label: tr('Overview'), icon: 'grid', link: '/system', online: true, badge: 0, color: '' },
+  { id: 'app.setup', label: tr('Initial setup'), icon: 'sparkle', link: '/setup', online: true, badge: 0, color: '' },
   { id: 'app.connections', label: tr('Connections'), icon: 'link', link: '/connections', online: true, badge: 0, color: '' },
   { id: 'app.updates', label: tr('Updates'), icon: 'refresh', link: '/updates', online: true, badge: 0, color: '' },
   { id: 'app.connection', label: tr('Connection'), icon: 'cloud', link: '/connection', online: true, badge: 0, color: '' },

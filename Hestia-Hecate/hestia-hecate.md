@@ -119,21 +119,19 @@ Adding a new data source = implementing this interface and registering the conne
    Then press **Publish app → In production**. In *Testing* mode Google kills refresh tokens
    after **7 days** (`invalid_grant`). Unverified "In production" is fine for personal use:
    you just click *Advanced → Go to app (unsafe)* on the consent page.
-3. *Credentials* → *Create credentials* → *OAuth client ID* → type **Desktop app**.
-   (Desktop clients accept any `http://localhost:<port>` redirect; no redirect URI to register.)
-   Using a *Web application* client instead? Add the exact `GOOGLE_OAUTH_REDIRECT_URI`
-   (default `http://localhost:19003/api/gateway/auth/callback/google`) to its authorized redirect URIs.
+3. *Credentials* → *Create credentials* → *OAuth client ID* → type **Web application**, and in *Authorized redirect
+   URIs* add exactly `https://saibboriginal.github.io/Hestia/google.html` (`google_oauth.RETURN_PAGE`). Google sends the
+   browser to that page, which brings it back to the Hestia the owner was using: it works from any device.
+   A client of type **Desktop app** (the old guide) goes on working, but Google sends the browser to `localhost`: it
+   completes by itself only on the computer where Hestia runs, elsewhere the address of the last page is pasted by hand.
 4. WebUI → **Connections** → Google: type the client ID and secret (or paste the JSON). Hestia saves them as
    `HECATE_KEY_GOOGLE_CLIENT_ID/SECRET` in Hecate's `.env` (never by hand) and uses them at once.
 5. Authorize — pick one:
-   - **From Telegram (works from the phone):** ask "collega Google Calendar". Open the link,
-     grant access. The final `localhost` page will not load on the phone — that's expected.
-     Copy the full URL from the address bar and paste it in the chat. Telegram forwards it to
-     Hecate automatically and replies "✅ Google collegato".
-   - **From a browser on the Docker host:** call `POST /api/gateway/auth/initiate/google`, open
-     `auth_url`. Google redirects to `localhost:19003/.../callback/google` and Hecate completes
-     the flow by itself.
-   - **Host script:** `google-oauth.bat` (Windows) or `./google-oauth.sh` (Linux/RPi with browser).
+   - **From the site, any device:** Connections → Google → «Link Google»; after the consent the browser comes back to
+     the card by itself, linked.
+   - **From Telegram:** ask "collega Google Calendar", open the link, grant access; the last page has a button that
+     copies its address: paste it in the chat.
+   - **Host script (Desktop app client only):** `google-oauth.bat` (Windows) or `./google-oauth.sh` (Linux/RPi with browser).
      Writes `data/google_token.json` and hot-reloads Hecate via `POST /api/gateway/auth/refresh/google`.
 6. Check: `GET /api/gateway/auth/status` → `runtime.active` contains `google`.
 
@@ -142,7 +140,7 @@ Adding a new data source = implementing this interface and registering the conne
 | Symptom | Cause / fix |
 |---|---|
 | `Error 400: invalid_request` (OOB) | Old code. Update Hecate. |
-| `redirect_uri_mismatch` | Client is *Web application* without the redirect URI → use *Desktop app*. |
+| `redirect_uri_mismatch` | The *Web application* client lacks the redirect address: add `https://saibboriginal.github.io/Hestia/google.html`. |
 | `access_denied` | Consent refused, or account not in *Test users*. |
 | `invalid_grant` after ~7 days | Consent screen in *Testing* → publish *In production*, re-authorize. |
 | `invalid_grant` on complete | Code already used/expired (~10 min) → initiate again. |
@@ -165,9 +163,8 @@ Garmin tokens).
 
 | Connector | Group | Steps |
 |---|---|---|
-| `google` | account | OAuth client of Google Cloud (id + secret or the JSON → `HECATE_KEY_GOOGLE_CLIENT_ID/SECRET`) → «Link Google» opens Google's page → waits or the pasted address/code → connected; actions «Link again», «Change Google Cloud access» |
+| `google` | account | OAuth client of Google Cloud (id + secret or the JSON → `HECATE_KEY_GOOGLE_CLIENT_ID/SECRET`, and its type `web`/`desktop` → `HECATE_KEY_GOOGLE_CLIENT_KIND`; none saved = `desktop`) → «Link Google» opens Google's page → waits (the browser comes back with the answer; pasted by hand with a Desktop client) → connected; actions «Link again», «Change Google Cloud access». Optional inside it, when linked: «New emails at once» (`GmailInstant`, Gmail Pub/Sub): topic + subscription (Themis `hecate.gmail.push_topic` / `hecate.gmail.push_subscription`) + the service account JSON (`HECATE_KEY_GMAIL_PUBSUB_ACCOUNT`, base64) → the stream restarts. One entry, not two (2026-12-24) |
 | `outlook` | account | the Microsoft app (client ID, tenant default `common`, optional secret → `HECATE_KEY_OUTLOOK_CLIENT_ID/_TENANT/_CLIENT_SECRET`, short guide + link) → Microsoft's device code shown in the card, polled → connected (refresh token in `data/outlook_token.json`, kept on rotation); actions «Change the Microsoft app», «Unlink» |
-| `gmail_push` | account | optional Gmail instant notices: topic + subscription (Themis `hecate.gmail.push_topic` / `hecate.gmail.push_subscription`) + the service account JSON (`HECATE_KEY_GMAIL_PUBSUB_ACCOUNT`, base64) → the stream restarts; not in the setup |
 | `garmin` | device | email + password (used once, never stored) → the two-step code when Garmin asks → connected, first read in background; actions «Read now», «Unlink» |
 | `external_mcp` | home_service | third-party MCP servers, N of them: name + address (setting `hecate.mcp.servers`) + optional key (`HECATE_KEY_MCP_<NAME>`) → «Add and test» (MCP `initialize`); actions «Add a server», «Remove <name>»; «Test» tries each one. Old `HECATE_MCP_<NAME>_URL/_KEY` lines are adopted once (`ExternalMcpConnector.adopt`, `[🔄] event=external_mcp_adopted_from_env`); not in the setup |
 | `phone` | device | «Create the phone's key» → `HECATE_KEY_PHONE` (random, shown once in the card) + how to set Tasker/MacroDroid; connected once it has sent a signal; not in the setup |
@@ -179,11 +176,17 @@ the assistant tools and the secret forms; the connectors call the same code.
 
 **Google (redirect flow — default):** authorization code + PKCE (`core/google_oauth.py`).
 1. **Initiate**: `POST /api/gateway/auth/initiate/google` → `auth_url`, `redirect_uri`, `public_redirect`.
-   Redirect URI: `GOOGLE_OAUTH_REDIRECT_URI` → Cloudflare tunnel URL (`GOOGLE_TUNNEL_URL_FILE`,
+   Redirect URI: `GOOGLE_OAUTH_REDIRECT_URI` (when public) → `RETURN_PAGE` with a *Web application* client → Cloudflare tunnel URL (`GOOGLE_TUNNEL_URL_FILE`,
    default `/code/data/tunnel-url.txt`, written by `cloudflare-tunnel.bat`) → `localhost:19003`.
    The pending session (state + PKCE verifier) is persisted to `data/google_oauth_pending.json`
    (TTL 15 min): a restart between initiate and complete does not break the flow.
 2. **Complete**, any of:
+   - *Web application* client, started from the site → Google opens `RETURN_PAGE` (`Hestia-WebUI/phone-app/google.js`,
+     GitHub Pages). `state` = `<random>.<base64url {o: address of the site, l: language}>`, the address told by the card
+     (`?browser=`, `hestia_common.connections.browser_address`). Home addresses are opened at once, any other is shown
+     first and opened by the owner; without an address (chat) the page offers to copy its own. The site receives
+     `/connections?open=hecate.google&back=<answer>` and the card posts it as `code`. The page keeps nothing; the code is
+     worth nothing without the client secret and the PKCE verifier, that never leave Hecate.
    - tunnel running → open the link from ANY device (phone too), grant Calendar + Gmail:
      the browser returns through the tunnel to `/api/gateway/auth/callback/google`, done. **Zero manual steps.**
    - no tunnel, browser on the Docker host → same callback via localhost, done.
@@ -222,6 +225,11 @@ Falls back to full registry reinit if no providers are active.
 ### Periodic Auth Re-Check
 
 Hecate re-checks provider auth status every `hecate.auth.recheck_interval` seconds (central setting, default 3600 s = 1 hour, 0 = only at startup; live). If a provider is still unavailable, a fresh `service.action_required` notification is pushed via Hermes. Hermes dedup for recurring events is time-limited so persistent failures are re-notified instead of being permanently silenced.
+Since 2026-12-24 (dossier `docs/work/2026-12-24-real-test-fixes`): only for an account that was linked; calendar and mail
+both out = one notice; the mail alone out says why (`mail_gateway.trouble()`: `scope` · `api_off` · `access`), and the
+Google card says the same (`mail_trouble` of `GET /api/gateway/auth/google`). The button carries `connection:
+"hecate.google"`: the site opens the card and starts the sign-in, Telegram runs the command. Hecate closes the notice
+(`closes: hecate.<action>`) when Google works again or is unlinked.
 
 ### Token Persistence & Recovery
 
@@ -377,7 +385,7 @@ The **only** place in Hestia that looks for new mail; no module polls mail (rule
 
 ### Gmail push via Pub/Sub (`core/gmail_pubsub.py`, optional)
 
-Inactive until the «Gmail instant notices» card (Connections) has topic, subscription and the service account. Hecate keeps one
+Inactive until «New emails at once» in the Google card (Connections) has topic, subscription and the service account. Hecate keeps one
 **streaming pull** open on the subscription (outgoing connection → real push without a public URL); every message
 just runs the normal watcher. `users.watch` expires after 7 days → daily agenda job **`hecate.mail_watch_renew`**
 (`POST /api/gateway/mail/watch/renew`), registered only when configured and retired otherwise. Stream errors →
@@ -393,7 +401,7 @@ just runs the normal watcher. `users.watch` expires after 7 days → daily agend
    `projects/<project>/subscriptions/<sub>`.
 5. *IAM → Service accounts* → create one with **only Pub/Sub Subscriber** (on the subscription is enough) →
    *Keys* → add a JSON key.
-6. WebUI → **Connections** → «Gmail instant notices»: paste topic, subscription and the JSON key → «Save and turn on»
+6. WebUI → **Connections** → Google → «New emails at once (optional)»: paste topic, subscription and the JSON key → «Save and turn on»
    (the stream restarts by itself; the JSON is saved as `HECATE_KEY_GMAIL_PUBSUB_ACCOUNT`, never by hand).
 7. Check `GET /api/gateway/mail/watch` → `push.configured=true`, `push.active=true`, `push.watch_expiration` set.
 
@@ -481,3 +489,5 @@ The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for th
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»). The Google sign-in returns to `localhost`, so it is done on that computer (or the address is pasted on Telegram).
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): an error on the last page of the Google sign-in is written with `hestia_common.errors.why`.

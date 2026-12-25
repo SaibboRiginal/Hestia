@@ -3354,7 +3354,7 @@ paths:
       servers:
         - url: http://localhost:19003
       responses:
-        "200": {description: "{status, client_set, linked, pending, auth_url, redirect_uri, public_redirect, error} (never the secret)"}
+        "200": {description: "{status, client_set, linked, mail_trouble (scope|api_off|access when only the mail is out), pending, auth_url, redirect_uri, public_redirect, client_kind (web|desktop), error} (never the secret)"}
 
   /api/gateway/auth/google/client:
     post:
@@ -3645,7 +3645,7 @@ paths:
   /api/gateway/connections:
     get:
       tags: [Hecate]
-      summary: "Hecate's connection cards (Google, Outlook, Gmail instant notices, Garmin, Android phone; hestia_common.connections shared shape) {items[{id, label, icon, what, group, keywords, state connected|waiting|not_connected, detail, step{kind form|wait, text, fields[], submit, guide?, link?, code?, url?}, actions[], test}]}; place=setup → only the ones offered in the guided setup"
+      summary: "Hecate's connection cards (Google, Outlook, Garmin, Android phone; hestia_common.connections shared shape) {items[{id, label, icon, what, group, keywords, state connected|waiting|not_connected, detail, step{kind form|wait, text, fields[], submit, guide?, link?, code?, url?}, actions[], test}]}; place=setup → only the ones offered in the guided setup"
       servers:
         - url: http://localhost:19003
       parameters:
@@ -3660,6 +3660,7 @@ paths:
         - url: http://localhost:19003
       parameters:
         - {name: cid, in: path, required: true, schema: {type: string}}
+        - {name: browser, in: query, required: false, schema: {type: string}, description: "where the owner has the site open: a sign-in page can bring them back there"}
       responses:
         "200": {description: OK}
         "422": {description: "refused: detail says why in words"}
@@ -3681,6 +3682,7 @@ paths:
       parameters:
         - {name: cid, in: path, required: true, schema: {type: string}}
         - {name: action, in: path, required: true, schema: {type: string}}
+        - {name: browser, in: query, required: false, schema: {type: string}, description: "where the owner has the site open: a sign-in page can bring them back there"}
       responses:
         "200": {description: OK}
         "422": {description: "refused: detail says why in words"}
@@ -3884,7 +3886,7 @@ paths:
   /api/gateway/auth/callback/google:
     get:
       tags: [Hecate]
-      summary: Loopback redirect target of the Google OAuth flow (completes it, returns HTML)
+      summary: Loopback redirect target of the Google OAuth flow (completes it, returns HTML; an error is told in plain words, never raw)
       servers:
         - url: http://localhost:19003
       parameters:
@@ -14550,7 +14552,7 @@ paths:
       parameters:
         - {name: fresh, in: query, required: false, schema: {type: boolean}, description: "skip the 15 s cache"}
       responses:
-        "200": {description: "{revision, ui_revision, modules[], contributions.webui.{bundle,page,widget,quick_action}[]}; each page carries `place` (space | agenda | assistant | notifications | system, empty = from the module kind) and `parent` (sub-page = tab of its parent)"}
+        "200": {description: "{revision, ui_revision, modules[], contributions.webui.{bundle,page,widget,quick_action}[]}; each page carries `place` (space | agenda | assistant | notifications | system, empty = from the module kind) and `parent` (sub-page = tab of its parent); a bundle carries `offline` when its data may stay on the owner's device: {hide[], paths[], prices?, writes[], ready[]?}, `ready` = addresses the app of phone and tablet reads by itself ({day}, {day-30}, {month_first}, {month_last} are filled in, for today and tomorrow)"}
 
   /api/webui/plugins/{module}/bundle/{file}:
     get:

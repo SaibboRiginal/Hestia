@@ -220,7 +220,8 @@ are spread over `/api/notifications`, `/api/events`…, so the pages use small `
   Since W7 (dossier 2026-10-24-whole-cindy-brainstorm) the *Da rispondere* filter reads **Da decidere**; a secret
   notification shows its form in the card (password fields masked, *Invia* → `/api/ui/inbox/{id}/secret`, the
   values leave the page and are never kept); a button whose answer is `{execute: "command", command}` opens that tool
-  on the *Comandi* page (`/p/mcp/commands?command=…`).
+  on the *Comandi* page (`/p/mcp/commands?command=…`). An action with `connection: "<module>.<id>"` is not answered on the
+  site: it opens that card in Connections and starts the sign-in; the notice stays until its module `closes` it.
 - sub-page **Consegne** (`hermes-deliveries`, order 141, parent `notifiche`; rebuilt 2026-11-18, dossier
   `docs/work/2026-11-18-real-test-problems` F): grouped by day; each row = the icon of its area (`area` from
   `hestia_common.areas`, never a module name), the title without HTML and ONE sentence on what happened (delivered
@@ -341,6 +342,8 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
 
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): `POST /api/push/send` {title, message, link} → {sent}: one push to every subscribed device outside the list of notifications, for what a device must get by itself (the new address of the way from outside home).
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the text of a phone notice loses its tags with a linear regex.

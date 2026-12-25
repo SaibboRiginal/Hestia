@@ -86,4 +86,4 @@ The agenda event of a deadline declares `params.calendar` (layer `deadlines`, ti
 A deadline is found in the owner's words («il bollo dell'auto» → «Bollo auto»); two that match are listed back. «Done» and «later»
 answer the title of what they changed.
 
-**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without amounts; what can be marked without network leaves later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
+**On the owner's devices** (2026-12-24): a phone or tablet may keep its answers without amounts; what can be marked without network leaves later (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
