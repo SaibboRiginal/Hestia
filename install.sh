@@ -194,9 +194,33 @@ detect_os() {
   log "os os=$OS arch=$(uname -m) pkg=${PKG:-none}"
 }
 
+# A computer just turned on often updates itself in the background, and only one program at a time may install packages:
+# wait for it (at most 20 minutes) instead of failing. ``/proc/locks`` shows who holds apt's files without being root.
+apt_busy() {
+  local file id
+  for file in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock; do
+    id="$(stat -c %i "$file" 2>/dev/null)" || continue
+    grep -Eq "WRITE [0-9-]+ [0-9a-f]+:[0-9a-f]+:$id " /proc/locks 2>/dev/null && return 0
+  done
+  return 1
+}
+
+APT_WAIT=(-o DPkg::Lock::Timeout=600)   # and if it starts again between the check and our turn
+wait_apt() {
+  local waited=0
+  { [ "$PKG" = apt ] && [ "$DRY_RUN" = 0 ]; } || return 0
+  while apt_busy; do
+    [ "$waited" -ge 1200 ] && { log "[🔄] apt_still_busy waited=${waited}s"; return 0; }
+    [ $((waited % 60)) = 0 ] && say "$(t "The computer is updating itself: I wait for it to finish, then I go on…")"
+    sleep 5; waited=$((waited + 5))
+  done
+}
+
 pkg_install() {  # pkg_install <package...>
+  wait_apt
   case "$PKG" in
-    apt)    run $SUDO apt-get update -qq && run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" ;;
+    apt)    run $SUDO apt-get "${APT_WAIT[@]}" update -qq \
+              && run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get "${APT_WAIT[@]}" install -y -qq "$@" ;;
     dnf)    run $SUDO dnf install -y -q "$@" ;;
     yum)    run $SUDO yum install -y -q "$@" ;;
     pacman) run $SUDO pacman -Sy --noconfirm --needed "$@" ;;
@@ -325,9 +349,19 @@ docker_ready() {
   return 1
 }
 
+# Docker's own script calls apt by itself: the same patience goes to it through a configuration file of apt.
+docker_script() {
+  local conf="${TMPDIR:-/tmp}/hestia-apt-$$.conf" done=0
+  wait_apt
+  printf 'DPkg::Lock::Timeout "600";\n' > "$conf"
+  run_sh "curl -fsSL https://get.docker.com | $SUDO env APT_CONFIG='$conf' sh" || done=1
+  rm -f "$conf"
+  return "$done"
+}
+
 install_docker_linux() {
   say "$(t "Installing Docker (it takes a few minutes)…")"
-  if retry "$(t "Installing Docker")" run_sh "curl -fsSL https://get.docker.com | $SUDO sh"; then return 0; fi
+  if retry "$(t "Installing Docker")" docker_script; then return 0; fi
   log "[🔄] docker_fallback via=distro_package"
   case "$PKG" in
     apt) pkg_install docker.io docker-compose-v2 || pkg_install docker.io docker-compose-plugin ;;

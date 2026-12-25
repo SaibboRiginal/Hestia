@@ -187,3 +187,4 @@ Hestia comes back by itself when you sign in to Windows. For a restart without y
 Turn on <<Start Docker Desktop when you sign in>> in the settings of Docker Desktop: Hestia comes back with it.	Attiva «Start Docker Desktop when you sign in» nelle impostazioni di Docker Desktop: Hestia si riaccende con lui.
 I cannot find the test version {0}.	Non trovo la versione di prova {0}.
 Test version {0}	Versione di prova {0}
+The computer is updating itself: I wait for it to finish, then I go on…	Il computer si sta aggiornando da solo: aspetto che finisca, poi vado avanti…

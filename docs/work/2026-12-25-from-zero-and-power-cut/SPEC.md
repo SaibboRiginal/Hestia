@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -51,3 +51,7 @@ Owner: Archive (copy), Hephaestus (containers), installers. No new setting. Sche
 Marko 2026-12-25: «ce l'ho io la Raspberry, proviamo con il mio». «Release images» with `test` publishes the branch as
 `<service>-test` (ARM only, no release, `latest` untouched); `install.sh --test BRANCH` installs that code with those images.
 A published version later replaces it with the normal update.
+
+## v1.3 The system updating itself while Hestia installs
+Seen on Marko's Raspberry: a computer just turned on runs its automatic updates and holds the lock of apt. `install.sh` waits
+for it (20 minutes at most, said on the screen) before every package and before Docker's own script.
