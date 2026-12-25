@@ -127,6 +127,23 @@ def test_test_without_a_list_makes_one_tiny_call(monkeypatch):
     assert result["ok"] and result["model"] == "deepseek-chat"
 
 
+def test_a_failed_call_never_shows_the_raw_error(monkeypatch):
+    monkeypatch.setattr(llm_setup, "_list_checked", lambda provider: (None, ""))
+    import agents.universal_agent as ua
+
+    class _Agent:
+        def __init__(self, **kw):
+            pass
+
+        def ask(self, prompt):
+            raise ConnectionError("HTTPConnectionPool(host='10.0.0.9', port=11434): /app/core/secret.py")
+    monkeypatch.setattr(ua, "UniversalAgent", _Agent)
+    monkeypatch.setattr(llm_providers, "available", lambda name, model="": (True, "ok"))
+    result = llm_setup.test("deepseek", "deepseek-chat")
+    assert result["ok"] is False and result["detail"]
+    assert "10.0.0.9" not in result["detail"] and "/app" not in result["detail"]
+
+
 def test_pull_skips_a_model_already_in_ollama(monkeypatch):
     """A model made from a Modelfile is on no registry: «già presente», not «non esiste su Ollama»."""
     import requests

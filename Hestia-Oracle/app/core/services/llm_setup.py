@@ -345,7 +345,7 @@ def _tiny_call(provider: str, model: str) -> dict[str, Any]:
             return {"ok": False, "detail": tr("The key is not valid."), "models": []}
         if any(w in low for w in ("429", "quota", "resource_exhausted")):
             return {"ok": True, "detail": tr("The key works, but today's quota is used up."), "model": model, "models": []}
-        return {"ok": False, "detail": tr("Does not answer: ") + text[:160], "models": []}
+        return {"ok": False, "detail": tr("It does not answer now: try again in a minute."), "models": []}
     ms = int((time.monotonic() - started) * 1000)
     logger.info("event=llm_setup_test_ok provider=%s model=%s ms=%s via=call", provider, model, ms)
     return {"ok": bool(str(answer or "").strip()), "detail": tr("It works ({0}, {1:.1f} s).", model, ms / 1000), "model": model,

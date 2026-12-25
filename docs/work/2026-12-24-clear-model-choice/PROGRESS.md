@@ -20,4 +20,5 @@
 - [x] Same page inside the setup, lists filled from what is connected, old steps and their code removed
 - [x] Tried on the test bench, computer and phone; flow in `tools/cloud_test/flows_release.py`
 - [x] Tests, docs, swagger
+- [x] The answer of «Test» never carries the raw error of a service (note 111 of the code analysis)
 - [ ] The owner looks at it with the next version
