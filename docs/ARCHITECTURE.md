@@ -924,7 +924,7 @@ GitHub analyses every pull request (CodeQL). Rules that keep it quiet (dossier `
   the work waits and is tried again), never an empty list, or known things are told as new and waiting ones are lost;
   a page made of many parts shows the ones it has and says that one is missing (`missing`, `unread`); a call to another
   module that nobody answers is the caller's 502/503 with a sentence, never a bare 500;
-- in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line;
+- in the WebUI backend a value that came from a request is logged with `LogText.Line(value)`: always one line, what a new device says of itself too;
 - HTML becomes text with `DOMParser`, never with a `replace` of the tags.
 
 ## Files given by a person

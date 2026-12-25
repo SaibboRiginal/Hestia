@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-25
 
+- The security analysis of GitHub was repeated on the whole of Hestia before the release: the kind of a new device is always written on one line in the log → `docs/work/2026-12-23-github-notices/` [ai]
 - Models, page and guided setup: each job shows its list with the arrows and the cross always in sight, each service has its cross, only «Add a model» opens; plainer words; Hestia never picks Opus by itself and gives the background work to the free services first → `docs/work/2026-12-24-clear-model-choice/` [ext-chat]
 - What Hestia downloads (models, voices, modules) stays when it is removed, on Linux in one folder, and a new install uses it again; the installer says every 20 seconds what it is doing and how far it is → `docs/work/2026-12-25-from-zero-and-power-cut/` [ext-chat]
 - Guided setup, after the real run: «Remove this service» works (its question was invisible there), a Claude subscription whose 5-hour limit is used up counts as connected and says when it is back, developments resume at that hour too → `docs/work/2026-12-24-clear-model-choice/` [ext-chat]
