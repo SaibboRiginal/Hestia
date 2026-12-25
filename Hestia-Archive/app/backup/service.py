@@ -28,7 +28,8 @@ logger = logging.getLogger("hestia_archive.backup")
 FORMAT = 1
 PENDING_MAX = 3
 PROBLEM_KEY = "archive.backup.problem"
-REAUTH_ACTION = {"text": "Link Google again", "command": "gateway_auth_initiate_google"}
+REAUTH_ACTION = {"text": "Link Google again", "command": "gateway_auth_initiate_google",
+                 "connection": "hecate.google"}
 
 
 class JobBusy(RuntimeError):

@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
 import { IconComponent, SpinnerComponent } from '../../ui';
 import { PluginsService } from '../plugins/plugins.service';
 import { TrPipe } from '../../core/i18n';
 
-type ConnectionsElement = HTMLElement & { sources?: unknown[]; place?: string; open?: string; load?: () => Promise<void> };
+type ConnectionsElement = HTMLElement & { sources?: unknown[]; place?: string; open?: string; start?: boolean; back?: string; load?: () => Promise<void> };
 
 /**
  * <hx-connections> — every external service of every module (catalog type «connection», hestia_common.connections)
@@ -37,6 +37,13 @@ export class ConnectionsComponent implements OnDestroy {
   /** `<module>.<id>` of the card to open. */
   open = input<string>('');
 
+  /** Begin the sign-in of the open card at once. */
+  start = input(false);
+  /** What the provider's sign-in page answered, for the open card. */
+  back = input('');
+  /** `start` or `back` was handed over: out of the address. */
+  started = output<void>();
+
   readonly state = signal<'loading' | 'ready' | 'error' | 'empty'>('loading');
   private slot = viewChild.required<ElementRef<HTMLElement>>('slot');
   private el: ConnectionsElement | null = null;
@@ -50,6 +57,7 @@ export class ConnectionsComponent implements OnDestroy {
     effect(() => {
       const mods = this.modules();
       const place = this.place(), open = this.open();
+      this.start(); this.back();
       untracked(() => void this.mount(mods, place, open));
     });
   }
@@ -64,6 +72,8 @@ export class ConnectionsComponent implements OnDestroy {
     }
     this.el.place = place;
     if (open) this.el.open = open;
+    if (open && this.back()) { this.el.back = this.back(); this.started.emit(); }
+    else if (open && this.start()) { this.el.start = true; this.started.emit(); }
     this.el.sources = mods.map(([module, path]) => ({ module, path, host: this.plugins.host(module) }));
     this.state.set('ready');
     if (open) setTimeout(() => this.el?.shadowRoot?.getElementById(open)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 400);

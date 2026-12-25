@@ -70,6 +70,9 @@ class FakeGateway:
     def reset(self):
         self.resets += 1
 
+    def note(self, exc=None):
+        self.noted = exc
+
 
 @pytest.fixture()
 def env(tmp_path):

@@ -1,5 +1,4 @@
-"""Hecate's connections: the accounts several modules use (Google, Outlook), the devices (Garmin watch, Android phone)
-and Gmail's instant notices (dossier docs/work/2026-11-19-unified-connections).
+"""Hecate's connections: the accounts several modules use (Google, Outlook) and the devices (Garmin watch, Android phone) (dossier docs/work/2026-11-19-unified-connections).
 
 The contract (``Connector``, the card's shape, the routes, the keys written by Hephaestus) is shared by every module:
 ``hestia_common.connections``. Here only Hecate's services; the WebUI draws them with the same card as ComfyUI or
@@ -104,14 +103,89 @@ class GarminConnector(Connector):
         return {"message": tr("Garmin unlinked.")}
 
 
+class GmailInstant:
+    """The optional part of the Google card: Gmail tells Hestia at once about a new email, through Google Cloud Pub/Sub
+    (streaming pull, no public address). Topic and subscription are Themis settings, the service account JSON a key in
+    Hecate's .env. Off = the light check every 15 minutes, which is enough for most (Marko 2026-12-24: one Google, not two)."""
+    CONSOLE = "https://console.cloud.google.com/cloudpubsub/topic/list"
+
+    def __init__(self, *, settings: Any, topic_key: str, subscription_key: str, status: Callable[[], dict],
+                 restart: Callable[[], None], connections: Connections | None = None):
+        self.settings, self.topic_key, self.subscription_key = settings, topic_key, subscription_key
+        self.status, self.restart = status, restart
+        self.connections = connections or hub
+
+    def on(self) -> bool:
+        return bool((self.status() or {}).get("configured"))
+
+    def detail(self) -> str:
+        s = self.status() or {}
+        if not s.get("configured"):
+            return ""
+        if s.get("active"):
+            return tr("New emails arrive at once.")
+        return tr("Instant notices of new emails are not working: {0}", str(s.get("error") or tr("Starting…"))[:200])
+
+    def form(self) -> dict:
+        return {"kind": "form", "text": tr("Optional: new emails arrive at once instead of at the check every 15 minutes. In your Google Cloud project (the same one of the Google access):"),
+                "guide": [tr("Pub/Sub → create a topic; in its permissions give «Pub/Sub Publisher» to gmail-api-push@system.gserviceaccount.com."),
+                          tr("Create a «Pull» subscription on that topic."),
+                          tr("IAM → Service accounts → a new one with only «Pub/Sub Subscriber» → Keys → add a JSON key and paste it here.")],
+                "link": {"label": tr("Open Pub/Sub"), "url": self.CONSOLE},
+                "fields": [field("topic", tr("Topic"), "text", "projects/<project>/topics/<topic>",
+                                 str(self.settings.get(self.topic_key, "") or "")),
+                           field("subscription", tr("Subscription"), "text", "projects/<project>/subscriptions/<sub>",
+                                 str(self.settings.get(self.subscription_key, "") or "")),
+                           field("account", tr("Service account JSON") + (
+                               f" ({tr('saved: leave empty to keep it')})" if self.connections.has_key("gmail_pubsub_account") else ""),
+                               "textarea")],
+                "submit": tr("Save and turn on")}
+
+    def submit(self, values: dict) -> dict:
+        topic = str(values.get("topic") or "").strip()
+        sub = str(values.get("subscription") or "").strip()
+        if not topic.startswith("projects/") or "/topics/" not in topic:
+            raise ConnectError(tr("The topic looks like projects/<project>/topics/<topic>."))
+        if not sub.startswith("projects/") or "/subscriptions/" not in sub:
+            raise ConnectError(tr("The subscription looks like projects/<project>/subscriptions/<sub>."))
+        raw = str(values.get("account") or "").strip()
+        if raw:
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                raise ConnectError(tr("The file is not valid JSON."))
+            if not isinstance(data, dict) or data.get("type") != "service_account" or not data.get("private_key"):
+                raise ConnectError(tr("This is not the JSON key of a service account."))
+            self.connections.save_secret("gmail_pubsub_account",
+                                         base64.b64encode(json.dumps(data, separators=(",", ":")).encode()).decode())
+        elif not self.connections.has_key("gmail_pubsub_account"):
+            raise ConnectError(tr("Paste the service account JSON."))
+        for key, value in ((self.topic_key, topic), (self.subscription_key, sub)):
+            if not self.settings.put(key, value, actor="user", reason="connection card"):
+                raise ConnectError(tr("I couldn't save it: try again in a minute."))
+        self.restart()
+        return {"message": tr("Gmail instant notices on.")}
+
+    def turn_off(self) -> dict:
+        for key in (self.topic_key, self.subscription_key):
+            if not self.settings.put(key, "", actor="user", reason="connection card"):
+                raise ConnectError(tr("I couldn't save it: try again in a minute."))
+        if self.connections.has_key("gmail_pubsub_account"):
+            self.connections.save_secret("gmail_pubsub_account", "")
+        self.restart()
+        return {"message": tr("Gmail instant notices off.")}
+
+
 class GoogleConnector(Connector):
     id, label, icon, order, group = "google", "Google", "calendar", 10, "account"
     what = "Calendar and Gmail, plus a Drive folder for backups."
-    keywords = ("gmail", "calendar", "drive", "backup")
+    keywords = ("gmail", "calendar", "drive", "backup", "email", "push", "pubsub")
     CONSOLE = "https://console.cloud.google.com/apis/credentials"
 
     def __init__(self, *, state: Callable[[], dict], save_client: Callable[[dict], None], initiate: Callable[[], dict],
-                 complete: Callable[[str], None], cancel: Callable[[], None], unlink: Callable[[], None]):
+                 complete: Callable[[str], None], cancel: Callable[[], None], unlink: Callable[[], None],
+                 instant: "GmailInstant | None" = None):
+        self.instant, self.asking = instant, False      # asking: the form of the instant notices is open
         self._state, self._save, self._initiate, self._complete, self._cancel, self._unlink = (
             state, save_client, initiate, complete, cancel, unlink)
         self.editing = False
@@ -120,7 +194,9 @@ class GoogleConnector(Connector):
         return {"kind": "form", "text": tr("A Google Cloud access (free) is needed, only once."),
                 "guide": [tr("Open Google Cloud, Credentials, and create a project if you don't have one."),
                           tr("Enable Google Calendar API, Gmail API and Google Drive API."),
-                          tr("«Create credentials» → «OAuth client ID» → type Desktop app."),
+                          tr("In «Audience» press «Publish app»: left in testing, Google takes the access back after 7 days."),
+                          tr("«Create credentials» → «OAuth client ID» → type «Web application»."),
+                          tr("In «Authorized redirect URIs» add exactly this address: {0}", self._back_page()),
                           tr("Copy the client ID and secret here, or paste the JSON file it lets you download.")],
                 "link": {"label": tr("Open Google Cloud"), "url": self.CONSOLE},
                 "fields": [field("client_id", tr("Client ID"), "text", "…apps.googleusercontent.com"),
@@ -128,28 +204,68 @@ class GoogleConnector(Connector):
                            field("json", tr("Or the JSON file"), "textarea")],
                 "submit": tr("Save and link")}
 
+    @staticmethod
+    def _back_page() -> str:
+        from core import google_oauth
+        return google_oauth.RETURN_PAGE
+
+    def _linked(self, s: dict) -> dict:
+        trouble, extra = self._mail_words(str(s.get("mail_trouble") or "")), []
+        words = [trouble or tr("Connected.")]
+        if self.instant and not trouble:
+            on = self.instant.on()
+            words.append(self.instant.detail())
+            extra = [{"id": "instant", "label": tr("Change instant notices") if on else tr("New emails at once (optional)"), "icon": "zap"}]
+            if on:
+                extra.append({"id": "instant_off", "label": tr("Turn off instant notices"), "icon": "x"})
+        return {"state": "connected", "detail": " ".join(w for w in words if w), "step": None,
+                "actions": [{"id": "again", "label": tr("Link again"), "icon": "refresh"}, *extra,
+                            {"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"},
+                            {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]}
+
     def state(self) -> dict:
         s = self._state()
         if not s.get("pending") and s.get("linked") and not self.editing:
-            return {"state": "connected", "detail": tr("Connected."), "step": None,
-                    "actions": [{"id": "again", "label": tr("Link again"), "icon": "refresh"},
-                                {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]}
+            out = self._linked(s)
+            if self.asking and self.instant:
+                out.update(step=self.instant.form(), actions=[{"id": "cancel", "label": tr("Cancel"), "icon": "x"}])
+            return out
         if not s.get("client_set") or self.editing:
             return {"state": "not_connected", "detail": "", "step": self._client_step(),
                     "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}] if self.editing else []}
+        web = s.get("public_redirect")
         if s.get("pending"):
-            paste = [] if s.get("public_redirect") else [field("code", tr("Address of the last page (or just the code)"))]
-            return {"state": "waiting", "detail": tr("Waiting for Google."), "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
+            paste = [] if web else [field("code", tr("Address of the last page"))]
+            return {"state": "waiting", "detail": tr("Waiting for Google."),
+                    "actions": [{"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"},
+                                {"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
                     "step": {"kind": "wait", "url": s.get("auth_url") or "",
-                             "text": tr("On Google's page choose the account and grant access: this updates by itself.")
-                                     + ("" if s.get("public_redirect") else
-                                        tr(" If in the end the page does not open (from the phone), paste its address here.")),
+                             "text": tr("On Google's page choose the account and grant access: this updates by itself."),
+                             "guide": [tr("If Google says it has not verified the app: «Advanced», then «Go to {assistant}». The app is yours.")]
+                             + [tr("At the end you come back here by yourself.")] if web else [
+                                 tr("If Google says it has not verified the app: «Advanced», then «Go to {assistant}». The app is yours."),
+                                 tr("On another computer or on the phone the last page does not open, or says that something is missing: it is normal."),
+                                 tr("Copy the address of that last page and paste it here.")],
                              "fields": paste, "submit": tr("Confirm") if paste else ""}}
         err = str(s.get("error") or "")
         return {"state": "not_connected", "detail": self._why(err),
                 "actions": [{"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"}],
                 "step": {"kind": "form", "text": tr("Google's page opens: choose the account and grant access."),
+                         "guide": [] if web else [
+                             tr("Your Google Cloud access is of the old type: from another computer or from the phone the last page has to be copied by hand."),
+                             tr("With one of type «Web application» you come back here by yourself: «Change Google Cloud access» tells how, once.")],
                          "fields": [], "submit": tr("Link Google")}}
+
+    @staticmethod
+    def _mail_words(trouble: str) -> str:
+        """The calendar works and the mail does not: the card says the same thing as the notice."""
+        return {"scope": tr("The calendar works, the mail does not: press «Link again» and on Google's page also allow reading your email."),
+                "api_off": tr("The calendar works, the mail does not: turn on Gmail API in your Google Cloud project."),
+                "access": tr("The calendar works, the mail does not: press «Link again».")}.get(trouble, "")
+
+    def test(self) -> dict:
+        out = super().test()
+        return {**out, "ok": out["ok"] and not self._state().get("mail_trouble")}
 
     @staticmethod
     def _why(error: str) -> str:
@@ -161,32 +277,42 @@ class GoogleConnector(Connector):
         return tr("Google does not accept the saved access: link it again.")
 
     def submit(self, values: dict) -> dict:
-        s = self._state()
-        if not s.get("client_set") or self.editing:
+        if values.get("code"):               # Google's answer, brought back by its page or pasted
+            self._complete(str(values["code"]))
+            self.editing = False
+            return {"message": tr("Google linked.")}
+        if self.asking and self.instant:
+            out = self.instant.submit(values)
+            self.asking = False
+            return out
+        if not self._state().get("client_set") or self.editing:
             if not any(str(values.get(k) or "").strip() for k in ("client_id", "json")):
                 raise ConnectError(tr("Type the client ID and secret, or paste the JSON file."))
             self._save(values)
             self.editing = False
-        elif s.get("pending") and values.get("code"):
-            self._complete(str(values["code"]))
-            return {"message": tr("Google linked.")}
         out = self._initiate()
         return {"open_url": out.get("auth_url") or ""}
 
     def action(self, name: str) -> dict:
         if name == "cancel":
-            self.editing = False
-            self._cancel()
+            asking, self.editing, self.asking = self.asking, False, False
+            if not asking:
+                self._cancel()
             return {}
         if name == "client":
             self.editing = True
             return {}
+        if name == "instant" and self.instant:
+            self.asking = True
+            return {}
+        if name == "instant_off" and self.instant:
+            return self.instant.turn_off()
         if name == "again":
             return {"open_url": (self._initiate() or {}).get("auth_url") or ""}
         raise ConnectError(tr("Unknown action."))
 
     def forget(self) -> dict:
-        self.editing = False
+        self.editing = self.asking = False
         self._cancel()
         self._unlink()
         return {"message": tr("Google unlinked.")}
@@ -344,93 +470,6 @@ class OutlookConnector(Connector):
         self._cancel()
         self._unlink()
         return {"message": tr("Outlook unlinked.")}
-
-
-class GmailPushConnector(Connector):
-    """Gmail's instant notices through Google Cloud Pub/Sub (streaming pull, no public address): topic and subscription
-    are Themis settings, the service account JSON a key in Hecate's .env. Not linked = the light check every 15 min."""
-    id, label, icon, order, group, in_setup = "gmail_push", "Gmail instant notices", "zap", 12, "account", False
-    what = "New emails arrive at once instead of at the next check (optional, needs Google Cloud Pub/Sub)."
-    keywords = ("pubsub", "pub/sub", "gmail", "push", "email")
-    CONSOLE = "https://console.cloud.google.com/cloudpubsub/topic/list"
-
-    def __init__(self, *, settings: Any, topic_key: str, subscription_key: str, status: Callable[[], dict],
-                 restart: Callable[[], None], connections: Connections | None = None):
-        self.settings, self.topic_key, self.subscription_key = settings, topic_key, subscription_key
-        self.status, self.restart = status, restart
-        self.connections = connections or hub
-        self.editing = False
-
-    def _form(self) -> dict:
-        return {"kind": "form", "text": tr("In your Google Cloud project (the same one of the Google access):"),
-                "guide": [tr("Pub/Sub → create a topic; in its permissions give «Pub/Sub Publisher» to gmail-api-push@system.gserviceaccount.com."),
-                          tr("Create a «Pull» subscription on that topic."),
-                          tr("IAM → Service accounts → a new one with only «Pub/Sub Subscriber» → Keys → add a JSON key and paste it here.")],
-                "link": {"label": tr("Open Pub/Sub"), "url": self.CONSOLE},
-                "fields": [field("topic", tr("Topic"), "text", "projects/<project>/topics/<topic>",
-                                 str(self.settings.get(self.topic_key, "") or "")),
-                           field("subscription", tr("Subscription"), "text", "projects/<project>/subscriptions/<sub>",
-                                 str(self.settings.get(self.subscription_key, "") or "")),
-                           field("account", tr("Service account JSON") + (
-                               f" ({tr('saved: leave empty to keep it')})" if self.connections.has_key("gmail_pubsub_account") else ""),
-                               "textarea")],
-                "submit": tr("Save and turn on")}
-
-    def state(self) -> dict:
-        s = self.status() or {}
-        if not s.get("configured") or self.editing:
-            actions = [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}] if self.editing else []
-            return {"state": "not_connected", "detail": "", "step": self._form(), "actions": actions}
-        actions = [{"id": "edit", "label": tr("Change"), "icon": "edit"},
-                   {"id": "forget", "label": tr("Turn off"), "icon": "trash", "danger": True}]
-        if s.get("active"):
-            last = _clock(s.get("last_message_at"))
-            return {"state": "connected", "step": None, "actions": actions,
-                    "detail": tr("Listening; last notice {0}", last) if last else tr("Listening.")}
-        return {"state": "waiting", "step": None, "actions": actions,
-                "detail": str(s.get("error") or tr("Starting…"))[:200]}
-
-    def submit(self, values: dict) -> dict:
-        topic = str(values.get("topic") or "").strip()
-        sub = str(values.get("subscription") or "").strip()
-        if not topic.startswith("projects/") or "/topics/" not in topic:
-            raise ConnectError(tr("The topic looks like projects/<project>/topics/<topic>."))
-        if not sub.startswith("projects/") or "/subscriptions/" not in sub:
-            raise ConnectError(tr("The subscription looks like projects/<project>/subscriptions/<sub>."))
-        raw = str(values.get("account") or "").strip()
-        if raw:
-            try:
-                data = json.loads(raw)
-            except ValueError:
-                raise ConnectError(tr("The file is not valid JSON."))
-            if not isinstance(data, dict) or data.get("type") != "service_account" or not data.get("private_key"):
-                raise ConnectError(tr("This is not the JSON key of a service account."))
-            self.connections.save_secret("gmail_pubsub_account",
-                                         base64.b64encode(json.dumps(data, separators=(",", ":")).encode()).decode())
-        elif not self.connections.has_key("gmail_pubsub_account"):
-            raise ConnectError(tr("Paste the service account JSON."))
-        for key, value in ((self.topic_key, topic), (self.subscription_key, sub)):
-            if not self.settings.put(key, value, actor="user", reason="connection card"):
-                raise ConnectError(tr("I couldn't save it: try again in a minute."))
-        self.editing = False
-        self.restart()
-        return {"message": tr("Gmail instant notices on.")}
-
-    def action(self, name: str) -> dict:
-        if name in ("edit", "cancel"):
-            self.editing = name == "edit"
-            return {}
-        raise ConnectError(tr("Unknown action."))
-
-    def forget(self) -> dict:
-        self.editing = False
-        for key in (self.topic_key, self.subscription_key):
-            if not self.settings.put(key, "", actor="user", reason="connection card"):
-                raise ConnectError(tr("I couldn't save it: try again in a minute."))
-        if self.connections.has_key("gmail_pubsub_account"):
-            self.connections.save_secret("gmail_pubsub_account", "")
-        self.restart()
-        return {"message": tr("Gmail instant notices off.")}
 
 
 class ExternalMcpConnector(Connector):

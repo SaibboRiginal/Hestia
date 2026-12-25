@@ -30,7 +30,7 @@ export const CHAPTERS: Chapter[] = [
     modules: ['aphrodite'], pages: ['aphrodite.look'], main: ['look', 'assistant_figure', 'pet'] },
   { id: 'spaces', part: 'you', label: tr('Your spaces'), icon: 'grid', help: tr('What each space may do, and which ones you see.'), personal: ['plugin'], modules: ['chronos'] },
   { id: 'health', part: 'system', label: tr('How it is going'), icon: 'heart', help: tr('Checks, limits and repairs.'), personal: [],
-    modules: ['argus', 'hub'], pages: ['app.system', 'argus.health', 'argus.performance', 'hub.map', 'hephaestus.repairs'] },
+    modules: ['argus', 'hub'], pages: ['app.system', 'app.setup', 'argus.health', 'argus.performance', 'hub.map', 'hephaestus.repairs'] },
   { id: 'models', part: 'system', label: tr('Models and usage'), icon: 'brain', help: tr('Who thinks for me, and how much it uses.'), personal: [],
     modules: ['oracle', 'mcp', 'atlas'], pages: ['oracle.brain', 'echo.voice', 'mcp.commands'] },
   { id: 'links', part: 'system', label: tr('Connections'), icon: 'link', help: tr('Accounts, devices and services.'), personal: [],

@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 import app.main as hecate_main
 from core import google_oauth
+from providers import google as google_provider
 
 
 @pytest.fixture()
@@ -23,6 +24,7 @@ def google_env(monkeypatch):
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "gid.apps.googleusercontent.com")
     monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_SECRET", "gsecret")
     monkeypatch.delenv("GOOGLE_OAUTH_REDIRECT_URI", raising=False)
+    monkeypatch.delenv("HECATE_KEY_GOOGLE_CLIENT_KIND", raising=False)
     monkeypatch.setattr(hecate_main, "_refresh_calendar_registry",
                         lambda: {"active": ["google"], "unavailable": {}})
 
@@ -130,7 +132,7 @@ def test_complete_reports_google_error_with_hint(client, google_env, monkeypatch
         400, {"error": "redirect_uri_mismatch", "error_description": "Bad Request"})))
     resp = client.post("/api/gateway/auth/complete/google", json={"code": "abc"})
     assert resp.status_code == 400
-    assert "App desktop" in resp.json()["detail"]["hint"]
+    assert "reindirizzamento" in resp.json()["detail"]["hint"]
 
 
 @pytest.mark.unit
@@ -159,7 +161,16 @@ def test_callback_endpoint_completes_flow(client, google_env, monkeypatch):
     monkeypatch.setattr(google_oauth.requests, "post", MagicMock(return_value=_token_response()))
     resp = client.get(f"/api/gateway/auth/callback/google?code=4/abc&state={state}")
     assert resp.status_code == 200
-    assert "connesso" in resp.text
+    assert "collegat" in resp.text
+    again = client.get(f"/api/gateway/auth/callback/google?code=4/abc&state={state}")      # the page read again
+    assert again.status_code == 200 and "scadut" not in again.text
+
+
+@pytest.mark.unit
+def test_callback_of_a_sign_in_begun_on_another_hestia_says_what_to_do(client, google_env):
+    google_oauth.cancel()
+    resp = client.get("/api/gateway/auth/callback/google?code=4/abc&state=elsewhere")
+    assert resp.status_code == 409 and 'id="copy"' in resp.text and "scadut" not in resp.text
 
 
 @pytest.mark.unit
@@ -235,9 +246,46 @@ def test_client_typed_in_webui_is_kept_and_used(client, monkeypatch, tmp_path):
     monkeypatch.setattr(connections.hub, "save_secrets", save)
     raw = json.dumps({"installed": {"client_id": "abc.apps.googleusercontent.com", "client_secret": "GOCSPX-secret1"}})
     ok = client.post("/api/gateway/auth/google/client", json={"json": raw})
-    assert set(saved) == {"HECATE_KEY_GOOGLE_CLIENT_ID", "HECATE_KEY_GOOGLE_CLIENT_SECRET"}
+    assert set(saved) == {"HECATE_KEY_GOOGLE_CLIENT_ID", "HECATE_KEY_GOOGLE_CLIENT_SECRET", "HECATE_KEY_GOOGLE_CLIENT_KIND"}
     assert ok.status_code == 200 and "secret" not in json.dumps(ok.json()).replace("client_set", "")
     assert google_oauth.client_credentials() == ("abc.apps.googleusercontent.com", "GOCSPX-secret1")
     state = client.get("/api/gateway/auth/google").json()
     assert state["client_set"] is True and "GOCSPX" not in json.dumps(state)
+    assert state["client_kind"] == "desktop" and saved["HECATE_KEY_GOOGLE_CLIENT_KIND"] == "desktop"
 
+
+@pytest.mark.unit
+def test_web_client_comes_back_by_itself_where_the_site_is_open(client, google_env, monkeypatch, tmp_path):
+    """2026-12-24, Raspberry and PC: with a client of type Desktop, Google goes back to the computer of the browser, not
+    to the Hestia that asked. A Web one goes to the fixed page, which brings the owner back where they were."""
+    import base64
+    monkeypatch.setenv("GOOGLE_TOKEN_FILE", str(tmp_path / "google_token.json"))
+    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_KIND", "web")
+    monkeypatch.setattr(google_provider.GoogleCalendarProvider,
+                        "persist_token", staticmethod(lambda t: None))
+    # Another test file may have loaded the module under its other name: the card must use this one.
+    monkeypatch.setattr(hecate_main.connections.hub.get("google"), "_complete", hecate_main._google_words(hecate_main._complete_google_card))
+    url = "/api/gateway/connections/google"
+    out = client.post(f"{url}/again", params={"browser": "http://hestia.local:19015/"}).json()
+    qs = parse_qs(urlparse(out["open_url"]).query)
+    assert qs["redirect_uri"] == [google_oauth.RETURN_PAGE]
+    state = qs["state"][0]
+    told = state.split(".")[1]
+    assert json.loads(base64.urlsafe_b64decode(told + "=" * (-len(told) % 4)))["o"] == "http://hestia.local:19015/"
+    assert out["item"]["step"]["fields"] == []          # nothing to copy
+    post = MagicMock(return_value=_token_response())
+    monkeypatch.setattr(google_oauth.requests, "post", post)
+    monkeypatch.setattr(hecate_main, "_notify_action_required", lambda *a, **k: None)
+    monkeypatch.setattr(hecate_main, "_google_notices_over", lambda *a: None)
+
+    def exchanges():
+        return [c.kwargs["data"] for c in post.call_args_list if c.args and c.args[0] == google_oauth.TOKEN_ENDPOINT]
+
+    back = {"values": {"code": f"state={state}&code=4%2Fabc&scope=x"}}
+    first = client.post(url, json=back)
+    assert first.status_code == 200, first.json()
+    assert exchanges()[0]["redirect_uri"] == google_oauth.RETURN_PAGE and exchanges()[0]["code"] == "4/abc"
+    again = client.post(url, json=back)                  # the page read again
+    assert again.status_code == 200 and len(exchanges()) == 1, again.json()
+    late = client.post(url, json={"values": {"code": "state=other&code=x"}})
+    assert late.status_code == 422 and len(exchanges()) == 1

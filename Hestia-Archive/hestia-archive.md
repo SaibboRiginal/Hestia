@@ -327,3 +327,5 @@ Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feed
 **2026-12-24** (dossier `docs/work/2026-12-23-github-notices`): an unexpected error is answered with `hestia_common.errors.why`; its whole text is only in the log.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the button of «Backup waiting» also names the card (`connection: "hecate.google"`): the site opens it and begins the sign-in, Telegram runs the command.
