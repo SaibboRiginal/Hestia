@@ -10843,6 +10843,7 @@
   "Connect": "Collega",
   "The models are connected, but their limit is used up now: they answer again at {0}. You can go on.": "I modelli sono collegati, ma ora il loro limite è finito: tornano a rispondere alle {0}. Puoi andare avanti.",
   "Connect another service": "Collega un altro servizio",
+  "The connected services have none for this. Connect Gemini, which is free, or Ollama: I add the right model by myself.": "I servizi collegati non ne hanno uno adatto. Collega Gemini, che è gratis, oppure Ollama: il modello giusto lo aggiungo io.",
   "The models come from here: cloud services, or programs on your computers.": "Da qui vengono i modelli: servizi cloud, o programmi sui tuoi computer.",
   "Nothing answers there. The computer must be on, and its program must accept connections from the network.": "Lì non risponde niente. Il computer deve essere acceso, e il suo programma deve accettare collegamenti dalla rete.",
   "Without it this service is skipped: the next model of each list answers.": "Senza chiave questo servizio viene saltato: risponde il modello successivo di ogni lista.",

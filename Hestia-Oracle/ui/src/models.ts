@@ -237,6 +237,8 @@ export class OracleModels extends HestiaElement {
         <div class="t"><b>${row.label}</b><span>${row.help}</span></div>
         <div class="who">
           ${first ? repeat(row.steps, s => `${s.provider}|${s.model}`, (s, i) => this.stepLine(row, s, i)) : html`<b class="none">${tr('No model')}</b>`}
+          ${!first && row.use === 'embedding' && this.ready.length ? html`<span class="off">${tr('The connected services have none for this. Connect Gemini, which is free, or Ollama: I add the right model by myself.')}
+            <button class="link" @click=${() => this.connect()}>${tr('Connect another service')}</button></span>` : nothing}
           ${first && this.why(first) && row.steps.length > 1 ? html`<span class="off">${this.now(row)}</span>` : nothing}
           <button class="link plus" aria-expanded=${open} aria-label=${open ? tr('Close {0}', row.label) : tr('Add a model: {0}', row.label)}
             @click=${() => this.toggle(row)}><hxk-icon name=${open ? 'x' : 'plus'} size="16"></hxk-icon>${open ? tr('Close') : tr('Add a model')}</button></div></div>
@@ -430,7 +432,15 @@ export class OracleModels extends HestiaElement {
     void this.load();
   }
 
+  /** One question and one request at a time: a second press while the first runs does nothing. */
+  private removing = false;
   private async removeService(s: Service) {
+    if (this.removing) return;
+    this.removing = true;
+    try { await this.askRemove(s); } finally { this.removing = false; }
+  }
+
+  private async askRemove(s: Service) {
     if (!(await this.host.confirm(tr('Remove {0}?', s.label), tr('Its models leave every list.'), { label: tr('alt::Remove'), danger: true }))) return;
     if (await this.send('DELETE', `services/${encodeURIComponent(s.name)}`)) this.win = null;
   }
