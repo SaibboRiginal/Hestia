@@ -2,3 +2,4 @@
 
 - v1.0 — 2026-12-25 — first version — Marko asked to start again from zero until it works at the first try — user via external chat
 - v1.1 — 2026-12-25 — a small computer never downloads a model it cannot run; the first message of the assistant goes before the background work and has five minutes — faults found by the from-zero runs — Hestia AI proactive
+- v1.2 — 2026-12-25 — test images of a branch and `install.sh --test` — Marko wants the from-zero try on his own Raspberry before the release — user via external chat

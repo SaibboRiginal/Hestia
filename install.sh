@@ -46,6 +46,7 @@ DOCKER=(docker)
 OS=""
 PKG=""
 VERSION_TAG=""
+TEST_REF=""         # --test: the branch of a version still being tried; its images are <service>-test
 NOTES=()
 ROLE=""            # all (one machine) · central (always on, no heavy modules) · satellite (voice + training near a GPU)
 JOIN_CODE=""
@@ -118,6 +119,7 @@ Hestia installer (Linux, macOS)
   --dir PATH            install folder (default: where you launch it; a Hestia folder is used as it is)
   --channel stable      latest release, ready-made images (default for a new install; a re-run keeps yours)
   --channel latest      latest code on main, built here
+  --test BRANCH         a version still being tried, with its ready-made images (before a release)
   --lang CODE           language of the messages, e.g. en, it (default: the computer's)
   --update / --repair   same as no option: resume, repair, update
   --uninstall [--purge] stop Hestia (data kept); --purge also deletes data after typing DELETE (the word in your language)
@@ -534,6 +536,13 @@ pick_version() {
     VERSION_TAG="$(git -C "$HESTIA_DIR" describe --tags --exact-match 2>/dev/null || true)"
     return 0
   fi
+  if [ -n "$TEST_REF" ]; then
+    run git -C "$HESTIA_DIR" -c advice.detachedHead=false checkout --quiet "origin/$TEST_REF" \
+      || fail "$(t "I cannot find the test version {0}." "$TEST_REF")"
+    VERSION_TAG="test"
+    ok "$(t "Test version {0}" "$(git -C "$HESTIA_DIR" rev-parse --short HEAD 2>/dev/null || true)")"
+    return 0
+  fi
   if [ "$CHANNEL" = stable ]; then
     VERSION_TAG="$(git -C "$HESTIA_DIR" tag -l 'v*.*.*' --sort=-v:refname | head -n1)"
     if [ -n "$VERSION_TAG" ]; then
@@ -876,6 +885,7 @@ parse_args() {
       --dir) HESTIA_DIR="$2"; shift ;;
       --dir=*) HESTIA_DIR="${1#*=}" ;;
       --channel) CHANNEL="$2"; shift ;;
+      --test) TEST_REF="$2"; HESTIA_RAW_URL="https://raw.githubusercontent.com/SaibboRiginal/Hestia/$2"; shift ;;
       --channel=*) CHANNEL="${1#*=}" ;;
       --update|--repair) ACTION=install ;;
       --uninstall) ACTION=uninstall ;;

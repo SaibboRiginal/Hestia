@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -46,3 +46,8 @@ Owner: Archive (copy), Hephaestus (containers), installers. No new setting. Sche
 - «The models are ready»: the first message waited in line behind the modules' background work and gave up after two
   minutes. It now counts as the owner's request (it goes first) and has five minutes.
 - Page of the models: a model downloaded from one job was not offered in the others until the page was opened again.
+
+## v1.2 A real try before the release
+Marko 2026-12-25: «ce l'ho io la Raspberry, proviamo con il mio». «Release images» with `test` publishes the branch as
+`<service>-test` (ARM only, no release, `latest` untouched); `install.sh --test BRANCH` installs that code with those images.
+A published version later replaces it with the normal update.

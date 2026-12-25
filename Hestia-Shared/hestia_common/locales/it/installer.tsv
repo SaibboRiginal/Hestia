@@ -185,3 +185,5 @@ This system has no systemd: check that Docker starts with the computer.	Questo s
 Hestia comes back by itself when you sign in to the Mac. For a restart without you, turn on the automatic sign-in of macOS.	Hestia si riaccende da sola quando entri nel Mac. Per un riavvio senza di te, attiva l'accesso automatico di macOS.
 Hestia comes back by itself when you sign in to Windows. For a restart without you, turn on the automatic sign-in of Windows.	Hestia si riaccende da sola quando entri in Windows. Per un riavvio senza di te, attiva l'accesso automatico di Windows.
 Turn on <<Start Docker Desktop when you sign in>> in the settings of Docker Desktop: Hestia comes back with it.	Attiva «Start Docker Desktop when you sign in» nelle impostazioni di Docker Desktop: Hestia si riaccende con lui.
+I cannot find the test version {0}.	Non trovo la versione di prova {0}.
+Test version {0}	Versione di prova {0}
