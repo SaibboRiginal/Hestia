@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
+from hestia_common.i18n import t as tr
 from fastapi.testclient import TestClient
 
 from core.services import activity_log, claude_code_runner, llm_stats
@@ -135,7 +136,7 @@ class TestUiApi:
         data = client.get("/api/ui/stats", params={"days": 3}).json()
         assert len(data["days"]) == 3 and data["today"]["calls"] == 2
         labels = {r["use_case"]: r["label"] for r in data["today_by_model"]}
-        assert labels == {"generic": "General use", "claude_code": "Claude Code (Forge)"}
+        assert labels == {"generic": tr("General use"), "claude_code": tr("Development")}
         assert {r["use_case"] for r in data["use_cases"]} == {"generic", "claude_code"}
         assert data["use_cases"][0]["label"]
 

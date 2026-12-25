@@ -452,7 +452,9 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `POST` | `/api/format` | Format a structured payload into human-readable text |
 | `POST` | `/api/subscriptions/compile` | Compile a notification subscription from natural language |
 | `POST` | `/api/llm/generate` | Plain generation for services `{prompt, use_case?}` — the use case's chain (default `oracle.general`; esterna → external agent one shot) → `{response, model, provider, use_case, chain}`; every step failing → 503 |
-| `GET` | `/api/llm/models?provider=` | Model choices of a named provider (Ollama installed models, Gemini curated list, Anthropic Models API, OpenAI-compatible `/models`, Claude CLI haiku/sonnet/opus) → `{options:[{value,label}]}` |
+| `GET` | `/api/llm/models?provider=` | Model choices of a named provider (Ollama installed models, Gemini curated list, Anthropic Models API, OpenAI-compatible `/models`, the subscription's list from the Claude program) → `{options:[{value,label,note}]}` |
+| `GET` | `/api/llm/brain/models?agent=` | Models of the external agent (`options_source` of `oracle.brain.model`): the live list of the Claude program, a short list for Codex |
+| `POST` | `/api/ui/models/list/refresh?provider=` | «Update the list of models»: looks now for a newer Claude program, in the background → `{updating}` |
 | `GET` | `/api/llm/providers` | Named providers: type, address, `key_env`, `key_set`, available, exhausted models (never a key) |
 | `GET` | `/api/llm/chains` | Chains with each step's state (available, out of quota until, learned limits) and `use` (chat / embedding) |
 | `POST` | `/api/embed` | `{text, all?}` → `{embedding, dimensions, model}` (the model that made it: store it with the vector); `all: true` → also `query_vectors` (every model usable now) + `untagged_model`, for a search |
@@ -727,7 +729,7 @@ Put them as steps of a chain (Cervello → Modelli); skipped while not configure
   part of the agent-loop prompt (`SYSTEM_PROMPT_DYNAMIC_BOUNDARY`), images/PDF natively. Log `event=anthropic_usage`
   (input/output/cache_read/cache_write tokens).
 - **`claude_cli` — "Claude (abbonamento)"**: the subscription through `claude -p --output-format json` (same
-  `CLAUDE_CODE_OAUTH_TOKEN` as Forge; models `haiku`/`sonnet`/`opus`). One CLI start per call (slower), usage
+  `CLAUDE_CODE_OAUTH_TOKEN` as Forge; models: see «The list of the Claude models»). One CLI start per call (slower), usage
   limits shared with Forge; Anthropic's terms meant subscription login for ordinary Claude Code use, so this is a
   personal-use grey area chosen knowingly. Claude Code's tools are off (`--tools ""`, `--strict-mcp-config`, empty
   cwd); Oracle's loop stays in charge: the filtered tools are written in the prompt and Claude answers
@@ -833,6 +835,21 @@ Rows of the domain `user_controls` in a copy made up to 1.0.3 are skipped: nothi
 
 Claude Code CLI is installed by default (`ORACLE_INSTALL_CLAUDE_CODE=0` for a slimmer image) and used only when
 `CLAUDE_CODE_OAUTH_TOKEN` is set; Codex only with `ORACLE_INSTALL_CODEX=1` (external brain mode, `codex login`).
+
+### The list of the Claude models (2026-12-24, dossier `docs/work/2026-12-24-clear-model-choice`)
+
+No model name of Claude is written in the code. With an API key the list is the Models API. With the subscription it is
+what the `claude` program answers in the handshake of its streaming protocol (`core/services/claude_program.py`): no
+message, no tokens, kept for an hour; when it does not answer, the last list read, else the short names. The program knows
+only the models of its own version, so: the image is built with the newest one (`CLAUDE_CODE_VERSION`, passed by the
+release), and Oracle keeps a newer copy in `data/claude-code` when there is one (npm registry, looked at when a list is
+opened, at most once a week, or with «Update the list of models»; about 300 MB, only with 2 GB free, used only after it has
+started, the older copy removed). Every call of the program goes through `claude_program.path()`.
+
+### Names people read
+
+`core/services/model_names.py` gives the name of a model («Opus 5.6»), of a service and of a use; `/api/ui/*` answers
+carry them as `*_label` beside the ids, and the pages show only those: ids, chain names and session ids never reach a page.
 
 ## WebUI plugin: Cervello (core module, Sistema section)
 

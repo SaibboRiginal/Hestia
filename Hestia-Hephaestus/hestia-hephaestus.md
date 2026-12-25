@@ -160,6 +160,7 @@ Old names `local`, `cloud`, `builtin`, `ollama` (tasks, settings, agenda rules) 
 
 **Microservice boundary:** Forge never holds LLM URLs or keys. The built-in agent sends each turn
 (messages + tools) to Oracle `POST /api/llm/chat {use_case: "forge.codice"}` via Hub; Oracle owns providers and chains.
+(People read its uses as «Development · …».)
 Claude Code also lives in Oracle (the LLM core holds every credential, including the Pro token). Task worktrees
 are mounted at the same absolute path `/forge/worktrees` in Hephaestus and Oracle, and the repo at `/repo` in both,
 so git worktree links resolve. Hephaestus keeps orchestration: branch, independent tests, merge, deploy, rollback.

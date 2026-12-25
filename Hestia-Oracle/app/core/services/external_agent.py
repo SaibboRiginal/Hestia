@@ -257,7 +257,8 @@ class ClaudeCodeAgent:
 
     @staticmethod
     def bin() -> str:
-        return os.getenv("ORACLE_CLAUDE_BIN", "claude")
+        from core.services import claude_program
+        return claude_program.path()
 
     @classmethod
     def available(cls) -> tuple[bool, str]:

@@ -317,6 +317,8 @@ the owner: Oracle adds who speaks and the personal «Language»), Forge and Ward
 Oracle maps each use case to a named chain of provider/model steps (quota skip) and a brain mode (interna / esterna =
 Claude Code or Codex with Hestia's tools over MCP), all chosen in Oracle → Cervello → Modelli, never env in the caller.
 Every call becomes a usage row in Archive (`llm-usage`, panel Cervello → Uso).
+Lists of models: site → Oracle `/api/ui/models/list` → the service itself (Models API, Ollama, the `claude` program's
+handshake); «Update the list of models» → `/api/ui/models/list/refresh` → npm registry → a newer copy of the program.
 
 ### Module reminder flow
 1. Agenda job (Chronos) calls the module's reminder check; the module decides (enabled, goal behind, once a day,

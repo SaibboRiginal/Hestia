@@ -71,9 +71,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The program of the Claude subscription knows only the models of its own day: its version is part of the build,
+      # so the cached layer is used again only while there is no newer one.
+      - id: claude
+        if: ${{ matrix.item.service == 'oracle' }}
+        run: echo "version=$(npm view @anthropic-ai/claude-code version)" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v7
         with:
           context: .
+          build-args: |
+            CLAUDE_CODE_VERSION=${{ steps.claude.outputs.version || 'latest' }}
           file: ${{ matrix.item.dockerfile }}
           platforms: linux/${{ matrix.arch }}
           push: ${{ !inputs.try }}

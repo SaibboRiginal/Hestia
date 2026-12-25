@@ -372,7 +372,7 @@ start_with_computer() {
     has systemctl || { [ "$DRY_RUN" = 1 ] || note "$(t "This system has no systemd: check that Docker starts with the computer.")"; return 0; }
     local unit
     for unit in docker ollama; do
-      systemctl list-unit-files "$unit.service" 2>/dev/null | grep -q "^$unit.service" || continue
+      systemctl cat "$unit.service" >/dev/null 2>&1 || continue
       systemctl is-enabled --quiet "$unit" 2>/dev/null || run $SUDO systemctl enable "$unit" \
         || note "$(t "{0} does not start with the computer: turn it on with sudo systemctl enable {0}" "$unit")"
     done

@@ -35,9 +35,8 @@ BRAIN_MODEL = "oracle.brain.model"
 BRAIN_FALLBACK = "oracle.brain.fallback"
 BRAIN_MODES = [("internal", "Internal"), ("external", "External")]
 BRAIN_AGENTS = [("claude", "Claude Code (subscription)"), ("codex", "Codex (ChatGPT)")]
-# Suggestions only (the field takes any name the agent knows).
-BRAIN_AGENT_MODELS = [("sonnet", "Claude Code · Sonnet"), ("opus", "Claude Code · Opus"), ("haiku", "Claude Code · Haiku"),
-                      ("gpt-5-codex", "Codex · GPT-5 Codex"), ("gpt-5", "Codex · GPT-5")]
+# Codex has no list to read: suggestions. Claude's models are read from its program (``claude_program``).
+CODEX_MODELS = [("gpt-5-codex", "GPT-5 Codex"), ("gpt-5", "GPT-5")]
 BRAIN_FALLBACKS = [("internal", "Redo the turn in internal mode"), ("none", "None: tell me it did not answer")]
 # Operating mode (dossier docs/work/2026-11-06-modules-as-agents): how a chat turn works. More values may come.
 OPERATING_MODE = "oracle.operating_mode"
@@ -69,8 +68,8 @@ def _definitions() -> list[dict]:
         setting(BRAIN_AGENT, "External agent", "enum", "claude", group="Models", order=5, options=BRAIN_AGENTS,
                 help="It needs its own login, made once in the guided setup."),
         setting(BRAIN_MODEL, "External agent model", "model", "sonnet", group="Models", order=6,
-                options=BRAIN_AGENT_MODELS,
-                help="Pick one from the list or write its name. Empty = the agent's default."),
+                options_source="/api/llm/brain/models?agent={oracle.brain.agent}",
+                help="The model that answers you when the external agent does the thinking."),
         setting(BRAIN_FALLBACK, "If the external agent does not answer", "enum", "internal", group="Models", order=7,
                 options=BRAIN_FALLBACKS,
                 help="What happens to your message when the external agent is down."),
