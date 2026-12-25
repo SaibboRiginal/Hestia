@@ -5,3 +5,4 @@
 - v1.2 — 2026-12-25 — test images of a branch and `install.sh --test` — Marko wants the from-zero try on his own Raspberry before the release — user via external chat
 - v1.3 — 2026-12-25 — the installer waits for the automatic updates of the system — «Could not get lock» on the real Raspberry — user via external chat
 - v1.4 — 2026-12-25 — small Ollama for ARM, progress of its download, password asked once for real — the install on the real Raspberry stood still for 25 minutes — user via external chat
+- v1.5 — 2026-12-25 — graphics card found by itself on every Linux, `--gpu yes|no` to decide by hand — Marko — user via external chat

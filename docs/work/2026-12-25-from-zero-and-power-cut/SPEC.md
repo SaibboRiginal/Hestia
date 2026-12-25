@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.4 |
+| **Version** | 1.5 |
 | **Source** | user via external chat (Marko 2026-12-25: «Deve andare dal primo colpo da 0 a 100», «quando lo riaccendo deve ripartire in automatico», «backup periodico ogni tipo 8 minuti») |
 | **Status** | Asked by Marko 2026-12-25, in progress |
 
@@ -66,3 +66,5 @@ On Marko's Raspberry the step of Ollama stood still for 25 minutes: 1.8 GB, of w
 - sudo is renewed until the end: the password is asked once even when a step lasts longer than its 15 minutes.
 - The phrase of the backups can have spaces, accents and signs (refused before), and is written so that `$` and `#` stay as
   they are: compose changed them at the next start, and the backups made before would not open.
+- v1.5, Marko: «facciamo scegliere o in automatico […] oppure manualmente». Every Linux computer: the card is found by itself
+  (NVIDIA or AMD on the PCI bus, WSL, Jetson); `--gpu yes|no` decides instead. Run again with a card now there → full Ollama.

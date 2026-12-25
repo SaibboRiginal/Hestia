@@ -96,10 +96,13 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.item.service }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.item.service }}-${{ matrix.arch }}
 
-  # Ollama for a small ARM computer, without the graphics libraries (install.sh takes it instead of 1.8 GB).
+  # Ollama for a computer without a graphics card, without the graphics libraries (install.sh takes it instead of 1.8 GB).
   ollama:
     needs: plan
-    runs-on: ubuntu-24.04-arm
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -112,7 +115,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Build it, and try that it starts
         env:
-          IMAGE: ${{ needs.plan.outputs.package }}:ollama-cpu
+          IMAGE: ${{ needs.plan.outputs.package }}:ollama-cpu-${{ matrix.arch }}
           PUSH: ${{ !inputs.try }}
         run: |
           docker build --provenance=false --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \

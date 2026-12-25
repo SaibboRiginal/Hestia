@@ -46,6 +46,7 @@ DOCKER=(docker)
 OS=""
 PKG=""
 VERSION_TAG=""
+GPU=auto           # --gpu yes|no: decides instead of looking for a graphics card
 TEST_REF=""         # --test: the branch of a version still being tried; its images are <service>-test
 NOTES=()
 ROLE=""            # all (one machine) · central (always on, no heavy modules) · satellite (voice + training near a GPU)
@@ -128,6 +129,7 @@ Hestia installer (Linux, macOS)
   --role all            everything on this machine (default)
   --role central        always-on home, e.g. Raspberry Pi: everything but training
   --role satellite      voice and training here, near the graphics card; the rest stays on the central one
+  --gpu yes|no          use the graphics card for the models, or not (default: found by itself; Linux)
   --join CODE --central IP   link this machine as a satellite (code from System -> Machines on the central one)
 TXT
   exit 0
@@ -459,12 +461,29 @@ ensure_docker() {
 # ── 5. Ollama (native on the host: GPU on Linux, Metal on Mac) ──────────────────────────────────────────────────
 ollama_up() { curl -fsS --max-time 3 http://127.0.0.1:11434/api/version >/dev/null 2>&1; }
 
-# A small ARM computer without an NVIDIA card: Ollama's own files without the graphics libraries, 25 MB instead of 1.8 GB
+# A graphics card that Ollama can use (NVIDIA or AMD), also when its driver is not installed yet. --gpu yes|no decides
+# instead when this is wrong.
+has_gpu() {
+  case "$GPU" in yes) return 0 ;; no) return 1 ;; esac
+  if has nvidia-smi || [ -e /proc/driver/nvidia ] || [ -e /etc/nv_tegra_release ] || [ -e /dev/dxg ]; then return 0; fi
+  local dev
+  for dev in /sys/bus/pci/devices/*; do
+    case "$(cat "$dev/class" 2>/dev/null || true)" in 0x03*) ;; *) continue ;; esac
+    case "$(cat "$dev/vendor" 2>/dev/null || true)" in 0x10de|0x1002) return 0 ;; esac
+  done
+  return 1
+}
+
+# A Linux computer without a graphics card: Ollama's own files without the graphics libraries, 25 MB instead of 1.8 GB
 # (tools/release/ollama-cpu.Dockerfile). The service is written like Ollama's installer does. False = the full one is needed.
+OLLAMA_SMALL_MARK=/usr/local/lib/ollama/hestia-small
 ollama_small() {
-  case "$(uname -m)" in aarch64|arm64) ;; *) return 1 ;; esac
-  { has systemctl && ! has nvidia-smi && [ ! -e /proc/driver/nvidia ] && [ ! -e /etc/nv_tegra_release ]; } || return 1
-  local image="${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:ollama-cpu" box="hestia_ollama_files" out group done=1
+  local arch
+  case "$(uname -m)" in aarch64|arm64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) return 1 ;; esac
+  has systemctl || return 1
+  if has_gpu; then return 1; fi
+  local image="${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:ollama-cpu-$arch" box="hestia_ollama_files" out group done=1
+  say "$(t "No graphics card here: I take the light Ollama. If there is one, run the same command again with --gpu yes.")"
   if [ "$DRY_RUN" = 1 ]; then run "${DOCKER[@]}" pull "$image"; return 0; fi
   out="$(mktemp -d)"
   dk rm -f "$box" >/dev/null 2>&1 || true
@@ -472,7 +491,7 @@ ollama_small() {
     && run "${DOCKER[@]}" cp "$box:/bin" "$out/bin" && run "${DOCKER[@]}" cp "$box:/lib" "$out/lib" \
     && run $SUDO mkdir -p /usr/local/bin /usr/local/lib/ollama && run $SUDO cp -a "$out/lib/ollama/." /usr/local/lib/ollama/ \
     && run $SUDO install -o0 -g0 -m755 "$out/bin/ollama" /usr/local/bin/ollama \
-    && run $SUDO chown -R 0:0 /usr/local/lib/ollama && run /usr/local/bin/ollama --version; then
+    && run $SUDO touch "$OLLAMA_SMALL_MARK" && run $SUDO chown -R 0:0 /usr/local/lib/ollama && run /usr/local/bin/ollama --version; then
     id ollama >/dev/null 2>&1 || run $SUDO useradd -r -s /bin/false -U -m -d /usr/share/ollama ollama || true
     for group in render video; do
       if getent group "$group" >/dev/null 2>&1; then run $SUDO usermod -a -G "$group" ollama || true; fi
@@ -509,7 +528,10 @@ ollama_full() {
 }
 
 ensure_ollama() {
-  if ! has ollama && ! ollama_up; then
+  local grow=0
+  # The light one is here and now there is a card (added later, or said with --gpu yes): the full one takes its place.
+  if [ "$OS" = linux ] && [ -e "$OLLAMA_SMALL_MARK" ] && has_gpu; then grow=1; fi
+  if [ "$grow" = 1 ] || { ! has ollama && ! ollama_up; }; then
     say "$(t "Installing Ollama, the program that runs the models on this computer (no model yet: you choose them later)…")"
     if [ "$OS" = linux ] && ollama_small; then :
     elif [ "$OS" = linux ]; then
@@ -986,6 +1008,7 @@ parse_args() {
       --lang) UI_LANG="$(lang_code "$2")"; shift ;;
       --lang=*) UI_LANG="$(lang_code "${1#*=}")" ;;
       --role) ROLE="$2"; shift ;;
+      --gpu) case "${2:-}" in yes|no|auto) GPU="$2" ;; *) fail "$(t "--gpu wants yes, no or auto")" ;; esac; shift ;;
       --role=*) ROLE="${1#*=}" ;;
       --join) JOIN_CODE="$2"; shift ;;
       --join=*) JOIN_CODE="${1#*=}" ;;

@@ -190,3 +190,5 @@ The computer is updating itself: I wait for it to finish, then I go on…	Il com
 Installing Ollama, the program that runs the models on this computer (no model yet: you choose them later)…	Installo Ollama, il programma che fa girare i modelli su questo computer (ancora nessun modello: li scegli dopo)…
 It is a big download (about 2 GB, only the program): it can take 20 minutes or more.	È un download grande (circa 2 GB, solo il programma): può volerci anche più di 20 minuti.
 …still downloading Ollama: {0} minutes, {1} MB on the disk so far	…scarico ancora Ollama: {0} minuti, {1} MB sul disco finora
+No graphics card here: I take the light Ollama. If there is one, run the same command again with --gpu yes.	Qui non c'è una scheda grafica: prendo Ollama leggero. Se invece c'è, rilancia lo stesso comando con --gpu yes.
+--gpu wants yes, no or auto	--gpu vuole yes, no oppure auto

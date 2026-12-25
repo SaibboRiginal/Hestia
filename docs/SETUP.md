@@ -32,7 +32,8 @@ resumes. Long steps show their progress (the module download prints each module 
 The installer writes what it detected (RAM, video card, free disk) in `.hestia-install/hardware.json` (git-ignored)
 and opens the **guided setup** `http://localhost:19015/setup` (below). Without a Telegram token the bot container
 is only created, not started (otherwise it would crash-loop): the guided setup starts it.
-On an ARM computer without an NVIDIA card (Raspberry Pi) Ollama comes without the graphics libraries: 25 MB instead of 1.8 GB.
+On Linux the installer looks for a graphics card (NVIDIA, AMD). Without one (Raspberry Pi) Ollama comes without the graphics
+libraries: 25 MB instead of 1.8 GB. `--gpu yes` or `--gpu no` decides instead; run again after adding a card, the full one takes its place.
 On Linux, if containers cannot reach Ollama (it listens on 127.0.0.1), the installer makes it listen on all
 interfaces through a systemd drop-in and, with ufw active, allows only Docker's networks to port 11434.
 
