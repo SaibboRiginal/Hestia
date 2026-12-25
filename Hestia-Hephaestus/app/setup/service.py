@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import secrets
+from hestia_common import origin, safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup")
@@ -52,10 +53,7 @@ class SetupService:
             return {}
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.state_path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        tmp.replace(self.state_path)
+        safe_file.write_json(self.state_path, data, indent=2)
 
     def hardware(self) -> dict[str, Any]:
         data = {**self.hardware_raw(), **self._hardware_now()}
@@ -222,10 +220,11 @@ class SetupService:
 
     # ── Oracle (the brain) through the Hub ───────────────────────────────────
     def oracle(self, method: str, path: str, body: dict | None = None, query: dict | None = None,
-               timeout: float = 30) -> dict:
+               timeout: float = 30, headers: dict | None = None) -> dict:
         if self.hub_call is None:
             raise RuntimeError("hub not available")
-        return self.hub_call("oracle", path, method=method, body=body, query=query, timeout=timeout)
+        extra = {"headers": headers} if headers else {}
+        return self.hub_call("oracle", path, method=method, body=body, query=query, timeout=timeout, **extra)
 
     def apply_brain(self) -> dict[str, Any]:
         """The models are chosen on the page itself (Oracle saves every change at once): here only «done», with who
@@ -238,13 +237,15 @@ class SetupService:
 
     def brain_hello(self) -> dict[str, Any]:
         """«The models are ready»: the assistant writes its first message with the models just chosen, so the user
-        sees them answer (Oracle's general chain through the use case ``hephaestus.setup``)."""
+        sees them answer (Oracle's general chain through the use case ``hephaestus.setup``). The owner is in front of
+        the page: a local model does it before the background work of the modules, and a slow computer has five minutes
+        (on a machine like a Raspberry Pi two were not enough, with another job in line before)."""
         prompt = ("This is your very first message to the owner: you have just been set up. 2 short warm "
                   "sentences: you are there, ask where to start. No emoji, no lists.")
         try:
             out = self.oracle("POST", "/api/llm/generate", body={"prompt": prompt, "use_case": "hephaestus.setup",
                                                                      "voice": True},
-                              timeout=120)
+                              timeout=300, headers=origin.headers("user", "setup"))
         except Exception as exc:
             logger.warning("[🔄] event=setup_hello_failed error=%s", str(exc)[:200])
             return {"ok": False, "detail": tr("The models did not answer. Check the keys or the local program.")}

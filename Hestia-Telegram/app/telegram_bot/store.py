@@ -18,6 +18,7 @@ import os
 import threading
 import time
 from typing import Any
+from hestia_common import safe_file
 
 logger = logging.getLogger("hestia_telegram.store")
 
@@ -44,11 +45,7 @@ def _load() -> dict[str, Any]:
 
 def _save() -> None:
     try:
-        os.makedirs(os.path.dirname(PATH) or ".", exist_ok=True)
-        tmp = f"{PATH}.tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(_state, fh, ensure_ascii=False)
-        os.replace(tmp, PATH)
+        safe_file.write_json(PATH, _state)
     except OSError as exc:
         logger.warning("[🔄] event=ui_state_save_failed error=%s", exc)
 

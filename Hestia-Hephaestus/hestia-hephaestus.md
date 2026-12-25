@@ -563,3 +563,5 @@ On the phone the lists of the Development page stay inside the screen and their 
 **2026-12-24** (dossier `docs/work/2026-12-24-any-local-model`): `/api/setup/state` says `voice_available`: false on a «central» home until a voice answers (homes installed up to 1.1.1 have none; later ones have Echo), then true for good; while false the setup leaves out Listening and Voice.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): `setup/db_rescue.py`: for ten minutes after a start, a database that stops saying its files are ruined is moved aside and made again, only when a safety copy exists; Archive fills it. The setup state, `.env` and Forge files are written with `safe_file`.

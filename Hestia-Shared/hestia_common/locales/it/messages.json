@@ -10893,5 +10893,14 @@
   "Who does what": "Chi fa cosa",
   "With which models do I think?": "Con quali modelli penso?",
   "Connect at least one service or program: I'll choose the right model for each job, and you change what you want.": "Collega almeno un servizio o un programma: scelgo io il modello adatto a ogni lavoro, e tu cambi quello che vuoi.",
-  "I download it when you go on.": "Lo scarico quando vai avanti."
+  "I download it when you go on.": "Lo scarico quando vai avanti.",
+  "Data repaired": "Dati riparati",
+  "Data damaged": "Dati danneggiati",
+  "A power cut had damaged the data. I put back the copy of {0:%d/%m/%Y %H:%M}: what came after is lost.": "La corrente mancata aveva danneggiato i dati. Ho rimesso la copia del {0:%d/%m/%Y %H:%M}: quello che è venuto dopo è perso.",
+  "A power cut damaged the data and no copy on this computer opens. If you have a backup on Google Drive, restore it from Settings.": "La corrente mancata ha danneggiato i dati e nessuna copia su questo computer si apre. Se hai un backup su Google Drive, ripristinalo dalle Impostazioni.",
+  "Copy on this computer": "Copia su questo computer",
+  "A copy of the data on this computer when something changed: if a power cut damages them, they come back from here.": "Una copia dei dati su questo computer quando è cambiato qualcosa: se manca la corrente e si rovinano, tornano da qui.",
+  "The phrase must be on one line and without the sign \\.": "La frase deve stare su una riga e senza il segno \\.",
+  "Paste it on one line, without spaces.": "Incollalo su una riga sola, senza spazi.",
+  "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto."
 }

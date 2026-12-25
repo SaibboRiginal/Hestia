@@ -400,7 +400,6 @@ function Install-DockerIfMissing {
         }
         if (-not $ok) { Stop-Install (T 'Docker Desktop does not install: download it from https://docker.com/products/docker-desktop, install it and run again.') }
         Update-PathFromRegistry
-        Note (T 'Docker Desktop starts by itself with the computer: leave it so, Hestia comes back with it.')
     }
     if ($DryRun) { return }
     Say (T 'Starting Docker Desktop: if it is the first time, accept the terms in its window.')
@@ -413,6 +412,23 @@ function Install-DockerIfMissing {
     }
     if (-not ((& docker compose version 2>$null) -match 'version')) { Stop-Install (T '<<docker compose>> is missing: update Docker Desktop and run again.') }
 }
+
+# After a power cut Hestia comes back alone: every container restarts with Docker, and Docker Desktop has its own
+# <<start when you sign in>> off. The shortcut is in the Startup folder with its name: nothing hidden from the owner.
+function Set-DockerAtStartup {
+    $exe = "$env:ProgramFiles\Docker\Docker\Docker Desktop.exe"
+    if ($DryRun) { Write-Host '  [dry-run] Docker Desktop: start with Windows'; return }
+    if (-not (Test-Path $exe)) { return }
+    $own = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Docker Desktop'
+    if (-not $own) {
+        try {
+            $link = (New-Object -ComObject WScript.Shell).CreateShortcut($DockerLink)
+            $link.TargetPath = $exe; $link.WindowStyle = 7; $link.Save()
+        } catch { Write-Log "$R docker_startup_failed error=$($_.Exception.Message)"; Note (T 'Turn on <<Start Docker Desktop when you sign in>> in the settings of Docker Desktop: Hestia comes back with it.'); return }
+    }
+    Note (T 'Hestia comes back by itself when you sign in to Windows. For a restart without you, turn on the automatic sign-in of Windows.')
+}
+$DockerLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Hestia - Docker.lnk'
 
 # -- 5. Ollama (native: uses the GPU without extra setup) --------------------------------------------------------
 function Test-Ollama { try { return ((Invoke-WebRequest -ErrorAction Stop 'http://127.0.0.1:11434/api/version' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) } catch { return $false } }
@@ -794,6 +810,7 @@ function Remove-Hestia {
         $typed = if (Test-Interactive) { Read-Host (T '[Hestia] Type {0} to confirm' $word) } else { '' }
         if ($typed -cne $word) { Stop-Install (T 'I deleted nothing (no confirmation).') }
         Stop-Atlas
+        Remove-Item $DockerLink -ErrorAction SilentlyContinue
         Invoke-Compose down -v --remove-orphans | Out-Null
         # Windows does not delete the folder a program stands in (the installer is usually launched from there).
         if (-not $DryRun) { Set-Location $env:USERPROFILE; [Environment]::CurrentDirectory = $env:USERPROFILE }
@@ -817,6 +834,7 @@ Install-GitIfMissing;    Set-StepDone 'git'
 Install-DockerIfMissing; Set-StepDone 'docker'
 Test-Ports
 Install-OllamaIfMissing; Set-StepDone 'ollama'
+Set-DockerAtStartup
 Get-Code;                Set-StepDone 'code'
 Write-Hardware
 Initialize-Env;          Set-StepDone 'env'

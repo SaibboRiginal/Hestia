@@ -46,6 +46,8 @@ DOCKER=(docker)
 OS=""
 PKG=""
 VERSION_TAG=""
+GPU=auto           # --gpu yes|no: decides instead of looking for a graphics card
+TEST_REF=""         # --test: the branch of a version still being tried; its images are <service>-test
 NOTES=()
 ROLE=""            # all (one machine) · central (always on, no heavy modules) · satellite (voice + training near a GPU)
 JOIN_CODE=""
@@ -118,6 +120,7 @@ Hestia installer (Linux, macOS)
   --dir PATH            install folder (default: where you launch it; a Hestia folder is used as it is)
   --channel stable      latest release, ready-made images (default for a new install; a re-run keeps yours)
   --channel latest      latest code on main, built here
+  --test BRANCH         a version still being tried, with its ready-made images (before a release)
   --lang CODE           language of the messages, e.g. en, it (default: the computer's)
   --update / --repair   same as no option: resume, repair, update
   --uninstall [--purge] stop Hestia (data kept); --purge also deletes data after typing DELETE (the word in your language)
@@ -126,6 +129,7 @@ Hestia installer (Linux, macOS)
   --role all            everything on this machine (default)
   --role central        always-on home, e.g. Raspberry Pi: everything but training
   --role satellite      voice and training here, near the graphics card; the rest stays on the central one
+  --gpu yes|no          use the graphics card for the models, or not (default: found by itself; Linux)
   --join CODE --central IP   link this machine as a satellite (code from System -> Machines on the central one)
 TXT
   exit 0
@@ -192,9 +196,40 @@ detect_os() {
   log "os os=$OS arch=$(uname -m) pkg=${PKG:-none}"
 }
 
+# A computer just turned on often updates itself in the background, and only one program at a time may install packages:
+# wait for it (at most 20 minutes) instead of failing. ``/proc/locks`` shows who holds apt's files without being root.
+apt_busy() {
+  local file id
+  for file in /var/lib/dpkg/lock-frontend /var/lib/dpkg/lock /var/lib/apt/lists/lock /var/cache/apt/archives/lock; do
+    id="$(stat -c %i "$file" 2>/dev/null)" || continue
+    grep -Eq "WRITE [0-9-]+ [0-9a-f]+:[0-9a-f]+:$id " /proc/locks 2>/dev/null && return 0
+  done
+  return 1
+}
+
+APT_WAIT=(-o DPkg::Lock::Timeout=600)   # and if it starts again between the check and our turn
+wait_apt() {
+  local waited=0
+  { [ "$PKG" = apt ] && [ "$DRY_RUN" = 0 ]; } || return 0
+  while apt_busy; do
+    [ "$waited" -ge 1200 ] && { log "[🔄] apt_still_busy waited=${waited}s"; return 0; }
+    [ $((waited % 60)) = 0 ] && say "$(t "The computer is updating itself: I wait for it to finish, then I go on…")"
+    sleep 5; waited=$((waited + 5))
+  done
+}
+
+# «The password at most once»: sudo forgets it after about 15 minutes, and a download can be longer. Until the end it is
+# renewed every minute; before he has typed it this does nothing.
+keep_sudo() {
+  { [ -n "$SUDO" ] && [ "$DRY_RUN" = 0 ]; } || return 0
+  (while sleep 50; do kill -0 $$ 2>/dev/null || exit 0; sudo -n -v || true; done) >/dev/null 2>&1 </dev/null &
+}
+
 pkg_install() {  # pkg_install <package...>
+  wait_apt
   case "$PKG" in
-    apt)    run $SUDO apt-get update -qq && run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" ;;
+    apt)    run $SUDO apt-get "${APT_WAIT[@]}" update -qq \
+              && run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get "${APT_WAIT[@]}" install -y -qq "$@" ;;
     dnf)    run $SUDO dnf install -y -q "$@" ;;
     yum)    run $SUDO yum install -y -q "$@" ;;
     pacman) run $SUDO pacman -Sy --noconfirm --needed "$@" ;;
@@ -218,11 +253,13 @@ preflight() {
   log "preflight ram_gb=$RAM_GB free_gb=$FREE_GB"
   [ "$RAM_GB" -lt 8 ] && note "$(t "You have {0} GB of RAM: Hestia works, but local models need at least 16. Use cloud models." "${RAM_GB}")"
   # Once Hestia runs here its modules are already on the disk: an update or a repair needs at most the new ones.
+  # An always-on small home has no training module: about 9 GB in all, and a 32 GB microSD is enough.
   local need=20
+  [ "$ROLE" = central ] && need=14
   grep -qx healthy "$STATE_FILE" 2>/dev/null && [ -f "$HESTIA_DIR/docker-compose.global.yml" ] && need=8
   if [ "$FREE_GB" -lt "$need" ]; then
     if [ "$need" = 8 ]; then fail "$(t "at least {0} GB free are needed on {1} to update, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"; fi
-    fail "$(t "at least 20 GB free (better 30) are needed on {0}, there are {1}. Free some space." "$parent" "${FREE_GB}")"
+    fail "$(t "at least {0} GB free (better 30) are needed on {1}, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"
   fi
   [ "$FREE_GB" -lt 30 ] && note "$(t "Free space: {0} GB. Enough for Hestia; it may not be enough for large local models." "${FREE_GB}")"
   has curl || pkg_install curl || fail "$(t "'curl' is missing and I cannot install it.")"
@@ -321,9 +358,19 @@ docker_ready() {
   return 1
 }
 
+# Docker's own script calls apt by itself: the same patience goes to it through a configuration file of apt.
+docker_script() {
+  local conf="${TMPDIR:-/tmp}/hestia-apt-$$.conf" done=0
+  wait_apt
+  printf 'DPkg::Lock::Timeout "600";\n' > "$conf"
+  run_sh "curl -fsSL https://get.docker.com | $SUDO env APT_CONFIG='$conf' sh" || done=1
+  rm -f "$conf"
+  return "$done"
+}
+
 install_docker_linux() {
   say "$(t "Installing Docker (it takes a few minutes)…")"
-  if retry "$(t "Installing Docker")" run_sh "curl -fsSL https://get.docker.com | $SUDO sh"; then return 0; fi
+  if retry "$(t "Installing Docker")" docker_script; then return 0; fi
   log "[🔄] docker_fallback via=distro_package"
   case "$PKG" in
     apt) pkg_install docker.io docker-compose-v2 || pkg_install docker.io docker-compose-plugin ;;
@@ -363,6 +410,30 @@ wait_docker() {  # wait_docker <seconds> <message>
   done
 }
 
+# After a power cut Hestia comes back alone: every container restarts with Docker, so Docker (and Ollama) must start with
+# the computer also where they were already here and never set to do it.
+start_with_computer() {
+  if [ "$OS" = linux ]; then
+    has systemctl || { [ "$DRY_RUN" = 1 ] || note "$(t "This system has no systemd: check that Docker starts with the computer.")"; return 0; }
+    local unit
+    for unit in docker ollama; do
+      systemctl cat "$unit.service" >/dev/null 2>&1 || continue
+      systemctl is-enabled --quiet "$unit" 2>/dev/null || run $SUDO systemctl enable "$unit" \
+        || note "$(t "{0} does not start with the computer: turn it on with sudo systemctl enable {0}" "$unit")"
+    done
+    return 0
+  fi
+  # Docker Desktop has its own «start when you sign in» off: this opens it at every sign-in, without its window.
+  local plist="$HOME/Library/LaunchAgents/com.hestia.docker.plist"
+  [ "$DRY_RUN" = 1 ] && { printf '  [dry-run] Docker Desktop at every sign-in: %s\n' "$plist"; return 0; }
+  mkdir -p "${plist%/*}"
+  printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+    '<key>Label</key><string>com.hestia.docker</string>' '<key>RunAtLoad</key><true/>' \
+    '<key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-g</string><string>-j</string><string>-a</string><string>Docker</string></array>' \
+    '</dict></plist>' > "$plist"
+  note "$(t "Hestia comes back by itself when you sign in to the Mac. For a restart without you, turn on the automatic sign-in of macOS.")"
+}
+
 ensure_docker() {
   docker_ready && { ensure_compose; return 0; }
   if [ "$OS" = linux ]; then
@@ -390,11 +461,82 @@ ensure_docker() {
 # ── 5. Ollama (native on the host: GPU on Linux, Metal on Mac) ──────────────────────────────────────────────────
 ollama_up() { curl -fsS --max-time 3 http://127.0.0.1:11434/api/version >/dev/null 2>&1; }
 
+# A graphics card that Ollama can use (NVIDIA or AMD), also when its driver is not installed yet. --gpu yes|no decides
+# instead when this is wrong.
+has_gpu() {
+  case "$GPU" in yes) return 0 ;; no) return 1 ;; esac
+  if has nvidia-smi || [ -e /proc/driver/nvidia ] || [ -e /etc/nv_tegra_release ] || [ -e /dev/dxg ]; then return 0; fi
+  local dev
+  for dev in /sys/bus/pci/devices/*; do
+    case "$(cat "$dev/class" 2>/dev/null || true)" in 0x03*) ;; *) continue ;; esac
+    case "$(cat "$dev/vendor" 2>/dev/null || true)" in 0x10de|0x1002) return 0 ;; esac
+  done
+  return 1
+}
+
+# A Linux computer without a graphics card: Ollama's own files without the graphics libraries, 25 MB instead of 1.8 GB
+# (tools/release/ollama-cpu.Dockerfile). The service is written like Ollama's installer does. False = the full one is needed.
+OLLAMA_SMALL_MARK=/usr/local/lib/ollama/hestia-small
+ollama_small() {
+  local arch
+  case "$(uname -m)" in aarch64|arm64) arch=arm64 ;; x86_64|amd64) arch=amd64 ;; *) return 1 ;; esac
+  has systemctl || return 1
+  if has_gpu; then return 1; fi
+  local image="${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:ollama-cpu-$arch" box="hestia_ollama_files" out group done=1
+  say "$(t "No graphics card here: I take the light Ollama. If there is one, run the same command again with --gpu yes.")"
+  if [ "$DRY_RUN" = 1 ]; then run "${DOCKER[@]}" pull "$image"; return 0; fi
+  out="$(mktemp -d)"
+  dk rm -f "$box" >/dev/null 2>&1 || true
+  if retry "$(t "Installing Ollama")" run "${DOCKER[@]}" pull -q "$image" && run "${DOCKER[@]}" create --name "$box" "$image" \
+    && run "${DOCKER[@]}" cp "$box:/bin" "$out/bin" && run "${DOCKER[@]}" cp "$box:/lib" "$out/lib" \
+    && run $SUDO mkdir -p /usr/local/bin /usr/local/lib/ollama && run $SUDO cp -a "$out/lib/ollama/." /usr/local/lib/ollama/ \
+    && run $SUDO install -o0 -g0 -m755 "$out/bin/ollama" /usr/local/bin/ollama \
+    && run $SUDO touch "$OLLAMA_SMALL_MARK" && run $SUDO chown -R 0:0 /usr/local/lib/ollama && run /usr/local/bin/ollama --version; then
+    id ollama >/dev/null 2>&1 || run $SUDO useradd -r -s /bin/false -U -m -d /usr/share/ollama ollama || true
+    for group in render video; do
+      if getent group "$group" >/dev/null 2>&1; then run $SUDO usermod -a -G "$group" ollama || true; fi
+    done
+    run $SUDO usermod -a -G ollama "$(id -un)" || true
+    printf '%s\n' '[Unit]' 'Description=Ollama Service' 'After=network-online.target' '' '[Service]' \
+      'ExecStart=/usr/local/bin/ollama serve' 'User=ollama' 'Group=ollama' 'Restart=always' 'RestartSec=3' '' \
+      '[Install]' 'WantedBy=default.target' | $SUDO tee /etc/systemd/system/ollama.service >/dev/null \
+      && run $SUDO systemctl daemon-reload && run $SUDO systemctl enable ollama && run $SUDO systemctl restart ollama && done=0
+  fi
+  dk rm -f "$box" >/dev/null 2>&1 || true
+  dk rmi "$image" >/dev/null 2>&1 || true
+  $SUDO rm -rf "$out"
+  if [ "$done" != 0 ]; then
+    log "[🔄] ollama_small_failed fallback=full"
+    has systemctl && run $SUDO rm -f /usr/local/bin/ollama
+  fi
+  return "$done"
+}
+
+# Ollama's own installer says nothing for the whole download (1.8 GB): every minute the screen says it goes on.
+ollama_full() {
+  say "$(t "It is a big download (about 2 GB, only the program): it can take 20 minutes or more.")"
+  run_sh "curl -fsSL https://ollama.com/install.sh | sh" &
+  local job=$! waited=0
+  while kill -0 "$job" 2>/dev/null; do
+    sleep 2; waited=$((waited + 2))
+    if [ $((waited % 60)) = 0 ] && [ "$DRY_RUN" = 0 ]; then
+      say "$(t "…still downloading Ollama: {0} minutes, {1} MB on the disk so far" "$((waited / 60))" \
+        "$(du -sm /usr/local/lib/ollama 2>/dev/null | cut -f1 || true)")"
+    fi
+  done
+  wait "$job"
+}
+
 ensure_ollama() {
-  if ! has ollama && ! ollama_up; then
-    say "$(t "Installing Ollama (the models on your computer)…")"
-    if [ "$OS" = linux ]; then
-      retry "$(t "Installing Ollama")" run_sh "curl -fsSL https://ollama.com/install.sh | sh" || {
+  local grow=0
+  # The light one is here and now there is a card (added later, or said with --gpu yes): the full one takes its place.
+  if [ "$OS" = linux ] && [ -e "$OLLAMA_SMALL_MARK" ] && has_gpu; then grow=1; fi
+  if [ "$grow" = 1 ] || { ! has ollama && ! ollama_up; }; then
+    say "$(t "Installing Ollama, the program that runs the models on this computer (no model yet: you choose them later)…")"
+    if [ "$OS" = linux ] && ollama_small; then :
+    elif [ "$OS" = linux ]; then
+      has zstd || pkg_install zstd || true   # Ollama's installer unpacks with it, and a small Debian does not have it
+      retry "$(t "Installing Ollama")" ollama_full || {
         note "$(t "Ollama did not install: Hestia will use cloud models. You can install it later from https://ollama.com.")"
         return 0; }
     else
@@ -421,7 +563,9 @@ ollama_reachable_from_docker() {
   [ "$DRY_RUN" = 1 ] && return 0
   local probe=(run --rm --add-host host.docker.internal:host-gateway curlimages/curl:8.10.1 -fsS --max-time 5
                http://host.docker.internal:11434/api/version)
-  dk "${probe[@]}" >/dev/null 2>&1 && return 0
+  if ! grep -qs OLLAMA_HOST /etc/systemd/system/ollama.service.d/hestia.conf; then   # ours is rewritten when it changes
+    dk "${probe[@]}" >/dev/null 2>&1 && return 0
+  fi
   has systemctl && systemctl list-unit-files ollama.service >/dev/null 2>&1 || {
     note "$(t "The containers cannot reach Ollama: start it with OLLAMA_HOST=0.0.0.0 ollama serve.")"
     return 0; }
@@ -439,9 +583,20 @@ ollama_bind_all() {
     return 0
   fi
   if has systemctl && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
-    if ! grep -qs 'OLLAMA_HOST=0.0.0.0' /etc/systemd/system/ollama.service.d/hestia.conf; then
-      run $SUDO mkdir -p /etc/systemd/system/ollama.service.d
-      run_sh "printf '[Service]\nEnvironment=OLLAMA_HOST=0.0.0.0:11434\n' | $SUDO tee /etc/systemd/system/ollama.service.d/hestia.conf"
+    # Ollama has no password: only the containers of this machine reach it, never the rest of the home network. A
+    # satellite is the exception, because the central home uses its graphics card. The rule is made at every start.
+    local conf=/etc/systemd/system/ollama.service.d/hestia.conf want="[Service]
+Environment=OLLAMA_HOST=0.0.0.0:11434" door
+    if [ "$ROLE" = satellite ]; then
+      door="for t in iptables ip6tables; do \$\$t -D INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA; done; true"
+    else
+      door="for t in iptables ip6tables; do \$\$t -N HESTIA-OLLAMA; \$\$t -F HESTIA-OLLAMA; for i in lo docker0 br-+; do \$\$t -A HESTIA-OLLAMA -i \$\$i -j RETURN; done; \$\$t -A HESTIA-OLLAMA -j DROP; \$\$t -C INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA || \$\$t -I INPUT -p tcp --dport 11434 -j HESTIA-OLLAMA; done; true"
+    fi
+    want="$want
+ExecStartPre=-+/bin/sh -c '$door'"
+    if [ "$(cat "$conf" 2>/dev/null)" != "$want" ]; then
+      run $SUDO mkdir -p "${conf%/*}"
+      printf '%s\n' "$want" | run $SUDO tee "$conf" >/dev/null
       run $SUDO systemctl daemon-reload && run $SUDO systemctl restart ollama || true
       [ "$DRY_RUN" = 1 ] || sleep 3
     fi
@@ -457,7 +612,7 @@ ollama_bind_all() {
       for p in 11434 19031; do run $SUDO ufw allow from 10.0.0.0/8 to any port "$p" proto tcp || true; done
     fi
   else
-    note "$(t "Ollama now also listens on the home network (port 11434): do not open that port on the router.")"
+    [ "$ROLE" != satellite ] || note "$(t "Ollama now also listens on the home network (port 11434): do not open that port on the router.")"
   fi
 }
 
@@ -492,6 +647,13 @@ pick_version() {
   if [ -n "$(git -C "$HESTIA_DIR" status --porcelain --untracked-files=no 2>/dev/null)" ]; then
     note "$(t "The Hestia folder has local changes: I did not change the code version.")"
     VERSION_TAG="$(git -C "$HESTIA_DIR" describe --tags --exact-match 2>/dev/null || true)"
+    return 0
+  fi
+  if [ -n "$TEST_REF" ]; then
+    run git -C "$HESTIA_DIR" -c advice.detachedHead=false checkout --quiet "origin/$TEST_REF" \
+      || fail "$(t "I cannot find the test version {0}." "$TEST_REF")"
+    VERSION_TAG="test"
+    ok "$(t "Test version {0}" "$(git -C "$HESTIA_DIR" rev-parse --short HEAD 2>/dev/null || true)")"
     return 0
   fi
   if [ "$CHANNEL" = stable ]; then
@@ -699,6 +861,24 @@ telegram_configured() {  # the value is never read into a variable or printed
   grep -Eq '^TELEGRAM_BOT_TOKEN=.+' "$HESTIA_DIR/Hestia-Telegram/app/.env" 2>/dev/null
 }
 
+# Free space where Docker keeps its images, in MB (0 = unknown).
+docker_free_mb() { { df -Pm /var/lib/docker 2>/dev/null || df -Pm / 2>/dev/null || true; } | awk 'NR == 2 {print $4 + 0}'; }
+
+# One module can be most of the download, and unpacking it on a microSD takes long: every minute a line says how far it is.
+still_pulling() {
+  local before now minutes=0
+  before="$(docker_free_mb)"
+  while sleep 60 >/dev/null 2>&1; do
+    minutes=$((minutes + 1)); now="$(docker_free_mb)"
+    now=$(( (before - now) * 10 / 1024 )); [ "$now" -ge 0 ] || now=0
+    if [ "$ROLE" = central ] && [ "$now" -lt 70 ]; then
+      say "$(t "…downloading and unpacking: {0} minutes, {1} GB of about 7" "$minutes" "$((now / 10)).$((now % 10))")"
+    else
+      say "$(t "…downloading and unpacking: {0} minutes, {1} GB so far" "$minutes" "$((now / 10)).$((now % 10))")"
+    fi
+  done
+}
+
 # The download of the ready-made modules takes minutes: every module that arrives is shown (name, done/total), so a
 # slow line never looks frozen. The full compose output still goes to the log.
 pull_with_progress() {
@@ -706,6 +886,7 @@ pull_with_progress() {
   log "compose args=\"pull $*\""
   local seen=" " got=" " nseen=0 ndone=0 line raw what name mark rc_file
   rc_file="$(mktemp)"
+  still_pulling & local ticking=$!
   { compose pull "$@" 2>&1; echo $? > "$rc_file"; } | while IFS= read -r line; do
     # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log.
     case "$line" in *[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]" Downloading"*|\
@@ -715,7 +896,7 @@ pull_with_progress() {
     [ -n "$raw" ] || continue
     what="${raw##* }"; raw="${raw% *}"
     case "$raw" in [0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]) continue ;; esac
-    name="$(printf '%s' "$raw" | sed -nE 's/.*:([a-z0-9]+)-[0-9]+\.[0-9]+\.[0-9]+.*/\1/p')"
+    name="$(printf '%s' "$raw" | sed -nE 's/.*:([a-z0-9]+)-([0-9]+\.[0-9]+\.[0-9]+|test).*/\1/p')"
     [ -n "$name" ] || { name="${raw%%:*}"; name="${name##*/}"; }
     case "$seen" in *" $name "*) ;; *) seen="$seen$name "; nseen=$((nseen + 1)) ;; esac
     [ "$what" = Pulling ] && continue
@@ -724,6 +905,7 @@ pull_with_progress() {
     if [ "$what" = Pulled ]; then mark="$(t "ready")"; else mark="$(t "not downloaded")"; fi
     printf '         %s %s (%s/%s)\n' "$name" "$mark" "$ndone" "$nseen"
   done
+  kill "$ticking" 2>/dev/null || true; wait "$ticking" 2>/dev/null || true
   local rc; rc="$(cat "$rc_file" 2>/dev/null)"; rm -f "$rc_file"
   [ "${rc:-1}" = 0 ]
 }
@@ -815,6 +997,9 @@ uninstall() {
     has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     run_quiet_compose down -v --remove-orphans || true
+    # Its downloaded modules too, about 9 GB. Docker, Ollama and its models stay: other programs may use them.
+    [ "$DRY_RUN" = 1 ] || dk images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null \
+      | { grep -E "^${HESTIA_IMAGES:-ghcr.io/saibboriginal/hestia}:|^hestia-[a-z]+:" || true; } | xargs -r docker rmi >> "$LOG_FILE" 2>&1 || true
     # The data folders were written by the containers, as root: without sudo they would stay there.
     run rm -rf "$HESTIA_DIR" || run $SUDO rm -rf "$HESTIA_DIR" \
       || fail "$(t "I cannot delete the folder {0}: delete it by hand." "$HESTIA_DIR")"
@@ -833,6 +1018,7 @@ parse_args() {
       --dir) HESTIA_DIR="$2"; shift ;;
       --dir=*) HESTIA_DIR="${1#*=}" ;;
       --channel) CHANNEL="$2"; shift ;;
+      --test) TEST_REF="$2"; HESTIA_RAW_URL="https://raw.githubusercontent.com/SaibboRiginal/Hestia/$2"; shift ;;
       --channel=*) CHANNEL="${1#*=}" ;;
       --update|--repair) ACTION=install ;;
       --uninstall) ACTION=uninstall ;;
@@ -842,6 +1028,7 @@ parse_args() {
       --lang) UI_LANG="$(lang_code "$2")"; shift ;;
       --lang=*) UI_LANG="$(lang_code "${1#*=}")" ;;
       --role) ROLE="$2"; shift ;;
+      --gpu) case "${2:-}" in yes|no|auto) GPU="$2" ;; *) fail "$(t "--gpu wants yes, no or auto")" ;; esac; shift ;;
       --role=*) ROLE="${1#*=}" ;;
       --join) JOIN_CODE="$2"; shift ;;
       --join=*) JOIN_CODE="${1#*=}" ;;
@@ -880,12 +1067,14 @@ main() {
   detect_os
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
   say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
+  keep_sudo
   preflight
   resolve_role
   ensure_git;    state_mark git
   ensure_docker; state_mark docker
   ports_check
   ensure_ollama; state_mark ollama
+  start_with_computer
   own_files
   ensure_code;   state_mark code
   write_hardware

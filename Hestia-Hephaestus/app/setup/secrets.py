@@ -15,6 +15,8 @@ import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from hestia_common import safe_file
+from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup.secrets")
 
@@ -46,6 +48,7 @@ LEGACY_CLEARABLE: dict[str, re.Pattern] = {
 _ORACLE_KEY = re.compile(r"^ORACLE_KEY_[A-Z0-9_]{1,40}$")
 _ECHO_KEY = re.compile(r"^ECHO_KEY_[A-Z0-9_]{1,40}$")     # speech services' keys (setup «Voice»)
 _VALUE_OK = re.compile(r"^[\x21-\x7e]{1,4096}$")          # printable ASCII, no spaces, no newlines, no quotes issues
+PASSPHRASE = "HESTIA_BACKUP_PASSPHRASE"
 _USER_IDS = re.compile(r"^\d{1,20}(,\d{1,20}){0,9}$")
 
 
@@ -69,12 +72,16 @@ def target_for(key: str) -> Target:
 
 def validate(key: str, value: str) -> str:
     value = str(value or "").strip()
+    if key == PASSPHRASE:                       # a phrase of the owner: spaces, accents and signs are fine
+        if not value.isprintable() or "\\" in value or len(value) > 500:
+            raise SecretRefused(tr("The phrase must be on one line and without the sign \\."))
+        return value
     if not _VALUE_OK.match(value) or "#" in value[:1]:
-        raise SecretRefused("value must be one line of printable characters")
+        raise SecretRefused(tr("Paste it on one line, without spaces."))
     if key == "ALLOWED_USER_ID" and not _USER_IDS.match(value):
         raise SecretRefused("ALLOWED_USER_ID must be numeric ids separated by commas")
     if key == "TELEGRAM_BOT_TOKEN" and not re.match(r"^\d{5,20}:[A-Za-z0-9_-]{20,}$", value):
-        raise SecretRefused("this does not look like a BotFather token")
+        raise SecretRefused(tr("This is not the code BotFather gives: copy it again, all of it."))
     return value
 
 
@@ -110,10 +117,13 @@ def write_env(path: Path, key: str, value: str) -> None:
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".env.", suffix=".tmp")
     with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("\n".join(lines) + "\n")
+        handle.flush()
+        os.fsync(handle.fileno())              # on the disk before it replaces the old one: a power cut never empties it
     if path.exists():
         os.chmod(tmp, path.stat().st_mode & 0o777)
     _give_to_owner(tmp, path.parent)
     os.replace(tmp, path)
+    safe_file.settle(path.parent)
 
 
 def _give_to_owner(tmp: str, folder: Path) -> None:
@@ -149,10 +159,16 @@ def set_connection_secret(repo: Path, module: str, key: str, value: str) -> Targ
     return target
 
 
+def _quoted(value: str) -> str:
+    """As compose reads it back unchanged: without the quotes ``$`` is a variable and `` #`` starts a comment, so the next
+    start would have another phrase and the backups made with this one would not open."""
+    return value if re.fullmatch(r"[A-Za-z0-9_-]+", value) else "'" + value.replace("'", "\\'") + "'"
+
+
 def set_secret(repo: Path, key: str, value: str) -> Target:
     target = target_for(key)
     value = validate(key, value)
-    write_env(repo / target.env_file, key, value)
+    write_env(repo / target.env_file, key, _quoted(value) if key == PASSPHRASE else value)
     logger.info("event=setup_secret_set key=%s file=%s services=%s", key, target.env_file, ",".join(target.services))
     return target
 

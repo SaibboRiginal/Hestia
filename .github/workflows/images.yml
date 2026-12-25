@@ -18,6 +18,10 @@ on:
         description: "Only build, publish nothing (tag may be a branch, e.g. main): run it before asking for a tag"
         type: boolean
         default: false
+      test:
+        description: "Publish as <service>-test for a real try before a release (ARM only; no release, latest untouched)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -46,7 +50,7 @@ jobs:
         run: |
           python tools/release/images_compose.py --check
           echo "services=$(python tools/release/images_compose.py --list)" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          echo "version=${{ inputs.test && 'test' || '${TAG#v}' }}" >> "$GITHUB_OUTPUT"
           echo "package=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/hestia" >> "$GITHUB_OUTPUT"
 
   build:
@@ -57,10 +61,10 @@ jobs:
       fail-fast: false
       matrix:
         item: ${{ fromJson(needs.plan.outputs.services) }}
-        arch: [amd64, arm64]
+        arch: ${{ fromJson(inputs.test && '["arm64"]' || '["amd64", "arm64"]') }}
     # An image that does not build on ARM must not block the PC release: the manifest step keeps what exists and
     # the installer builds the missing one locally.
-    continue-on-error: ${{ matrix.arch == 'arm64' && !inputs.try }}
+    continue-on-error: ${{ matrix.arch == 'arm64' && !inputs.try && !inputs.test }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,6 +95,33 @@ jobs:
             org.opencontainers.image.version=${{ needs.plan.outputs.version }}
           cache-from: type=gha,scope=${{ matrix.item.service }}-${{ matrix.arch }}
           cache-to: type=gha,mode=max,scope=${{ matrix.item.service }}-${{ matrix.arch }}
+
+  # Ollama for a computer without a graphics card, without the graphics libraries (install.sh takes it instead of 1.8 GB).
+  ollama:
+    needs: plan
+    strategy:
+      matrix:
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build it, and try that it starts
+        env:
+          IMAGE: ${{ needs.plan.outputs.package }}:ollama-cpu-${{ matrix.arch }}
+          PUSH: ${{ !inputs.try }}
+        run: |
+          docker build --provenance=false --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t "$IMAGE" -f tools/release/ollama-cpu.Dockerfile tools/release
+          docker images "$IMAGE"
+          if [ "$PUSH" = true ]; then docker push -q "$IMAGE"; fi
 
   manifest:
     needs: [plan, build]
@@ -134,11 +165,11 @@ jobs:
           if [ -n "$missing" ]; then
             echo "::warning::images missing (built locally by the installer):$missing"
           fi
-          if echo "$missing" | grep -q "/amd64"; then exit 1; fi
+          if echo "$missing" | grep -q "/${{ inputs.test && 'arm64' || 'amd64' }}"; then exit 1; fi
 
   release:
     needs: [plan, manifest]
-    if: ${{ success() && !inputs.try }}
+    if: ${{ success() && !inputs.try && !inputs.test }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

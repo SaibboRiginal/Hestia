@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from hestia_common import safe_file
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
@@ -127,9 +128,6 @@ class Nodes:
 
     def _save(self) -> None:
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(list(self._nodes.values())), encoding="utf-8")
-            tmp.replace(self.path)
+            safe_file.write_json(self.path, list(self._nodes.values()))
         except Exception as exc:
             logger.warning("[🔄] event=hub_nodes_not_saved error=%s", exc)

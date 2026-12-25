@@ -113,6 +113,17 @@ class Pg:
         finally:
             conn.close()
 
+    def changes(self, without: tuple[str, ...] = ()) -> int:
+        """Rows written since the server's counters began: the same number twice = nothing to copy."""
+        conn = self.connect()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT coalesce(sum(n_tup_ins + n_tup_upd + n_tup_del), 0) FROM pg_stat_user_tables "
+                        "WHERE NOT relname = ANY(%s)", (list(without),))
+            return int(cur.fetchone()[0])
+        finally:
+            conn.close()
+
     # ── dump / restore ──────────────────────────────────────────────────────
     def dump(self, path: Path) -> dict[str, int]:
         """``pg_dump -Fc`` of the live database; row counts read from the very same snapshot."""

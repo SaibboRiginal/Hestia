@@ -15,6 +15,7 @@ import uuid
 from pathlib import Path
 
 from starlette.responses import JSONResponse
+from hestia_common import safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 BACKUP_DIR = Path(os.getenv("ARCHIVE_BACKUP_DIR", "/code/backups"))
@@ -45,8 +46,7 @@ def new_epoch() -> str:
 
 def _write(value: str) -> str:
     try:
-        _EPOCH_FILE.parent.mkdir(parents=True, exist_ok=True)
-        _EPOCH_FILE.write_text(value, encoding="utf-8")
+        safe_file.write_text(_EPOCH_FILE, value)
     except OSError:
         pass                              # tests / no volume: the in-memory epoch still works
     return value

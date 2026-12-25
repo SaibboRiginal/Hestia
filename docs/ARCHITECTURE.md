@@ -125,6 +125,10 @@ Single database gateway.
   scratch database, then rename swap, previous database kept for «Undo restore»). After a swap Archive writes a
   new **data epoch**: every module-store answer carries `epoch`, and a module that mirrors its rows reloads when it
   changes (rule for any new module mirror). Passphrase `HESTIA_BACKUP_PASSPHRASE` only in `.env`.
+- **Power cut** (2026-12-25, `docs/work/2026-12-25-from-zero-and-power-cut`): a copy of the database on the computer every 8
+  minutes when something changed (`archive.safety_copy`, last 3, no passphrase). A database whose files are ruined is
+  made again by Hephaestus (`setup/db_rescue.py`) and filled by Archive from the newest copy. **Rule**: a small state file is
+  written with `hestia_common.safe_file`, never with a plain `write_text`.
 
 ### Hestia-Oracle 🧠
 Conversational reasoning layer with unified agentic tool calling.

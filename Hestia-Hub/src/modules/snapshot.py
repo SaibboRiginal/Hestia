@@ -14,6 +14,7 @@ import threading
 import time
 from pathlib import Path
 from typing import Any
+from hestia_common import safe_file
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
@@ -70,10 +71,7 @@ class RegistrySnapshot:
             payload = {"version": SNAPSHOT_VERSION, "saved_at": now, "revision": int(revision),
                        "services": [dict(s) for s in services]}
             try:
-                self.path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = self.path.with_name(self.path.name + ".tmp")
-                tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-                os.replace(tmp, self.path)
+                safe_file.write_json(self.path, payload)
             except OSError as exc:
                 logger.warning("event=hub_registry_save_failed [🔄] registry kept in memory only | "
                                "path=%s error=%s", self.path, exc)

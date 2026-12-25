@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from hestia_common import origin
+
 from app.setup import secrets
 from app.setup.service import SetupService
 
@@ -64,6 +66,35 @@ def test_a_new_key_file_belongs_to_the_owner_of_the_folder(tmp_path, monkeypatch
 
 def test_merged_env_updates_and_adds():
     assert secrets.merged_env(["A=1", "B=2"], {"A": "9", "C": "3"}) == ["A=9", "B=2", "C=3"]
+
+
+def test_the_backup_phrase_is_any_phrase_and_comes_back_the_same(tmp_path):
+    """A phrase has spaces, accents, signs: refused before, and ``$`` or ``#`` changed at the next start of compose."""
+    repo = _repo(tmp_path)
+    secrets.set_secret(repo, "HESTIA_BACKUP_PASSPHRASE", "café $io #1 it's all")
+    assert "HESTIA_BACKUP_PASSPHRASE='café $io #1 it\\'s all'\n" in (repo / ".env").read_text(encoding="utf-8")
+    assert secrets.is_set(repo, "HESTIA_BACKUP_PASSPHRASE")
+    for bad in ("two\nlines of it", "with a \\ sign"):
+        with pytest.raises(secrets.SecretRefused):
+            secrets.validate("HESTIA_BACKUP_PASSPHRASE", bad)
+
+
+def test_the_next_page_waits_for_the_module_started_again():
+    """The backup password starts Archive again: whoever read the settings in the meantime got a 503."""
+    from fastapi import HTTPException
+    from app.setup.router import answers_again
+    asked = []
+
+    def call(service, path, timeout=0):
+        asked.append((service, path))
+        if len(asked) < 3:
+            raise HTTPException(status_code=502)
+        return {}
+    assert answers_again(call, pause=0)("archive") and asked == [("archive", "/health")] * 3
+    assert answers_again(call, pause=0)("telegram") and len(asked) == 3
+    def never(*a, **k):
+        raise HTTPException(status_code=502)
+    assert answers_again(never, seconds=0)("archive") is False
 
 
 def test_set_secrets_recreates_each_service_once_and_never_logs_values(tmp_path, caplog):
@@ -299,13 +330,13 @@ def test_the_models_step_is_done_only_when_somebody_can_answer(tmp_path):
 def test_brain_hello_is_written_by_the_chosen_models(tmp_path):
     """Round 7: «I modelli sono pronti» shows the assistant's own first message (Oracle, use case hephaestus.setup)."""
     seen = []
-    def hub_call(svc, path, method="GET", body=None, query=None, timeout=30):
-        seen.append((svc, path, body.get("use_case")))
+    def hub_call(svc, path, method="GET", body=None, query=None, timeout=30, headers=None):
+        seen.append((svc, path, body.get("use_case"), origin.parse(headers)["level"]))
         return {"response": "Ciao, sono pronta.", "model": "gemini-flash-latest", "model_label": "Gemini Flash", "provider": "gemini"}
     repo = _repo(tmp_path)
     out = SetupService(repo, tmp_path / "data", hub_call=hub_call).brain_hello()
     assert out == {"ok": True, "text": "Ciao, sono pronta.", "model": "Gemini Flash", "provider": "gemini"}
-    assert seen == [("oracle", "/api/llm/generate", "hephaestus.setup")]
+    assert seen == [("oracle", "/api/llm/generate", "hephaestus.setup", "user")]      # the owner waits: before the background work
     def down(*a, **k):
         raise RuntimeError("503")
     assert SetupService(repo, tmp_path / "data", hub_call=down).brain_hello()["ok"] is False

@@ -17,7 +17,7 @@ FROM python:3.12-slim
 # Set the working directory inside the container
 WORKDIR /code
 
-# Install system dependencies required for psycopg2 (Postgres client).
+# No compiler and no npm cache: every library has a ready wheel, and the two were 200 MB of download on a slow line.
 # Optional Claude Code CLI for the "code" use case (Forge engine `claude`,
 # Claude Pro/Max subscription). Default on; ORACLE_INSTALL_CLAUDE_CODE=0 in the root .env to skip.
 # Optional Codex CLI for the external brain mode (oracle.brain.agent = codex, ChatGPT login): off by default,
@@ -26,14 +26,14 @@ ARG INSTALL_CLAUDE_CODE=1
 ARG INSTALL_CODEX=0
 # The release passes the newest version, so a cached layer never ships an old program (its models would be old too).
 ARG CLAUDE_CODE_VERSION=latest
-RUN apt-get update && apt-get install -y libpq-dev gcc git curl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends git curl ca-certificates gnupg \
     && if [ "$INSTALL_CLAUDE_CODE" = "1" ] || [ "$INSTALL_CODEX" = "1" ]; then \
          curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
          && apt-get install -y --no-install-recommends nodejs; \
        fi \
     && if [ "$INSTALL_CLAUDE_CODE" = "1" ]; then npm install -g @anthropic-ai/claude-code@"$CLAUDE_CODE_VERSION"; fi \
     && if [ "$INSTALL_CODEX" = "1" ]; then npm install -g @openai/codex; fi \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* /root/.npm
 
 # Copy requirements first (cached independently of code changes)
 COPY Hestia-Oracle/requirements.txt /code/requirements.txt

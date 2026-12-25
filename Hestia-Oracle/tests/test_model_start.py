@@ -100,6 +100,20 @@ def test_a_small_computer_leaves_the_talking_to_the_cloud(home):
     assert _steps("chat") == [("claude", "sonnet")] and _steps("embedding")[0][0] == "ollama"
 
 
+def test_a_small_computer_never_downloads_what_it_cannot_run(home):
+    """Raspberry Pi with 4 GB, no cloud connected yet: «Next» must not fetch the 6.6 GB of the light model."""
+    home["up"], home["hw"] = {"ollama"}, {"ram_gb": 3.7, "vram_gb": 0, "free_gb": 15}
+    model_start.fill()
+    assert _steps("chat") == _steps("vision") == []
+    assert not model_start.confirm()["ok"] and all(use == "embedding" for _, use in home["pulled"])
+    home["here"] = [{"model": "qwen3:0.6b", "size_gb": 0.5}]
+    model_start.fill()
+    assert _steps("chat") == [("ollama", "qwen3:0.6b")] and _steps("vision") == []
+    home["up"] = {"ollama", "claude"}
+    model_start.fill()
+    assert _steps("chat")[0] == ("claude", "sonnet") and _steps("vision") == [("claude", "sonnet")]
+
+
 def test_a_program_that_is_off_is_not_ready(home):
     home["up"] = set()
     assert not next(s for s in model_choice.services() if s["name"] == "ollama")["ready"]

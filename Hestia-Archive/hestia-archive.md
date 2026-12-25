@@ -329,3 +329,5 @@ Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feed
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
 
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the button of «Backup waiting» also names the card (`connection: "hecate.google"`): the site opens it and begins the sign-in, Telegram runs the command.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): `POST /api/backup/safety` (agenda `archive.safety_copy`, every 8 minutes) copies the database into `backups/safety/` when rows changed (`backup/safety.py`, last 3). At start `rescue.json`, left by Hephaestus after making a ruined database again, puts the newest copy that opens back in and tells the owner its hour; the old files stay in `backups/damaged-db/`.

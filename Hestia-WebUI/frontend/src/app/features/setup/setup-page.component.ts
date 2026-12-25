@@ -586,7 +586,7 @@ export class SetupPageComponent {
   }
   voiceCloudRows(dir: VoiceDir): ServiceRow[] {
     return (this.voiceCat()?.[dir].providers || []).filter(p => !p.local).map(p => ({
-      name: p.name, label: p.label, kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
+      name: p.name, label: p.label, tag: p.free ? tr('alt::Free') : '', kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
   }
   private voiceTesters: Partial<Record<VoiceDir, (name: string, key: string) => Promise<ServiceCheck>>> = {};
   /** «Try» of a voice service (a typed key is saved first, then its list is read: nothing spent). */

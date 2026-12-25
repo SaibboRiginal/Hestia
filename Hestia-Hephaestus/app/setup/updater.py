@@ -28,6 +28,7 @@ from typing import Any, Callable
 
 from ..forge import deployer, git_ops
 from . import secrets
+from hestia_common import safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup.updater")
@@ -84,10 +85,7 @@ class Updater:
             return {}
 
     def _save(self, data: dict[str, Any]) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-        tmp.replace(self.path)
+        safe_file.write_json(self.path, data, indent=1)
 
     def _patch(self, **changes) -> dict[str, Any]:
         with self._lock:

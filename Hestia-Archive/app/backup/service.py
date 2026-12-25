@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+from hestia_common import safe_file
 from hestia_common.crypto import DecryptError
 
 from .container import ContainerError, seal, sha256_file, unseal
@@ -127,10 +128,7 @@ class BackupService:
         with self._state_lock:
             st = self.state()
             st.update(changes)
-            self.workdir.mkdir(parents=True, exist_ok=True)
-            tmp = self.workdir / "state.json.tmp"
-            tmp.write_text(json.dumps(st, indent=1, sort_keys=True), encoding="utf-8")
-            tmp.replace(self.workdir / "state.json")
+            safe_file.write_json(self.workdir / "state.json", dict(sorted(st.items())), indent=1)
             return st
 
     # ── jobs ────────────────────────────────────────────────────────────────
@@ -163,6 +161,15 @@ class BackupService:
         self._thread = threading.Thread(target=body, daemon=True, name=f"backup-{kind}")
         self._thread.start()
         return {"started": kind}
+
+    def exclusive(self, kind: str, fn: Callable[..., Any], *args) -> Any:
+        """A short job done now, never together with a backup or a restore."""
+        if not self._lock.acquire(blocking=False):
+            raise JobBusy((self._job or {}).get("kind") or "job")
+        try:
+            return fn(*args)
+        finally:
+            self._lock.release()
 
     def wait(self, timeout: float = 600) -> None:
         if self._thread:
@@ -444,6 +451,17 @@ class BackupService:
                      "text": tr("Data restored to {0:%d/%m/%Y %H:%M}. If that's not what you wanted, the Backup panel in the settings has «Undo restore».", when.astimezone(self.tz)),
                      "level": "success"})
         return info
+
+    def restore_copy(self, dump: Path) -> None:
+        """A safety copy of this computer in place of the live database (the one before stays for «Undo restore»)."""
+        try:
+            self.pg.restore_into(self.scratch, dump)
+            self.migrate(self.scratch)
+        except Exception:
+            self._drop_quietly(self.scratch)
+            raise
+        self._swap(lambda: self.pg.swap(self.live, self.scratch, self.previous))
+        logger.info("event=safety_copy_restored name=%s", dump.name)
 
     def undo(self) -> dict:
         if not self.pg.exists(self.previous):

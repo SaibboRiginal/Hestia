@@ -491,3 +491,5 @@ The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for th
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»). The Google sign-in returns to `localhost`, so it is done on that computer (or the address is pasted on Telegram).
 
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): an error on the last page of the Google sign-in is written with `hestia_common.errors.why`.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Google and Outlook sign-ins and the watcher's point are written with `safe_file` (whole after a power cut).

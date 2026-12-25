@@ -27,7 +27,8 @@ class UndoReq(BaseModel):
     confirm: bool = False
 
 
-def build_router(service: BackupService, *, passphrase_set, drive_status, settings_view, drive_connect) -> APIRouter:
+def build_router(service: BackupService, *, passphrase_set, drive_status, settings_view, drive_connect,
+                 safety_copy=None) -> APIRouter:
     router = APIRouter(prefix="/api/backup", tags=["backup"])
     cache: dict = {"at": 0.0, "drive": None}
 
@@ -66,6 +67,11 @@ def build_router(service: BackupService, *, passphrase_set, drive_status, settin
     @router.post("/run")
     def run():
         return _start("backup", service.run)
+
+    @router.post("/safety")
+    def safety():
+        """The copy on this computer (every few minutes, from the agenda): nothing is written when nothing changed."""
+        return {"status": "ok", **(safety_copy() if safety_copy else {"copied": False})}
 
     @router.post("/verify")
     def verify(req: VerifyReq | None = None):

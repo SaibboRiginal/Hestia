@@ -18,6 +18,7 @@ from .. import maintenance, schema
 from ..routers.backup import build_router
 from .pg import Pg
 from .remote import DriveRemote
+from .safety import SafetyCopies
 from .service import BackupService
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -44,6 +45,9 @@ def agenda_rules() -> list[dict]:
         job_rule("archive.backup", "Backup", service="archive", path="/api/backup/run",
                  recurrence="FREQ=DAILY", start_at="2026-01-01T03:30:00", tz=TZ,
                  description="Encrypted copy of all data on Google Drive (.hestia folder)."),
+        job_rule("archive.safety_copy", "Copy on this computer", service="archive", path="/api/backup/safety",
+                 recurrence="FREQ=MINUTELY;INTERVAL=8", start_at="2026-01-01T00:00:00", tz=TZ,
+                 description="A copy of the data on this computer when something changed: if a power cut damages them, they come back from here."),
         job_rule("archive.backup_verify", "Backup check", service="archive", path="/api/backup/verify",
                  recurrence="FREQ=MONTHLY;BYMONTHDAY=1", start_at="2026-01-01T04:00:00", tz=TZ,
                  description="Restores the latest backup into a test database and checks it is complete."),
@@ -130,8 +134,13 @@ def setup(app, engine, database_url: str) -> BackupService | None:
         pg=pg, remote=remote, workdir=Path(maintenance.BACKUP_DIR),
         passphrase=lambda: os.getenv("HESTIA_BACKUP_PASSPHRASE", ""), setting=settings.get, notify=_notify,
         migrate=migrate, before_swap=before_swap, after_swap=after_swap, tz=TZ)
+    safety = SafetyCopies(service)
+    try:
+        safety.rescue()                                  # the database was damaged and made again: the data go back in
+    except Exception as exc:
+        logger.error("event=safety_rescue_failed error=%s", exc)
     app.include_router(build_router(
-        service, passphrase_set=lambda: bool(os.getenv("HESTIA_BACKUP_PASSPHRASE", "").strip()),
+        service, safety_copy=safety.run, passphrase_set=lambda: bool(os.getenv("HESTIA_BACKUP_PASSPHRASE", "").strip()),
         drive_status=remote.status, drive_connect=_drive_connect,
         settings_view=lambda: {"keep_daily": settings.get("archive.backup.keep_daily", 3),
                                "keep_monthly": settings.get("archive.backup.keep_monthly", 3)}))

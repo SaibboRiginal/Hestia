@@ -362,3 +362,5 @@ The list of the assistant's planned things counts the repetitions of an entry (`
 
 ### The day in one tap (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 «Today» is the path of the day: under it a button per thing still to do (`day_step`). The look at the past week says what was done, never what was not.
+
+**2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Conversations and buttons state are written with `safe_file` (whole after a power cut).

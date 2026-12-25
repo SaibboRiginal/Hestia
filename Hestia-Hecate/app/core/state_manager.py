@@ -2,6 +2,7 @@ import json
 import logging
 import os
 from datetime import datetime, timedelta
+from hestia_common import safe_file
 
 
 class StateManager:
@@ -34,6 +35,4 @@ class StateManager:
     def mark_as_run(self, fetcher_name: str):
         """Saves today's exact time to memory for this specific fetcher."""
         self.state[fetcher_name] = datetime.now().isoformat()
-        with open(f"{self.filepath}.tmp", 'w') as f:
-            json.dump(self.state, f, indent=4)
-        os.replace(f"{self.filepath}.tmp", self.filepath)
+        safe_file.write_json(self.filepath, self.state, indent=4)
