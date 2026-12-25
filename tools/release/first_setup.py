@@ -60,12 +60,13 @@ def until(what: str, ready, seconds: int):
 class Owner:
     def __init__(self, page: Page):
         self.page, self.faults, self.step = page, [], ""
-        page.on("response", lambda r: r.status >= 400 and self.faults.append(f"{self.step}: {r.status} {r.url}"))
+        # «Backup password» starts the data module again: what reads it in those seconds is told to wait, and does.
+        page.on("response", lambda r: r.status >= 400 and (self.step, r.status) != ("Backup password", 503) and self.faults.append(f"{self.step}: {r.status} {r.url}"))
         page.on("pageerror", lambda e: self.faults.append(f"{self.step}: {e}"))
 
     def at(self, title: str) -> None:
+        self.page.get_by_role("heading", name=t(title), exact=False).first.wait_for(timeout=100_000)
         self.step = title
-        self.page.get_by_role("heading", name=t(title), exact=False).first.wait_for(timeout=30_000)
         self.page.wait_for_timeout(1500)
 
     def go(self, seconds: int = 60) -> None:
@@ -136,7 +137,7 @@ def first(page: Page) -> None:
     me.at("How does it listen to you?"); me.go()
     me.at("With which voice does it answer you?"); me.go()
     me.at("Telegram"); me.press("Later")
-    me.at("Backup password"); me.press("Generate one"); me.go()
+    me.at("Backup password"); page.locator("input.hx-input").first.fill("my café $phrase #1, it's long"); me.go()
     me.at("Your services"); me.go()
     me.at("Away from home"); me.press("Later")
     me.at("All set"); me.go()

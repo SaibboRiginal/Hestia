@@ -64,3 +64,5 @@ On Marko's Raspberry the step of Ollama stood still for 25 minutes: 1.8 GB, of w
   `install.sh` takes its files on an ARM computer without an NVIDIA card; anything wrong → Ollama's own installer as before.
 - The full download says it is only the program, how big, and every minute how far it is.
 - sudo is renewed until the end: the password is asked once even when a step lasts longer than its 15 minutes.
+- The phrase of the backups can have spaces, accents and signs (refused before), and is written so that `$` and `#` stay as
+  they are: compose changed them at the next start, and the backups made before would not open.

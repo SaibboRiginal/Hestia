@@ -68,6 +68,17 @@ def test_merged_env_updates_and_adds():
     assert secrets.merged_env(["A=1", "B=2"], {"A": "9", "C": "3"}) == ["A=9", "B=2", "C=3"]
 
 
+def test_the_backup_phrase_is_any_phrase_and_comes_back_the_same(tmp_path):
+    """A phrase has spaces, accents, signs: refused before, and ``$`` or ``#`` changed at the next start of compose."""
+    repo = _repo(tmp_path)
+    secrets.set_secret(repo, "HESTIA_BACKUP_PASSPHRASE", "café $io #1 it's all")
+    assert "HESTIA_BACKUP_PASSPHRASE='café $io #1 it\\'s all'\n" in (repo / ".env").read_text(encoding="utf-8")
+    assert secrets.is_set(repo, "HESTIA_BACKUP_PASSPHRASE")
+    for bad in ("two\nlines of it", "with a \\ sign"):
+        with pytest.raises(secrets.SecretRefused):
+            secrets.validate("HESTIA_BACKUP_PASSPHRASE", bad)
+
+
 def test_the_next_page_waits_for_the_module_started_again():
     """The backup password starts Archive again: whoever read the settings in the meantime got a 503."""
     from fastapi import HTTPException
