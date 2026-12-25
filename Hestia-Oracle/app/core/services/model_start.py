@@ -14,8 +14,9 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_oracle.model_start")
 
-# Which of Claude's sizes suits a job: a word of the model's name, never a whole name (the list is Anthropic's).
-CLAUDE_FOR = {"chat": "sonnet", "strong": "opus", "code": "opus", "vision": "sonnet", "fast": "haiku"}
+# Which of Claude's sizes suits a job, «sonnet» where it is not written: a word of the model's name, never a whole name (the list is Anthropic's).
+# The biggest one is never chosen in the owner's place: it uses up the subscription (his words, 25/12/2026).
+CLAUDE_FOR = {"fast": "haiku"}
 EYES = "gemma4:e4b"          # the light local model that also sees pictures (it is in ``llm_setup.CATALOG``)
 LOCAL_FIRST_VRAM = 8         # from here the graphics card does the background work by itself, without using quotas
 
@@ -96,6 +97,8 @@ def fill() -> bool:
         else:
             job = "strong" if name == "cloud" else name
             far = [{"provider": s["name"], "model": m} for s in cloud for m in _cloud_chat(s, job)]
+            if job == "fast":                                 # it runs all day: the services with a free part first
+                far.sort(key=lambda s: s["provider"] not in model_choice.FREE)
             near = [] if name == "cloud" else [{"provider": s["name"], "model": m} for s in home
                                                 for m in _local_chat(s, job, bool(far))]
             steps = near + far if job == "fast" and (hw.get("vram_gb") or 0) >= LOCAL_FIRST_VRAM else far + near

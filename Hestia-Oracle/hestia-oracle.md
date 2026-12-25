@@ -864,10 +864,10 @@ carry them as `*_label` beside the ids, and the pages show only those: ids, chai
 ## Page «Models» (dossier `docs/work/2026-12-24-clear-model-choice`, `core/services/model_choice.py`)
 
 The one place where models are chosen, `<oracle-models>` (`ui/src/models.ts`), in Settings and inside the guided setup.
-One row per job (`JOBS`: talking, thinking hard, code, photos and documents, background work, finding memories), each an
-ordered list of models from any service or computer: add, order, remove, how much a model thinks, what does it now when
-the first is out. «What uses this list» shows the uses, and one of them can get a list of its own (chain `use.<use>`).
-Below, the services and computers: key or code, name, address, try, disconnect, connect another (`PRESETS`, a program
+One row per job (`JOBS`: talking, hard questions, code, photos and documents, what it does on its own, finding memories), each
+an ordered list of models from any service or computer: order, removal and settings (how much a model thinks) always in
+sight, what does it now when the first is out; only «Add a model» opens. There, outside the setup, «What uses this list» shows the uses, and one of them can get a list of its own (chain `use.<use>`).
+The connected services, each with settings and removal: key or code, name, address, try, disconnect, connect another (`PRESETS`, a program
 found at home or on another computer, any address of the OpenAI standard). A program at home that is off is not «ready»
 (`llm_providers.awake`, asked at most every 10 s, only for the pages). Every change is saved at once.
 
@@ -875,8 +875,8 @@ In words («for the code use Opus, then Gemini»): tool `models_choose` proposes
 confirms on the card; `models_in_use` says what answers now and what could be chosen.
 
 **A new home** (`core/services/model_start.py`): the lists nobody touched fill themselves from what is connected, a
-suited model for each job (Claude by size, a service's own light and strong models, the local model that fits the
-computer; background work on the graphics card from 8 GB; one memory model only). It runs when the setup opens and when
+suited model for each job (Claude: Sonnet, Haiku in the background, never the biggest; a service's own light and strong models, the local model that fits the
+computer; background work on the graphics card from 8 GB, then the services with a free part; one memory model only). It runs when the setup opens and when
 a service passes its try. A list chosen by the owner, before or now, is never touched. A job nothing connected can do on
 this computer stays without a model: a 4 GB Raspberry Pi never downloads 6.6 GB it cannot run.
 

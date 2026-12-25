@@ -136,13 +136,10 @@ def flow_release(_ctx: dict) -> None:
             need(empty not in [j.strip() for j in jobs], f"a job without a model: {jobs}")
             wide = pg.evaluate("document.documentElement.scrollWidth - window.innerWidth")
             need(wide <= 4, f"scrolls sideways by {wide}px")
-            mine = pg.get_by_role("button", name=ui("Configure"))          # a connected service, when there is one
+            mine = pg.locator(".svc .acts button").nth(1)                 # the cross of a connected service, when there is one
             if mine.count():
-                mine.first.click()
-                pg.get_by_role("button", name=ui("Remove this service")).click()
+                mine.click()
                 pg.locator("hx-dialog-host").get_by_role("button", name=ui("Cancel"), exact=True).click(timeout=10000)
-                pg.keyboard.press("Escape")
-                pg.wait_for_timeout(500)
             pg.get_by_role("button", name=ui("alt::Next"), exact=True).click()
             # a home just installed has nothing connected: there it says what is missing instead of going on
             done = pg.get_by_role("heading", name=ui("The models are ready"))

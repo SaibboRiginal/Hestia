@@ -151,7 +151,7 @@ function store(key: string, value: string): void {
 
             @case ('models') {
               <h1>{{ "With which models do I think?" | tr }}</h1>
-              <p class="lead">{{ "Connect at least one service or program: I'll choose the right model for each job, and you change what you want." | tr }}</p>
+              <p class="lead">{{ "For each thing I do there is a list: the first model answers, and if it can't the next one does." | tr }}</p>
               <hx-plugin-outlet module="oracle" element="oracle-models" [ctx]="modelsCtx" />
             }
 

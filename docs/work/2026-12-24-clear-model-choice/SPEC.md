@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat |
-| **Status** | Built (all three parts), the owner's own look is left |
+| **Status** | Built, the owner's own look is left |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -44,6 +44,13 @@ models from several services for each use, and each one can be configured, not o
 **Part 3 — the guided setup**: the same page inside the setup, instead of the steps Models and Memory. The owner connects
 a service and the lists nobody touched fill themselves with a suited model per job; a list chosen before is never touched.
 «Next» goes on when somebody can answer, and starts the missing downloads.
+
+**Part 4 — after the owner's real run (2026-12-25)**
+- Order, removal and settings of each model are always in sight on the list of its job; so are the settings and the cross of
+  each connected service. Only «Add a model» opens something: the models to add never mix with the chosen ones.
+- Words of every day for the jobs; in the guided setup only the jobs, without the single uses.
+- The lists filled by Hestia never use Claude's biggest model: Sonnet, and Haiku for what runs in the background, where the
+  graphics card and the services with a free part come first.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: choosing the models without knowing the names of the parts.

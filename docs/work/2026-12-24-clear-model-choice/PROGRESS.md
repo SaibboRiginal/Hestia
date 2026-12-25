@@ -28,4 +28,6 @@
 - [x] «Remove this service» and «Remove the key» ask their question in the guided setup too (the hosts were only in the shell)
 - [x] «Save and try» with the Claude limit used up: access good, back at the hour Claude says; same words read by the chat and the developments
 - [x] Heading in plain words
-- [ ] Remove and order the models without opening anything, and what fills the lists: drawing shown, waiting for his choice
+- [x] Drawings shown, his choice: clean like A, order for each job
+- [x] Remove and order without opening anything, new words, lists filled without Opus and with the free services first in the background
+- [x] Every button pressed on the test bench, computer and phone; `first_setup.py` and `flows_release.py` follow the new page

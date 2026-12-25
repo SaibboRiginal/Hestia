@@ -51,8 +51,15 @@ def test_nothing_connected_changes_nothing_and_cannot_go_on(home):
 def test_claude_alone_gives_each_job_its_size(home):
     home["up"] = {"claude"}
     assert model_start.fill()
-    assert _steps("chat") == [("claude", "sonnet")] and _steps("code") == [("claude", "opus")] and _steps("fast") == [("claude", "haiku")]
+    assert _steps("chat") == [("claude", "sonnet")] and _steps("code") == _steps("strong") == [("claude", "sonnet")] and _steps("fast") == [("claude", "haiku")]
     assert model_start.confirm()["ok"]
+
+
+def test_the_background_work_uses_the_free_service_first(home):
+    home["up"] = {"claude", "gemini"}
+    model_start.fill()
+    assert _steps("fast")[0][0] == "gemini" and _steps("fast")[-1] == ("claude", "haiku")
+    assert not any(m == "opus" for name in model_choice.JOBS for _, m in _steps(name))
 
 
 def test_the_next_service_joins_the_untouched_lists_only(home):
