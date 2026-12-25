@@ -138,12 +138,12 @@ def after(page: Page) -> None:
     until("every module is on again by itself", lambda: not down(), 300)
     until("the site answers", lambda: urllib.request.urlopen(WEB, timeout=5).status == 200, 120)
     state = until("the choices are still there", kept, 120)
-    assert state["completed"] and state["backup"] and state["recipe"], state
+    assert state["completed"] and state["backup"] and state["recipe"], "a choice of the setup is gone"
     page.goto(WEB)
     page.wait_for_timeout(6000)
     assert "/setup" not in page.url, "the setup starts again"
     page.screenshot(path=SHOTS / "after.png")
-    print("ok  all on again, nothing lost", state)
+    print("ok  all on again, nothing lost")
 
 
 def main() -> int:
