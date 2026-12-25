@@ -25,6 +25,10 @@ class GoogleMailAuthError(Exception):
     (or falls back to IMAP when configured).
     """
 
+
+class GoogleMailApiOff(GoogleMailAuthError):
+    """The Gmail API is not enabled in the owner's Google Cloud project: signing in again would not help."""
+
 try:
     from google.oauth2 import service_account
     from google.oauth2.credentials import Credentials
@@ -657,6 +661,11 @@ class GoogleMailProvider:
     def can_send(self) -> bool:
         return self.is_available() and GMAIL_SEND_SCOPE in self._scopes
 
+    @property
+    def scope_missing(self) -> bool:
+        """Google is linked, but reading the mail was not granted on its page."""
+        return "scope" in str(self._init_error or "") and "not granted" in str(self._init_error)
+
     def status(self) -> dict:
         return {"available": self.is_available(), "can_send": self.can_send,
                 "error": None if self.is_available() else self._init_error}
@@ -681,6 +690,8 @@ class GoogleMailProvider:
 
     def _auth_error(self, exc) -> GoogleMailAuthError:
         logger.error("event=gmail_auth_failed status=%s reason=%s", exc.resp.status, exc)
+        if any(w in str(exc) for w in ("accessNotConfigured", "has not been used", "it is disabled")):
+            return GoogleMailApiOff(f"Gmail API not enabled in the Google project ({exc.resp.status})")
         return GoogleMailAuthError(
             f"Gmail API returned {exc.resp.status}: insufficient permissions or revoked token. "
             "Re-authorize Google (calendar + gmail.readonly).")

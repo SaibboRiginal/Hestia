@@ -4,7 +4,7 @@ import { ButtonComponent, IconComponent, SpinnerComponent, ToastService } from '
 import { AppearanceService } from '../../services/appearance.service';
 import { MascotService } from '../../services/mascot.service';
 import { MetisService } from '../../services/metis.service';
-import { HestiaNotification, NotificationsService, noEmoji, plain } from '../../services/notifications.service';
+import { HestiaNotification, NotificationsService, lines, noEmoji, plain } from '../../services/notifications.service';
 import { TodayFact, TodayItem, TodayOffer, TodayService } from '../../services/today.service';
 import { toneOf } from '../../layout/nav.service';
 import { PluginsService } from '../plugins/plugins.service';
@@ -80,7 +80,7 @@ const LEFT = 24, RIGHT = 76;
           </section>
         }
         @if (today.view(); as v) {
-          @if (v.loose.length || v.done.length || v.offers.length) {
+          @if (v.loose.length || v.done.length || offers().length) {
             <section class="card">
               @if (v.loose.length) {
                 <h2>{{ "During the day" | tr }}</h2>
@@ -90,7 +90,7 @@ const LEFT = 24, RIGHT = 76;
                 <h2>{{ "So far" | tr }}</h2>
                 <ul class="facts">@for (f of v.done; track f.module + f.text) { <li><hx-icon [name]="f.icon || 'check'" [size]="17" /><span>{{ f.text }}</span></li> }</ul>
               }
-              @if (v.offers.length) { <div class="offers">@for (o of v.offers; track o.module + o.label) { <button hx-btn size="sm" variant="secondary" (click)="offer(o)">{{ o.label }}</button> }</div> }
+              @if (offers().length) { <div class="offers">@for (o of offers(); track o.module + o.label) { <button hx-btn size="sm" variant="secondary" (click)="offer(o)">{{ o.label }}</button> }</div> }
             </section>
           }
           @if (v.handled.length) {
@@ -129,7 +129,7 @@ const LEFT = 24, RIGHT = 76;
     .facts li { position: static; width: auto; border: 0; background: none; display: flex; gap: 10px; padding: 5px 0; font-size: 14.5px; line-height: 1.4; color: var(--text-2); overflow-wrap: anywhere; } .facts hx-icon { color: var(--text-3); flex: none; margin-top: 2px; } .facts [data-tone=warning] hx-icon { color: var(--warning); }
     .facts span, .facts a { min-width: 0; } .facts a:hover { text-decoration: underline; }
     .need { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--border); flex-wrap: wrap; } .need:first-of-type { border-top: 0; }
-    .need > i { width: 4px; align-self: stretch; border-radius: 2px; background: var(--h); } .need .tx { flex-basis: calc(100% - 20px); font-size: 14.5px; } .need small { font-size: 13px; }
+    .need > i { width: 4px; align-self: stretch; border-radius: 2px; background: var(--h); } .need .tx { flex-basis: calc(100% - 36px); font-size: 14.5px; padding: 6px 8px; margin: -6px 0 -6px -8px; border-radius: var(--radius-md); } .need .tx:hover { background: var(--surface-2); } .need small { font-size: 13px; }
     .nb { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 16px; } .all { display: inline-block; margin-top: 8px; font-size: 14px; color: var(--accent); }
     .offers { display: flex; flex-wrap: wrap; gap: 8px; } ul + .offers { padding-top: 14px; } .none { color: var(--text-3); font-size: 15px; } .center { display: grid; place-items: center; padding: 40px; }
     @media (max-width: 1080px) { .cols, .cols:not(:has(.card)) { grid-template-columns: minmax(0, 720px); justify-content: center; } }
@@ -177,6 +177,11 @@ export class DayViewComponent {
   });
   readonly waiting = computed(() => this.open().length);
   readonly pending = computed(() => this.open().slice(0, SHOWN));
+  /** What the areas offer in the evening, without what a notice above already has as a button (the recap's own). */
+  readonly offers = computed(() => {
+    const said = new Set(this.pending().flatMap(n => this.buttons(n).map(a => this.clean(a.label))));
+    return (this.today.view()?.offers ?? []).filter(o => !said.has(this.clean(o.label)));
+  });
 
   constructor() {
     // A long path opens where the day is, not at its beginning.
@@ -222,7 +227,7 @@ export class DayViewComponent {
   clean(label: string): string { return noEmoji(label); }
   title(n: HestiaNotification): string { return noEmoji(n.title || '') || plain(n.message).slice(0, 90); }
   text(n: HestiaNotification): string {
-    const t = plain(n.message), head = this.title(n);
+    const t = lines(n.message), head = this.title(n);
     return t.startsWith(head) ? t.slice(head.length).replace(/^[\s:.·-]+/, '') : t;
   }
   /** Answered here with the notice's own buttons; many choices, a question or a secret open the notice. */

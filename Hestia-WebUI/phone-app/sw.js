@@ -6,7 +6,7 @@
 importScripts('store.js');
 const BASE = new URL('./', self.registration.scope).pathname;
 const OWN = 'hestia-door-v1', DATA = 'hestia-data-v1', PICTURES = 'hestia-pictures-v1', STATE = 'hestia-state';
-const FILES = ['index.html', 'connect.js', 'connect.css', 'hestia.js', 'store.js', 'app.webmanifest', 'locales/it.json', 'locales/it.webmanifest', 'icon-192.png', 'icon-512.png', 'permission.svg'];
+const FILES = ['index.html', 'google.html', 'google.js', 'connect.js', 'connect.css', 'hestia.js', 'store.js', 'app.webmanifest', 'locales/it.json', 'locales/it.webmanifest', 'icon-192.png', 'icon-512.png', 'permission.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(OWN).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
@@ -113,6 +113,7 @@ async function open(url) {
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (url.origin !== self.location.origin) return;
+  if (e.request.mode === 'navigate' && url.pathname === BASE + 'google.html') { e.respondWith(own('google.html').then(r => r || fetch(e.request))); return; }
   if (e.request.mode === 'navigate') { e.respondWith(open(url)); return; }
   const inside = url.pathname.startsWith(BASE) ? url.pathname.slice(BASE.length) : '';
   if (FILES.includes(inside)) { e.respondWith(own(inside).then(r => r || fetch(e.request))); return; }

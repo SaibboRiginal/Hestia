@@ -17,7 +17,7 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', write: false,
 });
 writeFileSync(out, outputFiles[0].text);
-const { AssistantBrain, Body, freeSpot, PetBrain, REACH, Together, bodyBox, firstStep, pick } = await import(pathToFileURL(out).href);
+const { AssistantBrain, Body, freeSpot, PetBrain, REACH, Together, bodyBox, firstStep, pick, waitingSpot } = await import(pathToFileURL(out).href);
 
 const P = (id, x1, x2, y) => ({ id, x1, x2, y, el: {} });
 const bounds = { x1: 20, x2: 1180, floor: 798 };
@@ -290,4 +290,48 @@ test('the size of a character is that of its body, not of its frame', () => {
   for (let y = 10; y < 28; y++) for (let x = 7; x < 15; x++) px[(y * w + x) * 4 + 3] = 255;
   assert.deepEqual(bodyBox(px, w, h), { tall: 18, reach: 5 });
   assert.equal(bodyBox(new Uint8Array(w * h * 4), w, h), null);
+});
+
+test('she does not fly at every change of the page: her place is kept while it is free, home is taken back later', () => {
+  const area = { left: 0, right: 1200, top: 0, bottom: 800 }, home = { x: 1138, y: 740 };
+  const send = { left: 1100, right: 1180, top: 720, bottom: 760 }, other = { left: 1100, right: 1180, top: 760, bottom: 790 };
+  const first = waitingSpot(home, null, 60, 100, [send], area, 0, 10);
+  assert.ok(first.aside && first.freeAt === 0);
+  assert.equal(waitingSpot(home, first.aside, 60, 100, [send, other], area, 0, 12).aside, first.aside);      // another button at home: she stays
+  const free = waitingSpot(home, first.aside, 60, 100, [], area, 0, 14);
+  assert.equal(free.aside, first.aside);
+  assert.equal(waitingSpot(home, first.aside, 60, 100, [], area, free.freeAt, 21).aside, null);
+});
+
+test('the page scrolls under her seat: she goes along without flying', () => {
+  const her = new AssistantBrain();
+  her.settle(1100, 700); her.aside = { x: 400, y: 100 }; her.x = 400; her.y = 100;
+  her.carry(0, -60);
+  her.tick(1 / 60, 1, null, null);
+  assert.ok(Math.abs(her.y - 40) < 1 && !her.flying);
+});
+
+test('a page made only of cards to press: the pet still finds where to go', () => {
+  const cards = [100, 180, 260, 340].map((y, i) => P(20 + i, 20, 390, y));
+  const body = standing(cards, 20, 60), brain = new PetBrain(body);
+  brain.pace = 'wild';
+  brain.hand.size = { w: 50, h: 50 };
+  const controls = cards.map(c => ({ left: c.x1, right: c.x2, top: c.y, bottom: c.y + 72 }));
+  let away = false;
+  for (let t = 1; t < 60 && !away; t += 1 / 60) { brain.tick(1 / 60, senses({ now: t, platforms: cards, controls, assistant: null })); away = !!body.on && body.on.id !== 20; }
+  assert.ok(away);
+});
+
+test('a block against the side of the window: the pet never walks on the spot', () => {
+  REACH.x1 = 23; REACH.x2 = 389;
+  try {
+    const phone = [P(1, 0, 412, 797), P(24, 20, 61, 106), P(10, 20, 392, 130), P(11, 20, 392, 238)], limits = { x1: 23, x2: 389, floor: 797 };
+    const b = standing(phone, 24, 40);
+    b.go({ platform: 1, x: 328 }, true);
+    for (let t = 0; t < 12 && (b.goal || !b.on); t += 1 / 90) b.tick(1 / 90, phone, limits);
+    assert.equal(b.on?.id, 1);
+    b.go({ platform: 1, x: 5 }, true);                                                    // a place it cannot reach
+    for (let t = 0; t < 6 && b.goal; t += 1 / 90) b.tick(1 / 90, phone, limits);
+    assert.equal(b.goal, null);
+  } finally { REACH.x1 = -Infinity; REACH.x2 = Infinity; }
 });

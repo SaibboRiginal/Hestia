@@ -515,3 +515,5 @@ learned, the memory review, the docs check) reached no client. Its area in the c
 only gives a step its hour; a step without one stands in its part of the day (face, clothes, …). What was not done and is over leaves without a trace.
 `POST /api/athena/day/do|undo|skip` passes a tap to the module; «not today» of a step without its own call is kept here until midnight. Tool `day_step` (chat and
 Telegram: «face done», «no gym today»). Agenda job `athena.today.prepare`, every day 06:15, silent: the day and its sentence are ready when he opens them.
+
+**2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): in the diary a notice with a `connection` action opens that card in Connections and begins the sign-in, instead of only marking the notice.

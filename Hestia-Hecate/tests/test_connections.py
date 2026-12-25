@@ -170,21 +170,28 @@ def test_outlook_app_then_microsoft_code_then_connected(world, monkeypatch):
     assert again["state"] == "connected"
 
 
-def test_gmail_instant_notices_card_saves_settings_and_the_account(world, monkeypatch):
+def test_gmail_instant_notices_are_an_optional_part_of_google(world, monkeypatch):
+    """2026-12-24: two entries («Google» and the instant notices) confused the owner: one, with the extra inside."""
     monkeypatch.delenv("HECATE_KEY_GMAIL_PUBSUB_ACCOUNT", raising=False)
     settings, restarted = FakeSettings(), []
     status = {"configured": False}
-    world["hub"].register(connections.GmailPushConnector(
+    google = world["hub"].get("google")
+    google.instant = connections.GmailInstant(
         settings=settings, topic_key="hecate.gmail.push_topic", subscription_key="hecate.gmail.push_subscription",
-        status=lambda: dict(status), restart=lambda: restarted.append(1), connections=world["hub"]))
-    c = world["c"]
-    url = "/api/gateway/connections/gmail_push"
+        status=lambda: dict(status), restart=lambda: restarted.append(1), connections=world["hub"])
+    c, url = world["c"], "/api/gateway/connections/google"
+    world["g"].s.update(client_set=True, linked=True)
+    row = c.get("/api/gateway/connections").json()["items"][0]
+    assert row["state"] == "connected" and row["step"] is None and "instant" in [a["id"] for a in row["actions"]]
+    assert c.post(f"{url}/cancel").json()["item"]["state"] == "connected"
+    row = c.post(f"{url}/instant").json()["item"]
+    assert row["state"] == "connected" and [f["name"] for f in row["step"]["fields"]] == ["topic", "subscription", "account"]
     assert c.post(url, json={"values": {"topic": "x", "subscription": "y"}}).status_code == 422
     good = {"topic": "projects/p/topics/t", "subscription": "projects/p/subscriptions/s"}
     assert "JSON" in c.post(url, json={"values": good}).json()["detail"]
     assert c.post(url, json={"values": {**good, "account": '{"type": "user"}'}}).status_code == 422
     r = c.post(url, json={"values": {**good, "account": '{"type": "service_account", "private_key": "-----BEGIN KEY-----"}'}})
-    assert r.status_code == 200 and restarted == [1]
+    assert r.status_code == 200 and restarted == [1] and r.json()["item"]["step"] is None
     assert settings.values == {"hecate.gmail.push_topic": "projects/p/topics/t",
                                "hecate.gmail.push_subscription": "projects/p/subscriptions/s"}
     import base64
@@ -192,10 +199,27 @@ def test_gmail_instant_notices_card_saves_settings_and_the_account(world, monkey
     raw = world["saved"]["HECATE_KEY_GMAIL_PUBSUB_ACCOUNT"]
     assert " " not in raw and json.loads(base64.b64decode(raw))["type"] == "service_account"
     status.update(configured=True, active=True)
-    row = [i for i in c.get("/api/gateway/connections").json()["items"] if i["id"] == "gmail_push"][0]
-    assert row["state"] == "connected" and row["in_setup"] is False
-    c.delete(url)
+    assert "instant_off" in [a["id"] for a in c.get("/api/gateway/connections").json()["items"][0]["actions"]]
+    c.post(f"{url}/instant_off")
     assert settings.values["hecate.gmail.push_topic"] == "" and world["saved"]["HECATE_KEY_GMAIL_PUBSUB_ACCOUNT"] == ""
+
+
+def test_the_card_tells_the_connector_where_the_browser_is(world):
+    from hestia_common.connections import browser_address
+    seen, first = [], world["g"].initiate
+    world["hub"].get("google")._initiate = lambda: seen.append(browser_address()) or first()
+    url = "/api/gateway/connections/google/again"
+    for b in ("http://hestia.local:19015/", "https://saibboriginal.github.io/Hestia/", "javascript:alert(1)", "http://a@b/", "http://x/" + "a" * 300, ""):
+        world["c"].post(url, params={"browser": b})
+    assert seen == ["http://hestia.local:19015/", "https://saibboriginal.github.io/Hestia/", "", "", "", ""]
+
+
+def test_an_answer_of_google_never_starts_a_new_sign_in(world):
+    """Coming back when nothing waits any more: the reason, not another page of Google."""
+    g = world["g"]
+    g.s.update(client_set=True)
+    g.initiate = None
+    assert world["c"].post("/api/gateway/connections/google", json={"values": {"code": "no"}}).status_code == 422
 
 
 class FakeMcpHTTP:
@@ -243,7 +267,7 @@ def test_google_can_be_unlinked_and_every_form_can_be_cancelled(world):
     """2026-12-22 review: Google had no «Unlink»; «Change Google Cloud access» and Garmin's code had no way back."""
     c, g = world["c"], world["g"]
     g.s.update(client_set=True, linked=True)
-    assert [a["id"] for a in _card(world, "google")["actions"]] == ["again", "forget"]
+    assert [a["id"] for a in _card(world, "google")["actions"]] == ["again", "client", "forget"]
     assert c.delete("/api/gateway/connections/google").json()["item"]["state"] == "not_connected"
     r = c.post("/api/gateway/connections/google/client").json()["item"]
     assert r["step"]["fields"] and [a["id"] for a in r["actions"]] == ["cancel"]

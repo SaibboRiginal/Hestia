@@ -15,13 +15,16 @@ export type Step =
 
 export const GRAVITY = 1900;
 /** What the legs can do, in px. */
-export const REACH = { up: 340, across: 330, margin: 10 };
+export const REACH = { up: 340, across: 330, margin: 10,
+  /** The sides of the window for the middle of the body: no step is planned beyond them, or it would push against the glass for ever. */
+  x1: -Infinity, x2: Infinity };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** The part of a platform where the feet can stand. */
 export const inner = (p: Platform): [number, number] => {
   const m = Math.min(REACH.margin, (p.x2 - p.x1) / 2);
-  return [p.x1 + m, p.x2 - m];
+  const a = Math.max(p.x1 + m, REACH.x1), b = Math.min(p.x2 - m, REACH.x2);
+  return a <= b ? [a, b] : a > p.x2 - m ? [a, a] : [b, b];
 };
 
 /** Speed of a jump that starts here and lands `dx` px further and `up` px higher (negative = lower). */
@@ -50,7 +53,7 @@ export function move(a: Platform, b: Platform, x: number): { step: Exclude<Step,
   // Down: step off an edge when the other block is right below it.
   for (const edge of [a.x1, a.x2].sort((p, q) => Math.abs(p - x) - Math.abs(q - x))) {
     const out = edge === a.x1 ? edge - 14 : edge + 14;
-    if (down > 6 && out > b.x1 && out < b.x2) {
+    if (down > 6 && out > b.x1 && out < b.x2 && out >= REACH.x1 && out <= REACH.x2) {
       return { step: { kind: 'drop', from: out, to: { platform: b.id, x: out }, through: false }, cost: Math.abs(x - edge) + down * .4 + 20 };
     }
   }

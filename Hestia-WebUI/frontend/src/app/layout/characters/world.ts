@@ -4,7 +4,10 @@ export interface Box { left: number; right: number; top: number; bottom: number 
 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more. */
 const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-live-overlay, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
-const SOLID = new Set(['BUTTON', 'IMG', 'INPUT', 'SELECT', 'H1', 'H2', 'H3', 'VIDEO', 'CANVAS', 'TABLE']);
+/** Seen whatever their style says. */
+const SOLID = new Set(['IMG', 'VIDEO']);
+/** Without a box of their own the feet go on what is written or drawn in them, never on an edge nobody sees. */
+const WRITTEN = new Set(['H1', 'H2', 'H3', 'BUTTON', 'A']);
 const CONTROL = new Set(['BUTTON', 'A', 'INPUT', 'SELECT']);
 const SKIP = new Set(['SCRIPT', 'STYLE', 'SVG', 'svg', 'TEMPLATE', 'OPTION', 'PATH', 'BR']);
 const MAX_ELEMENTS = 2500;
@@ -49,7 +52,7 @@ export class World {
     const barBox = bar?.getBoundingClientRect();
     this.floor = barBox && barBox.height > 0 ? barBox.top : vh - 2;
     const zones: Box[] = [], controls: Box[] = [], fresh: Element[] = [], head = Math.max(HEAD, height + 6);
-    const raw: { el: Element; r: Box }[] = [];
+    const raw: { el: Element; r: Box; edge: Box }[] = [];
     let left = MAX_ELEMENTS;
     const visit = (el: Element, next: Element[]): void => {
       if (left-- <= 0 || SKIP.has(el.tagName) || el.matches(OFF)) return;
@@ -59,7 +62,10 @@ export class World {
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
       if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14
-          && !(r.width > this.width * .9 && r.height > vh * .8) && this.solid(el, r)) raw.push({ el, r });
+          && !(r.width > this.width * .9 && r.height > vh * .8)) {
+        const edge = this.solid(el, r) ? r : WRITTEN.has(el.tagName) ? this.inside(el) : null;
+        if (edge && edge.right - edge.left >= this.narrowest && edge.top > head) raw.push({ el, r, edge });
+      }
       for (const c of (el as HTMLElement).shadowRoot?.children ?? []) next.push(c);
       if (el.tagName !== 'BUTTON' && el.tagName !== 'SELECT' && !(el.tagName === 'A' && r.height < 70)) for (const c of el.children) next.push(c);
     };
@@ -69,7 +75,7 @@ export class World {
     if (typing && /^(INPUT|SELECT)$/.test(typing.tagName)) zones.push(typing.getBoundingClientRect());
     this.zones = zones;                                                // `cut` reads them
 
-    raw.sort((a, b) => (b.r.right - b.r.left) - (a.r.right - a.r.left));
+    raw.sort((a, b) => (b.edge.right - b.edge.left) - (a.edge.right - a.edge.left));
     const out: Platform[] = [], kept = new Map<number, Kept>();
     const add = (el: Element | null, id: number, x1: number, x2: number, y: number, top: Box | null) => {
       let part = 0;
@@ -77,20 +83,20 @@ export class World {
         if (b - a < this.narrowest) continue;
         const pid = id + part++ * .1;                                   // pieces of one block keep their number
         out.push({ id: pid, x1: a, x2: b, y, el });
-        if (el && top) kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: 0 });
+        if (el && top) kept.set(pid, { el, dx1: a - top.left, dx2: b - top.left, dy: y - top.top });
       }
     };
     let looked = 0;
-    for (const { el, r } of raw) {
+    for (const { el, r, edge } of raw) {
       if (out.length >= MAX_PLATFORMS) break;
       // A child with the same edge as its parent is the same platform.
-      if (out.some(p => Math.abs(p.y - r.top) < 7 && p.x1 <= r.left + 6 && p.x2 >= r.right - 6)) continue;
+      if (out.some(p => Math.abs(p.y - edge.top) < 7 && p.x1 <= edge.left + 6 && p.x2 >= edge.right - 6)) continue;
       if (++looked % 6 === 0) yield;
-      if (!this.onTop(el, r)) continue;
+      if (!this.onTop(el, edge)) continue;
       let id = this.ids.get(el);
       if (!id) { id = this.seq++; this.ids.set(el, id); }
       if (!this.known.has(el)) { this.known.add(el); if (!this.first) fresh.push(el); }
-      add(el, id, Math.max(0, r.left), Math.min(this.width, r.right), r.top, r);
+      add(el, id, Math.max(0, edge.left), Math.min(this.width, edge.right), edge.top, r);
     }
     add(null, 1, 0, this.width, this.floor, null);
     // The message box takes the whole ground and there is nothing else: then on its edge, never nowhere.
@@ -122,7 +128,7 @@ export class World {
       if (!k) continue;
       const r = k.el.getBoundingClientRect();
       if (!k.el.isConnected || r.height === 0 || r.top < 20 || r.top > this.floor) { p.y = -9999; continue; }   // gone: whoever is on it falls
-      p.x1 = r.left + k.dx1; p.x2 = Math.min(r.right, r.left + k.dx2); p.y = r.top;
+      p.x1 = r.left + k.dx1; p.x2 = Math.min(r.right, r.left + k.dx2); p.y = r.top + k.dy;
     }
   }
 
@@ -160,14 +166,27 @@ export class World {
     return [...out];
   }
 
-  /** Something you can see the edge of: a control, a title, a picture, or a box with a border, a colour or a shadow. */
+  /** Something you can see the edge of: a picture, or a box with a border, a colour or a shadow. */
   private solid(el: Element, r: Box): boolean {
-    if (SOLID.has(el.tagName) || (el.tagName === 'A' && r.bottom - r.top >= 24)) return true;
+    if (SOLID.has(el.tagName)) return true;
     const s = getComputedStyle(el);
     if (s.visibility === 'hidden' || +s.opacity < .2) return false;
     if (parseFloat(s.borderTopWidth) > 0 && s.borderTopStyle !== 'none' && alpha(s.borderTopColor) > .05) return true;
     if (r.bottom - r.top > window.innerHeight * .92) return false;      // side columns: their top is the window's
     return alpha(s.backgroundColor) > .08 || s.backgroundImage !== 'none' || s.boxShadow !== 'none';
+  }
+
+  /** The first line of what is written or drawn in a block without a box: from the top of its letters or of its icon. */
+  private inside(el: Element): Box | null {
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const all = [...range.getClientRects()].filter(q => q.width > 1 && q.height > 1);
+    if (!all.length) return null;
+    const up = all.reduce((a, b) => (b.top < a.top ? b : a)), line = all.filter(q => q.top < up.bottom - up.height * .4);
+    const icon = el.querySelector('svg, img, hx-icon, hxk-icon')?.getBoundingClientRect();
+    const letters = up.top + parseFloat(getComputedStyle(el).fontSize) * .22;            // the line starts above its capitals
+    const top = icon && icon.height && Math.abs(icon.top - up.top) < up.height ? Math.min(icon.top, letters) : letters;
+    return { left: Math.min(...line.map(q => q.left)), right: Math.max(...line.map(q => q.right)), top, bottom: up.bottom };
   }
 
   /** The edge is really in view: not scrolled under a header, not covered by a dialog. */

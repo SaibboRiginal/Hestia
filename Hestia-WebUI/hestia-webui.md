@@ -212,6 +212,11 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - `hand.ts`: the pointer as a character sees it. Passing = the pet turns to look; stopped close = a paw (at most every 9 s); stopped
     overhead = a hop; stroked = it purrs; a click = a caress, then a hop, then (6 in 5 s) it sulks and leaves; after a click it runs along with the
     pointer for at most 6 s; a click on an empty place calls it; shaken in the hand it is dizzy; shaken in front of it = it runs after it, and gives up when the game stops. A pointer used for work is never chased.
+  - 2026-12-24, after the owner's test: a menu entry, a title or a button without a box counts as a block only for what
+    is written in it (`World.inside`), never for an edge nobody sees; no step is planned beyond the sides of the window
+    (`REACH.x1/x2`) and a body that does not advance gives up; on a page made only of cards the pet may stand over a card.
+    The assistant goes from home to the seat of a page and back by fading (`moveUnseen`), rides its seat while the page
+    scrolls (`carry`) and keeps the place it moved aside to while that is free (`waitingSpot`): flights are for errands.
   - `assistant-brain.ts`: floats, so it can stay anywhere; it keeps the place where the owner drops it
     (`webui.look.characters`, shares of the window). It shows what the assistant is doing (thinking, talking,
     listening, sleeping from presence), never stays on top of
@@ -828,7 +833,7 @@ The `agent` frame passes through `ChatHub` (`OracleEvent` fields `agent_id`, `mo
 Home services, with search past 6 and a «Test» button on each card. `<hx-connections>` creates the SDK element
 `<hxk-connections>` with one host per module (its own `api_prefix` through the plugin proxy), also used by the
 guided setup. `?open=<module>.<id>` opens one card: Ctrl+K lists every connection (searched by what it does and its
-keywords), a plugin calls `host.openConnection(id)`, and a setting declared with `editor="connection:<module>.<id>"`
+keywords), a plugin calls `host.openConnection(id, start?)` (`&start=1`: the sign-in begins at once, once), and a setting declared with `editor="connection:<module>.<id>"`
 shows its value with «Edit in Connections» instead of a field. `/p/hecate/devices` redirects to `/connections`
 (Hecate's old «Dispositivi» page is gone). `PluginCatalog.Types` includes `connection`.
 
@@ -890,6 +895,8 @@ door and never data. The pages are those of the installed Hestia:
   worker cannot reach the home network; texts, catalog and settings answer with the last copy after 0.4 s; pictures of the modules that
   declare `offline` are kept (300 MB, the oldest leave first, read again once a day); notifications.
 - `store.js`: key, addresses, Hestia's public key (IndexedDB `hestia-app`). Texts: `locales/<lang>.json`.
+- `google.html` + `google.js`: where Google sends the browser after the consent (Hecate `RETURN_PAGE`); it brings the owner
+  back to the site they were using, `/connections?open=hecate.google&back=…` (dossier `2026-12-24-real-test-fixes`).
 - In the frontend `core/phone-app.ts` (`phoneApp`, `null` on the plain site): entering, chat socket (one-use ticket), place.
   A path of the page is read with `pagePath()`, never `location.pathname`.
 

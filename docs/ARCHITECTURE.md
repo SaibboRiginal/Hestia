@@ -194,7 +194,7 @@ Provider access model (single entry point):
 - **Mail watcher (one per mailbox):** Chronos job `hecate.mail_watch` (default every 15 min, Themis
   `hecate.mail.watch_interval`) → Gmail history API (`historyId` cursor in `data/mail_watch.json`; expired → `[🔄]`
   search fallback). Optional real push: Gmail `users.watch` + Pub/Sub **streaming pull** (no public URL needed, linked
-  from the «Gmail instant notices» card in Connections, renewed by `hecate.mail_watch_renew`); then the check slows to a safety net
+  from «New emails at once» in the Google card of Connections, renewed by `hecate.mail_watch_renew`); then the check slows to a safety net
   (`hecate.mail.safety_interval`). New mails go to Iris `POST /api/email/incoming`. Hecate never decides who gets a mail.
 - **Weather** (Open-Meteo, free, no key): `/api/gateway/weather/now|forecast|at|place|places`, tools
   `weather_now`/`weather_forecast` (tool domain `weather`). Places come from the personal setting

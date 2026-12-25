@@ -29,13 +29,17 @@ interface TestResult { ok: boolean; detail: string; facts: string[]; }
 const GROUPS: [string, string][] = [['account', 'Accounts'], ['device', 'Devices'], ['home_service', 'Home services']];
 
 export class HxkConnections extends LitElement {
-  static properties = { sources: { attribute: false }, place: {}, open: {}, rows: { state: true }, busy: { state: true },
+  static properties = { sources: { attribute: false }, place: {}, open: {}, start: { type: Boolean }, back: {}, rows: { state: true }, busy: { state: true },
                         errors: { state: true }, results: { state: true }, query: { state: true }, down: { state: true } };
   declare sources: ConnectionSource[];
   /** «setup»: only the services offered in the guided setup. */
   declare place: string;
   /** `<module>.<id>` of the card to open (Ctrl+K, «Edit in Connections»). */
   declare open: string;
+  /** Begin the sign-in of the open card at once (the button of a notice): done one time, then false again. */
+  declare start: boolean;
+  /** What a provider's sign-in page answered (its address, after `?`), given to the open card one time, then ''. */
+  declare back: string;
   declare rows: Row[] | null; declare busy: string; declare errors: Record<string, string>;
   declare results: Record<string, TestResult>; declare query: string; declare down: string[];
   private values: Record<string, Record<string, string>> = {};
@@ -58,7 +62,7 @@ export class HxkConnections extends LitElement {
     .body { display: flex; flex-direction: column; gap: 10px; padding: 0 14px 14px 60px; }
     .text { font-size: 13px; color: var(--text-2); line-height: 1.5; margin: 0; }
     .code { font: 600 20px/1.2 var(--font-mono, monospace); letter-spacing: .12em; color: var(--text); }
-    ol, ul { margin: 0 0 0 18px; padding: 0; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+    ol, ul { margin: 0 0 0 18px; padding: 0; font-size: 13px; color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
     a { color: var(--accent); }
     .err { font-size: 13px; color: var(--danger); margin: 0; }
     .res { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--surface-2); }
@@ -73,7 +77,7 @@ export class HxkConnections extends LitElement {
 
   constructor() {
     super();
-    this.sources = []; this.place = ''; this.open = ''; this.rows = null; this.busy = ''; this.errors = {};
+    this.sources = []; this.place = ''; this.open = ''; this.start = false; this.back = ''; this.rows = null; this.busy = ''; this.errors = {};
     this.results = {}; this.query = ''; this.down = [];
   }
 
@@ -82,6 +86,20 @@ export class HxkConnections extends LitElement {
   updated(changed: Map<string, unknown>) {
     const key = (this.sources || []).map(s => s.module).join(',') + '|' + this.place;
     if ((changed.has('sources') || changed.has('place')) && key !== this.loaded) { this.loaded = key; void this.load(); }
+    else if (this.start || this.back) this.begin();
+  }
+
+  /** The button that links the open card, pressed for the owner: its form when there is nothing to type, else «Link again». */
+  private begin() {
+    const row = (this.start || this.back) && (this.rows || []).find(i => i.key === this.open);
+    if (!row) return;                      // still loading: `load` comes back here
+    const answer = this.back;
+    this.start = false; this.back = '';
+    if (answer) { void this.send(row, 'POST', '', { values: { code: answer } }); return; }
+    const again = row.actions.find(a => a.id === 'again');
+    if (row.step?.kind === 'form' && !row.step.fields.length) this.submit(row);
+    else if (row.state === 'connected' && again) void this.act(row, again);
+    else if (row.step?.kind === 'wait' && row.step.url) window.open(row.step.url, '_blank', 'noopener');     // begun before and left there
   }
 
   /** Re-read every module (the page calls it on «visible» / «refresh»). */
@@ -103,6 +121,7 @@ export class HxkConnections extends LitElement {
     }
     this.rows = rows;
     this.down = down;
+    this.begin();
     this.poll();
   }
 
@@ -123,7 +142,8 @@ export class HxkConnections extends LitElement {
   private async send(row: Row, method: 'POST' | 'DELETE', path: string, body?: unknown) {
     this.busy = row.key + path;
     this.errors = { ...this.errors, [row.key]: '' };
-    const r = await row.src.host.api(method, `${row.src.path}/${row.id}${path}`, body === undefined ? undefined : { body });
+    const r = await row.src.host.api(method, `${row.src.path}/${row.id}${path}`,
+      { ...(method === 'POST' ? { query: { browser: document.baseURI } } : {}), ...(body === undefined ? {} : { body }) });
     this.busy = '';
     if (!r.ok) { this.errors = { ...this.errors, [row.key]: r.data?.detail || r.error || tr('Failed: try again.') }; return; }
     if (r.data?.open_url) window.open(r.data.open_url, '_blank', 'noopener');

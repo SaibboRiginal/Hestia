@@ -11,7 +11,7 @@ import time
 from datetime import datetime
 from typing import Any
 
-from providers.google import GoogleMailAuthError, GoogleMailProvider, is_revoked, is_transient
+from providers.google import GoogleMailApiOff, GoogleMailAuthError, GoogleMailProvider, is_revoked, is_transient
 
 RETRY_SECONDS = 60
 
@@ -24,10 +24,15 @@ class MailUnavailable(Exception):
         self.auth_required = auth_required
 
 
+def _refused(exc: Exception) -> MailUnavailable:
+    return MailUnavailable(str(exc), auth_required=not is_transient(exc))
+
+
 class MailGateway:
     def __init__(self) -> None:
         self._gmail: GoogleMailProvider | None = None
         self._built_at = 0.0
+        self._refusal = ""
         self._lock = threading.Lock()
 
     def gmail(self) -> GoogleMailProvider:
@@ -45,8 +50,28 @@ class MailGateway:
         with self._lock:
             self._gmail = None
 
+    def note(self, exc: Exception | None = None) -> None:
+        """What Gmail answered last (``None`` = it worked): a saved access can be there and still be refused."""
+        if exc is None:
+            self._refusal = ""
+        elif isinstance(exc, GoogleMailApiOff):
+            self._refusal = "api_off"
+        elif (isinstance(exc, GoogleMailAuthError) and not is_transient(exc)) or is_revoked(exc):
+            self._refusal = "access"
+
+    def trouble(self) -> str:
+        """Why the mail cannot be read: ``""`` (it can, or Google is only away) · ``scope`` (Google is linked without
+        the mail) · ``api_off`` (Gmail API not enabled in the project) · ``access`` (to link again)."""
+        gmail = self.gmail()
+        if gmail.is_available():
+            return self._refusal
+        if is_transient(gmail._init_error):
+            return ""
+        return "scope" if gmail.scope_missing else "access"
+
     def _problem(self, exc: Exception, what: str) -> MailUnavailable:
         """Access taken back by Google while running = to link again; anything else = to try again."""
+        self.note(exc)
         revoked = is_revoked(exc)
         if revoked:
             self.reset()
@@ -63,8 +88,11 @@ class MailGateway:
             error = gmail._init_error or "Gmail not authorized"
             raise MailUnavailable(error, auth_required=not is_transient(error))
         try:
-            return gmail.list_messages(q=q, limit=limit, since=since, full=full), "gmail_api"
+            rows = gmail.list_messages(q=q, limit=limit, since=since, full=full)
+            self.note()
+            return rows, "gmail_api"
         except GoogleMailAuthError as exc:
+            self.note(exc)
             self.reset()
             raise MailUnavailable(str(exc), auth_required=True)
         except Exception as exc:
@@ -80,7 +108,8 @@ class MailGateway:
         except MailUnavailable:
             raise
         except GoogleMailAuthError as exc:
-            raise MailUnavailable(str(exc), auth_required=not is_transient(exc))
+            self.note(exc)
+            raise _refused(exc)
         except Exception as exc:
             raise self._problem(exc, "Gmail API error")
 
@@ -88,7 +117,8 @@ class MailGateway:
         try:
             return self.gmail().get_thread(thread_id)
         except GoogleMailAuthError as exc:
-            raise MailUnavailable(str(exc), auth_required=not is_transient(exc))
+            self.note(exc)
+            raise _refused(exc)
         except Exception as exc:
             raise self._problem(exc, "Gmail API error")
 

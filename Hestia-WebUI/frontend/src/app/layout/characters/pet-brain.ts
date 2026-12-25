@@ -308,13 +308,19 @@ export class PetBrain {
   }
 
   /** Would it stand in front of something to press? */
-  private inTheWay(x: number, y: number, s: Senses): boolean {
+  private inTheWay(x: number, y: number, s: Senses, cards = true): boolean {
     const { w, h } = this.hand.size;
-    return !!s.controls?.some(c => x + w * .35 > c.left && x - w * .35 < c.right && y - 3 > c.top && y - h * .9 < c.bottom);
+    return !!s.controls?.some(c => (cards || c.right - c.left < 130 || c.bottom - c.top < 48) && x + w * .35 > c.left && x - w * .35 < c.right && y - 3 > c.top && y - h * .9 < c.bottom);
   }
 
   /** The block it has not seen for longest, the closer the better, where it is not in the way. */
   private explore(s: Senses): Task | null {
+    // A page made only of cards to press: over a card (a click on the pet presses it), or it would be stuck where it is.
+    const best = this.unseen(s, true) ?? this.unseen(s, false);
+    return best && { act: 'go', goal: best, until: s.now + 14, anim: 'sit', run: this.energy > .55 && !s.calm, why: 'never been there' };
+  }
+
+  private unseen(s: Senses, cards: boolean): Spot | null {
     let best: Spot | null = null, top = 0;
     for (const p of s.platforms) {
       if (p.id === this.body.on?.id || p.x2 - p.x1 < 30 || (this.noWay.get(p.id) ?? 0) > s.now) continue;
@@ -325,11 +331,10 @@ export class PetBrain {
       // Not always the middle: first the side it comes from, a third into the block.
       const w = p.x2 - p.x1, thirds = [p.x1 + w / 3, p.x2 - w / 3, p.x1, p.x2];
       if (this.body.x > (p.x1 + p.x2) / 2) thirds.reverse().push(...thirds.splice(0, 2));
-      const spot = thirds.map(x => this.spotOn(p, x)).find(q => !this.inTheWay(q.x, p.y, s));
+      const spot = thirds.map(x => this.spotOn(p, x)).find(q => !this.inTheWay(q.x, p.y, s, cards));
       if (spot) { top = score; best = spot; }
     }
-    if (!best) return null;
-    return { act: 'go', goal: best, until: s.now + 14, anim: 'sit', run: this.energy > .55 && !s.calm, why: 'never been there' };
+    return best;
   }
 
   private comeClose(s: Senses): Task | null {

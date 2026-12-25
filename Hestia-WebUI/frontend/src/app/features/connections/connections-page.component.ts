@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, viewChild } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { UI } from '../../ui';
@@ -17,7 +17,7 @@ import { ConnectionsComponent } from './connections.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hx-page-header [title]="'Connections' | tr" [subtitle]="'Accounts, devices and programs at home that {assistant} uses: link them and test them here' | tr" />
-    <div class="body"><div class="wrap"><hx-connections [open]="open()" /></div></div>`,
+    <div class="body"><div class="wrap"><hx-connections [open]="open()" [start]="start()" [back]="back()" (started)="begun()" /></div></div>`,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
     .body { padding: 6px var(--page-pad, 20px) 24px; overflow: auto; }
@@ -26,8 +26,18 @@ import { ConnectionsComponent } from './connections.component';
 })
 export class ConnectionsPageComponent {
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private list = viewChild(ConnectionsComponent);
   readonly open = toSignal(this.route.queryParamMap.pipe(map(q => q.get('open') ?? '')), { initialValue: '' });
+
+  /** `&start=1` (the button of a notice): the sign-in of that card begins at once, one time. */
+  readonly start = toSignal(this.route.queryParamMap.pipe(map(q => q.has('start'))), { initialValue: false });
+
+  /** `&back=…`: the owner comes back from the provider's page (phone-app/google.js), with its answer. */
+  readonly back = toSignal(this.route.queryParamMap.pipe(map(q => q.get('back') ?? '')), { initialValue: '' });
+
+  /** Out of the address, or going back to this page would begin it again. */
+  begun(): void { void this.router.navigate([], { queryParams: { start: null, back: null }, queryParamsHandling: 'merge', replaceUrl: true }); }
 
   @HostListener('document:visibilitychange')
   onVisible(): void { if (document.visibilityState === 'visible') this.list()?.reload(); }

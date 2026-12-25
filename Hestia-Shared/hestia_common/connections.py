@@ -32,6 +32,7 @@ import os
 import re
 import threading
 import time
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -47,8 +48,16 @@ STATES = ("connected", "waiting", "not_connected")
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,30}$")
 _ADDRESS_RE = re.compile(r"^https?://[^\s/]+(:\d{1,5})?(/[^\s]*)?$")
 _KEY_OK = re.compile(r"^[\x21-\x7e]{1,4096}$")      # what Hephaestus accepts in a .env line
+_BROWSER_RE = re.compile(r"^https?://[A-Za-z0-9.\-]+(:\d{1,5})?(/[A-Za-z0-9._\-/]*)?$|^https?://\[[0-9A-Fa-f:.]+\](:\d{1,5})?/?$")
+_browser: ContextVar[str] = ContextVar("connection_browser", default="")
 PROBE_FRESH_SECONDS = 60      # an older «Test» is asked again when the card is drawn…
 PROBE_WAIT_SECONDS = 2        # …waiting at most this long before showing the last answer
+
+
+def browser_address() -> str:
+    """Where the owner's browser has the site open now («http://hestia.local:19015/»), told by the card with each press:
+    a sign-in page of the provider can bring them back there. Empty when the press did not come from the site."""
+    return _browser.get()
 
 
 class ConnectError(RuntimeError):
@@ -247,8 +256,9 @@ class Connections:
             raise HTTPException(status_code=404, detail=tr("Unknown service."))
         return c
 
-    def _run(self, c: Connector, fn: Callable[[], dict | None], what: str) -> dict:
+    def _run(self, c: Connector, fn: Callable[[], dict | None], what: str, browser: str = "") -> dict:
         from fastapi import HTTPException
+        _browser.set(browser if len(browser) <= 200 and _BROWSER_RE.match(browser) else "")
         try:
             out = fn() or {}
         except ConnectError as exc:
@@ -280,18 +290,18 @@ class Connections:
             return {"status": "ok", "module": self.module, "items": self.items(place)}
 
         @router.post(f"{base}/{{cid}}")
-        def connections_submit(cid: str, body: dict = Body(default={})):
-            """The current step's values (never logged) → the next step or connected."""
+        def connections_submit(cid: str, body: dict = Body(default={}), browser: str = ""):
+            """The current step's values (never logged) → the next step or connected. ``browser``: ``browser_address``."""
             c = self._get(cid)
             values = body.get("values") if isinstance(body.get("values"), dict) else {}
-            return self._run(c, lambda: c.submit(values), "submit")
+            return self._run(c, lambda: c.submit(values), "submit", browser)
 
         @router.post(f"{base}/{{cid}}/{{action}}")
-        def connections_action(cid: str, action: str):
+        def connections_action(cid: str, action: str, browser: str = ""):
             c = self._get(cid)
             if action == "test":
                 return self._run(c, lambda: self._test(c), "test")
-            return self._run(c, lambda: c.action(action), "action")
+            return self._run(c, lambda: c.action(action), "action", browser)
 
         @router.delete(f"{base}/{{cid}}")
         def connections_forget(cid: str):
