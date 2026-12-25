@@ -455,7 +455,7 @@ export class OracleModels extends HestiaElement {
       ${s.saved ? this.field('label', tr('Name')) : nothing}
       ${s.saved && s.type !== 'claude_cli' && (local || s.type === 'openai') ? this.field('url', tr('Address'), { placeholder: 'http://…' }) : nothing}
       ${this.said ? html`<div class="say ${this.said.ok ? 'ok' : 'ko'}" role="status">${this.said.text}</div>`
-        : s.saved && !s.ready ? html`<div class="say muted">${s.detail}</div>` : nothing}
+        : this.busy ? html`<div class="say muted" role="status">${tr('Trying…')}</div>` : s.saved && !s.ready ? html`<div class="say muted">${s.detail}</div>` : nothing}
       <div class="row wrap">
         <hxk-button variant="primary" ?disabled=${!typed} ?loading=${this.busy === 'save'} @click=${() => this.saveService(s, s.name)}>${tr('Save and try')}</hxk-button>
         ${s.saved ? html`<hxk-button ?loading=${this.busy === 'try' && !typed} @click=${() => this.tryService(s.name)}>${tr('Try it')}</hxk-button>` : nothing}
