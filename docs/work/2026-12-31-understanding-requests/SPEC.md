@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (2026-12-31, go given in the same message) |
 | **Status** | Implemented, the owner's real run pending |
 
@@ -42,7 +42,6 @@ is shown; the app finds Hestia again by itself after a restart.
    of the tunnel changes, Hestia tells the app by itself (push); without notifications the app learns it at home, or with its
    «Connect me» button, that opens the bot (no message on Telegram at every restart).
    A failed first connection says what to do; an https address typed by hand is taken as the way from outside.
-   When a device asks from outside and no authenticator is linked, the notice to the owner says to link one first.
 
 Not here: houses' data and pages, Strata, the thinking level (their own threads).
 

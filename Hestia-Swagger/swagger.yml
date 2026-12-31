@@ -14406,11 +14406,11 @@ paths:
     post:
       tags: [WebUI]
       summary: A new device asks to enter (no token required)
-      description: "Body {name, kind: computer|laptop|phone|tablet, client: site|app, key?: public key of the app (SPKI, base64)}. At most a few waiting requests, ten minutes each."
+      description: "Body {name, kind: computer|laptop|phone|tablet, client: site|app, key?: public key of the app (SPKI, base64), was?: id it had before (a hint for who approves)}. At most a few waiting requests, ten minutes each."
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{request_id, number, claim}"}
+        "200": {description: "{request_id, number, claim, codes: false = no code can help}"}
         "429": {description: "too many devices are waiting"}
   /api/webui/devices/ask/{id}:
     post:
@@ -14425,6 +14425,16 @@ paths:
         "200": {description: "{status: waiting | refused | approved, device_id?, token?}"}
         "403": {description: "the code is not right, or it was already used"}
         "404": {description: "expired: ask again"}
+  /api/webui/devices/back:
+    post:
+      tags: [WebUI]
+      summary: A recognised browser takes back its secret from its own cookie (no token required, only this site's pages)
+      description: "Body {forget: bool}. forget = the cookie is erased (logout)."
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{status: ok | unknown, device_id, token}"}
+        "403": {description: "not asked by a page of this site"}
   /api/webui/devices:
     get:
       tags: [WebUI]
@@ -14438,8 +14448,8 @@ paths:
       tags: [WebUI]
       summary: Everything else of Devices and access
       description: >-
-        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?} · waiting/{id}/refuse ·
-        {id}/block {telegram, tunnel, others} · {id}/unblock {code} · telegram/resume {code} · ticket (one-use, 60 s, for
+        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?, same?: a device of can_be} · waiting/{id}/refuse ·
+        {id}/block {telegram, tunnel, others} · {id}/unblock {code?} · {id}/join {with} · telegram/resume {code?} (code only when an authenticator is linked) · ticket (one-use, 60 s, for
         the chat's WebSocket) · authenticator {code?} · authenticator/confirm {code} → {recovery}. PUT {id} {name} renames,
         DELETE {id} removes.
       servers:
@@ -14760,7 +14770,7 @@ paths:
             default: 72
       responses:
         "200":
-          description: "{token, public_url, expires_in_seconds, lifetime_hours}"
+          description: "{token, public_url, expires_in_seconds, lifetime_hours}; {closed: true} once a device is recognised (a code opens nothing)"
 
   /api/webui/admin/revoke-token:
     servers:

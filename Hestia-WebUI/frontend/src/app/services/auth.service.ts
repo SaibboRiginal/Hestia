@@ -20,6 +20,36 @@ export class AuthService {
   private device = signal(phoneApp?.device || '');
   isAuthenticated = computed(() => phoneApp ? this.device() !== '' : this.local() || (this.token() !== null && this.token()!.length >= 32));
 
+  constructor() {
+    this.keepId(this.token());
+    // Every tab of this browser is the same device: recognised in one, recognised in all.
+    addEventListener('storage', e => { if (e.key === 'hestia_token' && !phoneApp) { this.token.set(e.newValue); if (e.newValue) this.accessCheck = null; } });
+  }
+
+  /** The secret another tab was given, when this one was refused with an older one (or none). */
+  fromOtherTab(sent: string | null): string | null {
+    const kept = phoneApp ? null : localStorage.getItem('hestia_token');
+    if (!kept || kept === sent) return null;
+    this.token.set(kept);
+    return kept;
+  }
+
+  /** Which device this is, not a secret: said when asking to enter again, so that it stays the same one in the list. */
+  get was(): string { return localStorage.getItem('hestia_device') || ''; }
+  private keepId(token: string | null, id = '') {
+    id ||= token?.startsWith('d.') ? token.split('.')[1] : '';
+    if (id) localStorage.setItem('hestia_device', id);
+  }
+
+  /** The browser still has its cookie although the pages lost the secret, or this is the same address on https. */
+  private async back(): Promise<void> {
+    if (this.token() || localStorage.getItem('hestia_left')) return;
+    try {
+      const r = await firstValueFrom(this.http.post<{ token: string; device_id: string }>(`${this.apiBase}/devices/back`, { forget: false }));
+      if (r.token) { this.token.set(r.token); localStorage.setItem('hestia_token', r.token); this.keepId(r.token, r.device_id); }
+    } catch { /* it asks to enter */ }
+  }
+
   /** Telegram's signed launch data when the page was opened as a Mini App (read once: the router drops the hash). */
   private telegramInitData = AuthService.readTelegramInitData();
 
@@ -56,6 +86,7 @@ export class AuthService {
     ).then(async r => {
       if (r?.tokenRequired && this.telegramInitData) await this.telegramLogin();
       this.deviceNeeded.set(!!r?.deviceNeeded);
+      if (r?.deviceNeeded) await this.back();
       const local = !!r?.local && !r.tokenRequired;
       if (local) localStorage.setItem('hestia_local', '1'); else localStorage.removeItem('hestia_local');
       return local;
@@ -90,6 +121,8 @@ export class AuthService {
   /** This browser is a recognised device now: its own token replaces whatever let it in before. Kept like the
    *  login one: on plain http the browser has no key store (the app at the https address uses a key instead). */
   recognised(token: string, device = ''): void {
+    this.keepId(token, device);
+    localStorage.removeItem('hestia_left');
     if (phoneApp) { this.device.set(device); void phoneApp.recognised(device); return; }
     this.token.set(token);
     localStorage.setItem('hestia_token', token);
@@ -101,6 +134,10 @@ export class AuthService {
   /** `forget` false = refused by Hestia: the app keeps its key, so a device let in again enters by itself. */
   logout(forget = true): void {
     if (phoneApp) { this.device.set(''); if (forget) void phoneApp.forget(); }
+    if (forget && !phoneApp) {      // on purpose: the cookie goes too, and until it is recognised again nobody asks for it
+      localStorage.setItem('hestia_left', '1');
+      this.http.post(`${this.apiBase}/devices/back`, { forget: true }).subscribe({ error: () => {} });
+    }
     this.token.set(null);
     this.local.set(false);
     this.accessCheck = null;   // asked again on the next navigation (e.g. local access switched off)

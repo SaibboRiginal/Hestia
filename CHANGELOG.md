@@ -5,6 +5,7 @@ One line per finished task (details in `docs/work/<task>/`).
 ## 2026-12-31
 
 - The assistant understands better what is asked: the link of the tunnel or of the phone app gives the right link, «the list» is the whole list and no longer keeps the filter of the question before, what she does not find is no longer told as not existing, one answer instead of two; no more JSON under the answers, on Telegram and on the site. The app of phone and tablet finds Hestia at home also where `hestia.local` does not work, and gets the new address from outside by itself after a restart → `docs/work/2026-12-31-understanding-requests/` [ext-chat]
+- A device is approved once and stays that one: new tabs, http or https and a lost page no longer make a new one, and two lines of the same computer can be joined; the authenticator's code is asked only when an authenticator is linked; Telegram no longer gives a login code that opens nothing → `docs/work/2026-12-31-device-access/` [ext-chat]
 
 ## 2026-12-25
 
