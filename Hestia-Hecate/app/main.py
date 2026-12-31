@@ -2050,7 +2050,7 @@ def _initiate_microsoft_oauth() -> dict:
             scopes=["https://graph.microsoft.com/Calendars.ReadWrite"])
         if "error" in flow:
             raise HTTPException(
-                status_code=500, detail=f"Device flow error: {flow.get('error_description')}")
+                status_code=422, detail=_outlook.refusal(f"{flow.get('error')} {flow.get('error_description')}"))
 
         _pending_auth["microsoft"] = {"app": msal_app, "flow": flow}
         logger.info(
@@ -2074,6 +2074,8 @@ def _initiate_microsoft_oauth() -> dict:
         raise
     except Exception as exc:
         logger.error("event=microsoft_oauth_initiate_error error=%s", exc)
+        if isinstance(exc, ValueError):      # msal: the tenant has no sign-in page
+            raise HTTPException(status_code=422, detail=_outlook.refusal(str(exc)))
         raise HTTPException(status_code=500, detail=why(exc))
 
 
@@ -2109,7 +2111,8 @@ def _poll_microsoft_oauth() -> dict:
         # Token declined, expired, or other terminal error
         _pending_auth.pop("microsoft", None)
         logger.warning("event=microsoft_oauth_not_completed code=%s", error)     # e.g. expired_token, access_denied
-        return {"status": "error", "provider": "microsoft", "error": result.get("error_description", error)}
+        from providers import outlook as _outlook
+        return {"status": "error", "provider": "microsoft", "error": _outlook.refusal(f"{error} {result.get('error_description')}")}
     except Exception as exc:
         logger.error("event=microsoft_oauth_poll_error error=%s", exc)
         return {"status": "error", "provider": "microsoft", "error": why(exc)}

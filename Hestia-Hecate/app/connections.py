@@ -162,14 +162,14 @@ class GmailInstant:
             raise ConnectError(tr("Paste the service account JSON."))
         for key, value in ((self.topic_key, topic), (self.subscription_key, sub)):
             if not self.settings.put(key, value, actor="user", reason="connection card"):
-                raise ConnectError(not_saved())
+                raise ConnectError(not_saved(self.settings))
         self.restart()
         return {"message": tr("Gmail instant notices on.")}
 
     def turn_off(self) -> dict:
         for key in (self.topic_key, self.subscription_key):
             if not self.settings.put(key, "", actor="user", reason="connection card"):
-                raise ConnectError(not_saved())
+                raise ConnectError(not_saved(self.settings))
         if self.connections.has_key("gmail_pubsub_account"):
             self.connections.save_secret("gmail_pubsub_account", "")
         self.restart()
@@ -525,7 +525,7 @@ class ExternalMcpConnector(Connector):
     def _put(self, rows: list[dict]) -> None:
         from core import outbound
         if not self.settings.put(outbound.SERVERS, rows, actor="user", reason="connection card"):
-            raise ConnectError(not_saved())
+            raise ConnectError(not_saved(self.settings))
 
     def _form(self) -> dict:
         return {"kind": "form", "text": tr("Give it a short name (letters, numbers, _), its address and, if it asks for one, its key."),

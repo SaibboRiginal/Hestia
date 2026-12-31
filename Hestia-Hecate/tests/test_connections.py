@@ -353,3 +353,22 @@ def test_a_pasted_bearer_is_cleaned_and_a_broken_key_is_explained():
     assert clean_key(" Bearer abc ") == "abc"
     with pytest.raises(ConnectError):
         send_keys("hecate", {"HECATE_KEY_MCP_X": "two words"})       # refused here: no call is made
+
+
+def test_the_servers_setting_can_hold_the_list_the_card_saves():
+    """It was declared an object with a list as default: Themis refused every server, told as «not answering»."""
+    from core import hecate_settings
+    from hestia_common.settings_client import setting
+
+    assert hecate_settings.settings._defs[hecate_settings.MCP_SERVERS]["type"] == "list"
+    with pytest.raises(ValueError):
+        setting("x.y", "X", "object", [])
+
+
+def test_microsoft_refusals_are_told_in_words():
+    from providers import outlook
+
+    raw = "invalid_client AADSTS700038: 0000 is not a valid application identifier. Trace ID: 4c31 Correlation ID: ffe1"
+    said = outlook.refusal(raw)
+    assert "AADSTS" not in said and "Trace" not in said
+    assert len({said, outlook.refusal("AADSTS90002: Tenant 'x' not found"), outlook.refusal("expired_token"), outlook.refusal("?")}) == 4

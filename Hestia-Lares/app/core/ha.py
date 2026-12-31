@@ -79,7 +79,7 @@ class HomeAssistant:
             logger.warning("event=lares_ha_unreachable error=%s", type(exc).__name__)
             raise HAError(tr("Home Assistant does not answer at this address.")) from exc
         if resp.status_code == 401:
-            raise HAError(tr("invalid home token"))
+            raise HAError(tr("The token of Home Assistant is not valid."))
         if resp.status_code >= 400:
             raise HAError(tr("the home answered {0}", resp.status_code))
         try:
@@ -116,7 +116,7 @@ class HomeAssistant:
                     json.loads(ws.recv(timeout=15))                          # auth_required
                     ws.send(json.dumps({"type": "auth", "access_token": self.token}))
                     if json.loads(ws.recv(timeout=15)).get("type") != "auth_ok":
-                        raise HAError(tr("invalid home token"))
+                        raise HAError(tr("The token of Home Assistant is not valid."))
                     ws.send(json.dumps({"id": 1, "type": "subscribe_events", "event_type": "state_changed"}))
                     logger.info("event=lares_ws_connected")
                     delay = 5

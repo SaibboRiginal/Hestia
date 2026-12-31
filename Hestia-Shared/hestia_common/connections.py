@@ -69,8 +69,11 @@ class ConnectError(RuntimeError):
     """A refused step: the message is shown to the user as it is."""
 
 
-def not_saved() -> str:
-    """A key or a setting that could not be written: the part that writes them does not answer (it is starting, or off)."""
+def not_saved(refusal: Any = "") -> str:
+    """A key or a setting that could not be written: the reason of the part that writes them (``refusal``, or the settings
+    client that was just told no), else it does not answer (it is starting, or off)."""
+    if why := refusal if isinstance(refusal, str) else getattr(refusal, "refusal", ""):
+        return tr("I couldn't save it: {0}", why)
     return tr("I couldn't save it: the part of me that keeps the settings is not answering. What you typed is still here: press the button again.")
 
 
@@ -114,7 +117,8 @@ def send_keys(module: str, envs: dict[str, str], hub_api_url: str | None = None)
     status, payload = int(routed.get("status_code", 500)), routed.get("payload") or {}
     if status >= 400 or not (isinstance(payload, dict) and payload.get("applied", False)):
         logger.warning("event=connection_secret_refused module=%s keys=%d status=%s", module, len(envs), status)
-        raise ConnectError(not_saved())
+        detail = payload.get("detail") if isinstance(payload, dict) and 400 <= status < 500 else ""
+        raise ConnectError(not_saved(detail if isinstance(detail, str) else ""))
     for env, value in envs.items():         # the live re-read already ran; make sure this process sees it
         if value:
             os.environ[env] = value
@@ -444,7 +448,7 @@ class AddressConnector(Connector):
             self.connections.save_secret(self.id, key)
         if addr != self.address():
             if not self.settings.put(self.setting_key, addr, actor="user", reason="connection card"):
-                raise ConnectError(not_saved())
+                raise ConnectError(not_saved(self.settings))
             self._address = addr
         self.editing = False
         self.apply_now()
@@ -470,7 +474,7 @@ class AddressConnector(Connector):
         if self.connections.has_key(self.id):
             self.connections.save_secret(self.id, "")
         if not self.settings.put(self.setting_key, "", actor="user", reason="connection card"):
-            raise ConnectError(not_saved())
+            raise ConnectError(not_saved(self.settings))
         self._address, self.last, self.editing = "", None, False
         self.apply_now()
         return {"message": tr("{0} unlinked.", self.label)}

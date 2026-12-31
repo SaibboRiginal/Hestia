@@ -224,7 +224,7 @@ export class HxkConnections extends LitElement {
 
   private card(i: Row) {
     const on = this.open === i.key;
-    const actions = [...(i.test !== false ? [{ id: 'test', label: tr('Test'), icon: 'pulse' } as Action] : []), ...i.actions];
+    const actions = [...(i.test !== false ? [{ id: 'test', label: tr('alt::Test'), icon: 'pulse' } as Action] : []), ...i.actions];
     return html`<div class="svc ${on ? 'open' : ''}" id=${i.key}>
       <button class="head" aria-expanded=${on} @click=${() => { this.open = on ? '' : i.key; }}>
         <span class="ic"><hxk-icon name=${i.icon} size="18" tone="accent"></hxk-icon></span>

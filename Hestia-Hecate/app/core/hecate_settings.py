@@ -68,7 +68,7 @@ settings.declare([
             editor="connection:hecate.google", advanced=True,
             help="The pull subscription Hestia reads (projects/<project>/subscriptions/<sub>)."),
     # Set from the «External MCP servers» card (Connections); the keys are HECATE_KEY_MCP_<NAME>.
-    setting(MCP_SERVERS, "External MCP servers", "object", [], group="External services",
+    setting(MCP_SERVERS, "External MCP servers", "list", [], group="External services",
             editor="connection:hecate.external_mcp", advanced=True,
             help="Third-party MCP servers {assistant} can use: name and address of each one."),
 ]).declare_log_level().follow_personal()
