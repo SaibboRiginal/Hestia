@@ -151,3 +151,18 @@ def test_thinking_of_a_step_reaches_claude():
     assert external_agent.brain("oracle.general")["effort"] == "high"
     assert "--effort" in external_agent.ClaudeCodeAgent.command("m", "", "", "", "high")
     assert "--effort" not in external_agent.ClaudeCodeAgent.command("m", "", "", "")
+
+
+def test_a_refused_key_is_told_on_the_row_too_until_another_one_works(monkeypatch):
+    """The window said «not valid» while the row still said «ready»; and after a good key the row kept the old no."""
+    key = {"now": "wrong"}
+    monkeypatch.setattr(llm_providers, "api_key", lambda name: key["now"])
+    row = lambda: next(s for s in model_choice.services() if s["name"] == "gemini")
+    assert row()["ready"]
+    llm_providers.note_key("gemini", False)
+    assert not row()["ready"] and row()["detail"] == "The key is not valid."
+    key["now"] = "another"
+    assert row()["ready"]
+    key["now"] = "wrong"
+    llm_providers.note_key("gemini", True)
+    assert row()["ready"]

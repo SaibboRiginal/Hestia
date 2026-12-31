@@ -240,9 +240,23 @@ def awake(name: str) -> bool:
     return 0 < _status(name) < 500
 
 
+_bad_keys: dict[str, str | None] = {}
+
+
+def note_key(name: str, good: bool) -> None:
+    """What the service just said of the key it was given: the pages tell the same, until another key or an answer."""
+    _awake.pop(name, None)
+    if good:
+        _bad_keys.pop(name, None)
+    else:
+        _bad_keys[name] = api_key(name)
+
+
 def refused(name: str) -> bool:
-    """It is on, and does not accept the key (or wants one)."""
-    return _status(name) in (401, 403)
+    """It does not accept the key it has (or wants one): it said so last time, or a program at home says it now."""
+    if name in _bad_keys and _bad_keys[name] == api_key(name):
+        return True
+    return type_of(name) in ("ollama", "openai") and is_local(name) and _status(name) in (401, 403)
 
 
 def available(name: str, model: str = "") -> tuple[bool, str]:

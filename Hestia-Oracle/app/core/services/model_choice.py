@@ -74,8 +74,9 @@ def state(provider: str, model: str = "") -> tuple[bool, str]:
     if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider):
         if not llm_providers.awake(provider):
             return False, tr("The program is off.")
-        if llm_providers.refused(provider):
-            return False, tr("The key is not valid.") if llm_providers.api_key(provider) else tr("The key is missing.")
+    if ok and llm_providers.refused(provider):
+        subscription = llm_providers.type_of(provider) == "claude_cli"
+        return False, tr("The key is not valid.") if subscription or llm_providers.api_key(provider) else tr("The key is missing.")
     return ok, detail
 
 
@@ -85,6 +86,8 @@ def why_not(provider: str, detail: str) -> str:
     ptype = llm_providers.type_of(provider)
     if not ptype:
         return tr("This service is no longer connected.")
+    if llm_providers.refused(provider):
+        return detail
     if ptype == "claude_cli":
         return tr("The code of the subscription is missing.")
     if ptype == "llamacpp":

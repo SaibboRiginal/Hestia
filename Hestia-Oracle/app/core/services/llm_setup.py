@@ -302,6 +302,7 @@ def _list_checked(provider: str) -> tuple[list[str] | None, str]:
     except Exception as exc:
         logger.info("[🔄] event=llm_setup_list_failed provider=%s error=%s", provider, str(exc)[:160])
         return None, failures.why(exc, label, local=local).text
+    llm_providers.note_key(provider, resp.status_code not in (400, 401, 403))
     if resp.status_code in (400, 401, 403):
         return None, tr("The key is not valid.") if key else tr("The key is missing.")
     if resp.status_code == 429:
@@ -392,14 +393,18 @@ def _tiny_call(provider: str, model: str) -> dict[str, Any]:
     except Exception as exc:
         text = str(exc)
         if llm_chains.is_quota_error(exc):       # it knows who we are: the access is good, only not now
+            llm_providers.note_key(provider, True)
             until = llm_chains.mark_exhausted(provider, model, exc)
             return {"ok": True, "limited": True, "model": model, "models": [], "detail": tr(
                 "The access works. Its limit is used up now: it answers again {0}.", when_words(until))}
         logger.info("[🔄] event=llm_setup_test_failed provider=%s model=%s error=%s", provider, model, text[:200])
         found = failures.why(exc, llm_providers.label(provider), local=llm_providers.is_local(provider))
+        if found.problem == "key":
+            llm_providers.note_key(provider, False)
         detail = {"key": tr("The key is not valid."),
                   "missing": tr("{0} does not have the model {1}: choose another one.", llm_providers.label(provider), model)}
         return {"ok": False, "detail": detail.get(found.problem, found.text), "models": []}
+    llm_providers.note_key(provider, True)
     ms = int((time.monotonic() - started) * 1000)
     logger.info("event=llm_setup_test_ok provider=%s model=%s ms=%s via=call", provider, model, ms)
     return {"ok": bool(str(answer or "").strip()), "detail": tr("It works ({0}, {1:.1f} s).", model, ms / 1000), "model": model,

@@ -545,6 +545,8 @@ class ChainAgent:
         return bool(agent.thinking) if agent else False
 
     def _answered(self, index: int, step: dict) -> None:
+        from core.services import llm_providers
+        llm_providers.note_key(step["provider"], True)
         _answered.set({"use_case": self.use_case, "chain": usecase_config(self.use_case)["chain"], "step": index,
                        "provider": step["provider"], "model": step["model"]})
         note_outcome(self.use_case, index)
@@ -562,6 +564,9 @@ class ChainAgent:
         if quota:
             mark_exhausted(step["provider"], step["model"], exc)
         else:
+            if _status(exc) == 401:
+                from core.services import llm_providers
+                llm_providers.note_key(step["provider"], False)
             logger.warning("[🔄] event=llm_chain_step_failed use_case=%s provider=%s model=%s error=%s",
                            self.use_case, step["provider"], step["model"], str(exc)[:200])
         errors.append(f"{step['provider']}/{step['model']}: {str(exc)[:160]}")
