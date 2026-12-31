@@ -1,12 +1,14 @@
 """Immobiliare.it listing enrichment handler.
 
 Extracts structured data from Immobiliare.it pages using:
+- The page's own data (``__NEXT_DATA__``): everything the site knows of the house; it wins over what is drawn
 - OpenGraph / meta tags
 - Main overview cards
 - Feature grids (dt/dd)
 - Price/cost/energy sections
 """
 
+import json
 import re
 from typing import Optional
 
@@ -17,7 +19,29 @@ from worker.sites.base import BaseSiteHandler, money_in, number_in
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
 
-OTHER = "Other"   # bucket of the features without a «key: value»
+
+
+def _page_data(soup: BeautifulSoup) -> dict:
+    """``realEstate`` of the page's own data, ``{}`` when the page has none (or has another shape)."""
+    node = soup.find("script", id="__NEXT_DATA__")
+    try:
+        house = json.loads(node.string)["props"]["pageProps"]["detailData"]["realEstate"]
+        return house if isinstance(house, dict) and house.get("properties") else {}
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return {}
+
+
+def _known(fields: dict) -> dict:
+    return {k: v for k, v in fields.items() if v not in (None, "", [], {})}
+
+
+def _links(items: list | None) -> list[str]:
+    """The largest picture of each item (``urls``), or its address (videos, tours)."""
+    found = []
+    for item in items or []:
+        urls = item.get("urls") or {}
+        found.append(urls.get("large") or urls.get("medium") or item.get("url"))
+    return [url for url in found if url]
 
 
 class ImmobiliareSiteHandler(BaseSiteHandler):
@@ -54,12 +78,78 @@ class ImmobiliareSiteHandler(BaseSiteHandler):
         enriched, extras = self._extract_additional_features(soup, enriched, extras)
         enriched, extras = self._extract_listing_context(soup, enriched, extras)
         enriched = self._extract_description(soup, enriched)
+        house = _page_data(soup)
+        if house:
+            enriched, specs = self._apply_page_data(house, enriched, specs, extras)
 
         if specs:
             enriched["specs"] = specs
         if extras:
             enriched["extras"] = extras
         return enriched
+
+    def _apply_page_data(self, house: dict, enriched: dict, specs: dict, extras: dict) -> tuple[dict, dict]:
+        """The page's own data over what the drawn page gave. New builds have one listing for many homes: the first
+        property is the building, the others its homes."""
+        main, homes = house["properties"][0], house["properties"][1:]
+        price, costs, energy = house.get("price") or {}, main.get("costs") or {}, main.get("energy") or {}
+        floor, place, media = main.get("floor") or {}, main.get("location") or {}, main.get("multimedia") or {}
+        has_it = {f.get("type") for f in main.get("mainFeatures") or []}
+        named = [f.get("name") for f in main.get("primaryFeatures") or [] if f.get("isVisible")]
+        features = list(dict.fromkeys(str(n)[:1].upper() + str(n)[1:] for n in [*named, *(main.get("features") or [])] if n))
+
+        specs = {**specs, **_known({
+            "surface_m2": number_in(main.get("surface")) if main.get("surface") else None,
+            "rooms": self._extract_int(main.get("rooms")), "bedrooms": self._extract_int(main.get("bedRoomsNumber")),
+            "bathrooms": self._extract_int(main.get("bathrooms")), "floor": floor.get("value"),
+            "total_floors": self._extract_int(main.get("floors")), "elevator": main.get("elevator"),
+            "balcony_or_terrace": True if has_it & {"balcony", "terrace"} else None,
+            "garage_or_parking": True if main.get("garage") else None,
+            "heating": energy.get("heatingType"), "kitchen": main.get("kitchenStatus"),
+            "property_type": main.get("typologyValue") or (main.get("typology") or {}).get("name"),
+            "availability": main.get("availability"), "land_m2": number_in(main.get("land")) if main.get("land") else None,
+        })}
+        extras.update(_known({"parking_details": main.get("garage"), "city": place.get("city"),
+                              "area": ", ".join(_known({"a": place.get("microzone"), "b": place.get("macrozone")}).values()),
+                              "listing_id": str(house.get("id") or "")}))
+        street = " ".join(str(x) for x in (place.get("address"), place.get("streetNumber")) if x)
+        address = [street, place.get("microzone"), place.get("city"), place.get("province"), place.get("region")]
+        enriched.update(_known({
+            "title": house.get("title"), "price": self._extract_int(price.get("value")),
+            "address": ", ".join(dict.fromkeys(str(a) for a in address if a)),
+            "summary": str(main.get("description") or "").strip(), "additional_features": features,
+        }))
+        for block, fields in {
+            "pricing": {"price": enriched.get("price"), "price_per_m2": money_in(price.get("pricePerSquareMeter")),
+                        "price_max": money_in(price.get("maxValue")), "condo_fees": costs.get("condominiumExpenses"),
+                        "condo_fees_monthly_eur": money_in(costs.get("condominiumExpenses")),
+                        "heating_expenses": costs.get("heatingExpenses")},
+            "energy": {"energy_class": (energy.get("class") or {}).get("name"), "certificate": energy.get("energyStatus"),
+                       "consumption_kwh_m2": number_in(energy.get("epi")) if energy.get("epi") else None,
+                       "heating": energy.get("heatingType"), "climatization": energy.get("airConditioning"),
+                       "year_built": main.get("buildingYear"), "property_state": main.get("condition")},
+            "contact": self._people(house),
+            "media": {"images": _links(media.get("photos")), "plans": _links(media.get("floorplans")),
+                      "videos": _links([*(media.get("videos") or []), *(media.get("virtualTours") or [])])},
+        }.items():
+            enriched[block] = {**(enriched.get(block) or {}), **_known(fields)}
+        if place.get("latitude") is not None and place.get("longitude") is not None:
+            enriched["location"] = {"lat": place["latitude"], "lon": place["longitude"], "source": self.site_name}
+        if homes:
+            enriched["surfaces"] = [{"name": " · ".join(_known({"a": h.get("typologyValue") or h.get("caption"),
+                                                                "b": (h.get("price") or {}).get("formattedValue")}).values()),
+                                     "surface_m2": number_in(h.get("surface")) if h.get("surface") else None,
+                                     "floor": (h.get("floor") or {}).get("value")} for h in homes]
+        return enriched, specs
+
+    @staticmethod
+    def _people(house: dict) -> dict:
+        advertiser = house.get("advertiser") or {}
+        agency, agent = advertiser.get("agency") or {}, advertiser.get("supervisor") or {}
+        phones = [p.get("value") for p in [*(agency.get("phones") or []), *(agent.get("phones") or [])] if p.get("value")]
+        return {"reference_id": (house.get("reference") or {}).get("code"), "agency_name": agency.get("displayName"),
+                "agent_name": agent.get("displayName"), "phone": phones[0] if phones else None,
+                "updated_text": house["properties"][0].get("lastUpdate")}
 
     def _extract_meta(self, soup: BeautifulSoup, enriched: dict) -> dict:
         og_title = soup.find("meta", attrs={"property": "og:title"})

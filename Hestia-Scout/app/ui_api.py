@@ -30,8 +30,9 @@ from core.places_client import places as saved_places
 from domain.listing_key import listing_key
 from domain.listing_status import ListingStatus
 from domain.places import city_of
-from domain.wish import MUSTS, Wish, ground_floor, judge, money
+from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from tools.geocoding import haversine_km
+from worker.sites.labels import has
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -199,6 +200,10 @@ def _last_price(payload: dict, price: float | None) -> dict | None:
     return None
 
 
+def _web(links: Any) -> list[str]:
+    return [i for i in (links or []) if isinstance(i, str) and i.startswith("http")][:60]
+
+
 def detail_view(record: dict) -> dict:
     view = to_view(record)
     p = record.get("payload") if isinstance(record.get("payload"), dict) else {}
@@ -206,15 +211,27 @@ def detail_view(record: dict) -> dict:
     energy = p.get("energy") if isinstance(p.get("energy"), dict) else {}
     pricing = p.get("pricing") if isinstance(p.get("pricing"), dict) else {}
     contact = p.get("contact") if isinstance(p.get("contact"), dict) else {}
+    specs = p.get("specs") if isinstance(p.get("specs"), dict) else {}
+    rows = p.get("characteristics") if isinstance(p.get("characteristics"), dict) else {}
+    if energy.get("energy_class"):              # shown in its own row: the site's sentence would say it twice
+        rows = {k: v for k, v in rows.items() if not has("energy_class", str(k).lower())}
     view.update({
         "summary": p.get("summary") or "",
-        "images": [i for i in (media.get("images") or []) if isinstance(i, str) and i.startswith("http")][:24],
+        "images": _web(media.get("images")),
         "features": [str(f) for f in (p.get("additional_features") or [])][:40],
-        "characteristics": {tr("Other") if k == "Other" else str(k): str(v) for k, v in (p.get("characteristics") or {}).items()} if isinstance(p.get("characteristics"), dict) else {},
-        "heating": (p.get("specs") or {}).get("heating") if isinstance(p.get("specs"), dict) else None,
+        "characteristics": {tr("Other") if k == "Other" else str(k): str(v) for k, v in rows.items()},
+        "heating": specs.get("heating"),
         "year_built": energy.get("year_built"), "property_state": energy.get("property_state"),
         "condo_fees": pricing.get("condo_fees_monthly_eur") or pricing.get("condo_fees"),
-        "agency": contact.get("agency_name") or "",
+        "agency": contact.get("agency_name") or "", "agent": contact.get("agent_name") or "", "phone": contact.get("phone") or "",
+        "reference": contact.get("reference_id") or "", "updated_text": contact.get("updated_text") or "",
+        **{k: energy.get(k) for k in ("energy_class", "consumption_kwh_m2", "certificate", "climatization")},
+        **{k: specs.get(k) for k in ("property_type", "total_floors", "kitchen", "furnished", "exposure", "availability",
+                                     "usable_surface_m2", "land_m2")},
+        "price_max": pricing.get("price_max"), "heating_expenses": pricing.get("heating_expenses"),
+        "plans": _web(media.get("plans")), "videos": _web(media.get("videos")),
+        "surfaces": [s for s in (p.get("surfaces") or []) if isinstance(s, dict) and s.get("name")],
+        "page_read": (p.get("pending_steps") or {}).get("listing_content_enrichment") is False,
     })
     return view
 
@@ -283,7 +300,7 @@ def advice(v: dict) -> dict:
     questions = [text for missing, text in (
         (not v.get("condo_fees"), tr("condominium fees")), (True, tr("works already decided")),
         (not v.get("heating"), tr("heating")), (not v["parking"], tr("parking space")),
-        (not v["elevator"] and ground_floor(v["floor"]) is not True, tr("lift")), (not v.get("year_built"), tr("year of the building")),
+        (not v["elevator"] and ground_floor(v["floor"]) is not True and not no_lift(v["floor"]), tr("lift")), (not v.get("year_built"), tr("year of the building")),
     ) if missing]
     return {"points": points, "ask": questions[:4], "places": [_km(n) for n in sorted(v["near"], key=lambda n: n["km"])[:3]],
             "message": _message(v, questions[:4])}
@@ -563,6 +580,7 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
             if body.flag not in (*USER_FLAGS, ""):
                 raise HTTPException(status_code=422, detail="flag: favorite | discarded | ''")
             fields["user_flag"] = body.flag or "none"   # Archive keeps old values on "", so clear = "none"
+            fields["flagged_at"] = datetime.now(timezone.utc).isoformat()     # a discarded house leaves after a while
         if body.status is not None:
             try:
                 fields["listing_status"] = ListingStatus(body.status).value

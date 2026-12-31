@@ -16,3 +16,10 @@
 | 12.5 | `test_reconcile_retries_pending_steps` | ⬜ |
 | 12.6 | `test_hermes_event_published` | ⬜ |
 | 12.7 | `test_reconcile_endpoint` | ⬜ |
+
+## All the data of a listing (2026-12-31)
+
+**File:** `Hestia-Scout/tests/test_listing_data.py` · **Markers:** `unit` · ✅ PASSING
+
+Immobiliare.it page data (and pages without it), Idealista gallery, the one email link that may be asked, the email that
+waits when the site is down, email photos, discarded houses that leave and do not come back, the detail of the page.

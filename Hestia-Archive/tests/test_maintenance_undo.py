@@ -130,3 +130,14 @@ def test_cleanup_never_scans_the_trash(client):
     client.post("/api/module/maintenance/reconcile", json={
         "task_id": "t2", "dry_run": False, "required_fields": ["title"]})
     assert client.post("/api/module/maintenance/undo", json={"task_id": "t1"}).json()["details"]["restored"] == 1
+
+
+@pytest.mark.unit
+def test_a_better_position_replaces_the_old_one_and_none_keeps_it(client):
+    """The portal's own position of a house came after the one searched by address, and was thrown away."""
+    def save(location):
+        return client.post("/api/entities", json={"entity_id": "h", "domain": "case", "status": "active",
+                                                  "payload": {"location": location}}).json()["payload"]["location"]
+    save({"lat": 1.0, "lon": 1.0, "source": "nominatim"})
+    better = {"lat": 2.0, "lon": 2.0, "source": "immobiliare"}
+    assert save(better) == better and save(None) == better

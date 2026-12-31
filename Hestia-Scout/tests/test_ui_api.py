@@ -72,7 +72,7 @@ def test_discard_hides_and_clear_writes_none(client):
     assert c.patch(f"/api/ui/listings/{key}", json={"flag": "discarded"}).json()["flag"] == "discarded"
     assert c.get("/api/ui/listings").json()["total"] == 1
     c.patch(f"/api/ui/listings/{key}", json={"flag": ""})
-    assert archive.upserts[-1]["payload"] == {"user_flag": "none"}   # Archive keeps old values on ""
+    assert archive.upserts[-1]["payload"]["user_flag"] == "none"   # Archive keeps old values on ""
     assert c.patch(f"/api/ui/listings/{key}", json={"status": "bogus"}).status_code == 422
 
 

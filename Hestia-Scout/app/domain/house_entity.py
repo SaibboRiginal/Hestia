@@ -29,6 +29,14 @@ class HouseSpecs(BaseModel):
     surface_m2: Optional[float] = None
     garage_or_parking: bool = False
     balcony_or_terrace: bool = False
+    property_type: Optional[str] = None
+    total_floors: Optional[int] = None
+    kitchen: Optional[str] = None
+    furnished: Optional[str] = None
+    exposure: Optional[str] = None
+    availability: Optional[str] = None
+    usable_surface_m2: Optional[float] = None
+    land_m2: Optional[float] = None
 
 
 class HousePricing(BaseModel):
@@ -36,6 +44,8 @@ class HousePricing(BaseModel):
     price_per_m2: Optional[int] = None
     condo_fees: Optional[str] = None
     condo_fees_monthly_eur: Optional[int] = None
+    heating_expenses: Optional[str] = None
+    price_max: Optional[int] = None         # new builds: one listing, homes from ``price`` to here
 
 
 class HouseEnergy(BaseModel):
@@ -43,6 +53,9 @@ class HouseEnergy(BaseModel):
     property_state: Optional[str] = None
     heating: Optional[str] = None
     climatization: Optional[str] = None
+    energy_class: Optional[str] = None      # «A4» … «G»
+    consumption_kwh_m2: Optional[float] = None
+    certificate: Optional[str] = None       # what the listing says when there is no class yet («being certified»)
 
 
 class HouseContact(BaseModel):
@@ -50,11 +63,14 @@ class HouseContact(BaseModel):
     agent_name: Optional[str] = None
     agency_name: Optional[str] = None
     updated_text: Optional[str] = None
+    phone: Optional[str] = None
 
 
 class HouseMedia(BaseModel):
     photo_count: Optional[int] = None
     images: list[str] = Field(default_factory=list)
+    plans: list[str] = Field(default_factory=list)
+    videos: list[str] = Field(default_factory=list)
 
 
 class HouseSurfaceDetail(BaseModel):
@@ -192,6 +208,10 @@ def _normalize_specs(specs: dict) -> dict:
         "surface_m2": _to_float(specs.get("surface_m2")),
         "garage_or_parking": _to_bool(specs.get("garage_or_parking")),
         "balcony_or_terrace": _to_bool(specs.get("balcony_or_terrace")),
+        **{k: _to_str_or_none(specs.get(k)) for k in ("property_type", "kitchen", "furnished", "exposure", "availability")},
+        "total_floors": _to_int_or_none(specs.get("total_floors")),
+        "usable_surface_m2": _to_float(specs.get("usable_surface_m2")),
+        "land_m2": _to_float(specs.get("land_m2")),
     }
 
 
@@ -209,6 +229,8 @@ def _normalize_pricing(payload: dict) -> Optional[dict]:
             source.get("condo_fees_monthly_eur") or extras.get(
                 "condo_fees_monthly_eur")
         ),
+        "heating_expenses": _to_str_or_none(source.get("heating_expenses")),
+        "price_max": _to_int_or_none(source.get("price_max")),
     }
     return result if any(v is not None for v in result.values()) else None
 
@@ -226,6 +248,9 @@ def _normalize_energy(payload: dict) -> Optional[dict]:
         "property_state": _to_str_or_none(source.get("property_state") or extras.get("property_state")),
         "heating": _to_str_or_none(source.get("heating") or specs.get("heating") or extras.get("heating")),
         "climatization": _to_str_or_none(source.get("climatization") or extras.get("climatization")),
+        "energy_class": _to_str_or_none(source.get("energy_class")),
+        "consumption_kwh_m2": _to_float(source.get("consumption_kwh_m2")),
+        "certificate": _to_str_or_none(source.get("certificate")),
     }
     return result if any(v is not None for v in result.values()) else None
 
@@ -241,6 +266,7 @@ def _normalize_contact(payload: dict) -> Optional[dict]:
         "agent_name": _to_str_or_none(source.get("agent_name") or extras.get("agent_name")),
         "agency_name": _to_str_or_none(source.get("agency_name") or extras.get("agency_name")),
         "updated_text": _to_str_or_none(source.get("updated_text") or extras.get("updated_text")),
+        "phone": _to_str_or_none(source.get("phone")),
     }
     return result if any(v is not None for v in result.values()) else None
 
@@ -251,21 +277,21 @@ def _normalize_media(payload: dict) -> Optional[dict]:
     extras = payload.get("extras") if isinstance(
         payload.get("extras"), dict) else {}
 
-    images = source.get("images") if isinstance(
-        source.get("images"), list) else []
-    clean_images = []
-    for image in images:
-        text = _to_str_or_none(image)
-        if text and text not in clean_images:
-            clean_images.append(text)
+    def links(key: str) -> list[str]:
+        found = source.get(key) if isinstance(source.get(key), list) else []
+        return list(dict.fromkeys(text for text in map(_to_str_or_none, found) if text))
+
+    clean_images, plans, videos = links("images"), links("plans"), links("videos")
 
     result = {
         "photo_count": _to_int_or_none(source.get("photo_count") or extras.get("photo_count"))
         or (len(clean_images) if clean_images else None),
         "images": clean_images,
+        "plans": plans,
+        "videos": videos,
     }
 
-    if result["photo_count"] is None and not result["images"]:
+    if not any(result.values()):
         return None
     return result
 

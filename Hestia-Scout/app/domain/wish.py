@@ -12,7 +12,7 @@ from typing import Any
 
 from domain.places import city_of, in_place
 from hestia_common import display
-from hestia_common.i18n import t as tr, word_regex
+from hestia_common.i18n import t as tr, word_regex, words
 
 MUSTS = ("balcony", "lift", "parking", "upstairs")
 _GROUND_CODES = {"t", "0", "r", "s", "-1"}        # how the portals shorten ground, raised and basement floors
@@ -40,6 +40,11 @@ def ground_floor(floor: Any) -> bool | None:
     if not text:
         return None
     return text in _GROUND_CODES or bool(word_regex(r"\b(?:{0})\b", "scout.floor.ground").search(text))
+
+
+def no_lift(floor: Any) -> bool:
+    """The listing says there is none («2nd floor without lift»); a lift that is just not written stays a question."""
+    return any(w in str(floor or "").lower() for w in words("scout.label.no_elevator"))
 
 
 def money(value: float) -> str:
@@ -93,6 +98,8 @@ def judge(view: dict, payload: dict, wish: Wish) -> dict:
 def _must(name: str, view: dict) -> dict:
     if name == "balcony":
         return _check("yes", tr("It has the balcony you want")) if view.get("balcony") else _check("ask", tr("No balcony in the listing"))
+    if name == "lift" and no_lift(view.get("floor")):
+        return _check("no", tr("There is no lift"))
     if name == "lift":
         return _check("yes", tr("There is a lift")) if view.get("elevator") else _check("ask", tr("No lift in the listing"))
     if name == "parking":

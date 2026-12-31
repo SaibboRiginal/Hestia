@@ -9,5 +9,5 @@
 - [x] Choice of the tool tried with Haiku on 14 requests in the owner's language, all tools listed: 12 right before, 14 after
 - [x] Docs, precheck
 - [x] Athena's work on the background list
-- [ ] PR merged
+- [x] PR merged
 - [ ] Owner's real run on the Raspberry (next release)

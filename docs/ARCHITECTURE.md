@@ -425,6 +425,9 @@ Real-estate domain module.
 - Publishes `entity.upserted` events to Hermes for proactive matching, with flat `city`, `rooms`, `surface_m2`
   for the subscription filters.
 - Exposes generic module tools for Oracle retrieval.
+- Reads the whole listing (energy class, fees, photos, plans, position) of Idealista and Immobiliare.it. A site's check
+  for people (captcha) is never bypassed: the house keeps the data of its email and says so. Photos stay on the sites.
+- A discarded house becomes `inactive` after `scout.discarded.keep_days`; it is still recognised in the next emails.
 - Exposes standardized maintenance reconcile routes (`/api/module/maintenance/reconcile` and alias `/api/maintenance/reconcile`) for assistant-triggered Scout data hygiene.
 
 ### Hestia-Hercules 🏋️

@@ -7891,7 +7891,7 @@ paths:
       parameters:
         - {name: key, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: listing detail}
+        "200": {description: "listing detail: also energy_class, consumption_kwh_m2, certificate, plans[], videos[], surfaces[], and page_read (false = only the email was read)"}
         "404": {description: not found}
     patch:
       tags: [Scout]
