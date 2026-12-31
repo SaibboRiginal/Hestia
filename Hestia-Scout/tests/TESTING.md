@@ -22,4 +22,4 @@
 **File:** `Hestia-Scout/tests/test_listing_data.py` · **Markers:** `unit` · ✅ PASSING
 
 Immobiliare.it page data (and pages without it), Idealista gallery, the one email link that may be asked, the email that
-waits when the site is down, email photos, discarded houses that leave and do not come back, the detail of the page.
+waits when the site is down, email photos, discarded houses that leave and do not come back, the detail of the page, old emails read again, one blocked site.

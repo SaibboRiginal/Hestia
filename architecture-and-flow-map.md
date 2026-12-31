@@ -471,7 +471,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 1. Iris rings Scout (`/api/scout/mail`) for listing mails already stored in Archive (`real_estate`).
 2. Scout runs pre-parse (also the photo of each house, and the listing behind a `clicks.immobiliare.it` link: one
    request to the site, redirect not followed), dedupe, extraction, enrichment (the page, through Atlas).
-3. Scout writes entities to Archive and emits events to Hermes.
+3. Scout writes entities to Archive and emits events to Hermes. At its start it has the emails of an older reader reopened
+   (Archive `read-again`): they give photos and missed houses, no events.
 
 ## Notes
 

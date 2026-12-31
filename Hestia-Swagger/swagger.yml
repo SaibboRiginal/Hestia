@@ -2066,6 +2066,18 @@ paths:
         "200":
           description: List of records
 
+  /api/archive/{domain}/read-again:
+    post:
+      tags: [Archive — Records]
+      summary: Reopen the records an older reader evaluated
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - {name: domain, in: path, required: true, schema: {type: string}}
+        - {name: reader, in: query, required: true, schema: {type: integer}, description: "reopens what has ai_evaluation.reader below this, or none"}
+      responses:
+        "200": {description: "{status, reopened}"}
+
   /api/archive/{record_id}:
     patch:
       tags: [Archive — Records]

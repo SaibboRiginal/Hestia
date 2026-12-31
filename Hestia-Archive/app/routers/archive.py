@@ -32,6 +32,21 @@ def get_unevaluated(domain: str, db: Session = Depends(database.get_db)):
     ).all()
 
 
+@router.post("/{domain}/read-again")
+def read_again(domain: str, reader: int, db: Session = Depends(database.get_db)):
+    """The reader of this domain got better: what an older one read (``ai_evaluation.reader`` below ``reader``, or
+    none) goes back among the unevaluated. The old evaluation stays, so the reader knows it is not news."""
+    rows = db.query(models.ArchiveRecord).filter(
+        models.ArchiveRecord.domain == domain,
+        models.ArchiveRecord.is_evaluated == True,  # noqa: E712
+    ).all()
+    old = [r for r in rows if int(((r.payload or {}).get("ai_evaluation") or {}).get("reader") or 0) < reader]
+    for record in old:
+        record.is_evaluated = False
+    db.commit()
+    return {"status": "ok", "reopened": len(old)}
+
+
 @router.patch("/{record_id}", response_model=schemas.RecordResponse)
 def update_record(
     record_id: int,

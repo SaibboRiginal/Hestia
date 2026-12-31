@@ -174,6 +174,7 @@ def _run_one_cycle(trigger: str) -> dict:
     try:
         _cycle_state.update(running=True, last_trigger=trigger, last_error=None,
                             last_started=datetime.now(timezone.utc).isoformat(), last_ts=time.time())
+        worker.reopen_old_mails()
         waiting = worker.run_cycle() or 0
         _plan_retry(waiting)
         return {"status": "ok", "trigger": trigger, "waiting": waiting}
