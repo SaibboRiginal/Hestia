@@ -300,6 +300,15 @@ def scout_opened_page(req: OpenedPage):
     if not is_listing(req.url):
         raise HTTPException(status_code=422, detail="not a listing of a known site")
     page = FetchResult(html=req.html, url=url, final_url=url, fetch_method="opened_by_owner", content_length=len(req.html))
+    try:
+        why_not = worker.left_out(url, page)
+    except Exception as exc:  # noqa: BLE001: Archive down; the page is read the next time they open it
+        logger.warning("[🔄] event=scout_opened_page_failed url=%s error=%s", url, why(exc)[:200])
+        raise HTTPException(status_code=503, detail=tr("archive not reachable")) from exc
+    if why_not:
+        logger.info("event=scout_opened_page_left_out url=%s why=%s", url, why_not)
+        return {"status": "left_out", "why": why_not, "message": tr("Left out: it is a home to rent, I follow the ones for sale")
+                if why_not == "rental" else tr("Left out: I found no house on this page")}
 
     def _read():
         try:

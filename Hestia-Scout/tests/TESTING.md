@@ -33,4 +33,4 @@ waits when the site is down, email photos, discarded houses that leave and do no
 `tests/test_facts_tastes.py` (`unit`) ✅ PASSING: a value without its words in the text is thrown away, a text read once and planned again when the model is away, two unanswered texts end the round, the same fields for both sites with the data over the text, a taste that moves a reason and comes back (`PUT /api/ui/tastes`), the assistant's tool `scout_taste` (`POST /api/scout/tastes`).
 
 The same file: a listing the owner opens is read without opening anything and without a notice, their mark stays, an empty page
-is nothing; a site that refuses is left alone for hours; only listings of the two sites are taken; the list «To complete».
+is nothing; a site that refuses is left alone for hours; only listings of the two sites are taken; the list «To complete»; a rental is left out by its contract, a home for sale with a tenant is not, and the answer says why.

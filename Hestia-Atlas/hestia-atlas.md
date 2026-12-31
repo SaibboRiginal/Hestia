@@ -83,7 +83,7 @@ Some sites answer Atlas with their check, and Hestia does not get round it. When
 - Because the whole page does not leave, «sold» written elsewhere on the page is not seen this way.
 - Atlas takes a page only from that extension: its id comes from the `key` of the manifest, and a web page cannot send that
   origin (403); a call from another computer is refused too. A page that is not a listing of the two sites is a 422. The page itself is not kept nor logged: the module keeps the house only.
-- The mark on the icon: a tick = handed over; «!» = Atlas is off or Hestia did not take it, the title says which.
+- The mark on the icon: a tick = handed over; a dash = left out (a rental, or no house on the page), the title says why; «!» = Atlas is off or Hestia did not take it, the title says which.
 - Set up once by hand, because Edge lets no program add an extension that is not in its store: double click `extension.bat`, switch
   on «Developer mode», «Load unpacked», the `extension` folder. Keep the folder where it is. After an update of Hestia press the
   reload arrow on the extension's card when its version changed.

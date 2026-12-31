@@ -168,6 +168,7 @@ def test_only_listings_are_taken_and_the_ones_to_complete_have_their_list(monkey
     import ui_api
     from fastapi.testclient import TestClient
     taken = []
+    monkeypatch.setattr(main.worker, "left_out", lambda _url, _page: "")
     monkeypatch.setattr(main.worker, "read_opened", lambda url, _page: taken.append(url))
     monkeypatch.setattr(main.ui_store, "records", lambda fresh=False: [])
     client = TestClient(main.api_app)
@@ -194,6 +195,27 @@ def test_a_rental_the_owner_opens_does_not_join_the_houses_to_buy(monkeypatch):
     assert w.read_opened(IMM, _page(PAGE.replace("150000", "800"))) == "rental" and not sent
     assert for_rent({"title": "Bilocale in affitto, Via Uno"}) and for_rent({"characteristics": {"Contratto": "Affitto"}})
     assert not for_rent({"title": "Bilocale in vendita, oggi in affitto", "price": 90000}) and not for_rent({"title": "Casa", "price": 90000})
+    # With a tenant inside it is still for sale; the contract, wherever the site's page put it, counts more than the rest.
+    assert not for_rent({"title": "Bilocale attualmente in affitto", "price": 90000})
+    assert not for_rent({"title": "Bilocale attualmente in affitto", "extras": {"contract": "Vendita"}})
+    assert not for_rent({"title": "Casa", "price": 3000, "characteristics": {"Contratto": "Vendita"}})
+    assert for_rent({"title": "Villa", "price": 6000, "extras": {"contract": "Affitto"}}) and for_rent({"title": "Villa in affitto", "price": 6000})
+
+
+def test_the_owner_is_told_what_was_left_out_and_why(monkeypatch):
+    import main
+    from fastapi.testclient import TestClient
+    w, sent = _reader({})
+    monkeypatch.setattr(main, "worker", w)
+    client = TestClient(main.api_app)
+
+    def opened(html):
+        return client.post("/api/scout/opened-page", json={"url": IMM, "html": html})
+    rental = opened(PAGE.replace("150000", "800")).json()
+    assert (rental["status"], rental["why"]) == ("left_out", "rental") and rental["message"]
+    assert opened("<html><body>" + "nothing here " * 20 + "</body></html>").json()["why"] == "nothing" and not sent
+    monkeypatch.setattr(w, "left_out", lambda *_a: (_ for _ in ()).throw(RuntimeError("down")))
+    assert opened(PAGE).status_code == 503
 
 
 def test_a_site_that_refuses_starts_no_round(monkeypatch):

@@ -75,3 +75,17 @@ def test_another_computer_cannot_hand_a_page_over(door, monkeypatch):
     client, sent = door
     monkeypatch.setattr(_From, "host", "192.0.2.7")
     assert client.post("/api/fetch/opened", json=LISTING, headers={"origin": opened.EXTENSION}).status_code == 403 and not sent
+
+
+def test_a_listing_left_out_says_why(door, monkeypatch):
+    client, _ = door
+
+    class Answer:
+        ok = True
+
+        @staticmethod
+        def json():
+            return {"status_code": 200, "payload": {"status": "left_out", "why": "rental", "message": "a home to rent"}}
+    monkeypatch.setattr(opened.requests, "post", lambda *_a, **_k: Answer)
+    said = client.post("/api/fetch/opened", json=LISTING, headers={"origin": opened.EXTENSION}).json()
+    assert said == {"status": "left_out", "message": "a home to rent"}

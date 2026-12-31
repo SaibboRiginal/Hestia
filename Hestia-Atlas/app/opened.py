@@ -36,7 +36,7 @@ class OpenedPage(BaseModel):
 
 @router.post("/api/fetch/opened")
 def opened_page(req: OpenedPage, request: Request):
-    """→ ``{status}``: started | check (the site is asking the owner something: not a page yet)."""
+    """→ ``{status, message?}``: started | left_out (``message`` says why) | check (the site is asking the owner something: not a page yet)."""
     # A program of another computer could write any origin (on Linux Atlas listens on the home network too).
     if request.headers.get("origin") != EXTENSION or not request.client or request.client.host not in THIS_COMPUTER:
         logger.warning("event=opened_page_refused origin=%s", str(request.headers.get("origin"))[:100])
@@ -60,4 +60,5 @@ def opened_page(req: OpenedPage, request: Request):
         logger.warning("event=opened_page_not_taken url=%s status=%s", req.url[:200], status)
         raise HTTPException(status_code=502, detail="Hestia did not take the page")
     logger.info("event=opened_page_delivered url=%s", req.url[:200])
-    return {"status": str((said.get("payload") or {}).get("status") or "started")}
+    payload = said.get("payload") or {}
+    return {"status": str(payload.get("status") or "started"), **({"message": str(payload["message"])[:200]} if payload.get("message") else {})}

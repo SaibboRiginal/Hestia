@@ -25,16 +25,22 @@ def at_auction(title: str) -> bool:
 
 
 LEAST_SALE_PRICE = 5000        # euro: nobody sells a home for less, it is a monthly rent
+MOST_RENT = 20000              # euro a month: above it «rent» in a title speaks of the tenant of a home for sale
 
 
 def for_rent(payload: dict) -> bool:
-    """A home to rent: Scout follows the ones to buy, and a rent among them would spoil the average prices."""
-    price, rows = payload.get("price"), payload.get("characteristics") or {}
-    said = " · ".join([str(payload.get("title") or ""), *(str(v) for k, v in rows.items() if has("contract", str(k).lower()))]).lower()
+    """A home to rent: Scout follows the ones to buy, and a rent among them would spoil the average prices. The contract
+    decides; without one, the price and the title."""
+    price, rows = payload.get("price") or 0, payload.get("characteristics") or {}
 
-    def says(kind: str) -> bool:
-        return any(w in said for w in words(f"scout.kind.{kind}"))
-    return bool(price and price < LEAST_SALE_PRICE) or says("rental") and not says("sale")
+    def says(kind: str, text: str) -> bool:
+        return any(w in text.lower() for w in words(f"scout.kind.{kind}"))
+    contract = " · ".join(str(v) for v in ((payload.get("extras") or {}).get("contract"),
+                                           *(v for k, v in rows.items() if has("contract", str(k).lower()))) if v)
+    if says("sale", contract) or says("rental", contract):
+        return not says("sale", contract)
+    title = str(payload.get("title") or "")
+    return 0 < price < LEAST_SALE_PRICE or price < MOST_RENT and says("rental", title) and not says("sale", title)
 
 
 def alike(a: dict, b: dict) -> bool:

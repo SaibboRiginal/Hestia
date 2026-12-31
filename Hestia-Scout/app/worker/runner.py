@@ -845,19 +845,30 @@ class ScoutWorker:
                                       "payload": {"pending_steps": pending["pending_steps"]}})
         return True
 
-    def read_opened(self, url: str, page: FetchResult) -> str:
-        """A listing the owner opened in their own browser: its house is completed, or becomes a house of the list (no
-        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``rental`` (left out) | ``not_stored``."""
+    def _opened(self, url: str, page: FetchResult) -> tuple[str, dict | None, dict, dict]:
+        """(why it is left out: ``nothing`` | ``rental`` | empty, the house already known, what it said before, what the page says)."""
         houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
         record = houses.get(url)
         before = (record or {}).get("payload") if isinstance((record or {}).get("payload"), dict) else {}
         payload = enrich_payload_from_listing(before or {"url": url}, page=page)
+        why_not = ""
         if self._is_step_pending(payload, "listing_content_enrichment") or not payload.get("title") or not (payload.get("price") or payload.get("specs")):
-            logger.warning("event=scout_opened_page_empty url=%s", url)
-            return "nothing"
-        if not record and for_rent(payload):
-            logger.info("event=scout_opened_page_rental url=%s", url)
-            return "rental"
+            why_not = "nothing"
+        elif not record and for_rent(payload):
+            why_not = "rental"
+        return why_not, record, before, payload
+
+    def left_out(self, url: str, page: FetchResult) -> str:
+        """Quick, for the owner who is looking at the page: ``nothing`` (no listing in it) | ``rental`` | empty (it is taken)."""
+        return self._opened(url, page)[0]
+
+    def read_opened(self, url: str, page: FetchResult) -> str:
+        """A listing the owner opened in their own browser: its house is completed, or becomes a house of the list (no
+        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``rental`` (left out) | ``not_stored``."""
+        why_not, record, before, payload = self._opened(url, page)
+        if why_not:
+            logger.info("event=scout_opened_page_left_out url=%s why=%s", url, why_not)
+            return why_not
         if record:
             payload = with_history(before, enrich_payload_geolocation(payload, self.geocoder))
             stored = self._save(record, payload)

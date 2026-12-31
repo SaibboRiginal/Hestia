@@ -7860,7 +7860,8 @@ paths:
           application/json:
             schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
       responses:
-        "200": {description: "{status: started, house}"}
+        "200": {description: "{status: started, house} or {status: left_out, why: rental | nothing, message}"}
+        "503": {description: Archive not reachable}
         "422": {description: Not a listing of a known site}
 
   /api/scout/pins:
@@ -12726,7 +12727,7 @@ paths:
           application/json:
             schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
       responses:
-        "200": {description: "{status: started | check}"}
+        "200": {description: "{status: started | left_out | check, message}"}
         "403": {description: Only the extension of this computer}
         "422": {description: Not a site Hestia reads}
         "502": {description: Hestia did not take the page}
