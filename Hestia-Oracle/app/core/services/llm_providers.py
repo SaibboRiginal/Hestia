@@ -204,10 +204,10 @@ def is_strata(name: str) -> bool:
     if not prov or prov["type"] != "openai":
         return False
     try:
-        port = urlsplit(prov["url"]).port
+        port = urlsplit(prov.get("url") or "").port
     except ValueError:
         port = None
-    return prov["name"].split("-")[0] == "strata" or port in STRATA_PORTS
+    return str(name).lower().split("-")[0] == "strata" or port in STRATA_PORTS
 
 
 _awake: dict[str, tuple[float, int]] = {}
