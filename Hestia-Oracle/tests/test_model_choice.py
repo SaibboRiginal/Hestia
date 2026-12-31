@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from hestia_common.i18n import t as tr
+
 from core.services import external_agent, llm_chains, llm_providers, model_choice, oracle_settings
 
 pytestmark = pytest.mark.unit
@@ -160,7 +162,7 @@ def test_a_refused_key_is_told_on_the_row_too_until_another_one_works(monkeypatc
     row = lambda: next(s for s in model_choice.services() if s["name"] == "gemini")
     assert row()["ready"]
     llm_providers.note_key("gemini", False)
-    assert not row()["ready"] and row()["detail"] == "The key is not valid."
+    assert not row()["ready"] and row()["detail"] == tr("The key is not valid.")
     key["now"] = "another"
     assert row()["ready"]
     key["now"] = "wrong"
