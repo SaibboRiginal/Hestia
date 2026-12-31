@@ -105,9 +105,9 @@ def _filtered(db: Session, days: int, module: str, session_id: str, use_case: st
 
 @router.get("/summary")
 def summary(group: str = "module", days: int = Query(7, ge=1, le=3650), module: str = "", session_id: str = "",
-            use_case: str = "", limit: int = Query(200, ge=1, le=2000),
+            use_case: str = "", limit: int = Query(200, ge=1, le=2000), since: Optional[datetime] = None,
             db: Session = Depends(database.get_db)) -> dict:
-    """Totals grouped by module | session | usecase | model | step | day over the last *days*."""
+    """Totals grouped by module | session | usecase | model | step | day over the last *days*, or since a moment (*since*)."""
     if group not in _GROUPS:
         raise HTTPException(status_code=400, detail=f"group must be one of {sorted(_GROUPS)}")
     U = models.LLMUsage
@@ -118,7 +118,10 @@ def summary(group: str = "module", days: int = Query(7, ge=1, le=3650), module: 
             func.sum(U.input_tokens), func.sum(U.cached_tokens), func.sum(U.output_tokens), func.sum(U.cost_usd),
             func.sum(U.duration_ms), func.max(U.input_tokens), func.max(U.context_window), func.min(U.at),
             func.max(U.at)]
-    q = _filtered(db, days, module, session_id, use_case).with_entities(*cols).group_by(*keys)
+    q = _filtered(db, 3650 if since else days, module, session_id, use_case)
+    if since:
+        q = q.filter(U.at >= _utc(since))
+    q = q.with_entities(*cols).group_by(*keys)
     rows = []
     for rec in q.order_by(func.count(U.id).desc()).limit(limit).all():
         vals = list(rec)

@@ -88,6 +88,7 @@ MODES = [("follow", "Like the Brain"), ("internal", "Internal"), ("external", "E
 
 _lock = threading.Lock()
 _exhausted: dict[tuple[str, str], float] = {}          # (provider, model) → epoch when usable again
+_resting: set[tuple[str, str]] = set()                  # …of which only resting after a failure, not out of quota
 _seen_usecases: dict[str, float] = {}                   # undeclared use cases seen in calls → last seen
 _answered: contextvars.ContextVar[dict | None] = contextvars.ContextVar("llm_chain_answered", default=None)
 
@@ -158,6 +159,7 @@ def mark_exhausted(provider: str, model: str, exc: BaseException) -> float:
     until = reset_at(exc)
     with _lock:
         _exhausted[(provider, model)] = until
+        _resting.discard((provider, model))
     logger.warning("[🔄] event=llm_chain_step_exhausted provider=%s model=%s until=%s error=%s",
                    provider, model, datetime.fromtimestamp(until).isoformat(timespec="minutes"), str(exc)[:200])
     if not llm_limits.learn(provider, model, str(exc)):
@@ -188,6 +190,70 @@ def exhausted_until(provider: str, model: str) -> float:
     return max(until, llm_limits.ahead(provider, model))
 
 
+def out_of_quota(provider: str, model: str) -> bool:
+    """Its provider refuses it (a failure of a moment ago is not that)."""
+    return bool(exhausted_until(provider, model)) and (provider, model) not in _resting
+
+
+def wake(provider: str) -> None:
+    """The models of *provider* resting after a failure are tried again now."""
+    with _lock:
+        for key in [k for k in _resting if k[0] == provider]:
+            _resting.discard(key)
+            _exhausted.pop(key, None)
+
+
+def usable(uc: str, steps: list[dict] | None = None, with_model: bool = True) -> list[tuple[int, dict]]:
+    """The models of the list of *uc* that can answer now, with their place: connected, not out of quota, within the
+    owner's rules (``service_rules``). A busy graphics card with the rule «wait» ends the list there."""
+    from core.services import llm_providers, service_rules
+    card = usecase_config(uc)["chain"] != EMBEDDING_CHAIN
+    out: list[tuple[int, dict]] = []
+    for i, step in enumerate(chain_steps(uc) if steps is None else steps):
+        provider, model = step["provider"], step["model"]
+        if exhausted_until(provider, model):
+            continue
+        ok, detail = llm_providers.available(provider, model) if with_model else llm_providers.available(provider)
+        if not ok:
+            logger.debug("event=llm_chain_step_unavailable use_case=%s provider=%s detail=%s", uc, provider, detail)
+            continue
+        why = service_rules.block(provider, model, uses_card=card)
+        if why:
+            if why["reason"] == "busy" and service_rules.waits(provider):
+                break
+            continue
+        out.append((i, step))
+    return out
+
+
+WAIT_CARD_SEC = 600
+_card_waiters = threading.BoundedSemaphore(8)     # the others are told at once: their callers try again later
+
+
+def wait_card(uc: str) -> None:
+    """Work in the background waits for the graphics card when nobody else of its list can answer: never a weaker model,
+    never by force. It gives up with its caller."""
+    from core.services import llm_providers, service_rules
+    if llm_bus.current() == llm_bus.CHAT or usecase_config(uc)["chain"] == EMBEDDING_CHAIN:
+        return
+    until = min(time.time() + WAIT_CARD_SEC, (llm_bus.deadline_at() or float("inf")) - 2)
+    held = said = False
+    try:
+        while time.time() < until and not usable(uc) and any(
+                service_rules.block(s["provider"], s["model"]).get("reason") == "busy" for s in chain_steps(uc)
+                if llm_providers.available(s["provider"], s["model"])[0]):
+            held = held or _card_waiters.acquire(blocking=False)
+            if not held:
+                return
+            if not said:
+                said = True
+                logger.info("[🔄] event=llm_wait_graphics_card use_case=%s", uc)
+            time.sleep(max(0.05, min(5.0, until - time.time())))
+    finally:
+        if held:
+            _card_waiters.release()
+
+
 def exhausted_for(provider: str) -> dict[str, str]:
     """Models of *provider* out of quota now → ISO time they come back."""
     with _lock:
@@ -207,6 +273,7 @@ def clear_exhausted(provider: str = "", model: str = "") -> None:
     """Forget the quota state (all, or one provider/model pair: «Try again now» in the WebUI), learned limits too."""
     from core.services import llm_limits
     with _lock:
+        _resting.difference_update([k for k in _resting if not provider or (k[0] == provider and (not model or k[1] == model))])
         if not provider:
             _exhausted.clear()
             keys = []
@@ -238,10 +305,8 @@ def models_state(use_case: str = GENERAL) -> dict:
     """How the assistant can answer now (oracle-offline v3 E, read by Argus from ``/health``; no notification
     logic here): ``ok`` = the chain's first model works · ``limited`` = only later steps (first one out of quota,
     unavailable or failing) · ``none`` = no step usable or the last call failed on every step."""
-    from core.services import llm_providers
     steps = chain_steps(use_case)
-    usable = [i for i, s in enumerate(steps)
-              if not exhausted_until(s["provider"], s["model"]) and llm_providers.available(s["provider"], s["model"])[0]]
+    ready = [i for i, _ in usable(use_case, steps)]
     with _lock:
         row = dict(_outcomes.get(use_case) or {"ok_at": 0.0, "ok_index": 0, "failed_at": 0.0})
     from core.services import oracle_settings
@@ -249,13 +314,13 @@ def models_state(use_case: str = GENERAL) -> dict:
     # chain (it refuses only when no step is usable) and the first success clears it.
     failed_recently = row["failed_at"] > row["ok_at"] and \
         time.time() - row["failed_at"] < 60 * oracle_settings.get_int(oracle_settings.CHAIN_COOLDOWN, 1)
-    if not usable or failed_recently:
+    if not ready or failed_recently:
         state = "none"
-    elif usable[0] != 0 or (row["ok_at"] and row["ok_index"] > 0):
+    elif ready[0] != 0 or (row["ok_at"] and row["ok_index"] > 0):
         state = "limited"
     else:
         state = "ok"
-    return {"state": state, "use_case": use_case, "usable_steps": len(usable), "steps": len(steps)}
+    return {"state": state, "use_case": use_case, "usable_steps": len(ready), "steps": len(steps)}
 
 
 def step_tag(step: dict) -> str:
@@ -316,19 +381,15 @@ def steps_of(chain: str, own_mode: str = "follow") -> list[dict]:
 
 def first_step(uc: str) -> dict | None:
     """The step that would answer *uc* now (configured, available, not out of quota)."""
-    from core.services import llm_providers
-    return next((s for s in chain_steps(uc) if not exhausted_until(s["provider"], s["model"])
-                 and llm_providers.available(s["provider"], s["model"])[0]), None)
+    return next((s for _, s in usable(uc)), None)
 
 
 def rest(uc: str, step: dict, seconds: int = 60) -> None:
     """*step* just failed: skip it for a moment, when another one can answer *uc*."""
-    from core.services import llm_providers
-    others = [s for s in chain_steps(uc) if s != step and not exhausted_until(s["provider"], s["model"])
-              and llm_providers.available(s["provider"], s["model"])[0]]
-    if others:
+    if any(s != step for _, s in usable(uc)):
         with _lock:
             _exhausted[(step["provider"], step["model"])] = time.time() + seconds
+            _resting.add((step["provider"], step["model"]))
 
 
 _agent_usecases: dict[str, dict] = {}
@@ -509,18 +570,8 @@ class ChainAgent:
     def steps(self) -> list[tuple[int, dict, Any]]:
         """(index, step, agent) of the usable steps now: provider configured/available, not exhausted."""
         cfg = usecase_config(self.use_case)
-        out = []
-        for i, step in enumerate(steps_of(cfg["chain"], cfg["mode"])):
-            if exhausted_until(step["provider"], step["model"]):
-                continue
-            from core.services import llm_providers
-            ok, detail = llm_providers.available(step["provider"], step["model"])
-            if not ok:
-                logger.debug("event=llm_chain_step_unavailable use_case=%s provider=%s detail=%s",
-                             self.use_case, step["provider"], detail)
-                continue
-            out.append((i, step, self._agent(step, step_thinking(step, cfg["thinking"]))))
-        return out
+        return [(i, step, self._agent(step, step_thinking(step, cfg["thinking"])))
+                for i, step in usable(self.use_case, steps_of(cfg["chain"], cfg["mode"]))]
 
     def _first(self):
         steps = self.steps()
@@ -578,6 +629,7 @@ class ChainAgent:
     def _call(self, method: str, *args, **kwargs):
         errors: list[str] = []
         from core.services import llm_usage
+        wait_card(self.use_case)
         for index, step, agent in self.steps():
             with self._usage(index, step) as usage:
                 try:
@@ -618,6 +670,7 @@ class ChainAgent:
         from core.services.llm_providers import type_of
         errors: list[str] = []
         description: str | None = None
+        wait_card(self.use_case)
         for index, step, agent in self.steps():
             # the CLI's short names (haiku, sonnet, opus) say nothing by themselves: every Claude sees
             sees = type_of(step["provider"]) == "claude_cli" or capabilities.model_supports_vision(step["model"])
@@ -716,6 +769,7 @@ class ChainAgent:
         to the next one; after the first token a failure ends the stream (callers keep what they got)."""
         from core.services import llm_usage
         errors: list[str] = []
+        wait_card(self.use_case)
         for index, step, agent in self.steps():
             started = False
             with self._usage(index, step) as usage:

@@ -5080,6 +5080,37 @@ paths:
         "404": {description: "Unknown list, use or service"}
         "502": {description: Themis refused the change}
 
+  /oracle/api/ui/models/services/{name}/rules:
+    get:
+      tags: [Oracle]
+      summary: Limits of a service with what is used now, and the state of its graphics card
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rules{kind(subscription|free|paid|local), windows[{id,unit(percent|requests|dollars),label,used,max,limit,resets_at}], note, balance, busy?, card_known?, taken_by?}}"}
+    put:
+      tags: [Oracle]
+      summary: How far a service may be used, and what to do when another program uses the graphics card
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                limits: {type: object, additionalProperties: {type: number, nullable: true}, description: "window id -> number, null = no limit"}
+                busy: {type: string, enum: [next, wait, force]}
+      responses:
+        "200": {description: The page after the change (as for the service)}
+        "400": {description: "Refused, reason in words"}
+        "404": {description: Unknown service}
+
   /oracle/api/ui/models/services/{name}/test:
     post:
       tags: [Oracle]
@@ -5293,6 +5324,7 @@ paths:
       parameters:
         - {name: group, in: query, schema: {type: string, enum: [module, session, usecase, model, step, day], default: module}}
         - {name: days, in: query, schema: {type: integer, default: 7}}
+        - {name: since, in: query, schema: {type: string, format: date-time}, description: "From this moment, instead of days"}
         - {name: module, in: query, schema: {type: string}}
         - {name: session_id, in: query, schema: {type: string}}
         - {name: use_case, in: query, schema: {type: string}}
@@ -12577,6 +12609,18 @@ paths:
         "200": {description: Title, address and text}
         "502": {description: The page did not open}
         "503": {description: The browser did not start}
+
+  /api/graphics:
+    get:
+      tags: [Atlas]
+      summary: Who uses this computer's graphics card now (NVIDIA)
+      servers:
+        - url: http://localhost:19030
+          description: Atlas (on the host PC)
+      parameters:
+        - {name: port, in: query, schema: {type: integer, default: 0}, description: "Where the program for local models answers"}
+      responses:
+        "200": {description: "{known, total_mb, free_mb, addresses[], engine_found, programs[{name, mb, engine}]}"}
 
   /api/recipes:
     get:

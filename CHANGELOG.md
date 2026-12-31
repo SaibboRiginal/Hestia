@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-31
 
+- Each connected service has its own limits (Claude: percent of the session and of the week; free ones: requests a day; paid ones: dollars a month) and a rule for when another program uses the graphics card; the work Hestia does on its own waits for the card, and in the chat it asks what to do with the names of that moment → `docs/work/2026-12-31-service-limits/` [ext-chat]
 - When another program holds the graphics card and Strata does not begin to answer, the next model of the list answers instead of a wait of minutes → `docs/work/2026-12-31-strata/` [ai]
 - A local model can be tried in whole conversations, in every area, against a second Hestia with made-up data (`tools/model_bench`) → `docs/work/2026-12-31-strata/` [ext-chat]
 - Strata, a program for big local models, is found by itself where the models are chosen (page and guided setup), also on another computer of the house and with its key; a computer that is off no longer makes the next model wait up to three minutes → `docs/work/2026-12-31-strata/` [ext-chat]

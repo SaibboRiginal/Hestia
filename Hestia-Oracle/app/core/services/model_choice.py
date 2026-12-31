@@ -55,15 +55,17 @@ class ChoiceError(ValueError):
 
 def _step(step: dict) -> dict:
     from datetime import datetime
-    from core.services import llm_chains, llm_providers
+    from core.services import llm_chains, service_rules
     from core.services.model_names import model_label, provider_label
     provider, model = step["provider"], step["model"]
     ok, detail = state(provider, model)
-    until = llm_chains.exhausted_until(provider, model)
+    own = service_rules.block(provider, model, uses_card=False).get("until", 0.0)      # the limit he set himself
+    until = max(llm_chains.exhausted_until(provider, model), own)
     return {"provider": provider, "model": model, "thinking": str(step.get("thinking") or ""),
             "model_label": model_label(provider, model), "provider_label": provider_label(provider),
             "available": ok, "detail": "" if ok else why_not(provider, detail),
-            "exhausted_until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else ""}
+            "exhausted_until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else "",
+            "own_limit": bool(own), "busy": service_rules.taken_by(provider) if ok else ""}
 
 
 def state(provider: str, model: str = "") -> tuple[bool, str]:
@@ -136,11 +138,15 @@ def rows() -> list[dict]:
 
 def services() -> list[dict]:
     """Every connected or known service: what it is, whether it can answer, what can be configured. Never a key."""
-    from core.services import llm_providers
+    from core.services import llm_chains, llm_providers, service_rules
     from core.services.model_names import provider_label
     known, order = llm_providers.providers(), list(PRESETS)
     names = sorted([*known, *[p for p in PRESETS if p not in known]],
                    key=lambda n: (not llm_providers.is_local(n), order.index(n) if n in order else len(order)))
+    in_lists: dict[str, list[str]] = {}
+    for chain in llm_chains.chains().values():
+        for step in chain["steps"]:
+            in_lists.setdefault(step["provider"], []).append(step["model"])
     out = []
     for name in names:
         prov = known.get(name)
@@ -156,7 +162,8 @@ def services() -> list[dict]:
                     "needs": "code" if ptype == "claude_cli" else "key" if cloud else "address",
                     "detail": "" if ready else why_not(name, detail) if prov else tr("The key is missing."),
                     "url": llm_providers.url(name) if prov and ptype in ("ollama", "openai", "llamacpp", "anthropic") else "",
-                    "key_link": KEY_LINKS.get(name, ""), "free": name in FREE, "lists": ptype == "claude_cli"})
+                    "key_link": KEY_LINKS.get(name, ""), "free": name in FREE, "lists": ptype == "claude_cli",
+                    "paused": service_rules.paused(name, list(dict.fromkeys(in_lists.get(name, [])))) if ready else {}})
     return out
 
 

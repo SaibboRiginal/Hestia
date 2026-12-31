@@ -86,6 +86,14 @@ class TestUsageStore:
         detail = client.get(f"{BASE}/rows", params={"session_id": "s2"}).json()["rows"]
         assert len(detail) == 1 and detail[0]["model"] == "gemma4:e4b"
 
+    def test_summary_since_a_moment(self, client):
+        """The limits of a service count from midnight or from the first of the month, not in days."""
+        now = datetime.now(timezone.utc)
+        client.post(f"{BASE}/rows", json={"rows": [_row(at=(now - timedelta(hours=h)).isoformat()) for h in (1, 3, 50)]})
+        for hours, calls in ((2, 1), (4, 2), (60, 3)):
+            rows = client.get(f"{BASE}/summary", params={"group": "model", "since": (now - timedelta(hours=hours)).isoformat()}).json()["rows"]
+            assert rows[0]["calls"] == calls
+
     def test_retention_removes_old_rows_on_write(self, client):
         old = (datetime.now(timezone.utc) - timedelta(days=40)).isoformat()
         client.post(f"{BASE}/rows", json={"rows": [_row(at=old)], "retention_days": 90})

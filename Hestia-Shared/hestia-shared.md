@@ -792,3 +792,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v1.1): Italian texts of the assistant's house search. No library change.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. No library change.

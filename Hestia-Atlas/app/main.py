@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Query, Request
 
 from .core.service_contract import HestiaServiceBase, ServiceDescriptor
-from . import recipes as site_recipes
+from . import graphics, recipes as site_recipes
 from .fetcher import fetch_html, run_in_edge
 from .search import read_page, search
 from .schemas import FetchHtmlRequest, FetchHtmlResponse, ReadPageRequest
@@ -194,6 +194,12 @@ def read_page_endpoint(req: ReadPageRequest):
 
 
 # ── Site recipes (Cindy 12): declarative scripts in Hestia-Atlas/recipes, no model per step ──
+
+@app.get("/api/graphics")
+def graphics_endpoint(port: int = Query(0, ge=0, le=65535, description="Where the program for local models answers")):
+    """Who uses this computer's graphics card now: its memory and the programs that hold it (Oracle, before a local model)."""
+    return graphics.state(port)
+
 
 @app.get("/api/recipes")
 def list_recipes():

@@ -608,3 +608,8 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → push to every open page and notice through Hub → Hermes (Telegram: three numbers, «It is not me»).
 2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list), or the button on Telegram → Hermes → Hub → WebUI `devices/answer/{id}` → with an authenticator linked the new device types its code (`ask/{id}` = `code`) → it takes its secret → notice «A device entered» with «Block it» → `devices/block/{id}`.
 3. «Access to the web page» on Telegram with a device recognised → `admin/generate-token` says `closed` → same answer as «Connect me».
+
+### Limits of a service and a busy graphics card 2026-12-31 (dossier `docs/work/2026-12-31-service-limits`)
+1. A model is needed → Oracle `llm_chains.usable` → rules of each service (`oracle.service_rules`) → for a program at home, Oracle → Hub → Atlas `GET /api/graphics?port=` (kept 15 s; no answer = not busy).
+2. Work on its own with nobody free → waits for the card up to its caller's deadline; the owner's message → Oracle answers `/api/chat` with a question → `question-answer` → the client sends the same message again (`force`), or it goes in the usual queue (`wait`).
+3. Counts: Claude's own percent and Groq's headers at every answer; the others from the rows Oracle sends to Archive, read again after a restart (`llm-usage-store/summary?since=`).
