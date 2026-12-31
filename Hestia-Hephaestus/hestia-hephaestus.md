@@ -492,7 +492,10 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   it in the «Hestia» group, service `tunnel`; an older one without them is made again) and starts `hestia_tunnel` = `cloudflare/cloudflared:2024.12.2` on `hestia_net`, restart
   `unless-stopped`, command `tunnel --no-autoupdate --metrics 0.0.0.0:20241 --url http://hestia_webui:19015`, then
   reads the address (metrics `/quicktunnel`, fallback the container log); `on=false` stops it (stays off
-  after a reboot). Setup step `away`. MCP tools `away_status`, `away_enable` (Telegram «Machines»).
+  after a reboot). Setup step `away`. MCP tools `away_status`, `away_enable` (Telegram «Machines»): their descriptions name
+  what people ask for (tunnel, Cloudflare, link, URL, phone, app), those of `machines_*` say they are only for other computers.
+  With the address there is also `app_link` = `<url>/connect`, the site's door to the phone app. `GET /api/setup/address` →
+  `{lan_ip}` (this machine's number in the home network, read by the WebUI for the app; never offered as a link).
 - **Aggiorna Hestia** (`setup/updater.py`, P6): versions = git tags `vX.Y.Z`; channel Themis
   `hephaestus.update.channel` (`stable` newest tag · `news` `origin/main`). `GET /api/setup/update` (installed,
   channel, available with notes, job, history, previous, blocked) · `POST update/check` · `POST update/apply {ref?}` ·

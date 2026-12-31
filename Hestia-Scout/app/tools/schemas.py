@@ -13,7 +13,7 @@ def _first(d: dict, *keys):
 
 class RealEstateSearchRequest(BaseModel):
     query: str = ""
-    limit: int = Field(default=12, ge=1, le=50)
+    limit: int = Field(default=50, ge=1, le=50)      # «the list» = all of them
     city: Optional[str] = None
     nearby: bool = False
     radius_km: float = Field(default=20.0, ge=1.0, le=200.0)

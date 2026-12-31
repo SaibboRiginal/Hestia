@@ -596,6 +596,12 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 1. App (GitHub Pages, no data) → `app/about` at home, then at the last address outside → Hestia proves who she is → signed requests of the device.
 2. App → `app/files` → the pages of the installed version on the device → from there on they open without network.
 3. «Connect me» on Telegram → WebUI `admin/connect` → Hub → Hephaestus tunnel → signed address → Hub → Hermes push → app; and the button in the chat.
+4. The tunnel starts again with another address (2026-12-31) → WebUI notices it with the keepalive to the Hub → Hub → Hermes push → app, by itself.
+5. A phone without the app: `GET /connect` of the site (`app_link` of the tool `away_status`, or the button of «Connection») → the app, already
+   pointing here: signed way from outside, and from home also the number address (Hub → Hephaestus `/api/setup/address`).
+
+### Models of the background work 2026-12-31
+`athena.strategy` and `athena.reflection` declare the chain `fast` like every other work done without the owner; `strong` is for the owner's questions.
 
 ### A device asks to enter 2026-12-31 (dossier `docs/work/2026-12-31-device-access`)
 1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → notice through Hub → Hermes.

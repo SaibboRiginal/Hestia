@@ -114,7 +114,9 @@ def status(client=None) -> dict[str, Any]:
         return {"on": False, "url": "", "detail": tr("Docker does not answer: {0}", str(exc)[:80])}
     on = bool(box) and box.status == "running"
     url = address(client, box) if on else ""
-    return {"on": on, "url": url, "phase": "ready" if url else ("address" if on else "")}
+    out = {"on": on, "url": url, "phase": "ready" if url else ("address" if on else "")}
+    # The site's /connect opens the published app already pointing here (Hestia-WebUI WayFromOutside).
+    return {**out, "app_link": f"{url.rstrip('/')}/connect"} if url else out
 
 
 def start(client=None, wait: float = 0) -> dict[str, Any]:

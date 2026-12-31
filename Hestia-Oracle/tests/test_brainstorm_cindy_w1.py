@@ -159,6 +159,7 @@ def test_changes_from_log():
     assert [i["tool"] for i in items] == ["finance_add", "finance_update"]
     assert items[0]["undo"] == {"tool": "finance_delete", "args": {"id": "t1"}, "label": "Annulla"}
     assert items[1]["undo"]["args"] == {"id": "t2"}
+    assert "_" not in items[1]["title"]      # never the tool's id
     frame = json.loads(stream_emitter.emit_changes(items, "s"))
     assert frame["type"] == "changes" and len(frame["items"]) == 2
 

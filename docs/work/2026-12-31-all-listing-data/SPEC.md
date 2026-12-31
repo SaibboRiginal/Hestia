@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat |
 | **Status** | Step 1 built; step 2 waits for the owner's choice |
 

@@ -469,7 +469,8 @@ Endpoints (plugin prefix): `GET /api/agenda/coach/week?date=`, `GET /api/agenda/
 `POST /api/agenda/coach/report {module, event, need_id?, at?}`, `POST /api/agenda/coach/items/{key}/move {start_at, end_at?}`,
 `POST /api/agenda/coach/items/{key}/skip`, `POST /api/agenda/coach/busy {start_at, end_at, title}`,
 `DELETE /api/agenda/coach/busy/{key}`. MCP tools: `coach_week`, `coach_replan`, `coach_move`, `coach_skip`,
-`coach_add_busy`, `coach_review` (domain `coach`).
+`coach_add_busy`, `coach_review` (domain `coach`). `coach_add_busy` only frees the plan: its description sends appointments to
+`create_event` and «remind me» to `reminder_add` (2026-12-31).
 
 WebUI: page **«Your week»** (`week`, element `chronos-week`): seven columns (one day at a time on a
 phone), blocks with the area icon, slots as chips, targets with a bar, «Does not fit», last week's review; drag a

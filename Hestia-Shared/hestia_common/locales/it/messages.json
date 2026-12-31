@@ -10903,6 +10903,8 @@
   "The phrase must be on one line and without the sign \\.": "La frase deve stare su una riga e senza il segno \\.",
   "Paste it on one line, without spaces.": "Incollalo su una riga sola, senza spazi.",
   "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto.",
+  "My address from outside home has changed": "Il mio indirizzo da fuori casa è cambiato",
+  "The app on phone and tablet already follows the new one.": "L'app su telefono e tablet segue già quello nuovo.",
   "Energy class": "Classe energetica",
   "Surface": "Superficie",
   "Usable surface": "Superficie calpestabile",
@@ -10928,5 +10930,7 @@
   "Which one is «{0}»?": "Quale di questi è «{0}»?",
   "They become one line. Nobody has to ask to enter again.": "Diventano una riga sola. Non serve chiedere di nuovo di entrare.",
   "Done: it is one device now.": "Fatto: ora è un dispositivo solo.",
-  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo."
+  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo.",
+  "energy class {0}": "classe energetica {0}",
+  "fees {0}/month": "spese {0} al mese"
 }

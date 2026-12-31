@@ -112,7 +112,8 @@ try:
     _argus_mcp_tools = [
         MCPTool(
             name="system_status",
-            description="Show the health of all the assistant's services",
+            description=("Show the health of all the assistant's services. Only when the user asks whether something is down or "
+                         "broken: not for «do you understand me?», not for the link from outside home (away_status)."),
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok", "tool": "system_status", "params": kw},
             title="alt::System status", method="GET", path="/api/argus/status",

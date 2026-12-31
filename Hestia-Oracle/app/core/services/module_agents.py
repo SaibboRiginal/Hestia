@@ -201,7 +201,7 @@ class AgentRun:
             if frame.get("action") == "tool_result":
                 meta = frame.get("metadata") or {}
                 self.emit(self.emit_frame("tool", agent_id=agent_id, module=spec.module, label=spec.label,
-                                          tool=str(frame.get("tool") or ""), ok=bool(meta.get("ok")),
+                                          tool=str(frame.get("tool") or ""), title=frame.get("title"), ok=bool(meta.get("ok")),
                                           ms=int(meta.get("duration_ms") or 0)))
 
         board = self.board

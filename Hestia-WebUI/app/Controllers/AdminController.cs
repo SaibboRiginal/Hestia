@@ -138,7 +138,7 @@ public class AdminController : ControllerBase
         var url = await _way.OpenAsync(TimeSpan.FromSeconds(45));
         if (url.Length == 0) return Ok(new { ready = false, link = "", told = false });
         var word = _way.Word(url);
-        return Ok(new { ready = true, link = $"{DeviceAccess.AppUrl}#way={word}", told = await _way.TellDevicesAsync(word) });
+        return Ok(new { ready = true, link = WayFromOutside.AppLink(word, await _way.HomeAsync()), told = await _way.TellDevicesAsync(word) });
     }
 
     /// <summary>Get the current public-facing URL (auto-detected from Cloudflare tunnel).</summary>
