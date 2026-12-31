@@ -810,3 +810,5 @@ written in plain English in the module and translated where it is shown.
 - `plugin_client.on_device(each=[each_of(source, *take, rows=…, pictures=[…], where=…)])`: the device takes also what opens **from the rows** of a
   list (a piece, an outfit, a house) and its pictures: without it a detail never opened is missing without network. Every module with
   detail pages declares it.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. No library change.

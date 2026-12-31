@@ -206,7 +206,7 @@ def test_pictures_reach_a_local_model_through_the_gateway():
 def test_gateway_calls_wait_in_line_and_stop_when_the_caller_gave_up():
     from core.services import llm_bus, llm_gateway
     with patch.object(llm_gateway.llm_chains, "_in_line", side_effect=llm_bus.Expired("late")) as line, \
-            patch.object(llm_gateway.llm_chains, "usecase_config", return_value={"chain": "local"}), \
+            patch.object(llm_gateway.llm_chains, "usecase_config", return_value={"chain": "local", "mode": "follow"}), \
             patch.object(llm_gateway, "_chat_steps", return_value=[(0, {"provider": "ollama", "model": "m"})]), \
             pytest.raises(llm_gateway.LLMGatewayError) as err:
         llm_gateway.chat({"messages": [{"role": "user", "content": "hi"}]})

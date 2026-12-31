@@ -614,3 +614,8 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Google returns → WebUI → Hub → Hecate `hecate.google` card with `state` → code exchanged → mail, calendar and Drive tried one by one → `services_off` with the page that switches each on. Mail off → Iris `problem: api_off` + `fix_url` → page «Email».
 3. «Check emails» of the houses, «Go over the last 30 days» of the expenses: page POST → job in a thread (`LongJob`) → page reads its GET every two seconds until the end.
 4. Site or app connected → `prepare()`: `ready`, then `each` row by row, then the pictures → copy on the device.
+
+### Limits of a service and a busy graphics card 2026-12-31 (dossier `docs/work/2026-12-31-service-limits`)
+1. A model is needed → Oracle `llm_chains.usable` → rules of each service (`oracle.service_rules`) → for a program at home, Oracle → Hub → Atlas `GET /api/graphics?port=` (kept 15 s; no answer = not busy).
+2. Work on its own with nobody free → waits for the card up to its caller's deadline; the owner's message → Oracle answers `/api/chat` with a question → `question-answer` → the client sends the same message again (`force`), or it goes in the usual queue (`wait`).
+3. Counts: Claude's own percent and Groq's headers at every answer; the others from the rows Oracle sends to Archive, read again after a restart (`llm-usage-store/summary?since=`).

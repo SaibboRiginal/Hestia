@@ -376,6 +376,11 @@ class UiSteps(BaseModel):
     steps: list[dict]
 
 
+class UiServiceRules(BaseModel):
+    limits: Optional[dict[str, Optional[float]]] = None
+    busy: Optional[str] = None
+
+
 class UiService(BaseModel):
     label: str = ""
     url: str = ""
@@ -424,6 +429,21 @@ def ui_models_choice_drop(row: str):
     """The use with a list of its own goes back to the list of its job."""
     from core.services import model_choice
     return _choice(model_choice.drop_own, row)
+
+
+@app.put("/api/ui/models/services/{name}/rules")
+def ui_models_service_rules(name: str, req: UiServiceRules):
+    """How far a service may be used (``limits``: window → number, null = no limit) and what to do when another program
+    uses the graphics card of a local one (``busy``: next | wait | force)."""
+    from core.services import service_rules
+    return _choice(service_rules.save, name, req.limits, req.busy)
+
+
+@app.get("/api/ui/models/services/{name}/rules")
+def ui_models_service_rules_read(name: str):
+    """The limits of a service with what is used now, where the numbers come from, the state of the graphics card."""
+    from core.services import service_rules
+    return {"status": "ok", "rules": service_rules.view(name)}
 
 
 @app.put("/api/ui/models/services/{name}")
@@ -1155,9 +1175,10 @@ def _external_agent_answers() -> bool:
 def _models_state() -> str:
     try:
         from core.services import llm_chains
-        if _external_agent_answers():
-            return "ok"
-        return llm_chains.models_state()["state"]
+        with llm_bus.priority(llm_bus.CHAT):
+            if _external_agent_answers():
+                return "ok"
+            return llm_chains.models_state()["state"]
     except Exception:
         return "ok"
 
@@ -1168,9 +1189,10 @@ def _no_usable_model() -> bool:
     try:
         from core.services import llm_chains
         # 2026-11-28: every message was queued while Claude Code (external mode) worked.
-        if _external_agent_answers():
-            return False
-        return llm_chains.models_state()["usable_steps"] == 0
+        with llm_bus.priority(llm_bus.CHAT):       # the owner's own message: what he forced counts
+            if _external_agent_answers():
+                return False
+            return llm_chains.models_state()["usable_steps"] == 0
     except Exception:
         return False
 
@@ -1302,6 +1324,22 @@ def _model_failure(exc: Exception) -> HTTPException:
     return HTTPException(status_code=status, detail=getattr(exc, "said", "") or str(exc))
 
 
+def _ask_to_go_on(req: ChatRequest, session: str) -> list[str] | None:
+    """Nobody can answer only because of the owner's own rules (a limit, a graphics card in use): he is asked, with the
+    names of this moment. Written here, no model needed. The message is not lost: his choice sends it again."""
+    from core.services import service_rules, stream_emitter
+    if req.queued or req.spoken or service_rules.asked_to_wait(session) or not req.message.strip():
+        return None
+    with llm_bus.priority(llm_bus.CHAT):
+        ask = service_rules.question("oracle.general")
+    if not ask:
+        return None
+    logger.info("[🔄] event=chat_asks_to_go_on session_id=%s service=%s", session, ask["service"])
+    return [stream_emitter.emit_token(ask["prompt"]), stream_emitter.emit_final(ask["prompt"]),
+            engine.ask_question(session, f"ask_{uuid.uuid4().hex[:12]}", tr("Choose"), ask["prompt"], kind="single_choice",
+                                options=ask["options"], resume=True, again={"message": req.message, "service": ask["service"]})]
+
+
 @app.post("/api/chat")
 def chat_endpoint(req: ChatRequest, request: Request):
     # Who started this turn comes from the routed headers, never from the body (Cindy 6, hestia_common.origin).
@@ -1316,6 +1354,9 @@ def chat_endpoint(req: ChatRequest, request: Request):
         # No model can answer (every step out of quota or not configured): refuse like an unreachable Oracle, so
         # the client queues the message and it is answered when a model is back (oracle-offline v3 E).
         if _no_usable_model():
+            asked = _ask_to_go_on(req, current_session) if turn_origin["level"] == "user" else None
+            if asked:
+                return StreamingResponse(iter(asked), media_type="application/x-ndjson")
             logger.warning("[🔄] event=chat_refused_no_models session_id=%s", current_session)
             return JSONResponse(status_code=503, content={"detail": "no model available", "models": "none"})
         if turn_origin["level"] == "user" and not req.queued:

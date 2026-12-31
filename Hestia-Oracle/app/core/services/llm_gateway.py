@@ -49,13 +49,9 @@ def billed(provider: str) -> bool:
 
 def _chat_steps(use_case: str, tools: bool = True) -> list[tuple[int, dict]]:
     out = []
-    for i, step in enumerate(llm_chains.chain_steps(use_case)):
+    for i, step in llm_chains.usable(use_case, with_model=False):
         ptype = llm_providers.type_of(step["provider"])
         if ptype != "ollama" and not _openai_base(step["provider"]) and (tools or ptype != "claude_cli"):
-            continue
-        if llm_chains.exhausted_until(step["provider"], step["model"]):
-            continue
-        if not llm_providers.available(step["provider"])[0]:
             continue
         out.append((i, step))
     return out
@@ -102,6 +98,7 @@ def chat(body: dict[str, Any]) -> dict[str, Any]:
     use_case = str(body.get("use_case") or DEFAULT_USECASE).strip().lower()
     chain_name = llm_chains.usecase_config(use_case)["chain"]
     errors: list[str] = []
+    llm_chains.wait_card(use_case)
     for index, step in _chat_steps(use_case, tools=bool(body.get("tools"))):
         provider, model = step["provider"], step["model"]
         with llm_usage.step(use_case, chain_name, index, provider, model) as usage:

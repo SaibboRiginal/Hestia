@@ -485,6 +485,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now (none: `programs`, the ones to install) |
 | `PUT` `DELETE` `POST` | `/api/ui/models/choice/{row}` · `…/choice/{use_case}/own` | New list `{steps}` · back to the common list · a list only for one use |
 | `PUT` `DELETE` `POST` | `/api/ui/models/services/{name}` · `…/{name}/test` | Connect or rename (`{label, url}`) · disconnect (its key is forgotten, its models leave every list; a list left empty is filled by what stays or comes next) · does it answer (then the untouched lists use it; `limited` = the access is good, its limit is used up now) |
+| `GET` `PUT` | `/api/ui/models/services/{name}/rules` | Limits with what is used now, where the numbers come from, state of the graphics card · change them (`{limits: {window: number or null}, busy: next\|wait\|force}`) |
 | `POST` | `/api/ui/models/start` | The page inside the guided setup: untouched lists filled, then the page |
 | `POST` | `/api/ui/models/providers/{name}/key` `{key}` | The key typed on a provider's card (empty = removed): `ORACLE_KEY_<NAME>` through Hephaestus (`hestia_common.connections.send_keys`), used at once, never returned |
 | `POST` | `/api/ui/models/quota/reset?provider=&model=` | «Try again now»: forget a quota state |
@@ -885,6 +886,14 @@ sight, what does it now when the first is out; only «Add a model» opens. There
 The connected services, each with settings and removal: key or code, name, address, try, disconnect, connect another (`PRESETS`, a program
 found at home or on another computer, any address of the OpenAI standard). A program at home that is off is not «ready»
 (`llm_providers.awake`, asked at most every 10 s, only for the pages). Every change is saved at once.
+
+**Limits and busy card** (`core/services/service_rules.py`, setting `oracle.service_rules`, dossier `docs/work/2026-12-31-service-limits`):
+in the settings of each service, read and written at `…/services/{name}/rules`. Claude tells the percent of its session
+and week at every answer (`--output-format json --verbose` → `rate_limit_event`); free services count requests a day per
+model (Groq tells them in its headers), paid ones the dollars of the month; counts restart from Archive. For a program at
+home Atlas tells who holds the graphics card: `next` · `wait` · `force`. `llm_chains.usable` applies all of it;
+`llm_chains.wait_card` makes background work wait. When only the owner's rules stop every model, `/api/chat` answers with
+a question (`service_rules.question`) and the answer sends the same message again.
 
 In words («for the code use Opus, then Gemini»): tool `models_choose` proposes the new list through Themis and the owner
 confirms on the card; `models_in_use` says what answers now and what could be chosen.

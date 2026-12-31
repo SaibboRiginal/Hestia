@@ -32,13 +32,18 @@ _TOOL_PROTOCOL = (
 )
 
 
-def _result(out: str) -> dict:
-    """The CLI's closing object: the whole output, or the last ``result`` line of a stream. {} when there is none."""
+def closing(out: str) -> dict:
+    """The CLI's closing object: the whole output, its last item, or the last ``result`` line of a stream. {} when there
+    is none. How much of the subscription is used comes with it (``service_rules``)."""
+    from core.services import service_rules
+    service_rules.note_claude(out)
     for text in (out, *reversed(out.splitlines())):
         try:
             data = json.loads(text)
         except ValueError:
             continue
+        if isinstance(data, list):
+            data = next((d for d in reversed(data) if isinstance(d, dict) and d.get("type") == "result"), {})
         if isinstance(data, dict) and ("result" in data or data.get("type") == "result"):
             return data
     return {}
@@ -85,7 +90,7 @@ class ClaudeCliProvider(LLMProvider):
         effort = (self.config.get("effort_by_mode") or {}).get(think_level(thinking), "low")
         blocks = isinstance(prompt, list)
         formats = (["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if blocks
-                   else ["--output-format", "json"])
+                   else ["--output-format", "json", "--verbose"])
         if blocks:
             prompt = json.dumps({"type": "user", "message": {"role": "user", "content": prompt}}) + "\n"
         cmd = [str(self.config["bin"]), "-p", *formats, "--model", model,
@@ -99,7 +104,7 @@ class ClaudeCliProvider(LLMProvider):
                                   errors="replace", cwd=cwd, env=self.config.get("env"),
                                   timeout=int(self.config["timeout_sec"]))
         elapsed = int((time.perf_counter() - t0) * 1000)
-        data = _result(proc.stdout or "")
+        data = closing(proc.stdout or "")
         if proc.returncode != 0 or data.get("is_error") or "result" not in data:
             raise RuntimeError(f"claude CLI failed rc={proc.returncode}: "
                                f"{(data.get('result') or proc.stderr or proc.stdout or '')[:300]}")

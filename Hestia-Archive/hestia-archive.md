@@ -110,7 +110,7 @@ It stores and serves all persistent state through generic APIs.
 | `GET` | `/api/blobs/{id}/meta` · `/api/blobs/{id}/base64` · `/api/blobs/{id}` | Metadata · `{blob_id, mime, data_b64}` · raw bytes |
 | `DELETE` | `/api/blobs/{id}` | Delete a blob |
 | `POST` | `/api/llm-usage-store/rows` | `{rows: [...], retention_days}` (≤ 500 rows) → `{written, removed}` (Oracle only) |
-| `GET` | `/api/llm-usage-store/summary?group=module\|session\|usecase\|model\|step\|day&days=&module=&session_id=&use_case=` | Sums per group: calls, ok, errors, quota, fallbacks, tokens, cost, avg duration, largest prompt, window, first/last |
+| `GET` | `/api/llm-usage-store/summary?group=module\|session\|usecase\|model\|step\|day&days=&since=&module=&session_id=&use_case=` | Sums per group (`since` = from that moment, instead of `days`): calls, ok, errors, quota, fallbacks, tokens, cost, avg duration, largest prompt, window, first/last |
 | `GET` | `/api/llm-usage-store/rows?session_id=&days=&limit=` | Latest single calls, newest first |
 | `GET`/`POST` | `/api/mcp-access-store/accesses` | MCP accesses (Hestia-MCP only): list · create `{access_id, name, kind, scope, tools, token_hash, expires_at}` |
 | `GET` | `/api/mcp-access-store/accesses/by-hash/{sha256}` | Access of a token (404 = unknown) |

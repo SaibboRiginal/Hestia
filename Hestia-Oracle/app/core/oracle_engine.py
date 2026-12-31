@@ -524,12 +524,14 @@ class OracleEngine:
         actions: dict | None = None,
         resume: bool = False,
         allow_other: bool = False,
+        again: dict | None = None,
     ) -> str:
         """Register a pending question and return the NDJSON question frame to emit.
         ``actions`` = ``{answer value: {service, method, path, body}}``: the chosen one is routed through Hub
         when the user answers (``<client>`` in the body → the answering client).
         ``resume`` = asked by the model (tool ask_user): the answer becomes the next chat turn and the question is
-        also kept in Archive (v3 A)."""
+        also kept in Archive (v3 A). ``again`` = ``{message, service}``: the answer sends that message again
+        (``service_rules.question``)."""
         from core.services import oracle_settings as _os
         entry = {
             "question_id": question_id,
@@ -543,6 +545,7 @@ class OracleEngine:
             "resolved": False,
             "actions": actions or {},
             "resume": bool(resume),
+            **({"again": again} if again else {}),
             "asked_at": datetime.now(datetime_timezone.utc).isoformat(),
         }
         if resume:
@@ -774,6 +777,13 @@ class OracleEngine:
             entry = dict(self._pending_questions.get(question_id) or {})
         if not entry.get("resume"):
             return None
+        if entry.get("again"):        # «use it anyway» or «as soon as it is free»: his message goes again, as it was
+            from core.services import service_rules
+            if answer == "force":
+                service_rules.force(str(entry["again"].get("service") or ""))
+            else:
+                service_rules.wait_in(str(entry.get("session_id") or ""))
+            return str(entry["again"].get("message") or "") or None
         return user_questions.resume_message(entry, answer)
 
     def close_open_questions(self, session_id: str) -> int:
