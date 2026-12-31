@@ -412,3 +412,5 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 - The position given by the site is never replaced by one searched by address.
 - A captcha of a site is not bypassed: the house keeps the data of the email and its page says so (`page_read`).
 - A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.
+
+**2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all.

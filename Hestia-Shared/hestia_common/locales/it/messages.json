@@ -10928,5 +10928,8 @@
   "Which one is «{0}»?": "Quale di questi è «{0}»?",
   "They become one line. Nobody has to ask to enter again.": "Diventano una riga sola. Non serve chiedere di nuovo di entrare.",
   "Done: it is one device now.": "Fatto: ora è un dispositivo solo.",
-  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo."
+  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo.",
+  "energy class {0}": "classe energetica {0}",
+  "fees {0}/month": "spese {0} al mese",
+  "These are {0} of {1} houses.": "Queste sono {0} case su {1}."
 }

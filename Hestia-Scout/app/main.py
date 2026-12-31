@@ -378,9 +378,9 @@ def list_tools():
 
 @api_app.post("/api/tools/real_estate/search")
 def search_real_estate(req: RealEstateSearchRequest):
-    items = retrieval_service.search(req)
-    text = retrieval_service.search_formatted(req, items)
-    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "display": retrieval_service.display_of(items)}
+    items, total = retrieval_service.search_all(req)
+    text = retrieval_service.search_formatted(req, items, total)
+    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "total": total, "display": retrieval_service.display_of(items)}
 
 
 @api_app.post("/api/module/maintenance/reconcile", response_model=ModuleMaintenanceResponse)
@@ -513,7 +513,7 @@ if _HAS_MCP:
 
     mcp_tools = [
         MCPTool(name="scout_search",
-                description="Search real estate listings by query, city, price range, surface, rooms.",
+                description="List or search the user's houses. All of them: no filters, limit 50. Give the user every house returned; filter only by what they asked.",
                 parameters={
                     "type": "object",
                     "properties": {

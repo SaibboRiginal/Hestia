@@ -7991,7 +7991,7 @@ paths:
               $ref: "#/components/schemas/RealEstateSearchRequest"
       responses:
         "200":
-          description: "{text (one line per house, linked), domain, count, display (Telegram card)}"
+          description: "{text (one line per house, linked), domain, count, total (all that match), display (Telegram card)}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  CHRONOS — 19007

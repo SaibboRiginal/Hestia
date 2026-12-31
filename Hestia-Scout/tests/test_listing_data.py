@@ -177,3 +177,17 @@ def test_a_lift_the_listing_denies_is_a_no_and_not_a_question():
     from domain.wish import Wish, judge
     states = [judge({"floor": f}, {}, Wish(must=["lift"]))["checks"][0]["state"] for f in ("2º piano senza ascensore", "2")]
     assert states == ["no", "ask"]
+
+
+def test_the_assistant_gets_every_house_and_knows_how_many_there_are(monkeypatch):
+    from tools.retrieval import ScoutRetrievalService
+    from tools.schemas import RealEstateSearchRequest
+    rows = [{"entity_id": f"https://x.test/{i}", "title": f"Casa {i}", "energy": {"energy_class": "C"}} for i in range(45)]
+    service = ScoutRetrievalService("", "d", None)
+    monkeypatch.setattr(service, "_fetch_archive_entities", lambda _req: rows)
+    items, total = service.search_all(RealEstateSearchRequest(limit=50))
+    assert (len(items), total) == (45, 45)
+    req = RealEstateSearchRequest()
+    items, total = service.search_all(req)
+    text = service.search_formatted(req, items, total)
+    assert (len(items), total) == (12, 45) and "45" in text and "C" in text

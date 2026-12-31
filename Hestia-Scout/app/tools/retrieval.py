@@ -33,6 +33,8 @@ class ScoutRetrievalService:
             entity.get("specs"), dict) else {}
         location = entity.get("location") if isinstance(
             entity.get("location"), dict) else {}
+        energy = entity.get("energy") if isinstance(entity.get("energy"), dict) else {}
+        pricing = entity.get("pricing") if isinstance(entity.get("pricing"), dict) else {}
         listing_status = entity.get("listing_status") or (
             entity.get("payload", {}).get("listing_status") if isinstance(entity.get("payload"), dict) else None
         )
@@ -42,6 +44,8 @@ class ScoutRetrievalService:
             "price": entity.get("price"),
             "address": entity.get("address"),
             "summary": entity.get("summary"),
+            "energy_class": energy.get("energy_class"),
+            "condo_fees_monthly_eur": pricing.get("condo_fees_monthly_eur"),
             "listing_status": listing_status or "unknown",
             "created_at": entity.get("created_at"),
             "updated_at": entity.get("updated_at"),
@@ -260,6 +264,10 @@ class ScoutRetrievalService:
             return ""
 
     def search(self, req: RealEstateSearchRequest) -> list[dict]:
+        return self.search_all(req)[0]
+
+    def search_all(self, req: RealEstateSearchRequest) -> tuple[list[dict], int]:
+        """The best ``limit`` houses, and how many there are in all."""
         # The houses the owner discarded and the sold ones stay out of every search (they still are on the page).
         entities = [e for e in self._fetch_archive_entities(req)
                     if str(e.get("user_flag") or "").strip().lower() != "discarded"
@@ -282,7 +290,7 @@ class ScoutRetrievalService:
             key=lambda entity: self._score_entity(entity, req, center_geo),
             reverse=True,
         )
-        return [self._compact_entity(entity) for entity in ranked[: req.limit]]
+        return [self._compact_entity(entity) for entity in ranked[: req.limit]], len(ranked)
 
     def display_of(self, items: list[dict]) -> dict:
         """Telegram card of a listing search (hestia_common.display): one line per house, link on the title."""
@@ -299,7 +307,7 @@ class ScoutRetrievalService:
                        footer=tr("alt::and {0} more", len(items) - 20) if len(items) > 20 else "",
                        actions=[action(tr("Search"), "scout_search", style="primary"), action(tr("Check emails"), "scout_fetch")])
 
-    def search_formatted(self, req: RealEstateSearchRequest, items: list[dict] | None = None) -> str:
+    def search_formatted(self, req: RealEstateSearchRequest, items: list[dict] | None = None, total: int = 0) -> str:
         """Return pre-formatted markdown with one [title](url) bullet per listing.
         The LLM can pass this through directly without needing to format links."""
         items = self.search(req) if items is None else items
@@ -315,7 +323,10 @@ class ScoutRetrievalService:
             surface = self._fmt_surface(specs.get("surface_m2"))
             rooms = self._fmt_rooms(specs.get("rooms"))
 
-            detail_parts = [p for p in [price, surface, rooms, address] if p]
+            energy = tr("energy class {0}", item["energy_class"]) if item.get("energy_class") else ""
+            fees = tr("fees {0}/month", money(item["condo_fees_monthly_eur"])) if item.get("condo_fees_monthly_eur") else ""
+
+            detail_parts = [p for p in [price, surface, rooms, energy, fees, address] if p]
             detail = " · ".join(detail_parts) if detail_parts else ""
 
             if url:
@@ -326,4 +337,5 @@ class ScoutRetrievalService:
             else:
                 lines.append(f"• {title} — {detail}" if detail else f"• {title}")
 
-        return tr("🏠 **Available houses** ({0})\n\n", len(items)) + "\n\n".join(lines)
+        more = "\n\n" + tr("These are {0} of {1} houses.", len(items), total) if total > len(items) else ""
+        return tr("🏠 **Available houses** ({0})\n\n", len(items)) + "\n\n".join(lines) + more
