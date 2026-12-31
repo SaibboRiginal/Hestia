@@ -28,7 +28,7 @@ class _Strata(BaseHTTPRequestHandler):
             return self._say(200, {"status": "ok", "model": MODEL, "max_context": 131072})
         if self.headers.get("Authorization") != "Bearer good":
             return self._say(401, {"error": "key"})
-        self._say(200, {"data": [{"id": MODEL, "max_model_len": 131072}]} if self.path == "/v1/models" else {})
+        self._say(200, {"data": [{"id": MODEL, "context_length": 131072, "meta": {"n_ctx": 131072}}]} if self.path == "/v1/models" else {})
 
     def do_POST(self):
         self.server.asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
