@@ -10902,5 +10902,13 @@
   "A copy of the data on this computer when something changed: if a power cut damages them, they come back from here.": "Una copia dei dati su questo computer quando è cambiato qualcosa: se manca la corrente e si rovinano, tornano da qui.",
   "The phrase must be on one line and without the sign \\.": "La frase deve stare su una riga e senza il segno \\.",
   "Paste it on one line, without spaces.": "Incollalo su una riga sola, senza spazi.",
-  "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto."
+  "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto.",
+  "A new one": "Uno nuovo",
+  "Which device is it?": "Quale dispositivo è?",
+  "{0} (blocked: it can enter again)": "{0} (bloccato: potrà rientrare)",
+  "It is one already in the list": "È uno già in elenco",
+  "Which one is «{0}»?": "Quale di questi è «{0}»?",
+  "They become one line. Nobody has to ask to enter again.": "Diventano una riga sola. Non serve chiedere di nuovo di entrare.",
+  "Done: it is one device now.": "Fatto: ora è un dispositivo solo.",
+  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo."
 }

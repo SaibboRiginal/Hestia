@@ -593,7 +593,18 @@ Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `Devic
   «Recognise this device» closes it: from then on every device asks once, at home too, and Telegram's old login link no
   longer enters. Sessions opened inside Telegram stay.
 - **Entering**: the new device shows a two-digit number; a recognised one sees the same number and approves (a notice
-  says it). From outside home the approval also needs the authenticator's code. With no other device: a recovery code.
+  says it). **The authenticator's code is asked only when an authenticator is linked** (a device asking from outside, an
+  approval from inside Telegram, a blocked one let in again, Telegram resumed). Without one a recognised device decides
+  alone; a session opened inside Telegram cannot. With no other device: a recovery code.
+- **One device, one line** (2026-12-31, dossier `docs/work/2026-12-31-device-access`): every tab of a browser is the same
+  device (a tab refused with an old secret takes the one of the other tabs, and never deletes it); only the site's own 401
+  (`access: "refused"`) sends to the login page, never a module's; the secret is also in an HttpOnly cookie that opens
+  nothing by itself and only gives it back to this site's pages (`POST /devices/back`), on http and https alike. Asking
+  again says which device it was (`was`, a hint); who approves picks «a new one» or one of the list (`can_be`, `same`),
+  that gains one more secret (at most 8). Two lines can be joined (`{id}/join`). A new device enters the list when it takes
+  its secret, not at the approval. A browser never tells a site the computer's hardware address: this is what can be had.
+- **The code of Telegram** (`webui_token`) opens nothing once a device is recognised: `generate-token` answers
+  `{closed: true}` and the bot sends the link that opens the app.
 - **Who is who**: the site keeps a random secret of its own (`d.<id>.<secret>`, stored as a hash); the app at the fixed
   https address signs every request with a key that never leaves the device (ECDSA P-256; time and one-use number inside,
   so a copied request is refused). Chat over WebSocket enters with a one-use ticket of 60 seconds.

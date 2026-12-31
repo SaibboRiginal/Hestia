@@ -102,6 +102,8 @@ def _connect(chat_id, args):
 
 def _webui_token(chat_id, args):
     data = _webui("POST", "generate-token")
+    if data.get("closed"):      # devices are recognised one by one: a code would open nothing, the app does
+        return _connect(chat_id, args)
     token = str(data.get("token") or "")
     try:
         hours = int(float(data.get("lifetime_hours") or 72))
