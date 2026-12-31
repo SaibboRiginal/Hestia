@@ -17,7 +17,7 @@ The conversational AI brain of Hestia. Receives messages from interface services
 ### Universal LLM Connector — providers, chains, use cases (dossier `docs/work/2026-10-19-oracle-blocks`)
 Three object settings (Themis, live; edited on the page **Models**, below):
 - **Providers** `oracle.providers` = `{name: {type, label, url}}`. Type = the standard it speaks: `ollama`,
-  `openai` (any OpenAI-compatible server: llama-server, vLLM, DeepSeek, OpenRouter), `anthropic` (Anthropic API or a
+  `openai` (any OpenAI-compatible server: Strata, llama-server, vLLM, DeepSeek, OpenRouter), `anthropic` (Anthropic API or a
   compatible endpoint), `gemini`, `claude_cli` (Claude subscription through the `claude` CLI). Defaults: `ollama`
   (address from infra `OLLAMA_URL`), `llamacpp` (llama-server `http://host.docker.internal:8080/v1`), `gemini`,
   `deepseek`, `claude-api`, `claude`. **Keys only in env** as `ORACLE_KEY_<NAME>` (upper-case, non-alphanumerics → `_`,
@@ -822,6 +822,14 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   (`…/v1`, default `llamacpp` = `http://host.docker.internal:8080/v1`), optional key `ORACLE_KEY_<NAME>`. Static prompt
   part goes in the system message; `cache_prompt` (setting `oracle.provider.openai.cache_prompt`) for llama-server;
   quick mode sends `chat_template_kwargs.enable_thinking=false`; native tools, SSE stream, images, `/embeddings`.
+  A computer that is off is passed over after 5 seconds (`llm_providers.CONNECT_SEC`, Ollama too): only the answer has
+  the whole timeout.
+- **Strata** (dossier `docs/work/2026-12-31-strata`) — a type `openai` block (`llm_providers.is_strata`: its name or its
+  port) on the computer with the graphics card, never on the Raspberry. No key is needed when the PC's firewall lets in
+  only the Hestia computer; one that is set is typed on the page Models (the program is shown as «It wants its key»). The chat mode becomes its `reasoning_effort` (quick `none`,
+  automatic `low`, thinking `high`), because without one it thinks at the highest at every answer. It has no embeddings:
+  the memory search stays on its own model (Ollama). `tools/model_bench` compares its models on Italian requests with
+  Oracle's real tools.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over
@@ -928,7 +936,8 @@ The setup shows the page Models itself, so the choices are saved there at once. 
 
 - `runtimes(vram_gb, hosts)`: the programs for local models at home, found by asking their usual port on the same host as
   Ollama (`host.docker.internal`) and on each other computer of `hosts` (e.g. Hestia on a Raspberry, the models on the
-  PC): Ollama (11434), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000). Hestia keeps no model list for them:
+  PC): Ollama (11434), Strata (its app 47831, shared on the home network 47832; started from the terminal 8080, told from
+  llama.cpp by its `/health`), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000). Hestia keeps no model list for them:
   the program knows. `CATALOG` (no video card → `gemma4:e4b`; 6–11 GB → `qwen3:8b`; 12 GB+ → `qwen3:14b`) holds the
   advised ones (`recommend`), none when the memory cannot hold it.
 - `test(provider)`: spends no tokens: it reads the service's model list with its key (Gemini `v1beta/models`,

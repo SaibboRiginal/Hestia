@@ -1,7 +1,7 @@
 """Guided setup of the brain (docs/work/2026-10-30-one-click-setup §4.2 «Brain»).
 
 What the setup screen needs from Oracle, and only from Oracle (it owns the providers):
-- ``runtimes(vram_gb, hosts)``: the programs that run models at home (Ollama, LM Studio, Jan, llama.cpp, vLLM), on
+- ``runtimes(vram_gb, hosts)``: the programs that run models at home (Ollama, Strata, LM Studio, Jan, llama.cpp, vLLM), on
   this computer and on the other computers of the home network the user names (e.g. Hestia on a Raspberry, the
   models on the PC with the video card), found by asking their usual port, each with the models it really has and a warning on those bigger than the video
   card. Hestia keeps no model list of its own for them: the program knows;
@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from core.services.llm_providers import STRATA_PORTS
 
 logger = logging.getLogger("hestia_oracle.llm_setup")
 
@@ -108,7 +109,10 @@ def _only_embeds(base: str, row: dict) -> bool:
 
 # Programs that serve models on the user's PC with the OpenAI-compatible API (``/v1/models``), on their usual port.
 # Probed on the same host as Ollama (``host.docker.internal`` from the containers). Name = the provider block it becomes.
+# Strata first: its app has a port of its own; started from the terminal it takes the port of llama.cpp (``_is_strata``).
 RUNTIMES: list[dict[str, Any]] = [
+    *[{"name": "strata", "label": "Strata", "port": port, "site": "https://github.com/Niko1221/Strata"}
+      for port in (*STRATA_PORTS, 8080)],
     {"name": "lmstudio", "label": "LM Studio", "port": 1234, "site": "https://lmstudio.ai"},
     {"name": "jan", "label": "Jan", "port": 1337, "site": "https://jan.ai"},
     {"name": "llamacpp-pc", "label": "llama.cpp", "port": 8080, "site": "https://github.com/ggml-org/llama.cpp"},
@@ -129,11 +133,19 @@ def _host() -> str:
     return urlsplit(llm_providers.ollama_host()).hostname or "localhost"
 
 
-def _probe_openai(base: str) -> list[str] | None:
-    """Model ids of an OpenAI-compatible server, or None when nothing answers there (short timeout: most are off)."""
+LOCKED = "locked"      # it answers, but wants a key first
+
+
+def _probe_openai(base: str) -> list[str] | str | None:
+    """Model ids of an OpenAI-compatible server, ``LOCKED`` when it wants a key, or None when nothing answers there
+    (short timeout: most are off)."""
     import requests
+    from core.services import llm_providers
+    name = next((n for n in llm_providers.providers() if llm_providers.url(n).rstrip("/") == base.rstrip("/")), "")
     try:
-        resp = requests.get(f"{base}/models", timeout=1.5)
+        resp = requests.get(f"{base}/models", headers=llm_providers.auth_headers(name) if name else {}, timeout=1.5)
+        if resp.status_code in (401, 403):
+            return LOCKED
         if not resp.ok:
             return None
         data = (resp.json() or {}).get("data")
@@ -142,6 +154,15 @@ def _probe_openai(base: str) -> list[str] | None:
         return [str(m.get("id")) for m in data if isinstance(m, dict) and m.get("id")]
     except Exception:
         return None
+
+
+def _is_strata(base: str) -> bool:
+    """Who answers on the port that Strata's server and llama.cpp share: only Strata's ``/health`` tells its context."""
+    import requests
+    try:
+        return "max_context" in (requests.get(f"{base.removesuffix('/v1')}/health", timeout=1.5).json() or {})
+    except Exception:
+        return False
 
 
 HOST_RE = re.compile(r"[A-Za-z0-9.-]{1,120}")
@@ -165,15 +186,15 @@ def _slug(host: str) -> str:
 def runtimes(vram_gb: float = 0, hosts: str | list[str] | None = None) -> list[dict[str, Any]]:
     """Every program for local models: on this computer Ollama first, then the OpenAI-compatible ones of
     ``RUNTIMES``; then the same programs on each other computer of ``hosts``. Each row: ``{name, label, type, url,
-    host, site, found, configured, models: [{model, size_gb, params, quant, fits}], embed: [model]}`` (``host`` empty
-    = this computer). A program already configured as a block (same address) keeps its block name; one on another
-    computer is named ``<program>-<address>``."""
+    host, site, found, locked, configured, models: [{model, size_gb, params, quant, fits}], embed: [model]}`` (``host`` empty
+    = this computer; ``locked`` = it wants its key before showing the models). A program already configured as a
+    block (same address) keeps its block name; one on another computer is named ``<program>-<address>``."""
     from concurrent.futures import ThreadPoolExecutor
     from core.services import llm_providers
     ollama = {"name": "ollama", "label": "Ollama", "type": "ollama", "host": "",
               "url": llm_providers.url("ollama") if llm_providers.get("ollama") else "",
               "site": OLLAMA_SITE, "configured": bool(llm_providers.get("ollama")), "found": False,
-              "models": [], "embed": []}
+              "models": [], "embed": [], "locked": False}
     if ollama["configured"] and _ollama_up():
         ollama["found"] = True
         ollama["models"] = local_models(vram_gb)
@@ -191,21 +212,35 @@ def runtimes(vram_gb: float = 0, hosts: str | list[str] | None = None) -> list[d
         if spec["name"] == "ollama":
             return _ollama_models(base, vram_gb, timeout=1.5), _ollama_embed(base)
         ids = _probe_openai(base)
+        if ids is not None and spec["port"] == 8080 and _is_strata(base) != (spec["name"] == "strata"):
+            ids = None
+        if ids == LOCKED:
+            return LOCKED, []
         return ([{"model": m, "size_gb": 0, "params": "", "quant": "", "fits": True} for m in ids if not _is_embedding(m)]
                 if ids is not None else None), [m for m in ids or [] if _is_embedding(m)]
     with ThreadPoolExecutor(max_workers=min(16, len(probes))) as pool:
         answers = list(pool.map(ask, probes))
     rows = [ollama]
+    known: dict[tuple[str, str], dict] = {}
     for (spec, host, base), (models, embed) in zip(probes, answers):
-        remote = host != _host()
+        remote, locked = host != _host(), models == LOCKED
         if remote and models is None:
             continue                       # another computer: only what answers there
+        same = known.get((spec["name"], host))
+        if same and (models is None or same["found"]):
+            continue                       # one program with more than one port is one row: the port that answers
         own = f"{spec['name']}-{_slug(host)}" if remote else spec["name"]
-        rows.append({"name": blocks.get(base.rstrip("/"), own), "label": f"{spec['label']} · {host}" if remote else spec["label"],
-                     "type": "ollama" if spec["name"] == "ollama" else "openai", "url": base, "host": host if remote else "",
-                     "site": spec["site"], "configured": base.rstrip("/") in blocks, "found": models is not None,
-                     # an OpenAI-compatible program does not say the size: no warning rather than a wrong one
-                     "models": models or [], "embed": embed})
+        row = {"name": blocks.get(base.rstrip("/"), own), "label": f"{spec['label']} · {host}" if remote else spec["label"],
+               "type": "ollama" if spec["name"] == "ollama" else "openai", "url": base, "host": host if remote else "",
+               "site": spec["site"], "configured": base.rstrip("/") in blocks, "found": models is not None,
+               "locked": locked,
+               # an OpenAI-compatible program does not say the size: no warning rather than a wrong one
+               "models": [] if locked else models or [], "embed": embed}
+        if same:
+            rows[rows.index(same)] = row
+        else:
+            rows.append(row)
+        known[(spec["name"], host)] = row
     return rows
 
 
@@ -263,7 +298,7 @@ def _list_checked(provider: str) -> tuple[list[str] | None, str]:
         logger.info("[🔄] event=llm_setup_list_failed provider=%s error=%s", provider, str(exc)[:160])
         return None, tr("It does not answer: check the connection.")
     if resp.status_code in (400, 401, 403):
-        return None, tr("The key is not valid.")
+        return None, tr("The key is not valid.") if key else tr("The key is missing.")
     if resp.status_code == 429:
         return [], ""
     if not resp.ok:

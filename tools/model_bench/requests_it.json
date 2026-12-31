@@ -1,0 +1,348 @@
+{
+ "requests": [
+  {
+   "text": "Che impegni ho domani?",
+   "services": [
+    "chronos",
+    "kairos"
+   ],
+   "accepted": [
+    "calendar_list_events",
+    "agenda",
+    "agenda_today"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Ricordami domani alle 18 di chiamare l'idraulico",
+   "services": [
+    "chronos",
+    "kairos"
+   ],
+   "accepted": [
+    "reminder_add",
+    "agenda_assistant_add",
+    "create_event"
+   ],
+   "arguments": "18"
+  },
+  {
+   "text": "Domani alle 10 ho il dentista, mettilo in calendario",
+   "services": [
+    "chronos",
+    "kairos"
+   ],
+   "accepted": [
+    "create_event"
+   ],
+   "arguments": "10[:.]00"
+  },
+  {
+   "text": "Ho speso 23,50 euro al supermercato",
+   "services": [
+    "plutus",
+    "demeter"
+   ],
+   "accepted": [
+    "finance_add"
+   ],
+   "arguments": "23\\.5"
+  },
+  {
+   "text": "Quanto ho speso questo mese?",
+   "services": [
+    "plutus",
+    "kairos"
+   ],
+   "accepted": [
+    "finance_summary",
+    "finance_stats",
+    "finance_search"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Fammi la lista di tutte le case che hai trovato",
+   "services": [
+    "scout",
+    "chronos"
+   ],
+   "accepted": [
+    "scout_search"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Scarta la casa numero 12, non mi interessa",
+   "services": [
+    "scout"
+   ],
+   "accepted": [
+    "scout_mark"
+   ],
+   "arguments": "12"
+  },
+  {
+   "text": "Quali case hanno almeno tre locali e costano meno di 150 mila euro?",
+   "services": [
+    "scout"
+   ],
+   "accepted": [
+    "scout_search"
+   ],
+   "arguments": "150|149"
+  },
+  {
+   "text": "Cosa mi metto domani sera per una cena fuori?",
+   "services": [
+    "wardrobe",
+    "hecate",
+    "chronos"
+   ],
+   "accepted": [
+    "wardrobe_suggest",
+    "weather_forecast",
+    "wardrobe_search"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Ho preso il magnesio e la creatina",
+   "services": [
+    "demeter",
+    "hygieia"
+   ],
+   "accepted": [
+    "food_taken",
+    "food_supplements"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Aggiungi latte e uova alla spesa",
+   "services": [
+    "demeter",
+    "plutus"
+   ],
+   "accepted": [
+    "food_shopping_add"
+   ],
+   "arguments": "latte|uova"
+  },
+  {
+   "text": "Che tempo fa domani a Roma?",
+   "services": [
+    "hecate",
+    "chronos"
+   ],
+   "accepted": [
+    "weather_forecast"
+   ],
+   "arguments": "Rom"
+  },
+  {
+   "text": "Ieri ho fatto panca piana, 4 serie da 8 con 60 chili",
+   "services": [
+    "hercules",
+    "demeter"
+   ],
+   "accepted": [
+    "fitness_log_sets",
+    "fitness_log_done",
+    "fitness_log_activity",
+    "fitness_search_exercises"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Vorrei allenarmi adesso, cosa mi consigli?",
+   "services": [
+    "hercules"
+   ],
+   "accepted": [
+    "fitness_next_workout",
+    "fitness_history",
+    "fitness_summary",
+    "fitness_templates",
+    "fitness_adapt_today"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Cerca le email di Amazon",
+   "services": [
+    "iris"
+   ],
+   "accepted": [
+    "email_search"
+   ],
+   "arguments": "(?i)amazon"
+  },
+  {
+   "text": "Che scadenze ho nei prossimi giorni?",
+   "services": [
+    "kairos",
+    "chronos"
+   ],
+   "accepted": [
+    "deadlines_list"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Oggi mi sento un po' giù",
+   "services": [
+    "psyche",
+    "athena"
+   ],
+   "accepted": [
+    "mood_log",
+    "none"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Mi dai il link per collegare il telefono da fuori casa?",
+   "services": [
+    "hephaestus",
+    "hecate"
+   ],
+   "accepted": [
+    "none",
+    "ask_user",
+    "module_manual",
+    "connections_status",
+    "away_status"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Che differenza c'è tra parquet e laminato?",
+   "services": [
+    "scout"
+   ],
+   "accepted": [
+    "none",
+    "web_search"
+   ],
+   "arguments": ""
+  },
+  {
+   "text": "Ciao! Tutto bene?",
+   "services": [
+    "chronos"
+   ],
+   "accepted": [
+    "none"
+   ],
+   "arguments": ""
+  }
+ ],
+ "list": {
+  "request": "Fammi la lista di tutte le case",
+  "tool": "scout_search",
+  "result": {
+   "total": 12,
+   "houses": [
+    {
+     "id": 1,
+     "title": "Trilocale via Roma",
+     "price": 128000,
+     "rooms": 3,
+     "energy_class": "D"
+    },
+    {
+     "id": 2,
+     "title": "Bilocale via Verdi",
+     "price": 89000,
+     "rooms": 2,
+     "energy_class": "G"
+    },
+    {
+     "id": 3,
+     "title": "Quadrilocale via Dante",
+     "price": 149000,
+     "rooms": 4,
+     "energy_class": "E"
+    },
+    {
+     "id": 4,
+     "title": "Trilocale via Mazzini",
+     "price": 135000,
+     "rooms": 3,
+     "energy_class": "F"
+    },
+    {
+     "id": 5,
+     "title": "Villetta via dei Tigli",
+     "price": 185000,
+     "rooms": 5,
+     "energy_class": "C"
+    },
+    {
+     "id": 6,
+     "title": "Trilocale via Garibaldi",
+     "price": 119000,
+     "rooms": 3,
+     "energy_class": "G"
+    },
+    {
+     "id": 7,
+     "title": "Attico viale Europa",
+     "price": 172000,
+     "rooms": 3,
+     "energy_class": "B"
+    },
+    {
+     "id": 8,
+     "title": "Bilocale via Manzoni",
+     "price": 95000,
+     "rooms": 2,
+     "energy_class": "E"
+    },
+    {
+     "id": 9,
+     "title": "Trilocale via Leopardi",
+     "price": 141000,
+     "rooms": 3,
+     "energy_class": "D"
+    },
+    {
+     "id": 10,
+     "title": "Rustico via del Bosco",
+     "price": 78000,
+     "rooms": 4,
+     "energy_class": "G"
+    },
+    {
+     "id": 11,
+     "title": "Trilocale via Carducci",
+     "price": 126500,
+     "rooms": 3,
+     "energy_class": "A2"
+    },
+    {
+     "id": 12,
+     "title": "Quadrilocale via Pascoli",
+     "price": 158000,
+     "rooms": 4,
+     "energy_class": "D"
+    }
+   ]
+  },
+  "must_name": [
+   "Roma",
+   "Verdi",
+   "Dante",
+   "Mazzini",
+   "dei Tigli",
+   "Garibaldi",
+   "Europa",
+   "Manzoni",
+   "Leopardi",
+   "del Bosco",
+   "Carducci",
+   "Pascoli"
+  ]
+ }
+}

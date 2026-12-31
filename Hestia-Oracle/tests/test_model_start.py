@@ -27,6 +27,7 @@ def home(monkeypatch):
         return (name in world["up"] and (name != "ollama" or not model or model in there), "no")
     monkeypatch.setattr(llm_providers, "available", available)
     monkeypatch.setattr(llm_providers, "awake", lambda name: name in world["up"])
+    monkeypatch.setattr(llm_providers, "refused", lambda name: False)
     monkeypatch.setattr(llm_providers, "claude_token_set", lambda: "claude" in world["up"])
     monkeypatch.setattr(llm_providers, "api_key", lambda name: "k" if name in world["up"] else "")
     monkeypatch.setattr(llm_providers, "list_models", lambda name, use="": [m["model"] for m in world["here"] if use == "chat"]

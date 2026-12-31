@@ -11003,5 +11003,7 @@
   "You are offline: this is what I had kept ({0}).": "Sei offline: questo è quello che avevo salvato ({0}).",
   "today at {0}": "oggi alle {0}",
   "It does not answer right now: this is what I had kept ({0}).": "Adesso non risponde: questo è quello che avevo salvato ({0}).",
-  "A part is not here yet.": "Una parte non è ancora qui."
+  "A part is not here yet.": "Una parte non è ancora qui.",
+  "It wants its key": "Vuole la sua chiave",
+  "For big models: it shares them between the graphics card and the memory of the computer.": "Per modelli grandi: li divide tra la scheda grafica e la memoria del computer."
 }

@@ -790,3 +790,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-31** (dossier `docs/work/2026-12-31-device-access`): Italian texts of «Devices and access» (which device it is, two lines joined, the number on Telegram, the second step, «Block it»). No library change.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v1.1): Italian texts of the assistant's house search. No library change.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.

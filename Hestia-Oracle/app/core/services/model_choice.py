@@ -71,8 +71,11 @@ def state(provider: str, model: str = "") -> tuple[bool, str]:
     """Whether it can answer now; a program at home that is off cannot, whatever its settings say."""
     from core.services import llm_providers
     ok, detail = llm_providers.available(provider, model)
-    if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider) and not llm_providers.awake(provider):
-        return False, tr("The program is off.")
+    if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider):
+        if not llm_providers.awake(provider):
+            return False, tr("The program is off.")
+        if llm_providers.refused(provider):
+            return False, tr("The key is not valid.") if llm_providers.api_key(provider) else tr("The key is missing.")
     return ok, detail
 
 
