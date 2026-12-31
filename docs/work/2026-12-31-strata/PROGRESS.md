@@ -20,3 +20,6 @@
       question from the Oracle container. Not in any list of models yet. Version 1.2.0 there does not send the thinking
       level, so a short answer took 30 s: solved by this work, to be seen after the update
 - [ ] Real run from the Raspberry: a chat answer, a tool, the PC off, a memory found
+- [x] Whole conversations: `tools/model_bench/test_copy.py` (a second Hestia with made-up data) and `chats.py` (56
+      conversations, 68 requests, 23 areas), tried in the cloud with the fake model
+- [ ] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC

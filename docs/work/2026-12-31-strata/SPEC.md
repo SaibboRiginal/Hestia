@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (Marko 2026-12-31: Strata, on his PC, in place of Ollama on the Raspberry, and offered everywhere a program for the models can be chosen, guided setup included) |
 | **Status** | In progress |
 
@@ -32,6 +32,9 @@ Strata on the PC with the graphics card works for a Hestia on another computer (
 - **One page**: the guided setup shows the page Models itself, so both have it.
 - **Choice of the model**: `tools/model_bench`, 20 Italian requests with Oracle's real tools plus a list of 12 houses to be
   told in full. No tool is executed.
+- **Whole conversations** (1.2): the first choice of a tool says too little. `test_copy.py` starts a second Hestia of the
+  current code (own names, ports and volumes, no Docker socket, invented data, a tunnel that is always on) and `chats.py`
+  talks to its real chat in every area, up to the final answer; what had to be written is asked back to the module.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: answers from his own graphics card, without a cloud service.
