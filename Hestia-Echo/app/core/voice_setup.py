@@ -29,6 +29,7 @@ from .blocks import CHAINS_KEY, DEFAULT_CHAINS, DEFAULT_PROVIDERS, DIRECTIONS, P
 from .standards import STANDARDS
 from . import lang
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_echo.voice_setup")
 
@@ -244,6 +245,7 @@ def catalog(blocks, language: str = "it", hosts: str | list[str] | None = None) 
                          "note": engine_notes.get(p["type"], "") if home else CLOUD_NOTES.get(p["name"], ""),
                          "free": not home and p["name"] in FREE_CLOUD,
                          "needs_key": bool(std.needs_key) or state == "no_key", "key": bool(p["key"]),
+                         "key_hint": saved_hint(p["key"]),
                          "state": state, "models": models, "voices": voices})
         for f in found:
             models, voices = (f["listen"], []) if direction == "listen" else (f["voice"], f["voices"] or f["voice"])
@@ -295,6 +297,8 @@ def check(blocks, name: str, language: str = "it") -> dict[str, Any]:
         logger.info("[🔄] event=voice_setup_check_failed provider=%s error=%s", name, str(exc)[:160])
         return {"ok": False, "detail": tr("It does not answer: check the connection.")}
     if resp is not None:
+        if "missing_permissions" in resp.text[:2000]:       # ElevenLabs: a good key without the right to read its voices
+            return {"ok": False, "detail": tr("The key is good but it may not read the voices: on the service's site give it the permission «Voices: Read», then try again.")}
         if resp.status_code in (400, 401, 403):
             return {"ok": False, "detail": tr("The key is not valid.")}
         if not resp.ok and resp.status_code != 429:

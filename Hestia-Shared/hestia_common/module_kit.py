@@ -29,7 +29,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
 import requests
-from hestia_common import occurred
+from hestia_common import failures, occurred
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language; owner words per language
 from hestia_common.typed_numbers import typed_number
 
@@ -352,8 +352,8 @@ def coerce(tool) -> Callable[..., Any]:
             return inner(**{k: v for k, v in kw.items() if k in props and v is not None})
         except (Invalid, NotFound) as exc:
             return {"error": str(exc)}
-        except StoreUnavailable:
-            return {"error": tr("archive not reachable, try again shortly")}
+        except StoreUnavailable as exc:
+            return {"error": failures.why(exc, archive=True).text}
     return run
 
 
@@ -402,12 +402,12 @@ class ModuleKit:
 
         @app.exception_handler(StoreUnavailable)
         async def _store_down(_: Request, exc: StoreUnavailable):
-            return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+            return failures.answer(exc, archive=True)
 
         @app.exception_handler(HubError)
         async def _hub_error(_: Request, exc: HubError):
             self.logger.warning("[🔄] event=%s_hub_call_failed status=%s", name, exc.status)
-            return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
+            return failures.answer(exc, status=502)
 
         @app.get("/health")
         def health():

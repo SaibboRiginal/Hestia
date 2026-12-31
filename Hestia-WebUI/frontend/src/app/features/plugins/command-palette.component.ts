@@ -14,6 +14,7 @@ import { uid } from '../../core/uid';
 import { ChatsService } from '../../services/chats.service';
 import { PluginSearch, SearchHit } from './plugins.types';
 import { quickDate, quickMath } from './quick-answers';
+import { whyNot } from '../../core/why';
 
 const PROVIDER_TIMEOUT_MS = 2500;
 const QUICK_KEY = 'hx.quick.session';
@@ -316,7 +317,7 @@ export class CommandPaletteComponent {
       if (!text) show(tr('No answer: try again or continue in chat.'));
       void this.nameQuickConversation(sid);
     } catch (err: any) {
-      if (err?.name !== 'AbortError') show(tr("I can't answer right now: try again later."));
+      if (err?.name !== 'AbortError') show(whyNot(err, tr('{assistant} does not answer: check that this device is connected and that the computer is on.')));
     } finally {
       this.answer.update(a => ({ ...a, busy: false }));
       this.askAbort = null;

@@ -28,6 +28,7 @@ import { textOnly } from '../../services/notifications.service';
 import { IdentityService } from '../../services/identity.service';
 import { locale, tr, TrPipe } from '../../core/i18n';
 import { copyText, htmlText } from '../../core/clipboard';
+import { whyNot } from '../../core/why';
 
 const LIVE_LABELS: Record<string, string> = {
   starting: tr('Turning the microphone on…'), listening: tr('I\'m listening'), hearing: tr('I hear you…'), thinking: tr('Thinking…'), speaking: tr('Speaking'),
@@ -693,7 +694,7 @@ export class ChatPageComponent implements OnDestroy {
   async onMenu(id: string) {
     if (id === 'clear') this.chat.clearMessages();
     if (id === 'new' && await this.dialogs.confirm(tr('New conversation?'), tr('{assistant} forgets the context of this chat (the memories stay).'))) {
-      try { await this.session.clear(); } catch { this.toast.error(tr('Did not work, try again')); return; }
+      try { await this.session.clear(); } catch (e) { this.toast.error(whyNot(e)); return; }
       this.chat.clearMessages();
     }
   }

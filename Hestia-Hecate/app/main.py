@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from providers.registry import CalendarProviderRegistry
 from providers.mail import mail_gateway, MailUnavailable
+from core.google_services import GoogleServices, enable_url
 from providers.drive import DriveError, drive_files
 from zoneinfo import ZoneInfo
 from hestia_common import input_errors
@@ -378,8 +379,9 @@ def _tell_mail_trouble(trouble: str) -> None:
     """The one notice about the mail that cannot be read, with the way out that works for that reason."""
     if trouble == "api_off":
         _notify_action_required(
-            "reauth_google_gmail", tr("I can't read your mail: Gmail API is off in your Google Cloud project. Turn it on there and I start reading by myself."),
-            title=tr("Gmail is off"))
+            "reauth_google_gmail", tr("I can't read your mail: Gmail API is off in your Google Cloud project. Turn it on there and I start reading by myself.")
+            + "\n" + enable_url("mail", google_oauth.client_credentials()[0]),
+            actions=[{"text": "Switch on Gmail", "command": "connections_status", "connection": "hecate.google"}], title=tr("Gmail is off"))
         return
     if trouble == "access" and _calendar_lost():
         _tell_google_lost()
@@ -1175,22 +1177,26 @@ def _parse_since(since: str | None) -> datetime | None:
         raise HTTPException(status_code=400, detail="since must be ISO date/datetime")
 
 
-def _mail_problem(exc: MailUnavailable) -> str:
+def _mail_problem(problem: str) -> str:
     """What the owner reads: how to get mail back, never the technical reason (it is in the log)."""
-    if exc.auth_required:
-        return tr("Google is not linked: link it from the Connections page of the site.")
-    return tr("Google does not answer: try again in a minute.")
+    return {"api_off": tr("Gmail is switched off in your Google Cloud project: switch it on from the Google card in Connections."),
+            "scope": tr("Google is linked without the permission to read the mail: link it again from the Connections page."),
+            "not_linked": tr("Google is not linked: link it from the Connections page of the site.")}.get(
+        problem, tr("I cannot reach Gmail right now. I keep trying by myself."))
 
 
 def _mail_unavailable(exc: MailUnavailable, q: str = "") -> dict:
-    if exc.auth_required:
+    trouble = mail_gateway.trouble()
+    if exc.auth_required or trouble:
         # The technical reason stays in the log; the owner reads what to do.
         logger.warning("event=gmail_unavailable reason=%s", str(exc)[:200])
         if _google_was_linked():         # never linked: whoever asked says so, there is no sign-in to repeat
-            _tell_mail_trouble(mail_gateway.trouble() or "access")
+            _tell_mail_trouble(trouble or "access")
+    problem = trouble if trouble in ("api_off", "scope") else "not_linked" if exc.auth_required else "offline"
     return {"status": "error", "query": q, "count": 0, "messages": [],
-            "error": _mail_problem(exc),
-            "action_required": "reauth_google" if exc.auth_required else None}
+            "error": _mail_problem(problem), "problem": problem,
+            "fix_url": enable_url("mail", google_oauth.client_credentials()[0]) if problem == "api_off" else "",
+            "action_required": "reauth_google" if exc.auth_required and problem != "api_off" else None}
 
 
 @app.get("/api/gateway/mail/status")
@@ -1274,7 +1280,7 @@ def gateway_email_send(req: MailSendRequest):
                                           mail.get("in_reply_to") or "")
     except MailUnavailable as exc:
         logger.warning("[🔄] event=gateway_email_send_unavailable error=%s", exc)
-        raise HTTPException(status_code=503, detail=_mail_problem(exc))
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc)["error"])
     return {"status": "ok", "backend": backend, "sent": sent}
 
 
@@ -1477,6 +1483,41 @@ def gateway_mail_watch_renew():
 _pending_auth: dict[str, dict] = {}
 
 
+def _calendar_probe() -> str:
+    provider = _calendar_registry.get("google") if "google" in _calendar_registry.active_names else None
+    if provider is not None:
+        provider.probe()
+    return ""
+
+
+def _mail_probe() -> str:
+    """The gateway keeps what Gmail answers: the same words for the card, the notice and the «Email» page."""
+    gmail = mail_gateway.gmail()
+    if not gmail.is_available():
+        return mail_gateway.trouble()
+    try:
+        gmail.current_history_id()
+    except Exception as exc:
+        mail_gateway.note(exc)
+        if not mail_gateway.trouble():
+            raise
+    else:
+        if mail_gateway.trouble():
+            mail_gateway.note()
+            _google_notices_over("reauth_google_gmail")
+    return mail_gateway.trouble()
+
+
+google_services = GoogleServices({"calendar": _calendar_probe, "mail": _mail_probe, "drive": drive_files.probe})
+
+
+def _services_off(force: bool = False) -> dict[str, dict]:
+    """Which of mail, calendar and Drive do not work: ``{service: {why, url}}`` (``url`` = the page that switches it on)."""
+    cid = google_oauth.client_credentials()[0]
+    return {name: {"why": why, "url": enable_url(name, cid) if why == "api_off" else ""}
+            for name, why in google_services.check(force).items()}
+
+
 @app.get("/api/gateway/auth/google")
 def gateway_auth_google_state():
     """«Link Google» card (Devices and the guided setup): is the OAuth client there, is the account linked,
@@ -1491,6 +1532,7 @@ def gateway_auth_google_state():
             "linked": linked, "mail_trouble": mail_gateway.trouble() if linked else "",
             "pending": bool(session), "auth_url": session.get("auth_url") or "", "redirect_uri": redirect,
             "public_redirect": google_oauth.is_public_redirect(redirect), "client_kind": google_oauth.client_kind(),
+            "services_off": _services_off() if linked else {}, "failure": google_oauth.failure(),
             "error": "" if linked else "invalid_grant" if revoked
             else str(_calendar_registry.unavailable.get("google") or "")[:300]}
 
@@ -1586,9 +1628,10 @@ def gateway_auth_callback_google(code: str = "", state: str = "", error: str = "
     if result["status"] != "authorized":
         return HTMLResponse(_callback_html(title=tr("Google is not linked yet"), tone="bad",
                                            text=tr("Google said yes, but the calendar does not answer. Try «Link again» in Connections.")))
-    trouble = mail_gateway.trouble()
-    if trouble:
-        done = dict(title=tr("The calendar is linked, the mail is not"), text=connections.GoogleConnector._mail_words(trouble), tone="info")
+    off = _services_off()
+    if off:
+        done = dict(title=tr("Google is linked, one step left"), tone="info",
+                    text=connections.GoogleConnector.off_words(off) + " " + tr("The buttons are in Connections, Google."))
     return HTMLResponse(_callback_html(**done))
 
 
@@ -1935,18 +1978,21 @@ def _apply_google_token(token_data: dict) -> dict:
     mail_gateway.note()
     mail_gateway.reset()  # rebuild Gmail with the new scopes
     drive_files.reset()   # Drive folders are found again with the new token
+    google_services.reset()
     active = refreshed.get("active", [])
     granted = list(token_data.get("scopes") or [])
     ok = "google" in active
     logger.info("event=google_oauth_complete active_providers=%s granted_scopes=%s", active, granted)
     if ok:
-        gmail_ok = "https://www.googleapis.com/auth/gmail.readonly" in granted
+        off = _services_off(force=True)
+        gmail_ok = "https://www.googleapis.com/auth/gmail.readonly" in granted and "mail" not in off
         _google_notices_over(*[a for a in _GOOGLE_NOTICES if gmail_ok or a != "reauth_google_gmail"])
         _notify_action_required(
             "google_reauth_complete",
             tr("✅ <b>Google</b> is connected to {assistant}.\n\n")
             + (tr("Calendar and Gmail working.") if gmail_ok
-               else tr("Calendar working. Gmail NOT authorized: sign in again granting email reading.")),
+               else connections.GoogleConnector.off_words(off)
+               or tr("Calendar working. Gmail NOT authorized: sign in again granting email reading.")),
         )
     return {
         "status": "authorized" if ok else "token_saved_provider_unavailable",
@@ -2004,7 +2050,7 @@ def _initiate_microsoft_oauth() -> dict:
             scopes=["https://graph.microsoft.com/Calendars.ReadWrite"])
         if "error" in flow:
             raise HTTPException(
-                status_code=500, detail=f"Device flow error: {flow.get('error_description')}")
+                status_code=422, detail=_outlook.refusal(f"{flow.get('error')} {flow.get('error_description')}"))
 
         _pending_auth["microsoft"] = {"app": msal_app, "flow": flow}
         logger.info(
@@ -2028,6 +2074,8 @@ def _initiate_microsoft_oauth() -> dict:
         raise
     except Exception as exc:
         logger.error("event=microsoft_oauth_initiate_error error=%s", exc)
+        if isinstance(exc, ValueError):      # msal: the tenant has no sign-in page
+            raise HTTPException(status_code=422, detail=_outlook.refusal(str(exc)))
         raise HTTPException(status_code=500, detail=why(exc))
 
 
@@ -2063,7 +2111,8 @@ def _poll_microsoft_oauth() -> dict:
         # Token declined, expired, or other terminal error
         _pending_auth.pop("microsoft", None)
         logger.warning("event=microsoft_oauth_not_completed code=%s", error)     # e.g. expired_token, access_denied
-        return {"status": "error", "provider": "microsoft", "error": result.get("error_description", error)}
+        from providers import outlook as _outlook
+        return {"status": "error", "provider": "microsoft", "error": _outlook.refusal(f"{error} {result.get('error_description')}")}
     except Exception as exc:
         logger.error("event=microsoft_oauth_poll_error error=%s", exc)
         return {"status": "error", "provider": "microsoft", "error": why(exc)}
@@ -2097,7 +2146,7 @@ connections.register(connections.GoogleConnector(
     state=gateway_auth_google_state,
     save_client=_google_words(lambda v: gateway_auth_google_client(v)),
     initiate=_google_words(_initiate_google_oauth),
-    complete=_google_words(_complete_google_card),
+    complete=_google_words(_complete_google_card), services=_services_off,
     cancel=lambda: gateway_auth_cancel("google"), unlink=lambda: _google_unlink(),
     instant=connections.GmailInstant(
         settings=hecate_settings, topic_key=gmail_pubsub.TOPIC, subscription_key=gmail_pubsub.SUBSCRIPTION, status=gmail_push.status,

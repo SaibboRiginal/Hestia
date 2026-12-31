@@ -52,6 +52,7 @@ from .archive_client import StorageUnavailable
 from .clients import ClientRegistry, NotifyClient
 from .hermes_settings import (ACTIVE_CLIENT_MINUTES, DELIVERY_MAX_ATTEMPTS, PENDING_REMIND_HOURS,
                               REPEAT_RESET_AFTER_DAYS, RETRACT_AFTER, settings)
+from hestia_common import failures
 from hestia_common.presence_client import PresenceClient   # path set up by hermes_settings
 from hestia_common.voice_client import VoiceClient
 from hestia_common.voice_usecases import usecase as voice_usecase
@@ -698,7 +699,7 @@ class NotificationCenter:
             return 409, {"status": "already_handled", "answer": stored.get("answer"),
                          "state": previous.get("lifecycle_state")}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         logger.info("event=notification_answer_claimed notification_id=%s client=%s action_id=%s",
                     notification_id, client, action_id)
 
@@ -724,7 +725,7 @@ class NotificationCenter:
             detail=f"action failed: {code}")
         logger.warning("[🔄] event=notification_action_failed notification_id=%s service=%s status=%s",
                        notification_id, action.get("service"), code)
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, failures.of_answer(code, payload).text)}
 
     def submit_secret(self, notification_id: str, values: dict[str, Any], client: str) -> tuple[int, dict[str, Any]]:
         """Cindy 4: the owner's values go to the module that asked, through the Hub. Never stored, never logged
@@ -746,7 +747,7 @@ class NotificationCenter:
         if status == 409:
             return 409, {"status": "already_handled"}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         code, payload = self._route(secret["service"], secret["path"], {"values": clean, "client": client},
                                     timeout=15, trace_id=notification_id)
         clean.clear()
@@ -757,7 +758,7 @@ class NotificationCenter:
         self.archive.patch_outbound_event(
             notification_id, "seen", only_if_states=["answered"],
             payload_merge={"answer": {**answer, "status": "error"}}, detail=f"secret form failed: {code}")
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, failures.of_answer(code, payload).text)}
 
     def reply(self, notification_id: str, answer: Any, client: str) -> tuple[int, dict[str, Any]]:
         """The owner's answer to a notification question: first answer wins, forwarded to the module that asked."""
@@ -787,7 +788,7 @@ class NotificationCenter:
             return 409, {"status": "already_handled", "answer": stored.get("answer"),
                          "state": (current or {}).get("lifecycle_state") if isinstance(current, dict) else None}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         body = {**_replace_client(question.get("body") or {}, client), "answer": "\n".join(parts),
                 "answers": parts, "client": client, "notification_id": notification_id}
         code, payload = self._route(question["service"], question["path"], body,
@@ -804,7 +805,7 @@ class NotificationCenter:
             payload_merge={"answer": {**claim, "status": "error"}}, detail=f"question reply failed: {code}")
         logger.warning("[🔄] event=notification_question_failed notification_id=%s service=%s status=%s",
                        notification_id, question["service"], code)
-        return 502, {"status": "error", "detail": _outcome_text(payload, tr("Not available right now, try again"))}
+        return 502, {"status": "error", "detail": _outcome_text(payload, failures.of_answer(code, payload).text)}
 
     def remind_pending(self, now: datetime | None = None) -> dict[str, int]:
         """Cindy 5: one grouped reminder for what still waits for an answer after ``hermes.wait.recall_hours``;

@@ -18,7 +18,9 @@ from datetime import datetime
 from typing import Any, Callable
 
 from .standards import STANDARDS, EngineError
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_echo.blocks")
 
@@ -89,7 +91,16 @@ ECHO_USECASES = {
 
 
 class ChainExhausted(RuntimeError):
-    """Every step failed, is out of quota or has no key."""
+    """Every step failed, is out of quota or has no key. ``said`` = why, engine by engine, in words for the owner."""
+
+    def __init__(self, message: str, said: list[str] | None = None):
+        super().__init__(message)
+        self.said = " ".join([tr("No voice engine can do it now."), *dict.fromkeys(said or [])])
+
+
+_STATE_WORDS = {"no_key": lambda label: tr("{0}: the key is missing.", label), "no_url": lambda label: tr("{0}: the address is missing.", label),
+                "not_installed": lambda label: tr("{0} is not on this computer.", label), "downloading": lambda label: tr("{0} is still downloading its model.", label),
+                "quota": lambda label: tr("{0}: its limit is used up for now.", label)}
 
 
 def key_env(name: str) -> str:
@@ -143,7 +154,7 @@ class Blocks:
             state = self.provider_state(p)
             rows.append({"name": p["name"], "type": p["type"], "label": p["label"], "url": p["url"] or std.default_url,
                          "options": p["options"], "directions": list(std.directions), "key_env": key_env(p["name"]),
-                         "key": bool(p["key"]), "needs_key": std.needs_key, "state": state,
+                         "key": bool(p["key"]), "key_hint": saved_hint(p["key"]), "needs_key": std.needs_key, "state": state,
                          "quota": self.exhausted_for(p["name"]), "limited": self.has_limits(p),
                          "models": std.models(p) if state == "ready" else [],
                          "voices": std.voices(p, language) if state == "ready" and "voice" in std.directions else []})
@@ -315,6 +326,7 @@ class Blocks:
         with ``info = {use_case, chain, mode, step, provider, model, voice, fallback}``."""
         cfg = self.usecase_config(uc, direction)
         errors: list[str] = []
+        said: list[str] = []
         if cfg["mode"] == "external":
             ext = self.external_step(direction)
             if ext is not None:
@@ -327,11 +339,12 @@ class Blocks:
                                         "fallback": False}
                 except Exception as exc:
                     errors.append(f"{p['name']}: {exc}")
+                    said.append(failures.why(exc, p["label"]).text)
                     logger.warning("[🔄] event=voice_external_failed provider=%s error=%s", p["name"], str(exc)[:200])
             else:
                 errors.append(tr("external engine not ready"))
             if str(self.get(FALLBACK_KEY, "internal") or "internal") != "internal":
-                raise ChainExhausted("; ".join(errors))
+                raise ChainExhausted("; ".join(errors), said)
         chain = self.chains().get(cfg["chain"])
         if not chain:
             raise ChainExhausted(tr("no {0} chain", direction))
@@ -347,6 +360,8 @@ class Blocks:
             if reason:
                 self._log_unavailable(s["provider"], what, reason)
                 errors.append(f"{s['provider']}: {reason}")
+                if reason in _STATE_WORDS and p:
+                    said.append(_STATE_WORDS[reason](p["label"]))
                 continue
             try:
                 result = call(p, s)
@@ -356,12 +371,13 @@ class Blocks:
                 logger.warning("[🔄] event=voice_step_failed use_case=%s chain=%s step=%d provider=%s error=%s",
                                cfg["id"], cfg["chain"], i, s["provider"], str(exc)[:200])
                 errors.append(f"{s['provider']}: {str(exc)[:120]}")
+                said.append(failures.why(exc, p["label"]).text)
                 continue
             return result, {"use_case": cfg["id"], "chain": cfg["chain"], "mode": "internal", "step": i,
                             "provider": s["provider"], "model": s["model"], "voice": s["voice"],
                             "fallback": i > 0 or cfg["mode"] == "external"}
         logger.error("event=voice_chain_exhausted use_case=%s chain=%s errors=%s", cfg["id"], cfg["chain"], errors)
-        raise ChainExhausted("; ".join(errors) or tr("empty chain"))
+        raise ChainExhausted("; ".join(errors) or tr("empty chain"), said)
 
     def _log_unavailable(self, provider: str, model: str, reason: str) -> None:
         key = (provider, model)

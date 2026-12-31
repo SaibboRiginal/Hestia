@@ -120,6 +120,12 @@ class TestSorting:
         letters.sync(force=True)
         assert letters.waiting()[0]["at"] == first and len(hub.rows) == written     # it used to go away and come back
 
+    def test_gmail_switched_off_is_said_with_its_page(self, letters, hub, monkeypatch):
+        monkeypatch.setattr(hub, "ok", lambda *a, **k: {"status": "error", "problem": "api_off", "fix_url": "https://console.cloud.google.com/x"})
+        letters.sync(force=True)
+        d = letters.today()
+        assert (d["problem"], d["fix_url"]) == ("api_off", "https://console.cloud.google.com/x")
+
     def test_not_linked_is_said(self, letters, hub):
         hub.linked = False
         letters.sync(force=True)

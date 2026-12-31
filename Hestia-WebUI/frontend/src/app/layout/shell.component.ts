@@ -27,6 +27,7 @@ import { ChatService } from '../services/chat.service';
 import { LiveVoiceService } from '../services/live-voice.service';
 import { NavGroup, NavLink, NavService } from './nav.service';
 import { assistantName, tr, TrPipe } from '../core/i18n';
+import { whyNot } from '../core/why';
 
 interface RailButton { g: NavGroup; label: string; icon: string; }
 
@@ -543,7 +544,7 @@ export class ShellComponent {
   /** «New conversation» in the Chat panel: a fresh session (the memories stay). */
   async newChat(): Promise<void> {
     this.mobileOpen.set(false);
-    try { await this.session.clear(); } catch { this.toasts.error(tr('Did not work, try again')); return; }
+    try { await this.session.clear(); } catch (e) { this.toasts.error(whyNot(e)); return; }
     this.chat.clearMessages();
   }
 

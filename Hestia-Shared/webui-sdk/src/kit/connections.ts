@@ -17,12 +17,14 @@ import type { HestiaHost } from '../types';
 
 export interface ConnectionSource { module: string; host: HestiaHost; path: string; }
 
-interface Field { name: string; label: string; type: string; placeholder?: string; value?: string; }
-interface Step { kind: 'form' | 'wait'; text?: string; fields: Field[]; submit?: string; guide?: string[];
-  link?: { label: string; url: string }; url?: string; code?: string; }
+interface Field { name: string; label: string; type: string; placeholder?: string; value?: string; saved?: string; }
+interface Link { label: string; url: string; }
+interface Copy { label: string; value: string; why?: string; }
+interface Step { kind: 'form' | 'wait'; text?: string; fields: Field[]; submit?: string; guide?: string[]; copy?: Copy[];
+  link?: Link; url?: string; open?: string; code?: string; help?: { label: string; text: string; copy?: Copy[]; link?: Link }; }
 interface Action { id: string; label: string; icon?: string; danger?: boolean; }
 interface Item { id: string; label: string; icon: string; what: string; group: string; keywords?: string[];
-  state: 'connected' | 'waiting' | 'not_connected'; detail: string; step: Step | null; actions: Action[]; test?: boolean; }
+  state: 'connected' | 'waiting' | 'not_connected'; detail: string; step: Step | null; actions: Action[]; links?: Link[]; watch?: boolean; test?: boolean; }
 interface Row extends Item { key: string; src: ConnectionSource; }
 interface TestResult { ok: boolean; detail: string; facts: string[]; }
 
@@ -71,6 +73,11 @@ export class HxkConnections extends LitElement {
               background: var(--surface); color: var(--text); font: inherit; margin-bottom: 8px; }
     .row { display: flex; gap: 8px; align-items: center; }
     .wrap { flex-wrap: wrap; }
+    .next { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: var(--radius-md);
+            background: var(--accent); color: var(--accent-contrast); font-size: 15px; font-weight: 600; text-decoration: none; }
+    .next:hover { background: var(--accent-hover); } .next:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--focus-ring); }
+    details { font-size: 13px; color: var(--text-2); line-height: 1.5; } summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+    details > * + * { margin-top: 8px; } details p { margin: 8px 0 0; }
     .note { font-size: 12px; color: var(--text-3); margin: 6px 0 0; }
     @media (max-width: 520px) { .body { padding-left: 14px; } }
   `];
@@ -95,7 +102,8 @@ export class HxkConnections extends LitElement {
     if (!row) return;                      // still loading: `load` comes back here
     const answer = this.back;
     this.start = false; this.back = '';
-    if (answer) { void this.send(row, 'POST', '', { values: { code: answer } }); return; }
+    if (answer) { void this.send(row, 'POST', '', { values: { back: answer } }); return; }
+    if (row.links?.length) return;          // linked: what is left is on another site, one button of the card
     const again = row.actions.find(a => a.id === 'again');
     if (row.step?.kind === 'form' && !row.step.fields.length) this.submit(row);
     else if (row.state === 'connected' && again) void this.act(row, again);
@@ -125,10 +133,10 @@ export class HxkConnections extends LitElement {
     this.poll();
   }
 
-  /** While a service waits for a page opened elsewhere (Google's consent, Microsoft's code), ask again every 5 s. */
+  /** While a service waits for something done elsewhere (Google's consent, a service to switch on), ask again every 5 s. */
   private poll() {
     if (!this.isConnected) return;     // closed while the answers were coming: nobody would stop the clock
-    const waiting = (this.rows || []).some(i => i.step?.kind === 'wait');
+    const waiting = (this.rows || []).some(i => i.step?.kind === 'wait' || i.watch);
     if (waiting && !this.timer) this.timer = setInterval(() => void this.load(), 5000);
     if (!waiting) this.stopPoll();
   }
@@ -145,23 +153,25 @@ export class HxkConnections extends LitElement {
     const r = await row.src.host.api(method, `${row.src.path}/${row.id}${path}`,
       { ...(method === 'POST' ? { query: { browser: document.baseURI } } : {}), ...(body === undefined ? {} : { body }) });
     this.busy = '';
-    if (!r.ok) { this.errors = { ...this.errors, [row.key]: r.data?.detail || r.error || tr('Failed: try again.') }; return; }
+    if (!r.ok) {      // what was typed stays, passwords too: only a word may be wrong
+      this.errors = { ...this.errors, [row.key]: r.data?.detail || r.error || tr('It did not work: what you typed is still here, press the button again.') };
+      if (row.step?.kind === 'wait' || !row.step?.fields.length) void this.load();     // a sign-in that ended badly goes back to its button
+      return;
+    }
     if (r.data?.open_url) window.open(r.data.open_url, '_blank', 'noopener');
     if (r.data?.message) row.src.host.toast(r.data.message, 'success');
     if (r.data?.result) this.results = { ...this.results, [row.key]: r.data.result };
     else if (path !== '/test') { const { [row.key]: _, ...rest } = this.results; this.results = rest; }
     if (r.data?.item) {
-      if (path !== '/test') delete this.values[row.key];   // accepted: the next step starts from its own values
+      // Done: the page forgets what was typed. Until then every field keeps it, dots included.
+      if (path !== '/test' && !r.data.item.step) delete this.values[row.key];
       this.replace(row, r.data.item);
     }
   }
 
   private submit(row: Row) {
-    const values = this.values[row.key] || {};
-    const secret = new Set((row.step?.fields || []).filter(f => f.type !== 'text' && f.type !== 'url' && f.type !== 'email'
-      || f.name === 'code').map(f => f.name));   // passwords and codes never stay in the page
-    this.values[row.key] = Object.fromEntries(Object.entries(values).filter(([k]) => !secret.has(k)));
-    void this.send(row, 'POST', '', { values });
+    const names = new Set((row.step?.fields || []).map(f => f.name));       // only this step's: a code typed before is not sent again
+    void this.send(row, 'POST', '', { values: Object.fromEntries(Object.entries(this.values[row.key] || {}).filter(([k]) => names.has(k))) });
   }
 
   private async act(row: Row, a: Action) {
@@ -177,8 +187,11 @@ export class HxkConnections extends LitElement {
   }
 
   private stateText(i: Item): string {
-    return i.state === 'connected' ? tr('linked') : i.state === 'waiting' ? tr('waiting') : tr('not linked');
+    return i.state === 'connected' ? tr('linked') : i.state === 'waiting' ? tr('your turn') : tr('not linked');
   }
+
+  private copies = (list?: Copy[]) => (list || []).map(c => html`<hxk-copy label=${c.label} value=${c.value} why=${c.why || ''}></hxk-copy>`);
+  private next = (l: Link) => html`<div><a class="next" href=${l.url} target="_blank" rel="noopener"><hxk-icon name="external" size="17"></hxk-icon>${l.label}</a></div>`;
 
   private stepView(i: Row) {
     const s = i.step;
@@ -188,13 +201,16 @@ export class HxkConnections extends LitElement {
     return html`
       ${s.text ? html`<p class="text">${s.text}</p>` : nothing}
       ${s.code ? html`<span class="code">${s.code}</span>` : nothing}
+      ${s.kind === 'wait' && s.url ? this.next({ label: s.open || tr('Reopen the page'), url: s.url }) : nothing}
       ${s.guide?.length ? html`<ol>${s.guide.map(g => html`<li>${g}</li>`)}</ol>` : nothing}
       ${s.link ? html`<a href=${s.link.url} target="_blank" rel="noopener">${s.link.label}</a>` : nothing}
-      ${s.kind === 'wait' && s.url ? html`<a href=${s.url} target="_blank" rel="noopener">${tr('Reopen the page')}</a>` : nothing}
-      ${s.fields.map(f => html`<hxk-field label=${f.label} type=${f.type} placeholder=${f.placeholder || ''} .value=${v[f.name] || ''}
+      ${this.copies(s.copy)}
+      ${s.fields.map(f => html`<hxk-field label=${f.label} type=${f.type} placeholder=${f.placeholder || ''} saved=${f.saved || ''} .value=${v[f.name] || ''}
           @change=${(e: CustomEvent) => { v[f.name] = String(e.detail); this.requestUpdate(); }}></hxk-field>`)}
       ${s.submit ? html`<div class="row wrap"><hxk-button variant="primary" icon="link" ?loading=${this.busy === i.key}
-          @click=${() => this.submit(i)}>${s.submit}</hxk-button></div>` : nothing}`;
+          @click=${() => this.submit(i)}>${s.submit}</hxk-button></div>` : nothing}
+      ${s.help ? html`<details><summary>${s.help.label}</summary><p>${s.help.text}</p>${this.copies(s.help.copy)}
+          ${s.help.link ? html`<a href=${s.help.link.url} target="_blank" rel="noopener">${s.help.link.label}</a>` : nothing}</details>` : nothing}`;
   }
 
   private resultView(i: Row) {
@@ -208,17 +224,18 @@ export class HxkConnections extends LitElement {
 
   private card(i: Row) {
     const on = this.open === i.key;
-    const actions = [...(i.test !== false ? [{ id: 'test', label: tr('Test'), icon: 'pulse' } as Action] : []), ...i.actions];
+    const actions = [...(i.test !== false ? [{ id: 'test', label: tr('alt::Test'), icon: 'pulse' } as Action] : []), ...i.actions];
     return html`<div class="svc ${on ? 'open' : ''}" id=${i.key}>
       <button class="head" aria-expanded=${on} @click=${() => { this.open = on ? '' : i.key; }}>
         <span class="ic"><hxk-icon name=${i.icon} size="18" tone="accent"></hxk-icon></span>
         <span class="ct"><b>${i.label}</b><small>${i.state === 'not_connected' || !i.detail ? i.what : i.detail}</small></span>
-        <hxk-badge tone=${i.state === 'connected' ? 'success' : i.state === 'waiting' ? 'warning' : 'neutral'}>${this.stateText(i)}</hxk-badge>
+        <hxk-badge tone=${i.state === 'connected' ? i.links?.length ? 'warning' : 'success' : i.state === 'waiting' ? 'warning' : 'neutral'}>${this.stateText(i)}</hxk-badge>
         <hxk-icon name=${on ? 'chevron-up' : 'chevron-down'} size="16" tone="muted"></hxk-icon>
       </button>
       ${on ? html`<div class="body">
         ${i.state === 'connected' && i.detail ? html`<p class="text">${i.what}</p>` : nothing}
-        ${i.state !== 'connected' && i.detail ? html`<p class="text">${i.detail}</p>` : nothing}
+        ${i.state !== 'connected' && i.detail && i.detail !== this.errors[i.key] ? html`<p class="text">${i.detail}</p>` : nothing}
+        ${(i.links || []).map(this.next)}
         ${this.stepView(i)}
         ${this.errors[i.key] ? html`<p class="err">${this.errors[i.key]}</p>` : nothing}
         ${this.resultView(i)}

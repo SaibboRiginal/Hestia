@@ -16,7 +16,7 @@ from typing import Any
 import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set, words  # owner language; owner words per language
 
 try:
@@ -34,7 +34,7 @@ from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
 from hestia_common.day_steps import capabilities as day_capabilities, day_router
-from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.typed_numbers import typed_number
 from hestia_common.transfer import StoreSection, Transfer
@@ -143,13 +143,13 @@ async def _conflict(_: Request, exc: Conflict):
 
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+    return failures.answer(exc, archive=True)
 
 
 @app.exception_handler(HubError)
 async def _hub_error(_: Request, exc: HubError):
     logger.warning("[🔄] event=hygieia_hub_call_failed status=%s", exc.status)
-    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
+    return failures.answer(exc, status=502)
 
 
 @app.get("/health")
@@ -695,7 +695,10 @@ ui.webui(
         f"{API}/routines?archived=false",
         f"{API}/journal?area=face",
         f"{API}/shopping",
-        f"{API}/works"], hide=["price", "price_per_use", "budget"], writes=[
+        f"{API}/works"], each=[
+            each_of(f"{API}/products", f"{API}/products/{{id}}", pictures=[f"{API}/products/{{id}}/photo?size={size}&v={{photo}}" for size in ("thumb", "medium")]),
+            each_of(f"{API}/routines?archived=false", f"{API}/routines/{{id}}"),
+            each_of(f"{API}/meta", f"{API}/journal?area={{value}}", rows="diary_areas")], hide=["price", "price_per_use", "budget"], writes=[
             f"POST {API}/routines/*/done", f"DELETE {API}/routines/*/done", f"POST {API}/routines/*/tick",
             f"POST {API}/routines/*/skip", f"DELETE {API}/logs/*", f"POST {API}/quick/routine/*",
             f"DELETE {API}/quick/routine/*", f"POST {API}/quick/product/*", f"DELETE {API}/quick/product/*",

@@ -356,7 +356,7 @@ def handle_callback(call) -> None:
         core.bot.answer_callback_query(call.id, ui.strip_emoji(answer.get("outcome_text") or tr("Done"))[:190])
         return
     logger.warning("event=notification_answer_failed notification_id=%s status=%s", notification_id, status)
-    core.bot.answer_callback_query(call.id, tr("Failed, try again shortly"), show_alert=True)
+    core.bot.answer_callback_query(call.id, ui.reason(payload)[:190], show_alert=True)
 
 
 def mark_seen_on_activity(message) -> None:

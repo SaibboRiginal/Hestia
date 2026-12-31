@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -196,12 +196,12 @@ async def _bad_audio(_: Request, exc: audio.AudioError):
 
 @app.exception_handler(ChainExhausted)
 async def _exhausted(_: Request, exc: ChainExhausted):
-    return JSONResponse(status_code=503, content={"detail": tr("no engine available: {0}", exc)})
+    return JSONResponse(status_code=503, content=failures.why(exc).body())
 
 
 @app.exception_handler(HubError)
 async def _store_down(_: Request, exc: HubError):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+    return failures.answer(exc, archive=True)
 
 
 @app.get("/health")

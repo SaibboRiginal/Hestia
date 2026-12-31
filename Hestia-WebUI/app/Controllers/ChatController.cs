@@ -136,7 +136,7 @@ public class ChatController : ControllerBase
             message, sid, clientInstructions))
         {
             var evt = raw.Type == OracleStreamService.UnavailableType
-                ? new OracleEvent("error", Content: Texts.Tr("I can't answer right now: try again later."))
+                ? new OracleEvent("error", Content: Texts.Tr("I cannot answer: the part of me that thinks is starting, or it stopped."))
                 : raw;
             var json = JsonSerializer.Serialize(evt,
                 new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
@@ -206,7 +206,7 @@ public class ChatController : ControllerBase
             HttpContext.RequestAborted))
         {
             var frame = evt.Type == OracleStreamService.UnavailableType
-                ? new OracleEvent("error", Content: Texts.Tr("I can't answer right now: try again later."))
+                ? new OracleEvent("error", Content: Texts.Tr("I cannot answer: the part of me that thinks is starting, or it stopped."))
                 : evt;
             await Response.WriteAsync(JsonSerializer.Serialize(frame) + "\n");
             await Response.Body.FlushAsync();

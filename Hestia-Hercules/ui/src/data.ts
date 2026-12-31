@@ -72,7 +72,7 @@ export class Local {
       this.device = (await this.kv.get<string>('device')) || '';
       if (!this.device) { this.device = 'webui-' + uuid().slice(0, 8); await this.kv.set('device', this.device); }
     } catch { /* private mode / no IndexedDB: memory only */ }
-    if (this.host.online) await this.sync();
+    if (this.host.online || !this.cursor) await this.sync();      // never opened here: the copy the site took by itself
   }
 
   onChange(cb: () => void): () => void { this.listeners.add(cb); return () => this.listeners.delete(cb); }
@@ -167,11 +167,10 @@ export class Local {
     return this.running;
   }
   private async exchange(): Promise<boolean> {
-    if (!this.host.online) return false;
     let again = false;
     try {
       if (!this.cursor) {
-        const b = await this.host.api('GET', `${API}/bootstrap`);
+        const b = await this.host.api('GET', `${API}/bootstrap`);      // without network the copy kept on this device
         if (!b.ok) return false;
         const keep = new Map(this.outbox.map(o => [`${o.kind}:${o.id}`, this.rows.get(`${o.kind}:${o.id}`)]));
         this.rows.clear();
@@ -180,7 +179,9 @@ export class Local {
         this.cursor = b.data.cursor || 0;
         this.suggestions = b.data.suggestions || {};
         this.settings = { ...DEFAULTS, ...(b.data.settings || {}) };
+        this.emit();
       }
+      if (!this.host.online) return false;
       const ops = this.outbox.slice(0, 500);
       const r = await this.host.api('POST', `${API}/sync`, { body: { device_id: this.device, cursor: this.cursor, ops } });
       if (!r.ok) return false;
@@ -209,14 +210,10 @@ export class Local {
     }
   }
 
-  /** GET from the module, remembering the last answer so the page still shows it offline. */
+  /** GET from the module: the site keeps the last answer on this device and gives that one without network. */
   async cached<T = any>(path: string, query?: Record<string, any>): Promise<{ data: T | null; fresh: boolean }> {
-    const key = 'cache:' + path + (query ? '?' + new URLSearchParams(query as any).toString() : '');
-    if (this.host.online) {
-      const r = await this.host.api<T>('GET', path, { query });
-      if (r.ok) { try { await this.kv.set(key, r.data); } catch { /* quota */ } return { data: r.data, fresh: true }; }
-    }
-    try { return { data: (await this.kv.get<T>(key)) ?? null, fresh: false }; } catch { return { data: null, fresh: false }; }
+    const r = await this.host.api<T>('GET', path, { query });
+    return { data: r.ok ? r.data : null, fresh: r.ok && !r.old };
   }
 
   /** Forget the mirror and download everything again (Settings → "Download again"). */

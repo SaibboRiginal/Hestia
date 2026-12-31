@@ -41,9 +41,9 @@ export class ChatsService {
   readonly tags = signal<ChatTag[]>([]);
   readonly historyOpen = signal(false);
 
-  async list(query: ChatQuery = {}): Promise<{ ok: boolean; items: ChatSummary[]; total: number }> {
+  async list(query: ChatQuery = {}): Promise<{ ok: boolean; items: ChatSummary[]; total: number; error?: string }> {
     const r = await this.plugins.call<{ items?: ChatSummary[]; total?: number }>('oracle', 'GET', '/api/ui/chats', { query: { ...query } });
-    return { ok: r.ok, items: r.data?.items ?? [], total: r.data?.total ?? 0 };
+    return { ok: r.ok, error: r.error, items: r.data?.items ?? [], total: r.data?.total ?? 0 };
   }
 
   async refreshRecent(): Promise<void> {
@@ -68,9 +68,13 @@ export class ChatsService {
   /** Bumped when a conversation is deleted or renamed, so every list of them reloads. */
   readonly changed = signal(0);
 
+  /** Why the last one was not deleted. */
+  private whyKept = '';
+
   /** Deletes a conversation for good. The one on screen is closed: the chat starts a new one. */
   async remove(sessionId: string): Promise<boolean> {
     const r = await this.plugins.call('oracle', 'DELETE', `/api/ui/chats/${encodeURIComponent(sessionId)}`);
+    this.whyKept = r.error ?? '';
     if (!r.ok) return false;
     if (sessionId === this.session.sessionId()) {
       try { await this.session.clear(); } catch { /* the next message opens a new one */ }
@@ -87,7 +91,7 @@ export class ChatsService {
     const ok = await this.dialogs.confirm(tr('Delete the conversation?'),
       tr("«{0}» is deleted forever with all its messages. What the assistant learned about you stays.", c.title), tr('Delete'), true);
     if (!ok) return false;
-    if (!(await this.remove(c.session_id))) { this.toasts.error(tr('Not deleted: try again shortly')); return false; }
+    if (!(await this.remove(c.session_id))) { this.toasts.error(tr('Not deleted. {0}', this.whyKept)); return false; }
     this.toasts.success(tr('Conversation deleted'));
     return true;
   }

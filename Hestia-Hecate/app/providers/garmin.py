@@ -18,6 +18,7 @@ import threading
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hecate.garmin")
@@ -125,7 +126,7 @@ class GarminService:
         if "Authentication" in kind:
             return tr("Garmin did not accept email or password. If they are right, sign in once on connect.garmin.com and try again.")
         if "Connection" in kind or "Timeout" in kind:
-            return tr("Garmin does not answer right now: try again shortly.")
+            return failures.why(exc, "Garmin").text
         return tr("Garmin did not accept the access ({0}): try again.", kind)
 
     def login(self, email: str, password: str) -> dict:

@@ -17,6 +17,8 @@ from typing import Any
 
 import requests
 
+from hestia_common import failures
+
 logger = logging.getLogger("hestia_common.mcp_client")
 
 PROTOCOL_VERSION = "2025-06-18"
@@ -93,7 +95,7 @@ class MCPClient:
                                timeout=(timeout or self.timeout) + 2)
         except Exception as exc:  # noqa: BLE001
             logger.warning("event=mcp_call_failed client=%s tool=%s error=%s", self.client, name, exc)
-            return False, str(exc)
+            return False, failures.why(exc).body()
         payload = result.get("structuredContent")
         if payload is None:
             texts = [c.get("text", "") for c in result.get("content") or [] if c.get("type") == "text"]

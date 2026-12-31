@@ -114,7 +114,7 @@ export class TodayService {
       return { back: r.data.can_undo };
     }
     this.view.set(before);
-    return r.ok && r.data?.open ? { open: r.data.open } : { error: r.error || tr('Did not work, try again') };
+    return r.ok && r.data?.open ? { open: r.data.open } : { error: r.error || tr('Error') };
   }
 
   private async write(fixed: string): Promise<void> {

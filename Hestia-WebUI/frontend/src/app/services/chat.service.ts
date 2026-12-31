@@ -341,7 +341,7 @@ export class ChatService {
     this.signalR.send({ type: 'question_answer', question_id: questionId, answer, session_id: sessionId }).catch(() => {
       // Not sent: the question is there again, to be answered when the connection is back.
       if (asked && !this.pendingQuestion()) this.pendingQuestion.set(asked);
-      this.toast.error(tr('Did not work, try again'));
+      this.toast.error(tr('Not sent: {assistant} does not answer. Your question is still here.'));
     });
   }
 

@@ -16,6 +16,8 @@ export interface ApiResult<T = any> {
   ok: boolean;
   data: T;
   error?: string;          // a sentence for people, already translated (status 0 = offline, 502/503/504 = module not available)
+  at?: number;             // when the copy of this device was taken, if that is what came
+  old?: boolean;           // the copy is shown because nobody answers now
 }
 
 export interface Upload {
@@ -54,7 +56,7 @@ export interface KeyValueStore {
   all<T = any>(): Promise<Array<[string, T]>>;
 }
 
-export type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline';
+export type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline' | 'read';      // 'read' = what could not be read changed (`host.missing`)
 
 /** A mark made without network, still to be sent (`path` = the module's own address). */
 export interface WaitingMark { method: string; path: string; query: Record<string, string>; body: any; at: string }
@@ -63,7 +65,13 @@ export interface HestiaHost {
   readonly sdk: '1';
   readonly module: string;
   /** Calls ITS OWN module through WebUI → Hub. Path must start with the manifest's api_prefix. */
-  api<T = any>(method: HttpMethod, path: string, opts?: { query?: Record<string, any>; body?: unknown }): Promise<ApiResult<T>>;
+  api<T = any>(method: HttpMethod, path: string, opts?: { query?: Record<string, any>; body?: unknown; optional?: boolean }): Promise<ApiResult<T>>;
+  /** Something this page asked (without `optional`) could not be read: 'offline' = no network and no copy here, 'down' =
+   *  the module does not answer. Then nothing is told as empty: `hxk-empty` and `hxk-state kind=empty` change their words
+   *  by themselves, a page that writes «there is nothing» by hand asks this first. */
+  missing?(): '' | 'offline' | 'down';
+  /** Looks for Hestia and reads the page again. */
+  readAgain?(): void;
   /** URL of an image served by its module (module answers {mime, data_b64}; the WebUI serves bytes). */
   image(path: string): string;
   /** Lets the user pick a photo/file, resizes images on the device (long side ≤ maxSide). */

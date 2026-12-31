@@ -634,7 +634,7 @@ export class CharactersComponent {
     const c = who === 'pet' ? this.look.pet() : this.look.assistant();
     this.menu.set(null);
     if (!c) return;
-    if (!await this.look.choose(who, 'none')) { this.toasts.error(tr("It didn't work, try again.")); return; }
+    if (!await this.look.choose(who, 'none')) { this.toasts.error(tr('Not saved: the settings do not answer, they are starting or they stopped.')); return; }
     this.toasts.show(tr('Hidden. You find it again in Settings, Personal.'), 'info', { label: tr('alt::Undo'), run: () => void this.look.choose(who, c.id) }, 9000);
   }
 

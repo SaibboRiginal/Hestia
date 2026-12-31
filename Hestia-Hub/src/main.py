@@ -509,7 +509,7 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
                 "service": name,
                 "status": "unavailable",
                 "status_code": None,
-                "payload": {"detail": f"Service not registered: {name}"},
+                "payload": {"detail": f"Service not registered: {name}", "problem": "off"},
             })
             continue
 
@@ -550,6 +550,7 @@ def _route_sync(service_name: str, path: str, req: RouteRequest):
                 "status_code": None,
                 "payload": {
                     "detail": "No available instance responded",
+                    "problem": "slow" if isinstance(last_error, requests.Timeout) and not isinstance(last_error, requests.ConnectTimeout) else "off",
                     "error": str(last_error) if last_error else "unknown",
                 },
             })

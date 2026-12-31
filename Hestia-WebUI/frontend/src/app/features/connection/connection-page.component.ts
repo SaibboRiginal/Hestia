@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConnectionService } from '../../services/connection.service';
 import { PluginsService } from '../plugins/plugins.service';
@@ -33,7 +33,7 @@ import { UI } from '../../ui';
       @if (app && connection.place() === 'home') {
         <section class="hx-card row"><hx-icon name="cloud" [size]="22" [tone]="ready() ? 'success' : 'muted'" />
           <div class="main"><b>{{ "Going out?" | tr }}</b><span class="sub">{{ ready() ? ('Ready: outside home this device connects by itself.' | tr) : ('Open the way from outside now, so you are already connected when you leave the wifi.' | tr) }}</span>
-            @if (late()) { <span class="bad" role="alert">{{ "It is still opening: try again in a minute." | tr }}</span> }</div>
+            @if (late()) { <span class="bad" role="alert">{{ "It is still opening: the first time it can take a few minutes. I keep looking by myself." | tr }}</span> }</div>
           @if (!ready()) { <button hx-btn size="sm" variant="primary" [loading]="busy()" (click)="prepare()">{{ "Get ready" | tr }}</button> }</section>
       }
       @if (app) {
@@ -90,12 +90,16 @@ export class ConnectionPageComponent {
     window.open(bot, '_blank', 'noopener');
   }
 
+  private looking = true;
+  constructor() { inject(DestroyRef).onDestroy(() => { this.looking = false; }); }
+
+  /** Not open yet: asked again by itself while the page is looked at. */
   async prepare() {
     this.busy.set(true);
-    this.late.set(false);
     const ok = await this.app!.prepare().catch(() => false);
     this.ready.set(ok);
     this.late.set(!ok);
     this.busy.set(false);
+    if (!ok) setTimeout(() => { if (this.looking && !this.busy() && !this.ready()) void this.prepare(); }, 15_000);
   }
 }

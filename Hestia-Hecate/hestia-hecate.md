@@ -493,3 +493,17 @@ The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for th
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): an error on the last page of the Google sign-in is written with `hestia_common.errors.why`.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Google and Outlook sign-ins and the watcher's point are written with `safe_file` (whole after a power cut).
+
+## Linking Google, what 1.2.0 got wrong (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+
+`hecate.mcp.servers` is a **list** (it was declared an object, so Themis refused every external MCP server). Microsoft's codes and traces go to the log, the card gets `providers.outlook.refusal()` in words.
+
+- `google_oauth.parse_code_input`: a text is an address only when it **starts** with `http(s)://`. Google's `scope` holds `https://`, so the
+  automatic return was read as an address without a query and the whole of it was sent as the code: every link with a client of type «Web
+  application» failed. The automatic return is refused without the `state` it left with; a code pasted by hand may come alone.
+- The card tells the return address (with a copy button, why it is that one) and what to do if Google refuses it **before** Google
+  opens; while it waits it says what the owner must do; a refusal brings the card back with its reason (`failure`).
+- `core/google_services.py`: after the link, mail, calendar and Drive are tried one by one; each one switched off in the owner's
+  Google Cloud project has its button to the page that switches it on (`services_off`, read again by the card until it works).
+- Every refusal of the mail carries `problem` (`not_linked` · `scope` · `api_off` · `offline`) and `fix_url`.
+- Errors say their cause in words (`hestia_common.failures`), never «try again in a minute» (weather, Garmin).

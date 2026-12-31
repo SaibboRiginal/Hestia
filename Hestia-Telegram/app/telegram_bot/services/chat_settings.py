@@ -133,7 +133,7 @@ def on_text(chat_id, text: str) -> bool:
     if core.set_session_setting(str(chat_id), "custom_prompt", "" if new in ("-", "—") else new) is False:
         from telegram_bot import ui
         store.set_flow(chat_id, flow)                 # what he wrote can be sent again
-        core.bot.send_message(chat_id, ui.error(tr("Not saved, try again")), parse_mode="HTML")
+        core.bot.send_message(chat_id, ui.error(tr("Not saved"), ui.reason()), parse_mode="HTML")
         return True
     panel(chat_id, flow.get("message_id"))
     return True
@@ -160,10 +160,10 @@ def handle(call) -> None:
             saved = core.set_session_setting(str(chat_id), key, "")
             from telegram_bot import store
             store.clear_flow(chat_id)
-            note = tr("Instructions removed") if saved is not False else tr("Not saved, try again")
+            note = tr("Instructions removed") if saved is not False else tr("Not saved. {0}", ui.reason())
         elif key in BY_KEY and val in dict(BY_KEY[key].options):
             saved = core.set_session_setting(str(chat_id), key, val)
-            note = tr(label_of(key, val)).split(" · ")[0] if saved is not False else tr("Not saved, try again")
+            note = tr(label_of(key, val)).split(" · ")[0] if saved is not False else tr("Not saved. {0}", ui.reason())
         panel(chat_id, mid)
     elif action == "voice":
         from telegram_bot.services import voice_service

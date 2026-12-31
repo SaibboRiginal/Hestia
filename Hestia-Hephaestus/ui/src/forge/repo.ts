@@ -3,11 +3,11 @@
  * compare, tags, dossiers. Port of the WebUI forge/repo-browser.component; `nav` = navigation request from the
  * page (a task's branch / commit), event 'open-task' (detail = task id) for a Forge branch.
  */
-import { LitElement, css, html, nothing, svg, kitStyles, tokens, tr } from '@hestia/webui-sdk';
+import { LitElement, bytes, css, html, nothing, svg, kitStyles, tokens, tr } from '@hestia/webui-sdk';
 import type { HestiaHost } from '@hestia/webui-sdk';
 import { icon } from './icons';
 import { layoutGraph, type GraphRow } from './graph';
-import { Branch, Commit, CommitDetail, Compare, Dossier, FileStat, ForgeApi, RepoFile, Tag, TreeEntry, ago, errText, fileSize, shortDate } from './models';
+import { Branch, Commit, CommitDetail, Compare, Dossier, FileStat, ForgeApi, RepoFile, Tag, TreeEntry, ago, errText, shortDate } from './models';
 
 export type RepoView = 'log' | 'commit' | 'files' | 'branches' | 'compare' | 'tags' | 'dossiers';
 export interface RepoNav { view: RepoView; ref?: string; path?: string; sha?: string; base?: string; head?: string; }
@@ -250,7 +250,7 @@ export class HephaestusRepo extends LitElement {
     const f = this.file;
     return html`<div class="crumbs"><button class="lnk" @click=${() => this.openPath('')}>${this.ref}</button>
         ${crumbs.map(p => html` / <button class="lnk" @click=${() => this.openPath(p.path)}>${p.name}</button>`)}</div>
-      ${f ? html`<div class="fhead"><span class="mono">${f.path}</span><span class="meta">${fileSize(f.size)}</span><span class="grow"></span>
+      ${f ? html`<div class="fhead"><span class="mono">${f.path}</span><span class="meta">${bytes(f.size)}</span><span class="grow"></span>
             ${this.isMd(f.path) ? html`<div class="seg"><button class=${this.mdMode === 'render' ? 'on' : ''} @click=${() => (this.mdMode = 'render')}>${tr("Preview")}</button>
               <button class=${this.mdMode === 'source' ? 'on' : ''} @click=${() => (this.mdMode = 'source')}>${tr("Source")}</button></div>` : nothing}
             <hxk-button variant="ghost" size="sm" @click=${() => { this.logPath = f.path; this.go({ view: 'log' }); }}>${icon('commit', 14)} ${tr("alt::History")}</hxk-button></div>
@@ -262,7 +262,7 @@ export class HephaestusRepo extends LitElement {
             @click=${() => e.type === 'tree' ? this.openPath(e.path) : this.openFile(e.path)}>
             ${icon(e.type === 'tree' ? 'folder' : 'file', 15)}<span>${e.name}</span>
             ${e.secret ? html`<hxk-badge tone="warning">${tr("secret, not shown")}</hxk-badge>` : nothing}
-            <span class="grow"></span><span class="meta">${e.size !== null ? fileSize(e.size) : ''}</span></button>`)}</div>`}`;
+            <span class="grow"></span><span class="meta">${e.size !== null ? bytes(e.size) : ''}</span></button>`)}</div>`}`;
   }
 
   private branchesView() {

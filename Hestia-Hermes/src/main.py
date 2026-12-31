@@ -37,7 +37,7 @@ from .modules.hermes_settings import DELIVERY_RETRY_INTERVAL, settings as hermes
 from .modules.service import HermesService, StorageUnavailable
 from .modules import ui_view, webpush
 from .modules.notifications import public_voice as notifications_public_voice
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.plugin_client import PluginClient, on_device, page, widget
 from hestia_common.voice_usecases import capabilities as voice_capabilities
 from .modules.notifications import VOICE_USECASES
@@ -59,7 +59,7 @@ accept_home_pages(app)
 async def _storage_down(_request, exc: StorageUnavailable):
     """The notifications could not be read: an empty list would say there are none."""
     logger.warning("[🔄] event=hermes_storage_unavailable reading=%s", exc)
-    return JSONResponse(status_code=503, content={"detail": tr("I can't read the notifications right now: try again in a moment.")})
+    return failures.answer(exc, archive=True)
 
 
 app.include_router(hermes_settings.router())

@@ -111,6 +111,17 @@ class DriveFiles:
             return fid
 
     # ── files ───────────────────────────────────────────────────────────────
+    def probe(self) -> str:
+        """Is Drive switched on and allowed? «» (yes) · ``api_off`` · ``scope``. It creates nothing."""
+        try:
+            self._check(self._session().get(API, params={"pageSize": 1, "fields": "files(id)"}), "probe")
+        except DriveError as exc:
+            said = {"drive_api_disabled": "api_off", "drive_scope_missing": "scope"}.get(exc.code)
+            if not said:
+                raise
+            return said
+        return ""
+
     def status(self) -> dict:
         try:
             self.folder_id("backup")

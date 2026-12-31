@@ -21,7 +21,7 @@ import { tr, TrPipe } from '../../core/i18n';
       @if (loading() && !items().length) {
         <div class="center"><hx-spinner /></div>
       } @else if (error()) {
-        <hx-empty icon="offline"  [title]="'Unavailable' | tr">{{ "Try again shortly." | tr }}
+        <hx-empty icon="offline"  [title]="'Unavailable' | tr">{{ error() }}
           <button hx-btn size="sm" icon="refresh" (click)="load()">{{ "Try again" | tr }}</button></hx-empty>
       } @else if (!shown().length) {
         <hx-empty icon="check-circle"  [title]="'You\\'ve already tried everything' | tr">{{ query() ? ('Nothing with these words.' | tr) : ('When new features arrive you find them here.' | tr) }}</hx-empty>
@@ -68,7 +68,7 @@ export class DiscoverPageComponent implements OnInit {
   readonly items = signal<DiscoverItem[]>([]);
   readonly total = signal(0);
   readonly loading = signal(false);
-  readonly error = signal(false);
+  readonly error = signal('');
   readonly query = signal('');
 
   readonly shown = computed(() => {
@@ -91,7 +91,7 @@ export class DiscoverPageComponent implements OnInit {
     this.loading.set(true);
     const r = await this.metis.discover();
     this.loading.set(false);
-    this.error.set(!r.ok);
+    this.error.set(r.ok ? '' : r.error ?? '');
     if (r.ok) { this.items.set(r.items); this.total.set(r.total || r.items.length); }
   }
 }

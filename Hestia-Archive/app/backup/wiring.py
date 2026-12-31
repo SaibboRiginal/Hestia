@@ -9,6 +9,7 @@ from pathlib import Path
 import requests
 from sqlalchemy import create_engine
 
+from hestia_common import failures
 from hestia_common.agenda_client import AgendaClient, job_rule
 from hestia_common.plugin_client import PluginClient, settings_panel
 from hestia_common.reminders import reminder_event
@@ -91,12 +92,12 @@ def _drive_connect() -> dict:
             why = payload.get("detail") if isinstance(payload, dict) else payload
             if isinstance(why, dict):
                 why = why.get("message") or why.get("error")
-            return {"ok": False, "message": str(why or tr("link to Google not available now, try again"))[:300]}
+            return {"ok": False, "message": str(why or failures.of_answer(int(routed.get("status_code", 500)), payload).text)[:300]}
         return {"ok": True, "auth_url": payload.get("auth_url") or payload.get("verification_url"),
                 "user_code": payload.get("user_code"), "instructions": payload.get("instructions")}
     except Exception as exc:
         logger.warning("[🔄] event=backup_drive_connect_failed error=%s", exc)
-        return {"ok": False, "message": tr("link to Google not available now, try again")}
+        return {"ok": False, "message": failures.why(exc).text}
 
 
 def setup(app, engine, database_url: str) -> BackupService | None:

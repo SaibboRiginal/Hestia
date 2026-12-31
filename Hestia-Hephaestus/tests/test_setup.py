@@ -51,6 +51,9 @@ def test_write_env_replaces_active_then_commented_then_appends(tmp_path):
     assert (repo / "Hestia-Oracle/app/.env").read_text() == "ORACLE_KEY_GEMINI=k1\n"
     assert (repo / ".env").read_text() == "HESTIA_DB_PASSWORD=abc\nHESTIA_BACKUP_PASSPHRASE=a-long-passphrase\n"
     assert secrets.is_set(repo, "TELEGRAM_BOT_TOKEN") and not secrets.is_set(repo, "ALLOWED_USER_ID")
+    # its field shows the last four characters of a long token, and of a phrase only that it is there
+    assert len(secrets.hint(repo, "TELEGRAM_BOT_TOKEN")) == 4 and secrets.hint(repo, "HESTIA_BACKUP_PASSPHRASE") == "•"
+    assert secrets.hint(repo, "ALLOWED_USER_ID") == ""
 
 
 def test_a_new_key_file_belongs_to_the_owner_of_the_folder(tmp_path, monkeypatch):
@@ -490,3 +493,20 @@ def test_the_link_from_outside_is_found_by_whoever_asks_for_it():
     assert all(w in said["away_status"] for w in ("tunnel", "cloudflare", "link", "url", "phone", "app_link"))
     assert "tunnel" in said["away_enable"]
     assert all("away_status" in said[t] for t in ("machines_code", "machines_list"))
+
+
+def test_a_wrong_bot_token_is_told_and_no_network_does_not_stop(monkeypatch, caplog):
+    """It said «The bot did not restart», after having replaced the token (docs/work/2026-12-31-faults-of-1-2-0)."""
+    import requests as http
+    from types import SimpleNamespace
+    from app.setup import router
+
+    monkeypatch.setattr(router.requests, "get", lambda *a, **k: SimpleNamespace(status_code=401))
+    assert "@BotFather" in router.bot_refusal(TOKEN)
+    monkeypatch.setattr(router.requests, "get", lambda *a, **k: SimpleNamespace(status_code=200))
+    assert router.bot_refusal(TOKEN) == ""
+
+    def off(url, **k):
+        raise http.ConnectionError(url)
+    monkeypatch.setattr(router.requests, "get", off)
+    assert router.bot_refusal(TOKEN) == "" and TOKEN not in caplog.text

@@ -12,6 +12,7 @@ import re
 from typing import Any
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import SAVED, saved_hint
 
 logger = logging.getLogger("hestia_oracle.model_choice")
 
@@ -75,8 +76,9 @@ def state(provider: str, model: str = "") -> tuple[bool, str]:
     if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider):
         if not llm_providers.awake(provider):
             return False, tr("The program is off.")
-        if llm_providers.refused(provider):
-            return False, tr("The key is not valid.") if llm_providers.api_key(provider) else tr("The key is missing.")
+    if ok and llm_providers.refused(provider):
+        subscription = llm_providers.type_of(provider) == "claude_cli"
+        return False, tr("The key is not valid.") if subscription or llm_providers.api_key(provider) else tr("The key is missing.")
     return ok, detail
 
 
@@ -86,6 +88,8 @@ def why_not(provider: str, detail: str) -> str:
     ptype = llm_providers.type_of(provider)
     if not ptype:
         return tr("This service is no longer connected.")
+    if llm_providers.refused(provider):
+        return detail
     if ptype == "claude_cli":
         return tr("The code of the subscription is missing.")
     if ptype == "llamacpp":
@@ -155,10 +159,11 @@ def services() -> list[dict]:
         local = llm_providers.is_local(name) if prov else False
         cloud = not local
         key_set = bool(prov) and (llm_providers.claude_token_set() if ptype == "claude_cli" else bool(llm_providers.api_key(name)))
+        hint = "" if not key_set else SAVED if ptype == "claude_cli" else saved_hint(llm_providers.api_key(name))
         # a preset of the cloud without its key cannot answer; an address the owner added may need none
         ready = ok and (local or key_set or ptype == "claude_cli" or name not in PRESETS)
         out.append({"name": name, "label": provider_label(name) if prov else tr(PRESETS[name]["label"]), "type": ptype,
-                    "local": local, "saved": bool(prov), "ready": ready, "key_set": key_set,
+                    "local": local, "saved": bool(prov), "ready": ready, "key_set": key_set, "key_hint": hint,
                     "needs": "code" if ptype == "claude_cli" else "key" if cloud else "address",
                     "detail": "" if ready else why_not(name, detail) if prov else tr("The key is missing."),
                     "url": llm_providers.url(name) if prov and ptype in ("ollama", "openai", "llamacpp", "anthropic") else "",

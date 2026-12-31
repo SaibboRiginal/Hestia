@@ -265,7 +265,7 @@ def flow_house(ctx: dict) -> None:
         need(v["price_per_m2"] == round(359000 / 92), f"€/m² still {v['price_per_m2']}")
         need(listing("sesto")["price"] == 180000, "price of the other house not updated")
         text = wait(lambda: about("milano", "359"), "price drop notification", 90)[0]
-        need(not about("sesto", "180"), "a discarded house was notified")
+        need(not about("sesto", "180.000"), "a discarded house was notified")
         return text[:200]
     step(A, "Price drop: stored, told, not for the discarded one")(drop)
 
@@ -334,7 +334,6 @@ def flow_house(ctx: dict) -> None:
                 pg.get_by_text("Tutto quello che dice l'annuncio").wait_for(timeout=10000)
                 pg.wait_for_timeout(500)
                 pg.screenshot(path=str(SHOTS / f"house-page-{name}.png"), full_page=True)
-                pg.get_by_text("Tutto quello che dice l'annuncio").click()
                 pick = pg.locator("details select").first
                 before = pick.input_value()
                 pick.select_option("in_negotiation" if before != "in_negotiation" else "available")

@@ -13,7 +13,7 @@ from typing import Any
 import requests
 from fastapi import FastAPI, Header, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -205,7 +205,7 @@ def settings_understand(body: dict):
         return wishes.understand(hub, items, text, body.get("local") if isinstance(body.get("local"), list) else [])
     except (HubError, requests.RequestException, ValueError) as exc:
         logger.warning("[🔄] event=wish_understand_failed error=%s", str(exc)[:200])
-        raise ThemisError(tr("I can't think about it right now: try again shortly, or look for it here below."), 503)
+        raise ThemisError(tr("I cannot think about it now, look for it here below. {0}", failures.why(exc).text), 503)
 
 
 @app.get("/api/settings/key/{key}")

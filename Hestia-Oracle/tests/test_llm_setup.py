@@ -270,3 +270,31 @@ def test_the_limit_of_claude_says_when_it_comes_back(said, now, back):
     from hestia_common import claude_limit
     assert claude_limit.reached(said)
     assert claude_limit.resets_at(said, datetime.fromisoformat(now).timestamp()) == datetime.fromisoformat(back).timestamp()
+
+
+def test_a_pull_ends_well(monkeypatch):
+    """1.2.0: the model was downloaded and the last step broke on a missing import, so the page said «failed»."""
+    import json
+    import requests
+    lines = [{"status": "pulling manifest"}, {"status": "pulling a", "digest": "a", "total": 100, "completed": 40},
+             {"status": "pulling a", "digest": "a", "total": 100, "completed": 100}, {"status": "success"}]
+
+    class Resp:
+        status_code = 200
+        text = ""
+
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def raise_for_status(self): pass
+        def iter_lines(self): return [json.dumps(x).encode() for x in lines]
+
+    class Job:
+        params = {"model": "embeddinggemma:300m", "base": "http://ollama:11434", "use": "embedding"}
+        seen: list = []
+        def progress(self, done, size): self.seen.append((done, size))
+        def check(self): pass
+
+    monkeypatch.setattr(requests, "post", lambda url, **k: Resp())
+    monkeypatch.setattr(llm_providers, "ollama_caps", lambda base, model: ["embedding"])
+    llm_setup._run_pull(Job())
+    assert Job.seen[-1] == (100, 100)

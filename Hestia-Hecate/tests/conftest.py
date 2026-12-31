@@ -41,6 +41,14 @@ import pytest as _pytest
 
 
 @_pytest.fixture(autouse=True)
+def _google_is_not_asked(monkeypatch):
+    """The sign-in asks Google whether it would refuse the address: never from a test (its own test gives the answer)."""
+    from core import google_oauth
+    monkeypatch.setattr(google_oauth, "refused_by_google", lambda url: "")
+    yield
+
+
+@_pytest.fixture(autouse=True)
 def _clean_token_dir():
     """Each test starts without a persisted token or pending OAuth flow."""
     for f in _glob.glob(os.path.join(_TOKEN_DIR, "*")):

@@ -226,6 +226,10 @@ class GoogleCalendarProvider(AbstractCalendarProvider):
                                      eventId=event_id, body=patch).execute()
         return True
 
+    def probe(self) -> None:
+        """One tiny call: it raises when Google's calendar is switched off or refuses."""
+        self._service.calendarList().list(maxResults=1).execute()
+
     def list_calendars(self) -> list[dict]:
         out, page = [], None
         while True:

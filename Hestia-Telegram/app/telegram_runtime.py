@@ -15,6 +15,7 @@ from telegram_bot.services.notifications import handle_callback as handle_notifi
 from telegram_bot.services.notifications import answer_by_reply as answer_notification_by_reply
 from telegram_bot.services.notifications import mark_seen_on_activity as mark_notifications_seen
 from telegram_bot.services.presence import touch as presence_touch
+from hestia_common import failures
 from hestia_common.i18n import t as tr, word_set  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_telegram")
@@ -87,7 +88,7 @@ def on_callback(call):
     except Exception as exc:  # noqa: BLE001 — a button never leaves the spinner turning
         logger.warning("event=telegram_callback_failed data=%s error=%s", call.data, exc)
         try:
-            core.bot.answer_callback_query(call.id, tr("Failed, try again"))
+            core.bot.answer_callback_query(call.id, failures.why(exc).text[:190], show_alert=True)
         except Exception:  # noqa: BLE001
             pass
 

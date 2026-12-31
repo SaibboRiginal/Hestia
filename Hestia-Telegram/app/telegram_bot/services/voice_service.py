@@ -32,7 +32,7 @@ VOICE_USECASES = [
 LIVE_KEY = "voice_live"
 LISTEN_CALLBACK = "voice:play"
 CANT_LISTEN = "I can't listen to the voice message right now, could you write it?"
-CANT_SPEAK = "I can't read it aloud right now, try again shortly."
+CANT_SPEAK = "I cannot read it aloud: no voice answers. The Voice page says why."
 
 _client: VoiceClient | None = None
 _answers: "OrderedDict[tuple[int, int], str]" = OrderedDict()     # (chat, message) → reply text, for «Listen»

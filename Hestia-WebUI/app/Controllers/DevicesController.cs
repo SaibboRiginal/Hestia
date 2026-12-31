@@ -285,7 +285,7 @@ public class DevicesController : ControllerBase
 
     [HttpPost("telegram/resume")]
     public async Task<IActionResult> ResumeTelegram([FromBody] CodeBody body) =>
-        Stopped(body.Code) is { } no ? no : await TelegramAsync(false) ? Ok(new { status = "ok" }) : Wrong(Texts.Tr("Telegram does not answer: try again"), 503);
+        Stopped(body.Code) is { } no ? no : await TelegramAsync(false) ? Ok(new { status = "ok" }) : Wrong(Texts.Tr("The Telegram bot does not answer: it is starting, or it stopped."), 503);
 
     private async Task<bool> TelegramAsync(bool stop)
     {

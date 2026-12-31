@@ -16,6 +16,7 @@ import time
 from typing import Any
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_oracle.llm_providers")
 
@@ -123,6 +124,11 @@ def get(name: str) -> dict[str, str] | None:
     if found is None and name in TYPES:
         found = {"name": name, "type": name, "label": TYPES[name], "url": ""}
     return found
+
+
+def label(name: str) -> str:
+    """The name people read («Gemini», «Ollama (local)»)."""
+    return (get(name) or {}).get("label") or name
 
 
 def type_of(name: str) -> str:
@@ -234,9 +240,23 @@ def awake(name: str) -> bool:
     return 0 < _status(name) < 500
 
 
+_bad_keys: dict[str, str | None] = {}
+
+
+def note_key(name: str, good: bool) -> None:
+    """What the service just said of the key it was given: the pages tell the same, until another key or an answer."""
+    _awake.pop(name, None)
+    if good:
+        _bad_keys.pop(name, None)
+    else:
+        _bad_keys[name] = api_key(name)
+
+
 def refused(name: str) -> bool:
-    """It is on, and does not accept the key (or wants one)."""
-    return _status(name) in (401, 403)
+    """It does not accept the key it has (or wants one): it said so last time, or a program at home says it now."""
+    if name in _bad_keys and _bad_keys[name] == api_key(name):
+        return True
+    return type_of(name) in ("ollama", "openai") and is_local(name) and _status(name) in (401, 403)
 
 
 def available(name: str, model: str = "") -> tuple[bool, str]:
@@ -249,7 +269,7 @@ def available(name: str, model: str = "") -> tuple[bool, str]:
     if ptype in _NEEDS_KEY and not api_key(name):
         return False, tr("The key is missing.")
     if ptype in ("openai", "llamacpp") and not url(name):
-        return False, "address missing"
+        return False, tr("The address is missing.")
     if ptype in ("claude_cli", "llamacpp"):   # CLI login / server health probe (cached)
         from agents.providers import get_provider
         return get_provider(name).available()
@@ -264,7 +284,7 @@ def public_view(check: bool = False) -> list[dict[str, Any]]:
     out = []
     for name, prov in providers().items():
         ok, detail = available(name)
-        row = {**prov, "url": url(name), "key_env": key_env(name), "key_set": bool(api_key(name)),
+        row = {**prov, "url": url(name), "key_env": key_env(name), "key_set": bool(api_key(name)), "key_hint": saved_hint(api_key(name)),
                "needs_key": prov["type"] in _NEEDS_KEY, "available": ok, "detail": detail,
                "exhausted": llm_chains.exhausted_for(name)}
         if check and ok:

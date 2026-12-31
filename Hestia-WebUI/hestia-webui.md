@@ -860,7 +860,7 @@ Every plugin page opens with the SDK `hxk-page-head` (title, one line, one prima
 
 - «Search everything» box at the top of the side panel (opens the Ctrl+K box).
 - The characters have a strip the shell keeps free at the bottom (`main.with-mascot`): their ground, never over a control.
-- `host.api` errors are sentences for people (403 «Not allowed», 502/503/504 «Not available right now», 5xx «Something went wrong, try again», 4xx the module's detail, no network «You are offline»).
+- `host.api` errors are sentences for people (403 «Not allowed», 502/503/504 «Not available right now», 5xx the cause, 4xx the module's detail, no network «You are offline»).
 - Settings: an object setting with its own editor (`llm_*`) shows only the link to it, no JSON.
 - The chat queued notice has no emoji and is translated also right after a restart (`Texts` waits up to 3 s for the catalog). Dossier `docs/work/2026-11-28-real-test-webui-fixes`.
 
@@ -939,9 +939,9 @@ Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`, step C. Everything passe
   `/app/data/done.json`) and `X-Hestia-At` (the moment of the tap). One refused is told to the owner, not retried.
   The same mark repeated within two minutes is one, unless another on the same address came between (ticked, taken back,
   ticked again). `host.waiting()` gives them to the page, which draws them as done.
-- **Always here** (`PluginsService.prepare()`, only in the app of phone and tablet): while connected, at most every half hour, it
+- **Always here** (`PluginsService.prepare()`, since 2026-12-31 on the site too): while connected, at most every half hour, it
   takes the bundles of the modules and the addresses in `ready`, one at a time, also for tomorrow. The month calendar of today
-  is among them; other months and the details of a single item (a garment, a person) stay only once opened. The assistant's
+  is among them; other months stay only once opened; the details of a single item (a garment, a house) are taken from the lists (`each`, below). The assistant's
   inner pages and the technical checks (agenda runs and rules, deliveries) are not taken.
 - A copy of yesterday never says «done»: tiles of the home without numbers, the day's path not shown. The language file is
   not replaced by the English one when the settings do not answer for a moment.
@@ -956,3 +956,16 @@ browser had saved is taken once.
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): State files (`TokenManager`, `DeviceRegistry`, `DoneOnce`) go through `SafeFile`. Setup: free voice services carry «Free», other programs for models are shown only when none is found.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `<hx-toast-host>` and `<hx-dialog-host>` live in the root of the app (`app.component.ts`), so messages and questions show also outside the shell (guided setup, sign-in).
+
+## Without network, causes, secrets (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+
+- **Everything ahead, on the site too**: `PluginsService.prepare()` no longer runs only in the phone app. It takes the bundles, the addresses
+  in `ready`, then what opens from the rows of the lists (`each`, four at a time: only what is missing, changed or older than a day), then the
+  pictures, at home or on Wi-Fi. A browser on a plain `http://` address has no service worker: it keeps the data of the pages, not the site itself; the app and
+  the outside address keep both.
+- **Missing is not empty**: `features/plugins/page-facts.ts` counts what a page could not read. The frame says «You are offline, I have no copy of
+  this here yet» when nothing arrived and shows the date of the copy when it is one; `hxk-empty` changes its words when a part is missing.
+- **Why, in words**: `core/why.ts` (`why`, `whyNot`, `comesBack`), used by `apiError` and by `host.api`: the sentence of the module when it
+  gives a `problem`, otherwise off, slow or broken. A page read while a part is starting asks again by itself (4, 8, 16… 60 s) and says so.
+- **Downloads**: one line everywhere (`core/progress.ts`: size in kB, MB or GB, percent, speed, time left, «Stopped» with its reason) and «Try again» beside it.
+- **Secrets**: `<hx-secret>` (`ui/secret.component.ts`) for every token, key and password: login, guided setup, backup, Telegram.

@@ -793,4 +793,22 @@ written in plain English in the module and translated where it is shown.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.
 
+## Why it did not work, how far it is (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+
+`SettingsClient.refusal` = why Themis refused the last `put` («» = it did not answer); `connections.not_saved(settings)` says that reason. `setting()` refuses a default that is not of its type.
+
+- `hestia_common.failures`: the one place that explains a failure. `why(exc, what="Gmail")` and `of_answer(status, payload, what)` give
+  `Failure(problem, text, status)`; `answer(exc)` the HTTP answer `{detail, problem, retry}`; `say(problem, …)` a sentence. Kinds: `off` · `slow` ·
+  `network` · `broken` · `limit` · `key` · `missing` · `refused`. An exception with `.said` brings its own sentence. `retry` = waiting helps, and then
+  the page asks again by itself. `tools/governance/check_vague_errors.py` refuses a text that only says «try again» (`vague-ok: <reason>` on the line).
+- `hestia_common.long_job.LongJob`: a job started by the owner that takes a while: `with job.run()`, `job.step(text, done, total)`,
+  `job.result(text)`, `job.fail(text)`; `job.view()` is the body of its GET, drawn by `<hxk-job path=…>`.
+- `hestia_common.downloads`: a job tells `stalled` (nothing arrived for 20 s) and `trouble` (why, while it starts again by itself); the attempts
+  count again from zero after some progress; «resume» on a stalled one starts it over from what has arrived.
+- `hestia_common.secret_hint.saved_hint(value)`: what a page may show of a saved secret (dots and the last four characters). Connection cards
+  carry `saved` for each secret field, `links` (buttons to another site) and `watch` (the card reads itself again while it waits).
+- `plugin_client.on_device(each=[each_of(source, *take, rows=…, pictures=[…], where=…)])`: the device takes also what opens **from the rows** of a
+  list (a piece, an outfit, a house) and its pictures: without it a detail never opened is missing without network. Every module with
+  detail pages declares it.
+
 **2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. SDK: `<hxk-limits .windows @limit-change>` (how far a service may be used, one row per limit; pages Models and Voice) and `atTime(iso)` («at 14:05», «on 19/11 at 09:00»).

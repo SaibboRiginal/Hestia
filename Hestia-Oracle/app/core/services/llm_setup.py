@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from core.services.llm_providers import STRATA_PORTS
 
@@ -279,6 +280,7 @@ def _list_checked(provider: str) -> tuple[list[str] | None, str]:
     ptype = llm_providers.type_of(provider)
     key = llm_providers.api_key(provider)
     base = llm_providers.url(provider).rstrip("/")
+    label, local = llm_providers.label(provider), llm_providers.is_local(provider)
     try:
         if ptype == "gemini":
             resp = requests.get(f"{base}/v1beta/models", params={"pageSize": 1000},
@@ -292,17 +294,21 @@ def _list_checked(provider: str) -> tuple[list[str] | None, str]:
             resp = requests.get(f"{base or 'https://api.anthropic.com'}/v1/models", timeout=10,
                                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
             ids = lambda data: [str(m.get("id")) for m in data.get("data") or [] if m.get("id")]
+        elif ptype == "ollama":
+            resp = requests.get(f"{base}/api/tags", timeout=10)
+            ids = lambda data: [str(m.get("name")) for m in data.get("models") or [] if m.get("name")]
         else:
             return None, ""
     except Exception as exc:
         logger.info("[🔄] event=llm_setup_list_failed provider=%s error=%s", provider, str(exc)[:160])
-        return None, tr("It does not answer: check the connection.")
+        return None, failures.why(exc, label, local=local).text
+    llm_providers.note_key(provider, resp.status_code not in (400, 401, 403))
     if resp.status_code in (400, 401, 403):
         return None, tr("The key is not valid.") if key else tr("The key is missing.")
     if resp.status_code == 429:
         return [], ""
     if not resp.ok:
-        return None, tr("It does not answer (error {0}).", resp.status_code)
+        return None, failures.of_answer(resp.status_code, what=label, local=local).text
     try:
         return [m for m in ids(resp.json() or {}) if m], ""
     except ValueError:
@@ -327,12 +333,16 @@ def test(provider: str, model: str = "") -> dict[str, Any]:
     models = None if listed is None else [m for m in listed if is_chat(m)]
     embed = [m for m in listed or [] if _is_embedding(m)]
     if models is not None:
+        if llm_providers.type_of(provider) == "ollama" and not models:
+            return {"ok": True, "empty": True, "model": "", "models": [], "embed": embed,
+                    "detail": tr("It answers. It has no model to chat with yet: download one.")}
         if not models:
             return {"ok": True, "detail": tr("The key works (today's quota might be used up)."),
                     "model": model or _default_model(provider), "models": []}
         chosen = _pick_model(provider, model, models)
         logger.info("event=llm_setup_test_ok provider=%s models=%s via=list", provider, len(models))
-        return {"ok": True, "detail": tr("The key works: {0} models available.", len(models)), "model": chosen,
+        return {"ok": True, "detail": tr("It answers: {0} models.", len(models)) if llm_providers.is_local(provider)
+                else tr("The key works: {0} models available.", len(models)), "model": chosen,
                 "models": models, "recommended": recommended(provider, models), "embed": embed}
     # the subscription: its lightest model, by the short name its program always knows
     light = "haiku" if llm_providers.type_of(provider) == "claude_cli" else ""
@@ -364,7 +374,7 @@ def recommended(provider: str, listed: list[str], limit: int = 2) -> list[str]:
     return out[:limit]
 
 
-def _when(until: float) -> str:
+def when_words(until: float) -> str:
     """«at 16:20», with the day when it is not today."""
     at = datetime.fromtimestamp(until)
     return tr("at {0}", f"{at:%H:%M}") if at.date() == datetime.now().date() else tr("on {0} at {1}", f"{at.day}/{at.month}", f"{at:%H:%M}")
@@ -373,7 +383,7 @@ def _when(until: float) -> str:
 def _tiny_call(provider: str, model: str) -> dict[str, Any]:
     """One tiny real call («ok»), for services whose model list cannot be read."""
     from agents.universal_agent import UniversalAgent
-    from core.services import llm_chains
+    from core.services import llm_chains, llm_providers
     if not model:
         return {"ok": False, "detail": tr("No model to try."), "models": []}
     started = time.monotonic()
@@ -383,14 +393,18 @@ def _tiny_call(provider: str, model: str) -> dict[str, Any]:
     except Exception as exc:
         text = str(exc)
         if llm_chains.is_quota_error(exc):       # it knows who we are: the access is good, only not now
+            llm_providers.note_key(provider, True)
             until = llm_chains.mark_exhausted(provider, model, exc)
             return {"ok": True, "limited": True, "model": model, "models": [], "detail": tr(
-                "The access works. Its limit is used up now: it answers again {0}.", _when(until))}
+                "The access works. Its limit is used up now: it answers again {0}.", when_words(until))}
         logger.info("[🔄] event=llm_setup_test_failed provider=%s model=%s error=%s", provider, model, text[:200])
-        low = text.lower()
-        if any(w in low for w in ("401", "403", "api key", "invalid", "permission", "unauthorized")):
-            return {"ok": False, "detail": tr("The key is not valid."), "models": []}
-        return {"ok": False, "detail": tr("It does not answer now: try again in a minute."), "models": []}
+        found = failures.why(exc, llm_providers.label(provider), local=llm_providers.is_local(provider))
+        if found.problem == "key":
+            llm_providers.note_key(provider, False)
+        detail = {"key": tr("The key is not valid."),
+                  "missing": tr("{0} does not have the model {1}: choose another one.", llm_providers.label(provider), model)}
+        return {"ok": False, "detail": detail.get(found.problem, found.text), "models": []}
+    llm_providers.note_key(provider, True)
     ms = int((time.monotonic() - started) * 1000)
     logger.info("event=llm_setup_test_ok provider=%s model=%s ms=%s via=call", provider, model, ms)
     return {"ok": bool(str(answer or "").strip()), "detail": tr("It works ({0}, {1:.1f} s).", model, ms / 1000), "model": model,
@@ -566,11 +580,15 @@ def _unsuited(base: str, model: str, use: str) -> str:
 def _run_pull(job) -> None:
     """``ollama pull`` with progress summed over its layers; Ollama resumes a broken pull by itself."""
     import requests
+    from core.services import llm_providers
     from hestia_common.downloads import DownloadError
     model, base = job.params["model"], _job_base(job)
     layers: dict[str, tuple[int, int]] = {}
-    with requests.post(f"{base}/api/pull", json={"model": model, "stream": True},
-                       stream=True, timeout=(10, 600)) as resp:
+    try:
+        opened = requests.post(f"{base}/api/pull", json={"model": model, "stream": True}, stream=True, timeout=(10, 600))
+    except requests.RequestException as exc:
+        raise DownloadError(failures.why(exc, "Ollama", local=True).text) from exc
+    with opened as resp:
         if resp.status_code != 404:                    # a wrong name is told in the body
             resp.raise_for_status()
         for line in resp.iter_lines():
@@ -585,14 +603,16 @@ def _run_pull(job) -> None:
                 if "newer version" in low:
                     raise DownloadError(tr("{0} needs a newer Ollama: update it, then try again.", model), final=True)
                 if "location header" in low:           # Hugging Face answers without the address of the file
-                    raise DownloadError(tr("{0} cannot be downloaded now: try again later or choose another one.", model), final=True)
+                    raise DownloadError(tr("Hugging Face does not say where the file of {0} is: choose another version of it.", model), final=True)
                 if any(w in low for w in ("not found", "manifest", "not exist", "not available")):
                     raise DownloadError(tr("{0} is not in the Ollama library: if you created it (Modelfile) or it comes from elsewhere, load it into Ollama and choose that.", model), final=True)
-                raise RuntimeError(text)
+                logger.warning("event=llm_setup_pull_refused model=%s error=%s", model, text[:200])
+                raise DownloadError(failures.why(text, "Hugging Face" if model.startswith("hf.co/") else "ollama.com").text)
             if data.get("total") and data.get("digest"):
                 layers[data["digest"]] = (int(data.get("completed") or 0), int(data["total"]))
                 job.progress(sum(c for c, _ in layers.values()), sum(t for _, t in layers.values()))
             else:
+                job.checking = "verifying" in str(data.get("status") or "") or "writing" in str(data.get("status") or "")
                 job.check()
             if data.get("status") == "success":
                 logger.info("event=llm_setup_pull_done model=%s", model)
@@ -601,7 +621,7 @@ def _run_pull(job) -> None:
                 if why:
                     raise DownloadError(why, final=True)
                 return
-    raise RuntimeError("download interrupted")
+    raise DownloadError(tr("Ollama stopped half way: what has arrived is kept."))
 
 
 def _remove_model(job) -> None:

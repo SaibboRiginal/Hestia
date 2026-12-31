@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 from urllib.parse import quote
 
+from hestia_common import failures
 from hestia_common import model_fit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.model_fit import FIT_ORDER as _FIT_ORDER, fit
@@ -67,13 +68,17 @@ _cache: dict[str, tuple[float, Any]] = {}
 CACHE_SECONDS = 600
 
 
+def _site(url: str) -> str:
+    return "Hugging Face" if str(url or "").startswith(HUGGINGFACE) else "ollama.com"
+
+
 def _get(url: str, params: dict | None = None, headers: dict | None = None):
     import requests
     try:
         return requests.get(url, params=params, headers=headers, timeout=TIMEOUT)
     except requests.RequestException as exc:
         logger.info("[🔄] event=model_library_unreachable url=%s error=%s", url, str(exc)[:160])
-        raise LibraryError(tr("I cannot reach the internet to look for the models: try again shortly.")) from exc
+        raise LibraryError(failures.why(exc, _site(url)).text) from exc
 
 
 def _cached(key: str, make):
@@ -131,7 +136,7 @@ def _search_ollama(q: str, use: str) -> list[dict[str, Any]]:
     def page(number: int) -> list[dict[str, Any]]:
         resp = _get(f"{OLLAMA}/search", {**params, **({"p": number} if number > 1 else {})})
         if not resp.ok:
-            raise LibraryError(tr("The library of the models does not answer: try again shortly."))
+            raise LibraryError(failures.of_answer(resp.status_code, what="ollama.com").text)
         return parse_search(resp.text)
 
     def read():
@@ -149,7 +154,7 @@ def _search_hf(q: str) -> list[dict[str, Any]]:
     def read():
         resp = _get(f"{HUGGINGFACE}/api/models", {"filter": "gguf", "search": q, "sort": "downloads", "limit": 30})
         if not resp.ok:
-            raise LibraryError(tr("Hugging Face does not answer: try again shortly."))
+            raise LibraryError(failures.of_answer(resp.status_code, what="Hugging Face").text)
         out = []
         for m in resp.json() or []:
             name = clean_name(f"hf.co/{m.get('id') or ''}")
@@ -287,7 +292,7 @@ def _manifest(base: str, tag: str) -> dict[str, Any] | None:
     if resp.status_code in (400, 401, 404):
         return None
     if not resp.ok:
-        raise LibraryError(tr("The library of the models does not answer: try again shortly."))
+        raise LibraryError(failures.of_answer(resp.status_code, what="ollama.com").text)
     layers = (resp.json() or {}).get("layers") or []
     size = sum(int(layer.get("size") or 0) for layer in layers) / 1e9
     if not any(str(layer.get("mediaType", "")).endswith((".model", ".tensor")) for layer in layers):
@@ -349,7 +354,7 @@ def _hf_versions(base: str) -> tuple[list[dict[str, Any]], str]:
     if resp.status_code in (401, 403, 404):
         raise LibraryError(tr("There is no model called «{0}», or it asks for an account.", base))
     if not resp.ok:
-        raise LibraryError(tr("Hugging Face does not answer: try again shortly."))
+        raise LibraryError(failures.of_answer(resp.status_code, what="Hugging Face").text)
     rows = parse_files(resp.json() or [], base)
     if rows and any("mmproj" in str(f.get("path") or "").lower() for f in resp.json() or []):
         # the part that sees pictures comes along with every version: its size is in what Ollama downloads

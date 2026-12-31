@@ -639,3 +639,5 @@ declares `params.calendar = {layer, label, detail, page}`. Public holidays: libr
 ### The past only with what was done (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 The recap piece no longer lists what was skipped (only what a job of the assistant failed to do), the week coach tells the model only what was done, and
 `GET /api/agenda/day` gives plan items their `need_id`, so that the step of the module takes their hour on the path of the day.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: agenda, planned things, routines and the owner's calendar.

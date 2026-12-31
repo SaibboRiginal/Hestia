@@ -72,7 +72,7 @@ def _webui(method: str, path: str, timeout: float = 10) -> dict:
         return resp.json() if resp.content else {}
     except Exception as exc:  # noqa: BLE001
         logger.warning("event=webui_admin_failed path=%s error=%s", path, exc)
-        raise ActionError(tr("The web page does not answer, try again shortly.")) from exc
+        raise ActionError(tr("The site does not answer: it is starting, or it stopped.")) from exc
 
 
 def public_webui_url() -> str:
@@ -184,11 +184,11 @@ def _remind(args: dict) -> None:
     """In the owner's calendar (Chronos), like the ones written on the site: told at its time, or in the morning of the
     day when there is no time."""
     when = str(args.get("start_at") or args.get("due") or "") or datetime.now().date().isoformat()
-    ok, _ = catalog.route("chronos", "api/agenda/calendar/reminder", "POST", body={
+    ok, got = catalog.route("chronos", "api/agenda/calendar/reminder", "POST", body={
         "title": str(args.get("title") or "").strip(), "note": str(args.get("note") or "").strip() or None, "start": when,
         "all_day": "T" not in when})
     if not ok:
-        raise ActionError(tr("I couldn't save it, try again shortly."))
+        raise ActionError(tr("Not saved. {0}", ui.reason(got)))
 
 
 def _new_reminder(chat_id, args):
@@ -208,7 +208,7 @@ def _new_alert(chat_id, args):
         "message": str(args.get("request") or ""), "session_id": core.get_session(str(chat_id)),
         "notify_target": str(chat_id)}, timeout=30)
     if not ok:
-        raise ActionError(tr("I couldn't create the alert, try again shortly."))
+        raise ActionError(tr("Alert not created. {0}", ui.reason(payload)))
     text = str((payload or {}).get("message") or tr("Alert created.")) if isinstance(payload, dict) else tr("Alert created.")
     return Rendered(ui.outcome(tr("Automatic alert")) + "\n" + ui.esc(ui.strip_emoji(text)),
                     actions=[Action(tr("Active alerts"), "notifications_active")])
@@ -217,7 +217,7 @@ def _new_alert(chat_id, args):
 def _pause_vote(chat_id, args):
     until = core.snooze_feedback(str(chat_id))
     if not until:
-        raise ActionError(tr("I couldn't, try again shortly."))
+        raise ActionError(tr("Not saved. {0}", ui.reason()))
     from telegram_bot.inputs import human_datetime
     return Rendered(ui.outcome(tr("No rating requests")) + "\n" + ui.note(tr("Until {0}.", human_datetime(until[:10]))))
 

@@ -145,7 +145,7 @@ class Filing:
         if not record or not record.get("undo"):
             return False, tr("There is nothing to undo for this file.")
         if not self._take_back(record):
-            return False, tr("I could not undo it, try again shortly.")
+            return False, tr("I could not undo it: the place where it went does not answer.")
         self._save(record, deleted=True)
         self._handoff.drop(record["blob_id"])
         return True, {"done": True, "message": tr("Undone: {0}", record["title"] or tr(module_label(record["place"])))}

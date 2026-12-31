@@ -8,6 +8,7 @@ import { HermesPush, SignalRService } from './signalr.service';
 import { MetisService } from './metis.service';
 import { ToastService } from '../ui';
 import { tr } from '../core/i18n';
+import { whyNot } from '../core/why';
 
 /**
  * Hermes notifications in the WebUI (SPEC docs/work/2026-10-10-hermes-global-notifications).
@@ -153,8 +154,8 @@ export class NotificationsService {
       this.items.update(list => list.map(n => n.read ? n : { ...n, read: true, state: 'seen' }));
       await this.loadCounts();
       if (this.filter() === 'unread') await this.refresh();
-    } catch {
-      this.toast.error(tr('Did not work, try again'));
+    } catch (e) {
+      this.toast.error(whyNot(e));
     }
   }
 
@@ -179,7 +180,7 @@ export class NotificationsService {
         this.applyAnswer(n.id, answer);
         this.toast.show(answer.by && answer.by !== CLIENT ? tr("Already handled by {0}", clientLabel(answer.by)) : tr('Already handled'), 'info');
       } else {
-        this.toast.error(tr('Did not work: {0}', typeof e.error?.detail === 'string' && e.error.detail || tr('try again later')));
+        this.toast.error(tr('Did not work: {0}', whyNot(e)));
       }
     } finally {
       this.busy.set(null);

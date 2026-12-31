@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
 from hestia_common import safe_file
+from hestia_common.i18n import t as tr
 
 logger = logging.getLogger("hestia_hecate.outlook")
 
@@ -25,6 +26,23 @@ try:
     _OUTLOOK_LIBS_AVAILABLE = True
 except ImportError:
     _OUTLOOK_LIBS_AVAILABLE = False
+
+
+def refusal(text: str) -> str:
+    """Why Microsoft said no, in words: its own text is codes and traces, kept for the log."""
+    said = str(text or "")
+    logger.warning("event=outlook_refused said=%s", said[:200])
+    if any(code in said for code in ("AADSTS700016", "AADSTS700038", "AADSTS50059")):
+        return tr("Microsoft does not know this application ID: copy it again from the «Overview» page of the app.")
+    if any(code in said for code in ("AADSTS90002", "AADSTS900023", "authority configuration", "tenant")):
+        return tr("Microsoft does not know this tenant: write «common», or the one of your organisation.")
+    if any(code in said for code in ("AADSTS7000218", "AADSTS70002", "unauthorized_client")):
+        return tr("The app does not allow this kind of sign-in: in «Authentication» turn on «Allow public client flows».")
+    if any(code in said for code in ("expired_token", "AADSTS70020", "AADSTS70008")):
+        return tr("The code has expired: press the button for a new one.")
+    if any(code in said for code in ("access_denied", "authorization_declined", "AADSTS70018")):
+        return tr("The sign-in was refused on Microsoft's page.")
+    return tr("Microsoft did not accept: check the application ID and the permissions of the app.")
 
 
 _GRAPH_BASE = "https://graph.microsoft.com/v1.0"

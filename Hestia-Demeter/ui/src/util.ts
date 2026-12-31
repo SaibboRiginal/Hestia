@@ -10,7 +10,7 @@ export const WEEK = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('
 
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, any>): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, { body, query });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), r.status === 202 ? 'info' : 'warning');
+  if (!r.ok && method !== 'GET') host.toast(r.error || tr('Error'), r.status === 202 ? 'info' : 'warning');
   return r;
 }
 /** The meals of a day with those that wait for the network; `name(dish id)` and `plan(slot)` say what a tap meant. */

@@ -2,6 +2,7 @@
 import { css, html, nothing, plural, tr } from '@hestia/webui-sdk';
 import type { QuickAction } from '@hestia/webui-sdk';
 import { API, WardrobeElement, call, dayLabel, img, relDays, wardrobeStyles } from './util';
+import { listed } from './lists';
 import { collage } from './outfits';
 
 abstract class Widget extends WardrobeElement {
@@ -69,7 +70,7 @@ export class WardrobeLaundryWidget extends Widget {
   static properties = { ...WardrobeElement.properties, items: { state: true } };
   declare items: any[] | undefined;
   protected async load() {
-    const r = await this.host.api('GET', `${API}/pieces`, { query: { status: 'laundry', kind: '', limit: 50 } });
+    const r = await listed(this.host, 'pieces', { status: 'laundry', kind: '', limit: 50 });
     this.items = r.ok ? r.data.items : this.items ?? [];
   }
   private async clean(p: any) {
@@ -135,7 +136,7 @@ export class WardrobeRecentWidget extends Widget {
   static properties = { ...WardrobeElement.properties, items: { state: true }, outfits: { state: true } };
   declare items: any[] | undefined; declare outfits: Map<string, any>;
   protected async load() {
-    const [w, o] = await Promise.all([this.host.api('GET', `${API}/wears`, { query: { limit: 8 } }), this.host.api('GET', `${API}/outfits`, { query: { sort: 'least_recent', limit: 400 } })]);
+    const [w, o] = await Promise.all([this.host.api('GET', `${API}/wears`, { query: { limit: 8 } }), listed(this.host, 'outfits', { sort: 'least_recent', limit: 400 })]);
     this.items = w.ok ? w.data.items : this.items ?? [];
     if (o.ok) this.outfits = new Map(o.data.items.map((x: any) => [x.id, x]));
   }

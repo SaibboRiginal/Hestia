@@ -67,6 +67,32 @@ def test_all_working_takes_the_notices_away(world):
     assert {"hecate.reauth_google_calendar", "hecate.reauth_google_gmail"} <= world["over"]()
 
 
+def test_gmail_off_is_not_called_not_linked(world, monkeypatch):
+    """2026-12-25: Google linked, Gmail switched off in the project, and the «Email» page said «not linked»."""
+    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_ID", "123456-abc.apps.googleusercontent.com")
+    world["mail"](Mail(ok=True))
+    world["gw"].note(GoogleMailApiOff("off"))
+    out = hecate._mail_unavailable(mail_mod.MailUnavailable("403", auth_required=True))
+    assert out["problem"] == "api_off" and out["action_required"] is None and "Gmail" in out["error"]
+    assert out["fix_url"] == "https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=123456"
+
+
+def test_each_google_service_is_tried_alone(monkeypatch):
+    from core.google_services import GoogleServices
+
+    def off():
+        raise RuntimeError("Google Calendar API has not been used in project 1 before or it is disabled")
+
+    def away():
+        raise RuntimeError("timed out")
+    s = GoogleServices({"calendar": off, "mail": lambda: "scope", "drive": away})
+    assert s.check(force=True) == {"calendar": "api_off", "mail": "scope"}
+    s.probes = {"calendar": lambda: "", "mail": lambda: "", "drive": lambda: ""}
+    assert s.check() and s.check(force=True) == {}
+    words = hecate.connections.GoogleConnector.off_words({"mail": {"why": "api_off"}, "drive": {"why": "api_off"}})
+    assert "Gmail, Google Drive" in words
+
+
 def test_access_taken_back_is_one_notice_and_not_linked(world):
     world["flags"]["revoked"] = True
     world["mail"](Mail(error="Google not authorized yet: no refresh token found"))

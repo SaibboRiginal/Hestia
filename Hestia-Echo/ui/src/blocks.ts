@@ -115,28 +115,47 @@ export class EchoBlocks extends HestiaElement {
   private std(type: string) { return (this.live?.standards || []).find((s: any) => s.id === type) || {}; }
   private liveProvider(name: string) { return (this.live?.providers || []).find((x: any) => x.name === name) || {}; }
 
-  /** The key typed on a provider's card: saved at once, never shown again. */
+  /** The key typed on a provider's card: saved at once; it stays in its field as dots, saved or refused. */
   private async saveKey(name: string, key: string) {
     if (!key && !(await this.host.confirm(tr('Remove the key?'), tr('Without its key this provider is skipped.'),
                                           { label: tr('Remove the key'), danger: true }))) return;
     this.saving = `key:${name}`;
     const r = await this.host.api('POST', `${API}/providers/${name}/key`, { body: { key } });
     this.saving = '';
-    if (!r.ok) { this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); return; }
-    this.keys = { ...this.keys, [name]: '' };
-    this.host.toast(key ? tr('Key saved') : tr('Key removed'), 'success');
+    if (!r.ok) { if (key) this.wrong = { ...this.wrong, [name]: r.data?.detail || r.error || tr('Not saved') }; else this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); this.requestUpdate(); return; }
+    if (!key) this.keys = { ...this.keys, [name]: '' };      // empties: its owner removed it
+    this.sent = { ...this.sent, [name]: key };
+    if (key) await this.tryKey(name);
+    if (!key) this.host.toast(tr('Key removed'), 'success');
+    this.requestUpdate();
     if (!Object.values(this.dirty).some(Boolean)) void this.load();
   }
 
-  private keyRow(name: string, live: any, isSet: boolean) {
-    return html`<div class="state">
-      <hxk-field type="password" label=${isSet ? tr('Key (saved: type a new one to change it)') : tr('Key')} .value=${this.keys[name] || ''}
-        @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.requestUpdate(); }}></hxk-field>
-      <hxk-button size="sm" icon="check" ?disabled=${!this.keys[name]} ?loading=${this.saving === `key:${name}`}
-        @click=${() => this.saveKey(name, this.keys[name])}>${tr('Save the key')}</hxk-button>
-      ${isSet ? html`<hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.saveKey(name, '')}>${tr('Remove the key')}</hxk-button>` : nothing}
+  private keyRow(name: string, live: any) {
+    const key = this.keys[name] || '', busy = this.saving === `key:${name}`, fresh = !!key.trim() && key !== this.sent[name];
+    return html`<div class="state"><hxk-secret style="flex:1" label=${tr('Key')} .value=${key} saved=${live.key_hint || (live.key ? '•' : '')} removable
+        result=${busy ? 'busy' : this.wrong[name] ? 'bad' : key && !fresh ? 'ok' : ''} note=${this.wrong[name] || (busy ? tr('Saving…') : key && !fresh ? tr('It answers.') : '')}
+        @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.wrong = { ...this.wrong, [name]: '' }; this.requestUpdate(); }}
+        @enter=${() => { if (fresh) void this.saveKey(name, key); }} @remove=${() => this.dropKey(name, live)}>
+      <hxk-button size="sm" icon="check" ?disabled=${!fresh} ?loading=${busy} @click=${() => this.saveKey(name, key)}>${tr('Save the key')}</hxk-button></hxk-secret>
     </div>`;
   }
+  /** A key just saved is tried at once (its list is read, nothing spent): a wrong one is not told as «saved» and no more. */
+  private async tryKey(name: string) {
+    this.saving = `key:${name}`; this.requestUpdate();
+    const r = await this.host.api('POST', `${API}/setup/test`, { body: { provider: name } });
+    this.saving = '';
+    this.wrong = { ...this.wrong, [name]: r.ok && r.data?.ok ? '' : r.data?.detail || r.error || tr('Not available right now') };
+  }
+  /** «Remove»: a key only typed leaves its field, a saved one is removed after the question. */
+  private dropKey(name: string, live: any) {
+    if (live.key || this.sent[name]) { void this.saveKey(name, ''); return; }
+    this.keys = { ...this.keys, [name]: '' };      // empties: its owner removed it
+    this.wrong = { ...this.wrong, [name]: '' }; this.requestUpdate();
+  }
+  /** Per provider: the last key saved from here, and why one was refused. */
+  private sent: Record<string, string> = {};
+  private wrong: Record<string, string> = {};
   private keys: Record<string, string> = {};
 
   // ── providers ──────────────────────────────────────────────────────────
@@ -165,7 +184,7 @@ export class EchoBlocks extends HestiaElement {
           ${rest.quota ? html`<hxk-button variant="ghost" @click=${() => this.retry(name)}>${tr("Try again now")}</hxk-button>` : nothing}`
         : html`<hxk-badge tone=${st.tone}>${st.label}</hxk-badge>`}
       </div>
-      ${live.name && (live.needs_key || live.key || std.needs_url || std.default_url) ? this.keyRow(name, live, !!live.key) : nothing}
+      ${live.name && (live.needs_key || live.key || std.needs_url || std.default_url) ? this.keyRow(name, live) : nothing}
       ${this.limitsPart(name, live)}
     </hxk-card>`;
   }

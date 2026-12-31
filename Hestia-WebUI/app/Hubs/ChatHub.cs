@@ -213,13 +213,13 @@ public class ChatHub : Hub
                         break;
                     }
                     await Clients.Caller.SendAsync("ReceiveEvent",
-                        new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") }, ct);
+                        new { type = "error", content = Texts.Tr("I cannot answer: the part of me that thinks is starting, or it stopped.") }, ct);
                     break;
                 }
                 if (evt.Type == OracleStreamService.UnavailableType)
                 {
                     await Clients.Caller.SendAsync("ReceiveEvent",
-                        new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") }, ct);
+                        new { type = "error", content = Texts.Tr("I cannot answer: the part of me that thinks is starting, or it stopped.") }, ct);
                     break;
                 }
                 await Clients.Caller.SendAsync("ReceiveEvent", evt, ct);
@@ -242,7 +242,7 @@ public class ChatHub : Hub
         {
             _logger.LogWarning(ex, "event=chat_stream_error connection={Conn}", Context.ConnectionId);
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = Texts.Tr("I can't answer right now: try again later.") });
+                new { type = "error", content = Texts.Tr("I cannot answer: the part of me that thinks is starting, or it stopped.") });
         }
         finally
         {
@@ -284,7 +284,7 @@ public class ChatHub : Hub
         if (string.IsNullOrEmpty(text))
         {
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = Texts.Tr("Something went wrong, try again") });
+                new { type = "error", content = Texts.Tr("I no longer have the text to ask again: write it once more.") });
             return;
         }
         await HandleChat(message with { Message = text });
@@ -325,7 +325,7 @@ public class ChatHub : Hub
                     level = ok ? (approved ? "success" : "info") : "error",
                     icon = ok ? "check" : "alert",
                     title = ok ? (approved ? Texts.Tr("Approved") : Texts.Tr("Rejected")) : Texts.Tr("Failed"),
-                    detail = said.Length > 0 ? said : ok ? "" : Texts.Tr("The answer did not arrive: try again from the notifications"),
+                    detail = said.Length > 0 ? said : ok ? "" : Texts.Tr("Your answer did not arrive: this part of me is starting, or it stopped. You find the question in the notifications."),
                     data = new { question_id = questionId, answer },
                 });
             }
@@ -340,7 +340,7 @@ public class ChatHub : Hub
             }
             else if (status >= 500)
                 await Clients.Caller.SendAsync("ReceiveEvent",
-                    new { type = "error", content = Texts.Tr("The answer did not arrive: try again from the notifications") });
+                    new { type = "error", content = Texts.Tr("Your answer did not arrive: this part of me is starting, or it stopped. You find the question in the notifications.") });
             else if (status >= 400)
             {
                 await Clients.Caller.SendAsync("ReceiveEvent", new
@@ -360,7 +360,7 @@ public class ChatHub : Hub
         {
             _logger.LogWarning(ex, "event=chat_answer_error connection={Conn}", Context.ConnectionId);
             await Clients.Caller.SendAsync("ReceiveEvent",
-                new { type = "error", content = Texts.Tr("The answer did not arrive: try again from the notifications") });
+                new { type = "error", content = Texts.Tr("Your answer did not arrive: this part of me is starting, or it stopped. You find the question in the notifications.") });
         }
     }
 

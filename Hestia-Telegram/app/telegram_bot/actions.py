@@ -18,6 +18,7 @@ from typing import Any
 from telegram_bot import catalog, core, inputs, store, ui, usage
 from telegram_bot.menu import model, pickers
 from telegram_bot.render import Rendered, render
+from hestia_common import failures
 from hestia_common import i18n
 from hestia_common.display import localized
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -105,10 +106,10 @@ def _human_problem(payload: Any) -> str:
     text = tr(raw)
     if text == raw and i18n.current() != i18n.SOURCE and _ENGLISH.search(raw):   # written for the model
         logger.info("event=telegram_problem_not_for_people detail=%s", raw[:200])
-        return tr("Try again shortly.")
+        return failures.say("broken")
     if 6 <= len(text) <= 140 and not _TECH.search(text):
         return text if text.endswith(".") else text + "."
-    return tr("Try again shortly.")
+    return ui.reason(payload) if isinstance(payload, dict) and payload.get("problem") else failures.say("broken")
 
 
 # ── start ────────────────────────────────────────────────────────────────────
@@ -288,7 +289,7 @@ def _nothing_to_choose(chat_id, flow: dict, tool: catalog.Tool, reachable: bool)
     menu = _menu()
     area = _area(menu, tool)
     store.clear_flow(chat_id)
-    text = tr("There is nothing to choose from yet.") if reachable else tr("I can't read the list right now. Try again shortly.")
+    text = tr("There is nothing to choose from yet.") if reachable else tr("I cannot read the list. {0}", ui.reason())
     rows = [[ui.button(f"‹ {area.title}", f"n:a:{area.key}")]] if area else []
     nav.place(chat_id, ui.card(_title(menu, tool), [ui.note(text)], marker=area.emoji if area else "",
                                crumbs=[area.label] if area else []), ui.keyboard(rows), flow.get("message_id"), live=False)
@@ -542,7 +543,7 @@ def on_file(chat_id, message) -> bool:
         data = core.bot.download_file(info.file_path)
     except Exception as exc:  # noqa: BLE001
         logger.warning("event=telegram_action_file_failed action=%s error=%s", flow["tool"], exc)
-        _ask(chat_id, flow, tool, f, tr("I can't read the file, try again."))
+        _ask(chat_id, flow, tool, f, tr("I cannot read the file: send it to me again."))
         return True
     b64 = base64.b64encode(data).decode()
     if f.name == "blob_id":
@@ -550,7 +551,7 @@ def on_file(chat_id, message) -> bool:
             "owner_module": "chat", "content_type": mime, "data_base64": b64, "meta": {"filename": name}},
             timeout=60)
         if not ok or not isinstance(saved, dict) or not saved.get("blob_id"):
-            _ask(chat_id, flow, tool, f, tr("I can't save the file, try again shortly."))
+            _ask(chat_id, flow, tool, f, tr("The file was not saved. {0} Then send it to me again.", ui.reason(saved)))
             return True
         value: Any = saved["blob_id"]
     else:

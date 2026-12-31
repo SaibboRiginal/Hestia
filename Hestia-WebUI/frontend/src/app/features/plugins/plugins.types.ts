@@ -93,9 +93,11 @@ export interface SideGroup { label?: string; items: SideLink[]; month?: SideMont
 
 export interface SearchHit { title: string; hint: string; icon: string; link: string; }
 
+/** What opens from the rows of a list (`hestia_common.plugin_client.each_of`). */
+export interface Each { source: string; rows: string; take: string[]; pictures?: string[]; where?: Record<string, unknown> }
 export interface PluginBundle { id: string; module: string; entry: string; api_prefix: string; sdk: string; version: string; online: boolean;
   /** What the owner's devices may keep of this module; none = nothing. */
-  offline?: { hide: string[]; paths: string[]; prices?: boolean; writes?: string[]; ready?: string[] }; }
+  offline?: { hide: string[]; paths: string[]; prices?: boolean; writes?: string[]; ready?: string[]; each?: Each[] }; }
 
 export interface PluginCatalog {
   revision: number;

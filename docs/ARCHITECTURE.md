@@ -774,7 +774,9 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
 8. Before pushing, `python tools/governance/precheck.py` runs every gate locally against `origin/main`.
 9. CI hygiene: a new push to a PR cancels the older run; jobs have a timeout; pip downloads are cached and retried;
    the test report never adds a second red step; all governance gates report in one run.
-10. Home widgets: the dashboard frame draws title and link; a widget body never repeats them (`Hestia-WebUI/frontend/DESIGN-SYSTEM.md`).
+10. `check_undefined_names.py` (a name used without import), `check_page_links.py` (a button lands on a page that exists),
+    `check_secret_fields.py`, `check_vague_errors.py`: see «Failures, Long Jobs and Secrets in a Page».
+11. Home widgets: the dashboard frame draws title and link; a widget body never repeats them (`Hestia-WebUI/frontend/DESIGN-SYSTEM.md`).
 
 ## Messaging Contract (Global UX Rules)
 
@@ -858,6 +860,18 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
 5. Logs must be actionable — include the data that helps diagnose issues (lengths, truncation status, entity IDs).
 6. Routine keepalive success logs must be `DEBUG`; `INFO` is reserved for state changes (created/updated registration, forced refreshes, startup milestones).
 7. Oracle: `INFO` = per-call stats (model, provider, thinking, turns, tools, tokens, answer_len, total_ms). `DEBUG` = full chat transcripts + tool call params/results.
+
+## Failures, Long Jobs and Secrets in a Page (Global UX Contract)
+
+Dossier `docs/work/2026-12-31-faults-of-1-2-0`; every rule has its gate in `tools/governance/`.
+
+1. A failure says its cause in words and offers what solves it; «try again» alone is not an answer. Modules use `hestia_common.failures`
+   (`{detail, problem, retry}`), the site `core/why.ts`; the Hub's refusals carry `problem` (`off`, `slow`). Where waiting helps, the page asks again by itself.
+2. A job that takes long is a `hestia_common.long_job.LongJob` with its GET, drawn by `<hxk-job>`: step, numbers, last time, next time, error in words.
+3. A secret never leaves its field unless the owner removes it: `<hx-secret>` / `<hxk-secret>`; the server tells only the last four characters.
+4. What a page could not read is told as missing, never as empty. Without network the last copy is shown with its date.
+5. A module with detail pages declares them for use without network (`on_device(each=[each_of(…)])`).
+6. A service tested is tested for what it is: Ollama answers with its list, a model not there is «missing», not «down».
 
 ## Startup Readiness Contract
 

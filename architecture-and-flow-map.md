@@ -609,6 +609,12 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list), or the button on Telegram → Hermes → Hub → WebUI `devices/answer/{id}` → with an authenticator linked the new device types its code (`ask/{id}` = `code`) → it takes its secret → notice «A device entered» with «Block it» → `devices/block/{id}`.
 3. «Access to the web page» on Telegram with a device recognised → `admin/generate-token` says `closed` → same answer as «Connect me».
 
+### What went wrong travels as a cause 2026-12-31 (dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+1. A module that cannot work → `hestia_common.failures` → `{detail, problem, retry}`; nobody answers → the Hub's `problem` `off`/`slow` → page, Telegram and assistant say the same sentence.
+2. Google returns → WebUI → Hub → Hecate `hecate.google` card with `state` → code exchanged → mail, calendar and Drive tried one by one → `services_off` with the page that switches each on. Mail off → Iris `problem: api_off` + `fix_url` → page «Email».
+3. «Check emails» of the houses, «Go over the last 30 days» of the expenses: page POST → job in a thread (`LongJob`) → page reads its GET every two seconds until the end.
+4. Site or app connected → `prepare()`: `ready`, then `each` row by row, then the pictures → copy on the device.
+
 ### Limits of a service and a busy graphics card 2026-12-31 (dossier `docs/work/2026-12-31-service-limits`)
 1. A model is needed → Oracle `llm_chains.usable` → rules of each service (`oracle.service_rules`) → for a program at home, Oracle → Hub → Atlas `GET /api/graphics?port=` (kept 15 s; no answer = not busy).
 2. Work on its own with nobody free → waits for the card up to its caller's deadline; the owner's message → Oracle answers `/api/chat` with a question → `question-answer` → the client sends the same message again (`force`), or it goes in the usual queue (`wait`).
