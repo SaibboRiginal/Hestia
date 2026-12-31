@@ -186,6 +186,11 @@ class TestHomeNetworkDoor:
         asyncio.run(door({"type": kind, "server": ("10.0.0.2", port), "path": path, "headers": headers}, None, send))
         return sent[0]
 
+    def test_outside_docker_the_open_door_stays_inside_the_computer(self):
+        from src.serve import _listen
+        with _listen(0, "127.0.0.1") as s:
+            assert s.getsockname()[0] == "127.0.0.1"
+
     def test_central(self):
         assert self._asked(19001, "/api/route/archive/x") == "in"
         assert self._asked(19031, "/api/route/archive/x") == 403
