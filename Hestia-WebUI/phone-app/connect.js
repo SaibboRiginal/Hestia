@@ -37,7 +37,8 @@
       title('Connect this device'),
       problem && text(problem, 'bad'),
       outside ? el('p', { textContent: tr('Hestia is at {0}', new URL(app.way).host) }) : text('Do it once, on the wifi of your home. The phone asks a permission like this one: tap «Allow».'),
-      !outside && el('img', { className: 'picture', src: 'permission.svg', alt: '' }),
+      outside && q.get('home') && text('If you are on the wifi of your home, the phone may ask a permission like this one: tap «Allow».'),
+      (!outside || q.get('home')) && el('img', { className: 'picture', src: 'permission.svg', alt: '' }),
       button('Connect', connect, 'main'),
       prompt && !standalone && button('Put the icon on the home screen', async () => { const p = prompt; prompt = null; await p.prompt(); start(); }),
       !outside && address(),
@@ -54,7 +55,8 @@
     if (!ok) {
       if (app.why === 'old') return start('Hestia answers, but this version does not know the app yet: update it first.');
       if (app.why === 'signature') return other();
-      return start('I did not find Hestia. Check that you are on the wifi of your home and that you tapped «Allow».');
+      return start(app.way && !app.known ? 'This address of Hestia does not answer: it changes every time she starts again. Ask her for the new link in the chat or on Telegram, and open it from here.'
+        : 'I did not find Hestia. At home: check the wifi and that you tapped «Allow». Outside home: write «connect me» to her on Telegram and open the link from this phone.');
     }
     const bar = el('progress', { max: 1, value: 0 });
     show(title('I bring your pages on this device…'), bar, text('It happens only now: from here on they open at once, without network too.'));

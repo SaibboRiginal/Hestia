@@ -1321,7 +1321,7 @@ components:
           type: string
         limit:
           type: integer
-          default: 12
+          default: 50
           minimum: 1
           maximum: 50
         city:
@@ -7991,7 +7991,7 @@ paths:
               $ref: "#/components/schemas/RealEstateSearchRequest"
       responses:
         "200":
-          description: "{text (one line per house, linked), domain, count, display (Telegram card)}"
+          description: "{text (one line per house, linked, with what it has), domain, count (given here), total (how many match), display (Telegram card)}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  CHRONOS — 19007
@@ -8797,6 +8797,15 @@ paths:
       responses:
         "200": {description: "{this{role, hardware}, nodes[], brain_on}"}
 
+  /api/setup/address:
+    get:
+      tags: [Hephaestus]
+      summary: "This machine's address in the home network, as the installer read it (for the app of phone and tablet)"
+      servers:
+        - url: http://localhost:19010
+      responses:
+        "200": {description: "{lan_ip} (empty = not known)"}
+
   /api/setup/machines/pair:
     post:
       tags: [Hephaestus]
@@ -8916,7 +8925,7 @@ paths:
       servers:
         - url: http://localhost:19010
       responses:
-        "200": {description: "{on, url, phase (start|download|address|ready|error), detail?}"}
+        "200": {description: "{on, url, app_link? (the phone app already pointing here), phase (start|download|address|ready|error), detail?}"}
     post:
       tags: [Hephaestus]
       summary: "Turn the Cloudflare quick tunnel to the WebUI on or off; on answers at once, a thread downloads the cloudflared image (a job in Download) and starts it, GET tells the phase"
@@ -14357,14 +14366,25 @@ paths:
       responses:
         "200": {description: "{signed, sign, key}; signed = JSON {kind: files, version, files: [[path, sha256, size]]}"}
 
+  /connect:
+    get:
+      tags: [WebUI]
+      summary: "Open: leads to the published phone app, already pointing to this Hestia (the way from outside, signed; the home address only to who asks from home)"
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [it, en]}}
+      responses:
+        "302": {description: "to the app"}
+
   /api/webui/app/way:
     get:
       tags: [WebUI]
-      summary: "Phone app: signed address of the way from outside home (null = closed) and the bot's name"
+      summary: "Phone app: signed address of the way from outside home (null = closed), the bot's name, the address at home as a number"
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{way: {signed, sign} | null, bot}"}
+        "200": {description: "{way: {signed, sign} | null, bot, home}"}
     post:
       tags: [WebUI]
       summary: "Phone app: opens the way from outside home (waits up to 40 s)"

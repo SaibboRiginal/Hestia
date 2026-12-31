@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-31
+
+- The assistant understands better what is asked: the link of the tunnel or of the phone app gives the right link, «the list» is the whole list and no longer keeps the filter of the question before, what she does not find is no longer told as not existing, one answer instead of two; no more JSON under the answers, on Telegram and on the site. The app of phone and tablet finds Hestia at home also where `hestia.local` does not work, and gets the new address from outside by itself after a restart → `docs/work/2026-12-31-understanding-requests/` [ext-chat]
+
 ## 2026-12-25
 
 - The security analysis of GitHub was repeated on the whole of Hestia before the release: the kind of a new device is always written on one line in the log → `docs/work/2026-12-23-github-notices/` [ai]

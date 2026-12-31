@@ -74,7 +74,8 @@ public class DevicesController : ControllerBase
                 ["_link"] = new { module = "webui", page = "devices" },
                 ["_message"] = home
                     ? Texts.Tr("{0}, at home. It shows the number {1}. Approve it in Devices only if it is yours.", who, number)
-                    : Texts.Tr("{0}, from outside home. It shows the number {1}. Approve it in Devices only if it is yours.", who, number),
+                    : Texts.Tr("{0}, from outside home. It shows the number {1}. Approve it in Devices only if it is yours.", who, number)
+                      + (_devices.HasAuthenticator ? "" : " " + Texts.Tr("From outside home I need the code of an authenticator app: link one first, in Devices.")),
             },
         };
         try { await _hub.RouteRawAsync("hermes", "/api/events/ingest", HttpMethod.Post, body, timeoutSeconds: 8); }

@@ -10902,5 +10902,8 @@
   "A copy of the data on this computer when something changed: if a power cut damages them, they come back from here.": "Una copia dei dati su questo computer quando è cambiato qualcosa: se manca la corrente e si rovinano, tornano da qui.",
   "The phrase must be on one line and without the sign \\.": "La frase deve stare su una riga e senza il segno \\.",
   "Paste it on one line, without spaces.": "Incollalo su una riga sola, senza spazi.",
-  "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto."
+  "This is not the code BotFather gives: copy it again, all of it.": "Questo non è il codice che dà BotFather: ricopialo tutto.",
+  "From outside home I need the code of an authenticator app: link one first, in Devices.": "Da fuori casa serve il codice di un'app di autenticazione: prima collegane una, in Dispositivi.",
+  "My address from outside home has changed": "Il mio indirizzo da fuori casa è cambiato",
+  "The app on phone and tablet already follows the new one.": "L'app su telefono e tablet segue già quello nuovo."
 }

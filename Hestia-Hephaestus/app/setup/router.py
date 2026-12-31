@@ -271,6 +271,11 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         return {"status": "ok", "this": {"role": service.role(), "hardware": service.hardware()},
                 "nodes": hub_own("GET", "nodes").get("nodes", []), "brain_on": (brain or {}).get("address", "")}
 
+    @router.get("/address")
+    def home_address():
+        """This machine's address in the home network, as the installer read it (for the app of phone and tablet)."""
+        return {"status": "ok", "lan_ip": service.hardware().get("lan_ip") or ""}
+
     @router.post("/machines/pair")
     def machines_pair():
         """A pairing code for a new satellite, with the command to run on it."""

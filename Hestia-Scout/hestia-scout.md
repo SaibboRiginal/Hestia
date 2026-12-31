@@ -326,7 +326,8 @@ app keep «Hestia».
   radius_km, price_min, price_max, rooms_min, surface_min, limit`; the old `filters`/`filters_gt`/`filters_lt` dicts
   are mapped on them (they were ignored: nothing was filtered). Bounds inclusive; a city keeps the houses that name
   it (or, with `nearby`, the ones within `radius_km`); discarded houses never come back. The MCP handler returns the
-  same `{text, count, display}` as the REST path.
+  same `{text, count, total, display}` as the REST path: up to 50 houses (no filter = the whole list), `total` = how many
+  match, and each line says what the listing has (balcony, lift, parking, not on the ground floor).
 - **Alerts**: the `entity.upserted` payload also carries `city`, `rooms`, `surface_m2`, `bedrooms`, `bathrooms` at top
   level, so Hermes subscription filters like `city`, `min_rooms`, `max_price`, `min_surface_m2` match.
 - **Texts**: `scout_stats` counts every active listing (not the 100 newest) and names the states with the plugin's

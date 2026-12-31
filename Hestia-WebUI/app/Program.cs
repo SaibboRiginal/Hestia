@@ -198,7 +198,11 @@ using (var scope = app.Services.CreateScope())
         try
         {
             while (await timer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+            {
                 await RegisterOnHubAsync();
+                try { await app.Services.GetRequiredService<WayFromOutside>().FollowAsync(); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("[🔄] event=way_follow_failed error={Error}", ex.Message); }
+            }
         }
         catch (OperationCanceledException) { /* shutting down */ }
     });

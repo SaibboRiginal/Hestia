@@ -1,5 +1,6 @@
 /* The line between the app and Hestia (docs/work/2026-12-24-app-on-phone-and-tablet). Runs before the pages:
- * - finds Hestia: home first (plain http in the home network), else the way from outside (its address changes, it
+ * - finds Hestia: home first (plain http in the home network, by name and by number: many phones do not find
+ *   «hestia.local»), else the way from outside (its address changes, it
  *   arrives signed). Each time Hestia proves who she is with her key: another computer with her name is not followed;
  * - signs every request with the key of this device, that nobody can read out of it, and answers the worker;
  * - keeps on the device the pages of the installed version, each file checked against the signed list. */
@@ -14,7 +15,7 @@
   const once = () => hex(crypto.getRandomValues(new Uint8Array(16)));
   const EC = { name: 'ECDSA', namedCurve: 'P-256' }, SIGN = { name: 'ECDSA', hash: 'SHA-256' };
 
-  const mem = { home: HOME, way: null, hestia: '', device: '', bot: '', version: '', language: '' };
+  const mem = { home: HOME, lan: '', way: null, hestia: '', device: '', bot: '', version: '', language: '' };
   let now = null;                 // { url, place, late }: where Hestia answers
   let looking = null, installing = null;
   let told = '', open = false;       // open = the way from outside answers now
@@ -26,6 +27,10 @@
     if (hash.get('way')) history.replaceState(history.state, '', location.pathname + location.search);
     if (given) await take(given);
   })();
+  /** An address of the home network as a number: it may change with the router, so it is one more try, never the only one. */
+  const numbered = url => { try { const u = new URL(url); return u.protocol === 'http:' && /^\d+(\.\d+){3}$/.test(u.hostname) ? u.origin : ''; } catch { return ''; } };
+  /** Of the internet and not of home: it is the way from outside, whoever types it. */
+  const outer = u => u.protocol === 'https:' || (u.hostname.includes('.') && !u.port && !numbered(u.href) && !/\.(local|lan|home|internal)$/.test(u.hostname));
   const save = async (k, v) => { mem[k] = v; await store.set(k, v); };
 
   // ── Hestia's signature ───────────────────────────────────────────────────
@@ -69,7 +74,13 @@
   function look() {
     return looking ??= (async () => {
       await loaded;
-      const ways = [knock(mem.home, 'home', 4000).catch(e => { api.why = String(e.message || e); throw e; })];
+      let why = '';
+      const home = Promise.any([...new Set([mem.home, mem.lan].filter(Boolean))].map(u => knock(u, 'home', 4000).catch(e => {
+        const said = String(e.message || e);
+        if (!why || said === 'old' || said === 'signature') why = said;      // «somebody answered» says more than «nobody»
+        throw e;
+      }))).catch(e => { api.why = why; throw e; });
+      const ways = [home];
       if (mem.way) ways.push(knock(mem.way, 'outside', 9000).then(async w => { await new Promise(r => setTimeout(r, 350)); return w; }));
       let found = null;
       try { found = await Promise.any(ways); } catch { /* nobody */ }
@@ -77,7 +88,7 @@
       const was = now;
       now = found;
       looking = null;
-      if (found?.place === 'outside') void ways[0].then(h => { now = h; tell(); }, () => {});
+      if (found?.place === 'outside') void home.then(h => { now = h; tell(); }, () => {});
       tell();
       if (found && was?.url !== found.url) void after(found);
       return !!found;
@@ -87,7 +98,7 @@
   async function after(found) {
     if (mem.device) try {
       const r = await send('GET', '/api/webui/app/way');
-      if (r.ok) { const d = await r.json(); open = !!d.way; if (d.way) await keep(d.way); if (d.bot) await save('bot', d.bot); }
+      if (r.ok) { const d = await r.json(); open = !!d.way; if (numbered(d.home)) await save('lan', numbered(d.home)); if (d.way) await keep(d.way); if (d.bot) await save('bot', d.bot); }
     } catch { /* next time */ }
     if (mem.version && found.version && found.version !== mem.version) await install().catch(() => {});
   }
@@ -209,7 +220,7 @@
     base: BASE, why: '',
     ready: loaded,
     get place() { return now ? now.place : 'off'; },
-    get home() { return mem.home; },
+    get home() { return now?.place === 'home' ? now.url : mem.home; },
     get way() { return mem.way; },
     get open() { return open; },
     get device() { return mem.device; },
@@ -217,13 +228,23 @@
     get installed() { return !!mem.version; },
     get bot() { return mem.bot; },
     look: () => (looking || look()),
-    async setHome(url) { await loaded; await save('home', new URL(url).origin); now = null; return look(); },
-    async setHomeQuiet(url) { const u = new URL(url); if (/^https?:$/.test(u.protocol) && !mem.hestia) await save('home', u.origin); },
+    async setHome(url) {
+      await loaded;
+      const u = new URL(url);
+      if (outer(u)) await save('way', 'https://' + u.host); else await save('home', u.origin);
+      now = null;
+      return look();
+    },
+    async setHomeQuiet(url) {
+      const u = new URL(url);
+      if (!/^https?:$/.test(u.protocol) || mem.hestia) return;
+      if (numbered(url)) await save('lan', numbered(url)); else await save(outer(u) ? 'way' : 'home', u.origin);
+    },
     /** Another Hestia: everything of the one before goes. */
     async restart() {
-      for (const k of ['hestia', 'device', 'key', 'way', 'way-in', 'bot', 'version']) await save(k, undefined);
+      for (const k of ['hestia', 'device', 'key', 'lan', 'way', 'way-in', 'bot', 'version']) await save(k, undefined);
       for (const k of await caches.keys()) if (/^hestia-(site-|state|data-|pictures-)/.test(k)) await caches.delete(k);
-      now = null; mem.way = null; mem.hestia = mem.device = mem.bot = mem.version = '';
+      now = null; mem.way = null; mem.lan = mem.hestia = mem.device = mem.bot = mem.version = '';
     },
     install,
     /** The public half of this device's key, made the first time; the other half cannot leave it. */

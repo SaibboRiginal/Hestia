@@ -617,8 +617,9 @@ export class ChatService {
     const step: ThinkingStep = {
       stepNumber: this.stepCounter,
       type: (event.action as ThinkingStep['type']) || 'reasoning',
-      content: event.content || event.tool || '',
+      content: kind === 'reasoning' ? event.content || '' : '',      // a tool's raw answer stays out of the page
       tool: event.tool,
+      title: event.title,
       turn: event.turn || 0,
       metadata: event.metadata as any,
       isExpanded: false
@@ -642,7 +643,7 @@ export class ChatService {
       this.handleThinking({ type: 'thinking', action: 'reasoning',
         content: tr('{0} at work: {1}', label, event.task || '') } as ServerEvent);
     } else if (event.event === 'tool' && event.tool) {
-      this.handleThinking({ type: 'thinking', action: 'tool_result', tool: event.tool,
+      this.handleThinking({ type: 'thinking', action: 'tool_result', tool: event.tool, title: event.title,
         metadata: { ok: event.ok, duration_ms: event.ms } } as ServerEvent);
     } else if (event.event === 'end') {
       this.handleThinking({ type: 'thinking', action: 'reasoning',

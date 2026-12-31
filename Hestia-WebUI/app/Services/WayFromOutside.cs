@@ -10,6 +10,7 @@ using System.Text.Json;
 public class WayFromOutside
 {
     private static readonly TimeSpan Life = TimeSpan.FromDays(30);
+    private static readonly string ToldFile = Environment.GetEnvironmentVariable("WEBUI_WAY_FILE") ?? "/app/data/way.txt";
     private readonly HubClient _hub;
     private readonly PublicUrlService _public;
     private readonly DeviceRegistry _devices;
@@ -50,14 +51,62 @@ public class WayFromOutside
         return Convert.ToBase64String(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { signed = s.Signed, sign = s.Sign }))).Replace('+', '-').Replace('/', '_').TrimEnd('=');
     }
 
+    /// <summary>Hestia's address in the home network as a number («http://192.168.1.20:19015»), "" when it is not known. Many phones do
+    /// not find «hestia.local». Who receives it still checks Hestia's signature there: a number that changed is not followed.</summary>
+    public async Task<string> HomeAsync()
+    {
+        var (status, answer) = await _hub.RouteRawAsync("hephaestus", "/api/setup/address", HttpMethod.Get, timeoutSeconds: 10);
+        return status < 400 && answer.ValueKind == JsonValueKind.Object
+            && answer.TryGetProperty("lan_ip", out var ip) && ip.ValueKind == JsonValueKind.String
+            && System.Net.IPAddress.TryParse(ip.GetString(), out var a) && a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork
+            ? $"http://{a}:19015" : "";
+    }
+
+    /// <summary>The published app, already pointing here: the way from outside in the part of the address that no server sees.</summary>
+    public static string AppLink(string word, string home, string language = "")
+    {
+        var ask = new List<string>();
+        if (language.Length > 0) ask.Add("lang=" + Uri.EscapeDataString(language));
+        if (home.Length > 0) ask.Add("home=" + Uri.EscapeDataString(home));
+        return DeviceAccess.AppUrl + (ask.Count > 0 ? "?" + string.Join("&", ask) : "") + (word.Length > 0 ? "#way=" + word : "");
+    }
+
+    /// <summary>The address changes every time the tunnel starts again (a restart of the computer is enough): the apps get the new
+    /// one by themselves. Called with the Hub keepalive; it asks the tunnel's own address only when that seems different.</summary>
+    public async Task FollowAsync()
+    {
+        var seen = _public.GetPublicUrl();
+        if (string.IsNullOrEmpty(seen) || seen == Told() || !_devices.Devices.Any(d => d.Client == "app" && !d.Blocked)) return;
+        var url = (await UrlAsync()).TrimEnd('/');           // from the tunnel, never from what a request said
+        if (url.Length == 0 || url == Told()) return;
+        if (await PushAsync(Word(url), Texts.Tr("My address from outside home has changed"),
+                Texts.Tr("The app on phone and tablet already follows the new one.")) is not { } sent) return;      // Hermes is off: at the next turn
+        try { await File.WriteAllTextAsync(ToldFile, url); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _told = url; _logger.LogWarning("[🔄] event=way_told_not_saved error={Error}", e.Message); }
+        _logger.LogInformation("event=way_from_outside_followed devices={Sent}", sent);
+    }
+
+    private static string? _told;       // only when the file cannot be written
+    private static string Told()
+    {
+        if (_told is not null) return _told;
+        try { return File.Exists(ToldFile) ? File.ReadAllText(ToldFile).Trim() : ""; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return ""; }
+    }
+
     /// <summary>To the devices with notifications on: the app takes the address from there by itself.</summary>
-    public async Task<bool> TellDevicesAsync(string word)
+    public async Task<bool> TellDevicesAsync(string word) =>
+        await PushAsync(word, Texts.Tr("You are connected"), Texts.Tr("The way from outside home is open: tap to go in.")) > 0;
+
+    /// <summary>How many devices got it; null = the messenger did not answer.</summary>
+    private async Task<int?> PushAsync(string word, string title, string message)
     {
         var (status, answer) = await _hub.RouteRawAsync("hermes", "/api/push/send", HttpMethod.Post, new
         {
-            title = Texts.Tr("You are connected"), message = Texts.Tr("The way from outside home is open: tap to go in."),
+            title, message,
             link = new { module = "webui", page = "way", @params = new { way = word } },
         }, timeoutSeconds: 20);
-        return status < 400 && answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("sent", out var n) && n.TryGetInt32(out var sent) && sent > 0;
+        if (status >= 400) return null;
+        return answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("sent", out var n) && n.TryGetInt32(out var sent) ? sent : 0;
     }
 }

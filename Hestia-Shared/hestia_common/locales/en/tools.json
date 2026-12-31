@@ -648,7 +648,7 @@
   "summary": "Turns on or off the address to use Hestia from outside home; only on the user's explicit request."
  },
  "away_status": {
-  "summary": "Is Hestia reachable from outside home?"
+  "summary": "The link to open Hestia from outside home, from the phone too, and whether it is on."
  },
  "garmin_link": {
   "summary": "Sends the user the form to link Garmin Connect."
@@ -739,10 +739,10 @@
   "summary": "Run the local models on a satellite's graphics card; empty address = back on this one."
  },
  "machines_code": {
-  "summary": "A link code to add a satellite: it is typed in the other machine's installation."
+  "summary": "A code to add another computer to Hestia: it is typed while installing it there."
  },
  "machines_list": {
-  "summary": "Hestia's machines: this one and the satellites, on or off, with the modules running there."
+  "summary": "The computers Hestia runs on: this one and the others linked, on or off, with the modules running there."
  },
  "machines_unlink": {
   "summary": "Unlinks a satellite: its modules leave."
