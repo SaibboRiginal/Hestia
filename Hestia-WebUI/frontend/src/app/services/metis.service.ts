@@ -77,9 +77,9 @@ export class MetisService {
     this.nowLoaded.set(true);
   }
 
-  async discover(): Promise<{ ok: boolean; items: DiscoverItem[]; total: number; tools: number }> {
+  async discover(): Promise<{ ok: boolean; items: DiscoverItem[]; total: number; tools: number; error?: string }> {
     const r = await this.plugins.call<{ items?: DiscoverItem[]; total?: number; tools?: number }>('metis', 'GET', '/api/metis/discover', { query: { client: 'webui', limit: 50 } });
-    return { ok: r.ok, items: r.data?.items ?? [], total: r.data?.total ?? 0, tools: r.data?.tools ?? 0 };
+    return { ok: r.ok, error: r.error, items: r.data?.items ?? [], total: r.data?.total ?? 0, tools: r.data?.tools ?? 0 };
   }
 
   /** Opens a tool on the «Commands» page with its arguments filled (and run at once when it needs nothing more). */

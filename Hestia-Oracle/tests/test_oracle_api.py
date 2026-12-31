@@ -336,7 +336,7 @@ class TestOracleLlmGenerateEndpoint:
         assert client.post("/api/llm/generate", json={"prompt": "x"}).json()["model"] == "deepseek-chat"
         assert asked == [("deepseek", "deepseek-chat")]
 
-    def test_every_step_failing_returns_503_with_chain(self, oracle_client, monkeypatch):
+    def test_every_step_failing_returns_503_with_the_reasons(self, oracle_client, monkeypatch):
         client, _ = oracle_client
         self._chains(monkeypatch, {"fast": {"steps": [{"provider": "ollama", "model": "a"},
                                                          {"provider": "gemini", "model": "b"}]}})
@@ -345,7 +345,8 @@ class TestOracleLlmGenerateEndpoint:
         resp = client.post("/api/llm/generate", json={"prompt": "test"})
 
         assert resp.status_code == 503
-        assert "chat" in resp.json()["detail"] and "ollama/a" in resp.json()["detail"]
+        said = resp.json()["detail"]                          # one reason per service, no internal names
+        assert "Ollama" in said and "Gemini" in said and "ollama/a" not in said
 
     def test_usage_reads_archive_store(self, oracle_client, monkeypatch):
         client, _ = oracle_client

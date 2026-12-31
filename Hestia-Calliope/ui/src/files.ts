@@ -17,8 +17,6 @@ const colorOf = (f: string): string => KIND[f]?.[1] ?? (PICTURES.includes(f) ? '
 export const folderIcon = (size = 20) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2.5 2.5 0 0 1 2.5-2.5h4L12 7h6.5A2.5 2.5 0 0 1 21 9.500V17a2.5 2.5 0 0 1-2.500 2.500h-13A2.5 2.5 0 0 1 3 17z" fill="#e3b35a"/><path d="M3 10.500h18V17a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 3 17z" fill="#f0c878"/></svg>`;
 export const fileIcon = (f: string, size = 20) => html`<svg width=${size} height=${size} viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.500h8.500L19 7v12.500a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z" fill=${colorOf(f)}/><path d="M14.500 2.500V7H19z" fill="#fff" opacity=".55"/><path d="M7.500 12h8M7.500 15h8M7.500 18h5" stroke="#fff" stroke-width="1.400"/></svg>`;
 
-export const weight = (n: number): string => n >= 1048576 ? `${(n / 1048576).toLocaleString(locale(), { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round((n || 0) / 1024))} KB`;
-
 export const day = (iso: string): string => new Date(`${iso}T12:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'long', year: 'numeric' });
 export const amount = (n: number, currency = 'EUR'): string => {
   try { return n.toLocaleString(locale(), { style: 'currency', currency }); } catch { return `${n} ${currency}`; }

@@ -36,7 +36,7 @@ export class HerculesDone extends HestiaElement {
   }
   private async call(method: any, path: string, body?: unknown) {
     const r = await this.host.api(method, `${API}${path}`, { body });
-    if (!r.ok) this.host.toast(r.error || tr('Not reachable, try again'), r.status === 202 ? 'info' : 'warning');
+    if (!r.ok) this.host.toast(r.error || tr('Error'), r.status === 202 ? 'info' : 'warning');
     return r;
   }
   private async load(id = '') {

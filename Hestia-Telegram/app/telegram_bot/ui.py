@@ -12,6 +12,7 @@ from html import escape, unescape
 from typing import Any, Iterable
 
 from telebot.types import InlineKeyboardButton, InlineKeyboardMarkup
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 # The same ``tone`` the WebUI colours its icons with.
@@ -124,8 +125,15 @@ def note(text: str) -> str:
     return f"<i>{esc(tr(text))}</i>"
 
 
-def error(what: str, hint: str = "Try again shortly.") -> str:
-    """Never the exception: what failed in words + what to do."""
+def reason(got: Any = None) -> str:
+    """Why it did not work, in one sentence: from an exception or from what an endpoint answered."""
+    if isinstance(got, (BaseException, str)) and got:
+        return failures.why(got).text
+    return failures.of_answer(503, got).text
+
+
+def error(what: str, hint: str = "") -> str:
+    """Never the exception: what failed in words + why, or what to do (``reason``)."""
     return f"{TONE_DOT['danger']} <b>{esc(tr(what))}</b>" + (f"\n{esc(tr(hint))}" if hint else "")
 
 

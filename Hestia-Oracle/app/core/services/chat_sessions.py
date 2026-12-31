@@ -11,6 +11,7 @@ import logging
 from datetime import datetime
 from typing import Any, Callable
 
+from hestia_common import failures
 from hestia_common.display import display, item
 from hestia_common.mcp_helpers import undo
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
@@ -65,7 +66,7 @@ def local_time(at: Any) -> str:
 
 def _need(out: Any) -> Any:
     if out is None:
-        raise ChatSessionsError(502, tr("archive not reachable"))
+        raise ChatSessionsError(502, failures.say("off", archive=True))
     return out
 
 

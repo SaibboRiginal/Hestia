@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from . import secrets, tunnel
 from .updater import UpdateRefused, Updater
 from .service import STEPS, SetupService
+from hestia_common import failures
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup.router")
@@ -74,13 +75,14 @@ def hub_caller(hub_api_url: str):
             resp.raise_for_status()
         except requests.RequestException as exc:
             logger.warning("[🔄] event=setup_call_failed service=%s path=%s error=%s", service, path, type(exc).__name__)
-            raise HTTPException(status_code=502, detail=tr("It does not answer now: try again in a minute.")) from None
+            raise HTTPException(status_code=502, detail=failures.why(exc).text) from None
         routed = resp.json() or {}
         status = int(routed.get("status_code", 500))
         payload = routed.get("payload")
         if status >= 400:
             detail = payload.get("detail") if isinstance(payload, dict) else payload
-            raise HTTPException(status_code=502 if status >= 500 else status, detail=str(detail or status))
+            told = detail if isinstance(detail, str) and detail else failures.of_answer(status, payload).text
+            raise HTTPException(status_code=502 if status >= 500 else status, detail=told)
         return payload if isinstance(payload, dict) else {"payload": payload}
     return call
 
@@ -254,7 +256,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
             resp = requests.request(method, f"{hub_api_url}/{path}", timeout=10)
         except requests.RequestException as exc:
             logger.warning("[🔄] event=setup_hub_unreachable path=%s error=%s", path, str(exc)[:120])
-            raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly")) from exc
+            raise HTTPException(status_code=502, detail=failures.why(exc).text) from exc
         if resp.status_code >= 400:
             detail = (resp.json() or {}).get("detail") if "json" in resp.headers.get("content-type", "") else ""
             raise HTTPException(status_code=resp.status_code, detail=str(detail or resp.status_code))

@@ -20,6 +20,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any, Iterator
+from hestia_common import failures
 from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -94,7 +95,9 @@ _QUOTA_WORDS = ("resource_exhausted", "quota", "rate limit", "rate_limit", "rate
 
 
 class ChainExhausted(RuntimeError):
-    """Every step of a chain failed or is out of quota."""
+    """Every step of a chain failed or is out of quota. ``said`` = why, model by model, in words for the owner."""
+    said = ""
+    problem = "off"
 
 
 def _status(exc: BaseException) -> int:
@@ -568,8 +571,32 @@ class ChainAgent:
         cfg = usecase_config(self.use_case)
         logger.error("event=llm_chain_exhausted use_case=%s chain=%s errors=%s", self.use_case, cfg["chain"],
                      " | ".join(errors) or "no usable step")
-        return ChainExhausted(f"chain '{cfg['chain']}' ({self.use_case}): "
-                              + (" | ".join(errors) or "no usable step (keys, logins or quota)"))
+        out = ChainExhausted(f"chain '{cfg['chain']}' ({self.use_case}): "
+                             + (" | ".join(errors) or "no usable step (keys, logins or quota)"))
+        out.said = self._why(steps_of(cfg["chain"], cfg["mode"]), errors)
+        return out
+
+    @staticmethod
+    def _why(steps: list[dict], errors: list[str]) -> str:
+        """One reason per service of the list: its limit is used up, it cannot be used, it failed now."""
+        from core.services import llm_providers
+        from core.services.llm_setup import when_words
+        failed = dict(e.split(": ", 1) for e in errors if ": " in e)
+        told: dict[str, str] = {}
+        for step in steps:
+            name = step["provider"]
+            label, until = llm_providers.label(name), exhausted_until(name, step["model"])
+            if name in told:
+                continue
+            if until:
+                told[name] = tr("{0}: its limit is used up, it answers again {1}.", label, when_words(until))
+            elif f"{name}/{step['model']}" in failed:
+                told[name] = failures.why(failed[f"{name}/{step['model']}"], label, local=llm_providers.is_local(name)).text
+            else:
+                ok, detail = llm_providers.available(name, step["model"])
+                told[name] = f"{label}: {detail}" if not ok else tr("{0} did not do it.", label)
+        return " ".join([tr("None of my models can answer now."), *told.values()]) if told \
+            else tr("I have no model to answer with: choose one in Models.")
 
     def _call(self, method: str, *args, **kwargs):
         errors: list[str] = []

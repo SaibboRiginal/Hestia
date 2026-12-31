@@ -15,14 +15,15 @@
  */
 import { LitElement, html, css, nothing } from 'lit';
 import { kitStyles } from '../styles';
-import { locale, tr } from '../i18n';
+import { tr } from '../i18n';
 import type { HestiaHost } from '../types';
+import { bytes, canRetry, downloadLine } from './progress';
 
 export interface ModelTarget { provider: string; label: string; url?: string; }
 interface Found { name: string; text: string; use: string; sizes: string[]; source: string; exact?: boolean; tag?: string; }
 interface Version { model: string; tag: string; size_gb: number; fit: '' | 'ok' | 'slow' | 'heavy' | 'disk'; }
 interface Opened { busy?: boolean; error?: string; use?: string; all?: boolean; versions?: Version[]; }
-interface Pull { id: string; what: string; state: string; size: number; done: number; eta_s?: number | null; error?: string; }
+interface Pull { id: string; what: string; state: string; size: number; done: number; speed?: number; eta_s?: number | null; error?: string; stalled?: boolean; trouble?: string; }
 
 const FEW = 5;
 const SOON = 450;      // ms after the last key before asking
@@ -149,7 +150,7 @@ export class HxkModels extends LitElement {
     this.starting = v.model;
     const r = await this.host.api('POST', `${this.api}/downloads`, { body: { model: v.model, use: this.use, ...this.where() } });
     this.starting = '';
-    if (!r.ok) { this.failed = r.data?.detail || r.error || tr('Failed: try again.'); return; }
+    if (!r.ok) { this.failed = r.error || tr('Error'); return; }
     const d = r.data?.download || {};
     this.tell('pick', { provider: to.provider, model: v.model });
     if (d.state === 'done') { this.tell('done', { provider: to.provider, model: v.model }); void this.installed(); return; }
@@ -159,7 +160,7 @@ export class HxkModels extends LitElement {
 
   private async stop(p: Pull) {
     const r = await this.host.api('POST', `${this.api}/downloads/cancel`, { body: { id: p.id } });
-    if (!r.ok) { this.failed = r.data?.detail || r.error || tr('Failed: try again.'); return; }
+    if (!r.ok) { this.failed = r.error || tr('Error'); return; }
     const mine = this.mine.get(p.id);
     this.mine.delete(p.id);
     if (mine) this.tell('dropped', mine);
@@ -194,11 +195,7 @@ export class HxkModels extends LitElement {
   }
   private pullOf(model: string): Pull | undefined {
     const id = this.speech ? `library:${model}` : this.to.provider === 'ollama' ? `ollama:${model}` : `ollama@${this.to.provider}:${model}`;
-    return this.pulls.find(p => p.id === id && ['queued', 'running', 'paused'].includes(p.state));
-  }
-  private gb(n: number): string {
-    return n < 0.1 ? `${Math.max(1, Math.round(n * 1000)).toLocaleString(locale())} MB`
-      : `${n.toLocaleString(locale(), { maximumFractionDigits: n < 10 ? 1 : 0 })} GB`;
+    return this.pulls.find(p => p.id === id && ['queued', 'running', 'paused', 'error'].includes(p.state));
   }
   private fitText(v: Version): string {
     return v.fit === 'ok' ? tr('suits this computer') : v.fit === 'slow' ? tr('bigger than the graphics card: slower')
@@ -214,11 +211,12 @@ export class HxkModels extends LitElement {
     return html`<div class="v">
       <span class="ct"><b>${title}</b>
         ${note ? html`<small>${note}</small>` : nothing}
-        ${p ? html`<small role="status">${p.state === 'running' && p.size ? tr('{0}% of {1}', pct, this.gb(p.size / 1e9)) : p.state === 'paused' ? tr('Paused') : tr('Starting…')}</small>
-            <span class="meter"><span style="width:${pct}%"></span></span>`
+        ${p ? html`<small class=${p.state === 'error' ? 'warn' : ''} role="status">${downloadLine(p)}</small>
+            ${p.state === 'error' ? nothing : html`<span class="meter"><span style="width:${pct}%"></span></span>`}`
           : here ? html`<small>${tr('Already on the computer')}</small>`
-          : html`<small class=${warn ? 'warn' : ''}>${[v.size_gb ? this.gb(v.size_gb) : '', this.fitText(v)].filter(Boolean).join(' · ')}</small>`}
+          : html`<small class=${warn ? 'warn' : ''}>${[v.size_gb ? bytes(v.size_gb * 1e9) : '', this.fitText(v)].filter(Boolean).join(' · ')}</small>`}
       </span>
+      ${p && canRetry(p) ? html`<hxk-button size="sm" icon="refresh" ?loading=${this.starting === v.model} @click=${() => this.start(v)}>${tr('Try again')}</hxk-button>` : nothing}
       ${p ? html`<hxk-button size="sm" variant="ghost" icon="x" @click=${() => this.stop(p)}>${tr('Stop')}</hxk-button>`
         : on && here ? html`<hxk-icon name="check" size="18" tone="success" label=${tr('In use')}></hxk-icon>`
         : html`<hxk-button size="sm" variant=${warn ? 'ghost' : 'secondary'} icon=${here ? 'check' : 'download'} ?disabled=${v.fit === 'disk' && !here}

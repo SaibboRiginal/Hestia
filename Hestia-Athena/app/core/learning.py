@@ -20,6 +20,7 @@ from typing import Any
 import requests
 
 from . import athena_settings as S
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_athena.learning")
@@ -235,7 +236,7 @@ class Learning:
             status, created = self._route("archive", "POST", "api/memory",
                                           {"fact": p["merged"], "memory_class": "durable_user_preference"})
             if not status or status >= 400 or not isinstance(created, dict):
-                return 502, {"status": "error", "detail": tr("Not saved, try again")}
+                return 502, {"status": "error", "detail": tr("Not saved. {0}", failures.say("off", archive=True))}
             self.record("merge", created.get("id"), before={"is_active": False}, after={"is_active": True},
                         fact=p["merged"])
             retire += [p["keep"]] if p.get("keep") is not None else []
@@ -246,7 +247,7 @@ class Learning:
                 self.record("retire", mid, before={"is_active": True}, after={"is_active": False},
                             fact=str((self.memory(mid) or {}).get("fact") or p.get("why") or ""))
         if not gone:
-            return 502, {"status": "error", "detail": tr("Not saved, try again")}
+            return 502, {"status": "error", "detail": tr("Not saved. {0}", failures.say("off", archive=True))}
         p.update({"status": "applied", "by": by, "decided_at": _now()})
         self._put("memory_proposal", pid, p)
         return 200, {"status": "ok", "message": tr("Done: memory tidied")}

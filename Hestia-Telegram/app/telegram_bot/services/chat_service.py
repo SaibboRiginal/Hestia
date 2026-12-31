@@ -85,7 +85,7 @@ def consume_oracle_stream(res, renderer: "ReplyRenderer", signals: list, questio
         elif kind == "error":
             logger.warning("event=oracle_stream_error detail=%s", str(data.get("message") or data.get("content"))[:300])
             renderer.on_notice({"type": "notice", "kind": "error", "level": "error",
-                                "title": tr("I couldn't finish the answer"), "detail": tr("try again shortly")})
+                                "title": tr("I couldn't finish the answer"), "detail": str(data.get("content") or "") or ui.reason()})
 
 
 class OracleUnavailable(Exception):
@@ -331,7 +331,7 @@ def _one_turn(message, chat_id, user_text: str, *, status_msg=None, spoken: bool
                                            message_id=status_msg.message_id, parse_mode="HTML")
                 return []
         logger.warning("event=chat_turn_failed chat_id=%s error=%s", chat_id, error)
-        core.bot.edit_message_text(ui.error(tr("I couldn't answer"), tr("Write to me again in a moment.")),
+        core.bot.edit_message_text(ui.error(tr("I couldn't answer"), ui.reason(error)),
                                    chat_id=chat_id, message_id=status_msg.message_id, parse_mode="HTML")
         return []
     finally:
@@ -432,7 +432,7 @@ def handle_confirmation(call) -> None:
             logger.warning("[🔄] event=oracle_question_answer_failed question_id=%s status=%s",
                            payload["question_id"], status)
             store.put_pending(token, payload)
-            core.bot.answer_callback_query(call.id, tr("Failed, try again"))
+            core.bot.answer_callback_query(call.id, ui.reason(result), show_alert=True)
             return
         _done(call, f"<i>{escape(label)}</i>", label)
         return
@@ -584,7 +584,7 @@ def handle_file_as_document(message) -> None:
                                        message_id=status_msg.message_id, parse_mode="HTML")
             return
         logger.warning("event=document_turn_failed chat_id=%s error=%s", chat_id, error)
-        core.bot.edit_message_text(ui.error(tr("I couldn't read the file"), "Try again shortly."),
+        core.bot.edit_message_text(ui.error(tr("I couldn't read the file"), ui.reason(error)),
                                    chat_id=chat_id, message_id=status_msg.message_id, parse_mode="HTML")
     finally:
         stop_typing.set()
@@ -610,4 +610,4 @@ def handle_feedback_callback(call) -> None:
                                            reply_markup=voice_service.listen_keyboard(False))
     except Exception:  # noqa: BLE001
         pass
-    core.bot.answer_callback_query(call.id, tr("Thanks") if ok else tr("Not saved, try again"))
+    core.bot.answer_callback_query(call.id, tr("Thanks") if ok else tr("Not saved. {0}", ui.reason())[:190])

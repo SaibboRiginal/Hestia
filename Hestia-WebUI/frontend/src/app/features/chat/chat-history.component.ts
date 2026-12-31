@@ -64,7 +64,7 @@ const moment = (day: string, time: string) => { const d = new Date(day + time); 
             </div>
           }
         } @empty {
-          @if (!loading()) { <div class="none">{{ error() ? ('Not available, try again shortly.' | tr) : ('No conversations.' | tr) }}</div> }
+          @if (!loading()) { <div class="none">{{ error() || ('No conversations.' | tr) }}</div> }
         }
         @if (loading()) { <div class="none"><hx-spinner [size]="16" /></div> }
         @else if (items().length < total()) { <button hx-btn variant="ghost" size="sm" (click)="more()">{{ "Load more" | tr }}</button> }
@@ -114,7 +114,7 @@ export class ChatHistoryComponent implements OnInit {
   readonly items = signal<ChatSummary[]>([]);
   readonly total = signal(0);
   readonly loading = signal(false);
-  readonly error = signal(false);
+  readonly error = signal('');
   readonly q = signal('');
   readonly since = signal('');
   readonly until = signal('');
@@ -147,7 +147,7 @@ export class ChatHistoryComponent implements OnInit {
     this.loading.set(true);
     const r = await this.chats.list({ ...this.query(), limit: PAGE });
     this.loading.set(false);
-    this.error.set(!r.ok);
+    this.error.set(r.ok ? '' : r.error ?? '');
     this.items.set(r.items);
     this.total.set(r.total);
   }

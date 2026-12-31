@@ -126,6 +126,11 @@ def get(name: str) -> dict[str, str] | None:
     return found
 
 
+def label(name: str) -> str:
+    """The name people read («Gemini», «Ollama (local)»)."""
+    return (get(name) or {}).get("label") or name
+
+
 def type_of(name: str) -> str:
     prov = get(name)
     return prov["type"] if prov else ""
@@ -250,7 +255,7 @@ def available(name: str, model: str = "") -> tuple[bool, str]:
     if ptype in _NEEDS_KEY and not api_key(name):
         return False, tr("The key is missing.")
     if ptype in ("openai", "llamacpp") and not url(name):
-        return False, "address missing"
+        return False, tr("The address is missing.")
     if ptype in ("claude_cli", "llamacpp"):   # CLI login / server health probe (cached)
         from agents.providers import get_provider
         return get_provider(name).available()

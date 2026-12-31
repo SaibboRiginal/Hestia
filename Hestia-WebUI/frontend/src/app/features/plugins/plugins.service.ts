@@ -21,6 +21,7 @@ import { uid } from '../../core/uid';
 import { DeviceCopy } from '../../services/device-copy.service';
 import { ConnectionService } from '../../services/connection.service';
 import { tr, named, localize } from '../../core/i18n';
+import { comesBack, why } from '../../core/why';
 
 /** WebUI settings that hold this client's plugin configuration (Themis, user scope, client layer "webui"). */
 export const CFG = {
@@ -551,19 +552,35 @@ export class PluginsService {
       // Plugin data carries English source texts too (labels, titles, areas): same translation as every API answer
       // (the HTTP interceptor does not see fetch).
       if (data && typeof data === 'object') data = localize(data);
-      // `error` is a sentence for people (2026-11-28: «unreachable» was shown as is). A module's own detail is shown
-      // only for 4xx (it explains what to change); a server failure never shows its technical text.
+      // `error` is a sentence for people (2026-11-28: «unreachable» was shown as is): the cause (core/why.ts).
       const error = resp.ok ? undefined
-        : resp.status === 403 ? tr('Not allowed')
-        : resp.status === 502 || resp.status === 503 || resp.status === 504 ? tr('Not available right now')
-        : resp.status >= 500 ? tr('Something went wrong, try again')
-        : (typeof data?.detail === 'string' ? data.detail : tr('Not accepted, check and try again'));
+        : why(resp.status, data);
       if (resp.ok && method !== 'GET') this.touch(module);
       return { status: resp.status, ok: resp.ok, data, error };
     } catch {
       void this.connection.look();
       return { status: 0, ok: false, data: null as T, error: tr('You are offline') };
     }
+  }
+
+  /** Who could not be read and will come back (it is starting, the computer is busy): the open pages of that module read
+   *  again after 4, 8, 16… at most 60 seconds, until it answers. Nobody has to press «Try again». */
+  private lost = new Map<string, { urls: Set<string>; n: number; timer?: ReturnType<typeof setTimeout> }>();
+  private askAgain(module: string, url: string, failed: boolean): boolean {
+    const l = this.lost.get(module) ?? { urls: new Set<string>(), n: 0 };
+    if (!failed) {
+      if (l.urls.delete(url) && !l.urls.size) { clearTimeout(l.timer); this.lost.delete(module); }
+      return false;
+    }
+    l.urls.add(url);
+    this.lost.set(module, l);
+    l.timer ??= setTimeout(() => {
+      l.timer = undefined;
+      if (!this.listeners.get(module)?.size) { this.lost.delete(module); return; }         // its pages were closed
+      l.urls.clear();
+      this.emit(module, 'refresh');
+    }, Math.min(60_000, 4000 * 2 ** l.n++));
+    return true;
   }
 
   /** `facts` = what this page could read (page-facts.ts): the frame and the kit say what is missing. */
@@ -579,6 +596,8 @@ export class PluginsService {
         const r = await svc.call(module, method, path, opts);
         const was = facts.part();
         facts.note(address(module, path, opts?.query), r, opts?.optional);
+        const again = svc.askAgain(module, address(module, path, opts?.query), !r.ok && !opts?.optional && comesBack(r.status, r.data));
+        if (again && r.error) r.error += ' ' + tr('I keep trying by myself.');
         if (facts.part() !== was) svc.emit(module, 'read');
         return r;
       },

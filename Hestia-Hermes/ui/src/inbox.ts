@@ -287,7 +287,7 @@ export class HermesInbox extends HestiaElement {
 
   private async markAllSeen() {
     const r = await this.host.api('POST', `${API}/inbox/seen-all`, { body: {} });
-    if (!r.ok) { this.host.toast(tr('Failed, try again'), 'danger'); return; }
+    if (!r.ok) { this.host.toast(r.error || tr('Error'), 'danger'); return; }
     this.items = (this.items || []).map(n => (n.read ? n : { ...n, read: true, state: 'seen' }));
     await this.loadCounts();
     if (this.filter === 'unread') await this.reload();
@@ -315,7 +315,7 @@ export class HermesInbox extends HestiaElement {
       this.applyAnswer(n.id, answer);
       this.host.toast(answer.by && answer.by !== 'webui' ? tr("Already handled by {0}", clientLabel(answer.by)) : tr('Already handled'), 'info');
     } else {
-      this.host.toast(tr("Failed: {0}", r.data?.detail || r.error || tr('try again later')), 'danger');
+      this.host.toast(tr("Failed: {0}", r.error || tr('Error')), 'danger');
     }
     void this.loadCounts();
   }
@@ -356,7 +356,7 @@ export class HermesInbox extends HestiaElement {
       this.applyAnswer(n.id, a);
       this.host.toast(a.by && a.by !== 'webui' ? tr("Already handled by {0}", clientLabel(a.by)) : tr('Already handled'), 'info');
     } else {
-      this.host.toast(tr("Failed: {0}", r.data?.detail || tr('try again later')), 'danger');
+      this.host.toast(tr("Failed: {0}", r.error || tr('Error')), 'danger');
     }
     void this.loadCounts();
   }

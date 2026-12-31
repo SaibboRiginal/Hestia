@@ -203,7 +203,7 @@ class Forge:
         saved = forge_settings.settings.put(forge_settings.PAUSED, bool(paused), actor="user",
                                             reason=tr("Development paused by {0}", by) if paused else tr("Development resumed by {0}", by))
         if not saved:
-            raise ForgeError(tr("Themis did not save the setting: try again shortly"), 503)
+            raise ForgeError(tr("Not saved: the settings do not answer, they are starting or they stopped."), 503)
         # Apply now (Themis also pushes it back): no autonomous start slips in meanwhile.
         forge_settings.settings.apply({**forge_settings.settings._stored, forge_settings.PAUSED: bool(paused)})
         with self._lock:

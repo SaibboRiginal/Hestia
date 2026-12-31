@@ -33,6 +33,7 @@ from domain.places import city_of
 from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from tools.geocoding import haversine_km
 from worker.sites.labels import has
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -354,7 +355,7 @@ class ListingStore:
         ok = self.archive.upsert_entity({"entity_id": record["entity_id"], "domain": record.get("domain") or self.domain,
                                          "status": record.get("status") or "active", "payload": fields})
         if not ok:
-            raise HTTPException(status_code=502, detail=tr("archive not reachable"))
+            raise HTTPException(status_code=502, detail=failures.say("off", archive=True))
         with self._lock:   # local copy updated at once, so the next read shows the change
             record["payload"] = {**(record.get("payload") or {}), **fields}
         logger.info("event=scout_listing_patched key=%s fields=%s", key, ",".join(fields))
@@ -546,7 +547,7 @@ def set_visit(store: ListingStore, agenda: Any, key: str, at: datetime | None) -
     if agenda and not agenda.show(
             f"scout.visit.{key}", tr("Visit: {0}", view["title"]), at, end_at=at + timedelta(hours=1), description=view["address"],
             params={"calendar": {"layer": "commitments", "timed": True, "detail": view["address"], "page": f"houses/{key}"}}):
-        raise HTTPException(status_code=502, detail=tr("The visit is on the house, but not in the calendar: try again"))
+        raise HTTPException(status_code=502, detail=tr("The visit is on the house, but not in the calendar, which does not answer: press «Save» again and I write it there too."))
     return view
 
 
@@ -609,7 +610,7 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         before = scout_settings.wish().as_dict()
         for name, value in changes.items():
             if before[name] != value and not scout_settings.settings.put(scout_settings.WISH_KEYS[name], value, reason="house hunting page"):
-                raise HTTPException(status_code=502, detail=tr("I couldn't save it, try again"))
+                raise HTTPException(status_code=502, detail=tr("Not saved: the settings do not answer, they are starting or they stopped."))
         wish = Wish(**{k: tuple(v) if isinstance(v, list) else v for k, v in {**before, **changes}.items()})
         return overview(store.views(wish=wish), wish)      # the settings come back a moment later: answer with the new ones
 

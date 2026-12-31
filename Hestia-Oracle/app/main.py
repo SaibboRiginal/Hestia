@@ -14,7 +14,7 @@ from core.oracle_engine import OracleEngine
 from core.services import assistant_profile, chat_sessions
 from core.services import turn_trace
 from core.services.memory_service import MemoryUnavailable
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
@@ -1299,7 +1299,7 @@ def _model_failure(exc: Exception) -> HTTPException:
     itself), 504 when its place in line expired, 500 only for a fault of Oracle."""
     from core.services import llm_chains
     status = 503 if isinstance(exc, llm_chains.ChainExhausted) else 504 if isinstance(exc, llm_bus.Expired) else 500
-    return HTTPException(status_code=status, detail=str(exc))
+    return HTTPException(status_code=status, detail=getattr(exc, "said", "") or str(exc))
 
 
 @app.post("/api/chat")
@@ -1561,7 +1561,7 @@ def chat_reaction(req: ChatReactionRequest):
         engine._hub.post("/chat/history", {"session_id": req.session_id, "role": "user", "content": line})
     except Exception as exc:
         logger.warning("[🔄] event=chat_reaction_not_saved session_id=%s error=%s", req.session_id, exc)
-        raise HTTPException(status_code=502, detail=tr("reaction not saved, try again"))
+        raise HTTPException(status_code=502, detail=failures.why(exc, archive=True).text)
     from core.services import external_agent
     external_agent.note_internal_turn(req.session_id)    # the external brain reads the history again: it is not in its session
     logger.info("event=chat_reaction_saved session_id=%s emoji=%s", req.session_id, emoji or "-")
@@ -1887,7 +1887,7 @@ def llm_generate_endpoint(req: dict, request: Request):
     except llm_bus.Expired as exc:
         raise HTTPException(status_code=504, detail=str(exc))
     except llm_chains.ChainExhausted as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
+        raise HTTPException(status_code=503, detail=exc.said or str(exc))
     except Exception as exc:
         logger.exception("event=unhandled_error_llm_generate_endpoint use_case=%s", use_case)
         raise HTTPException(status_code=500, detail=why(exc))

@@ -174,7 +174,7 @@ export class ChronosCalendar extends HestiaElement {
     this.busy = true;
     const r = await this.host.api(method, `${API}/calendar`, opts);
     this.busy = false;
-    if (!r.ok) { this.host.toast(r.error || tr('Did not work, try again'), 'danger'); return false; }
+    if (!r.ok) { this.host.toast(r.error || tr('Error'), 'danger'); return false; }
     await this.load();
     return true;
   }

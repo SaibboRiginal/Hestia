@@ -38,7 +38,7 @@ export class DemeterWeek extends HestiaElement {
     this.thinking = false;
     if (!r.ok) return;
     this.w = r.data;
-    if (!r.data.ideas) this.host.toast(tr('No idea right now, try again in a moment.'), 'warning');
+    if (!r.data.ideas) this.host.toast(tr('No idea came this time: ask again, maybe with a wish (fish, quick, something light).'), 'warning');
   }
   private async answer(yes: boolean) { const r = await call(this.host, 'POST', '/week/answer', { start: this.start, yes }); if (r.ok) await this.load(); }
   private async buy(x: any) {

@@ -16,7 +16,7 @@ from typing import Any
 import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import is_yes, t as tr, weekday_of, word_set, words  # owner language; owner words per language
 
 try:
@@ -143,13 +143,13 @@ async def _conflict(_: Request, exc: Conflict):
 
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+    return failures.answer(exc, archive=True)
 
 
 @app.exception_handler(HubError)
 async def _hub_error(_: Request, exc: HubError):
     logger.warning("[🔄] event=hygieia_hub_call_failed status=%s", exc.status)
-    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
+    return failures.answer(exc, status=502)
 
 
 @app.get("/health")

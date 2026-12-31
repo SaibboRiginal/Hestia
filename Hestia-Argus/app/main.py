@@ -10,7 +10,7 @@ import sys
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from fastapi import FastAPI, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -218,7 +218,7 @@ def get_status() -> dict:
     """Return a live health snapshot for every registered service."""
     services = discover_services()
     if not services:        # the registry always holds at least this service: empty = nobody answered, not «all well»
-        raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly"))
+        raise HTTPException(status_code=502, detail=failures.say("off"))
     health = poll_all(services)
     healthy = sum(1 for r in health.values() if r.status == "up")
     unhealthy = sum(1 for r in health.values() if r.status != "up")

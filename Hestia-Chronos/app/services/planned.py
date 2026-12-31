@@ -25,6 +25,7 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from core import chronos_settings as CS
+from hestia_common import failures
 from hestia_common.i18n import t as tr
 from services import agenda as A
 from services import agenda_parse, routines
@@ -337,7 +338,7 @@ def change(key: str, changes: dict[str, Any]) -> dict:
             _apply(new, part, value)
     for name, value in wanted_settings.items():
         if not CS.settings.put(name, value, reason="planned things page"):
-            raise A.AgendaError(tr("I couldn't save it: try again shortly."), 502)
+            raise A.AgendaError(tr("Not saved: the settings do not answer, they are starting or they stopped."), 502)
     fields = {f: new[f] for f in ("title", "start_at", "end_at", "recurrence", "status", "params") if new.get(f) != item.get(f)}
     if "start_at" in fields and new.get("end_at"):
         fields["end_at"] = new["end_at"]          # said out loud, or the agenda moves the end together with the start
@@ -449,7 +450,7 @@ def understand(text: str) -> dict:
         data = agenda_parse._extract_json(agenda_parse._generate(prompt))
     except Exception as exc:
         logger.warning("[🔄] event=planned_understand_failed error=%s", str(exc)[:200])
-        raise A.AgendaError(tr("I can't think about it right now: try again shortly, or start from a ready idea."), 503) from exc
+        raise A.AgendaError(tr("I cannot think about it now, start from a ready idea. {0}", failures.why(exc).text), 503) from exc
     when = {k: data.get(k) for k in ("every", "days", "month_days")}
     if data.get("key") in lines:
         return _changed(lines[data["key"]], data, when, settings)

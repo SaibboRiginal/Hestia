@@ -54,7 +54,7 @@ export class WishService {
         if (found.length) this.changes.set(found); else this.nothing();
       }
     } catch (e) {
-      this.answer.set({ text: apiError(e, tr("I can't think about it right now: try again shortly, or look for it here below.")) });
+      this.answer.set({ text: tr('I cannot think about it now, look for it here below. {0}', apiError(e)) });
     } finally { this.thinking.set(false); }
   }
 

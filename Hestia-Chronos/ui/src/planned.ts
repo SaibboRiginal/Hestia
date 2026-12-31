@@ -68,7 +68,7 @@ export class ChronosPlanned extends HestiaElement {
     if (!r.ok) { this.error = r.error || tr('Agenda not reachable'); return; }
     this.error = ''; this.items = r.data.items; this.ideas = r.data.ideas || [];
   }
-  private failed(r: { error?: string }) { this.host.toast(r.error || tr('Failed, try again'), 'danger'); }
+  private failed(r: { error?: string }) { this.host.toast(r.error || tr('Error'), 'danger'); }
   private put(line: Line) { if (line?.key) this.items = (this.items ?? []).map(l => l.key === line.key ? line : l); else void this.load(); }
 
   // ── one line ────────────────────────────────────────────────────────
@@ -103,7 +103,7 @@ export class ChronosPlanned extends HestiaElement {
     this.asked = null; this.thinking = text;
     const r = await this.host.api<Proposal>('POST', `${API}/planned/understand`, { body: { text } });
     const words = this.thinking; this.thinking = '';
-    if (!r.ok) { this.host.toast(r.error || tr('Failed, try again'), 'warning'); return; }
+    if (!r.ok) { this.host.toast(r.error || tr('Error'), 'warning'); return; }
     this.asked = { ...r.data!, text: words };
   }
   private async idea(id: string, values: Record<string, string> = {}, draft: any = {}) {

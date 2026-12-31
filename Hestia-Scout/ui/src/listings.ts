@@ -102,9 +102,8 @@ export class ScoutListings extends HestiaElement {
     this.cycling = true;
     const r = await this.host.api<{ status: string }>('POST', '/api/ui/cycle');
     this.cycling = false;
-    if (!r.ok) { this.host.toast(tr('I can\'t start the check'), 'danger'); return; }
-    this.host.toast(r.data.status === 'busy' ? tr('A check is already running') : tr('Email check started: the new houses arrive shortly'), 'info');
-    window.setTimeout(() => void this.load(), 20_000);
+    if (!r.ok) { this.host.toast(r.error || tr('Error'), 'danger'); return; }
+    void this.renderRoot.querySelector<any>('hxk-job')?.again();
   }
 
   // ── words ───────────────────────────────────────────────────────────
@@ -187,6 +186,8 @@ export class ScoutListings extends HestiaElement {
       <hxk-hero kicker=${tr('House hunting')} heading=${this.heading()} sub=${this.under()}>
         <div class="seg" role="group" aria-label=${tr('How to see them')}><button aria-pressed=${!this.map} @click=${() => this.setMap(false)}>${tr('Grid')}</button><button aria-pressed=${this.map} @click=${() => this.setMap(true)}>${tr('Map')}</button></div></hxk-hero>
       ${this.flag === '' || this.flag === 'outside' ? this.want() : nothing}
+      ${this.flag ? nothing : html`<hxk-job path="/api/ui/cycle" hint=${tr('New ones arrive by themselves, with the emails of the sites.')} @finished=${() => this.load()}>
+        ${this.items.length ? html`<hxk-button size="sm" variant="ghost" icon="refresh" ?loading=${this.cycling} @click=${() => this.cycle()}>${tr('Check emails')}</hxk-button>` : nothing}</hxk-job>`}
       ${many ? html`<div class="bar"><input type="search" placeholder=${tr('Search by street, area, title…')} aria-label=${tr('Search')} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
         <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select></div>` : nothing}
       ${this.body()}

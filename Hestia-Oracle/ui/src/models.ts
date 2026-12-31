@@ -6,7 +6,8 @@
  * In the guided setup (`ctx.params.place` = setup) the same page without head and box in words, the services first:
  * there the lists nobody touched fill themselves with the models of what gets connected (POST /api/ui/models/start).
  */
-import { HestiaElement, html, css, nothing, locale, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
+import { HestiaElement, canRetry, downloadLine, html, css, nothing, locale, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
+import type { DownloadState } from '@hestia/webui-sdk';
 import { API } from './util';
 
 type Step = { provider: string; model: string; thinking: string; model_label: string; provider_label: string; available: boolean; detail: string; exhausted_until: string };
@@ -14,6 +15,8 @@ type Use = { id: string; label: string; help: string };
 type Row = { id: string; label: string; help: string; icon: string; own: boolean; job: boolean; use: 'chat' | 'embedding'; uses: Use[]; steps: Step[] };
 type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; key_hint?: string; needs: string;
   detail: string; url: string; key_link: string; lists: boolean; free: boolean };
+type Pull = DownloadState & { id: string };
+const moving = (p: Pull) => p.state === 'running' || p.state === 'queued';
 type Model = { value: string; label: string; note?: string };
 type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; locked: boolean; models: number };
 /** What the window shows: a service's own settings, or the ways to connect a new one. */
@@ -32,7 +35,7 @@ function when(iso: string): string {
 }
 
 export class OracleModels extends HestiaElement {
-  static properties = { ...HestiaElement.properties, rows: { state: true }, services: { state: true },
+  static properties = { ...HestiaElement.properties, rows: { state: true }, pulls: { state: true }, services: { state: true },
     error: { state: true }, open: { state: true }, source: { state: true }, find: { state: true }, all: { state: true },
     tune: { state: true }, models: { state: true }, updating: { state: true }, library: { state: true }, win: { state: true },
     form: { state: true }, busy: { state: true }, said: { state: true }, found: { state: true }, uses: { state: true } };
@@ -43,7 +46,7 @@ export class OracleModels extends HestiaElement {
   declare tune: string; declare library: boolean; declare uses: boolean;
   declare models: Record<string, Model[]>; declare updating: string;
   declare win: Window; declare form: { key: string; label: string; url: string; host: string };
-  declare busy: string; declare said: { ok: boolean; text: string } | null; declare found: Found[] | null;
+  declare busy: string; declare said: { ok: boolean; text: string } | null; declare found: Found[] | null; declare pulls: Pull[];
   private programs: { name: string; label: string; site: string }[] = [];
 
   static styles = [...HestiaElement.styles, talkStyles, css`
@@ -113,12 +116,12 @@ export class OracleModels extends HestiaElement {
   constructor() {
     super(); this.rows = null; this.services = []; this.error = ''; this.open = ''; this.source = ''; this.find = '';
     this.all = false; this.tune = ''; this.models = {}; this.updating = ''; this.library = false; this.win = null;
-    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false;      // empties: the page opens
+    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.pulls = []; this.uses = false;      // empties: the page opens
   }
 
   connectedCallback() {
     super.connectedCallback();
-    void this.load();
+    void this.load(); void this.follow();
     this.onHost('refresh', () => { if (!this.pending) void this.load(); });
   }
 
@@ -192,7 +195,7 @@ export class OracleModels extends HestiaElement {
     const r = await this.host.api('POST', `${API}/models/list/refresh`, { query: { provider } });
     if (r.ok && r.data.updating) { this.readAgain(provider); return; }
     this.updating = '';
-    if (!r.ok) { this.host.toast(tr('I could not update the list. Try again in a moment.'), 'warning'); return; }
+    if (!r.ok) { this.host.toast(tr('The list was not updated. {0}', r.error || ''), 'warning'); return; }
     this.forget(provider);
     this.host.toast(tr('List of models updated'), 'success');
   }
@@ -247,8 +250,10 @@ export class OracleModels extends HestiaElement {
     const id = `${row.id}|${s.provider}|${s.model}`, open = this.tune === id, last = row.steps.length - 1, why = this.why(s);
     const move = (to: number) => { const next = [...row.steps]; next.splice(i, 1); next.splice(to, 0, s); this.setSteps(row, next); };
     const thinking = (value: string) => this.setSteps(row, row.steps.map(x => x === s ? { ...s, thinking: value } : x));
+    const pull = this.pull(s);
     return html`<div class="step"><div class="line"><span class="n">${i + 1}</span>
-        <div class="m"><b>${s.model_label}</b><small>${s.provider_label}</small>${why ? html`<span class="why">${why}
+        <div class="m"><b>${s.model_label}</b><small>${s.provider_label}</small>${pull ? html`<span class="why" role="status">${downloadLine(pull)}
+          ${canRetry(pull) ? html`<button class="link" data-dense @click=${() => this.download(row, s)}>${tr('Try again')}</button>` : nothing}</span>` : why ? html`<span class="why">${why}
           ${s.exhausted_until ? html`<button class="link" data-dense @click=${() => this.retry(s)}>${tr('Try again now')}</button>`
             : this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready) ? html`<button class="link" data-dense @click=${() => this.download(row, s)}>${tr('Download it')}</button>` : nothing}</span>` : nothing}</div>
         <div class="acts">
@@ -277,9 +282,26 @@ export class OracleModels extends HestiaElement {
   /** A model of the list that is not on that computer yet. */
   private async download(row: Row, s: Step) {
     const r = await this.host.api('POST', `${API}/models/library/downloads`, { body: { model: s.model, provider: s.provider, use: row.use } });
-    if (!r.ok) { this.host.toast(r.data?.detail || r.error || tr('Not available right now'), 'danger'); return; }
+    if (!r.ok) { this.host.toast(r.error || tr('Error'), 'danger'); return; }
     this.host.toast(tr('Download started: I use it as soon as it is here.'), 'success');
+    void this.follow();
   }
+
+  /** The downloads of the models of the lists, read again every two seconds while one is on its way. */
+  private following?: ReturnType<typeof setTimeout>;
+  private async follow() {
+    clearTimeout(this.following);
+    const r = await this.host.api('GET', `${API}/models/library/downloads`, { optional: true });
+    const was = this.pulls.filter(moving).map(p => p.id);
+    if (r.ok) this.pulls = r.data.downloads || [];
+    if (was.some(id => this.pulls.find(p => p.id === id)?.state === 'done')) void this.load();
+    if (this.isConnected && this.pulls.some(moving)) this.following = setTimeout(() => void this.follow(), 2000);
+  }
+  private pull(s: Step): Pull | undefined {
+    const id = s.provider === 'ollama' ? `ollama:${s.model}` : `ollama@${s.provider}:${s.model}`;
+    return this.pulls.find(p => p.id === id && p.state !== 'done');
+  }
+  disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.following); }
 
   private picker(row: Row) {
     const words = this.find.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -429,7 +451,7 @@ export class OracleModels extends HestiaElement {
     this.busy = 'try';
     const r = await this.host.api('POST', `${API}/models/services/${encodeURIComponent(name)}/test`);
     this.busy = '';
-    this.said = r.ok ? { ok: r.data.ok, text: r.data.ok && !r.data.limited ? tr('It answers.') : r.data.detail } : { ok: false, text: r.error || tr('Not available right now') };
+    this.said = r.ok ? { ok: r.data.ok, text: r.data.ok && !r.data.limited && !r.data.empty ? tr('It answers.') : r.data.detail } : { ok: false, text: r.error || tr('Not available right now') };
     await this.load();
     this.forget(name);
   }

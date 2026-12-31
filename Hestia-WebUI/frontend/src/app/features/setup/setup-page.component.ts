@@ -13,8 +13,10 @@ import { AssistantTextComponent } from '../chat/assistant-text.component';
 import { MicRecorder, VoiceService, b64ToBlob, blobToB64 } from '../../services/voice.service';
 import { DEFAULT_ASSISTANT, IdentityService } from '../../services/identity.service';
 import { Download, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
-import { locale, tr, TrPipe } from '../../core/i18n';
+import { tr, TrPipe } from '../../core/i18n';
 import { copyText } from '../../core/clipboard';
+import { canRetry, downloadLine } from '../../core/progress';
+import { whyNot } from '../../core/why';
 
 type Screen = 'welcome' | 'who' | 'models' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
 type VoiceDir = 'listen' | 'voice';
@@ -94,6 +96,7 @@ function store(key: string, value: string): void {
                 <hx-icon [name]="d.state === 'done' ? 'check-circle' : d.state === 'error' ? 'alert' : 'download'" [size]="16"
                          [tone]="d.state === 'done' ? 'success' : d.state === 'error' ? 'danger' : 'info'" />
                 <span><b>{{ d.what }}</b><small>{{ downloadText(d) }}</small>
+                  @if (canRetry(d) && d.module) { <button hx-btn size="sm" icon="refresh" (click)="retryDownload(d)">{{ "Try again" | tr }}</button> }
                   @if (d.state === 'running' && d.size) { <span class="meter"><span [style.width.%]="100 * d.done / d.size"></span></span> }
                 </span>
               </li>
@@ -827,7 +830,7 @@ export class SetupPageComponent {
         const r = await this.api.backup(this.passphrase);
         this.phraseSaved = this.passphrase;
         await this.refresh();
-        if (!r.ok) { this.formError.set(tr('Saved, but the backup service didn\'t restart: try again shortly.')); return; }
+        if (!r.ok) { this.formError.set(tr('The password is saved, but the backup did not start again with it. Press «Next» to start it once more.')); return; }
       }
       if (screen === 'external_ais') await this.api.later('external_ais').then(s => this.state.set(s)).catch(() => undefined);
       if (screen === 'away' && !this.tunnel()?.on) await this.api.later('away').then(s => this.state.set(s)).catch(() => undefined);
@@ -957,14 +960,11 @@ export class SetupPageComponent {
     }
   }
 
-  downloadText(d: Download): string {
-    if (d.state === 'done') return tr('Downloaded.');
-    if (d.state === 'error') return d.error || tr('I couldn\'t download it: I\'ll retry from the Downloads page.');
-    if (d.state === 'queued') return tr('Queued.');
-    if (d.state === 'paused') return tr('Paused.');
-    const gb = (n: number) => (n / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-    const left = d.eta_s ? tr(" · {0} more", d.eta_s >= 60 ? Math.round(d.eta_s / 60) + ' min' : Math.round(d.eta_s) + ' s') : '';
-    return d.size ? tr("{0} of {1} GB{2}", gb(d.done), gb(d.size), left) : tr('In progress…');
+  downloadText(d: Download): string { return downloadLine(d); }
+  canRetry = canRetry;
+  async retryDownload(d: Download): Promise<void> {
+    try { await this.api.downloadOp(d, 'retry'); } catch (e) { this.formError.set(whyNot(e)); }
+    await this.refreshDownloads();
   }
 
   hardwareText(): string {

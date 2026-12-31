@@ -38,6 +38,7 @@ import requests
 
 from core import hermes_client, life_store
 from services import agenda
+from hestia_common import failures
 from hestia_common.display import display
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -334,7 +335,7 @@ def _run_for_owner(key: str, title: str) -> None:
         level = "info"
     except Exception as exc:  # noqa: BLE001 — told to the owner, who pressed the button
         logger.warning("[🔄] event=routine_run_failed key=%s by=user error=%s", key, str(exc)[:200])
-        said, level = tr("I could not run it this time. Try again in a while."), "warning"
+        said, level = tr("I could not run it this time. {0}", failures.why(exc).text), "warning"
     _tell(key, title, said, level)
 
 
@@ -488,7 +489,7 @@ def answer(key: str, question_id: str, answer_text: str, client: str = "") -> di
                 _deliver(key, item, r, _ask_oracle(key, tr("From one of your routines"), resume), by="answer")
             except Exception as exc:
                 logger.warning("[🔄] event=routine_resume_failed key=%s error=%s", key, exc)
-                _tell(key, item["title"], tr("I could not run it this time. Try again in a while."), "warning")
+                _tell(key, item["title"], tr("I could not run it this time. {0}", failures.why(exc).text), "warning")
         threading.Thread(target=_go_on, daemon=True, name=f"routine-answer-{key}").start()
     logger.info("event=routine_question_answered key=%s question_id=%s resumed=%s", key, question_id, bool(resume))
     action = payload.get("action") if isinstance(payload.get("action"), dict) else None

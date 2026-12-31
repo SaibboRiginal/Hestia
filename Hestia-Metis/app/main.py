@@ -25,7 +25,7 @@ from .core.export import Exporter
 from .core.review import USE_CASE as REVIEW_USE, Review
 from .core.traces import Traces
 from .core.usage import CLIENTS, IDEAS_USE, Usage
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 # ── Shared imports ────────────────────────────────────────────────────────────
@@ -212,8 +212,7 @@ async def _invalid(_, exc: Invalid):
 
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_, exc: StoreUnavailable):
-    from fastapi.responses import JSONResponse
-    return JSONResponse(status_code=503, content={"detail": tr("log not reachable, try again")})
+    return failures.answer(exc, archive=True)
 
 
 @app.post("/api/metis/usage")
@@ -262,7 +261,7 @@ def _traces_call(fn, *args, **kwargs):
     except Exception as exc:  # noqa: BLE001 — Archive away
         from fastapi import HTTPException
         logger.warning("[🔄] event=traces_archive_failed fn=%s error=%s", fn.__name__, str(exc)[:200])
-        raise HTTPException(status_code=503, detail=tr("archive not reachable, try again"))
+        raise HTTPException(status_code=503, detail=failures.why(exc, archive=True).text)
 
 
 @app.post("/api/metis/traces")
@@ -570,7 +569,7 @@ try:
                 return {"status": "scheduled" if planned else "schedule_failed", "job_id": job_id,
                         "start_at": start_at, "agenda_key": agenda_key,
                         "message": tr("Training scheduled in the night window of {assistant}'s agenda.")
-                        if planned else tr("Agenda not reachable: try again or use schedule=now.")}
+                        if planned else tr("I could not write it in the agenda, so the training is not planned. Ask me to start it now, or to plan it again.")}
         examples = dataset_builder.get_dataset_examples(ds_name)
 
         if not examples:

@@ -51,7 +51,7 @@ def _place(chat_id, html: str, rows, message_id) -> None:
 
 
 def _failed(chat_id, message_id, back: str) -> None:
-    _place(chat_id, ui.error(tr("I couldn't save the menu")), [[ui.button(tr(ui.BACK), back)]], message_id)
+    _place(chat_id, ui.error(tr("I couldn't save the menu"), ui.reason()), [[ui.button(tr(ui.BACK), back)]], message_id)
 
 
 # ── cards ────────────────────────────────────────────────────────────────────

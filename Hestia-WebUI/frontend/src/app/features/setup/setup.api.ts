@@ -2,6 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { tr } from '../../core/i18n';
+import { whyNot } from '../../core/why';
 
 /** Guided setup «Welcome» (docs/work/2026-10-30-one-click-setup §4.2): browser → WebUI → Hub → Hephaestus. */
 export interface SetupState {
@@ -31,7 +32,7 @@ export interface VoiceDirection { providers: VoiceProvider[]; current: VoiceStep
 export interface VoiceCatalog { listen: VoiceDirection; voice: VoiceDirection; }
 export interface Download { module?: string; id: string; what: string; source?: string;
   state: 'queued' | 'running' | 'paused' | 'done' | 'error'; size: number; done: number;
-  speed?: number; eta_s?: number | null; error?: string; }
+  speed?: number; eta_s?: number | null; error?: string; stalled?: boolean; trouble?: string; }
 export interface Outcome { ok: boolean; detail?: string; }
 export interface TunnelState { on: boolean; url: string; detail?: string; phase?: '' | 'start' | 'download' | 'address' | 'ready' | 'error'; }
 
@@ -71,6 +72,9 @@ export class SetupApi {
   allDownloads() {
     return firstValueFrom(this.http.get<{ downloads: Download[] }>('/api/webui/downloads')).then(r => r.downloads || []);
   }
+  downloadOp(d: Download, op: string) {
+    return firstValueFrom(this.http.post(`/api/webui/downloads/${encodeURIComponent(d.module || '')}/${op}`, { id: d.id }));
+  }
   telegramToken(token: string) { return this.post<Outcome & { code?: string; expires_in?: number }>('telegram/token', { token }); }
   telegramCode() { return this.post<{ code: string; expires_in: number }>('telegram/code'); }
   backup(passphrase: string) { return this.post<Outcome>('backup', { passphrase }); }
@@ -81,9 +85,6 @@ export class SetupApi {
 
 /** Plain words for an HTTP error of these endpoints. */
 export function setupError(e: any): string {
-  if (e?.status === 0) return tr('{assistant} doesn\'t answer: check that the computer is on.');
-  const d = e?.error?.detail;
-  if (typeof d === 'string' && d) return d.replace(/^\d+$/, tr('Something did not work.'));
-  if (Array.isArray(d)) return tr('Check the value entered.');
-  return tr('Something didn\'t work, try again shortly.');
+  return Array.isArray(e?.error?.detail) ? tr('Check the value entered.')
+    : typeof e?.error?.detail === 'string' && /\D/.test(e.error.detail) ? e.error.detail : whyNot(e);
 }

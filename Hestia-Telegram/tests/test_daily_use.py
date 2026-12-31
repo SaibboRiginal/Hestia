@@ -107,7 +107,7 @@ def test_the_end_of_a_period_comes_after_its_start():
 
 def test_error_details_written_for_the_model_are_not_shown(italian):
     from telegram_bot.actions import _human_problem
-    assert _human_problem({"detail": "start_at must be ISO 8601"}) == "Riprova tra poco."
+    assert _human_problem({"detail": "start_at must be ISO 8601"}) .startswith("Qualcosa si è rotto")
     assert _human_problem({"detail": "Garmin non collegato"}) == "Garmin non collegato."
 
 

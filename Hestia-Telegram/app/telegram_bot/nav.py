@@ -183,7 +183,7 @@ def show_today(chat_id, message_id: int | None = None) -> None:
         if body:
             parts.append(body)
     if len(parts) == 1:
-        parts.append(ui.note(tr("I can't read your day right now. Try again shortly.") if unread else tr("Nothing planned.")))
+        parts.append(ui.note(tr("I cannot read your day. {0}", ui.reason()) if unread else tr("Nothing planned.")))
     # «Now» (Metis: habits, agenda, ideas, each with its reason); the fixed Today actions when it has nothing.
     now = [i for i in usage.now_items() if catalog.get(i["tool"])]
     if now:

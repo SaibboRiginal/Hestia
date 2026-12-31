@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 from typing import Callable
 
+from hestia_common import failures
 from hestia_common.transfer import Section
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -35,7 +36,7 @@ class MemorySection(Section):
     def _rows(self) -> list[dict]:
         rows = self.route("GET", "/memory/active", query={"limit": 5000})
         if not isinstance(rows, list):
-            raise RuntimeError(tr("archive not reachable"))
+            raise RuntimeError(failures.say("off", archive=True))
         return [r for r in rows if isinstance(r, dict) and r.get("memory_class") not in SKIP_CLASSES]
 
     def records(self, *, deleted: bool = False) -> list[dict]:
@@ -77,8 +78,8 @@ class MemorySection(Section):
                     "memory_class": r.get("memory_class"), "domains": r.get("domains"),
                     "extra_data": {**(r.get("extra_data") or {}), "imported": True}})
             if ok is None:
-                raise RuntimeError(tr("archive not reachable"))
+                raise RuntimeError(failures.say("off", archive=True))
         for d in deletes:
             if d.get("row_id") is not None and self.route("PATCH", f"/memory/{d['row_id']}",
                                                           body={"is_active": False}) is None:
-                raise RuntimeError(tr("archive not reachable"))
+                raise RuntimeError(failures.say("off", archive=True))

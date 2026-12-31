@@ -4,6 +4,7 @@ import { UI } from '../../ui';
 import { PickItem, SetupPickComponent } from './setup-pick.component';
 import { ModelPick, ModelsComponent, ModelTarget, ModelUse } from './models.component';
 import { tr, TrPipe } from '../../core/i18n';
+import { whyNot } from '../../core/why';
 
 /** A speech program to install when nothing is found. */
 export interface HomeProgram { name: string; label: string; site: string; note: string; }
@@ -456,7 +457,7 @@ export class SetupChainComponent {
         this.mark(name, false);
       }
     } catch (e: any) {
-      this.errors.set({ ...this.errors(), [name]: e?.message || tr('Something didn\'t work, try again shortly.') });
+      this.errors.set({ ...this.errors(), [name]: e?.message || whyNot(e) });
       this.mark(name, false);
     } finally {
       this.testing.set('');

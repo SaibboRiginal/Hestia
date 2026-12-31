@@ -42,6 +42,7 @@ from typing import Any, Callable
 
 import requests
 
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.secret_hint import saved_hint
 
@@ -280,7 +281,7 @@ class Connections:
         except Exception as exc:  # noqa: BLE001 — the reason in words, never a stack trace
             logger.warning("[🔄] event=connection_%s_failed module=%s id=%s error=%s", what, self.module, c.id,
                            type(exc).__name__)
-            raise HTTPException(status_code=422, detail=tr("{0} did not answer: try again.", tr(c.label)))
+            raise HTTPException(status_code=422, detail=failures.why(exc, tr(c.label)).text)
         return {"status": "ok", **out, "item": c.item()}
 
     def _test(self, c: Connector) -> dict:

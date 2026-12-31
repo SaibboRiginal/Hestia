@@ -21,6 +21,7 @@ import { tr, TrPipe } from '../../core/i18n';
 
 export { PERSONAL_ROWS, PERSONAL_SECTIONS, personalSectionOf } from './personal-rows';
 import { SettingItem } from './central-settings.api';
+import { whyNot } from '../../core/why';
 
 /** Personal rows matching a search (for the chapter counters); `central` = the owner's data already filtered. */
 export function personalHits(query: string, central: SettingItem[] = []): Map<string, number> {
@@ -304,7 +305,7 @@ export class PersonalSettingsComponent implements OnInit {
 
   async enablePush() {
     if (await this.push.enable()) this.toast.success(tr('Notifications active on this device'));
-    else if (this.push.state() === 'off') this.toast.error(tr('Did not work, try again'));
+    else if (this.push.state() === 'off') this.toast.error(tr('The browser did not switch them on: look if it blocks the notifications of this site.'));
   }
 
   setGroup(id: NoticeGroup, on: boolean) {
@@ -336,7 +337,7 @@ export class PersonalSettingsComponent implements OnInit {
   }
   async newSession() {
     if (await this.dialogs.confirm(tr('New session?'))) {
-      try { await this.session.clear(); } catch { this.toast.error(tr('Did not work, try again')); return; }
+      try { await this.session.clear(); } catch (e) { this.toast.error(whyNot(e)); return; }
       this.chat.clearMessages();
       this.toast.success(tr('New session'));
     }
@@ -344,7 +345,7 @@ export class PersonalSettingsComponent implements OnInit {
   async reset() {
     if (!await this.dialogs.confirm(tr('Restore the personal settings?'))) return;
     this.typing = false;
-    try { await this.settings.reset(); } catch { this.toast.error(tr('Did not work, try again')); return; }
+    try { await this.settings.reset(); } catch (e) { this.toast.error(whyNot(e)); return; }
     this.notices.reset();
     this.toast.success(tr('Settings restored'));
   }

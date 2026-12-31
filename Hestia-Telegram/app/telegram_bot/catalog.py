@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 import requests
 
+from hestia_common import failures
 from hestia_common import i18n
 from telegram_bot import core
 
@@ -182,13 +183,17 @@ def route(service: str, path: str, method: str = "GET", *, query: dict | None = 
             "method": method.upper(), "headers": {}, "query": query or {}, "body": body,
             "timeout_seconds": timeout}, timeout=timeout + 5)
         if response.status_code != 200:
-            return False, response.text[:300]
+            try:
+                told = response.json()
+            except ValueError:
+                told = None
+            return False, failures.of_answer(response.status_code, told).body()
         routed = response.json() or {}
         ok = int(routed.get("status_code", 500)) < 400
         return ok, i18n.localize(routed.get("payload"))
     except Exception as exc:  # noqa: BLE001
         logger.warning("event=hub_route_failed service=%s path=%s error=%s", service, path, exc)
-        return False, str(exc)
+        return False, failures.why(exc).body()
 
 
 def register_with_hub() -> bool:

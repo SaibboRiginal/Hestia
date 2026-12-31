@@ -14,6 +14,7 @@ import logging
 import threading
 import uuid
 from typing import Any
+from hestia_common import failures
 from hestia_common import file_kinds
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -77,7 +78,7 @@ def search(engine, query: str, limit: int = 8) -> dict:
         chunks = engine._doc_rag.search_relevant_chunks(q, None, None, limit=max(1, min(int(limit or 8), 20)),
                                                         strict=True) or []
     except Exception as exc:
-        raise DocumentError(502, tr("The search did not work, try again")) from exc
+        raise DocumentError(502, failures.why(exc).text) from exc
     return {"status": "ok", "query": q, "count": len(chunks), "chunks": chunks}
 
 

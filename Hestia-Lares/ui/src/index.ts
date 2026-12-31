@@ -12,7 +12,7 @@ const TABS = ['light', 'switch', 'cover', 'climate', 'fan', 'media_player', 'loc
 
 async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, any>): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, { body, query });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), 'warning');
+  if (!r.ok && method !== 'GET') host.toast(r.error || tr('Error'), 'warning');
   return r;
 }
 const say = (e: any) => e.domain === 'sensor' ? `${e.state}${e.unit || ''}` : STATE[e.state] || e.state;

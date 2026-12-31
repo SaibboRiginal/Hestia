@@ -21,13 +21,6 @@ export function slug(s: string): string {
 
 export function clone<T>(v: T): T { return JSON.parse(JSON.stringify(v ?? {})); }
 
-export function bytes(n: number | null | undefined): string {
-  const v = Number(n || 0);
-  if (v < 1024 * 1024) return `${Math.round(v / 1024)} KB`;
-  if (v < 1024 ** 3) return `${(v / 1024 / 1024).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`;
-  return `${(v / 1024 ** 3).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })} GB`;
-}
-
 export function secs(n: number | null | undefined): string {
   const v = Math.round(Number(n || 0));
   return v < 60 ? `${v} s` : `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;

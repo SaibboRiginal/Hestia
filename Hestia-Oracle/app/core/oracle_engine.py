@@ -15,6 +15,7 @@ import os
 import queue
 import re
 
+from hestia_common import failures
 from hestia_common.i18n import word_regex
 from datetime import datetime, timedelta
 from datetime import timezone as datetime_timezone
@@ -1362,8 +1363,8 @@ class OracleEngine:
                 _agent_did = list(getattr(exc, "log", None) or [])
                 _prior_actions = [e for e in _agent_did if e.get("ok")]
                 if not external_agent.falls_back(chat_use_case):
-                    answer, tokens, tool_log = (tr("⚠️ The external agent did not answer. Try again shortly."),
-                                                [tr("⚠️ The external agent did not answer. Try again shortly.")], _agent_did)
+                    answer = f"⚠️ {tr('The external agent did not answer.')} {failures.why(exc).text}"
+                    tokens, tool_log = [answer], _agent_did
                 else:
                     logger.warning("[🔄] event=chat_external_agent_failed session_id=%s fallback=internal error=%s",
                                    session_id, str(exc)[:200])

@@ -14,7 +14,7 @@ import requests
 from fastapi import FastAPI, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from uuid import uuid4
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.errors import why
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -542,15 +542,13 @@ def _new_letters(messages: list[dict], matched: dict[str, str]) -> None:
 # ── the owner's mail: who waits, groups, one mail, answers (letters.py) ───────────────────────────────
 @app.exception_handler(StoreUnavailable)
 def _store_down(_req, exc: StoreUnavailable):
-    from fastapi.responses import JSONResponse
-    return JSONResponse(status_code=503, content={"detail": tr("Not available right now, try again")})
+    return failures.answer(exc, archive=True)
 
 
 @app.exception_handler(requests.RequestException)
 def _hub_down(_req, exc: requests.RequestException):
-    from fastapi.responses import JSONResponse
     logger.warning("[🔄] event=iris_hub_unreachable error=%s", exc)
-    return JSONResponse(status_code=503, content={"detail": tr("Not available right now, try again")})
+    return failures.answer(exc)
 
 
 @app.exception_handler(HubError)

@@ -21,8 +21,9 @@ from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from worker.runner import ScoutWorker
 from core import scout_settings
 from core.scout_settings import settings as scout_central_settings
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.errors import why
+from hestia_common.long_job import LongJob
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -128,6 +129,8 @@ agenda = AgendaClient("scout")
 
 _cycle_lock = threading.Lock()
 _again = threading.Event()          # someone asked for a cycle (also while one was running)
+job = LongJob(next_at=lambda: _retry.get("at"))       # what the check does now, for the page (<hxk-job>)
+worker.job = job
 _cycle_state: dict[str, Any] = {"running": False, "last_started": None, "last_finished": None,
                                 "last_trigger": None, "last_error": None, "last_ts": 0.0}
 
@@ -175,8 +178,17 @@ def _run_one_cycle(trigger: str) -> dict:
         _cycle_state.update(running=True, last_trigger=trigger, last_error=None,
                             last_started=datetime.now(timezone.utc).isoformat(), last_ts=time.time())
         worker.reopen_old_mails()
-        waiting = worker.run_cycle() or 0
-        _plan_retry(waiting)
+        with job.run():
+            before = worker.new_houses
+            job.step(tr("I look for new emails"))
+            waiting = worker.run_cycle() or 0
+            found = worker.new_houses - before
+            told = tr("1 new house.") if found == 1 else tr("{0} new houses.", found) if found else tr("No new house.")
+            if waiting:
+                told += " " + (tr("1 email is still to be read: no model could read it now.") if waiting == 1
+                               else tr("{0} emails are still to be read: no model could read them now.", waiting))
+            _plan_retry(waiting)
+            job.result(told)
         return {"status": "ok", "trigger": trigger, "waiting": waiting}
     except Exception as error:
         _cycle_state["last_error"] = why(error)[:300]
@@ -188,7 +200,7 @@ def _run_one_cycle(trigger: str) -> dict:
 
 
 RETRY_KEY = "scout.retry_waiting"
-_retry = {"attempt": 0}
+_retry: dict[str, Any] = {"attempt": 0, "at": None}
 
 
 def _plan_retry(waiting: int) -> None:
@@ -197,6 +209,7 @@ def _plan_retry(waiting: int) -> None:
     until the next listing email arrives. Nothing waiting any more → the planned try is closed."""
     _retry["waiting"] = max(0, waiting)
     if waiting <= 0:
+        _retry["at"] = None
         if _retry["attempt"]:
             _retry["attempt"] = 0
             agenda.done(RETRY_KEY)
@@ -206,6 +219,7 @@ def _plan_retry(waiting: int) -> None:
     cap = max(first, scout_settings.get_int(scout_settings.RETRY_MAX, 5))
     minutes = min(cap, first * 2 ** min(_retry["attempt"] - 1, 10))
     at = datetime.now(timezone.utc) + timedelta(minutes=minutes)
+    _retry["at"] = at.isoformat()
     agenda.plan(RETRY_KEY, tr("Read the listing emails again ({0} waiting)", waiting), at,
                 action={"service": "scout", "method": "POST", "path": "/api/scout/cycle",
                         "body": {"trigger": "retry"}, "timeout_seconds": 30},
@@ -236,7 +250,7 @@ def scout_cycle(req: CycleRequest | None = None):
 @api_app.get("/api/scout/cycle")
 def scout_cycle_status():
     return {"status": "ok", "mail": "push", "subscription": f"scout:{MAIL_KEY}",
-            **{k: v for k, v in _cycle_state.items() if k != "last_ts"}}
+            **{k: v for k, v in _cycle_state.items() if k != "last_ts"}, **job.view()}
 
 
 class MailDelivery(BaseModel):
@@ -259,8 +273,12 @@ def scout_mail(req: MailDelivery | None = None):
 def check_now(days: int = 1) -> dict:
     """«Check now»: ask Iris to pass again the listing mails of the last days, then run the cycle."""
     def _run():
-        mail.backfill(MAIL_KEY, days)       # delivered mails ring /api/scout/mail
-        run_cycle_guarded("user")           # pending records even when nothing new arrived
+        with job.run():
+            job.step(tr("I ask for the emails of the property sites"))
+            asked = mail.backfill(MAIL_KEY, days)       # delivered mails ring /api/scout/mail
+            run_cycle_guarded("user")           # pending records even when nothing new arrived
+            if asked.get("status") == "error":
+                job.fail(str(asked.get("error") or failures.say("off")))
     threading.Thread(target=_run, daemon=True, name="scout-check-now").start()
     return {"status": "started", "trigger": "user"}
 
@@ -290,7 +308,7 @@ from ui_api import ListingStore, build_router as build_ui_router, day_steps, plu
 
 @api_app.exception_handler(ArchiveDown)
 def _archive_down(_request, _error):
-    return JSONResponse(status_code=502, content={"detail": tr("archive not reachable")})
+    return failures.answer(_error, archive=True, status=502)
 
 
 ui_store = ListingStore(ArchiveClient(api_url="", hub_api_url=os.getenv("HUB_API_URL", "http://hestia_hub:19001/api")),
@@ -336,7 +354,7 @@ class ListingsSection(Section):
             if not self.store.archive.upsert_entity({"entity_id": r["key"], "domain": self.store.domain,
                                                      "status": r.get("status") or "active",
                                                      "payload": r.get("payload") or {}}):
-                raise RuntimeError(tr("archive not reachable"))
+                raise RuntimeError(failures.say("off", archive=True))
         self.store.records(fresh=True)
 
 

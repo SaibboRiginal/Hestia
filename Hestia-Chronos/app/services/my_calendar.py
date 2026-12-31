@@ -28,6 +28,7 @@ from typing import Any
 
 from core import archive_client
 from core import chronos_settings as CS
+from hestia_common import failures
 from hestia_common.i18n import language, t as tr
 from services import agenda as A
 from services import coach, special
@@ -321,13 +322,21 @@ def _hecate(method: str, path: str, **kw: Any) -> tuple[int, Any]:
     return coach._route("hecate", method, path, **kw)
 
 
+def _refused(where: str, status: int, payload: object) -> str:
+    """Why Google or Microsoft did not take it, in words."""
+    rows = payload.get("results") if isinstance(payload, dict) else None
+    told = next((str(r.get("error")) for r in rows or [] if isinstance(r, dict) and r.get("error")), "")
+    name = "Google" if where == "google" else "Microsoft"
+    return (failures.why(told, name) if told and status < 400 else failures.of_answer(status, payload, name)).text
+
+
 def linked() -> str:
     """The calendar new commitments go to: the first linked one, '' without any."""
     try:
         status, payload = _hecate("GET", "api/gateway/providers")
     except Exception as exc:  # noqa: BLE001
         logger.warning("[🔄] event=calendar_providers_unavailable error=%s", exc)
-        raise CalendarError(tr("I can't reach your calendar right now: try again shortly."), 503) from exc
+        raise CalendarError(failures.why(exc).text, 503) from exc
     active = ((payload or {}).get("runtime") or {}).get("active") or [] if status < 400 and isinstance(payload, dict) else []
     return next((p for p in PROVIDERS if p in active), "")
 
@@ -371,7 +380,7 @@ def _keep(source: str, ext: str, title: str, when: dict, *, kind: str = "event",
         all_day=when["all_day"], location=location or None, attendees=old.get("attendees"), recurrence=old.get("recurrence"),
         html_link=old.get("html_link"), nag_enabled=True)
     if not saved:
-        raise CalendarError(tr("I couldn't save it: try again shortly."), 503)
+        raise CalendarError(tr("Not saved. {0}", failures.say("off", archive=True)), 503)
     return saved
 
 
@@ -412,7 +421,7 @@ def create(body: dict) -> dict:
         made = next((r for r in (payload or {}).get("results") or [] if r.get("success")), None) if status < 400 and isinstance(payload, dict) else None
         if not made:
             logger.warning("event=calendar_create_failed provider=%s status=%s", where, status)
-            raise CalendarError(tr("Your calendar did not take it: try again shortly."), 502)
+            raise CalendarError(tr("Your calendar did not take it. {0}", _refused(where, status, payload)), 502)
         ext = str(made["event_id"])
         from services import sync_worker
         sync_worker.know(where, ext)
@@ -471,11 +480,11 @@ def change(ref: str, body: dict) -> dict:
                                                            ("description", note, "note")) if body.get(sent) is not None}
         if any(k in body for k in ("start", "end", "all_day")):
             updates.update(_provider_times(when))
-        status, _ = _hecate("PUT", f"api/gateway/calendar/events/{rest}", timeout=25,
+        status, payload = _hecate("PUT", f"api/gateway/calendar/events/{rest}", timeout=25,
                             body={"provider": kind, "updates": updates, "calendar_id": synced_calendar()})
         if status >= 400:
             logger.warning("event=calendar_change_failed provider=%s status=%s", kind, status)
-            raise CalendarError(tr("Your calendar did not take the change: try again shortly."), 502)
+            raise CalendarError(tr("Your calendar did not take the change. {0}", _refused(kind, status, payload)), 502)
     _keep(kind, rest, title, when, kind=old.get("kind") or "event", location=location, note=note, old=old)
     _changed()
     return {"status": "ok", "id": ref}
@@ -494,10 +503,10 @@ def remove(ref: str, occurrence: str = "") -> dict:
         A.skip(rest, occurrence) if occurrence else A.cancel(rest)
     else:
         if kind != LOCAL:
-            status, _ = _hecate("DELETE", f"api/gateway/calendar/events/{rest}", timeout=25,
+            status, payload = _hecate("DELETE", f"api/gateway/calendar/events/{rest}", timeout=25,
                                 query={"provider": kind, "calendar_id": synced_calendar()})
             if status >= 400 and status not in (404, 410):
                 logger.warning("event=calendar_remove_failed provider=%s status=%s", kind, status)
-                raise CalendarError(tr("Your calendar did not take the change: try again shortly."), 502)
+                raise CalendarError(tr("Your calendar did not take the change. {0}", _refused(kind, status, payload)), 502)
         archive_client.delete_calendar_item_by_external(kind, rest)
     return {"status": "ok", "id": ref}

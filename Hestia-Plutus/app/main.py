@@ -18,8 +18,9 @@ from typing import Any
 import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.errors import why
+from hestia_common.long_job import LongJob
 from hestia_common.i18n import is_yes, t as tr, words  # owner language; owner words per language
 
 try:
@@ -175,13 +176,13 @@ async def _not_found(_: Request, exc: NotFound):
 
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+    return failures.answer(exc, archive=True)
 
 
 @app.exception_handler(HubError)
 async def _hub_error(_: Request, exc: HubError):
     logger.warning("[🔄] event=plutus_hub_call_failed status=%s", exc.status)
-    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
+    return failures.answer(exc, status=502)
 
 
 @app.get("/health")
@@ -474,6 +475,7 @@ def receipt_remove(id: str):
 
 # ── PayPal mails pushed by Iris ──────────────────────────────────────────────
 _mail_lock = threading.Lock()
+mail_job = LongJob()                  # «Go over the last 30 days»: what it does now, for the page (<hxk-job>)
 _mail_stats: dict[str, Any] = {"last_run": None, "processed": 0, "added": 0, "last_error": None}
 
 
@@ -492,11 +494,12 @@ def process_pending_mail() -> dict:
         try:
             pending = hub.ok("archive", "GET", f"api/archive/{DOMAIN}/unevaluated", timeout=15) or []
         except Exception as exc:
-            _mail_stats["last_error"] = str(exc)[:200]
+            _mail_stats["last_error"] = failures.why(exc, archive=True).text
             logger.warning("[🔄] event=plutus_mail_pending_failed error=%s fallback=next_ring", exc)
             return {"status": "error", "error": str(exc)[:200]}
         added = 0
-        for record in pending if isinstance(pending, list) else []:
+        for i, record in enumerate(pending if isinstance(pending, list) else []):
+            mail_job.step(tr("I read the receipts"), i, len(pending))
             try:
                 out = plutus.process_mail(record)
                 if out.get("status") == "later":
@@ -510,6 +513,7 @@ def process_pending_mail() -> dict:
                 logger.warning("[🔄] event=plutus_mail_record_failed id=%s error=%s", record.get("id"), exc)
         _mail_stats.update(last_run=now_iso(), processed=_mail_stats["processed"] + len(pending or []),
                            added=_mail_stats["added"] + added, last_error=None)
+        mail_job.result(tr("1 new expense.") if added == 1 else tr("{0} new expenses.", added) if added else tr("No new expense."))
         if added:
             plutus.detect_recurring()
             signals.changed()
@@ -520,7 +524,7 @@ def process_pending_mail() -> dict:
 
 
 def _mail_state() -> dict:
-    return {**_mail_stats, "subscription": f"plutus:{MAIL_KEY}", "senders": settings.get("plutus.mail.senders")}
+    return {**_mail_stats, **mail_job.view(), "subscription": f"plutus:{MAIL_KEY}", "senders": settings.get("plutus.mail.senders")}
 
 
 @app.post(f"{API}/mail")
@@ -540,14 +544,24 @@ def phone_notification(body: dict = Body(...)):
     return out
 
 
+@app.get(f"{API}/mail/check")
+def mail_check_state():
+    """What «Go over the last 30 days» is doing now, how the last one ended (``hestia_common.long_job``)."""
+    return mail_job.view()
+
+
 @app.post(f"{API}/mail/check")
 def mail_check(body: dict = Body(default={})):
     """«Check PayPal emails»: Iris passes again the last days' PayPal mails (dedup by id), then process."""
     days = int(body.get("days") or 7)
 
     def _run():
-        mail.backfill(MAIL_KEY, days)
-        process_pending_mail()
+        with mail_job.run():
+            mail_job.step(tr("I ask for the PayPal emails of the last {0} days", days))
+            asked = mail.backfill(MAIL_KEY, days)
+            out = process_pending_mail()
+            if asked.get("status") == "error" or out.get("status") == "error":
+                mail_job.fail(str(asked.get("error") or failures.say("off", archive=True)))
     threading.Thread(target=_run, daemon=True, name="plutus-mail-check").start()
     return {"status": "started", "days": days}
 

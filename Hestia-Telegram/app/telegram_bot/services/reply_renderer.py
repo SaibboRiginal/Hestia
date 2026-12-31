@@ -138,7 +138,7 @@ class ReplyRenderer:
         if isinstance(origin, dict) and origin.get("level") not in (None, "", "user"):
             self.origin_label = str(origin.get("label") or "")
         if not answer:
-            answer = tr("No answer: try again shortly.")
+            answer = tr("The answer came back empty: ask me again, maybe in other words.")
         else:
             self.answer_text = answer
         html = message_format.render_answer_html(answer)

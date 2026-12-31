@@ -5,7 +5,7 @@ import type { ApiResult, HestiaHost, HttpMethod, SideItem } from '@hestia/webui-
 export const API = '/api/mood';
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, body === undefined ? undefined : { body });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), 'warning');
+  if (!r.ok && method !== 'GET') host.toast(r.error || tr('Error'), 'warning');
   return r;
 }
 export const cap = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
