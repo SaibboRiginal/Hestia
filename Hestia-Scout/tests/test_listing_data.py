@@ -1,0 +1,179 @@
+"""Everything a listing says reaches the owner (docs/work/2026-12-31-all-listing-data): the two sites' pages, the photo
+and the real link of the alert emails, the discarded houses that leave. All values are made up."""
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from bs4 import BeautifulSoup
+
+pytestmark = pytest.mark.unit
+
+IDE, IMM = "https://www.idealista.it/immobile/7", "https://www.immobiliare.it/annunci/9"
+
+
+def _house(site, html, url, known=None):
+    from domain.house_entity import HouseEntity
+    out = site.enrich(BeautifulSoup(html, "html.parser"), {"url": url, **(known or {})})
+    return HouseEntity.from_extracted(entity_id=url, domain="d", payload=out).payload
+
+
+# ── Immobiliare.it: the page's own data ──────────────────────────────────────
+def _pic(n):
+    return {"urls": {"small": f"https://x.test/{n}/s.jpg", "large": f"https://x.test/{n}/l.jpg"}}
+
+
+REAL_ESTATE = {
+    "id": 9, "title": "Trilocale via Prova 1", "price": {"value": 250000, "pricePerSquareMeter": "2.500 €/m²"},
+    "advertiser": {"agency": {"displayName": "Agenzia Prova", "phones": [{"value": "000"}]}, "supervisor": {"displayName": "P. Rova"}},
+    "reference": {"code": "R1"},
+    "properties": [{
+        "surface": "100 m²", "rooms": "3", "bedRoomsNumber": "2", "bathrooms": "1", "floor": {"value": "2"}, "floors": "5",
+        "elevator": True, "garage": "1 in garage", "typologyValue": "Appartamento", "kitchenStatus": "Cucina abitabile",
+        "mainFeatures": [{"type": "balcony"}], "primaryFeatures": [{"name": "cantina", "isVisible": True}], "features": ["Porta blindata"],
+        "energy": {"class": {"name": "C"}, "epi": "95,5 kWh/m² anno", "heatingType": "Autonomo", "airConditioning": "Autonomo"},
+        "costs": {"condominiumExpenses": "€ 80/mese"}, "buildingYear": 1990, "condition": "Ottimo", "description": "Bella casa.",
+        "location": {"address": "Via Prova", "streetNumber": "1", "city": "Milano", "latitude": 45.1, "longitude": 9.1},
+        "multimedia": {"photos": [_pic(1), _pic(2)], "floorplans": [_pic(3)], "virtualTours": [{"url": "https://x.test/tour"}]}}]}
+
+
+def _imm_page(house):
+    data = {"props": {"pageProps": {"detailData": {"realEstate": house}}}}
+    return f'<script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script>'
+
+
+def test_immobiliare_page_data_is_read_whole():
+    from worker.sites.immobiliare import ImmobiliareSiteHandler
+    p = _house(ImmobiliareSiteHandler(), _imm_page(REAL_ESTATE), IMM)
+    assert (p.price, p.energy.energy_class, p.energy.consumption_kwh_m2, p.energy.year_built) == (250000, "C", 95.5, 1990)
+    assert (p.specs.surface_m2, p.specs.rooms, p.specs.bedrooms, p.specs.bathrooms, p.specs.total_floors) == (100, 3, 2, 1, 5)
+    assert p.specs.elevator and p.specs.balcony_or_terrace and p.specs.garage_or_parking
+    assert p.media.images == ["https://x.test/1/l.jpg", "https://x.test/2/l.jpg"]
+    assert p.media.plans == ["https://x.test/3/l.jpg"] and p.media.videos == ["https://x.test/tour"]
+    assert p.pricing.condo_fees_monthly_eur == 80 and p.contact.agency_name == "Agenzia Prova"
+    assert (p.location.lat, p.location.lon) == (45.1, 9.1) and p.additional_features == ["Cantina", "Porta blindata"]
+
+
+@pytest.mark.parametrize("html", ["", '<script id="__NEXT_DATA__">{"props": 1}</script>', '<script id="__NEXT_DATA__">no</script>'])
+def test_immobiliare_page_without_its_data_keeps_what_was_known(html):
+    from worker.sites.immobiliare import ImmobiliareSiteHandler
+    assert _house(ImmobiliareSiteHandler(), html, IMM, {"price": 1000, "title": "Casa"}).price == 1000
+
+
+# ── Idealista: the energy icon and the photos of the script ──────────────────
+def test_idealista_gallery_has_photos_and_plans():
+    from worker.sites.idealista import IdealistaSiteHandler
+    html = ('<script>var c = {fullScreenGalleryPics : [{isPlan: false,imageDataService: "https://x.test/a.jpg"},'
+            '{isPlan: true,imageDataService: "https://x.test/b.jpg"},{isPlan: false,imageDataService: "https://x.test/c.jpg"}]}</script>')
+    p = _house(IdealistaSiteHandler(), html, IDE)
+    assert p.media.images == ["https://x.test/a.jpg", "https://x.test/c.jpg"] and p.media.plans == ["https://x.test/b.jpg"]
+
+
+# ── the alert emails ─────────────────────────────────────────────────────────
+CLICK = "https://clicks.immobiliare.it/f/a/"
+MAIL = (f'<a href="{CLICK}house"><img src="https://pwm.im-cdn.it/image/5/xxs-c.jpg"></a> Trilocale € 250.000'
+        f'<a href="{CLICK}off">Disattiva</a><a href="{CLICK}logo"><img src="https://s1.immobiliare.it/logo.png"></a>')
+
+
+class _Answer:
+    def __init__(self, status=302, location=IMM + "/?utm=1"):
+        self.status_code, self.headers = status, {"location": location}
+
+    def close(self):
+        """Nothing to close."""
+
+
+def test_only_the_link_around_a_photo_is_asked(monkeypatch):
+    from worker import mail_links
+    asked = []
+    monkeypatch.setattr(mail_links.requests, "get", lambda url, **kw: asked.append((url, kw["allow_redirects"])) or _Answer())
+    html, photos = mail_links.open_links(MAIL)
+    assert asked == [(CLICK + "house", False)]              # «Disattiva» would switch the alert off
+    assert list(photos.values()) == ["https://pwm.im-cdn.it/image/5/xxl.jpg"] and IMM in html
+
+
+def test_an_email_waits_when_the_portal_does_not_answer(monkeypatch):
+    from worker import mail_links
+    from worker.pre_parser import pre_parse_records
+    monkeypatch.setattr(mail_links.requests, "get", lambda *_a, **_k: _Answer(503))
+    out = pre_parse_records([{"id": 4, "payload": {"body": MAIL}}])
+    assert out.unreadable_record_ids == {4} and not out.url_to_record_ids
+
+
+def test_a_photo_of_an_idealista_email_goes_with_its_house():
+    from worker.mail_links import open_links
+    src = "https://img4.idealista.it/blur/x/id.pro.it.image.master/a.jpg"
+    assert open_links(f'<a href="{IDE}/?x=1"><img src="{src}"></a>')[1] == {IDE: src}
+
+
+# ── the discarded houses leave, and do not come back ─────────────────────────
+class _Vault:
+    def __init__(self):
+        self.sent = []
+
+    def upsert_entity(self, body):
+        self.sent.append(body)
+        return True
+
+
+def _record(flag, days=None, status="active"):
+    at = {} if days is None else {"flagged_at": (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()}
+    return {"entity_id": f"{flag}{days}", "status": status, "payload": {"user_flag": flag, **at}}
+
+
+def test_only_old_discarded_houses_leave(monkeypatch):
+    from worker import runner
+    w = runner.ScoutWorker.__new__(runner.ScoutWorker)
+    w.target_domain, w.vault = "d", _Vault()
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
+    w._hide_old_discarded([_record("discarded", 40), _record("discarded", 5), _record("favorite", 40), _record("discarded")])
+    assert [(b["entity_id"], b["status"], sorted(b["payload"])) for b in w.vault.sent] == [
+        ("discarded40", "inactive", []), ("discardedNone", "active", ["flagged_at"])]      # its time starts now
+    w.vault.sent.clear()
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 0)
+    w._hide_old_discarded([_record("discarded", 400)])
+    assert not w.vault.sent                                 # 0 = never
+
+
+def test_a_hidden_house_is_not_new_again(monkeypatch):
+    from worker import runner
+    w = runner.ScoutWorker.__new__(runner.ScoutWorker)
+    hidden = {IDE: {**_record("discarded", 40, "inactive"), "entity_id": IDE}}
+    done = []
+
+    class Vault(_Vault):
+        def get_unevaluated(self, domain):
+            return [] if done else [{"id": 1, "payload": {"title": "", "body": f'<a href="{IDE}/">Casa bella con giardino</a> 200.000 euro'}}]
+
+        def get_entity_map(self, domain, status="active", **_kw):
+            return hidden if status == "inactive" else {}
+
+        def save_evaluation(self, record_id, evaluation):
+            done.append(record_id)
+            return True
+
+    class Brain:
+        def evaluate(self, _text):
+            raise AssertionError("no reading for a house that left")
+    w.target_domain, w._cycle_counter, w._llm_failures, w.vault = "d", 0, {}, Vault()
+    w.brain, w.geocoder, w.status_updater = Brain(), None, None
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda key, floor=None: 5 if key == runner.scout_settings.BATCH_MAX_SIZE else 0)
+    assert w.run_cycle() == 0 and done == [1] and not w.vault.sent
+
+
+# ── the page ─────────────────────────────────────────────────────────────────
+def test_the_page_gets_the_energy_class_once_and_says_if_the_listing_was_read():
+    import ui_api
+    record = {"entity_id": IDE, "payload": {"url": IDE, "energy": {"energy_class": "C"}, "pending_steps": {"listing_content_enrichment": True},
+              "characteristics": {"Classe energetica": "C (IPE non indicato)", "Cantina": "sì"},
+              "media": {"images": [f"https://x.test/{i}.jpg" for i in range(30)], "plans": ["javascript:x"]}}}
+    view = ui_api.detail_view(record)
+    assert view["energy_class"] == "C" and view["characteristics"] == {"Cantina": "sì"}
+    assert len(view["images"]) == 30 and view["plans"] == [] and view["page_read"] is False
+
+
+def test_a_lift_the_listing_denies_is_a_no_and_not_a_question():
+    from domain.wish import Wish, judge
+    states = [judge({"floor": f}, {}, Wish(must=["lift"]))["checks"][0]["state"] for f in ("2º piano senza ascensore", "2")]
+    assert states == ["no", "ask"]

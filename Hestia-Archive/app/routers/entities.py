@@ -131,9 +131,6 @@ def upsert_entity(entity: schemas.EntityUpsert, db: Session = Depends(database.g
                     specs.update(
                         {k: v for k, v in new_val.items() if v is not None})
                     merged[key] = specs
-                elif key == "location" and isinstance(new_val, dict) and new_val.get("lat") is not None:
-                    if not isinstance(old_val, dict) or old_val.get("lat") is None:
-                        merged[key] = new_val
                 else:
                     merged[key] = new_val
             db_entity.payload = merged

@@ -2,7 +2,7 @@ import os
 import time
 import logging
 import requests
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from core import scout_settings
 from core.archive_client import ArchiveClient, ArchiveDown
@@ -41,6 +41,11 @@ def is_discarded(payload: dict) -> bool:
 
 def is_favorite(payload: dict) -> bool:
     return str((payload or {}).get("user_flag") or "").strip().lower() == "favorite"
+
+
+def is_hidden(record: dict | None) -> bool:
+    """A discarded house whose time on the page is over: kept only to recognise it in the next emails."""
+    return (record or {}).get("status") == "inactive" and is_discarded((record or {}).get("payload"))
 
 
 def only_known(payload: dict) -> dict:
@@ -418,6 +423,9 @@ class ScoutWorker:
                 pruned, sorted(prune_statuses),
             )
 
+        # ── Discarded houses leave the page after a while ────────────────────
+        self._hide_old_discarded(records or [])
+
         # ── URL availability recheck for active listings ───────────────────
         # Periodically re-fetch listing pages to detect sold/removed listings
         # that weren't caught by keyword scanning at ingestion time.
@@ -432,8 +440,8 @@ class ScoutWorker:
                 continue
             # Only recheck listings that are still active and available
             _status = str(payload.get("listing_status", "") or "").strip().lower()
-            if _status in prune_statuses:
-                continue  # already handled above
+            if _status in prune_statuses or is_discarded(payload):
+                continue  # already handled above, or not wanted: its page is not opened again
             _url = str(payload.get("url") or "").strip()
             if not _url:
                 continue
@@ -561,9 +569,11 @@ class ScoutWorker:
             "event=dedup_loading_known_entity_ids [DEDUP] Loading known entity IDs from Archive...")
         try:
             known_entities = self.vault.get_entity_map(domain=self.target_domain)
+            hidden = {url: r for url, r in self.vault.get_entity_map(domain=self.target_domain, status="inactive").items() if is_hidden(r)}
         except ArchiveDown:         # with an empty list every known house would be read again and told as new
             logger.warning("[🔄] event=scout_known_houses_unreadable waiting=%d", len(pending_records))
             return len(pending_records)
+        known_entities = {**hidden, **known_entities}
         known_entity_ids = set(known_entities)
         logger.info(
             "event=dedup_entities_already_archive Existing entities loaded from Archive | count=%s",
@@ -573,6 +583,8 @@ class ScoutWorker:
         new_urls: set[str] = set()
         existing_urls: set[str] = set()
         for url in parsed.url_to_record_ids:
+            if is_hidden(known_entities.get(url)):
+                continue
             if url in known_entity_ids:
                 existing_urls.add(url)
             else:
@@ -618,6 +630,7 @@ class ScoutWorker:
             existing_entity = known_entities.get(url) or {}
             self._update_price(url, [a for rid in covering_record_ids for a in parsed.url_amounts.get((rid, url), [])],
                                existing_entity)
+            self._add_photo(existing_entity, parsed.photos.get(url))
             updated = self.status_updater.check_and_update(
                 entity_id=url,
                 combined_email_text=combined_text,
@@ -632,7 +645,7 @@ class ScoutWorker:
         )
 
         # ── 6. LLM extraction path ────────────────────────────────────
-        keep_waiting: set[int] = set()
+        keep_waiting: set[int] = set(parsed.unreadable_record_ids)
         if not representative_ids:
             logger.info(
                 "event=llm_records_require_llm_extraction [LLM] No records require LLM extraction.")
@@ -722,6 +735,27 @@ class ScoutWorker:
             logger.info("event=listing_price_updated entity_id=%s old=%s new=%s", url, old, new)
             self._price_changed(url, payload, updated)
 
+    def _add_photo(self, record: dict, photo: str | None) -> None:
+        """A known house without a picture takes the one of the email."""
+        payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+        if photo and payload and not payload.get("image") and self._save(record, {**payload, "image": photo}):
+            record["payload"] = {**payload, "image": photo}
+
+    def _hide_old_discarded(self, records: list[dict]) -> None:
+        days = scout_settings.get_int(scout_settings.DISCARDED_DAYS, 0)
+        if not days:
+            return
+        oldest = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+        for record in records:
+            payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+            if not is_discarded(payload):
+                continue
+            since = payload.get("flagged_at")
+            if not since:                       # discarded before the date was kept: its time starts now
+                self._save(record, {**payload, "flagged_at": datetime.now(timezone.utc).isoformat()})
+            elif since < oldest and self._save(record, payload, status="inactive"):
+                logger.info("event=scout_discarded_hidden entity_id=%s", record.get("entity_id"))
+
     def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active") -> bool:
         """Complete one house (position, page), store it and tell Hermes."""
         payload["url"] = normalize_listing_url(str(payload.get("url") or entity_id)) or entity_id
@@ -735,6 +769,9 @@ class ScoutWorker:
         body = house.to_archive_upsert_payload()
         before = (known or {}).get("payload") if isinstance((known or {}).get("payload"), dict) else {}
         if known:
+            if (before.get("location") or {}).get("source") not in (None, "nominatim"):
+                body["payload"].pop("location", None)       # the portal's own position is better than a search on the map
+                payload.pop("location", None)
             payload = {**before, **only_known(payload)}
             body["payload"] = with_history(before, only_known(body["payload"]))
         location = payload.get("location") if isinstance(payload.get("location"), dict) else {}
@@ -826,10 +863,11 @@ class ScoutWorker:
                 if not entity_id.startswith("http") or (links and entity_id not in links):
                     logger.warning("[🔄] event=extracted_link_not_in_email link=%s", entity_id[:120])
                     continue                        # a link the model made up: the check below adds the real one
-                if entity_id in stored:
+                if entity_id in stored or is_hidden(known_entities.get(entity_id)):
                     continue
                 stored.add(entity_id)
                 payload["url"] = entity_id
+                payload["image"] = payload.get("image") or (parsed.photos.get(entity_id) if parsed else None)
                 if links:                           # the price written next to the link wins over a misread one
                     amounts = parsed.url_amounts.get((links[entity_id], entity_id)) or []
                     if amounts and to_price(payload.get("price")) not in amounts:
@@ -844,8 +882,9 @@ class ScoutWorker:
                 if url in stored or url in known_entities:
                     continue
                 logger.warning("[🔄] event=listing_missing_from_answer url=%s stored_from=email", url)
-                if self._store_house(url, payload_from_text(url, parsed.url_text.get((record_id, url), ""),
-                                                            parsed.url_amounts.get((record_id, url)) or []), None):
+                house = payload_from_text(url, parsed.url_text.get((record_id, url), ""),
+                                          parsed.url_amounts.get((record_id, url)) or [])
+                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None):
                     found_entities += 1
                 else:
                     lost += 1

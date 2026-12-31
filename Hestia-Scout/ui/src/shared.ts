@@ -21,6 +21,11 @@ export interface ListingDetail extends Listing {
   summary: string; images: string[]; features: string[];
   characteristics: Record<string, string>; heating: string | null; year_built: number | null;
   property_state: string | null; condo_fees: number | string | null; agency: string;
+  agent: string; phone: string; reference: string; updated_text: string;
+  energy_class: string | null; consumption_kwh_m2: number | null; certificate: string | null; climatization: string | null;
+  property_type: string | null; total_floors: number | null; kitchen: string | null; furnished: string | null; exposure: string | null;
+  availability: string | null; usable_surface_m2: number | null; land_m2: number | null; price_max: number | null; heating_expenses: string | null;
+  plans: string[]; videos: string[]; surfaces: { name: string; surface_m2: number | null; floor: string | null }[]; page_read: boolean;
   points: Check[]; ask: string[]; places: string[]; message: string;
 }
 export interface Stats {
@@ -63,6 +68,13 @@ export function where(l: Listing): string {
 /** «Friday 26 at 18:00». */
 export const past = (iso: string) => new Date(iso).getTime() < Date.now();
 export const visitDay = (iso: string) => { const d = new Date(iso); return tr('{0} at {1}', d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long' }), d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })); };
+
+const SITES: [RegExp, string][] = [[/(^|\.)idealista\.it$/, 'Idealista'], [/(^|\.)immobiliare\.it$/, 'Immobiliare.it']];      // external-name: the sites' own names
+/** «Open on Idealista»: the words of the link to the listing. */
+export function siteLink(l: Listing): string {
+  const host = URL.canParse(l.url) ? new URL(l.url).hostname : '', site = SITES.find(([h]) => h.test(host))?.[1];
+  return site ? tr('Open on {0}', site) : tr('Open listing');
+}
 
 const NO_PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-36 -24 96 72' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'/%3E%3C/svg%3E";
 

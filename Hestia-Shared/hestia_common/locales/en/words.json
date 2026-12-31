@@ -1731,6 +1731,11 @@
  "scout.label.built_in": [
   "built in"
  ],
+ "scout.label.condition": [
+  "to renovate",
+  "renovated",
+  "new build"
+ ],
  "scout.label.condo_fees": [
   "service charge",
   "condo fees"
@@ -1751,6 +1756,10 @@
   "raised",
   "basement"
  ],
+ "scout.label.exposure": [
+  "orientation",
+  "exposure"
+ ],
  "scout.label.floor": [
   "floor"
  ],
@@ -1766,6 +1775,9 @@
  ],
  "scout.label.kitchen": [
   "kitchen"
+ ],
+ "scout.label.land": [
+  "land of"
  ],
  "scout.label.listing_updated": [
   "listing updated"
@@ -1820,6 +1832,13 @@
  ],
  "scout.label.terrace": [
   "terrace"
+ ],
+ "scout.label.total_floors": [
+  " floors",
+  " storeys"
+ ],
+ "scout.label.usable_surface": [
+  "usable"
  ],
  "scout.label.year_built": [
   "year built"

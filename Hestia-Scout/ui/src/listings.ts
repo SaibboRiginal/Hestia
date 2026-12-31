@@ -4,7 +4,7 @@
  * bar. The sentence says what they look for: a touch on a coloured word changes it.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { Listing, Overview, TONE, money, num, past, photo, visitDay, where } from './shared';
+import { Listing, Overview, TONE, money, num, past, photo, siteLink, visitDay, where } from './shared';
 import { houseSide, isSet, overview, spoken } from './wish';
 
 const PAGE = 60, ON_MAP = 200;
@@ -47,6 +47,7 @@ export class ScoutListings extends HestiaElement {
     .tt { font-weight: 600; margin-top: 5px; } .fa { color: var(--text-3); font-size: 13.5px; margin-top: 3px; } .no { font-size: 13.5px; margin-top: 7px; }
     .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; } scout-map { height: clamp(320px, calc(100dvh - 330px), 760px); position: sticky; top: 12px; }
     .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
+    .row1 .bt { display: grid; gap: 8px; padding-right: 4px; } .out { display: inline-block; margin-top: 7px; font-size: 13.5px; font-weight: 600; color: var(--accent); }
     .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
     @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; position: relative; top: 0; } }
     @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
@@ -148,17 +149,18 @@ export class ScoutListings extends HestiaElement {
       <button class="rb" title=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} aria-label=${l.flag === 'discarded' ? tr('Put back among the houses to evaluate') : tr('Discard')} @click=${(e: Event) => mark(e, 'discarded')}><hxk-icon name=${l.flag === 'discarded' ? 'refresh' : 'x'} size="16"></hxk-icon></button>`;
   }
   private keys(l: Listing) { return (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) this.open(l); }; }
+  private out(l: Listing) { return html`<a class="out" href=${l.url} target="_blank" rel="noopener" @click=${(e: Event) => e.stopPropagation()}>${siteLink(l)}</a>`; }
   private card(l: Listing) {
     return html`<article class="card lc ${l.flag} ${l.status}" tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}>${photo(l.image)}
       <div class="tx"><div class="top"><span class="price">${l.price ? money(l.price) : tr('Price on request')}</span>${this.buttons(l)}</div>
-        <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}</div></article>`;
+        <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.out(l)}</div></article>`;
   }
   private line(l: Listing) {
     return html`<article class="card lc row1 ${l.flag} ${l.status}" id="h-${l.id}" data-on=${l.id === this.picked} tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}
         @pointerenter=${(e: PointerEvent) => { if (e.pointerType === 'mouse') this.picked = l.id; }} @focus=${() => (this.picked = l.id)}>${photo(l.image)}
-      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}</div><div>${this.buttons(l)}</div></article>`;
+      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.out(l)}</div><div class="bt">${this.buttons(l)}</div></article>`;
   }
-  private pick(id: string) { this.picked = id; this.renderRoot.querySelector(`#h-${id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  private pick(id: string) { this.picked = id; this.renderRoot.querySelector(`#h-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   private onMap() {
     const placed = this.items.filter(l => l.lat != null && l.lon != null), lost = this.items.length - placed.length;
     const short = (p: number | null) => p ? (p >= 1000 ? tr('{0}k', num(Math.round(p / 1000))) : num(p)) : '?';
