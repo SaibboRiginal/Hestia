@@ -30,7 +30,7 @@ from hestia_common.display import action, display, item
 from hestia_common.agenda_client import AgendaClient, job_rule, tells
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common import search as finder
-from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
+from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
@@ -589,7 +589,11 @@ ui.webui(
         f"{API}/outfits?limit=1000&sort=favorites",
         f"{API}/outfits?sort=favorites&limit=400",
         f"{API}/collections",
-        f"{API}/stats"], hide=["price", "cost_per_wear", "budget"], writes=[
+        f"{API}/stats", f"{API}/summary", f"{API}/wears?limit=8"], each=[
+            each_of(f"{API}/pieces?status=active,laundry,lent,stored,to_repair&limit=1000&sort=name", f"{API}/pieces/{{id}}",
+                    pictures=[f"{API}/files/{{photos}}?size=thumb", f"{API}/files/{{photos}}?size=medium"]),
+            each_of(f"{API}/outfits?limit=1000&sort=favorites", f"{API}/outfits/{{id}}", pictures=[f"{API}/files/{{photos}}?size=medium"]),
+            each_of(f"{API}/collections", f"{API}/collections/{{id}}")], hide=["price", "cost_per_wear", "budget"], writes=[
             f"POST {API}/outfits/*/worn", f"DELETE {API}/outfits/*/worn/today", f"POST {API}/wears",
             f"DELETE {API}/wears/*", f"POST {API}/quick/*", f"DELETE {API}/quick/*",
             f"POST {API}/collections/*/check"]),

@@ -151,7 +151,7 @@ def search(id: str, label: str, path: str, *, icon: str = "", order: int = 100) 
 
 
 def on_device(*, hide: list[str] | None = None, paths: list[str] | None = None, prices: bool = False,
-              writes: list[str] | None = None, ready: list[str] | None = None) -> dict:
+              writes: list[str] | None = None, ready: list[str] | None = None, each: list[dict] | None = None) -> dict:
     """What a device may keep of this module, to open its pages without network. ``hide`` = fields never written on the
     device (money: prices, amounts); ``paths`` = only the answers under these addresses (empty = all the module's);
     ``prices`` = the sums written in its texts are not the owner's money (the price of a house) and may stay;
@@ -159,10 +159,19 @@ def on_device(*, hide: list[str] | None = None, paths: list[str] | None = None, 
     on the device and leaves by itself, once, with the time it happened (``hestia_common.occurred``). Only things that
     are still right hours later: never a command (a light, a send) or something whose answer the page needs.
     ``ready`` = what the pages read when they open, exactly as they ask it («/api/x/today?date={day}», ``{day}`` = today
-    and tomorrow, ``{day-30}`` = 30 days before, ``{month_first}``/``{month_last}`` = the weeks of a month calendar): the app of phone and tablet takes it by itself, so a page never opened, and the day after, open too.
+    and tomorrow, ``{day-30}`` = 30 days before, ``{month_first}``/``{month_last}`` = the weeks of a month calendar): the site and the app take it by themselves, so a page never opened, and the day after, open too.
+    ``each`` = the same for what opens from a list (:func:`each_of`): without it a piece or a house never opened would be missing without network.
     Expenses, costs and bank data never stay on a device: a module that has only those declares nothing."""
     return {"hide": sorted(set(hide or [])), "paths": list(paths or []), **({"prices": True} if prices else {}),
-            "writes": list(writes or []), **({"ready": list(ready)} if ready else {})}
+            "writes": list(writes or []), **({"ready": list(ready)} if ready else {}), **({"each": list(each)} if each else {})}
+
+
+def each_of(source: str, *take: str, rows: str = "items", pictures: list[str] | None = None,
+            where: dict | None = None) -> dict:
+    """One of ``on_device(each=…)``: for every row of the answer ``source`` (its list is under ``rows``, «days.items» = the
+    items of every day; only the rows with the values of ``where``) the device takes the addresses ``take`` and the ``pictures``; ``{id}`` = a field of the row, a list
+    of values (``{photos}``) gives one address each. ``source`` is one of ``ready``."""
+    return {"source": source, "rows": rows, "take": list(take), **({"where": dict(where)} if where else {}), **({"pictures": list(pictures)} if pictures else {})}
 
 
 class PluginClient:

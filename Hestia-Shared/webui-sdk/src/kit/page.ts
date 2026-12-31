@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { kitStyles, tokens } from '../styles';
 import { tr } from '../i18n';
+import { Reads, hostOf, notRead } from './basics';
 
 /** Asks the assistant from inside a page: HestiaElement catches it and opens the assistant with the page as context. */
 export function askEvent(detail: { label?: string; prompt?: string; suggestions?: string[] }): CustomEvent {
@@ -51,6 +52,7 @@ export class HxkPageHead extends LitElement {
  *   </hxk-empty>
  */
 export class HxkEmpty extends LitElement {
+  private reads = new Reads(this);
   static properties = { icon: {}, heading: {}, example: {} };
   declare icon: string;
   declare heading: string;
@@ -68,6 +70,9 @@ export class HxkEmpty extends LitElement {
   `];
   constructor() { super(); this.icon = 'sparkle'; this.heading = ''; this.example = ''; }
   render() {
+    const lost = notRead(this);
+    if (lost) return html`<span class="ic"><hxk-icon name="offline" size="24"></hxk-icon></span><h3>${lost.heading}</h3><div class="x">${lost.text}</div>
+      <hxk-button icon="refresh" @click=${() => hostOf(this)?.readAgain?.()}>${tr('Try again')}</hxk-button>`;
     return html`<span class="ic"><hxk-icon name=${this.icon} size="24"></hxk-icon></span>
       ${this.heading ? html`<h3>${this.heading}</h3>` : nothing}
       <div class="x"><slot></slot></div>

@@ -63,6 +63,7 @@ export class WardrobeStart extends WardrobeElement {
   render() {
     const m = this.m, { piece = '', season = '', occasion = '' } = this.ctx?.query ?? {};
     if (!this.pieces || !this.outfits) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
+    if (!this.pieces.length && this.host.missing?.()) return html`<div class="page"><hxk-state kind="empty"></hxk-state></div>`;
     if (!this.pieces.length) return html`<div class="page"><hxk-hero kicker=${tr('Wardrobe')} heading=${tr('The wardrobe is still empty.')}></hxk-hero>
       <hxk-empty icon="shirt" example=${tr('I bought a blue linen shirt')}>${tr('«Add» and take a photo, it takes a few seconds.')}
         <hxk-button slot="action" variant="primary" icon="plus" @click=${() => this.host.navigate('pieces', { new: '1' })}>${tr('Add items')}</hxk-button></hxk-empty></div>`;
@@ -71,7 +72,7 @@ export class WardrobeStart extends WardrobeElement {
     const made = occasion ? found.filter(o => o.occasions?.includes(occasion)) : found;
     const also = occasion ? found.filter(o => !o.occasions?.includes(occasion)) : [];
     const count = plural(found.length, 'outfit', 'outfits');
-    const heading = !this.outfits.length ? tr('No outfit saved yet.') : !p ? tr('Which item do you start from?')
+    const heading = !this.outfits.length && this.host.missing?.() ? tr('Your outfits are not on this device yet.') : !this.outfits.length ? tr('No outfit saved yet.') : !p ? tr('Which item do you start from?')
       : found.length ? tr('With «{0}» you have {1}.', p.name, count) : season ? tr('With «{0}» there is nothing for this season.', p.name) : tr('No outfit uses «{0}» yet.', p.name);
     const sub = occasion && found.length ? (made.length ? tr('{0} made for «{1}», the others you can wear all the same.', made.length, label(m, 'occasion', occasion)) : tr('None was made for «{0}», but you can wear them all the same.', label(m, 'occasion', occasion)))
       : p ? tr('Touch it again to see them all.') : tr('Touch it and I show you every outfit that uses it.');

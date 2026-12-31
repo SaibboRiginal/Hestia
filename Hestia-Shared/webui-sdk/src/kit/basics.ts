@@ -1,4 +1,6 @@
 import { LitElement, css, html, nothing, svg } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { HestiaHost } from '../types';
 import { kitStyles, toneColor, tokens } from '../styles';
 import { tr } from '../i18n';
 
@@ -307,8 +309,34 @@ export class HxkStat extends LitElement {
   }
 }
 
+/** The host of the page an element of the kit is on. */
+export function hostOf(el: Element): HestiaHost | undefined {
+  let at: Node | null = el;
+  while (at) {
+    const host = (at as { host?: unknown }).host;
+    if (at instanceof Element && host && typeof (host as HestiaHost).api === 'function') return host as HestiaHost;
+    at = at instanceof ShadowRoot ? at.host : at.parentNode;
+  }
+  return undefined;
+}
+/** What to say instead of «there is nothing» when it could not be read ('' = it was read). */
+export function notRead(el: Element): '' | { heading: string; text: string } {
+  const miss = hostOf(el)?.missing?.();
+  return !miss ? '' : miss === 'offline' ? { heading: tr('You are offline'), text: tr('I have no copy of this here yet: I take it as soon as you are connected.') }
+    : { heading: tr('I cannot read it right now'), text: tr('It does not answer: nothing is lost, I look again when you press.') };
+}
+
+/** Draws the element again when what the page could read changes. */
+export class Reads implements ReactiveController {
+  private off?: () => void;
+  constructor(private el: ReactiveControllerHost & Element) { el.addController(this); }
+  hostConnected() { this.off = hostOf(this.el)?.on('read', () => this.el.requestUpdate()); }
+  hostDisconnected() { this.off?.(); }
+}
+
 /** Loading / empty / error / offline state with optional retry (event 'retry'). */
 export class HxkState extends LitElement {
+  private reads = new Reads(this);
   static properties = { kind: {}, text: {} };
   declare kind: 'loading' | 'empty' | 'error' | 'offline';
   declare text: string;
@@ -319,6 +347,9 @@ export class HxkState extends LitElement {
     .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
   `];
   render() {
+    const lost = this.kind === 'empty' && this.isConnected ? notRead(this) : '';
+    if (lost) return html`<hxk-icon name="offline" size="20"></hxk-icon><div>${lost.heading}. ${lost.text}</div>
+      <hxk-button size="sm" variant="ghost" icon="refresh" @click=${() => hostOf(this)?.readAgain?.()}>${tr("Try again")}</hxk-button>`;
     const def = { loading: tr('Loading…'), empty: tr('Nothing to show'), error: tr('Something went wrong'), offline: tr('Module not reachable') }[this.kind];
     const icon = { loading: 'refresh', empty: 'search', error: 'x', offline: 'offline' }[this.kind];
     return html`<hxk-icon name=${icon} size="20" class=${this.kind === 'loading' ? 'spin' : ''}></hxk-icon>

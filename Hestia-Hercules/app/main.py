@@ -36,7 +36,7 @@ from hestia_common.i18n import words
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
 from hestia_common import search as finder
-from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
+from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
@@ -931,7 +931,14 @@ ui.webui(
         f"{API}/bootstrap",
         f"{API}/week",
         f"{API}/goals",
-        f"{API}/stats?per=week&count=12"], writes=[
+        f"{API}/next", f"{API}/summary",
+        f"{API}/stats?per=week&count=4",
+        f"{API}/stats?per=month&count=12",
+        f"{API}/stats?per=week&count=12"], each=[
+        # the exercises he really does, not the whole catalog
+        each_of(f"{API}/bootstrap", f"{API}/exercises/{{exercise_id}}", rows="rows.data.exercises"),
+        each_of(f"{API}/bootstrap", f"{API}/templates/{{id}}", rows="rows", where={"kind": "template"}),
+        each_of(f"{API}/bootstrap", f"{API}/sessions/{{id}}", rows="rows", where={"kind": "session"})], writes=[
         f"POST {API}/done", f"PUT {API}/done/*", f"DELETE {API}/done/*", f"POST {API}/days/skip", f"DELETE {API}/days/skip",
         f"POST {API}/activities/*/slots/*/done", f"POST {API}/activities/*/slots/*/missed"]),
     entry="hercules.js", api_prefix=f"{API}/",

@@ -5,6 +5,7 @@
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import { API, Meta, seasonIcon, WardrobeElement, call, dayLabel, dots, img, localDay, norm, photo, relDays, vocabOptions, wardrobeStyles } from './util';
+import { listed } from './lists';
 
 /** 2×2 collage of the pieces when the outfit has no photo of its own. */
 function collage(host: any, o: any, size: 'thumb' | 'medium' = 'thumb') {
@@ -39,7 +40,7 @@ export class WardrobeOutfitBuilder extends HestiaElement {
     super.connectedCallback();
     this.slots = [...(this.value || [])];
     this.nm = this.name || '';
-    this.host.api('GET', `${API}/pieces`, { query: { status: 'active,laundry,lent,stored', limit: 1000, sort: 'name' } })
+    listed(this.host, 'pieces', { status: 'active,laundry,lent,stored', limit: 1000, sort: 'name' })
       .then(r => { this.pieces = r.ok ? r.data.items : []; });
   }
   private add(p: any) {
@@ -116,8 +117,8 @@ export class WardrobeOutfits extends WardrobeElement {
       if (r.ok) this.seed = [{ slot: r.data.kind === 'shoes' ? 'shoes' : r.data.kind === 'accessory' ? 'accessory' : r.data.slot, piece_id: r.data.id }]; else this.seed = [];
       this.building = true;
     }
-    const r = await this.host.api('GET', `${API}/outfits`, { query });
-    if (r.ok) this.items = r.data.items; else if (this.items === undefined) this.items = [];
+    const r = await listed(this.host, 'outfits', query);
+    if (r.ok || !this.items) this.items = r.ok ? r.data.items : [];
   }
   private filter(k: string, v: string) { this.f = { ...this.f, [k]: this.f[k] === v ? '' : v }; this.load(); }
   private async create(e: CustomEvent) {

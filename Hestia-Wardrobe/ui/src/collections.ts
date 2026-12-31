@@ -4,6 +4,7 @@
  */
 import { css, html, nothing, tr } from '@hestia/webui-sdk';
 import { API, WardrobeElement, call, dayLabel, img, localDay, norm, vocabOptions, wardrobeStyles } from './util';
+import { listed } from './lists';
 
 export class WardrobeCollections extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, items: { state: true }, trip: { state: true }, creating: { state: true }, busy: { state: true } };
@@ -87,7 +88,7 @@ export class WardrobeCollection extends WardrobeElement {
   private async openAdd() {
     this.adding = !this.adding;
     if (this.adding && this.pieces === undefined) {
-      const r = await this.host.api('GET', `${API}/pieces`, { query: { limit: 1000, sort: 'name', kind: '' } });
+      const r = await listed(this.host, 'pieces', { limit: 1000, sort: 'name', kind: '' });
       this.pieces = r.ok ? r.data.items : [];
     }
   }

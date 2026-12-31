@@ -8,9 +8,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const out = join(mkdtempSync(join(tmpdir(), 'copy-')), 'copy.mjs');
-const { outputFiles } = await build({ stdin: { contents: "export * from './local-copy'; export * from './outbox';", resolveDir: fileURLToPath(new URL('../src/app/core/', import.meta.url)), loader: 'ts' }, bundle: true, format: 'esm', write: false });
+const { outputFiles } = await build({ stdin: { contents: "export * from './local-copy'; export * from './outbox'; export * from '../features/plugins/page-facts';", resolveDir: fileURLToPath(new URL('../src/app/core/', import.meta.url)), loader: 'ts' }, bundle: true, format: 'esm', write: false, nodePaths: [fileURLToPath(new URL('../node_modules', import.meta.url))] });
 writeFileSync(out, outputFiles[0].text);
-const { cleaned, mayKeep, toDrop, readyNow, mayWait, Outbox } = await import(pathToFileURL(out).href);
+const { cleaned, mayKeep, toDrop, readyNow, mayWait, Outbox, rowsOf, filled, PageFacts } = await import(pathToFileURL(out).href);
 const secret = m => m === 'plutus';
 
 test('a module that declares nothing keeps nothing', () => {
@@ -91,4 +91,31 @@ test('a full disk is not told as saved', async () => {
   const box = new Outbox({ load: async () => undefined, save: async () => { throw new Error('full'); } }, () => {});
   assert.equal(await box.add({ op: 'a', module: 'x', method: 'POST', url: '/', at: '2026-12-24T10:00:00Z' }), false);
   assert.equal(box.count, 0);
+});
+
+test('what opens from a list: one address for every row, and for every value of a list', () => {
+  const day = { days: [{ items: [{ id: 'a b', photos: ['1', '2'] }] }, { items: [{ id: 'c' }] }], area: { value: 'x' } };
+  assert.deepEqual(rowsOf(day, 'days.items').map(r => r.id), ['a b', 'c']);
+  assert.deepEqual(rowsOf([{ id: 1 }], ''), [{ id: 1 }]);
+  const [first, second] = rowsOf(day, 'days.items');
+  assert.deepEqual(filled('/api/x/{id}', first), ['/api/x/a%20b']);
+  assert.deepEqual(filled('/f/{photos}?size=thumb', first), ['/f/1?size=thumb', '/f/2?size=thumb']);
+  assert.deepEqual(filled('/f/{photos}', second), []);                     // no picture, no address
+});
+
+test('missing data is never told as empty', () => {
+  const f = new PageFacts(), off = { status: 0, ok: false };
+  f.ask(); f.ask();
+  f.note('/meta', { status: 200, ok: true, at: 5, old: true });
+  assert.equal(f.nothing(), false);                                        // something is still on its way
+  f.note('/pieces?limit=5', off);
+  assert.deepEqual([f.nothing(), f.part()], [true, 'offline']);            // the labels alone are not a page
+  f.ask(); f.note('/pieces?limit=1000', { status: 200, ok: true, at: 9, old: true });
+  assert.deepEqual([f.nothing(), f.part(), f.old(), f.at()], [false, '', true, 5]);     // the same list, read in another way
+  f.ask(); f.note('/outfits', { status: 503, ok: false });
+  assert.deepEqual([f.nothing(), f.part()], [false, 'down']);              // it explains itself on its page
+  f.ask(); f.note('/outfits', { status: 404, ok: false });
+  assert.equal(f.part(), '');                                              // answered: there is none
+  f.ask(); f.note('/extra', off, true);
+  assert.equal(f.part(), '');                                              // not needed by the page
 });

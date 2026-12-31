@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, ef
 import { IconComponent, SpinnerComponent } from '../../ui';
 import { PluginsService } from './plugins.service';
 import { TrPipe } from '../../core/i18n';
+import { PageFacts } from './page-facts';
 
 /**
  * Mounts one plugin custom element (page or widget): loads the module bundle, creates `<element>`, sets
@@ -19,13 +20,18 @@ import { TrPipe } from '../../core/i18n';
       @case ('error') { <div class="st"><hx-icon name="alert" [size]="20" /><span>{{ "Not available at the moment" | tr }}</span>
         <button class="retry" (click)="mount(true)">{{ "Try again" | tr }}</button></div> }
     }
-    <div #slot class="slot" [hidden]="state() !== 'ready'"></div>`,
+    @if (state() === 'ready' && facts.nothing()) {
+      <div class="st"><hx-icon name="offline" [size]="20" /><b>{{ "You are offline" | tr }}</b><span>{{ "I have no copy of this here yet: I take it as soon as you are connected." | tr }}</span>
+        <button class="retry" (click)="again()">{{ "Try again" | tr }}</button></div>
+    }
+    <div #slot class="slot" [hidden]="state() !== 'ready' || facts.nothing()"></div>`,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
     .slot { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .slot > * { flex: 1; min-height: 0; }
     .st { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3);
           font-size: 13px; text-align: center; padding: 16px; min-height: 80px; }
+    .st b { color: var(--text); font-size: 15px; }
     .retry { color: var(--accent); font-weight: 500; font-size: 12.5px; }
   `],
 })
@@ -39,6 +45,9 @@ export class PluginOutletComponent implements OnDestroy {
   private slot = viewChild.required<ElementRef<HTMLElement>>('slot');
   private el: (HTMLElement & { host?: object; ctx?: object }) | null = null;
   private mounted = '';
+  /** What the element could read: a page without network says of when its data is, and never that there is none. */
+  readonly facts = new PageFacts();
+  private params = '';
 
   constructor() {
     effect(() => {
@@ -48,7 +57,11 @@ export class PluginOutletComponent implements OnDestroy {
     });
     effect(() => {
       const ctx = this.ctx();
-      untracked(() => { if (this.el) this.el.ctx = ctx; });
+      untracked(() => {
+        const params = JSON.stringify((ctx as { params?: object }).params ?? {});
+        if (params !== this.params) { this.params = params; this.facts.clear(); }
+        if (this.el) this.el.ctx = ctx;
+      });
     });
   }
 
@@ -57,8 +70,7 @@ export class PluginOutletComponent implements OnDestroy {
     const info = this.plugins.modules().get(module);
     if (!this.plugins.catalog()) { this.state.set('loading'); return; }
     if (!customElements.get(element)) {
-      if (info && !info.online) { this.state.set('offline'); return; }
-      this.state.set('loading');
+      this.state.set('loading');            // a module that is off opens too, with what this device kept of it
       if (force) await this.plugins.refreshCatalog(true);
       const ok = await this.plugins.loadBundle(module);
       if (module !== this.module() || element !== this.element()) return;   // another page was opened meanwhile: it draws itself
@@ -70,13 +82,16 @@ export class PluginOutletComponent implements OnDestroy {
     if (this.mounted === `${module}|${element}` && this.el) { this.state.set('ready'); return; }
     this.slot().nativeElement.replaceChildren();
     const el = document.createElement(element) as HTMLElement & { host?: object; ctx?: object };
-    el.host = this.plugins.host(module);
+    this.facts.clear();
+    el.host = this.plugins.host(module, this.facts);
     el.ctx = this.ctx();
     this.slot().nativeElement.appendChild(el);
     this.el = el;
     this.mounted = `${module}|${element}`;
     this.state.set('ready');
   }
+
+  again(): void { (this.el?.host as { readAgain?: () => void } | undefined)?.readAgain?.(); }
 
   ngOnDestroy(): void { this.el?.remove(); this.el = null; }
 }

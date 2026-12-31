@@ -10995,5 +10995,13 @@
   "Secret": "Segreto",
   "The key is good but it may not read the voices: on the service's site give it the permission «Voices: Read», then try again.": "La chiave è buona ma non può leggere le voci: sul sito del servizio dalle il permesso «Voices: Read», poi riprova.",
   "Trying the key…": "Provo la chiave…",
-  "Already set. Copies made before a change still open only with the phrase of then.": "Già impostata. Le copie fatte prima di un cambio si aprono ancora solo con la frase di allora."
+  "Already set. Copies made before a change still open only with the phrase of then.": "Già impostata. Le copie fatte prima di un cambio si aprono ancora solo con la frase di allora.",
+  "I have no copy of this here yet: I take it as soon as you are connected.": "Qui non ne ho ancora una copia: la prendo appena torna la connessione.",
+  "I cannot read it right now": "Adesso non riesco a leggerlo",
+  "It does not answer: nothing is lost, I look again when you press.": "Non risponde: non si è perso niente, riprovo quando premi.",
+  "Your outfits are not on this device yet.": "I tuoi outfit non sono ancora su questo dispositivo.",
+  "You are offline: this is what I had kept ({0}).": "Sei offline: questo è quello che avevo salvato ({0}).",
+  "today at {0}": "oggi alle {0}",
+  "It does not answer right now: this is what I had kept ({0}).": "Adesso non risponde: questo è quello che avevo salvato ({0}).",
+  "A part is not here yet.": "Una parte non è ancora qui."
 }

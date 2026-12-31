@@ -38,13 +38,13 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 try:
     from hestia_common import tiles
     from hestia_common.day_steps import step
-    from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+    from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 except ModuleNotFoundError:  # local run outside Docker
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
     from hestia_common import tiles
     from hestia_common.day_steps import step
-    from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+    from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 
 logger = logging.getLogger("hestia_scout.ui")
 
@@ -74,8 +74,11 @@ plugin = PluginClient("scout", title="House hunting", icon="home", color="amber"
 plugin.webui(
     offline=on_device(ready=[
         "/api/ui/listings?sort=best&offset=0&limit=60",
+        "/api/ui/listings?sort=best&offset=0&limit=60&flag=favorite",
+        "/api/ui/listings?sort=best&offset=0&limit=60&flag=discarded",
         "/api/ui/overview",
-        "/api/ui/stats"], prices=True),
+        "/api/ui/stats"], each=[each_of("/api/ui/listings?sort=best&offset=0&limit=60", "/api/ui/listings/{id}"),
+                                each_of("/api/ui/listings?sort=best&offset=0&limit=60&flag=favorite", "/api/ui/listings/{id}")], prices=True),
     entry="scout.js", api_prefix="/api/ui/",
     pages=[
         page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20, tile={"source": "/api/ui/tile", "rank": 60},

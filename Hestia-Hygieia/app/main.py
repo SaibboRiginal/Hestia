@@ -34,7 +34,7 @@ from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
 from hestia_common.day_steps import capabilities as day_capabilities, day_router
-from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.typed_numbers import typed_number
 from hestia_common.transfer import StoreSection, Transfer
@@ -695,7 +695,10 @@ ui.webui(
         f"{API}/routines?archived=false",
         f"{API}/journal?area=face",
         f"{API}/shopping",
-        f"{API}/works"], hide=["price", "price_per_use", "budget"], writes=[
+        f"{API}/works"], each=[
+            each_of(f"{API}/products", f"{API}/products/{{id}}", pictures=[f"{API}/products/{{id}}/photo?size={size}&v={{photo}}" for size in ("thumb", "medium")]),
+            each_of(f"{API}/routines?archived=false", f"{API}/routines/{{id}}"),
+            each_of(f"{API}/meta", f"{API}/journal?area={{value}}", rows="diary_areas")], hide=["price", "price_per_use", "budget"], writes=[
             f"POST {API}/routines/*/done", f"DELETE {API}/routines/*/done", f"POST {API}/routines/*/tick",
             f"POST {API}/routines/*/skip", f"DELETE {API}/logs/*", f"POST {API}/quick/routine/*",
             f"DELETE {API}/quick/routine/*", f"POST {API}/quick/product/*", f"DELETE {API}/quick/product/*",

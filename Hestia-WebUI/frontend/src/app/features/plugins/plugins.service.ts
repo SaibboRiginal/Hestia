@@ -12,7 +12,8 @@ import { CentralSettingsApi, apiError } from '../settings/central-settings.api';
 import {
   Dashboard, DashboardItem, PluginBundle, PluginCatalog, PluginModule, PluginPage, PluginWidget, QuickActionDef, WidgetSize, SideGroup, SideLink, SideMonth,
 } from './plugins.types';
-import { cleaned, mayKeep, readyNow } from '../../core/local-copy';
+import { cleaned, filled, mayKeep, readyNow, rowsOf } from '../../core/local-copy';
+import { PageFacts } from './page-facts';
 import { kvStore } from '../../core/kv-store';
 import { Outbox, Sent, Waiting, mayWait } from '../../core/outbox';
 import { phoneApp } from '../../core/phone-app';
@@ -34,7 +35,7 @@ export const CFG = {
 
 export const SIZE_SPAN: Record<WidgetSize, { c: number; r: number }> = { s: { c: 1, r: 1 }, m: { c: 2, r: 1 }, l: { c: 2, r: 2 }, xl: { c: 4, r: 2 } };
 
-type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline';
+type HostEvent = 'refresh' | 'theme' | 'visible' | 'hidden' | 'online' | 'offline' | 'read';
 const BASE = '/api/webui/plugins';
 /** The page waits this long for the true answer; then it opens with the copy and changes when the answer comes. */
 const SOON_MS = 150;
@@ -385,14 +386,15 @@ export class PluginsService {
   private touch(module: string): void { this.changedAt.set(module, Date.now()); this.changed.update(c => ({ module, n: c.n + 1 })); }
 
   async call<T = unknown>(module: string, method: string, path: string, opts: { query?: Record<string, unknown>; body?: unknown } = {}):
-      Promise<{ status: number; ok: boolean; data: T; error?: string }> {
+      Promise<Answer<T>> {
     const url = address(module, path, opts.query);
     const verb = method.toUpperCase();
     await this.outbox.ready;                                               // a page draws what waits together with the answer
     const rule = this.bundles().get(module)?.offline;
     const keep = verb === 'GET' && mayKeep(rule, path);
     const kept = keep ? await this.copy.get(url) : null;
-    const old = kept && { status: 200, ok: true, data: kept.data as T };
+    const old: Answer<T> | null = kept && { status: 200, ok: true, data: kept.data as T, at: kept.at };
+    const copyOf = (r: Answer<T>): Answer<T> => old && nobody(r.status) ? { ...old, old: true } : r;      // nobody answers: the copy, and the page says of when it is
     // The owner's marks of the day are not lost without network: they wait here and leave by themselves, once.
     // Not one with a price in it: money never stays on the device, not even while it waits.
     const money = rule?.hide.some(k => (opts.body as Record<string, unknown> | undefined)?.[k] != null && (opts.body as Record<string, unknown>)[k] !== '');
@@ -404,7 +406,7 @@ export class PluginsService {
       }
       if (await this.outbox.add(row)) return { status: 202, ok: false, data: null as T, error: tr('Saved here: I send it as soon as you are connected') };
     }
-    if (!this.connection.online()) return old ?? { status: 0, ok: false, data: null as T, error: tr('You are offline') };
+    if (!this.connection.online()) return copyOf({ status: 0, ok: false, data: null as T, error: tr('You are offline') });
     // Read again after a change found in the background: that answer, whole, is already here.
     const news = this.news.get(url);
     if (news && news.at > Date.now() - 4000 && news.at > (this.changedAt.get(module) ?? 0)) return { status: 200, ok: true, data: news.data as T };
@@ -413,9 +415,9 @@ export class PluginsService {
     if (!keep) return live;
     void live.then(r => { if (r.ok) void this.copy.put(url, module, cleaned(r.data, rule!, m => this.keepsNothing(m))); });
     // What the owner changed here after the copy was made is not in it: the page waits for the true answer.
-    if (!old || (this.changedAt.get(module) ?? 0) >= kept!.at) { const r = await live; return r.status === 0 && old ? old : r; }
+    if (!old || (this.changedAt.get(module) ?? 0) >= kept!.at) return copyOf(await live);
     const first = await Promise.race([live, new Promise<null>(res => setTimeout(() => res(null), SOON_MS))]);
-    if (first) return first.status === 0 ? old : first;
+    if (first) return copyOf(first);
     const slow = setTimeout(() => void this.connection.look(), 2500);
     void live.then(r => {
       clearTimeout(slow);
@@ -426,11 +428,13 @@ export class PluginsService {
     return old;
   }
 
-  /** The app of phone and tablet takes, while it is connected, the pages never opened yet and the day of tomorrow. */
+  /** What the pages need without network is taken while there is one, opened or not (Marko 2026-12-31): the day of
+   *  tomorrow, every outfit, person, product and house of the lists, their pictures, the files of the pages. In the app
+   *  of phone and tablet and in the browser alike. */
   private preparedAt = 0;
   private preparing = false;
   async prepare(): Promise<void> {
-    if (!phoneApp || this.preparing || !this.connection.online() || this.waiting() || Date.now() - this.preparedAt < 30 * 60_000) return;
+    if (this.preparing || !this.connection.online() || this.waiting() || Date.now() - this.preparedAt < 30 * 60_000) return;
     this.preparing = true;
     const start = Date.now();
     try {
@@ -448,8 +452,52 @@ export class PluginsService {
           if (r.ok) await this.copy.put(url, b.module, cleaned(r.data, b.offline!, m => this.keepsNothing(m)));
         }
       }
+      if (!phoneApp) navigator.serviceWorker?.controller?.postMessage('take');           // the app takes its files by itself
+      for (const b of [...this.bundles().values()].filter(x => x.offline?.each?.length && x.online !== false)) await this.prepareEach(b);
+      if (!this.connection.online()) return;
       this.preparedAt = Date.now();
     } finally { this.preparing = false; }
+  }
+
+  /** What opens from the rows of the lists: only what is missing, changed since, or older than a day. */
+  private async prepareEach(b: PluginBundle): Promise<void> {
+    const rule = b.offline!, wanted: string[] = [], pictures: string[] = [];
+    for (const e of rule.each!) {
+      const [path, query] = (readyNow([e.source])[0] ?? '').split('?');
+      const list = await this.copy.get(address(b.module, path, Object.fromEntries(new URLSearchParams(query))));
+      const mine = (r: Record<string, unknown>) => Object.entries(e.where ?? {}).every(([k, v]) => r[k] === v);
+      for (const row of list ? rowsOf(list.data, e.rows).filter(mine).slice(0, 1500) : []) {
+        const changed = Date.parse(String(row['updated_at'] ?? '')) || 0;
+        for (const a of e.take.flatMap(t => filled(t, row))) {
+          const [p, q] = a.split('?'), at = await this.copy.at(address(b.module, p, Object.fromEntries(new URLSearchParams(q))));
+          if (mayKeep(rule, p) && (!at || at < changed || at < Date.now() - DAY_MS)) wanted.push(a);
+        }
+        pictures.push(...(e.pictures ?? []).flatMap(t => filled(t, row)));
+      }
+    }
+    await this.few(wanted, async a => {
+      const [p, q] = a.split('?'), url = address(b.module, p, Object.fromEntries(new URLSearchParams(q)));
+      const r = await this.ask(b.module, 'GET', url, undefined);
+      if (r.ok) await this.copy.put(url, b.module, cleaned(r.data, rule, m => this.keepsNothing(m)));
+    });
+    // Pictures weigh: at home, or on Wi-Fi. The worker keeps them, and answers at once for those already here.
+    const wifi = (navigator as { connection?: { type?: string } }).connection?.type === 'wifi';
+    if ((this.connection.place() !== 'home' && !wifi) || typeof caches === 'undefined' || !(phoneApp || navigator.serviceWorker?.controller)) return;
+    const here = await caches.open('hestia-pictures-v1');
+    await this.few([...new Set(pictures)], async p => {
+      const url = this.picture(b.module, p), bare = new URL(url, document.baseURI);
+      bare.searchParams.delete('token');
+      if (!await here.match(bare.href)) await fetch(url).then(r => r.arrayBuffer()).catch(() => undefined);
+    });
+  }
+  /** Four at a time, while the site is connected: his own page is served first. */
+  private async few(list: string[], one: (x: string) => Promise<unknown>): Promise<void> {
+    const queue = [...new Set(list)];
+    await Promise.all(Array.from({ length: 4 }, async () => { for (let x; (x = queue.shift()) && this.connection.online();) await one(x); }));
+  }
+  private picture(module: string, path: string): string {
+    const token = this.auth.getToken();
+    return `${BASE}/${encodeURIComponent(module)}/image?path=${encodeURIComponent(path)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
   }
 
   /** What waits for the network, in order (core/outbox.ts). */
@@ -518,17 +566,25 @@ export class PluginsService {
     }
   }
 
-  host(module: string): object {
+  /** `facts` = what this page could read (page-facts.ts): the frame and the kit say what is missing. */
+  host(module: string, facts = new PageFacts()): object {
     const svc = this;
     const tone = (t?: string) => (t === 'success' || t === 'danger' || t === 'warning' ? t : 'info') as 'info' | 'success' | 'danger' | 'warning';
     return {
       sdk: '1',
       module,
-      api: (method: string, path: string, opts?: { query?: Record<string, unknown>; body?: unknown }) => svc.call(module, method, path, opts),
-      image: (path: string) => {
-        const token = svc.auth.getToken();
-        return `${BASE}/${encodeURIComponent(module)}/image?path=${encodeURIComponent(path)}${token ? `&token=${encodeURIComponent(token)}` : ''}`;
+      api: async (method: string, path: string, opts?: { query?: Record<string, unknown>; body?: unknown; optional?: boolean }) => {
+        if (method.toUpperCase() !== 'GET') return svc.call(module, method, path, opts);
+        facts.ask();
+        const r = await svc.call(module, method, path, opts);
+        const was = facts.part();
+        facts.note(address(module, path, opts?.query), r, opts?.optional);
+        if (facts.part() !== was) svc.emit(module, 'read');
+        return r;
       },
+      missing: () => facts.part(),
+      readAgain: () => { void svc.connection.look(); svc.emit(module, 'refresh'); },
+      image: (path: string) => svc.picture(module, path),
       upload: (opts?: { accept?: string; maxSide?: number; multiple?: boolean; capture?: boolean }) =>
         pickFiles(opts, (name: string, why: 'big' | 'unreadable') => svc.toasts.error(why === 'big' ? tr('«{0}» is too big, at most {1} MB', name, MAX_FILE_MB) : tr('I cannot read «{0}»', name))),
       navigate: (page: string, params?: Record<string, string>, other?: string) =>
@@ -584,6 +640,12 @@ export class PluginsService {
     };
   }
 }
+
+/** An answer of a module; `at` = when the copy shown was taken, `old` = it is shown because nobody answers now. */
+export interface Answer<T> { status: number; ok: boolean; data: T; error?: string; at?: number; old?: boolean }
+const DAY_MS = 86_400_000;
+/** The module, or the way to it, does not answer. */
+const nobody = (status: number) => status === 0 || (status >= 502 && status <= 504);
 
 /** The address of a module's call: a page and `prepare()` must write it the same way, the copy is found by it. */
 function address(module: string, path: string, query: Record<string, unknown> = {}): string {
