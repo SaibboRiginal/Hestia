@@ -1321,7 +1321,7 @@ components:
           type: string
         limit:
           type: integer
-          default: 12
+          default: 50
           minimum: 1
           maximum: 50
         city:
@@ -2065,6 +2065,18 @@ paths:
       responses:
         "200":
           description: List of records
+
+  /api/archive/{domain}/read-again:
+    post:
+      tags: [Archive — Records]
+      summary: Reopen the records an older reader evaluated
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - {name: domain, in: path, required: true, schema: {type: string}}
+        - {name: reader, in: query, required: true, schema: {type: integer}, description: "reopens what has ai_evaluation.reader below this, or none"}
+      responses:
+        "200": {description: "{status, reopened}"}
 
   /api/archive/{record_id}:
     patch:
@@ -7891,7 +7903,7 @@ paths:
       parameters:
         - {name: key, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: listing detail}
+        "200": {description: "listing detail: also energy_class, consumption_kwh_m2, certificate, plans[], videos[], surfaces[], and page_read (false = only the email was read)"}
         "404": {description: not found}
     patch:
       tags: [Scout]
@@ -7991,7 +8003,7 @@ paths:
               $ref: "#/components/schemas/RealEstateSearchRequest"
       responses:
         "200":
-          description: "{text (one line per house, linked), domain, count, display (Telegram card)}"
+          description: "{text (one line per house, linked, with what it has), domain, count (given here), total (how many match), display (Telegram card)}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  CHRONOS — 19007
@@ -8797,6 +8809,15 @@ paths:
       responses:
         "200": {description: "{this{role, hardware}, nodes[], brain_on}"}
 
+  /api/setup/address:
+    get:
+      tags: [Hephaestus]
+      summary: "This machine's address in the home network, as the installer read it (for the app of phone and tablet)"
+      servers:
+        - url: http://localhost:19010
+      responses:
+        "200": {description: "{lan_ip} (empty = not known)"}
+
   /api/setup/machines/pair:
     post:
       tags: [Hephaestus]
@@ -8916,7 +8937,7 @@ paths:
       servers:
         - url: http://localhost:19010
       responses:
-        "200": {description: "{on, url, phase (start|download|address|ready|error), detail?}"}
+        "200": {description: "{on, url, app_link? (the phone app already pointing here), phase (start|download|address|ready|error), detail?}"}
     post:
       tags: [Hephaestus]
       summary: "Turn the Cloudflare quick tunnel to the WebUI on or off; on answers at once, a thread downloads the cloudflared image (a job in Download) and starts it, GET tells the phase"
@@ -14357,14 +14378,25 @@ paths:
       responses:
         "200": {description: "{signed, sign, key}; signed = JSON {kind: files, version, files: [[path, sha256, size]]}"}
 
+  /connect:
+    get:
+      tags: [WebUI]
+      summary: "Open: leads to the published phone app, already pointing to this Hestia (the way from outside, signed; the home address only to who asks from home)"
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [it, en]}}
+      responses:
+        "302": {description: "to the app"}
+
   /api/webui/app/way:
     get:
       tags: [WebUI]
-      summary: "Phone app: signed address of the way from outside home (null = closed) and the bot's name"
+      summary: "Phone app: signed address of the way from outside home (null = closed), the bot's name, the address at home as a number"
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{way: {signed, sign} | null, bot}"}
+        "200": {description: "{way: {signed, sign} | null, bot, home}"}
     post:
       tags: [WebUI]
       summary: "Phone app: opens the way from outside home (waits up to 40 s)"
@@ -14386,25 +14418,35 @@ paths:
     post:
       tags: [WebUI]
       summary: A new device asks to enter (no token required)
-      description: "Body {name, kind: computer|laptop|phone|tablet, client: site|app, key?: public key of the app (SPKI, base64)}. At most a few waiting requests, ten minutes each."
+      description: "Body {name, kind: computer|laptop|phone|tablet, client: site|app, key?: public key of the app (SPKI, base64), was?: id it had before (a hint for who approves)}. At most a few waiting requests, ten minutes each."
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{request_id, number, claim}"}
+        "200": {description: "{request_id, number, claim, codes: false = no code can help}"}
         "429": {description: "too many devices are waiting"}
   /api/webui/devices/ask/{id}:
     post:
       tags: [WebUI]
       summary: What became of the request (no token required)
-      description: "Body {claim, code?}. code = authenticator or recovery code, when no other device can approve."
+      description: "Body {claim, code?}. code = the authenticator's, once approved (status code); before, a recovery code (at home also the authenticator's)."
       servers:
         - url: http://localhost:19015
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{status: waiting | refused | approved, device_id?, token?}"}
+        "200": {description: "{status: waiting | refused | code (approved, the code is missing) | approved, device_id?, token?}"}
         "403": {description: "the code is not right, or it was already used"}
         "404": {description: "expired: ask again"}
+  /api/webui/devices/back:
+    post:
+      tags: [WebUI]
+      summary: A recognised browser takes back its secret from its own cookie (no token required, only this site's pages)
+      description: "Body {forget: bool}. forget = the cookie is erased (logout)."
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{status: ok | unknown, device_id, token}"}
+        "403": {description: "not asked by a page of this site"}
   /api/webui/devices:
     get:
       tags: [WebUI]
@@ -14412,14 +14454,39 @@ paths:
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, devices, waiting}"}
+        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, bot, devices (with online), waiting}"}
+  /api/devices/answer/{id}:
+    post:
+      tags: [WebUI]
+      summary: A button of the notice «A new device asks to enter» (internal network only)
+      description: "Body {word, number}. The right number approves, a wrong or empty one refuses."
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "already answered or expired"}
+  /api/devices/block/{id}:
+    post:
+      tags: [WebUI]
+      summary: The button «Block it» of the notice «A device entered» (internal network only)
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "no longer in the list"}
   /api/webui/devices/{path}:
     post:
       tags: [WebUI]
       summary: Everything else of Devices and access
       description: >-
-        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?} · waiting/{id}/refuse ·
-        {id}/block {telegram, tunnel, others} · {id}/unblock {code} · telegram/resume {code} · ticket (one-use, 60 s, for
+        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {same?: a device of can_be} · waiting/{id}/refuse ·
+        {id}/block {telegram, tunnel, others} · {id}/unblock {code?} · {id}/join {with} · telegram/resume {code?} (code only when an authenticator is linked) · ticket (one-use, 60 s, for
         the chat's WebSocket) · authenticator {code?} · authenticator/confirm {code} → {recovery}. PUT {id} {name} renames,
         DELETE {id} removes.
       servers:
@@ -14740,7 +14807,7 @@ paths:
             default: 72
       responses:
         "200":
-          description: "{token, public_url, expires_in_seconds, lifetime_hours}"
+          description: "{token, public_url, expires_in_seconds, lifetime_hours}; {closed: true} once a device is recognised (a code opens nothing)"
 
   /api/webui/admin/revoke-token:
     servers:

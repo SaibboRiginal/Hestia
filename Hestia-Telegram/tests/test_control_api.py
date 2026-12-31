@@ -249,3 +249,7 @@ def test_connect_me_opens_the_way_and_gives_the_app(monkeypatch):
     assert shown.rows[0][0].url == "https://app.example/#way=x"
     monkeypatch.setattr(local_actions, "_webui", lambda *a, **k: {"ready": False})
     assert local_actions._connect(1, {}).actions[0].tool == "connect"
+    # Once a device is recognised a login code opens nothing: the same answer as «Connect me», never a dead link.
+    monkeypatch.setattr(local_actions, "_webui", lambda m, path, **k: {"closed": True} if path == "generate-token"
+                        else {"ready": True, "told": True, "link": "https://app.example/#way=x"})
+    assert local_actions._webui_token(1, {}).rows[0][0].url == "https://app.example/#way=x"

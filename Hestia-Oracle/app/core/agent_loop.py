@@ -34,6 +34,7 @@ import requests
 
 from core.services import prompt_config
 from core.services import stream_emitter as _stream_emitter
+from core.services.model_names import tool_label
 from core.services import llm_bus as _llm_bus
 from core.services import llm_stats as _llm_stats
 from core.services import prefix_watch as _prefix_watch
@@ -427,6 +428,40 @@ def _shape_tool_result(result: Any, max_chars: int, ref: str = "") -> tuple[str,
             f"result, never present it as complete. {rest}]"), shaped
 
 
+# Tools whose arguments are not filters over the owner's things: no note about them.
+_NO_FILTER_TOOLS = frozenset({RESULT_MORE_TOOL, "module_manual", "ask_user", "oracle.logs_query"})
+_NOT_FILTERS = frozenset({"limit", "page", "offset", "sort_by", "sort_order", "part", "ref"})
+
+
+def _rows_of(result: Any) -> list | None:
+    """The list a reading tool answered with (the longest when there are more), None when it has none."""
+    if isinstance(result, list):
+        return result
+    if not isinstance(result, dict):
+        return None
+    lists = [v for v in result.values() if isinstance(v, list)]
+    return max(lists, key=len) if lists else None
+
+
+def result_limits(name: str, writes: bool, params: dict | None, result: Any) -> str:
+    """What a reading call left out, next to its result, for every tool of every module: the filters it was called
+    with, and that finding nothing here proves nothing (real chats 2026-12-28 and 29: «the list» answered three times
+    with the filter of the question before, six empty searches told as «no tunnel is configured»)."""
+    if writes or name in _NO_FILTER_TOOLS:
+        return ""
+    rows = _rows_of(result)
+    count = result.get("count") if isinstance(result, dict) else None
+    count = count if isinstance(count, int) and not isinstance(count, bool) else None
+    if rows is None and count is None:
+        return ""
+    used = {k: v for k, v in (params or {}).items() if k not in _NOT_FILTERS and v not in (None, "", [], {}, False)}
+    shown = json.dumps(used, ensure_ascii=False, default=str)[:200] if used else ""
+    if count == 0 or (count is None and not rows):
+        return (f"\n[nothing matches{' ' + shown if shown else ''} in this tool only: it does not prove that the thing does "
+                "not exist. Try without filters, other words or another module (module_manual) before you say so.]")
+    return f"\n[only what matches {shown}, not everything: to see them all call it again without these.]" if shown else ""
+
+
 def _result_more_tool(store: dict[str, str], part_chars: int) -> ToolDefinition:
     """Turn tool: a piece of a tool result that was shortened, from the copy kept for this turn (no new call to
     the module, no extra side effect)."""
@@ -652,6 +687,11 @@ def _run_agent_loop(
             dynamic_sections=dynamic_parts,
         )
         return result
+
+    def _title_of(name: str) -> str:
+        """The tool as people call it, for the trace the clients draw."""
+        title = str(getattr(tool_map.get(name), "title", "") or "")
+        return tr(title) if title and title != name else tool_label(name)
 
     final_answer = ""
     final_tokens: list[str] = []
@@ -934,6 +974,7 @@ def _run_agent_loop(
                         content=f"Calling {tc.get('name', '?')}...",
                         turn=turn,
                         tool_name=tc.get("name", ""),
+                        title=_title_of(tc.get("name", "")),
                     ))
 
             # While the owner's turn waits for its tools, the model calls those modules make go ahead of
@@ -962,6 +1003,9 @@ def _run_agent_loop(
                 # (never for result_more itself: its pieces are already the kept copy).
                 _ref = "" if tn == RESULT_MORE_TOOL else f"r{len(_full_results) + 1}"
                 result_trunc, _shaped = _shape_tool_result(result_raw, _result_chars, _ref)
+                _tdef = tool_map.get(tn)
+                if ok:
+                    result_trunc += result_limits(tn, bool(getattr(_tdef, "writes", False)), r.get("params"), result_raw)
                 chars = len(_shaped.full)
                 if _ref and (_shaped.cut or len(_shaped.full) > _STUB_KEEP_MIN_CHARS):
                     _full_results[_ref] = _shaped.full   # also uncut ones: a later stub points here
@@ -986,6 +1030,7 @@ def _run_agent_loop(
                         content=result_preview,
                         turn=turn,
                         tool_name=tn,
+                        title=_title_of(tn),
                         metadata={
                             "ok": ok,
                             "duration_ms": dur,
@@ -1005,7 +1050,6 @@ def _run_agent_loop(
                 scratchpad.append(ScratchMessage("tool", _tool_scratch, turn, ref=_ref))
 
                 # Log for post-answer summary
-                _tdef = next((t for t in tools if t.name == tn), None)
                 tool_log.append({
                     "tool": tn,
                     "ok": ok,
@@ -1085,16 +1129,19 @@ def _run_agent_loop(
                         len(raw_response or ""), len(clean or ""),
                         json.dumps(clean[:120], ensure_ascii=False))
 
-            # After tools have been called, the next text response means the
-            # model is done reasoning.  Fall through to streaming final-prompt
-            # path so the model formats tool results into a user-facing answer.
+            # After tools have been called, the next text is the answer: it was written with the results, the persona and
+            # the rules in front. Asked a second time it cost one more request at every turn and could say something
+            # else (real chat 2026-12-29: «it has the balcony» became «it does not say»). Empty = the final prompt below.
             if tool_log:
+                if clean:
+                    final_answer, final_tokens = clean, [clean]
                 logger.info(
                     "event=agent_loop_final_answer_after_tools turn=%s tool_calls=%s "
                     "text_preview=%s",
                     turn, len(tool_log), clean[:100],
                 )
-                # fall through to streaming path below (don't break yet)
+                if clean:
+                    break
 
             # Early exit when NO tools called yet: require consecutive
             # no-tool turns before giving up.

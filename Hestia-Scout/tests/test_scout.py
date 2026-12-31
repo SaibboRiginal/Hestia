@@ -104,7 +104,7 @@ class TestScoutSchemas:
     def test_real_estate_search_request_defaults(self):
         from tools.schemas import RealEstateSearchRequest
         req = RealEstateSearchRequest()
-        assert req.limit == 12
+        assert req.limit == 50      # «the list» = all of them
         assert req.nearby is False
         assert req.radius_km == 20.0
 
@@ -192,3 +192,23 @@ class TestListingDisplay:
         assert row["title"] == "Bilocale Navigli" and row["url"] == "https://example.org/1"
         assert row["meta"][:2] == ["250.000 €", "60 m²"] and "Milano" in row["meta"]
         assert svc.display_of([])["lines"] == ["Nessuna casa trovata."]
+
+
+@pytest.mark.unit
+def test_the_list_says_how_many_there_are_and_what_each_has(monkeypatch):
+    """«The list of all the houses» gave one: the answer must say the total, and what was asked for (a balcony)."""
+    from tools.retrieval import ScoutRetrievalService
+    from tools.schemas import RealEstateSearchRequest
+    svc = ScoutRetrievalService("", "d", None)
+    houses = [{"title": f"Casa {n}", "url": f"https://example.org/{n}", "price": 100000 + n,
+               "specs": {"balcony_or_terrace": n == 1, "floor": "2"}} for n in range(60)]
+    monkeypatch.setattr(svc, "_fetch_archive_entities", lambda req: houses)
+    req = RealEstateSearchRequest()
+    found = svc.search_all(req)
+    text = svc.search_formatted(req, found[: req.limit], len(found))
+    assert len(found) == 60 and "50 di 60" in text and text.count("• [") == 50
+    assert text.count("Balcone o terrazzo") == 1 and "Non al piano terra" in text
+    card = svc.display_of(found[: req.limit], len(found))
+    assert card["subtitle"] == "60 trovate" and card["footer"] == "e altre 40"
+    only = svc.search(RealEstateSearchRequest(must=["balcony"]))
+    assert [h["title"] for h in only] == ["Casa 1"]

@@ -29,6 +29,7 @@ BATCH_COOLDOWN = "scout.batch.cooldown"
 LLM_TIMEOUT = "scout.llm.timeout"
 RECONCILE_EVERY_CYCLES = "scout.reconcile.every_cycles"
 ENRICHMENT_ENABLED = "scout.enrichment.enabled"
+DISCARDED_DAYS = "scout.discarded.keep_days"
 NOTIFY_ENABLED = "scout.notifications.enabled"
 NOTIFY_VOICE = "scout.notifications.voice"
 RETRY_FIRST = "scout.retry.first"
@@ -91,6 +92,8 @@ settings.declare([
     setting(ENRICHMENT_ENABLED, "Enrich from the listing page", "bool", True, group="Data maintenance",
             order=21,
             help="Opens the listing page to complete description and address and retries the ones left half done."),
+    setting(DISCARDED_DAYS, "Keep discarded houses", "int", 30, group="Data maintenance", min=0, max=3650, unit="days",
+            order=22, help="After this many days a discarded house leaves the page for good, and does not come back with the next emails. 0 = never."),
     setting(NOTIFY_ENABLED, "New houses", "bool", True, group="Notifications", order=29,
             help="A notice for every new house that looks like the ones you want, and when one gets cheaper."),
     # Same key as hestia_common.reminders.voice_setting: off, a list of houses reads badly aloud.

@@ -492,3 +492,12 @@ def test_recap_counts_today_and_lists_pending(center):
     facts = center.recap(today)
     assert facts["done"] == [{"text": "2 notifiche · importanti: Backup fallito"}]
     assert facts["missed"][0]["text"] == "In attesa di una tua risposta: Conferma impostazione"
+
+
+@pytest.mark.unit
+def test_buttons_that_are_only_an_offer_wait_for_no_answer():
+    from src.modules.notifications import answerable, asks
+    actions = [{"id": "block", "label": "Block it"}]
+    offer = {"actions": actions, "optional": True}
+    assert asks({"actions": actions}) and not asks(offer)
+    assert answerable(offer)   # seen by the device that just entered, «Block it» stays on Telegram

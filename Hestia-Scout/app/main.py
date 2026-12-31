@@ -174,6 +174,7 @@ def _run_one_cycle(trigger: str) -> dict:
     try:
         _cycle_state.update(running=True, last_trigger=trigger, last_error=None,
                             last_started=datetime.now(timezone.utc).isoformat(), last_ts=time.time())
+        worker.reopen_old_mails()
         waiting = worker.run_cycle() or 0
         _plan_retry(waiting)
         return {"status": "ok", "trigger": trigger, "waiting": waiting}
@@ -378,9 +379,11 @@ def list_tools():
 
 @api_app.post("/api/tools/real_estate/search")
 def search_real_estate(req: RealEstateSearchRequest):
-    items = retrieval_service.search(req)
-    text = retrieval_service.search_formatted(req, items)
-    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "display": retrieval_service.display_of(items)}
+    found = retrieval_service.search_all(req)
+    items, total = found[: req.limit], len(found)
+    text = retrieval_service.search_formatted(req, items, total)
+    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "total": total,
+            "display": retrieval_service.display_of(items, total)}
 
 
 @api_app.post("/api/module/maintenance/reconcile", response_model=ModuleMaintenanceResponse)
@@ -513,7 +516,10 @@ if _HAS_MCP:
 
     mcp_tools = [
         MCPTool(name="scout_search",
-                description="Search real estate listings by query, city, price range, surface, rooms.",
+                description=("The houses found in the listings' emails. «The list of the houses», «all of them», «how many are "
+                             "there» = call it with NO filter and give the whole list. City, price, surface, rooms and `must` "
+                             "only when the LATEST message asks for them, never carried over from an earlier question. "
+                             "`total` = how many match."),
                 parameters={
                     "type": "object",
                     "properties": {
@@ -527,7 +533,7 @@ if _HAS_MCP:
                         "surface_min": {"type": "number", "description": "At least these m²"},
                         "must": {"type": "array", "items": {"type": "string", "enum": ["balcony", "lift", "parking", "upstairs"]},
                                  "description": "Only houses whose listing says they have these (upstairs = not on the ground floor)"},
-                        "limit": {"type": "integer", "description": "Max results (default 12, max 50)"},
+                        "limit": {"type": "integer", "description": "Max results (default 50, the most it gives)"},
                     },
                 }, handler=_mcp_scout_search,
                 title="Search houses", method="POST", path="/api/tools/real_estate/search",

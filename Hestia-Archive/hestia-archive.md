@@ -331,3 +331,7 @@ Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feed
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the button of «Backup waiting» also names the card (`connection: "hecate.google"`): the site opens it and begins the sign-in, Telegram runs the command.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): `POST /api/backup/safety` (agenda `archive.safety_copy`, every 8 minutes) copies the database into `backups/safety/` when rows changed (`backup/safety.py`, last 3). At start `rescue.json`, left by Hephaestus after making a ruined database again, puts the newest copy that opens back in and tells the owner its hour; the old files stay in `backups/damaged-db/`.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`): `POST /api/entities` takes a new `location` like any other field; before, the first position of a house was kept for ever.
+
+**2026-12-31** (same dossier, v2.0): `POST /api/archive/{domain}/read-again?reader=N` puts back among the unevaluated the records whose `ai_evaluation.reader` is below N (or missing); the old evaluation stays on them.

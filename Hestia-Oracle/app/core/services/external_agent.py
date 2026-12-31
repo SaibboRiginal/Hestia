@@ -183,6 +183,9 @@ def call_tool(token: str, name: str, params: dict) -> dict:
                            "undo": result.get("undo") if ok and isinstance(result, dict) and result.get("undo")
                            else None, "asked": bool(ok and isinstance(result, dict) and result.get("asked")),
                            "params": dict(params or {})})
+    if ok:        # the filters used, or that an empty answer proves nothing: same words as the internal loop
+        from core.agent_loop import result_limits
+        preview += result_limits(name, bool(getattr(tool, "writes", False)), params, result)
     return {"ok": bool(ok), "result": preview, "tools_changed": _take_joined(run)}
 
 

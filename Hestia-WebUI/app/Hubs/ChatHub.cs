@@ -41,6 +41,7 @@ using Hestia.WebUI.Services;
 public class ChatHub : Hub
 {
     private readonly DeviceAccess _access;
+    private readonly OpenPages _pages;
     private readonly SessionManager _sessionManager;
     private readonly OracleStreamService _oracleStream;
     private readonly HubClient _hubClient;
@@ -54,6 +55,7 @@ public class ChatHub : Hub
 
     public ChatHub(
         DeviceAccess access,
+        OpenPages pages,
         SessionManager sessionManager,
         OracleStreamService oracleStream,
         HubClient hubClient,
@@ -61,6 +63,7 @@ public class ChatHub : Hub
         ILogger<ChatHub> logger)
     {
         _access = access;
+        _pages = pages;
         _sessionManager = sessionManager;
         _oracleStream = oracleStream;
         _hubClient = hubClient;
@@ -73,13 +76,14 @@ public class ChatHub : Hub
         var httpContext = Context.GetHttpContext();
         var token = httpContext?.Request.Query["access_token"].FirstOrDefault() ?? "";
 
-        if (httpContext is null || await _access.EnterAsync(httpContext, token) is null)
+        if (httpContext is null || await _access.EnterAsync(httpContext, token) is not { } entry)
         {
             _logger.LogWarning("event=signalr_auth_failed connection={Conn}", Context.ConnectionId);
             Context.Abort();
             return;
         }
 
+        _pages.Add(Context.ConnectionId, entry, Context.Abort);
         _logger.LogInformation("event=signalr_connected connection={Conn}", Context.ConnectionId);
         await base.OnConnectedAsync();
     }
@@ -89,6 +93,7 @@ public class ChatHub : Hub
         // The page went away: stop reading only. Oracle finishes and saves the answer; the page follows it again
         // with attach when it comes back.
         CancelStream(Context.ConnectionId);
+        _pages.Remove(Context.ConnectionId);
         _logger.LogInformation("event=signalr_disconnected connection={Conn}", Context.ConnectionId);
         await base.OnDisconnectedAsync(exception);
     }

@@ -65,6 +65,7 @@ public class AdminController : ControllerBase
     private readonly HubClient _hubClient;
     private readonly PublicUrlService _publicUrl;
     private readonly WayFromOutside _way;
+    private readonly DeviceRegistry _devices;
     private readonly ILogger<AdminController> _logger;
 
     public AdminController(
@@ -72,18 +73,22 @@ public class AdminController : ControllerBase
         HubClient hubClient,
         PublicUrlService publicUrl,
         WayFromOutside way,
+        DeviceRegistry devices,
         ILogger<AdminController> logger)
     {
         _tokenManager = tokenManager;
         _hubClient = hubClient;
         _publicUrl = publicUrl;
         _way = way;
+        _devices = devices;
         _logger = logger;
     }
 
     [HttpPost("generate-token")]
     public IActionResult GenerateToken([FromQuery] double? lifetimeHours = null)
     {
+        // From the first recognised device on a code opens nothing: whoever asks is told, instead of given a dead link.
+        if (_devices.Closed) return Ok(new { closed = true });
         var token = _tokenManager.GenerateToken();
         var hours = lifetimeHours is > 0 and <= 24 * 366 ? lifetimeHours.Value : 72;
         _tokenManager.SetActiveToken(token, hours);
@@ -133,7 +138,7 @@ public class AdminController : ControllerBase
         var url = await _way.OpenAsync(TimeSpan.FromSeconds(45));
         if (url.Length == 0) return Ok(new { ready = false, link = "", told = false });
         var word = _way.Word(url);
-        return Ok(new { ready = true, link = $"{DeviceAccess.AppUrl}#way={word}", told = await _way.TellDevicesAsync(word) });
+        return Ok(new { ready = true, link = WayFromOutside.AppLink(word, await _way.HomeAsync()), told = await _way.TellDevicesAsync(word) });
     }
 
     /// <summary>Get the current public-facing URL (auto-detected from Cloudflare tunnel).</summary>

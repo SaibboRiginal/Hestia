@@ -30,6 +30,7 @@ builder.Services.AddSingleton<LocalAccess>();
 builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
 builder.Services.AddSingleton<DoneOnce>();   // what a phone sends twice is done once
 builder.Services.AddSingleton<DeviceAccess>();
+builder.Services.AddSingleton<OpenPages>();   // who is online now
 builder.Services.AddSingleton<AppFiles>();
 builder.Services.AddTransient<WayFromOutside>();
 builder.Services.AddSingleton<PluginCatalog>();
@@ -198,7 +199,11 @@ using (var scope = app.Services.CreateScope())
         try
         {
             while (await timer.WaitForNextTickAsync(app.Lifetime.ApplicationStopping))
+            {
                 await RegisterOnHubAsync();
+                try { await app.Services.GetRequiredService<WayFromOutside>().FollowAsync(); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { logger.LogWarning("[🔄] event=way_follow_failed error={Error}", ex.Message); }
+            }
         }
         catch (OperationCanceledException) { /* shutting down */ }
     });

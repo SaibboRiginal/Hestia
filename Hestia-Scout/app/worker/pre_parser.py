@@ -7,9 +7,13 @@ require full LLM extraction vs. a lighter status-update path.
 
 from __future__ import annotations
 
+import logging
 import re
 
 from worker.extractor import AMOUNT_RE, amounts_in, normalize_listing_url, sanitize_email_for_ai
+from worker.mail_links import LinksUnreadable, open_links
+
+logger = logging.getLogger("hestia_scout.pre_parser")
 
 # Matches markers injected by sanitize_email_for_ai for known property links.
 _PROPERTY_LINK_RE = re.compile(
@@ -50,6 +54,8 @@ class EmailPreParseResult:
         "unclassified_record_ids",
         "url_text",
         "url_amounts",
+        "photos",
+        "unreadable_record_ids",
     )
 
     def __init__(self) -> None:
@@ -61,6 +67,10 @@ class EmailPreParseResult:
         self.url_text: dict[tuple[int, str], str] = {}
         # (record id, url) → the euro amounts written for this listing in that email.
         self.url_amounts: dict[tuple[int, str], list[int]] = {}
+        # url → the photo of the house in the email.
+        self.photos: dict[str, str] = {}
+        # Emails whose links could not be asked to the portal now: they wait for the next cycle.
+        self.unreadable_record_ids: set[int] = set()
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -68,7 +78,7 @@ class EmailPreParseResult:
 # ─────────────────────────────────────────────────────────────────────
 
 def pre_parse_records(records: list[dict]) -> EmailPreParseResult:
-    """Extract listing URLs from all email records without calling an LLM.
+    """Extract listing URLs (and the photo of each house) from all email records without calling an LLM.
 
     Only URLs that appear as ``[PROPERTY_LINK: ...]`` markers survive the
     sanitizer, so detection is exact.  Records whose emails yield no markers
@@ -86,6 +96,13 @@ def pre_parse_records(records: list[dict]) -> EmailPreParseResult:
             + record.get("payload", {}).get("title", "")
         )
 
+        try:
+            raw_html, photos = open_links(raw_html)
+            result.photos.update(photos)
+        except LinksUnreadable as exc:
+            logger.warning("[🔄] event=scout_mail_links_unreadable record_id=%s reason=%s", record_id, exc)
+            result.unreadable_record_ids.add(record_id)
+            continue
         clean_text = sanitize_email_for_ai(raw_html)
         result.record_id_to_clean_text[record_id] = clean_text
 

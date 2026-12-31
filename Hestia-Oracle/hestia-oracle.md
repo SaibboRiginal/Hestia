@@ -374,7 +374,8 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 - **Changes with undo** (Cindy 13): after `final`, a `changes` frame lists the successful writes of the turn
   (`{tool, title, detail, undo {tool, args, label}}`); `undo` comes from the module's write result
   (`hestia_common.mcp_helpers.undo("finance_delete", id=…)`). Clients show «Cancel» per change and call the undo
-  tool through Hestia-MCP.
+  tool through Hestia-MCP. `title` is the tool as people call it, `detail` what the owner named in the call (title, name,
+  text…): never the tool's raw answer.
 - **Goal of a conversation** (Cindy 23, `core/services/conversation_goal.py`): «Goal…» at the start of a
   message (or tool `goal_set`) fixes a goal; after each answer to the owner the loop works on it for
   `oracle.goal.rounds_per_answer` rounds (at most `oracle.goal.rounds` in all), emits `goal.progress`
@@ -813,7 +814,10 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   error items kept; logs head + errors + tail). Budget `agent_loop.tool_result_budget` = 4 % of the answering
   model's window (floor 800, ceiling 24,000 chars; 16k ≈ 2,000); no setting. A shortened result says so and gives `result_more(ref="rN", part=2)`:
   a turn tool (always present when the turn has tools) that reads the whole copy kept for the turn, no new call to
-  the module. Stubbed old results point to it too. Prompt JSON (module entities, notification payloads) has no indent.
+  the module. Stubbed old results point to it too. **Limits next to the result** (`agent_loop.result_limits`, every reading tool of
+  every module, the external engine too): a list says which filters it was called with («not everything»), an empty one that
+  it does not prove the thing does not exist. **One answer**: the text written after the tools is the answer; the final prompt is
+  asked only when it is empty. The `thinking` frames of a tool carry its `title`. Prompt JSON (module entities, notification payloads) has no indent.
 - **Type `openai`** — "Compatibile OpenAI" (llama-server, vLLM, DeepSeek, OpenRouter): address in the provider
   (`…/v1`, default `llamacpp` = `http://host.docker.internal:8080/v1`), optional key `ORACLE_KEY_<NAME>`. Static prompt
   part goes in the system message; `cache_prompt` (setting `oracle.provider.openai.cache_prompt`) for llama-server;

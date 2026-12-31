@@ -17,14 +17,19 @@ import { assistantName, tr, TrPipe } from '../../core/i18n';
         <div class="logo">◈</div>
         <h1>{{ name }}</h1>
         @if (auth.deviceNeeded()) {
-          @if (asked(); as a) {
-            <p>{{ "On a device that is already recognised open «Devices and access» and approve this one if it shows the same number:" | tr }}</p>
-            <div class="number">{{ a.number }}</div>
+          @if (second()) {
+            <p>{{ "Approved. One last step: the code of your authenticator app. On this device it is asked only now." | tr }}</p>
+            <hx-field [error]="error()" [hint]="'Without the app, one of the recovery codes you saved' | tr">
+              <input class="hx-input mono" name="code" [(ngModel)]="token" inputmode="numeric" autocomplete="one-time-code" autofocus [attr.aria-label]="'Code of your authenticator app' | tr" /></hx-field>
+            <button hx-btn variant="primary" size="lg" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button>
+          } @else if (asked()) {
+            <p>{{ "Is it you? Tap this number on Telegram, or answer on a device where you are already in:" | tr }}</p>
+            <div class="number">{{ asked()!.number }}</div>
             <p class="sub wait"><hx-spinner [size]="16" /> {{ "I wait for your approval" | tr }}</p>
-            <details><summary>{{ "I have no other device" | tr }}</summary>
-              <hx-field [error]="error()" [hint]="'One of the recovery codes you saved, or the code of your authenticator app' | tr">
+            @if (asked()!.codes !== false) { <details><summary>{{ "Try another way" | tr }}</summary>
+              <hx-field [error]="error()" [hint]="'One of the recovery codes you saved' | tr">
                 <input class="hx-input mono" name="code" [(ngModel)]="token" autocomplete="one-time-code" /></hx-field>
-              <button hx-btn variant="primary" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button></details>
+              <button hx-btn variant="primary" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button></details> }
           } @else {
             <p>{{ "This device is not recognised yet." | tr }}</p>
             <hx-field [error]="error()" [label]="'Name of the device' | tr"><input class="hx-input" name="name" [(ngModel)]="deviceName" maxlength="60" /></hx-field>
@@ -66,14 +71,28 @@ export class LoginPageComponent {
   })();
   token = '';
   deviceName = this.devices.here().name;
-  asked = signal<Asked | null>(null);
+  /** Kept in the browser: closing or reloading the page while it waits asks nothing again. */
+  asked = signal<Asked | null>(LoginPageComponent.waiting());
+  private static waiting(): Asked | null {
+    try {
+      const a = JSON.parse(localStorage.getItem('hestia_asked') || 'null');
+      return a?.until > Date.now() ? a : null;
+    } catch { return null; }
+  }
+  /** Said yes: with an authenticator linked its code is the second step. */
+  second = signal(false);
+  private wait(a: Asked | null) {
+    this.second.set(false);
+    this.asked.set(a);
+    if (a) localStorage.setItem('hestia_asked', JSON.stringify({ ...a, until: Date.now() + a.expires_in * 1000 })); else localStorage.removeItem('hestia_asked');
+  }
   private asking = false;
   loading = signal(false);
   error = signal('');
 
   constructor() {
     // From the home network no token is needed: go straight to the app.
-    void this.auth.checkAccess().then(local => { if (local) this.router.navigateByUrl(this.next); });
+    void this.auth.checkAccess().then(() => { if (this.auth.isAuthenticated()) this.router.navigateByUrl(this.next); });
     const timer = setInterval(() => void this.look(), 2500);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
@@ -85,17 +104,18 @@ export class LoginPageComponent {
     this.asking = true;
     try {
       const r = await this.devices.post<{ status: string; token: string; device_id: string }>(`ask/${a.request_id}`, { claim: a.claim, code });
-      if (r.status === 'approved') { this.asked.set(null); this.auth.recognised(r.token, r.device_id); await this.router.navigateByUrl(this.next); }
-      else if (r.status === 'refused') { this.asked.set(null); this.error.set(tr('The request was refused.')); }
+      if (r.status === 'approved') { this.wait(null); this.auth.recognised(r.token, r.device_id); await this.router.navigateByUrl(this.next); }
+      else if (r.status === 'code') this.second.set(true);
+      else if (r.status === 'refused') { this.wait(null); this.error.set(tr('The request was refused.')); }
     } catch (e: any) {
-      if (e?.status === 404) this.asked.set(null);
+      if (e?.status === 404) this.wait(null);
       if (e?.status === 404 || code) this.error.set(deviceError(e));      // no answer now: it looks again by itself
     } finally { this.asking = false; }
   }
 
   private async askToEnter() {
     try {
-      this.asked.set(await this.devices.post<Asked>('ask', { ...this.devices.here(), name: this.deviceName,
+      this.wait(await this.devices.post<Asked>('ask', { ...this.devices.here(), name: this.deviceName, was: this.auth.was,
         ...(phoneApp ? { client: 'app', key: await phoneApp.key() } : { client: 'site' }) }));
     } catch (e) { this.error.set(deviceError(e)); }
   }

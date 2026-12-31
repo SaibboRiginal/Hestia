@@ -148,7 +148,7 @@ Conversational reasoning layer with unified agentic tool calling.
 - **No speech engines in Oracle** (2026-10-20): audio inside documents is transcribed by Echo (use `oracle.documents`); WhisperX is gone.
 - **Local model window** (2026-11-12): what the local program already knows is read from it, never asked again in Hestia. The context window of a local model is the one set in Ollama / LM Studio / llama-server (`core/services/local_window.py` reads it). Cloud models too: the window is read from the service when it declares it (`core/services/cloud_window.py`), else the usual value of its type. No window setting exists (2026-11-18): every loop (chat, module agents, Forge) uses `agents.providers.model_window`. Same rule as the model list of the guided setup.
 - **Programs for local models** (2026-12-31): Ollama, Strata, LM Studio, Jan, llama.cpp and vLLM, here or on another computer of the house (Hestia on a Raspberry, the models on the PC with the graphics card), found by `llm_setup.runtimes`, a key each when they want one. A computer that is off is passed over after 5 seconds, then the next model of the list answers.
-- **Shaped outputs** (2026-11-17): every output that goes back into a model (tool results, test runs, searches, agent results) passes through one function, `hestia_common.compact_output.shape` (tables for same-shaped lists, «showing N of M», error items kept, logs head + errors + tail). Its room is 4 % of the window of the answering model, no setting; the rest is read on request (`result_more`), never re-called. The fixed start of every loop prompt is watched between turns (`core/services/prefix_watch.py`, `event=prompt_prefix_changed`): a volatile line there makes the model re-read the whole prompt. No outside tool is installed for this: ideas from other repos are rebuilt in Hestia.
+- **Shaped outputs** (2026-11-17): every output that goes back into a model (tool results, test runs, searches, agent results) passes through one function, `hestia_common.compact_output.shape` (tables for same-shaped lists, «showing N of M», error items kept, logs head + errors + tail). Its room is 4 % of the window of the answering model, no setting; the rest is read on request (`result_more`), never re-called. A reading result also says its limits: the filters it was called with, and that nothing found is not a proof (2026-12-31). A tool is described with the words people use for what it does, and says what it is not for. The fixed start of every loop prompt is watched between turns (`core/services/prefix_watch.py`, `event=prompt_prefix_changed`): a volatile line there makes the model re-read the whole prompt. No outside tool is installed for this: ideas from other repos are rebuilt in Hestia.
 - **Oracle a blocchi** (2026-10-19): named providers (`oracle.providers`, keys only in env `ORACLE_KEY_<NAME>`) → reusable chains of provider/model steps (`oracle.chains`; a quota error skips that model until its reset and teaches the request limit it names, so next time the step is skipped before the request — `llm_limits`, kept in Archive —; any error moves to the next step; pickers list only the models that fit the use); the memory chain (`embedding`) can have fallback models too: every stored vector keeps its `embedding_model` and a search embeds the query with every model, Archive compares each row with the query of its own model → use cases (`oracle.usecases`: chain, mode, thinking), all edited in the page Models. Default chain `veloce` = local Ollama first, then Gemini. Brain mode interna (chains) or esterna (Claude Code / Codex run the loop with Hestia's tools over a stdio MCP bridge; Archive stays the session truth). Every LLM call is a usage row in Archive (`llm-usage`). Gemini is always called on the API version named in Oracle (`v1beta`), never on the library's default (2026-12-22). The Claude models are never written in the code: Models API with a key, the handshake of the `claude` program with the subscription, whose newer copy Oracle keeps in its data folder; pages show names (`*_label`), never ids (2026-12-24). The limit of the subscription is read from the words of the program (`hestia_common.claude_limit`): the pause lasts until the hour it says, and a reached limit is a working access (2026-12-25). The lists the owner never touched are filled from the connected services (`model_start.py`): Claude's biggest model is never chosen for him, and the background work goes first to the graphics card and to the services with a free part.
 
 ### Hestia-Echo 🎙️
@@ -426,6 +426,11 @@ Real-estate domain module.
 - Publishes `entity.upserted` events to Hermes for proactive matching, with flat `city`, `rooms`, `surface_m2`
   for the subscription filters.
 - Exposes generic module tools for Oracle retrieval.
+- Reads the whole listing (energy class, fees, photos, plans, position) of Idealista and Immobiliare.it. A site's check
+  for people (captcha) is never bypassed: the house keeps the data of its email and says so. Photos stay on the sites.
+- `scout_search` cut by its limit says how many houses match in all (`total`), so the model never takes a part for the whole.
+- A better reader reads the old emails once more: Archive reopens what has an older `ai_evaluation.reader`; no notices.
+- A discarded house becomes `inactive` after `scout.discarded.keep_days`; it is still recognised in the next emails.
 - Exposes standardized maintenance reconcile routes (`/api/module/maintenance/reconcile` and alias `/api/maintenance/reconcile`) for assistant-triggered Scout data hygiene.
 
 ### Hestia-Hercules 🏋️
@@ -956,11 +961,16 @@ See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a conc
 **Phone app** (2026-12-24): phone and tablet open one fixed https address (GitHub Pages, only the empty app, never data);
 the app reaches Hestia at home (`http://hestia.local:19015`, browser permission «local network») or through the tunnel.
 Expenses, costs and bank data are never kept on a device. Every device is recognised once (WebUI, «Devices and access»).
+Only the site's own 401 (`access: "refused"`) sends a device to the login page: a module's 401 passes through and never does.
+A new device is let in by a yes of the owner (a page already open, or the right number on Telegram); with an authenticator
+linked it also types its code, once. The buttons of a notice act through Hermes and Hub on endpoints of the internal network only.
+A notice whose buttons are only an offer says `_optional: true`: it is not counted among those waiting for an answer.
 A module declares what a device may keep and what may be done without network (`on_device` in its manifest); without it
 nothing stays. What its pages read when they open goes in `ready`: the app takes it by itself, also for tomorrow, and a page
 draws as done what still waits (`host.waiting()`). A module whose writes may wait takes «now» and «today» from `hestia_common.occurred`, never from the clock.
 Pictures of the modules that declare it are kept too (300 MB, the oldest leave first), and leave the device at logout.
 The app of phone and tablet takes its pages from the installed Hestia and follows only addresses signed by her
-(`Hestia-WebUI/hestia-webui.md`, «Phone app»).
+(`Hestia-WebUI/hestia-webui.md`, «Phone app»). It tries home by name and by number, and gets the new address of the tunnel by
+itself after a restart; the link to give for a phone is the site's `/connect` (2026-12-31).
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
 Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.

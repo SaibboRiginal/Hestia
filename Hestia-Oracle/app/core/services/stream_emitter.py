@@ -22,6 +22,8 @@ import json
 import re
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+from core.services.model_names import tool_label
+
 
 def emit_status(message: str) -> str:
     """Return a status-type NDJSON line."""
@@ -48,6 +50,7 @@ def emit_thinking(
     turn: int = 0,
     tool_name: str | None = None,
     metadata: dict | None = None,
+    title: str = "",
 ) -> str:
     """Return a thinking-type NDJSON line for agent loop visibility.
 
@@ -56,6 +59,7 @@ def emit_thinking(
       - "tool_call"   : about to execute a tool
       - "tool_result" : tool execution completed
 
+    *title*: the tool in people's words; clients draw it instead of its internal name.
     Clients can render these as subtle progress indicators or ignore them.
     """
     payload: dict = {
@@ -66,6 +70,8 @@ def emit_thinking(
     }
     if tool_name:
         payload["tool"] = tool_name
+    if title:
+        payload["title"] = title
     if metadata:
         payload["metadata"] = metadata
     return json.dumps(payload, ensure_ascii=False) + "\n"
@@ -97,6 +103,21 @@ def emit_agent(event: str, *, agent_id: str, module: str, label: str = "", **fie
     return json.dumps(payload, ensure_ascii=False) + "\n"
 
 
+# What the owner calls the thing a write made or changed, in the order to look for it.
+_NAMED_BY = ("title", "name", "fact", "text", "subject", "summary", "merchant", "description", "item", "request")
+
+
+def _change_detail(entry: dict) -> str:
+    """The thing changed, in the owner's words: from the call's own arguments, never the tool's raw answer (it reached
+    Telegram and the site as JSON, real chats 2026-12-26). "" = the title says enough."""
+    params = entry.get("params") if isinstance(entry.get("params"), dict) else {}
+    for key in _NAMED_BY:
+        value = params.get(key)
+        if isinstance(value, str) and value.strip() and value.strip()[:1] not in "{[<":
+            return " ".join(value.split())[:160]
+    return ""
+
+
 def changes_from_log(tool_log: list[dict]) -> list[dict]:
     """«What I changed» (Cindy 13): one item per successful write of the turn; ``undo`` when the module declared
     how to undo it in its result (``{"tool", "args", "label"}``, or a tool name + the call's ``id``)."""
@@ -113,8 +134,9 @@ def changes_from_log(tool_log: list[dict]) -> list[dict]:
                     "label": str(undo.get("label") or tr("Cancel"))}
         else:
             undo = None
-        out.append({"tool": str(entry.get("tool") or ""), "title": str(entry.get("title") or entry.get("tool") or ""),
-                    "detail": str(entry.get("result_preview") or "")[:160], "undo": undo})
+        name, title = str(entry.get("tool") or ""), str(entry.get("title") or "")
+        out.append({"tool": name, "title": tr(title) if title and title != name else tool_label(name),
+                    "detail": _change_detail(entry), "undo": undo})
     return out
 
 

@@ -45,7 +45,7 @@ public class TokenAuthMiddleware
                  || path == "/api/webui/app/about" || path == "/api/webui/app/files")
                 && HttpMethods.IsGet(context.Request.Method))
             // A device not recognised yet asks to enter and looks at its own request.
-            || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/")) && HttpMethods.IsPost(context.Request.Method)))
+            || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/") || path == "/api/webui/devices/back") && HttpMethods.IsPost(context.Request.Method)))
         {
             await _next(context);
             return;
@@ -83,11 +83,12 @@ public class TokenAuthMiddleware
             context.Response.StatusCode = 401;
             context.Response.ContentType = "application/json";
             await context.Response.WriteAsync(
-                """{"detail":"Invalid or missing access token"}""");
+                """{"detail":"Invalid or missing access token","access":"refused"}""");   // «access»: the site itself says no, not a module
             return;
         }
 
         context.Items[DeviceAccess.Item] = entry;
+        if (entry.How == "device") access.Remember(context, token);
 
         // A user action (not a page view) counts as an interaction for the assistant presence.
         if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method)

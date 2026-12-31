@@ -9,6 +9,7 @@ import { ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, T
 import { AssistantDrawerComponent } from '../features/assistant/assistant-drawer.component';
 import { AssistantService } from '../services/assistant.service';
 import { NotificationsService } from '../services/notifications.service';
+import { DeviceRequestsComponent } from '../features/devices/device-requests.component';
 import { PresenceService, PresenceState, ago, reasonLabel } from '../services/presence.service';
 import { PluginsService } from '../features/plugins/plugins.service';
 import { CommandPaletteComponent } from '../features/plugins/command-palette.component';
@@ -39,7 +40,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  */
 @Component({
   selector: 'app-shell',
-  imports: [TrPipe, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
+  imports: [TrPipe, DeviceRequestsComponent, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, LiveOverlayComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
@@ -240,6 +241,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
         <button type="button" role="menuitem" class="danger" (click)="deleteChat(m.chat)"><hx-icon name="trash" [size]="16" />{{ "Delete" | tr }}</button>
       </div>
     }
+    <app-device-requests />
     <hx-quick-bubble />
     <hx-mascot-chat />
     @defer (when assistant.isOpen()) { <hx-assistant /> }

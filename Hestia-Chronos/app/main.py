@@ -568,7 +568,9 @@ try:
                 telegram={"section": "Weekly plan"}),
         MCPTool(
             name="coach_add_busy",
-            description="Mark a period when the user is away or busy, so the plan keeps it free.",
+            description=("Mark a period when the user is away or busy, so the weekly plan keeps it free. It writes nothing in the "
+                         "calendar and reminds of nothing: an appointment or an outing goes in create_event, «remind me» in "
+                         "reminder_add."),
             parameters={"type": "object", "properties": {
                 "start_at": {"type": "string", "description": "ISO 8601 start"},
                 "end_at": {"type": "string", "description": "ISO 8601 end"},

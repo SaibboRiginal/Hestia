@@ -239,6 +239,7 @@ Declared in `app/core/scout_settings.py` (owner `scout`), all `apply=live` (read
 | `scout.retry.first` | int (min) | `30` | Emails the model did not answer for are read again after this long (doubling) |
 | `scout.retry.max` | int (min) | `360` | Longest wait between two new tries |
 | `scout.reconcile.every_cycles` | int | `1` | Reconcile stored entities every N cycles (0 = never) |
+| `scout.discarded.keep_days` | int | `30` | After this many days a discarded house becomes `inactive`: off the page, and not new again with the next emails. 0 = never |
 | `scout.enrichment.enabled` | bool | `true` | Listing-page enrichment + retry of pending enrichments |
 | `scout.notifications.voice` | bool | `false` | New-listing notifications also as voice (event `_voice`, Hermes adds the audio from Echo) |
 | `scout.log.level` | enum | boot `LOG_LEVEL` | Log verbosity (live) |
@@ -326,7 +327,8 @@ app keep «Hestia».
   radius_km, price_min, price_max, rooms_min, surface_min, limit`; the old `filters`/`filters_gt`/`filters_lt` dicts
   are mapped on them (they were ignored: nothing was filtered). Bounds inclusive; a city keeps the houses that name
   it (or, with `nearby`, the ones within `radius_km`); discarded houses never come back. The MCP handler returns the
-  same `{text, count, display}` as the REST path.
+  same `{text, count, total, display}` as the REST path: up to 50 houses (no filter = the whole list), `total` = how many
+  match, and each line says what the listing has (balcony, lift, parking, not on the ground floor, energy class, monthly fees).
 - **Alerts**: the `entity.upserted` payload also carries `city`, `rooms`, `surface_m2`, `bedrooms`, `bathrooms` at top
   level, so Hermes subscription filters like `city`, `min_rooms`, `max_price`, `min_surface_m2` match.
 - **Texts**: `scout_stats` counts every active listing (not the 100 newest) and names the states with the plugin's
@@ -399,3 +401,19 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 
 ### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `GET /api/ui/tile` (new houses not marked yet) and one step «Look at the new houses» when there are some.
+
+**2026-12-31 (all the data of a listing, dossier `docs/work/2026-12-31-all-listing-data`)**:
+
+- `worker/sites/immobiliare.py` reads the page's own data (`__NEXT_DATA__`), which wins over the drawn page; new builds
+  give their homes as `surfaces`. `worker/sites/idealista.py` reads the energy class from its icon (`ENERGY_ICONS`) and
+  photos and plans from the gallery script.
+- `worker/mail_links.py`: the photo of each house in an alert email, and the listing behind `clicks.immobiliare.it`.
+  Only a link around a house photo is asked (another one switches the alert off) and the redirect is not followed. If
+  the site does not answer, the email waits (`event=scout_mail_links_unreadable`).
+- The position given by the site is never replaced by one searched by address.
+- A captcha of a site is not bypassed: the house keeps the data of the email and its page says so (`page_read`).
+- A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.
+
+**2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all.
+
+**2026-12-31 (same dossier, v2.0)**: at the start Scout asks Archive to reopen the emails an older reader went through (`MAIL_READER`, raise it when a change finds more in an email). From those only photos and missing houses are taken, without notices. The stop after three failed pages counts for each site (`event=atlas_circuit_breaker site=…`).

@@ -642,10 +642,10 @@
   "summary": "Elenca i task di auto-sviluppo e il loro stato."
  },
  "away_enable": {
-  "summary": "Accende o spegne l'indirizzo per usare Hestia da fuori casa; solo su richiesta esplicita dell'utente."
+  "summary": "Accende o spegne il collegamento da fuori casa (tunnel Cloudflare); solo su richiesta esplicita dell'utente."
  },
  "away_status": {
-  "summary": "Hestia è raggiungibile da fuori casa?"
+  "summary": "Il link per aprire Hestia da fuori casa, anche dal telefono, e se è acceso."
  },
  "garmin_link": {
   "summary": "Manda all'utente il modulo per collegare Garmin Connect."
@@ -736,10 +736,10 @@
   "summary": "Fai girare i modelli locali sulla scheda video di un satellite; indirizzo vuoto = di nuovo su questa."
  },
  "machines_code": {
-  "summary": "Un codice di collegamento per aggiungere un satellite: si scrive nell'installazione dell'altra macchina."
+  "summary": "Un codice per aggiungere un altro computer a Hestia: si scrive mentre la installi lì."
  },
  "machines_list": {
-  "summary": "Le macchine di Hestia: questa e i satelliti, accesi o spenti, con i moduli che ci girano."
+  "summary": "I computer su cui gira Hestia: questo e gli altri collegati, accesi o spenti, con i moduli che ci girano."
  },
  "machines_unlink": {
   "summary": "Scollega un satellite: i suoi moduli escono."

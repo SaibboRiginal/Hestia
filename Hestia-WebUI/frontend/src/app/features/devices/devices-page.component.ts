@@ -5,7 +5,9 @@ import { fmt } from '../../ui/date-utils';
 import { assistantName, tr, TrPipe } from '../../core/i18n';
 import { qrPath } from '../../core/qr';
 import { AuthService } from '../../services/auth.service';
-import { Device, DevicesService, DevicesState, WaitingDevice, deviceError } from '../../services/devices.service';
+import { phoneApp } from '../../core/phone-app';
+import { DeviceRequestComponent } from './device-request.component';
+import { Device, DevicesService, DevicesState, deviceError } from '../../services/devices.service';
 
 type Ask = { title: string; text: string; label: string; run: (code: string) => Promise<unknown>; done: string };
 
@@ -15,21 +17,14 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
  */
 @Component({
   selector: 'app-devices-page',
-  imports: [TrPipe, FormsModule, ...UI],
+  imports: [TrPipe, FormsModule, DeviceRequestComponent, ...UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hx-page-header [title]="'Devices and access' | tr" [subtitle]="'Who can open {assistant}, and from where' | tr"></hx-page-header>
     <div class="body">
       @if (state(); as s) {
         @for (w of s.waiting; track w.id) {
-          <section class="hx-card new" role="alert">
-            <div class="top"><hx-icon [name]="icon(w.kind)" [size]="22" tone="warning" /><div class="main"><b>{{ w.name || ('New device' | tr) }}</b>
-              <span class="sub">{{ w.home ? ('It asks to enter, at home' | tr) : ('It asks to enter, from outside home' | tr) }}</span></div></div>
-            <p>{{ "Do you see the same number on that device?" | tr }}</p>
-            <div class="number">{{ w.number }}</div>
-            <div class="acts"><button hx-btn variant="danger" (click)="refuse(w)">{{ "No, refuse" | tr }}</button>
-              <button hx-btn variant="primary" icon="check" (click)="approve(w)">{{ "Yes, it is mine" | tr }}</button></div>
-          </section>
+          <section class="hx-card new" role="alert"><app-device-request [w]="w" [state]="s" (answered)="load()" /></section>
         }
 
         @if (!s.closed) {
@@ -49,7 +44,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
                   <span class="main"><b>{{ d.name }}</b><span class="sub">{{ line(d) }}</span></span>
                   @if (d.blocked) { <hx-badge tone="danger">{{ "Blocked" | tr }}</hx-badge> }
                   @else if (d.id === s.me) { <hx-badge tone="accent">{{ "This device" | tr }}</hx-badge> }
-                  @else if (now(d)) { <hx-badge tone="success">{{ "Connected" | tr }}</hx-badge> }
+                  @else if (now(d)) { <hx-badge tone="success">{{ "Online" | tr }}</hx-badge> }
                 </button>
                 @if (open() === d.id) {
                   <div class="more">
@@ -61,6 +56,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
                     }
                     <div class="acts">
                       @if (d.blocked) { <button hx-btn size="sm" icon="unlock" (click)="unblock(d)">{{ "Let it in again" | tr }}</button> }
+                      @if (s.me && twins(d).length) { <button hx-btn size="sm" variant="ghost" icon="link" (click)="join(d)">{{ "It is one already in the list" | tr }}</button> }
                       @if (d.id !== s.me) {
                         @if (!d.blocked) { <button hx-btn size="sm" variant="danger" icon="lock" (click)="lost(d)">{{ "I lost it: block" | tr }}</button> }
                         <button hx-btn size="sm" variant="ghost" icon="trash" (click)="remove(d)">{{ "Remove" | tr }}</button>
@@ -72,6 +68,10 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
             }
             <li class="hx-card"><div class="top"><hx-icon name="send" [size]="22" [tone]="s.telegram_stopped ? 'danger' : 'info'" />
               <span class="main"><b>Telegram</b><span class="sub">{{ s.telegram_stopped ? ('Stopped: it takes no commands and receives nothing' | tr) : ('Your account: it answers only to you' | tr) }}</span></span>
+              @if (!s.telegram_stopped) {
+                @if (!inApp) { <a hx-btn size="sm" variant="ghost" href="/connect" target="_blank" rel="noopener">{{ "Open the app" | tr }}</a> }
+                @if (s.bot) { <a hx-btn size="sm" [href]="'https://t.me/' + s.bot" target="_blank" rel="noopener">{{ "Open Telegram" | tr }}</a> }
+              }
               @if (s.telegram_stopped) { <button hx-btn size="sm" icon="unlock" (click)="resume()">{{ "Let it in again" | tr }}</button> }</div></li>
           </ul>
 
@@ -122,8 +122,8 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
     b { font-weight: 600; font-size: 14.5px; } .sub { font-size: 13px; color: var(--text-3); }
     .more { padding: 0 14px 14px 48px; display: flex; flex-direction: column; gap: 6px; } .name { display: flex; gap: 8px; max-width: 420px; } .visit { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--text-2); }
     .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; } .new .acts { padding: 0 14px 14px; justify-content: flex-end; }
-    .new { border-color: var(--warning); } .new p { padding: 0 14px; text-align: center; color: var(--text-2); }
-    .number { font: 700 44px/1.2 var(--font-mono); letter-spacing: 8px; text-align: center; } .all { align-self: flex-start; width: auto; }
+    .new { border-color: var(--warning); }
+    .all { align-self: flex-start; width: auto; }
     .linking { display: flex; gap: 18px; padding: 0 14px 16px; flex-wrap: wrap; } .linking svg { width: 190px; border-radius: var(--radius-md); }
     .steps { flex: 1; min-width: 230px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 13.5px; } .steps form { display: flex; gap: 8px; } code { font-family: var(--font-mono); overflow-wrap: anywhere; }
     .ask { display: flex; flex-direction: column; gap: 12px; } .bad { color: var(--danger); font-size: 13px; }
@@ -145,6 +145,7 @@ export class DevicesPageComponent {
   ask = signal<Ask | null>(null);
   askError = signal('');
   code = '';
+  readonly inApp = !!phoneApp;
   sorted = computed(() => {
     const s = this.state();
     const last = (d: Device) => d.visits[0]?.until || d.created_at;
@@ -163,7 +164,7 @@ export class DevicesPageComponent {
   }
 
   icon(kind: string) { return kind === 'phone' ? 'phone' : kind === 'tablet' ? 'tablet' : 'laptop'; }
-  now(d: Device) { return !!d.visits[0] && Date.now() - Date.parse(d.visits[0].until) < 5 * 60000; }
+  now(d: Device) { return d.online; }
   when(at: string) { return fmt.dateTime(new Date(at)); }
   codesLeft(n: number) { return tr('Linked. Recovery codes left: {0}', n); }
   line(d: Device) {
@@ -203,17 +204,13 @@ export class DevicesPageComponent {
     finally { this.busy.set(false); this.code = ''; }
   }
 
-  approve(w: WaitingDevice) {
-    const run = async (code = '') => {
-      // The first approval closes the house: this device enters first, or it would find itself outside.
-      if (!this.state()?.closed) this.auth.recognised((await this.api.post<{ token: string }>('first', this.api.here())).token);
-      return this.api.post(`waiting/${w.id}/approve`, { code });
-    };
-    if (!w.needs_code) return void this.act(run, tr('Approved: it can enter.'));
-    if (!this.state()?.authenticator) return this.toasts.error(tr('Link an authenticator app first'));
-    this.withCode(tr('Approve the device'), tr('Approve'), tr('Approved: it can enter.'), run);
+  /** The other lines that may be this same computer or phone. */
+  twins(d: Device) { return d.blocked || d.app ? [] : (this.state()?.devices || []).filter(o => o.id !== d.id && o.kind === d.kind && !o.blocked); }
+  async join(d: Device) {
+    const into = await this.dialogs.choose(tr('Which one is «{0}»?', d.name), tr('They become one line. Nobody has to ask to enter again.'),
+      this.twins(d).map(o => ({ value: o.id, label: o.name })));
+    if (into) await this.act(() => this.api.post(`${d.id}/join`, { with: into }), tr('Done: it is one device now.'));
   }
-  refuse(w: WaitingDevice) { return this.act(() => this.api.post(`waiting/${w.id}/refuse`), tr('Refused.')); }
 
   rename(d: Device, name: string) {
     if (name.trim() && name.trim() !== d.name) return this.act(() => this.api.rename(d.id, name.trim()), tr('Saved'));
@@ -228,7 +225,8 @@ export class DevicesPageComponent {
     if (how) await this.block(d.id, { telegram: how === 'all', tunnel: how === 'all', others: false });
   }
   async blockOthers() {
-    if (await this.dialogs.confirm(tr('Block every device but this one?'), tr('To let them in again you need the code of your authenticator app.'), tr('Block them'), true))
+    if (await this.dialogs.confirm(tr('Block every device but this one?'), this.state()?.authenticator ? tr('To let them in again you need the code of your authenticator app.')
+      : tr('You can let them in again only from this device.'), tr('Block them'), true))
       await this.block('others', { telegram: false, tunnel: false, others: true });
   }
   private block(id: string, body: object) {
@@ -238,8 +236,14 @@ export class DevicesPageComponent {
       if (left) this.toasts.error(tr('Blocked, but I could not stop: {0}. Try again.', left)); else this.toasts.success(tr('Blocked.'));
     });
   }
-  unblock(d: Device) { this.withCode(tr('Let «{0}» in again', d.name), tr('Let it in again'), tr('It can enter again.'), code => this.api.post(`${d.id}/unblock`, { code })); }
-  resume() { this.withCode(tr('Let Telegram in again'), tr('Let it in again'), tr('Telegram works again.'), code => this.api.post('telegram/resume', { code })); }
+  unblock(d: Device) {
+    if (!this.state()?.authenticator) return void this.act(() => this.api.post(`${d.id}/unblock`), tr('It can enter again.'));
+    this.withCode(tr('Let «{0}» in again', d.name), tr('Let it in again'), tr('It can enter again.'), code => this.api.post(`${d.id}/unblock`, { code }));
+  }
+  resume() {
+    if (!this.state()?.authenticator) return void this.act(() => this.api.post('telegram/resume'), tr('Telegram works again.'));
+    this.withCode(tr('Let Telegram in again'), tr('Let it in again'), tr('Telegram works again.'), code => this.api.post('telegram/resume', { code }));
+  }
   async remove(d: Device) {
     if (await this.dialogs.confirm(tr('Remove «{0}»?', d.name), tr('To enter again it will have to ask, as a new device.'), tr('Remove'), true)) await this.act(() => this.api.remove(d.id));
   }
