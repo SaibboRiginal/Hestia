@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-31
 
+- When another program holds the graphics card and Strata does not begin to answer, the next model of the list answers instead of a wait of minutes → `docs/work/2026-12-31-strata/` [ai]
 - A local model can be tried in whole conversations, in every area, against a second Hestia with made-up data (`tools/model_bench`) → `docs/work/2026-12-31-strata/` [ext-chat]
 - Strata, a program for big local models, is found by itself where the models are chosen (page and guided setup), also on another computer of the house and with its key; a computer that is off no longer makes the next model wait up to three minutes → `docs/work/2026-12-31-strata/` [ext-chat]
 - Atlas alone can be linked to a Raspberry, without Docker and without stopping the Hestia of the PC (`Hestia-Atlas/link.py`); a house in both an old and a new email is announced → `docs/work/2026-12-31-all-listing-data/` [ext-chat]

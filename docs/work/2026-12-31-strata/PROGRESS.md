@@ -23,3 +23,6 @@
 - [x] Whole conversations: `tools/model_bench/test_copy.py` (a second Hestia with made-up data) and `chats.py` (56
       conversations, 68 requests, 23 areas), tried in the cloud with the fake model
 - [ ] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC
+- [x] A Strata that is ready but silent (video memory taken by another program, seen on the PC: 184 s without an answer) is
+      given up in time and rests two minutes
+- [ ] The same with the real Strata: answers and tool calls in pieces

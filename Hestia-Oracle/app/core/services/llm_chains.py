@@ -3,7 +3,8 @@
 A **chain** is a named, reusable ordered list of ``provider/model`` steps, like CSS ``font-family``
 (setting ``oracle.chains``): a call tries the first usable step; a step out of quota (429,
 ``RESOURCE_EXHAUSTED``, usage limit…) is marked *exhausted until* its reset and skipped by **every** chain until
-then; other errors (timeout, 5xx) move to the next step for this call only.
+then; other errors (timeout, 5xx) move to the next step for this call only, except a computer that is off or does not begin
+to answer: two minutes of rest, when another step can answer.
 
 A **use case** is what a call is for: Oracle's own (``oracle.general``, ``oracle.reasoning``…) and the ones
 each module declares in its Hub registration (``capabilities.llm_usecases``, see
@@ -20,6 +21,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any, Iterator
+import requests
 from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -444,7 +446,6 @@ _family_cache: dict[str, str] = {}
 def _ollama_family(provider: str, model: str) -> str:
     key = f"{provider}/{model}"
     if key not in _family_cache:
-        import requests
         from core.services import llm_providers
         try:
             resp = requests.post(f"{llm_providers.url(provider)}/api/show", json={"name": model}, timeout=5)
@@ -561,6 +562,9 @@ class ChainAgent:
         else:
             logger.warning("[🔄] event=llm_chain_step_failed use_case=%s provider=%s model=%s error=%s",
                            self.use_case, step["provider"], step["model"], str(exc)[:200])
+            from agents.providers.openai_compat import Silent
+            if isinstance(exc, (Silent, requests.ConnectTimeout)):
+                rest(self.use_case, step, 120)    # an answer has many steps: do not wait for the same computer at each
         errors.append(f"{step['provider']}/{step['model']}: {str(exc)[:160]}")
 
     def _exhausted(self, errors: list[str]) -> ChainExhausted:

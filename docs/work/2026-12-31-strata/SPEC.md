@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat (Marko 2026-12-31: Strata, on his PC, in place of Ollama on the Raspberry, and offered everywhere a program for the models can be chosen, guided setup included) |
 | **Status** | In progress |
 
@@ -51,4 +51,5 @@ Strata on the PC with the graphics card works for a Hestia on another computer (
 - [ ] The Raspberry's Hestia finds Strata on the PC, connects without a key (or asks for it when one is set) and answers with it.
 - [ ] The three downloaded models compared, one recommended with its numbers.
 - [ ] With the PC off the next model answers within seconds.
+- [ ] With the graphics card taken by another program the next model answers, instead of three minutes of silence.
 - [ ] Memory search still works on the Raspberry.
