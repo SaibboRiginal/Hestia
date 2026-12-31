@@ -10949,5 +10949,7 @@
   "One of the recovery codes you saved": "Uno dei codici di recupero che hai salvato",
   "Try another way": "Prova in un altro modo",
   "energy class {0}": "classe energetica {0}",
-  "fees {0}/month": "spese {0} al mese"
+  "fees {0}/month": "spese {0} al mese",
+  "It wants its key": "Vuole la sua chiave",
+  "For big models: it shares them between the graphics card and the memory of the computer.": "Per modelli grandi: li divide tra la scheda grafica e la memoria del computer."
 }
