@@ -7,5 +7,6 @@
 - [x] Tests of the modules; real run of site and app in a browser with a stand-in Hub: `/connect` from home and from outside, first
       connection on a device that cannot resolve `hestia.local`, dead address, new address told by itself within a minute
 - [x] Choice of the tool tried with Haiku on 14 requests in the owner's language, all tools listed: 12 right before, 14 after
-- [ ] Docs, precheck, PR merged
+- [x] Docs, precheck
+- [ ] PR merged
 - [ ] Owner's real run on the Raspberry (next release)
