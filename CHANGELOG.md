@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-31
 
+- Atlas alone can be linked to a Raspberry, without Docker and without stopping the Hestia of the PC (`Hestia-Atlas/link.py`); a house in both an old and a new email is announced → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
 - House hunting reads the old alert emails again once, for the photos and the houses it had missed, without new notices; a site that blocks no longer stops the other → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
 - A new device enters as with Google: tap its number on Telegram or answer in the window on any open page, type the authenticator's code once if one is linked, and every entry is told with «Block it»; the list shows who is online now and opens the app and the bot; a blocked device loses its open pages at once → `docs/work/2026-12-31-device-access/` [ext-chat]
 - The assistant's own work (strategy, putting the memories in order, reflection) uses the list «What I do on my own» and no longer uses up the best free model, that stays for the owner's questions → `docs/work/2026-12-31-understanding-requests/` [ext-chat]

@@ -194,18 +194,21 @@ def test_the_assistant_gets_every_house_and_knows_how_many_there_are(monkeypatch
 
 
 # ── the emails already read are read again, once ─────────────────────────────
-def test_an_old_email_gives_its_photo_and_new_houses_but_no_old_price_and_no_notice(monkeypatch):
+@pytest.mark.parametrize("fresh", [False, True])      # True: a new email about the same houses waits too
+def test_an_old_email_gives_its_photo_and_new_houses_but_no_old_price_and_no_notice(monkeypatch, fresh):
     from worker import runner
     other = "https://www.idealista.it/immobile/8"
     src = "https://img4.idealista.it/blur/x/id.pro.it.image.master/{}.jpg"
     body = "".join(f'<a href="{url}/"><img src="{src.format(n)}">Casa bella con giardino</a> {price} euro<br>'
                    for url, n, price in ((IDE, 1, "300.000"), (other, 2, "150.000")))
+    short = "".join(f'<a href="{url}/">Casa</a> {price} euro<br>' for url, price in ((IDE, "190.000"), (other, "150.000")))
     known = {IDE: {"entity_id": IDE, "domain": "d", "status": "active", "payload": {"url": IDE, "price": 200000}}}
     done, told = {}, []
 
     class Vault(_Vault):
         def get_unevaluated(self, domain):
-            return [] if done else [{"id": 1, "payload": {"title": "", "body": body, "ai_evaluation": {"status": "parsed"}}}]
+            return [] if done else [{"id": 1, "payload": {"title": "", "body": body, "ai_evaluation": {"status": "parsed"}}}] + (
+                [{"id": 2, "payload": {"title": "", "body": short}}] if fresh else [])
 
         def get_entity_map(self, domain, status="active", **_kw):
             return known if status == "active" else {}
@@ -220,15 +223,19 @@ def test_an_old_email_gives_its_photo_and_new_houses_but_no_old_price_and_no_not
                     "model_used": "m"}
     w = runner.ScoutWorker.__new__(runner.ScoutWorker)
     w.target_domain, w._cycle_counter, w._llm_failures, w.vault = "d", 0, {}, Vault()
-    w.brain, w.geocoder, w.status_updater = Brain(), None, None
+    w.brain, w.geocoder, w.status_updater = Brain(), None, type("S", (), {"check_and_update": lambda *_a, **_k: False})()
     monkeypatch.setattr(runner.scout_settings, "get_int", lambda key, floor=None: 5 if key == runner.scout_settings.BATCH_MAX_SIZE else 0)
     monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: False))
     monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
     monkeypatch.setattr(runner.ScoutWorker, "_publish_entity_event", lambda self, entity_id, payload: told.append(entity_id) or True)
     assert w.run_cycle() == 0 and done[1]["reader"] == runner.MAIL_READER
-    sent = {b["entity_id"]: b["payload"] for b in w.vault.sent}
-    assert sent[IDE] == {"image": src.format(1)}            # the price of today stays
-    assert sent[other]["price"] == 150000 and sent[other]["image"] == src.format(2) and told == []
+    sent = {}
+    for b in w.vault.sent:
+        sent.setdefault(b["entity_id"], {}).update(b["payload"])
+    assert sent[IDE]["image"] == src.format(1)
+    assert sent[IDE].get("price") == (190000 if fresh else None)            # never the price of the old email
+    assert sent[other]["price"] == 150000 and sent[other]["image"] == src.format(2)
+    assert sorted(told) == ([IDE, other] if fresh else [])      # the first one costs less today, the second is new
 
 
 def test_old_emails_are_reopened_once_and_again_only_after_a_failure():

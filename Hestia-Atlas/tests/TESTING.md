@@ -20,3 +20,5 @@ By hand, on a computer with Edge: `run_host.bat` (or `./run_host.sh`), then `htt
 | 13.6 | `test_echo_endpoint` | ⬜ |
 | 13.7 | `test_dry_run_endpoint` | ⬜ |
 | 13.8 | `test_mutable_endpoint_dry_run_no_side_effects` | ⬜ |
+
+`tests/test_link.py` (`unit`) ✅ PASSING: Atlas alone linked to a central home.

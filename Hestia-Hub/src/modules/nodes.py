@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import os
 import secrets
 import threading
 import time
@@ -23,7 +24,7 @@ from hestia_common import safe_file
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
-NODES_PATH = Path("/code/data/nodes.json")
+NODES_PATH = Path(os.getenv("HUB_DATA_DIR") or "/code/data") / "nodes.json"
 CODE_TTL = 600
 CODE_TRIES = 5
 ROLES = ("satellite",)
