@@ -604,6 +604,6 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 `athena.strategy` and `athena.reflection` declare the chain `fast` like every other work done without the owner; `strong` is for the owner's questions.
 
 ### A device asks to enter 2026-12-31 (dossier `docs/work/2026-12-31-device-access`)
-1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → notice through Hub → Hermes.
-2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list; code only with an authenticator linked) → the new one takes its secret.
+1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → push to every open page and notice through Hub → Hermes (Telegram: three numbers, «It is not me»).
+2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list), or the button on Telegram → Hermes → Hub → WebUI `devices/answer/{id}` → with an authenticator linked the new device types its code (`ask/{id}` = `code`) → it takes its secret → notice «A device entered» with «Block it» → `devices/block/{id}`.
 3. «Access to the web page» on Telegram with a device recognised → `admin/generate-token` says `closed` → same answer as «Connect me».

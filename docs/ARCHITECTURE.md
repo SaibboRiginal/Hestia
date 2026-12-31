@@ -960,6 +960,9 @@ See [`architecture-and-flow-map.md`](../architecture-and-flow-map.md) for a conc
 the app reaches Hestia at home (`http://hestia.local:19015`, browser permission «local network») or through the tunnel.
 Expenses, costs and bank data are never kept on a device. Every device is recognised once (WebUI, «Devices and access»).
 Only the site's own 401 (`access: "refused"`) sends a device to the login page: a module's 401 passes through and never does.
+A new device is let in by a yes of the owner (a page already open, or the right number on Telegram); with an authenticator
+linked it also types its code, once. The buttons of a notice act through Hermes and Hub on endpoints of the internal network only.
+A notice whose buttons are only an offer says `_optional: true`: it is not counted among those waiting for an answer.
 A module declares what a device may keep and what may be done without network (`on_device` in its manifest); without it
 nothing stays. What its pages read when they open goes in `ready`: the app takes it by itself, also for tomorrow, and a page
 draws as done what still waits (`host.waiting()`). A module whose writes may wait takes «now» and «today» from `hestia_common.occurred`, never from the clock.

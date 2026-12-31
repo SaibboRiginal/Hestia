@@ -62,6 +62,8 @@ deduped (core review 2026-11-27 §4.5).
   `_title`, `_level` (info/success/warning/error; `service.action_required`/`service.health` → warning),
   `_source` (module label/filter), `_actions`, `_origin`, `dedupe_key`; `closes: <dedupe_key>` + `decision` +
   `outcome_text` closes an earlier notification (e.g. Themis `settings.proposal_closed`) without subscriptions.
+  `_optional: true`: the buttons are only an offer (e.g. «Block it» under «A device entered»), so the notice is not
+  counted among those waiting for an answer and is not recalled.
 - **Link** `_link: {module, page, params?}` (client plugins): stored as `notification.link`, sent to clients and in
   the inbox view; the WebUI shows "Apri" → `/p/<module>/<page>`. Batched domains: one entity → its link; several from
   one module with `_link.list` → that list page.

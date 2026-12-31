@@ -30,6 +30,7 @@ builder.Services.AddSingleton<LocalAccess>();
 builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
 builder.Services.AddSingleton<DoneOnce>();   // what a phone sends twice is done once
 builder.Services.AddSingleton<DeviceAccess>();
+builder.Services.AddSingleton<OpenPages>();   // who is online now
 builder.Services.AddSingleton<AppFiles>();
 builder.Services.AddTransient<WayFromOutside>();
 builder.Services.AddSingleton<PluginCatalog>();

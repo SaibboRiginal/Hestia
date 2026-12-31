@@ -14416,13 +14416,13 @@ paths:
     post:
       tags: [WebUI]
       summary: What became of the request (no token required)
-      description: "Body {claim, code?}. code = authenticator or recovery code, when no other device can approve."
+      description: "Body {claim, code?}. code = the authenticator's, once approved (status code); before, a recovery code (at home also the authenticator's)."
       servers:
         - url: http://localhost:19015
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{status: waiting | refused | approved, device_id?, token?}"}
+        "200": {description: "{status: waiting | refused | code (approved, the code is missing) | approved, device_id?, token?}"}
         "403": {description: "the code is not right, or it was already used"}
         "404": {description: "expired: ask again"}
   /api/webui/devices/back:
@@ -14442,13 +14442,38 @@ paths:
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, devices, waiting}"}
+        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, bot, devices (with online), waiting}"}
+  /api/devices/answer/{id}:
+    post:
+      tags: [WebUI]
+      summary: A button of the notice «A new device asks to enter» (internal network only)
+      description: "Body {word, number}. The right number approves, a wrong or empty one refuses."
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "already answered or expired"}
+  /api/devices/block/{id}:
+    post:
+      tags: [WebUI]
+      summary: The button «Block it» of the notice «A device entered» (internal network only)
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "no longer in the list"}
   /api/webui/devices/{path}:
     post:
       tags: [WebUI]
       summary: Everything else of Devices and access
       description: >-
-        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?, same?: a device of can_be} · waiting/{id}/refuse ·
+        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {same?: a device of can_be} · waiting/{id}/refuse ·
         {id}/block {telegram, tunnel, others} · {id}/unblock {code?} · {id}/join {with} · telegram/resume {code?} (code only when an authenticator is linked) · ticket (one-use, 60 s, for
         the chat's WebSocket) · authenticator {code?} · authenticator/confirm {code} → {recovery}. PUT {id} {name} renames,
         DELETE {id} removes.

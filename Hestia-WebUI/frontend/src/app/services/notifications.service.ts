@@ -205,7 +205,7 @@ export class NotificationsService {
       id: push.notification_id,
       created_at: String(push['created_at'] ?? new Date().toISOString()),
       // Buttons, a secret form or a question (2026-10-30-questions-in-notifications): it waits for an answer.
-      state: 'delivered', read: false, pending: actions.length > 0 || !!push['question'] || !!push['secret'],
+      state: 'delivered', read: false, pending: push['pending'] !== false && (actions.length > 0 || !!push['question'] || !!push['secret']),
       title: String(push['title'] ?? ''), message: String(push['message'] ?? ''),
       level: (push['level'] as NotificationLevel) ?? 'info', source: String(push['source'] ?? ''),
       event_type: String(push['event_type'] ?? ''), actions,
@@ -221,6 +221,7 @@ export class NotificationsService {
     this.counts.update(c => ({ unread: c.unread + 1, pending: c.pending + (n.pending ? 1 : 0) }));
     if (push['silent']) return; // pushed to another client: inbox only
 
+    if (n.pending && n.link?.module === 'webui' && n.link.page === 'devices') return;   // its window is already open on every page
     const visible = typeof document !== 'undefined' && document.visibilityState === 'visible' && document.hasFocus();
     if (this.pageOpen() && visible) { void this.markSeen(n); return; }
     const mode = this.toastMode();

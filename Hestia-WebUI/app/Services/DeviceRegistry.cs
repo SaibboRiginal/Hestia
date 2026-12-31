@@ -12,7 +12,8 @@ public record Sealed(string Signed, string Sign, string Key = "") { public Seale
 /// The owner's recognised devices (docs/work/2026-12-24-app-on-phone-and-tablet §3.4): who may enter, with what.
 /// - the phone app (https page) holds a P-256 key that cannot be read out; every request is signed and used once;
 /// - the site on plain http has no WebCrypto: it holds a long random secret of its own (only its hash is kept here).
-/// A new device waits for the approval of a recognised one; from outside home the authenticator's code is needed too.
+/// A new device waits for a yes, from a recognised one or from Telegram; from outside home it then writes the
+/// authenticator's code too, when an authenticator is linked.
 /// Until the first device is recognised the home network enters as before; from then on every device needs approval.
 /// Kept in <c>devices.json</c> next to the token state, never in Archive (readable by the assistant's tools).
 /// </summary>
@@ -22,7 +23,7 @@ public class DeviceRegistry
     public static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan ClockSlack = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan TicketLife = TimeSpan.FromSeconds(60);
-    private const int MaxVisits = 10, MaxNonces = 50_000, WrongCodes = 5, MaxSecrets = 8;
+    private const int MaxVisits = 10, MaxNonces = 50_000, WrongCodes = 5, MaxSecrets = 8, WrongRecovery = 5;
 
     private readonly ILogger<DeviceRegistry> _logger;
     private readonly string _file;
@@ -75,7 +76,10 @@ public class DeviceRegistry
     public class Visit { public DateTime At { get; set; } public DateTime Until { get; set; } public bool Home { get; set; } }
     public class Request
     {
-        public string Id = "", Claim = "", Number = "", Name = "", Kind = "", Client = "", Key = "", Was = "", Same = "";
+        public string Id = "", Claim = "", Number = "", Name = "", Kind = "", Client = "", Key = "", Was = "", Same = "", Word = "";
+        public string[] Numbers = [];                         // the right one and two others, for the notice
+        public bool NeedsCode;                                // approved, and now the code of the authenticator
+        public int Wrong;                                     // wrong recovery codes of who is not approved
         public bool Home;
         public string Status = "pending";                     // pending | approved | refused
         public DateTime Until;
@@ -192,12 +196,21 @@ public class DeviceRegistry
             var r = new Request
             {
                 Id = Random()[..16], Claim = Hash(claim), Number = number, Home = home, Client = client, Until = _now() + PendingLife,
-                Name = Clip(name), Kind = kind is "phone" or "tablet" ? kind : "computer", Key = client == "app" ? key : "", Was = before?.Id ?? "",
+                Word = Random()[..24], Numbers = Among(number), Name = Clip(name), Kind = kind is "phone" or "tablet" ? kind : "computer", Key = client == "app" ? key : "", Was = before?.Id ?? "",
             };
             _pending[r.Id] = r;
             _logger.LogInformation("event=device_asked client={Client} home={Home}", r.Client, home);
             return new Asked(r.Id, claim, number, (int)PendingLife.TotalSeconds);
         }
+    }
+
+    private static string[] Among(string number)
+    {
+        var all = new HashSet<string> { number };
+        while (all.Count < 3) all.Add(RandomNumberGenerator.GetInt32(10, 100).ToString());
+        var list = all.ToArray();
+        RandomNumberGenerator.Shuffle<string>(list);
+        return list;
     }
 
     /// <summary>What became of a request, only for who made it. The site's secret is handed over once.</summary>
@@ -208,6 +221,7 @@ public class DeviceRegistry
             Clean();
             if (!_pending.TryGetValue(requestId, out var r) || !Same(r.Claim, Hash(claim))) return null;
             if (r.Status == "pending") return (r.Status, "", "");
+            if (r is { Status: "approved", NeedsCode: true }) return ("code", "", "");
             _pending.Remove(requestId);
             if (r.Status != "approved") return (r.Status, "", "");
             // Written in the list only now that the device takes it: a page closed meanwhile leaves no device of nobody.
@@ -219,7 +233,7 @@ public class DeviceRegistry
     public Request? Find(string requestId) { lock (_lock) { Clean(); return _pending.GetValueOrDefault(requestId); } }
 
     /// <summary>Lets it in, as a new device or as one already in the list (<paramref name="same"/>).</summary>
-    public bool Approve(string requestId, string same = "")
+    public bool Approve(string requestId, string same = "", bool needsCode = false)
     {
         lock (_lock)
         {
@@ -227,11 +241,38 @@ public class DeviceRegistry
             if (!_pending.TryGetValue(requestId, out var r) || r.Status != "pending") return false;
             if (same.Length > 0 && !CanBe(r).Any(d => d.Id == same)) return false;
             r.Same = same;
+            r.NeedsCode = needsCode;
             r.Status = "approved";
             r.Until = _now() + PendingLife;
             return true;
         }
     }
+
+    /// <summary>The code typed on the device that is entering. Approved: the authenticator's, the second step, or a recovery
+    /// one. Not approved: only a recovery code lets it in alone; six digits could be guessed by who keeps trying, so
+    /// they count only at home. Few tries for each request, and a stranger's do not use up the owner's.</summary>
+    public bool Prove(string requestId, string code, bool home)
+    {
+        lock (_lock)
+        {
+            if (!_pending.TryGetValue(requestId, out var r) || r.Status == "refused") return false;
+            var approved = r.Status == "approved";
+            if (approved || home && r.Home)
+            {
+                if (!CheckCode(code)) return false;
+            }
+            else if (!_state.Recovery.Remove(Hash(Clean(code))))
+            {
+                if (++r.Wrong >= WrongRecovery) _pending.Remove(requestId);
+                return false;
+            }
+            else Save();
+            if (!approved) Approve(requestId, r.Was);
+            r.NeedsCode = false;
+            return true;
+        }
+    }
+    private static string Clean(string? code) => new string((code ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
 
     /// <summary>The devices of the list a request may be: same kind, the one it says it was first. The app of another
     /// browser is never one of them, it would push out the key of the first.</summary>
@@ -347,7 +388,7 @@ public class DeviceRegistry
     /// <summary>A code of the authenticator, or a recovery code; each works once, five wrong ones stop for a while.</summary>
     public bool CheckCode(string? code)
     {
-        var clean = new string((code ?? "").Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        var clean = Clean(code);
         lock (_lock)
         {
             if (clean.Length == 0 || TooManyWrong()) return false;
