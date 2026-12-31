@@ -793,4 +793,4 @@ written in plain English in the module and translated where it is shown.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.
 
-**2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. No library change.
+**2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. SDK: `<hxk-limits .windows @limit-change>` (how far a service may be used, one row per limit; pages Models and Voice) and `atTime(iso)` («at 14:05», «on 19/11 at 09:00»).

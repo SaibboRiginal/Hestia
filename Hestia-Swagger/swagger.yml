@@ -15296,6 +15296,38 @@ paths:
         "404": {description: Provider not saved yet}
         "422": {description: "Key refused or not saved, reason in words"}
 
+  /api/voice/providers/{name}/limits:
+    get:
+      tags: [Echo]
+      summary: How far a voice service may be used, with what is used now
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{limits{windows[{id,unit(requests|characters|minutes),label,used,max,limit,resets_at}], note}}; {} = an engine of the house"}
+        "404": {description: Unknown service}
+    put:
+      tags: [Echo]
+      summary: Set how far a voice service may be used
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [limits]
+              properties:
+                limits: {type: object, additionalProperties: {type: number, nullable: true}, description: "window id -> number, null = no limit"}
+      responses:
+        "200": {description: As the read}
+        "404": {description: Unknown service}
+        "422": {description: "Refused, reason in words"}
+
   /api/voice/providers/{name}/retry:
     post:
       tags: [Echo]
