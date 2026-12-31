@@ -189,7 +189,7 @@ public class DevicesController : ControllerBase
     {
         me = Who.Device, how = Who.How, closed = _devices.Closed, authenticator = _devices.HasAuthenticator,
         recovery_left = _devices.RecoveryLeft, telegram_stopped = _devices.TelegramStopped,
-        bot = await _way.BotAsync(), app_url = DeviceAccess.AppUrl,
+        bot = await _way.BotAsync(),
         devices = _devices.Devices.Select(d => new
         {
             id = d.Id, name = d.Name, kind = d.Kind, client = d.Client, app = d.Key.Length > 0, online = !d.Blocked && d.Names.Append(d.Id).Any(_pages.Has), blocked = d.Blocked, created_at = d.CreatedAt,

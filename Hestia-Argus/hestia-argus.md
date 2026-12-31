@@ -99,6 +99,7 @@ cycle (`record_cycle`, `note_unhealthy`/`note_action`/`note_recovered`) and by `
 - **Telegram commands**: `system_status`, `system_log`, `system_analysis` (a repair is `hephaestus_remediate`: the
   `system_remediate` tool was its double and was removed on 2026-11-14; the endpoint `/api/argus/remediate` stays)
 - **External AIs** (MCP access, 2026-10-18): `system_status` and `system_log` are marked `"external"` (read only)
+- `system_status` says what it is not for (2026-12-31): «do you understand me?» and the link from outside home are not health.
 
 ## Environment Variables
 

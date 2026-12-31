@@ -9,7 +9,7 @@ export interface WaitingDevice { id: string; name: string; kind: string; client:
 export interface DevicesState {
   me: string; how: string; closed: boolean; authenticator: boolean; recovery_left: number; telegram_stopped: boolean;
   /** The owner's bot, "" = none; where the app of phone and tablet is. */
-  bot: string; app_url: string;
+  bot: string;
   devices: Device[]; waiting: WaitingDevice[];
 }
 export interface Asked { request_id: string; claim: string; number: string; expires_in: number; codes?: boolean; }

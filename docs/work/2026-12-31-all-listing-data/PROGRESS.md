@@ -6,6 +6,7 @@
 - [x] Discarded houses leave after a while
 - [x] Tests, docs
 - [x] Idealista pages (4 real ones) and one real email of each site read correctly
+- [x] The assistant's search says how many houses there are and gives energy class and fees
 - [ ] A real Immobiliare.it page read by Hestia: the site shows a captcha to its browser; the owner chooses the way
 - [ ] Raspberry: release, link a computer that reads the pages, read the old Immobiliare.it emails again (his go)
 - [ ] Test on the owner's links, with him

@@ -315,14 +315,14 @@ class TestRunAgentLoop:
         # Should surface a user-friendly Italian error message
         assert "disponibile" in answer.lower() or "error" in answer.lower() or answer
 
-    def test_stream_fn_used_for_final_answer(self):
-        tokens_out = ["Ciao ", "Mark!"]
+    def test_the_answer_after_the_tools_is_not_asked_twice(self):
+        """Written again by a second request it said something else than the results (real chat 2026-12-29)."""
         ask = _ask_fn_sequence(_xml_tool_call(
-            "get_weather", {}), "Final non-streamed")
+            "get_weather", {}), "It has the balcony.")
         tool = _make_tool("get_weather")
 
         def _stream(prompt: str):
-            yield from tokens_out
+            raise AssertionError("asked a second time")
 
         answer, tokens, tool_log = run_agent_loop(
             user_message="Meteo?",
@@ -332,7 +332,13 @@ class TestRunAgentLoop:
             ask_fn=ask,
             stream_fn=_stream,
         )
-        assert tokens == tokens_out
+        assert answer == "It has the balcony." and tokens == [answer]
+
+    def test_stream_fn_used_when_nothing_was_written_after_the_tools(self):
+        answer, tokens, _ = run_agent_loop(
+            user_message="Meteo?", history_text="", preference_facts=[], tools=[_make_tool("get_weather")],
+            ask_fn=_ask_fn_sequence(_xml_tool_call("get_weather", {}), ""), stream_fn=lambda prompt: iter(["Ciao ", "Mark!"]))
+        assert tokens == ["Ciao ", "Mark!"]
 
     def test_empty_streamed_final_falls_back_to_a_plain_ask(self):
         """A small model streamed nothing after a refused call: the pizza advice ended empty (bench 2026-10-30)."""

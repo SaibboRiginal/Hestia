@@ -226,6 +226,8 @@ class TestApi:
         assert caps["recap_endpoint"] == "/api/module/recap"
         assert any(u.get("id") == "athena.reflection" or u.get("key") == "athena.reflection"
                    for u in caps.get("llm_usecases") or [])
+        # work done on her own never takes the list of the owner's hard questions: it used up its free requests
+        assert {u.get("chain") for u in caps["llm_usecases"]} == {"fast"}
 
     def test_think_vita_and_bad_track(self, client):
         c, main = client

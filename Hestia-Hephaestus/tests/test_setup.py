@@ -258,7 +258,8 @@ def test_tunnel_created_off_compose_started_then_stopped(monkeypatch):
     dock = _Docker()
     assert tunnel.status(dock) == {"on": False, "url": "", "phase": ""}
     out = tunnel.start(dock, wait=5)        # the request does not wait for it: here the test waits
-    assert out == {"on": True, "url": "https://quiet-river-blue.trycloudflare.com", "phase": "ready"}   # from the log
+    assert out == {"on": True, "url": "https://quiet-river-blue.trycloudflare.com", "phase": "ready",
+                   "app_link": "https://quiet-river-blue.trycloudflare.com/connect"}   # from the log
     assert dock.created["network"] == "hestia_net" and dock.created["restart_policy"]["Name"] == "unless-stopped"
     assert "http://hestia_webui:19015" in dock.created["command"]
     assert tunnel.stop(dock)["on"] is False and dock.box.stopped
@@ -480,3 +481,12 @@ def test_hub_away_is_said_in_words(monkeypatch):
     with pytest.raises(HTTPException) as err:
         r.hub_caller("http://hub/api")("oracle", "/x")
     assert err.value.status_code == 502 and "hub" not in str(err.value.detail).lower()
+
+
+def test_the_link_from_outside_is_found_by_whoever_asks_for_it():
+    """Asked for the tunnel's link the assistant gave a code to link a computer: nothing in the tools said «tunnel»."""
+    import app.main as main
+    said = {t.name: t.description.lower() for t in main._hephaestus_mcp_tools}
+    assert all(w in said["away_status"] for w in ("tunnel", "cloudflare", "link", "url", "phone", "app_link"))
+    assert "tunnel" in said["away_enable"]
+    assert all("away_status" in said[t] for t in ("machines_code", "machines_list"))

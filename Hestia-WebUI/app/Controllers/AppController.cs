@@ -13,9 +13,10 @@ public class AppController : ControllerBase
     private readonly DeviceRegistry _devices;
     private readonly AppFiles _files;
     private readonly WayFromOutside _way;
+    private readonly DeviceAccess _access;
 
-    public AppController(DeviceRegistry devices, AppFiles files, WayFromOutside way)
-    { _devices = devices; _files = files; _way = way; }
+    public AppController(DeviceRegistry devices, AppFiles files, WayFromOutside way, DeviceAccess access)
+    { _devices = devices; _files = files; _way = way; _access = access; }
 
     /// <summary>Open: a question only the real Hestia can answer. It signs the caller's words together with the address
     /// it was asked at, so another computer that calls itself «hestia.local» cannot pass the question on.</summary>
@@ -28,12 +29,25 @@ public class AppController : ControllerBase
     [HttpGet("files")]
     public IActionResult Files() => Ok(_devices.Seal(new { kind = "files", version = _files.Version, files = _files.Files }).With(_devices.PublicKey));
 
-    /// <summary>For a recognised device: the address outside home, when the way is open, and the bot that opens it.</summary>
+    /// <summary>For a recognised device: the address outside home, when the way is open, the bot that opens it, and the
+    /// address at home as a number.</summary>
     [HttpGet("way")]
     public async Task<IActionResult> Way()
     {
+        var home = _way.HomeAsync();
         var url = await _way.UrlAsync();
-        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await _way.BotAsync() });
+        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await _way.BotAsync(), home = await home });
+    }
+
+    /// <summary>Open: the published app, already pointing to this Hestia (the link to give for a phone or tablet). The home
+    /// address goes only to who asks from home.</summary>
+    [HttpGet("/connect")]
+    public async Task<IActionResult> Connect([FromQuery] string? lang)
+    {
+        var url = await _way.UrlAsync();
+        var home = _access.AtHome(HttpContext) ? await _way.HomeAsync() : "";
+        Response.Headers.CacheControl = "no-store";
+        return Redirect(WayFromOutside.AppLink(url.Length > 0 ? _way.Word(url) : "", home, lang is "it" or "en" ? lang : ""));
     }
 
     /// <summary>Opened from home, before going out.</summary>

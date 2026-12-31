@@ -128,6 +128,13 @@ def has_all(specs: dict, must: list[str]) -> bool:
     return all(_must(name, _things(specs)).get("state") == "yes" for name in must if name in MUSTS)
 
 
+def has_words(specs: dict) -> list[str]:
+    """What the listing says it has, in words: the ones a search can ask for (``must``)."""
+    names = {"balcony": tr("Balcony or terrace"), "lift": tr("Lift"), "parking": tr("Garage or parking space"),
+             "upstairs": tr("Not on the ground floor")}
+    return [text for name, text in names.items() if has_all(specs, [name])]
+
+
 def _number(value: Any) -> float | None:
     try:
         return float(value) if value not in (None, "") else None
@@ -135,4 +142,4 @@ def _number(value: Any) -> float | None:
         return None
 
 
-__all__ = ["MUSTS", "Wish", "facts_of", "ground_floor", "has_all", "judge", "money"]
+__all__ = ["MUSTS", "Wish", "facts_of", "ground_floor", "has_all", "has_words", "judge", "money"]

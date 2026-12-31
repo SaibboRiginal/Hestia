@@ -348,7 +348,8 @@ Only infrastructure and model routing stay in env (tunables are central settings
 
 Models are not Athena settings: Athena calls Oracle `/api/llm/generate` with `use_case` `athena.strategy`
 (strategist + memory consolidation), `athena.reflection` (life reflection) or `athena.review` (answer audit), both declared in its Hub registration
-(`capabilities.llm_usecases`, labels «Thoughts · …»: the area, never the module); their chain and mode are chosen in the page Models (suggested `strong`).
+(`capabilities.llm_usecases`, labels «Thoughts · …»: the area, never the module); their chain and mode are chosen in the page Models. Suggested
+`fast`, «What I do on my own», for all of them: on `strong` they used up the day's free requests of the best model, the one the owner talks with.
 
 ## Resource-conscious design
 - Single Oracle LLM call per cycle (no multi-step chain-of-thought)

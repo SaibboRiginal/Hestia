@@ -42,7 +42,7 @@ import { UI } from '../../ui';
         <section class="hx-card phone">
           <div class="main"><b>{{ "Put it on the phone or tablet" | tr }}</b>
             <span class="sub">{{ "On the wifi of home, scan the code with the camera. It becomes an app: it opens at once, works without network and connects from outside too." | tr }}</span>
-            <a [href]="url" target="_blank" rel="noopener">{{ "On this device: open the app" | tr }}</a></div>
+            <a [href]="open" target="_blank" rel="noopener">{{ "On this device: open the app" | tr }}</a></div>
           @if (code) { <svg viewBox="-2 -2 41 41" role="img" [attr.aria-label]="'Code to scan' | tr"><rect x="-2" y="-2" width="41" height="41" fill="#fff" /><path [attr.d]="code" fill="#000" /></svg> }
         </section>
       }
@@ -65,6 +65,8 @@ export class ConnectionPageComponent {
   readonly plugins = inject(PluginsService);
   readonly app = phoneApp;
   readonly url = `${APP_URL}?lang=${currentLanguage()}&home=${location.protocol === 'http:' && location.hostname !== 'localhost' ? location.origin : 'http://hestia.local:19015'}`;
+  /** Followed on this device: Hestia adds the way from outside, so it works away from home too. */
+  readonly open = `/connect?lang=${currentLanguage()}`;
   readonly code = phoneApp ? '' : qrPath(this.url);
   busy = signal(false);
   asked = signal(false);

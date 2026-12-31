@@ -54,3 +54,12 @@ test('the shortcuts of both languages open the same pages', () => {
   assert.deepEqual(pages('app.webmanifest'), pages('locales/it.webmanifest'));
   assert.ok(pages('app.webmanifest').every(u => u.startsWith('p/')));
 });
+
+test('an address typed or given is home by name, home by number, or the way from outside', () => {
+  const code = read('hestia.js'), line = name => new RegExp(`const ${name} = .*`).exec(code)[0];
+  const [numbered, outer] = new Function(`${line('numbered')}\n${line('outer')}\nreturn [numbered, outer];`)();
+  assert.equal(numbered('http://192.168.1.20:19015/x'), 'http://192.168.1.20:19015');
+  for (const no of ['', 'http://hestia.local:19015', 'https://a.trycloudflare.com', undefined]) assert.equal(numbered(no), '');
+  for (const away of ['https://a-b.trycloudflare.com', 'http://a-b.trycloudflare.com']) assert.ok(outer(new URL(away)), away);
+  for (const home of ['http://hestia.local:19015', 'http://192.168.1.20:19015', 'http://hestia:19015', 'http://hestia.lan']) assert.ok(!outer(new URL(home)), home);
+});

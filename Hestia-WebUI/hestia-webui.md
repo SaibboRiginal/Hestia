@@ -432,8 +432,8 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   Personali → Assistente (generic Themis row). The drawer keeps `auto`.
 - Reasoning display (WebUI presentation, `webui.look.thinking`): hidden · **compact** ·
   detailed · live — default compact (was hidden, so nothing showed). `<chat-thinking [display]>`: compact closed,
-  detailed open with full reasoning and tool results, live open while working and closed when the answer comes;
-  a click wins. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
+  detailed open with full reasoning, live open while working and closed when the answer comes;
+  a click wins. A tool shows its name as people call it and how it went, never its raw answer. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
   The title says what is inside: «Ragionamento · N passi · M strumenti» only when the model really reasoned (N =
   reasoning steps), «Strumenti usati · M» when the trace holds tool calls alone; an empty frame is not a step
   (docs/work/2026-11-11-empty-reasoning).
@@ -899,7 +899,8 @@ with `Services/LogText.Line`, which keeps it on one line. The kind and the clien
 `.github/workflows/phone-app.yml` on GitHub Pages (`https://saibboriginal.github.io/Hestia/`), one fixed https address, only a
 door and never data. The pages are those of the installed Hestia:
 - `connect.js` (`index.html`): the first connection, once, on the home wifi (`?connect` opens it again: address, start over).
-- `hestia.js`, before the pages: finds Hestia (home `http://hestia.local:19015` first, then the way from outside), asks her to
+- `hestia.js`, before the pages: finds Hestia (home `http://hestia.local:19015` and her address as a number first, because many
+  phones do not find `.local` names, then the way from outside), asks her to
   prove who she is at that address (`GET /api/webui/app/about?ask=`, signed with her key, learned the first time and never
   changed), signs every request with the key of the device, downloads the site's files (`GET /api/webui/app/files`, signed list,
   each file checked) into the cache `hestia-site-<version>`; a new version is taken in the background and used at the next opening.
@@ -917,6 +918,12 @@ opens the bot (`t.me/<bot>?start=connect`). There, or with «connect me» writte
 opens the tunnel (`WayFromOutside`), and the signed address reaches the app by push (`POST /api/push/send` of Hermes) and by the
 button in the answer. From home «Get ready» opens it before going out (`POST /api/webui/app/way`). An address with another
 signature is ignored. Try it: `tools/cloud_test/flows_devices.py`.
+- `GET /connect` (open) leads to the app already pointing here: the way from outside, signed, and the home address as a number
+  only to who asks from home. It is the link to give for a phone or tablet (`app_link` of the tool `away_status`), and what the
+  button of the page opens.
+- **The address changes at every start of the tunnel** (a restart of the computer is enough): `WayFromOutside.FollowAsync`, with the
+  keepalive to the Hub, notices it and pushes the new one to the devices, only when an app is among them; the last told is in
+  `/app/data/way.txt` (`WEBUI_WAY_FILE`). Without notifications the app learns it at home, or with «Connect me».
 
 ## Copy on the device and queue (2026-12-24)
 

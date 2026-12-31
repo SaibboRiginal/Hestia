@@ -69,7 +69,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
             <li class="hx-card"><div class="top"><hx-icon name="send" [size]="22" [tone]="s.telegram_stopped ? 'danger' : 'info'" />
               <span class="main"><b>Telegram</b><span class="sub">{{ s.telegram_stopped ? ('Stopped: it takes no commands and receives nothing' | tr) : ('Your account: it answers only to you' | tr) }}</span></span>
               @if (!s.telegram_stopped) {
-                @if (!inApp) { <a hx-btn size="sm" variant="ghost" [href]="s.app_url" target="_blank" rel="noopener">{{ "Open the app" | tr }}</a> }
+                @if (!inApp) { <a hx-btn size="sm" variant="ghost" href="/connect" target="_blank" rel="noopener">{{ "Open the app" | tr }}</a> }
                 @if (s.bot) { <a hx-btn size="sm" [href]="'https://t.me/' + s.bot" target="_blank" rel="noopener">{{ "Open Telegram" | tr }}</a> }
               }
               @if (s.telegram_stopped) { <button hx-btn size="sm" icon="unlock" (click)="resume()">{{ "Let it in again" | tr }}</button> }</div></li>
