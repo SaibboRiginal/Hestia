@@ -171,3 +171,10 @@ def test_headers_of_the_day(monkeypatch):
     monkeypatch.setattr(llm_providers, "url", lambda n: "https://api.groq.com/openai/v1")
     sr.note_headers(PAID, "m", {"x-ratelimit-limit-requests": "1000", "x-ratelimit-remaining-requests": "990", "x-ratelimit-reset-requests": "2m59.5s"})
     assert sr._groq[(PAID, "m")]["left"] == 990 and sr._seconds("2m59.5s") == 179.5
+
+
+def test_a_service_is_known_by_its_whole_domain():
+    assert sr._is_host("https://api.groq.com/openai/v1", "groq.com")
+    assert sr._is_host("https://groq.com", "groq.com")
+    assert not sr._is_host("https://my-groq.com/v1", "groq.com")
+    assert not sr._is_host("https://groq.com.example.org/v1", "groq.com")

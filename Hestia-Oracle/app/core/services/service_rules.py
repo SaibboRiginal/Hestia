@@ -130,10 +130,16 @@ def note_claude(output: str) -> None:
                 continue
 
 
+def _is_host(url: str, domain: str) -> bool:
+    """The address belongs to that domain or to one below it (`my-groq.com` does not)."""
+    host = (urlsplit(url).hostname or "").lower()
+    return host == domain or host.endswith("." + domain)
+
+
 def note_headers(service: str, model: str, headers: Any) -> None:
     """Groq tells at every answer how many requests of the day are left."""
     from core.services import llm_providers
-    if not (urlsplit(llm_providers.url(service)).hostname or "").endswith("groq.com"):
+    if not _is_host(llm_providers.url(service), "groq.com"):
         return
     try:
         most, left = int(headers["x-ratelimit-limit-requests"]), int(headers["x-ratelimit-remaining-requests"])
@@ -372,7 +378,7 @@ def balance(service: str) -> str:
     """What is left of a prepaid credit, where the service tells it (DeepSeek), read at most every 10 minutes."""
     import requests
     from core.services import llm_providers
-    if not (urlsplit(llm_providers.url(service)).hostname or "").endswith("deepseek.com") or not llm_providers.api_key(service):
+    if not _is_host(llm_providers.url(service), "deepseek.com") or not llm_providers.api_key(service):
         return ""
     when, text = _balance.get(service, (0.0, ""))
     if when and time.monotonic() - when < 600:
