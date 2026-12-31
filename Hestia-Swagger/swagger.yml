@@ -9036,7 +9036,7 @@ paths:
   /api/setup/telegram/token:
     post:
       tags: [Hephaestus]
-      summary: "Save the BotFather token, re-create the bot, return a one-time code to write to the bot"
+      summary: "Check the BotFather token with Telegram, save it, re-create the bot, return a one-time code to write to the bot (a wrong token: ok false + detail, nothing saved)"
       servers:
         - url: http://localhost:19010
       requestBody:

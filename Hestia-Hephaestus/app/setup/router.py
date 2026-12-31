@@ -65,6 +65,17 @@ class Passphrase(BaseModel):
     passphrase: str = Field(min_length=12)
 
 
+def bot_refusal(token: str) -> str:
+    """Why Telegram does not take this token ("" = it does, or it cannot be asked now: the bot tries by itself).
+    Asked before saving, so a wrong paste is told as such and never replaces a token that works."""
+    try:
+        status = requests.get(f"https://api.telegram.org/bot{token.strip()}/getMe", timeout=10).status_code
+    except requests.RequestException as exc:      # its text holds the address, so the token: only the kind is logged
+        logger.warning("[🔄] event=setup_telegram_unreachable error=%s", type(exc).__name__)
+        return ""
+    return tr("Telegram does not recognise this token: copy it again from @BotFather.") if status in (401, 404) else ""
+
+
 def hub_caller(hub_api_url: str):
     def call(service: str, path: str, method: str = "GET", body: dict | None = None, query: dict | None = None,
              timeout: float = 30, headers: dict | None = None) -> dict:
@@ -230,6 +241,8 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
     # ── Telegram ──
     @router.post("/telegram/token")
     def telegram_token(req: Token):
+        if why := bot_refusal(req.token):
+            return {"status": "ok", "ok": False, "detail": why}
         try:
             done = service.set_secrets({"TELEGRAM_BOT_TOKEN": req.token})
         except secrets.SecretRefused as exc:

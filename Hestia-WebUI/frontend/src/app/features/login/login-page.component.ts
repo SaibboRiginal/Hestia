@@ -37,7 +37,7 @@ import { assistantName, tr, TrPipe } from '../../core/i18n';
           }
         } @else {
         <p class="sub">{{ "Enter the access token" | tr }}</p>
-        <hx-secret name="token" [(value)]="token" [ariaLabel]="'Access token' | tr" [result]="error() ? 'bad' : ''" [note]="error()"
+        <hx-secret name="token" [value]="token" (valueChange)="token = $event; error.set('')" [ariaLabel]="'Access token' | tr" [result]="error() ? 'bad' : ''" [note]="error()"
                    [hint]="'You get it with /webui_token on Telegram' | tr" />
         <button hx-btn variant="primary" size="lg" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button>
         }

@@ -5942,6 +5942,7 @@
   "The backup is regular again.": "Il backup è di nuovo regolare.",
   "The bench is taken": "La panca è occupata",
   "The bot did not restart.": "Il bot non è ripartito.",
+  "Telegram does not recognise this token: copy it again from @BotFather.": "Telegram non riconosce questo token: copialo di nuovo da @BotFather.",
   "The bot did not start: check the token.": "Il bot non è partito: controlla il token.",
   "The bot is there: it only needs to recognise you.": "Il bot c'è: manca solo farti riconoscere.",
   "The branch is deleted and the change discarded.": "Il ramo viene eliminato e la modifica scartata.",

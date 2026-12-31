@@ -184,7 +184,7 @@ function store(key: string, value: string): void {
                   <li>{{ "Paste it here." | tr }}</li>
                 </ol>
               }
-              <hx-secret [label]="'Bot token' | tr" [(value)]="botToken" [saved]="state()!.telegram.token_hint" placeholder="123456789:AA…"
+              <hx-secret [label]="'Bot token' | tr" [value]="botToken" (valueChange)="botToken = $event; formError.set('')" [saved]="state()!.telegram.token_hint" placeholder="123456789:AA…"
                          [result]="formError() ? 'bad' : botSaved && botToken.trim() === botSaved ? 'ok' : ''" [note]="formError()" />
               @if (!state()!.telegram.linked) {
                 @if (code()) {
@@ -205,7 +205,7 @@ function store(key: string, value: string): void {
               } @else {
                 <p class="lead">{{ "Backups are encrypted with this phrase: save it in your password manager, without it they can't be opened." | tr }}</p>
               }
-              <hx-secret [label]="'Phrase (at least 12 characters)' | tr" [(value)]="passphrase" [saved]="state()!.backup.hint" autocomplete="new-password" [open]="made()"
+              <hx-secret [label]="'Phrase (at least 12 characters)' | tr" [value]="passphrase" (valueChange)="passphrase = $event; formError.set('')" [saved]="state()!.backup.hint" autocomplete="new-password" [open]="made()"
                          [result]="formError() ? 'bad' : phraseSaved && passphrase === phraseSaved ? 'ok' : ''" [note]="formError()" />
               @if (!state()!.backup.passphrase) {
                 <div class="row start"><button hx-btn variant="secondary" icon="sparkle" (click)="suggest()">{{ "Generate one" | tr }}</button></div>
@@ -811,6 +811,7 @@ export class SetupPageComponent {
     const screen = this.screen();
     const following = this.screens()[this.index() + 1];
     this.busy.set(true);
+    this.formError.set('');
     try {
       if (screen === 'who') {
         await this.identity.save({ assistant: this.assistantName, gender: this.assistantGender(), ownerName: this.ownerName, ownerCall: this.ownerCall, language: this.language() });
