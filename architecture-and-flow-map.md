@@ -599,6 +599,9 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 5. A phone without the app: `GET /connect` of the site (`app_link` of the tool `away_status`, or the button of «Connection») → the app, already
    pointing here: signed way from outside, and from home also the number address (Hub → Hephaestus `/api/setup/address`).
 
+### Models of the background work 2026-12-31
+`athena.strategy` and `athena.reflection` declare the chain `fast` like every other work done without the owner; `strong` is for the owner's questions.
+
 ### A device asks to enter 2026-12-31 (dossier `docs/work/2026-12-31-device-access`)
 1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → notice through Hub → Hermes.
 2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list; code only with an authenticator linked) → the new one takes its secret.
