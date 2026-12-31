@@ -782,3 +782,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-25 (downloads folder, same dossier v1.6)**: Italian of the installer's new lines (how far a long step is, what stays after a removal, the address at the end) in `locales/it/installer.tsv`. No library change.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `hestia_common.claude_limit`: `reached(text)` and `resets_at(text)` for the words of Claude's program about its limits (used by Oracle and Hephaestus).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.
