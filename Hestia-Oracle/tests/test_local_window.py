@@ -112,6 +112,13 @@ class TestOpenAiCompatibleWindow:
         with patch("core.services.local_window.requests.get", side_effect=self._get(answers)):
             assert local_window.openai_window("http://localhost:8000/v1", "big") == 100000
 
+    @pytest.mark.parametrize("row", [{"context_length": 131072}, {"meta": {"n_ctx": 131072, "n_ctx_train": 262144}}])
+    def test_strata_models(self, row):
+        """Seen on the owner's PC 2026-12-31: read as 8192, so the list of the houses was cut to 3 of 18."""
+        answers = {"/v1/models": {"data": [{"id": "big", **row}]}}
+        with patch("core.services.local_window.requests.get", side_effect=self._get(answers)):
+            assert local_window.openai_window("http://localhost:47832/v1", "big") == 131072
+
     def test_first_read_happens_on_a_machine_just_started(self):
         """The clock used for the cache starts near zero at boot: «never read» must not look «just read»."""
         answers = {"/props": {"n_ctx": 16384}}

@@ -9,7 +9,7 @@ Oracle reads it from there instead of imposing its own number:
   ``FLOOR`` (a bare install: 4096) Oracle asks for ``FLOOR``, because the prompts of an assistant with tools
   never fit under it (a cut prompt loses instructions without any error).
 - **OpenAI-compatible local servers**: LM Studio ``/api/v0/models`` (``loaded_context_length``),
-  llama-server ``/props`` (``n_ctx``), vLLM ``/v1/models`` (``max_model_len``).
+  llama-server ``/props`` (``n_ctx``), vLLM and Strata ``/v1/models`` (``max_model_len``, ``context_length``, ``meta.n_ctx``).
 
 There is no setting for the window (owner, 2026-11-18: read it from the provider, for every one). Cloud services that
 declare it are read by ``core.services.cloud_window``; ``window_of`` answers for any provider. Everything here is
@@ -173,11 +173,13 @@ def _probe_openai(address: str, model: str, headers: dict | None = None) -> int:
             return found
     except Exception:
         pass
-    try:                                              # vLLM and friends
+    try:                                              # vLLM, Strata and friends
         rows = (_get(f"{root}/v1/models", headers) or {}).get("data") or []
         for row in rows:
             if not want or str(row.get("id") or "").lower() == want:
-                found = _int(row.get("max_model_len")) or _int((row.get("meta") or {}).get("n_ctx_train"))
+                meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
+                found = (_int(row.get("max_model_len")) or _int(meta.get("n_ctx")) or _int(row.get("context_length"))
+                         or _int(meta.get("n_ctx_train")))
                 if found:
                     return found
     except Exception:

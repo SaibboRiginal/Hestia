@@ -1000,9 +1000,10 @@ def _run_agent_loop(
                 result_raw = r["result"]
                 dur = r.get("duration_ms", 0)
                 # Shaped for the scratchpad; the whole result stays for result_more when something was left out
-                # (never for result_more itself: its pieces are already the kept copy).
+                # (never for result_more itself: its pieces are already the kept copy, cut to the budget; with the
+                # line that says which part it is they are a little longer, and shaping them again threw them away).
                 _ref = "" if tn == RESULT_MORE_TOOL else f"r{len(_full_results) + 1}"
-                result_trunc, _shaped = _shape_tool_result(result_raw, _result_chars, _ref)
+                result_trunc, _shaped = _shape_tool_result(result_raw, _result_chars if _ref else 0, _ref)
                 _tdef = tool_map.get(tn)
                 if ok:
                     result_trunc += result_limits(tn, bool(getattr(_tdef, "writes", False)), r.get("params"), result_raw)
