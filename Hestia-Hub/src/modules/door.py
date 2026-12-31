@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 from typing import Any, Callable
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
-PORT = 19001
-LAN_PORT = 19031
+# Other numbers only for a relay beside a whole Hestia on the same computer (``Hestia-Atlas/link.py``).
+PORT = int(os.getenv("HUB_PORT") or 19001)
+LAN_PORT = int(os.getenv("HUB_LAN_PORT") or 19031)
 
 
 class LanDoor:

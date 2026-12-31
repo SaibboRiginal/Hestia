@@ -93,6 +93,7 @@ def stop(wait_seconds: int = 30) -> bool:
 
 
 def keep_running(log) -> int:
+    import link
     lock = take_lock()
     if not lock:
         return 0
@@ -110,17 +111,17 @@ def keep_running(log) -> int:
         delay = 5
         while True:
             started = time.time()
-            child = subprocess.Popen(
-                [str(venv_python()), "-m", "uvicorn", "app.main:app", "--host", LISTEN, "--port", str(PORT)],
-                cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-                env={**os.environ, "PYTHONUTF8": "1"})
+            relay = link.start_relay(log)       # None on a computer that is not linked by ``link.py``
+            child = _start_atlas(log)
+            running = [p for p in (child, relay) if p]
             try:
-                while child.poll() is None and not asked.exists():
+                while all(p.poll() is None for p in running) and not asked.exists():
                     time.sleep(1)
             finally:
-                if child.poll() is None:
-                    child.terminate()
-                    child.wait(timeout=20)
+                for p in running:
+                    if p.poll() is None:
+                        p.terminate()
+                        p.wait(timeout=20)
             if asked.exists():
                 return 0
             delay = 5 if time.time() - started > 60 else min(delay * 2, 300)
@@ -132,6 +133,14 @@ def keep_running(log) -> int:
     finally:
         asked.unlink(missing_ok=True)
         lock.close()
+
+
+def _start_atlas(log):
+    import link
+    return subprocess.Popen(
+        [str(venv_python()), "-m", "uvicorn", "app.main:app", "--host", LISTEN, "--port", str(PORT)],
+        cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+        env={**os.environ, "PYTHONUTF8": "1", **link.atlas_env()})
 
 
 def _pause(seconds: int, asked: Path) -> bool:

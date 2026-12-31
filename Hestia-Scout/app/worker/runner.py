@@ -647,7 +647,7 @@ class ScoutWorker:
         already_read = {r["id"] for r in pending_records if was_read(r)}
         for url in existing_urls:
             covering_record_ids = parsed.url_to_record_ids.get(url, [])
-            if any(rid in representative_ids for rid in covering_record_ids):
+            if any(rid in representative_ids and rid not in already_read for rid in covering_record_ids):
                 # The LLM path will refresh this entity — skip.
                 continue
 
@@ -703,7 +703,7 @@ class ScoutWorker:
                     len(batch),
                 )
                 outcome = self._process_llm_batch(
-                    batch_index, batch, parsed.record_id_to_clean_text, parsed, known_entities
+                    batch_index, batch, parsed.record_id_to_clean_text, parsed, known_entities, already_read
                 )
                 if outcome != "ok":
                     for record in batch:
@@ -828,6 +828,7 @@ class ScoutWorker:
         record_id_to_clean_text: dict[int, str],
         parsed=None,
         known_entities: dict[str, dict] | None = None,
+        already_read: set[int] | None = None,
     ) -> str:
         """Run LLM extraction on one batch of email records.
 
@@ -884,7 +885,10 @@ class ScoutWorker:
             batch_ids = [r["id"] for r in batch]
             # Links of these emails: what the model answers is checked against them.
             links = {u: rid for rid in batch_ids for u in (parsed.record_id_to_urls.get(rid) or [])} if parsed else {}
-            old_ids = {r["id"] for r in batch if was_read(r)}
+            old_ids = already_read or set()
+
+            def is_news(url: str) -> bool:      # in at least one email never read before, not only in the one read here
+                return any(rid not in old_ids for rid in (parsed.url_to_record_ids.get(url) if parsed else None) or [-1])
             stored: set[str] = set()
             lost = 0
             for item in extracted_data:
@@ -910,7 +914,7 @@ class ScoutWorker:
                     amounts = parsed.url_amounts.get((links[entity_id], entity_id)) or []
                     if amounts and to_price(payload.get("price")) not in amounts:
                         payload["price"] = pick_price(amounts)
-                if self._store_house(entity_id, payload, known_entities.get(entity_id), tell=not old):
+                if self._store_house(entity_id, payload, known_entities.get(entity_id), tell=is_news(entity_id)):
                     found_entities += 1
                 else:
                     lost += 1
@@ -922,7 +926,7 @@ class ScoutWorker:
                 logger.warning("[🔄] event=listing_missing_from_answer url=%s stored_from=email", url)
                 house = payload_from_text(url, parsed.url_text.get((record_id, url), ""),
                                           parsed.url_amounts.get((record_id, url)) or [])
-                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None, tell=record_id not in old_ids):
+                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None, tell=is_news(url)):
                     found_entities += 1
                 else:
                     lost += 1

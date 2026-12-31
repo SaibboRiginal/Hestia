@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.0 |
+| **Version** | 2.1 |
 | **Source** | user via external chat |
 | **Status** | Step 1 built; step 2 waits for the owner's choice |
 
@@ -72,3 +72,14 @@ Step 3 (2.0): old emails and houses.
 - A real page of each site gives class, photos, fees, address and position.
 - A real Immobiliare.it email gives its house with link, price and photo.
 - A house discarded longer ago than the setting is off the page and the next email does not bring it back.
+
+## Step 4 (2.1): Atlas alone, linked to the central home
+
+The owner wants the Raspberry to use the Atlas of his PC. A whole satellite stops the other Hestia services of the PC, so
+`Hestia-Atlas/link.py` links Atlas alone: same pairing code, key and Hub relay, without Docker, on ports of its own
+(`19041` inside the computer, `19042` on the home network, only for who has the key). `host.py` starts both.
+On Windows the firewall gets one rule, confirmed by the owner: that program, that port, the central home's address.
+Limit: the central home knows the PC by its address; when the router gives it another one, link it again.
+
+On the Raspberry itself (Pi 4, 4 GB, arm64, no desktop): not done. Chromium and Xvfb are in its packages, Edge is not;
+about 1.3 GB of memory was free with Hestia running. Nothing was installed or tried there.
