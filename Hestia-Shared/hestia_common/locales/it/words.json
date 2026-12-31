@@ -1835,7 +1835,14 @@
  "scout.label.built_in": [
   "costruito nel"
  ],
+ "scout.label.condition": [
+  "da ristrutturare",
+  "ristrutturato",
+  "nuova costruzione",
+  "nuovo"
+ ],
  "scout.label.condo_fees": [
+  "spese condominiali",
   "spese condominio"
  ],
  "scout.label.contract": [
@@ -1847,6 +1854,10 @@
  ],
  "scout.label.energy_class": [
   "classe energetica"
+ ],
+ "scout.label.exposure": [
+  "orientamento",
+  "esposizione"
  ],
  "scout.floor.ground": [
   "terra",
@@ -1869,6 +1880,9 @@
  ],
  "scout.label.kitchen": [
   "cucina"
+ ],
+ "scout.label.land": [
+  "terreno di"
  ],
  "scout.label.listing_updated": [
   "annuncio aggiornato"
@@ -1922,6 +1936,12 @@
  "scout.label.terrace": [
   "terrazzo",
   "terraz"
+ ],
+ "scout.label.total_floors": [
+  " piani"
+ ],
+ "scout.label.usable_surface": [
+  "calpestabili"
  ],
  "scout.label.year_built": [
   "anno di costruzione"

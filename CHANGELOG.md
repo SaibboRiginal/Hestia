@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-31
+
+- House hunting reads everything the listings of Idealista and Immobiliare.it say (energy class, fees, all photos and floor plans, exact position) and shows it, with the link to the site first; the photo comes already from the email, the emails of Immobiliare.it give their houses, the discarded ones leave after 30 days → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
+
 ## 2026-12-25
 
 - The security analysis of GitHub was repeated on the whole of Hestia before the release: the kind of a new device is always written on one line in the log → `docs/work/2026-12-23-github-notices/` [ai]

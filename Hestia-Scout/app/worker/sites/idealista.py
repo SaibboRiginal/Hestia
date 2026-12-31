@@ -17,7 +17,11 @@ from domain.places import is_area, is_street
 from worker.sites.labels import has, label_is, none_value, word_regex, yes_value
 from hestia_common.i18n import words
 
-OTHER = "Other"   # bucket of the features without a «key: value»
+# The class is not written: it is the number of an icon (read on the site's own pages, 2026-12-31).
+ENERGY_ICONS = {2: "A", 3: "B", 4: "C", 5: "D", 6: "E", 7: "F", 8: "G", 11: "A+", 12: "A1", 13: "A2", 14: "A3", 15: "A4", 16: "B-"}
+_ENERGY_ICON = re.compile(r"icon-energy-c-(\d+)")
+_GALLERY_PIC = re.compile(r'imageDataService:\s*"(https://[^"]+)"')
+_IS_PLAN = re.compile(r'"?isPlan"?:\s*true')
 
 
 class IdealistaSiteHandler(BaseSiteHandler):
@@ -60,6 +64,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         enriched = self._extract_address(soup, enriched)
         enriched, extras = self._extract_structured_characteristics(
             soup, enriched, extras)
+        enriched = self._extract_gallery(soup, enriched)
         enriched = self._compose_common_sections(enriched, specs, extras)
 
         if specs:
@@ -90,6 +95,10 @@ class IdealistaSiteHandler(BaseSiteHandler):
             energy["heating"] = specs.get("heating")
         if extras.get("climatization"):
             energy["climatization"] = extras.get("climatization")
+        if extras.get("energy_kwh_m2_year") is not None:
+            energy["consumption_kwh_m2"] = extras.get("energy_kwh_m2_year")
+        if extras.get("energy_certificate"):
+            energy["certificate"] = extras.get("energy_certificate")
         if energy:
             enriched["energy"] = energy
 
@@ -114,6 +123,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         extras: dict,
     ) -> tuple[dict, dict]:
         characteristics: dict[str, str] = dict(enriched.get("characteristics") or {})
+        features: list[str] = []
 
         for li in soup.select("section#details .details-property_features li"):
             text = li.get_text(" ", strip=True)
@@ -125,18 +135,30 @@ class IdealistaSiteHandler(BaseSiteHandler):
                 value = value.strip()
                 if key and value:
                     characteristics[key] = value
-            else:
-                # Keep non key-value features in a predictable bucket.
-                characteristics.setdefault(OTHER, "")
-                existing = characteristics[OTHER]
-                if text not in existing.split(" | "):
-                    characteristics[OTHER] = f"{existing} | {text}".strip(" |")
+            elif text not in features:
+                features.append(text)
 
+        if features:
+            enriched["additional_features"] = features
         if characteristics:
             enriched["characteristics"] = characteristics
             extras["characteristics_count"] = len(characteristics)
 
         return enriched, extras
+
+    @staticmethod
+    def _extract_gallery(soup: BeautifulSoup, enriched: dict) -> dict:
+        """Every photo and floor plan: the page keeps them in a script and draws three."""
+        script = next((s.string for s in soup.find_all("script") if s.string and "fullScreenGalleryPics" in s.string), "")
+        photos: list[str] = []
+        plans: list[str] = []
+        for item in script.split("fullScreenGalleryPics", 1)[-1].split("},{"):
+            found = _GALLERY_PIC.search(item)
+            if found:
+                (plans if _IS_PLAN.search(item) else photos).append(found.group(1))
+        if photos or plans:
+            enriched["media"] = {**(enriched.get("media") or {}), "images": photos, "plans": plans}
+        return enriched
 
     # ------------------------------------------------------------------ #
     #  JSON-LD extraction                                                 #
@@ -334,6 +356,9 @@ class IdealistaSiteHandler(BaseSiteHandler):
             if not text:
                 continue
             self._apply_feature_text(text, specs, extras)
+            icon = _ENERGY_ICON.search(str(li))
+            if icon and has("energy_class", text.lower()):
+                enriched["energy"] = {**(enriched.get("energy") or {}), "energy_class": ENERGY_ICONS.get(int(icon.group(1)))}
 
         # Updated info.
         update_p = soup.select_one(
@@ -373,6 +398,9 @@ class IdealistaSiteHandler(BaseSiteHandler):
                 value = self._extract_money_int(val_text)
                 if value is not None:
                     extras["price_per_m2"] = value
+            elif has("condo_fees", key):
+                extras["condo_fees"] = val_text
+                extras["condo_fees_monthly_eur"] = self._extract_money_int(val_text)
 
         return enriched, extras
 
@@ -391,9 +419,10 @@ class IdealistaSiteHandler(BaseSiteHandler):
             full = ", ".join(parts)
             if not str(enriched.get("address", "")).strip() or len(full) > len(str(enriched.get("address", "")).strip()):
                 enriched["address"] = full
-            # The map list goes from the street to the province, with the quarters in between: the town is the
-            # first entry that is neither a street nor a quarter (the second one used to be taken, a quarter).
-            towns = [p for p in parts if not is_street(p) and not is_area(p)]
+            # The map list goes from the street to the province («Lake side, Brescia» or «Brescia»), with quarters and
+            # housing estates in between: the town is the last entry before the province.
+            before = parts[:-1] or parts
+            towns = [p for p in reversed(before) if not is_street(p) and not is_area(p)]
             areas = [p for p in parts if is_area(p)]
             if towns:
                 extras.setdefault("city", towns[0])
@@ -407,6 +436,10 @@ class IdealistaSiteHandler(BaseSiteHandler):
         enriched: dict,
         extras: dict,
     ) -> tuple[dict, dict]:
+        reference = soup.select_one(".txt-ref")
+        if reference:
+            extras.setdefault("reference_id", reference.get_text(" ", strip=True))
+
         agency = soup.select_one("p.advertiser-name")
         if agency:
             extras.setdefault("agency_name", agency.get_text(" ", strip=True))
@@ -463,6 +496,18 @@ class IdealistaSiteHandler(BaseSiteHandler):
     def _apply_feature_text(self, text: str, specs: dict, extras: dict) -> None:
         lowered = text.lower()
 
+        if has("land", lowered):
+            specs.setdefault("land_m2", number_in(text))
+            return
+        if has("usable_surface", lowered):          # «50 m² commercial, 45 m² usable»
+            specs.setdefault("usable_surface_m2", number_in(text.split(",", 1)[-1]))
+        if has("total_floors", lowered):
+            specs.setdefault("total_floors", self._extract_first_number(text))
+        if has("exposure", lowered):
+            specs.setdefault("exposure", word_regex(r"^(?:{0})\s+", "scout.label.exposure").sub("", text))
+        if has("furnished", lowered):
+            specs.setdefault("furnished", text)
+
         if "m²" in lowered or "m2" in lowered:
             number = re.search(r"\d[\d.,]*", text)          # «1.200 m²» is not 1, «85,5 m²» not 85
             val = self._to_number(number.group(0).strip(".,")) if number else None
@@ -506,13 +551,15 @@ class IdealistaSiteHandler(BaseSiteHandler):
             if m:
                 extras.setdefault("energy_kwh_m2_year",
                                   self._to_number(m.group(1)))
+            elif ":" in text and text.split(":", 1)[1].strip():
+                extras.setdefault("energy_certificate", text.split(":", 1)[1].strip())
 
         if has("built_in", lowered):
             year = self._extract_year(text)
             if year is not None:
                 extras.setdefault("year_built", year)
 
-        if has("state", lowered):
+        if has("state", lowered) or has("condition", lowered):
             extras.setdefault("property_state", text)
 
         if has("listing_updated", lowered):
@@ -571,6 +618,8 @@ class IdealistaSiteHandler(BaseSiteHandler):
 
     def _extract_address(self, soup: BeautifulSoup, enriched: dict) -> dict:
         current = str(enriched.get("address", "")).strip()
+        if current:             # the page also has a notice «the owner did not give the exact address», longer than any
+            return enriched
         selectors = [
             "h1.main-info__title-main",
             "h1[class*='address']",

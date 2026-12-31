@@ -239,6 +239,7 @@ Declared in `app/core/scout_settings.py` (owner `scout`), all `apply=live` (read
 | `scout.retry.first` | int (min) | `30` | Emails the model did not answer for are read again after this long (doubling) |
 | `scout.retry.max` | int (min) | `360` | Longest wait between two new tries |
 | `scout.reconcile.every_cycles` | int | `1` | Reconcile stored entities every N cycles (0 = never) |
+| `scout.discarded.keep_days` | int | `30` | After this many days a discarded house becomes `inactive`: off the page, and not new again with the next emails. 0 = never |
 | `scout.enrichment.enabled` | bool | `true` | Listing-page enrichment + retry of pending enrichments |
 | `scout.notifications.voice` | bool | `false` | New-listing notifications also as voice (event `_voice`, Hermes adds the audio from Echo) |
 | `scout.log.level` | enum | boot `LOG_LEVEL` | Log verbosity (live) |
@@ -399,3 +400,15 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 
 ### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `GET /api/ui/tile` (new houses not marked yet) and one step «Look at the new houses» when there are some.
+
+**2026-12-31 (all the data of a listing, dossier `docs/work/2026-12-31-all-listing-data`)**:
+
+- `worker/sites/immobiliare.py` reads the page's own data (`__NEXT_DATA__`), which wins over the drawn page; new builds
+  give their homes as `surfaces`. `worker/sites/idealista.py` reads the energy class from its icon (`ENERGY_ICONS`) and
+  photos and plans from the gallery script.
+- `worker/mail_links.py`: the photo of each house in an alert email, and the listing behind `clicks.immobiliare.it`.
+  Only a link around a house photo is asked (another one switches the alert off) and the redirect is not followed. If
+  the site does not answer, the email waits (`event=scout_mail_links_unreadable`).
+- The position given by the site is never replaced by one searched by address.
+- A captcha of a site is not bypassed: the house keeps the data of the email and its page says so (`page_read`).
+- A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.

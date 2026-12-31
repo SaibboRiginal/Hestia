@@ -1,0 +1,12 @@
+# PROGRESS
+
+- [x] Compare what is read with the real pages and emails of both sites
+- [x] Entity, readers, email photos and links, position rule in Archive
+- [x] House page and list: every fact, photos, link, map, pin scroll, buttons
+- [x] Discarded houses leave after a while
+- [x] Tests, docs
+- [x] Idealista pages (4 real ones) and one real email of each site read correctly
+- [ ] A real Immobiliare.it page read by Hestia: the site shows a captcha to its browser; the owner chooses the way
+- [ ] Raspberry: release, link a computer that reads the pages, read the old Immobiliare.it emails again (his go)
+- [ ] Test on the owner's links, with him
+- [ ] Step 2: pictures of pins, drawn area, nearby services and their weight; then build what he picks
