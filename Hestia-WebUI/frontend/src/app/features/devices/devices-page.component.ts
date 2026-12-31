@@ -27,6 +27,13 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
               <span class="sub">{{ w.home ? ('It asks to enter, at home' | tr) : ('It asks to enter, from outside home' | tr) }}</span></div></div>
             <p>{{ "Do you see the same number on that device?" | tr }}</p>
             <div class="number">{{ w.number }}</div>
+            @if (w.can_be.length) {
+              <label class="which"><span>{{ "Which device is it?" | tr }}</span>
+                <select class="hx-input" [ngModel]="same(w)" (ngModelChange)="picked[w.id] = $event">
+                  <option value="">{{ "A new one" | tr }}</option>
+                  @for (d of w.can_be; track d.id) { <option [value]="d.id">{{ d.blocked ? ('{0} (blocked: it can enter again)' | tr: d.name) : d.name }}</option> }
+                </select></label>
+            }
             <div class="acts"><button hx-btn variant="danger" (click)="refuse(w)">{{ "No, refuse" | tr }}</button>
               <button hx-btn variant="primary" icon="check" (click)="approve(w)">{{ "Yes, it is mine" | tr }}</button></div>
           </section>
@@ -61,6 +68,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
                     }
                     <div class="acts">
                       @if (d.blocked) { <button hx-btn size="sm" icon="unlock" (click)="unblock(d)">{{ "Let it in again" | tr }}</button> }
+                      @if (s.me && twins(d).length) { <button hx-btn size="sm" variant="ghost" icon="link" (click)="join(d)">{{ "It is one already in the list" | tr }}</button> }
                       @if (d.id !== s.me) {
                         @if (!d.blocked) { <button hx-btn size="sm" variant="danger" icon="lock" (click)="lost(d)">{{ "I lost it: block" | tr }}</button> }
                         <button hx-btn size="sm" variant="ghost" icon="trash" (click)="remove(d)">{{ "Remove" | tr }}</button>
@@ -122,6 +130,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
     b { font-weight: 600; font-size: 14.5px; } .sub { font-size: 13px; color: var(--text-3); }
     .more { padding: 0 14px 14px 48px; display: flex; flex-direction: column; gap: 6px; } .name { display: flex; gap: 8px; max-width: 420px; } .visit { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--text-2); }
     .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; } .new .acts { padding: 0 14px 14px; justify-content: flex-end; }
+    .which { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 14px 0; font-size: 13.5px; color: var(--text-2); } .which select { width: auto; max-width: 100%; }
     .new { border-color: var(--warning); } .new p { padding: 0 14px; text-align: center; color: var(--text-2); }
     .number { font: 700 44px/1.2 var(--font-mono); letter-spacing: 8px; text-align: center; } .all { align-self: flex-start; width: auto; }
     .linking { display: flex; gap: 18px; padding: 0 14px 16px; flex-wrap: wrap; } .linking svg { width: 190px; border-radius: var(--radius-md); }
@@ -207,11 +216,20 @@ export class DevicesPageComponent {
     const run = async (code = '') => {
       // The first approval closes the house: this device enters first, or it would find itself outside.
       if (!this.state()?.closed) this.auth.recognised((await this.api.post<{ token: string }>('first', this.api.here())).token);
-      return this.api.post(`waiting/${w.id}/approve`, { code });
+      return this.api.post(`waiting/${w.id}/approve`, { code, same: this.same(w) });
     };
     if (!w.needs_code) return void this.act(run, tr('Approved: it can enter.'));
-    if (!this.state()?.authenticator) return this.toasts.error(tr('Link an authenticator app first'));
     this.withCode(tr('Approve the device'), tr('Approve'), tr('Approved: it can enter.'), run);
+  }
+  /** What the owner picked; before that the device it says it was, or at home the one with its same name. */
+  picked: Record<string, string> = {};
+  same(w: WaitingDevice) { return this.picked[w.id] ?? (w.can_be.find(d => d.id === w.was) || w.home && w.can_be.find(d => d.name === w.name) || null)?.id ?? ''; }
+  /** The other lines that may be this same computer or phone. */
+  twins(d: Device) { return d.blocked || d.app ? [] : (this.state()?.devices || []).filter(o => o.id !== d.id && o.kind === d.kind && !o.blocked); }
+  async join(d: Device) {
+    const into = await this.dialogs.choose(tr('Which one is «{0}»?', d.name), tr('They become one line. Nobody has to ask to enter again.'),
+      this.twins(d).map(o => ({ value: o.id, label: o.name })));
+    if (into) await this.act(() => this.api.post(`${d.id}/join`, { with: into }), tr('Done: it is one device now.'));
   }
   refuse(w: WaitingDevice) { return this.act(() => this.api.post(`waiting/${w.id}/refuse`), tr('Refused.')); }
 
@@ -228,7 +246,8 @@ export class DevicesPageComponent {
     if (how) await this.block(d.id, { telegram: how === 'all', tunnel: how === 'all', others: false });
   }
   async blockOthers() {
-    if (await this.dialogs.confirm(tr('Block every device but this one?'), tr('To let them in again you need the code of your authenticator app.'), tr('Block them'), true))
+    if (await this.dialogs.confirm(tr('Block every device but this one?'), this.state()?.authenticator ? tr('To let them in again you need the code of your authenticator app.')
+      : tr('You can let them in again only from this device.'), tr('Block them'), true))
       await this.block('others', { telegram: false, tunnel: false, others: true });
   }
   private block(id: string, body: object) {
@@ -238,8 +257,14 @@ export class DevicesPageComponent {
       if (left) this.toasts.error(tr('Blocked, but I could not stop: {0}. Try again.', left)); else this.toasts.success(tr('Blocked.'));
     });
   }
-  unblock(d: Device) { this.withCode(tr('Let «{0}» in again', d.name), tr('Let it in again'), tr('It can enter again.'), code => this.api.post(`${d.id}/unblock`, { code })); }
-  resume() { this.withCode(tr('Let Telegram in again'), tr('Let it in again'), tr('Telegram works again.'), code => this.api.post('telegram/resume', { code })); }
+  unblock(d: Device) {
+    if (!this.state()?.authenticator) return void this.act(() => this.api.post(`${d.id}/unblock`), tr('It can enter again.'));
+    this.withCode(tr('Let «{0}» in again', d.name), tr('Let it in again'), tr('It can enter again.'), code => this.api.post(`${d.id}/unblock`, { code }));
+  }
+  resume() {
+    if (!this.state()?.authenticator) return void this.act(() => this.api.post('telegram/resume'), tr('Telegram works again.'));
+    this.withCode(tr('Let Telegram in again'), tr('Let it in again'), tr('Telegram works again.'), code => this.api.post('telegram/resume', { code }));
+  }
   async remove(d: Device) {
     if (await this.dialogs.confirm(tr('Remove «{0}»?', d.name), tr('To enter again it will have to ask, as a new device.'), tr('Remove'), true)) await this.act(() => this.api.remove(d.id));
   }

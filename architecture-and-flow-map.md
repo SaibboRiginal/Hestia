@@ -595,3 +595,8 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 1. App (GitHub Pages, no data) → `app/about` at home, then at the last address outside → Hestia proves who she is → signed requests of the device.
 2. App → `app/files` → the pages of the installed version on the device → from there on they open without network.
 3. «Connect me» on Telegram → WebUI `admin/connect` → Hub → Hephaestus tunnel → signed address → Hub → Hermes push → app; and the button in the chat.
+
+### A device asks to enter 2026-12-31 (dossier `docs/work/2026-12-31-device-access`)
+1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → notice through Hub → Hermes.
+2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list; code only with an authenticator linked) → the new one takes its secret.
+3. «Access to the web page» on Telegram with a device recognised → `admin/generate-token` says `closed` → same answer as «Connect me».

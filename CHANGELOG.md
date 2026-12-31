@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-31
+
+- A device is approved once and stays that one: new tabs, http or https and a lost page no longer make a new one, and two lines of the same computer can be joined; the authenticator's code is asked only when an authenticator is linked; Telegram no longer gives a login code that opens nothing → `docs/work/2026-12-31-device-access/` [ext-chat]
+
 ## 2026-12-25
 
 - The security analysis of GitHub was repeated on the whole of Hestia before the release: the kind of a new device is always written on one line in the log → `docs/work/2026-12-23-github-notices/` [ai]

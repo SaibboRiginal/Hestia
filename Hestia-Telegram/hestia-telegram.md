@@ -232,7 +232,7 @@ the personal setting `themis.personal.language` (`docs/work/2026-11-14-personal-
 `/api/dispatch/send` (legacy) was removed: every notification goes through Hermes `/api/notify`.
 
 ## WebUI token actions
-`webui_token`, `webui_status`, `webui_revoke` call the WebUI admin API directly (`WEBUI_API_URL`, security exception:
+`webui_token` (once a device is recognised a code opens nothing: it answers like «Connect me»), `webui_status`, `webui_revoke` call the WebUI admin API directly (`WEBUI_API_URL`, security exception:
 not via Hub) with `X-WebUI-Admin-Secret` when `WEBUI_ADMIN_SECRET` is set. The token comes with «Open» and «Copy».
 
 ## Assistant presence

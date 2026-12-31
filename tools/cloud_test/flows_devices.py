@@ -114,7 +114,19 @@ def main():
 
     _, asked, _ = http("POST", API + "/ask", {"name": "Laptop", "client": "site"}, OUTSIDE)
     away = f"{API}/waiting/{asked['request_id']}/approve"
-    check("from outside: not without an authenticator", http("POST", away, {}, pc)[0] == 409)
+    check("away it is not said whether an authenticator is linked", asked["codes"] is True)
+    row = http("GET", API, headers=pc)[1]["waiting"][0]
+    check("no code asked when no authenticator is linked", row["needs_code"] is False, row)
+    check("the new device cannot approve itself", http("POST", away, {}, OUTSIDE)[0] == 401)
+    _, other, _ = http("POST", API + "/ask", {"name": "Tablet", "kind": "tablet", "client": "site"}, OUTSIDE)
+    check("a recognised device approves it alone, by the number", http("POST", f"{API}/waiting/{other['request_id']}/approve", {}, pc)[0] == 200)
+    check("not in the list until it takes its secret", len(http("GET", API, headers=pc)[1]["devices"]) == 2)
+    code, tablet, _ = http("POST", f"{API}/ask/{other['request_id']}", {"claim": other["claim"]}, OUTSIDE)
+    check("the tablet enters", http("GET", API, headers={"X-Access-Token": tablet["token"]})[0] == 200, tablet)
+    http("POST", f"{API}/{tablet['device_id']}/block", {}, pc)
+    check("blocked", http("GET", API, headers={"X-Access-Token": tablet["token"]})[0] == 401)
+    check("let in again without a code: none is linked", http("POST", f"{API}/{tablet['device_id']}/unblock", {}, pc)[0] == 200
+          and http("GET", API, headers={"X-Access-Token": tablet["token"]})[0] == 200)
     secret = http("POST", API + "/authenticator", {}, pc)[1]["secret"]
     check("a wrong code does not link it", http("POST", API + "/authenticator/confirm", {"code": "000000"}, pc)[0] == 403)
     codes = http("POST", API + "/authenticator/confirm", {"code": totp(secret, -1)}, pc)[1].get("recovery", [])
@@ -124,6 +136,36 @@ def main():
     token = http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[1]["token"]
     check("the laptop enters from outside", http("GET", API, headers={**OUTSIDE, "X-Access-Token": token})[0] == 200)
     check("its secret is handed over once", http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[0] == 404)
+
+    # The same device stays the same one
+    here = {"Origin": BASE}
+    code, _, h = http("GET", API, headers={"X-Access-Token": tablet["token"]})
+    cookie = {"Cookie": h.get("Set-Cookie", "").split(";")[0]}
+    check("the browser keeps it in a cookie no page can read", "httponly" in h.get("Set-Cookie", "").lower() and "samesite=strict" in h.get("Set-Cookie", "").lower(), h)
+    check("a cookie alone opens nothing", http("GET", API, headers=cookie)[0] == 401)
+    check("the page that lost the secret takes it back", http("POST", API + "/back", {}, {**cookie, **here})[1].get("token") == tablet["token"])
+    check("only a page of this site", http("POST", API + "/back", {}, {**cookie, "Origin": "http://hestia.local:8123"})[0] == 403 and http("POST", API + "/back", {}, cookie)[0] == 403)
+    check("without the cookie nothing comes back", http("POST", API + "/back", {}, here)[1]["token"] == "")
+    said = http("GET", API)
+    check("the site's own refusal is marked", said[0] == 401 and said[1].get("access") == "refused", said)
+
+    before = len(http("GET", API, headers=pc)[1]["devices"])
+    _, asked, _ = http("POST", API + "/ask", {"name": "Another name", "kind": "tablet", "client": "site", "was": tablet["device_id"]})
+    row = http("GET", API, headers=pc)[1]["waiting"][0]
+    check("asking again it is recognised as the one it was", row["was"] == tablet["device_id"] and row["can_be"][0]["id"] == tablet["device_id"], row)
+    http("POST", f"{API}/waiting/{asked['request_id']}/approve", {"same": tablet["device_id"]}, pc)
+    code, again, _ = http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]})
+    check("and stays one line, both ways in open", again["device_id"] == tablet["device_id"] and len(http("GET", API, headers=pc)[1]["devices"]) == before
+          and all(http("GET", API, headers={"X-Access-Token": t["token"]})[0] == 200 for t in (tablet, again)), again)
+
+    _, asked, _ = http("POST", API + "/ask", {"name": "Second tablet", "kind": "tablet", "client": "site"})
+    http("POST", f"{API}/waiting/{asked['request_id']}/approve", {}, pc)
+    second = http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]})[1]
+    check("two lines become one", http("POST", f"{API}/{second['device_id']}/join", {"with": tablet["device_id"]}, pc)[0] == 200
+          and http("GET", API, headers={"X-Access-Token": second["token"]})[1]["me"] == tablet["device_id"])
+    http("POST", f"{API}/{tablet['device_id']}/block", {}, pc)
+    check("blocked with all its ways in", all(http("GET", API, headers={"X-Access-Token": t["token"]})[0] == 401 for t in (tablet, again, second)))
+    check("with an authenticator linked, the code is asked again", http("POST", f"{API}/{tablet['device_id']}/unblock", {}, pc)[0] == 403)
 
     word = secrets.token_hex(16)
     code, out, _ = http("GET", f"/api/webui/app/about?ask={word}")
@@ -144,6 +186,8 @@ def main():
     check("no device left: in with a recovery code", code == 200 and out["token"] and http("GET", API, headers={"X-Access-Token": out["token"]})[0] == 200, out)
     http("POST", f"{API}/x/block", {"others": True}, pc)
     check("all blocked but this one", app.call("GET", API)[0] == 401 and http("GET", API, headers=pc)[0] == 200)
+    _, asked, _ = http("POST", API + "/ask", {"name": "Stranger", "client": "site"}, OUTSIDE)
+    check("nobody lets himself in with a code made up", http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"], "code": "123456"}, OUTSIDE)[0] == 403)
     got = [http("POST", API + "/ask", {"name": str(i), "client": "site"})[0] for i in range(6)]
     check("few may wait together", got[-1] == 429, got)
     print("\nall right" if not failed else f"\n{failed} failed")

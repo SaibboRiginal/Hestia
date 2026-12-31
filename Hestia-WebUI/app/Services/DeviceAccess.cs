@@ -27,6 +27,21 @@ public class DeviceAccess
 
     public DeviceAccess(DeviceRegistry devices, TokenManager tokens, LocalAccess local) { _devices = devices; _tokens = tokens; _local = local; }
 
+    /// <summary>The secret of a recognised browser, kept in a cookie too. Used only to give it back to the pages (<c>/devices/back</c>)
+    /// when they lost it, or when the same address is opened on http and on https: by itself it opens nothing.</summary>
+    public const string Cookie = "hestia_device";
+    public void Remember(HttpContext c, string token)
+    {
+        if (!token.StartsWith("d.") || _devices.Opens(c.Request.Cookies[Cookie])) return;
+        c.Response.Cookies.Append(Cookie, token, Options(c, TimeSpan.FromDays(400)));
+    }
+    public static void Forget(HttpContext c) => c.Response.Cookies.Append(Cookie, "", Options(c, TimeSpan.Zero));
+    private static CookieOptions Options(HttpContext c, TimeSpan life) => new()
+    {
+        HttpOnly = true, SameSite = SameSiteMode.Strict, Path = "/api/webui", MaxAge = life,
+        Secure = c.Request.IsHttps || c.Request.Headers["X-Forwarded-Proto"] == "https",
+    };
+
     /// <summary>The request comes from the home network, not through the tunnel (whatever the page that sent it).</summary>
     public bool AtHome(HttpContext c) => !LocalAccess.HasProxyHeaders(c.Request) && !_local.IsPublicHost(c) && LocalAccess.IsPrivate(c.Connection.RemoteIpAddress);
 
