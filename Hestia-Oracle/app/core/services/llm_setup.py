@@ -531,6 +531,7 @@ def _unsuited(base: str, model: str, use: str) -> str:
 def _run_pull(job) -> None:
     """``ollama pull`` with progress summed over its layers; Ollama resumes a broken pull by itself."""
     import requests
+    from core.services import llm_providers
     from hestia_common.downloads import DownloadError
     model, base = job.params["model"], _job_base(job)
     layers: dict[str, tuple[int, int]] = {}

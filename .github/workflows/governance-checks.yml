@@ -73,12 +73,20 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tools/governance/check_launchers.py
 
+      - name: Every button that changes page lands on one that exists
+        if: ${{ !cancelled() }}
+        run: python tools/governance/check_page_links.py
+
       - name: Install gate dependencies
         if: ${{ !cancelled() }}
         env:
           PIP_RETRIES: "5"
           PIP_TIMEOUT: "60"
-        run: pip install -r Hestia-Telegram/requirements.txt pydantic
+        run: pip install -r Hestia-Telegram/requirements.txt pydantic ruff==0.16.9
+
+      - name: Every name is defined or imported (a missing import breaks only when that line runs)
+        if: ${{ !cancelled() }}
+        run: python tools/governance/check_undefined_names.py
 
       - name: Every service registers with tags the Hub accepts
         if: ${{ !cancelled() }}

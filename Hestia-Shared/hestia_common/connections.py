@@ -8,8 +8,11 @@ WebUI draws every connector of every module with ONE card (``<hxk-connections>``
 
 * ``item()`` → ``{id, label, icon, what, group, keywords, in_setup, state: connected|waiting|not_connected, detail,
   step, actions[], test}``. ``step`` is what to do now, the same for every service:
-  ``{kind: form, text, fields[{name, label, type, placeholder?, value?}], submit, guide?[], link?{label, url}}`` or
-  ``{kind: wait, text, url, code?, fields[], submit}`` (a page opened elsewhere: the card polls, a field to paste).
+  ``{kind: form, text, fields[{name, label, type, placeholder?, value?, saved?}], submit, guide?[], link?{label, url}}`` or
+  ``{kind: wait, text, url, open, code?, fields[], submit}`` (a page opened elsewhere, with the big button ``open`` that
+  opens it again: the card polls, a field to paste). Both may have ``copy`` (values to copy: ``[{label, value, why?}]``)
+  and ``help`` (closed until asked for: ``{label, text, copy?, link?}``). ``links`` of the item = what is left to do on
+  another site (``[{label, url}]``), ``watch`` = the card asks again by itself until it is done.
 * ``submit(values)`` → the next step or connected (``open_url`` when a page must be opened); a refusal raises
   ``ConnectError`` with the reason in words (422).
 * ``action(name)`` for the buttons (``test`` on every card, ``sync``, ``again``…), ``forget()`` to unlink.
@@ -40,6 +43,7 @@ from typing import Any, Callable
 import requests
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_common.connections")
 
@@ -64,8 +68,16 @@ class ConnectError(RuntimeError):
     """A refused step: the message is shown to the user as it is."""
 
 
-def field(name: str, label: str, type_: str = "text", placeholder: str = "", value: str = "") -> dict:
+def not_saved() -> str:
+    """A key or a setting that could not be written: the part that writes them does not answer (it is starting, or off)."""
+    return tr("I couldn't save it: the part of me that keeps the settings is not answering. What you typed is still here: press the button again.")
+
+
+def field(name: str, label: str, type_: str = "text", placeholder: str = "", value: str = "", saved: str = "") -> dict:
+    """``saved``: a secret is there already (``secret_hint.saved_hint``); the field shows dots and empty keeps it."""
     out = {"name": name, "label": label, "type": type_, "placeholder": placeholder}
+    if saved:
+        out["saved"] = saved
     if value:
         out["value"] = value
     return out
@@ -97,11 +109,11 @@ def send_keys(module: str, envs: dict[str, str], hub_api_url: str | None = None)
     except Exception as exc:  # noqa: BLE001
         logger.warning("[🔄] event=connection_secret_unsaved module=%s keys=%d error=%s", module, len(envs),
                        type(exc).__name__)
-        raise ConnectError(tr("I couldn't save the key: try again in a minute.")) from None
+        raise ConnectError(not_saved()) from None
     status, payload = int(routed.get("status_code", 500)), routed.get("payload") or {}
     if status >= 400 or not (isinstance(payload, dict) and payload.get("applied", False)):
         logger.warning("event=connection_secret_refused module=%s keys=%d status=%s", module, len(envs), status)
-        raise ConnectError(tr("I couldn't save the key: try again in a minute."))
+        raise ConnectError(not_saved())
     for env, value in envs.items():         # the live re-read already ran; make sure this process sees it
         if value:
             os.environ[env] = value
@@ -156,7 +168,7 @@ class Connector:
             logger.warning("[🔄] event=connection_state_failed id=%s error=%s fallback=unavailable", self.id, exc)
             st = {"state": "not_connected", "detail": tr("State not available."), "step": None, "actions": []}
         state = st.get("state") if st.get("state") in STATES else "not_connected"
-        return {**self.manifest(), "state": state, "detail": st.get("detail", ""), "step": st.get("step"),
+        return {**self.manifest(), "state": state, "detail": st.get("detail", ""), "step": st.get("step"), "links": st.get("links") or [], "watch": bool(st.get("watch")),
                 "actions": st.get("actions", []), "test": True}
 
 
@@ -371,10 +383,10 @@ class AddressConnector(Connector):
     # ── card ────────────────────────────────────────────────────────────────
     def _form(self) -> dict:
         fields = [field("address", tr(self.address_label), "url", self.address_placeholder, self.address())]
-        key_note = tr("saved: leave empty to keep it") if self.connections.has_key(self.id) else (
-            "" if self.key_required else tr("only if it asks for one"))
+        saved = saved_hint(self.key())
+        key_note = "" if self.key_required or saved else tr("only if it asks for one")
         fields.append(field("key", f"{tr(self.key_label)}" + (f" ({key_note})" if key_note else ""), "password",
-                            self.key_placeholder))
+                            self.key_placeholder, saved=saved))
         step = {"kind": "form", "text": tr(self.key_help) if self.key_help else "", "fields": fields,
                 "submit": tr("Save and test")}
         if self.guide:
@@ -431,7 +443,7 @@ class AddressConnector(Connector):
             self.connections.save_secret(self.id, key)
         if addr != self.address():
             if not self.settings.put(self.setting_key, addr, actor="user", reason="connection card"):
-                raise ConnectError(tr("I couldn't save the address: try again in a minute."))
+                raise ConnectError(not_saved())
             self._address = addr
         self.editing = False
         self.apply_now()
@@ -457,7 +469,7 @@ class AddressConnector(Connector):
         if self.connections.has_key(self.id):
             self.connections.save_secret(self.id, "")
         if not self.settings.put(self.setting_key, "", actor="user", reason="connection card"):
-            raise ConnectError(tr("I couldn't save the address: try again in a minute."))
+            raise ConnectError(not_saved())
         self._address, self.last, self.editing = "", None, False
         self.apply_now()
         return {"message": tr("{0} unlinked.", self.label)}

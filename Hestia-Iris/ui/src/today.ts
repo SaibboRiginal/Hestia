@@ -4,7 +4,7 @@
  * already taken care of.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { API, Group, Mail, Today, hue, mailSide, mailStyles, narrow, row, trouble } from './util';
+import { API, Group, Mail, Today, hue, mailSide, mailStyles, narrow, row, theirs, trouble, troubleLine } from './util';
 
 export class IrisEmail extends HestiaElement {
   static properties = { ...HestiaElement.properties, d: { state: true }, byDate: { state: true }, opened: { state: true }, writing: { state: true } };
@@ -27,8 +27,11 @@ export class IrisEmail extends HestiaElement {
     this.d = r.data; mailSide(this.host, 'email', r.data.waiting.length);
     // The mailbox is being looked at behind: come back for what it finds, a few times and no more.
     clearTimeout(this.timer);
-    if ((r.data.looking || r.data.unsorted) && this.looks++ < 5) this.timer = window.setTimeout(() => void this.load(), 3500); else this.looks = 0;
+    // While the owner solves it on Google's page, for as long as this page is looked at.
+    if (r.data.problem) this.timer = window.setTimeout(() => void (document.hidden ? this.wait() : this.load()), theirs(r.data.problem) ? 8000 : 30000);
+    else if ((r.data.looking || r.data.unsorted) && this.looks++ < 5) this.timer = window.setTimeout(() => void this.load(), 3500); else this.looks = 0;
   }
+  private wait() { this.timer = window.setTimeout(() => void (document.hidden ? this.wait() : this.load()), 8000); }
   private get here(): string {
     const id = this.ctx?.query?.id;
     if (id || narrow()) return id || '';
@@ -78,9 +81,9 @@ export class IrisEmail extends HestiaElement {
     const here = this.here, empty = !d.arrived && !d.waiting.length, reading = !!this.ctx?.query?.id;
     const mail = [...d.waiting, ...d.groups.flatMap(g => g.items)].find(m => m.id === here);
     return html`<div class="page">
-      <hxk-hero kicker=${tr('Email')} heading=${d.problem === 'not_linked' ? tr('I cannot see your emails yet.') : this.heading(d)} sub=${d.problem ? '' : this.under(d)}>
-        ${d.problem === 'not_linked' ? nothing : html`<hxk-button variant="primary" @click=${() => (this.writing = true)}>${tr('v::Write')}</hxk-button>`}</hxk-hero>
-      ${d.problem && empty ? trouble(this.host, d.problem, () => void this.load()) : html`<div class="split" ?data-open=${reading}>${this.list(d, here)}
+      <hxk-hero kicker=${tr('Email')} heading=${theirs(d.problem) && !d.arrived ? tr('I cannot see your emails yet.') : this.heading(d)} sub=${d.problem ? '' : this.under(d)}>
+        ${theirs(d.problem) ? nothing : html`<hxk-button variant="primary" @click=${() => (this.writing = true)}>${tr('v::Write')}</hxk-button>`}</hxk-hero>
+      ${d.problem && empty ? trouble(this.host, d.problem, () => void this.load(), d.fix_url) : html`${troubleLine(this.host, d.problem, d.fix_url)}<div class="split" ?data-open=${reading}>${this.list(d, here)}
         <div class="r">${here ? html`<iris-mail class="reader" .host=${this.host} .ctx=${this.ctx} mail=${here} @changed=${() => { this.shown = ''; void this.load(); }} @back=${() => this.host.navigate('email')}></iris-mail>` : nothing}${reading && narrow() ? nothing : this.mine(d)}</div></div>`}
       <hxk-say placeholder=${mail ? tr('Answer {0} that…', mail.who.split(' ')[0]) : tr('Write to the plumber that…')} .hints=${{ page: 'email', ...(mail ? { email_id: mail.id, from: mail.who, subject: mail.subject } : {}) }}></hxk-say>
       ${this.writing ? html`<iris-write .host=${this.host} .people=${[...new Map([...d.waiting, ...(d.groups.find(g => g.id === 'person')?.items ?? [])].map(m => [m.address, m])).values()]} @close=${() => (this.writing = false)}></iris-write>` : nothing}

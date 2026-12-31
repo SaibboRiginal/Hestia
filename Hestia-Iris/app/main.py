@@ -30,7 +30,7 @@ except ModuleNotFoundError:
     from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 
 from dispatch import Dispatcher
-from letters import REPLY, SORT, Letters, StoreUnavailable, person
+from letters import REPLY, SORT, Letters, StoreUnavailable, mail_problem, person
 from outbox import Outbox, OutboxError
 from hestia_common import search as finder
 from hestia_common.display import action, display, item
@@ -581,7 +581,9 @@ def email_waiting() -> dict[str, Any]:
     if not letters.synced_at:
         letters.sync()
     d = letters.today()
-    if d["problem"] == "not_linked":
+    if d["problem"] == "api_off":
+        return {"status": "error", "error": tr("I can't read the mailbox: Gmail is switched off in your Google Cloud project") + (f": {d['fix_url']}" if d["fix_url"] else "")}
+    if d["problem"] in ("not_linked", "scope"):
         return {"status": "error", "error": tr("I can't read the mailbox: check in Connections that Google is linked")}
     if d["problem"] and not d["arrived"]:
         return {"status": "error", "error": tr("Email not reachable right now")}
@@ -646,7 +648,7 @@ def email_box(box: str = "all", q: str = "", limit: int = Query(default=40, ge=1
     where = "in:sent" if box == "sent" else "-in:sent -in:drafts -in:spam -in:trash"
     data = _hecate("GET", "api/gateway/email/messages", query={"q": f"{q} {where}".strip(), "limit": limit, "light": "true"}, timeout=60)
     if data.get("status") == "error":
-        return {"items": [], "problem": "not_linked" if data.get("action_required") else "offline"}
+        return {"items": [], "problem": mail_problem(data), "fix_url": data.get("fix_url") or ""}
     items = []
     for m in data.get("messages") or []:
         who, address = person(m.get("to" if box == "sent" else "from") or "")

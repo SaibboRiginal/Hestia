@@ -10,11 +10,12 @@ function decimal(text: string): number | null {
 }
 /**
  * One labelled control: type text | textarea | int | float | bool | enum | date | time | list | password | email.
- * Same types as Themis settings / manifest params. Emits 'change' with detail = new value.
+ * Same types as Themis settings / manifest params. Emits 'change' with detail = new value. A password is <hxk-secret>
+ * (`saved`, `result`, `note`, `removable` go to it); a long secret (a JSON key) is a textarea with `saved`.
  */
 export class HxkField extends LitElement {
   static properties = { label: {}, type: {}, value: { attribute: false }, options: { attribute: false },
-                        placeholder: {}, unit: {}, help: {} };
+                        placeholder: {}, unit: {}, help: {}, saved: {}, result: {}, note: {}, removable: { type: Boolean } };
   declare label: string;
   declare type: string;
   declare value: any;
@@ -22,7 +23,11 @@ export class HxkField extends LitElement {
   declare placeholder: string;
   declare unit: string;
   declare help: string;
-  constructor() { super(); this.label = ''; this.type = 'text'; this.value = ''; this.options = []; this.placeholder = ''; this.unit = ''; this.help = ''; }
+  declare saved: string;
+  declare result: '' | 'busy' | 'ok' | 'bad';
+  declare note: string;
+  declare removable: boolean;
+  constructor() { super(); this.saved = ''; this.result = ''; this.note = ''; this.removable = false; this.label = ''; this.type = 'text'; this.value = ''; this.options = []; this.placeholder = ''; this.unit = ''; this.help = ''; }
 
   static styles = [tokens, css`
     :host { display: flex; flex-direction: column; gap: 4px; }
@@ -46,7 +51,7 @@ export class HxkField extends LitElement {
     const v = this.value ?? '';
     switch (this.type) {
       case 'textarea': case 'text_long':
-        return html`<textarea id="c" rows="3" .value=${String(v)} placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}></textarea>`;
+        return html`<textarea id="c" rows="3" .value=${String(v)} placeholder=${this.saved ? `•••••••• ${tr('Saved')}` : this.placeholder} @input=${(e: any) => this.emit(e.target.value)}></textarea>`;
       case 'bool':
         return html`<input id="c" type="checkbox" .checked=${!!v} @change=${(e: any) => this.emit(e.target.checked)}>`;
       case 'enum':
@@ -62,8 +67,8 @@ export class HxkField extends LitElement {
       case 'int':
         return html`<input id="c" type="number" step="1" .value=${String(v)} placeholder=${this.placeholder}
           @input=${(e: any) => this.emit(e.target.value === '' ? null : Number(e.target.value))}>`;
-      case 'password': case 'email':
-        return html`<input id="c" type=${this.type} autocomplete=${this.type === 'password' ? 'current-password' : 'email'} .value=${String(v)}
+      case 'email':
+        return html`<input id="c" type="email" autocomplete="email" .value=${String(v)}
           placeholder=${this.placeholder} @input=${(e: any) => this.emit(e.target.value)}>`;
       case 'date': case 'time':
         return html`<input id="c" type=${this.type} .value=${String(v)} @change=${(e: any) => this.emit(e.target.value)}>`;
@@ -76,6 +81,9 @@ export class HxkField extends LitElement {
   }
 
   render() {
+    if (this.type === 'password') return html`<hxk-secret label=${this.label} .value=${String(this.value ?? '')} placeholder=${this.placeholder} saved=${this.saved}
+        result=${this.result} note=${this.note} ?removable=${this.removable} @change=${(e: CustomEvent) => { e.stopPropagation(); this.emit(e.detail); }}></hxk-secret>
+      ${this.help ? html`<div class="h">${this.help}</div>` : nothing}`;
     return html`${this.label ? html`<label for="c">${this.label}</label>` : nothing}
       <div class="ctl">${this.control()}${this.unit ? html`<span class="u">${tr(this.unit)}</span>` : nothing}</div>
       ${this.help ? html`<div class="h">${this.help}</div>` : nothing}`;

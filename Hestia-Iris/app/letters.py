@@ -79,10 +79,18 @@ def _language() -> str:
     return identity.LANGUAGES.get(i18n.current()[:2], "English")
 
 
+def mail_problem(answer: Any) -> str:
+    """Why the mailbox cannot be read, as the mail gateway tells it."""
+    answer = answer if isinstance(answer, dict) else {}
+    told = str(answer.get("problem") or "")
+    return told if told in ("not_linked", "scope", "api_off") else "not_linked" if answer.get("action_required") else "offline"
+
+
 class Letters:
     def __init__(self, store: Store, hub: Any, rules: Callable[[], list[dict]]):
         self.store, self.hub, self.rules = store, hub, rules
-        self.problem = ""                    # "" · not_linked · offline
+        self.problem = ""                    # "" · not_linked · scope · api_off (Gmail switched off in Google's project) · offline
+        self.fix_url = ""                    # the page that solves ``api_off``
         self.synced_at = ""
         self._last = 0.0
         self._sync_lock, self._sort_lock = threading.Lock(), threading.Lock()
@@ -127,7 +135,8 @@ class Letters:
     def _search(self, q: str, limit: int = SYNC_LIMIT) -> list[dict]:
         out = self.hub.ok("hecate", "GET", "api/gateway/email/messages", query={"q": q, "limit": limit, "light": "true"}, timeout=90)
         if not isinstance(out, dict) or out.get("status") == "error":
-            raise LookupError("not_linked" if (out or {}).get("action_required") else "offline")
+            self.fix_url = str((out or {}).get("fix_url") or "")
+            raise LookupError(mail_problem(out))
         return out.get("messages") or []
 
     def sync(self, force: bool = False) -> bool:
@@ -280,7 +289,7 @@ class Letters:
         order = list(GROUPS)
         out = sorted(groups.values(), key=lambda g: (g["id"] == "news", g["id"] == "notice", not g["done"], order.index(g["id"]) if g["id"] in order else -1))
         return {"waiting": [self.view(x) for x in waiting], "groups": out, "arrived": len(recent),
-                "unsorted": sum(1 for x in recent if self._needs_model(x)), "problem": self.problem, "synced_at": self.synced_at}
+                "unsorted": sum(1 for x in recent if self._needs_model(x)), "problem": self.problem, "fix_url": self.fix_url if self.problem == "api_off" else "", "synced_at": self.synced_at}
 
     def _full(self, id: str) -> dict:
         got = self.hub.ok("hecate", "GET", f"api/gateway/email/messages/{id}", timeout=30)

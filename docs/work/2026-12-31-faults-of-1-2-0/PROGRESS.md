@@ -1,0 +1,11 @@
+# PROGRESS
+
+- [x] Causes verified on main
+- [ ] Models: import, test, F821 gate (8)
+- [ ] Google: answer and state (12), address and refusal (9, 10), waiting (11, 12b), return page (17), services tried (23b)
+- [ ] Email: reason and button (23, 23b), gate on pages opened by buttons
+- [ ] Offline: full sync, detail pages, pictures, honest empty states (37, 37b, 62a)
+- [ ] Secret fields: shared field everywhere, gate (2)
+- [ ] Errors in words, sizes, long jobs (4, 13, 25)
+- [ ] Real run on the bench, screenshots looked at
+- [ ] Docs, catalog, precheck, PR merged
