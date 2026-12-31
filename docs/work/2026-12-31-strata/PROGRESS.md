@@ -25,4 +25,5 @@
 - [ ] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC
 - [x] A Strata that is ready but silent (video memory taken by another program, seen on the PC: 184 s without an answer) is
       given up in time and rests two minutes
-- [ ] The same with the real Strata: answers and tool calls in pieces
+- [x] The same with the real Strata: answers and tool calls in pieces
+- [x] The window of the real Strata (131072, it was taken as 8192): the list of the houses from 3 of 18 in 110 s to 18 of 18 in 29 s
