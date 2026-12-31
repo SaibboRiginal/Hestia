@@ -129,6 +129,6 @@ export class LoginPageComponent {
     const ok = await this.auth.login(this.token.trim());
     this.loading.set(false);
     if (ok) this.router.navigateByUrl(this.next);
-    else this.error.set(ok === null ? tr('Not reachable at the moment') : tr('Invalid or expired token'));
+    else this.error.set(ok === null ? tr('{assistant} does not answer: check that this device is connected and that the computer is on.') : tr('Invalid or expired token'));
   }
 }

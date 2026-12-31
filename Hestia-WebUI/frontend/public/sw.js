@@ -40,7 +40,7 @@ function takeFiles() {
     const cache = await caches.open(SHELL), files = said.files.map(f => f[0]).filter(f => f !== '/index.html' && !/\.map$/.test(f));
     const known = new Set(files.map(f => new URL(f, self.location.origin).href));
     for (const f of files) {
-      if (await cache.match(f)) continue;
+      if (/-[A-Z0-9]{8}\.(js|css)$/.test(f) && await cache.match(f)) continue;       // the others keep their name when they change (the SDK)
       const r = await fetch(f);
       if (r.ok) await cache.put(new URL(f, self.location.origin).href, r);
     }
@@ -127,7 +127,7 @@ self.addEventListener('fetch', e => {
   }
   // The SDK keeps one URL across WebUI builds: always the server's copy while online.
   if (p.startsWith('/plugins/_sdk/')) {
-    e.respondWith(networkFirst(req, DATA));
+    e.respondWith(networkFirst(req, SHELL));
     return;
   }
   // Plugin bundles are versioned by the module (?v=<ui_version>, a hash of manifest + bundle).

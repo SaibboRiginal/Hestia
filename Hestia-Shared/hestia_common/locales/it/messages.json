@@ -11105,5 +11105,6 @@
   "The Telegram bot does not answer: it is starting, or it stopped.": "Il bot di Telegram non risponde: si sta avviando, o si è fermato.",
   "I no longer have the text to ask again: write it once more.": "Non ho più il testo da chiedere di nuovo: scrivilo un'altra volta.",
   "Your answer did not arrive: this part of me is starting, or it stopped. You find the question in the notifications.": "La tua risposta non è arrivata: questa parte di me si sta avviando, o si è fermata. Trovi la domanda nelle notifiche.",
-  "The answer broke half way: press «Try again» to ask it once more.": "La risposta si è interrotta a metà: premi «Riprova» per chiederla di nuovo."
+  "The answer broke half way: press «Try again» to ask it once more.": "La risposta si è interrotta a metà: premi «Riprova» per chiederla di nuovo.",
+  "This page needs the network: nothing of it stays on this device.": "Questa pagina ha bisogno della rete: niente di quello che mostra resta su questo dispositivo."
 }

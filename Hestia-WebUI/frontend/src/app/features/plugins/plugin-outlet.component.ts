@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, ef
 import { IconComponent, SpinnerComponent } from '../../ui';
 import { PluginsService } from './plugins.service';
 import { TrPipe } from '../../core/i18n';
+import { NotNowComponent } from './not-now.component';
 import { PageFacts } from './page-facts';
 
 /**
@@ -10,15 +11,12 @@ import { PageFacts } from './page-facts';
  */
 @Component({
   selector: 'hx-plugin-outlet',
-  imports: [TrPipe, IconComponent, SpinnerComponent],
+  imports: [TrPipe, IconComponent, SpinnerComponent, NotNowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (state()) {
       @case ('loading') { <div class="st"><hx-spinner [size]="18" /></div> }
-      @case ('offline') { <div class="st"><hx-icon name="offline" [size]="20" /><span>{{ "Not reachable at the moment" | tr }}</span>
-        <button class="retry" (click)="mount(true)">{{ "Try again" | tr }}</button></div> }
-      @case ('error') { <div class="st"><hx-icon name="alert" [size]="20" /><span>{{ "Not available at the moment" | tr }}</span>
-        <button class="retry" (click)="mount(true)">{{ "Try again" | tr }}</button></div> }
+      @case ('missing') { <hx-not-now [keeps]="keeps()" (again)="mount(true)" /> }
     }
     @if (state() === 'ready' && facts.nothing()) {
       <div class="st"><hx-icon name="offline" [size]="20" /><b>{{ "You are offline" | tr }}</b><span>{{ "I have no copy of this here yet: I take it as soon as you are connected." | tr }}</span>
@@ -41,7 +39,8 @@ export class PluginOutletComponent implements OnDestroy {
   element = input.required<string>();
   ctx = input<object>({});
 
-  readonly state = signal<'loading' | 'ready' | 'offline' | 'error'>('loading');
+  readonly state = signal<'loading' | 'ready' | 'missing'>('loading');
+  readonly keeps = computed(() => !!this.plugins.bundles().get(this.module())?.offline);
   private slot = viewChild.required<ElementRef<HTMLElement>>('slot');
   private el: (HTMLElement & { host?: object; ctx?: object }) | null = null;
   private mounted = '';
@@ -67,15 +66,14 @@ export class PluginOutletComponent implements OnDestroy {
 
   async mount(force = false): Promise<void> {
     const module = this.module(), element = this.element();
-    const info = this.plugins.modules().get(module);
     if (!this.plugins.catalog()) { this.state.set('loading'); return; }
     if (!customElements.get(element)) {
-      this.state.set('loading');            // a module that is off opens too, with what this device kept of it
+      if (this.state() !== 'missing') this.state.set('loading');            // a module that is off opens too, with what this device kept of it
       if (force) await this.plugins.refreshCatalog(true);
       const ok = await this.plugins.loadBundle(module);
       if (module !== this.module() || element !== this.element()) return;   // another page was opened meanwhile: it draws itself
       if (!ok || !customElements.get(element)) {
-        this.state.set(info && !this.plugins.modules().get(module)?.online ? 'offline' : 'error');
+        this.state.set('missing');
         return;
       }
     }

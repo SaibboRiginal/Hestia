@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, computed, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { IconComponent, SpinnerComponent } from '../../ui';
+import { SpinnerComponent } from '../../ui';
+import { NotNowComponent } from '../plugins/not-now.component';
 import { PluginsService } from '../plugins/plugins.service';
 import { TrPipe } from '../../core/i18n';
 
@@ -13,13 +14,12 @@ type ConnectionsElement = HTMLElement & { sources?: unknown[]; place?: string; o
  */
 @Component({
   selector: 'hx-connections',
-  imports: [TrPipe, IconComponent, SpinnerComponent],
+  imports: [TrPipe, SpinnerComponent, NotNowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (state()) {
       @case ('loading') { <div class="st"><hx-spinner [size]="18" /></div> }
-      @case ('error') { <div class="st"><hx-icon name="alert" [size]="20" /><span>{{ "Not available at the moment" | tr }}</span>
-        <button class="retry" (click)="mount()">{{ "Try again" | tr }}</button></div> }
+      @case ('error') { <hx-not-now (again)="mount()" /> }
       @case ('empty') { <div class="st"><span>{{ "No service to link yet." | tr }}</span></div> }
     }
     <div #slot [hidden]="state() !== 'ready'"></div>`,
@@ -27,7 +27,6 @@ type ConnectionsElement = HTMLElement & { sources?: unknown[]; place?: string; o
     :host { display: block; }
     .st { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3);
           font-size: 13px; text-align: center; padding: 16px; min-height: 80px; }
-    .retry { color: var(--accent); font-weight: 500; font-size: 12.5px; }
   `],
 })
 export class ConnectionsComponent implements OnDestroy {
