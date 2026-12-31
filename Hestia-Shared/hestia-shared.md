@@ -788,3 +788,5 @@ written in plain English in the module and translated where it is shown.
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`): new label words of the listing pages (`scout.label.condition`, `exposure`, `land`, `total_floors`, `usable_surface`) and Italian texts of the house page. No library change.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-device-access`): Italian texts of «Devices and access» (which device it is, two lines joined). No library change.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v1.1): Italian texts of the assistant's house search. No library change.

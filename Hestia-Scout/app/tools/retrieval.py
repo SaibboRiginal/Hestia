@@ -33,6 +33,8 @@ class ScoutRetrievalService:
             entity.get("specs"), dict) else {}
         location = entity.get("location") if isinstance(
             entity.get("location"), dict) else {}
+        energy = entity.get("energy") if isinstance(entity.get("energy"), dict) else {}
+        pricing = entity.get("pricing") if isinstance(entity.get("pricing"), dict) else {}
         listing_status = entity.get("listing_status") or (
             entity.get("payload", {}).get("listing_status") if isinstance(entity.get("payload"), dict) else None
         )
@@ -42,6 +44,8 @@ class ScoutRetrievalService:
             "price": entity.get("price"),
             "address": entity.get("address"),
             "summary": entity.get("summary"),
+            "energy_class": energy.get("energy_class"),
+            "condo_fees_monthly_eur": pricing.get("condo_fees_monthly_eur"),
             "listing_status": listing_status or "unknown",
             "created_at": entity.get("created_at"),
             "updated_at": entity.get("updated_at"),
@@ -322,8 +326,10 @@ class ScoutRetrievalService:
             surface = self._fmt_surface(specs.get("surface_m2"))
             rooms = self._fmt_rooms(specs.get("rooms"))
 
+            energy = tr("energy class {0}", item["energy_class"]) if item.get("energy_class") else ""
+            fees = tr("fees {0}/month", money(item["condo_fees_monthly_eur"])) if item.get("condo_fees_monthly_eur") else ""
             # what it has too: asked «which ones have a balcony», the answer must be able to say it
-            detail_parts = [p for p in [price, surface, rooms, address, *has_words(specs)] if p]
+            detail_parts = [p for p in [price, surface, rooms, energy, fees, address, *has_words(specs)] if p]
             detail = " · ".join(detail_parts) if detail_parts else ""
 
             if url:

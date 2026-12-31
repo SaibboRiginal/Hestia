@@ -328,7 +328,7 @@ app keep «Hestia».
   are mapped on them (they were ignored: nothing was filtered). Bounds inclusive; a city keeps the houses that name
   it (or, with `nearby`, the ones within `radius_km`); discarded houses never come back. The MCP handler returns the
   same `{text, count, total, display}` as the REST path: up to 50 houses (no filter = the whole list), `total` = how many
-  match, and each line says what the listing has (balcony, lift, parking, not on the ground floor).
+  match, and each line says what the listing has (balcony, lift, parking, not on the ground floor, energy class, monthly fees).
 - **Alerts**: the `entity.upserted` payload also carries `city`, `rooms`, `surface_m2`, `bedrooms`, `bathrooms` at top
   level, so Hermes subscription filters like `city`, `min_rooms`, `max_price`, `min_surface_m2` match.
 - **Texts**: `scout_stats` counts every active listing (not the 100 newest) and names the states with the plugin's
@@ -413,3 +413,5 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 - The position given by the site is never replaced by one searched by address.
 - A captcha of a site is not bypassed: the house keeps the data of the email and its page says so (`page_read`).
 - A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.
+
+**2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all.
