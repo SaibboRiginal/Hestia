@@ -578,6 +578,21 @@ class TestDuplicateWrites:
         return run_agent_loop(user_message="Ricordami ogni lunedì di pesarmi", history_text="",
                               preference_facts=[], tools=[tool], ask_fn=ask)
 
+    def test_the_rest_of_a_long_result_arrives_whole(self):
+        """Seen on the owner's PC 2026-12-31: every piece was cut again to 70 characters, and the model guessed."""
+        import re
+        houses = [{"house": f"casa numero {i} in via dei Tigli", "price": 100000 + i} for i in range(60)]
+        prompts: list[str] = []
+        replies = iter([_xml_tool_call("houses", {}), _xml_tool_call("result_more", {"ref": "r1", "part": 2}), "Fatto."])
+
+        def ask(prompt: str) -> str:
+            prompts.append(prompt)
+            return next(replies, "Fatto.")
+        run_agent_loop(user_message="Tutte le case", history_text="", preference_facts=[], tools=[_make_tool("houses", (True, houses))],
+                       ask_fn=ask, context_window=8192, max_turns=6)
+        seen = set(re.findall(r"casa numero (\d+)", prompts[2])) - set(re.findall(r"casa numero (\d+)", prompts[1]))
+        assert "part 2 of" in prompts[2] and len(seen) > 8
+
     def test_same_title_again_is_not_run(self):
         tool = _make_tool("routine_create", (True, {"id": 42}))
         tool.writes = True
