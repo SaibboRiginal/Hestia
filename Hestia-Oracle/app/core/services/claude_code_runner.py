@@ -166,6 +166,9 @@ def _run(workdir: str, prompt: str, append_system_prompt: str = "",
                     continue
                 out.write((line if len(line) <= _MAX_LINE else _clip_line(line)) + "\n")
                 out.flush()
+                if "rate_limit_event" in line[:60]:
+                    from core.services import service_rules
+                    service_rules.note_claude(line)
                 if '"result"' in line[:60]:
                     try:
                         event = json.loads(line)
