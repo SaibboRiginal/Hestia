@@ -9,5 +9,6 @@
 - [x] The assistant's search says how many houses there are and gives energy class and fees
 - [ ] A real Immobiliare.it page read by Hestia: the site shows a captcha to its browser; the owner chooses the way
 - [ ] Raspberry: release, link a computer that reads the pages, read the old Immobiliare.it emails again (his go)
+- [x] Old emails read again once, one blocked site does not stop the other
 - [ ] Test on the owner's links, with him
-- [ ] Step 2: pictures of pins, drawn area, nearby services and their weight; then build what he picks
+- [ ] Step 2: new pictures (facts first, opinion for and against, services near the house, favourites on the map); then build

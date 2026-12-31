@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 2.0 |
 | **Source** | user via external chat |
 | **Status** | Step 1 built; step 2 waits for the owner's choice |
 
@@ -41,8 +41,21 @@ Step 1 (this change):
 - Discarded houses leave after `scout.discarded.keep_days` (30; 0 = never). They stay in Archive as `inactive`, so the
   next emails do not bring them back.
 
-Step 2 (pictures first, the owner picks): his places and the nearby services as pins, an area drawn on the map, their
-weight in the judgement of a house. How the pages of Immobiliare.it are read is also his choice.
+Step 2 (2.0, the owner's answers of 2026-12-31; new pictures first, then built):
+- No area drawn on the map: he does that on the sites. His places stay as pins.
+- The few services that matter are looked up starting from the house, not shown all together on the map.
+- No score and no verdict in place of the facts: objective data first, then the opinion of the assistant with the
+  reasons for and against.
+- The houses with the heart stand out on the map.
+
+Step 3 (2.0): old emails and houses.
+- Emails read by an older version are read again once (`MAIL_READER` in `worker/runner.py`, Archive
+  `POST /api/archive/{domain}/read-again`): they give the photos and the houses that were missed. Their prices and
+  states are old, so a house already here keeps its own, and nobody is notified.
+- A site that blocks the page reader no longer stops the pages of the other one.
+- The pages are read by Atlas on the owner's computer, linked as a machine of the Raspberry: it exists since 1.2.0.
+  Tried with Atlas and its own profile: Immobiliare.it still answers 403 with its check. Only the owner can pass it, by
+  hand, in the window of Atlas.
 
 ## 4. New feature checklist (`docs/REGOLE-DI-MARKO.md`)
 1. Real job for the owner: judge a house without opening the site for each fact.

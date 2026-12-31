@@ -415,3 +415,5 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 - A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.
 
 **2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all.
+
+**2026-12-31 (same dossier, v2.0)**: at the start Scout asks Archive to reopen the emails an older reader went through (`MAIL_READER`, raise it when a change finds more in an email). From those only photos and missing houses are taken, without notices. The stop after three failed pages counts for each site (`event=atlas_circuit_breaker site=…`).

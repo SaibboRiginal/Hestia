@@ -428,6 +428,7 @@ Real-estate domain module.
 - Reads the whole listing (energy class, fees, photos, plans, position) of Idealista and Immobiliare.it. A site's check
   for people (captcha) is never bypassed: the house keeps the data of its email and says so. Photos stay on the sites.
 - `scout_search` cut by its limit says how many houses match in all (`total`), so the model never takes a part for the whole.
+- A better reader reads the old emails once more: Archive reopens what has an older `ai_evaluation.reader`; no notices.
 - A discarded house becomes `inactive` after `scout.discarded.keep_days`; it is still recognised in the next emails.
 - Exposes standardized maintenance reconcile routes (`/api/module/maintenance/reconcile` and alias `/api/maintenance/reconcile`) for assistant-triggered Scout data hygiene.
 
