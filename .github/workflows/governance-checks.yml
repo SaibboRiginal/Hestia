@@ -77,6 +77,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: python tools/governance/check_page_links.py
 
+      - name: Secrets stay in their field
+        if: ${{ !cancelled() }}
+        run: python tools/governance/check_secret_fields.py
+
       - name: Install gate dependencies
         if: ${{ !cancelled() }}
         env:

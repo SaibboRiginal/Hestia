@@ -200,7 +200,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         if req.key:
             try:
                 if not service.voice_key(req.provider, req.key):
-                    return {"status": "ok", "ok": False, "detail": tr("I couldn't save the key.")}
+                    return {"status": "ok", "ok": False, "saved": False, "detail": tr("I couldn't save the key.")}
             except secrets.SecretRefused as exc:
                 refused(exc)
         return service.echo("POST", "/api/voice/setup/test", body={"provider": req.provider}, timeout=30)

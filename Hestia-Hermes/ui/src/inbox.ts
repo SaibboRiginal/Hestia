@@ -91,7 +91,7 @@ export class HermesInbox extends HestiaElement {
   static properties = { ...HestiaElement.properties, items: { state: true }, counts: { state: true }, filter: { state: true },
                         source: { state: true }, others: { state: true }, error: { state: true }, loading: { state: true },
                         hasMore: { state: true }, busy: { state: true }, toastMode: { state: true },
-                        playing: { state: true }, voiceBusy: { state: true }, secrets: { state: true },
+                        playing: { state: true }, voiceBusy: { state: true }, secrets: { state: true }, refused: { state: true },
                         picks: { state: true }, others_text: { state: true }, focusId: { state: true } };
   /** The notification opened from a toast (``?focus=<id>``): shown first and highlighted. */
   declare focusId: string;
@@ -100,6 +100,8 @@ export class HermesInbox extends HestiaElement {
   declare busy: string; declare toastMode: ToastMode; declare playing: string; declare voiceBusy: string;
   /** Values typed in a secret form, per notification; cleared as soon as they are sent. */
   declare secrets: Record<string, Record<string, string>>;
+  /** The notice whose code was refused, and why: said beside the field, which keeps what was typed. */
+  declare refused: string; private refusedWhy = '';
   /** A notification question (2026-10-30-questions-in-notifications): options picked (multiple) and the free answer. */
   declare picks: Record<string, string[]>;
   declare others_text: Record<string, string>;
@@ -162,7 +164,7 @@ export class HermesInbox extends HestiaElement {
     super();
     this.items = null; this.counts = { unread: 0, pending: 0 }; this.filter = 'unread'; this.source = ''; this.focusId = '';
     this.others = false; this.error = ''; this.loading = false; this.hasMore = false; this.busy = '';
-    this.playing = ''; this.voiceBusy = ''; this.secrets = {}; this.picks = {}; this.others_text = {};
+    this.playing = ''; this.voiceBusy = ''; this.secrets = {}; this.refused = ''; this.picks = {}; this.others_text = {};      // empties: the page opens
     this.toastMode = readToastMode();
   }
 
@@ -325,16 +327,15 @@ export class HermesInbox extends HestiaElement {
     this.busy = n.id;
     const r = await this.host.api('POST', `${API}/inbox/${encodeURIComponent(n.id)}/secret`, { body: { values } });
     this.busy = '';
-    const { [n.id]: _sent, ...rest } = this.secrets;
-    this.secrets = rest;                                   // never keep what was typed
+    if (r.ok || r.status === 409) { const { [n.id]: _sent, ...rest } = this.secrets; this.secrets = rest; }   // answered: the form is gone; refused, what was typed stays
+    this.refusedWhy = r.data?.detail || r.data?.message || tr('Not saved');
+    this.refused = r.ok || r.status === 409 ? '' : n.id;
     if (r.ok) {
       this.applyAnswer(n.id, r.data?.answer ?? { label: tr('Sent'), by: 'webui', status: 'done' });
       this.host.toast(r.data?.message || tr('Sent'), 'success');
     } else if (r.status === 409) {
       this.applyAnswer(n.id, r.data?.answer ?? {});
       this.host.toast(tr('Already handled'), 'info');
-    } else {
-      this.host.toast(tr("Failed: {0}", r.data?.detail || r.data?.message || tr('try again')), 'danger');
     }
     void this.loadCounts();
   }
@@ -402,10 +403,14 @@ export class HermesInbox extends HestiaElement {
     const busy = this.busy === n.id;
     const vals = this.secrets[n.id] || {};
     return html`<form class="secret" @submit=${(e: Event) => { e.preventDefault(); void this.sendSecret(n); }}>
-      ${(n.secret.fields || []).map((f: any) => html`<label class="sf"><span>${f.label || f.name}</span>
-        <input type=${f.type === 'password' ? 'password' : f.type === 'number' ? 'number' : 'text'} autocomplete="off"
-          .value=${vals[f.name] || ''} @input=${(e: Event) => (this.secrets = { ...this.secrets,
-            [n.id]: { ...vals, [f.name]: (e.target as HTMLInputElement).value } })}></label>`)}
+      ${(n.secret.fields || []).map((f: any) => {
+        const put = (value: string) => { this.secrets = { ...this.secrets, [n.id]: { ...vals, [f.name]: value } }; if (this.refused === n.id) this.refused = ''; };
+        return f.type === 'password'
+          ? html`<hxk-secret label=${f.label || f.name} .value=${vals[f.name] || ''} result=${this.refused === n.id ? 'bad' : ''} note=${this.refused === n.id ? this.refusedWhy : ''}
+              @change=${(e: CustomEvent) => put(String(e.detail || ''))} @enter=${() => this.sendSecret(n)}></hxk-secret>`
+          : html`<label class="sf"><span>${f.label || f.name}</span><input type=${f.type === 'number' ? 'number' : 'text'} autocomplete="off"
+              .value=${vals[f.name] || ''} @input=${(e: Event) => put((e.target as HTMLInputElement).value)}></label>`; })}
+      ${this.refused === n.id && !(n.secret.fields || []).some((f: any) => f.type === 'password') ? html`<div class="small" role="alert" style="color:var(--danger)">${this.refusedWhy}</div>` : nothing}
       <div class="actions"><hxk-button size="sm" variant="primary" icon="unlock" ?loading=${busy} ?disabled=${busy}
         @click=${() => this.sendSecret(n)}>${tr("Send")}</hxk-button>
         <span class="small muted">${tr("It goes only to whoever asked for it, it is not saved.")}</span></div>

@@ -12,7 +12,7 @@ import { API } from './util';
 type Step = { provider: string; model: string; thinking: string; model_label: string; provider_label: string; available: boolean; detail: string; exhausted_until: string };
 type Use = { id: string; label: string; help: string };
 type Row = { id: string; label: string; help: string; icon: string; own: boolean; job: boolean; use: 'chat' | 'embedding'; uses: Use[]; steps: Step[] };
-type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; needs: string;
+type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; key_hint?: string; needs: string;
   detail: string; url: string; key_link: string; lists: boolean; free: boolean };
 type Model = { value: string; label: string; note?: string };
 type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; models: number };
@@ -113,7 +113,7 @@ export class OracleModels extends HestiaElement {
   constructor() {
     super(); this.rows = null; this.services = []; this.error = ''; this.open = ''; this.source = ''; this.find = '';
     this.all = false; this.tune = ''; this.models = {}; this.updating = ''; this.library = false; this.win = null;
-    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false;
+    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false;      // empties: the page opens
   }
 
   connectedCallback() {
@@ -361,12 +361,12 @@ export class OracleModels extends HestiaElement {
 
   private show(name: string) {
     const s = this.services.find(x => x.name === name);
-    this.form = { key: '', label: s?.saved ? s.label : '', url: s?.saved ? s.url : '', host: '' };
-    this.said = null; this.win = { kind: 'service', name };
+    this.form = { key: '', label: s?.saved ? s.label : '', url: s?.saved ? s.url : '', host: '' };      // empties: another window opens
+    this.said = null; this.sentKey = ''; this.win = { kind: 'service', name };
   }
 
   private connect() {
-    this.form = { key: '', label: '', url: '', host: '' }; this.said = null; this.win = { kind: 'connect' };
+    this.form = { key: '', label: '', url: '', host: '' }; this.said = null; this.sentKey = ''; this.win = { kind: 'connect' };      // empties: another window opens
     this.found = null; void this.search('');
   }
 
@@ -389,24 +389,36 @@ export class OracleModels extends HestiaElement {
     if (here.every(f => f.configured)) { this.win = null; this.host.toast(tr('{0} is ready', here.map(f => f.label).join(', ')), 'success'); }
   }
 
-  private field(k: 'key' | 'label' | 'url' | 'host', label: string, extra: { type?: string; placeholder?: string; help?: string } = {}) {
-    return html`<hxk-field label=${label} type=${extra.type || 'text'} placeholder=${extra.placeholder || ''} help=${extra.help || ''} .value=${this.form[k]}
+  private field(k: 'label' | 'url' | 'host', label: string, extra: { placeholder?: string; help?: string } = {}) {
+    return html`<hxk-field label=${label} placeholder=${extra.placeholder || ''} help=${extra.help || ''} .value=${this.form[k]}
       @change=${(e: CustomEvent) => { this.form = { ...this.form, [k]: String(e.detail || '') }; }}></hxk-field>`;
   }
 
+  /** The key of a service: it stays in its field whatever the answer was, with the result beside it. */
+  private secret(s: Service | null, label: string) {
+    const key = this.form.key.trim(), tried = !!key && key === this.sentKey;
+    const result = this.busy === 'save' || this.busy === 'try' ? 'busy' : tried && this.said ? (this.said.ok ? 'ok' : 'bad') : '';
+    return html`<hxk-secret label=${label} .value=${this.form.key} saved=${s ? s.key_hint || (s.key_set ? '•' : '') : ''} ?removable=${!!s?.key_set && s.needs === 'key'}
+      result=${result} note=${result === 'busy' ? tr('Trying…') : result ? this.said!.text : ''} @change=${(e: CustomEvent) => { this.form = { ...this.form, key: String(e.detail || '') }; }}
+      @enter=${() => { if (s && key && !tried) void this.saveService(s, s.name); }} @remove=${() => { if (s) void this.removeKey(s); }}></hxk-secret>`;
+  }
+  /** The last key sent from this window: until another is typed there is nothing to save. */
+  private sentKey = '';
+
   /** Name, address and key of a service saved together, then one try: what came out is said here. */
-  private async saveService(s: Service | null, name: string) {
+  private async saveService(s: Service | null, name: string, typed = this.form.key.trim()) {
     const f = this.form;
     this.busy = 'save'; this.said = null;
     const changed = !s?.saved || f.label !== s.label || f.url !== s.url;
     let ok = !changed || await this.send('PUT', `services/${encodeURIComponent(name)}`, { label: s && f.label === s.label ? '' : f.label, url: f.url });
-    if (ok && f.key.trim()) {
-      const r = await this.host.api('POST', `${API}/models/providers/${encodeURIComponent(name)}/key`, { body: { key: f.key.trim() } });
+    if (ok && !s) { await this.load(); this.win = { kind: 'service', name }; }      // it is there now: a refused key is corrected on its own window
+    if (ok && typed && typed !== this.sentKey) {
+      this.sentKey = typed;
+      const r = await this.host.api('POST', `${API}/models/providers/${encodeURIComponent(name)}/key`, { body: { key: typed } });
       ok = r.ok;
       if (!r.ok) this.said = { ok: false, text: r.data?.detail || r.error || tr('Not saved') };
     }
     if (ok) {
-      this.form = { ...this.form, key: '' };
       this.win = { kind: 'service', name };
       await this.tryService(name);
     }
@@ -426,6 +438,7 @@ export class OracleModels extends HestiaElement {
     if (!(await this.host.confirm(tr('Remove the key?'), tr('Without it this service is skipped: the next model of each list answers.'), { label: tr('Remove the key'), danger: true }))) return;
     const r = await this.host.api('POST', `${API}/models/providers/${encodeURIComponent(s.name)}/key`, { body: { key: '' } });
     if (!r.ok) this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger');
+    else { this.form = { ...this.form, key: '' }; this.sentKey = ''; }      // empties: its owner removed it
     this.said = null;
     void this.load();
   }
@@ -444,17 +457,18 @@ export class OracleModels extends HestiaElement {
 
   private serviceForm(s: Service) {
     const local = s.local || s.needs === 'address';
-    const typed = !!this.form.key.trim() || (s.saved && (this.form.label !== s.label || this.form.url !== s.url));
+    const key = this.form.key.trim(), typed = (!!key && key !== this.sentKey) || (s.saved && (this.form.label !== s.label || this.form.url !== s.url));
+    const beside = !!key && s.needs !== 'address' && (!!this.busy || key === this.sentKey);      // the result is already next to the key
     return html`<div class="form">
       ${s.needs === 'code' ? html`<div class="col" style="gap:4px">
-          ${this.field('key', s.key_set ? tr('Code (saved: paste a new one to change it)') : tr('Code of your subscription'), { type: 'password' })}
+          ${this.secret(s, tr('Code of your subscription'))}
           <span class="small muted">${tr('On a computer with Claude Code write «claude setup-token», sign in, and paste here the code it gives you.')}</span></div>`
         : s.needs === 'key' ? html`<div class="col" style="gap:4px">
-          ${this.field('key', s.key_set ? tr('Key (saved: type a new one to change it)') : tr('Key'), { type: 'password' })}
+          ${this.secret(s, tr('Key'))}
           ${s.key_link ? html`<a class="small" href=${s.key_link} target="_blank" rel="noopener">${tr('Where to get the key')}</a>` : nothing}</div>` : nothing}
       ${s.saved ? this.field('label', tr('Name')) : nothing}
       ${s.saved && s.type !== 'claude_cli' && (local || s.type === 'openai') ? this.field('url', tr('Address'), { placeholder: 'http://…' }) : nothing}
-      ${this.said ? html`<div class="say ${this.said.ok ? 'ok' : 'ko'}" role="status">${this.said.text}</div>`
+      ${beside ? nothing : this.said ? html`<div class="say ${this.said.ok ? 'ok' : 'ko'}" role="status">${this.said.text}</div>`
         : this.busy ? html`<div class="say muted" role="status">${tr('Trying…')}</div>` : s.saved && !s.ready ? html`<div class="say muted">${s.detail}</div>` : nothing}
       <div class="row wrap">
         <hxk-button variant="primary" ?disabled=${!typed} ?loading=${this.busy === 'save'} @click=${() => this.saveService(s, s.name)}>${tr('Save and try')}</hxk-button>
@@ -462,7 +476,6 @@ export class OracleModels extends HestiaElement {
         ${s.lists && s.ready ? html`<hxk-button ?disabled=${this.updating === s.name} @click=${() => this.updateList(s.name)}>${this.updating === s.name ? tr('Looking for new models…') : tr('Update the list of models')}</hxk-button>` : nothing}
       </div>
       ${s.saved ? html`<div class="foot">
-        ${s.key_set && s.needs === 'key' ? html`<button class="link" @click=${() => this.removeKey(s)}>${tr('Remove the key')}</button>` : nothing}
         <button class="link" @click=${() => this.removeService(s)}>${tr('Remove this service')}</button></div>` : nothing}
     </div>`;
   }
@@ -477,7 +490,7 @@ export class OracleModels extends HestiaElement {
       ${clouds.length ? html`<h3>${tr('Cloud')}</h3>${clouds.map(s => pick('cloud', s.label, s.needs === 'code' ? tr('With your subscription, nothing more to pay') : tr('With a key'), () => this.show(s.name), s.free))}` : nothing}
       <h3>${tr('Local')}</h3>
       ${this.found === null ? html`<span class="small muted">${tr('Looking on this computer…')}</span>`
-        : fresh.map(f => pick('laptop', f.label, tr('{0} models', f.models), () => { this.form = { ...this.form, label: f.label, url: f.url, key: '' }; void this.saveService(null, f.name); }))}
+        : fresh.map(f => pick('laptop', f.label, tr('{0} models', f.models), () => { this.form = { ...this.form, label: f.label, url: f.url }; void this.saveService(null, f.name, ''); }))}
       ${this.programs.length ? html`<span class="small muted">${tr('No program for the models found. Install one, open it and search again: they are free.')}</span>
         ${this.programs.map(p => html`<a class="pick" href=${p.site} target="_blank" rel="noopener"><hxk-icon name="download" size="19"></hxk-icon>
           <span class="m"><b>${p.label}</b><small>${this.about(p.name)}</small></span><hxk-icon name="chevron-right"></hxk-icon></a>`)}
@@ -488,7 +501,7 @@ export class OracleModels extends HestiaElement {
       <h3>${tr('Any other service')}</h3>
       ${this.field('label', tr('Name'))}
       ${this.field('url', tr('Address'), { placeholder: 'https://…/v1', help: tr('Every service that speaks the OpenAI standard: almost all of them.') })}
-      ${this.field('key', tr('Key (if it needs one)'), { type: 'password' })}
+      ${this.secret(null, tr('Key (if it needs one)'))}
       ${this.said && !this.said.ok ? html`<div class="say ko" role="status">${this.said.text}</div>` : nothing}
       <div><hxk-button variant="primary" ?disabled=${!this.form.label.trim() || !this.form.url.trim()} ?loading=${this.busy === 'save'}
         @click=${() => this.addOther()}>${tr('Connect')}</hxk-button></div></div>`;

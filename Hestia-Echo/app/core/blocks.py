@@ -19,6 +19,7 @@ from typing import Any, Callable
 
 from .standards import STANDARDS, EngineError
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_echo.blocks")
 
@@ -142,7 +143,7 @@ class Blocks:
             state = self.provider_state(p)
             rows.append({"name": p["name"], "type": p["type"], "label": p["label"], "url": p["url"] or std.default_url,
                          "options": p["options"], "directions": list(std.directions), "key_env": key_env(p["name"]),
-                         "key": bool(p["key"]), "needs_key": std.needs_key, "state": state,
+                         "key": bool(p["key"]), "key_hint": saved_hint(p["key"]), "needs_key": std.needs_key, "state": state,
                          "quota": self.exhausted_for(p["name"]),
                          "models": std.models(p) if state == "ready" else [],
                          "voices": std.voices(p, language) if state == "ready" and "voice" in std.directions else []})

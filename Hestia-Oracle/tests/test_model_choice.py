@@ -124,6 +124,10 @@ def test_services_never_show_a_key(monkeypatch):
     view = model_choice.view()
     assert "secret" not in str(view) and next(s for s in view["services"] if s["name"] == "claude")["key_set"]
     assert {"openai", "mistral"} <= {s["name"] for s in view["services"] if not s["saved"]}
+    rows = {s["name"]: s["key_hint"] for s in view["services"]}
+    assert rows["gemini"] == rows["claude"] == "•" and rows["openai"] == ""        # a short key tells only that it is there
+    monkeypatch.setenv("ORACLE_KEY_GEMINI", "AIza-a-real-long-key-7Qx2")
+    assert next(s for s in model_choice.view()["services"] if s["name"] == "gemini")["key_hint"] == "7Qx2"
 
 
 def test_a_wish_in_words_puts_the_named_models_first(monkeypatch):

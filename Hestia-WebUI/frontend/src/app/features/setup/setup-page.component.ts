@@ -174,38 +174,38 @@ function store(key: string, value: string): void {
               <p class="lead">{{ "To write and talk with {assistant} from the phone." | tr }}</p>
               @if (state()!.telegram.linked) {
                 <p class="fact"><hx-icon name="check-circle" [size]="16" tone="success" /> {{ "Linked: {assistant} recognises you." | tr }}</p>
-              } @else if (code()) {
-                <p class="fact">{{ "Open your bot on Telegram and send it this code:" | tr }}</p>
-                <div class="code mono">{{ code() }}</div>
-                <p class="fact"><hx-spinner /> {{ "I'm waiting for your message (valid for 10 minutes)." | tr }}</p>
-              } @else if (state()!.telegram.token) {
-                <p class="fact">{{ "The bot is there: it only needs to recognise you." | tr }}</p>
-                <div class="row start"><button hx-btn variant="primary" [loading]="busy()" (click)="newCode()">{{ "Show the code" | tr }}</button></div>
-              } @else {
+              } @else if (!state()!.telegram.token) {
                 <ol class="howto">
                   <li>{{ "On Telegram open" | tr }} <b>&#64;BotFather</b> {{ "and write" | tr }} <code>/newbot</code>.</li>
                   <li>{{ "Choose a name: it gives you a token." | tr }}</li>
                   <li>{{ "Paste it here." | tr }}</li>
                 </ol>
-                <hx-field  [label]="'Bot token' | tr" [error]="formError()">
-                  <input class="hx-input mono" type="password" autocomplete="off" [(ngModel)]="botToken" placeholder="123456789:AA…" />
-                </hx-field>
+              }
+              <hx-secret [label]="'Bot token' | tr" [(value)]="botToken" [saved]="state()!.telegram.token_hint" placeholder="123456789:AA…"
+                         [result]="formError() ? 'bad' : botSaved && botToken.trim() === botSaved ? 'ok' : ''" [note]="formError()" />
+              @if (!state()!.telegram.linked) {
+                @if (code()) {
+                  <p class="fact">{{ "Open your bot on Telegram and send it this code:" | tr }}</p>
+                  <div class="code mono">{{ code() }}</div>
+                  <p class="fact"><hx-spinner /> {{ "I'm waiting for your message (valid for 10 minutes)." | tr }}</p>
+                } @else if (state()!.telegram.token && !newToken()) {
+                  <p class="fact">{{ "The bot is there: it only needs to recognise you." | tr }}</p>
+                  <div class="row start"><button hx-btn variant="primary" [loading]="busy()" (click)="newCode()">{{ "Show the code" | tr }}</button></div>
+                }
               }
             }
 
             @case ('backup') {
               <h1>{{ "Backup password" | tr }}</h1>
               @if (state()!.backup.passphrase) {
-                <p class="fact"><hx-icon name="check-circle" [size]="16" tone="success" /> {{ "Already set." | tr }}</p>
+                <p class="lead">{{ "Already set. Copies made before a change still open only with the phrase of then." | tr }}</p>
               } @else {
                 <p class="lead">{{ "Backups are encrypted with this phrase: save it in your password manager, without it they can't be opened." | tr }}</p>
-                <hx-field  [label]="'Phrase (at least 12 characters)' | tr" [error]="formError()">
-                  <input class="hx-input mono" [type]="showPass() ? 'text' : 'password'" autocomplete="new-password" [(ngModel)]="passphrase" />
-                </hx-field>
-                <div class="row start">
-                  <button hx-btn variant="secondary" icon="sparkle" (click)="suggest()">{{ "Generate one" | tr }}</button>
-                  <button hx-btn variant="ghost" [icon]="showPass() ? 'eye-off' : 'eye'" (click)="showPass.set(!showPass())">{{ showPass() ? ('Hide' | tr) : ('Show' | tr) }}</button>
-                </div>
+              }
+              <hx-secret [label]="'Phrase (at least 12 characters)' | tr" [(value)]="passphrase" [saved]="state()!.backup.hint" autocomplete="new-password" [open]="made()"
+                         [result]="formError() ? 'bad' : phraseSaved && passphrase === phraseSaved ? 'ok' : ''" [note]="formError()" />
+              @if (!state()!.backup.passphrase) {
+                <div class="row start"><button hx-btn variant="secondary" icon="sparkle" (click)="suggest()">{{ "Generate one" | tr }}</button></div>
               }
             }
 
@@ -416,12 +416,18 @@ export class SetupPageComponent {
   loadError = signal('');
   busy = signal(false);
   formError = signal('');
-  showPass = signal(false);
+  /** A phrase made here is shown: its owner has to copy it. */
+  made = signal(false);
   code = signal('');
   searching = signal(false);
 
+  /** What was typed stays in its field, saved or not (never emptied by the page): beside it, the last one saved. */
   botToken = '';
+  botSaved = '';
   passphrase = '';
+  phraseSaved = '';
+  newToken(): boolean { return !!this.botToken.trim() && this.botToken.trim() !== this.botSaved; }
+  newPhrase(): boolean { return this.passphrase.length >= 12 && this.passphrase !== this.phraseSaved; }
   /** «Tu e io»: who the owner is and who the assistant is (personal settings, live for every module). */
   readonly identity = inject(IdentityService);
   ownerName = '';
@@ -586,7 +592,7 @@ export class SetupPageComponent {
   }
   voiceCloudRows(dir: VoiceDir): ServiceRow[] {
     return (this.voiceCat()?.[dir].providers || []).filter(p => !p.local).map(p => ({
-      name: p.name, label: p.label, tag: p.free ? tr('alt::Free') : '', kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
+      name: p.name, label: p.label, tag: p.free ? tr('alt::Free') : '', kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, keyHint: p.key_hint, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
   }
   private voiceTesters: Partial<Record<VoiceDir, (name: string, key: string) => Promise<ServiceCheck>>> = {};
   /** «Try» of a voice service (a typed key is saved first, then its list is read: nothing spent). */
@@ -779,8 +785,8 @@ export class SetupPageComponent {
     switch (this.screen()) {
       case 'who': return !!this.ownerName.trim();
       case 'listen': case 'voice': return this.voiceQueued() || this.voiceOk(this.screen() as VoiceDir);
-      case 'telegram': return this.state()!.telegram.linked || (!this.code() && !this.state()!.telegram.token && !!this.botToken.trim());
-      case 'backup': return this.state()!.backup.passphrase || this.passphrase.length >= 12;
+      case 'telegram': return this.state()!.telegram.linked || this.newToken();
+      case 'backup': return this.state()!.backup.passphrase ? !this.passphrase || this.passphrase.length >= 12 : this.newPhrase();
       default: return true;
     }
   }
@@ -788,8 +794,8 @@ export class SetupPageComponent {
   nextLabel(): string {
     switch (this.screen()) {
       case 'welcome': return tr('Let\'s start');
-      case 'telegram': return this.state()!.telegram.linked || this.code() || this.state()!.telegram.token ? tr('alt::Next') : tr('alt::Link');
-      case 'backup': return this.state()!.backup.passphrase ? tr('alt::Next') : tr('Save');
+      case 'telegram': return this.newToken() ? tr('alt::Link') : tr('alt::Next');
+      case 'backup': return this.newPhrase() ? tr('Save') : tr('alt::Next');
       case 'voice': return this.voiceQueued() ? tr('alt::Next') : tr('Confirm');
       case 'listen': return tr('alt::Next');
       case 'away': return this.tunnel()?.on ? tr('alt::Next') : tr('Later');
@@ -816,10 +822,10 @@ export class SetupPageComponent {
         this.forward();   // the downloads go on by themselves, shown at the side
         return;
       }
-      if (screen === 'telegram' && !this.state()!.telegram.linked) { await this.linkTelegram(); return; }
-      if (screen === 'backup' && !this.state()!.backup.passphrase) {
+      if (screen === 'telegram' && this.newToken()) { await this.linkTelegram(); return; }
+      if (screen === 'backup' && this.newPhrase()) {
         const r = await this.api.backup(this.passphrase);
-        this.passphrase = '';
+        this.phraseSaved = this.passphrase;
         await this.refresh();
         if (!r.ok) { this.formError.set(tr('Saved, but the backup service didn\'t restart: try again shortly.')); return; }
       }
@@ -878,11 +884,11 @@ export class SetupPageComponent {
 
   // ── Telegram ──
   private async linkTelegram() {
-    if (!this.botToken.trim()) return;
-    const r = await this.api.telegramToken(this.botToken.trim());
-    if (r.ok) this.botToken = '';
+    const typed = this.botToken.trim();
+    const r = await this.api.telegramToken(typed);
+    if (r.ok) this.botSaved = typed;
     await this.refresh();
-    if (r.ok && r.code) this.code.set(r.code);
+    if (r.ok) this.code.set(this.state()?.telegram.linked ? '' : r.code || '');
     else this.formError.set(r.detail || tr('The bot did not start: check the token.'));
   }
 
@@ -896,7 +902,7 @@ export class SetupPageComponent {
     const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
     const bytes = crypto.getRandomValues(new Uint8Array(20));
     this.passphrase = Array.from(bytes, b => abc[b % abc.length]).join('').replace(/(.{5})(?!$)/g, '$1-');
-    this.showPass.set(true);
+    this.made.set(true);
   }
 
   // ── Away from home ──

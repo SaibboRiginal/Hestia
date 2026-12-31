@@ -10992,5 +10992,8 @@
   "The calendar is linked, the emails were not allowed. Link Google again and allow reading your email too.": "Il calendario è collegato, le email non sono state permesse. Ricollega Google e permetti anche di leggere la posta.",
   "It did not work: what you typed is still here, press the button again.": "Non ha funzionato: quello che hai scritto è ancora qui, premi di nuovo il pulsante.",
   "your turn": "tocca a te",
-  "Secret": "Segreto"
+  "Secret": "Segreto",
+  "The key is good but it may not read the voices: on the service's site give it the permission «Voices: Read», then try again.": "La chiave è buona ma non può leggere le voci: sul sito del servizio dalle il permesso «Voices: Read», poi riprova.",
+  "Trying the key…": "Provo la chiave…",
+  "Already set. Copies made before a change still open only with the phrase of then.": "Già impostata. Le copie fatte prima di un cambio si aprono ancora solo con la frase di allora."
 }

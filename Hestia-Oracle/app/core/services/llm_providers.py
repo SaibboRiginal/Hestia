@@ -16,6 +16,7 @@ import time
 from typing import Any
 
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import saved_hint
 
 logger = logging.getLogger("hestia_oracle.llm_providers")
 
@@ -228,7 +229,7 @@ def public_view(check: bool = False) -> list[dict[str, Any]]:
     out = []
     for name, prov in providers().items():
         ok, detail = available(name)
-        row = {**prov, "url": url(name), "key_env": key_env(name), "key_set": bool(api_key(name)),
+        row = {**prov, "url": url(name), "key_env": key_env(name), "key_set": bool(api_key(name)), "key_hint": saved_hint(api_key(name)),
                "needs_key": prov["type"] in _NEEDS_KEY, "available": ok, "detail": detail,
                "exhausted": llm_chains.exhausted_for(name)}
         if check and ok:

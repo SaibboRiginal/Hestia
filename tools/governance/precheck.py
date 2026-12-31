@@ -47,6 +47,7 @@ def main() -> int:
         ("Hub tags", ["check_hub_tags.py"]),
         ("Names defined or imported", ["check_undefined_names.py"]),
         ("Buttons land on a page", ["check_page_links.py"]),
+        ("Secrets stay in their field", ["check_secret_fields.py"]),
         ("Expected test files", ["check_test_sync.py"]),
         ("Launchers and compose builds", ["check_launchers.py"]),
         ("Every function on Telegram", ["check_telegram.py"]),

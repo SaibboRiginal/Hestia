@@ -13,13 +13,14 @@ export interface SetupState {
   /** ``done`` (``recipe`` on a home set up before 1.2): somebody can answer; ``summary`` = who, in one sentence. */
   brain: { done?: boolean; recipe?: string; summary?: string };
   hardware: { os?: string; ram_gb?: number; gpu?: string; vram_gb?: number; free_gb?: number };
-  telegram: { token: boolean; owner: boolean; linked: boolean; code_active: boolean };
-  backup: { passphrase: boolean };
+  /** ``token_hint`` and ``hint``: what may be told of a saved secret (``hestia_common.secret_hint``). */
+  telegram: { token: boolean; token_hint?: string; owner: boolean; linked: boolean; code_active: boolean };
+  backup: { passphrase: boolean; hint?: string };
 }
 /** Any module's download (models through Ollama, voices in Hestia's data folder), as the Download page lists them. */
 /** A speech service of the setup «Voice» (Echo's blocks): local engines first, then cloud ones (key needed). */
 export interface VoiceOption { id: string; label: string; note?: string; lang?: string; lang_label?: string; recommended?: boolean; }
-export interface VoiceProvider { name: string; label: string; type: string; local: boolean; needs_key: boolean; key: boolean;
+export interface VoiceProvider { name: string; label: string; type: string; local: boolean; needs_key: boolean; key: boolean; key_hint?: string;
   state: string; models: VoiceOption[]; voices: VoiceOption[]; note?: string; found?: boolean; free?: boolean; url?: string; }
 /** ``url``/``type``/``label`` only for a speech program found at home that is not a block yet. */
 export interface VoiceStep { provider: string; model: string; voice: string; url?: string; type?: string; label?: string; }

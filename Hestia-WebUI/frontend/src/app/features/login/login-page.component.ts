@@ -37,10 +37,8 @@ import { assistantName, tr, TrPipe } from '../../core/i18n';
           }
         } @else {
         <p class="sub">{{ "Enter the access token" | tr }}</p>
-        <hx-field [error]="error()"  [hint]="'You get it with /webui_token on Telegram' | tr">
-          <input class="hx-input mono" name="token" [(ngModel)]="token" type="password" autocomplete="off"
-                  autofocus />
-        </hx-field>
+        <hx-secret name="token" [(value)]="token" [ariaLabel]="'Access token' | tr" [result]="error() ? 'bad' : ''" [note]="error()"
+                   [hint]="'You get it with /webui_token on Telegram' | tr" />
         <button hx-btn variant="primary" size="lg" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button>
         }
       </form>
@@ -105,7 +103,7 @@ export class LoginPageComponent {
     try {
       const r = await this.devices.post<{ status: string; token: string; device_id: string }>(`ask/${a.request_id}`, { claim: a.claim, code });
       if (r.status === 'approved') { this.wait(null); this.auth.recognised(r.token, r.device_id); await this.router.navigateByUrl(this.next); }
-      else if (r.status === 'code') this.second.set(true);
+      else if (r.status === 'code' && !this.second()) { this.token = ''; this.second.set(true); }   // empties: another field, the authenticator's code
       else if (r.status === 'refused') { this.wait(null); this.error.set(tr('The request was refused.')); }
     } catch (e: any) {
       if (e?.status === 404) this.wait(null);
@@ -125,7 +123,6 @@ export class LoginPageComponent {
     this.error.set('');
     if (this.auth.deviceNeeded()) {
       if (this.asked()) await this.look(this.token.trim()); else await this.askToEnter();
-      this.token = '';
       this.loading.set(false);
       return;
     }
