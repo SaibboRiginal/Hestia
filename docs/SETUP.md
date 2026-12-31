@@ -150,9 +150,10 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 ## Who can open Hestia
 
 *Altro* → **Dispositivi e accessi**: «Riconosci questo dispositivo» on the first one; from then on a new phone, tablet or
-computer asks to enter and you approve it when it shows the same number. If you ask from
+computer shows a number and you say yes: on Telegram tap that number, or answer in the window that opens on a device where
+you are already in. Every entry is told on Telegram, with «Blocca». If you ask from
 another browser or address of the same computer, pick that computer when you approve. An authenticator app (free) is optional:
-once linked, its code is asked for whoever comes from outside home; keep the recovery codes away from the phone. Lost a device: open it in the list, «L'ho
+once linked, a new device that asks from outside home, or that you let in from Telegram, also types its code, once; keep the recovery codes away from the phone. Lost a device: open it in the list, «L'ho
 perso: blocca». Locked out of everything: on the computer where Hestia runs, `docker exec hestia_webui rm
 /app/data/devices.json` and `docker restart hestia_webui` open it again at home.
 

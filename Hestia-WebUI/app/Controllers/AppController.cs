@@ -13,12 +13,10 @@ public class AppController : ControllerBase
     private readonly DeviceRegistry _devices;
     private readonly AppFiles _files;
     private readonly WayFromOutside _way;
-    private readonly HubClient _hub;
     private readonly DeviceAccess _access;
-    private static string _bot = "";
 
-    public AppController(DeviceRegistry devices, AppFiles files, WayFromOutside way, HubClient hub, DeviceAccess access)
-    { _devices = devices; _files = files; _way = way; _hub = hub; _access = access; }
+    public AppController(DeviceRegistry devices, AppFiles files, WayFromOutside way, DeviceAccess access)
+    { _devices = devices; _files = files; _way = way; _access = access; }
 
     /// <summary>Open: a question only the real Hestia can answer. It signs the caller's words together with the address
     /// it was asked at, so another computer that calls itself «hestia.local» cannot pass the question on.</summary>
@@ -38,7 +36,7 @@ public class AppController : ControllerBase
     {
         var home = _way.HomeAsync();
         var url = await _way.UrlAsync();
-        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await BotAsync(), home = await home });
+        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await _way.BotAsync(), home = await home });
     }
 
     /// <summary>Open: the published app, already pointing to this Hestia (the link to give for a phone or tablet). The home
@@ -57,14 +55,6 @@ public class AppController : ControllerBase
     public async Task<IActionResult> OpenWay()
     {
         var url = await _way.OpenAsync(TimeSpan.FromSeconds(40));
-        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await BotAsync() });
-    }
-
-    private async Task<string> BotAsync()
-    {
-        if (_bot.Length > 0) return _bot;
-        var (status, answer) = await _hub.RouteRawAsync("telegram", "/api/access", HttpMethod.Get, timeoutSeconds: 5);
-        if (status < 400 && answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("bot", out var b)) _bot = b.GetString() ?? "";
-        return _bot;
+        return Ok(new { way = url.Length > 0 ? _way.Seal(url) : null, bot = await _way.BotAsync() });
     }
 }

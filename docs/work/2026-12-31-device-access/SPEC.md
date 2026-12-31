@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 2.0 |
 | **Source** | user via external chat (2026-12-31) |
-| **Status** | Corrections done; the new parts (§4) wait for the owner's choice |
+| **Status** | Built; the owner's real run pending |
 
 ## 1. Before (verified in code)
 - Approving from outside, letting a blocked device in and resuming Telegram always wanted the authenticator's code, also
@@ -24,12 +24,23 @@ See `Hestia-WebUI/hestia-webui.md`, «Devices and access». The hardware (MAC) a
 Rules kept: nobody not recognised can approve; the session inside Telegram cannot approve without the code; blocking closes
 every way in of the device; the cookie opens nothing by itself.
 
-## 4. New parts proposed, not built
-Second confirmation away from home without an authenticator; link that opens Telegram; who is online now; notice with
-the buttons.
+## 4. New session like Google (v2.0)
+The owner: as Google does it, with no accounts, no email and no password; the only services are Telegram and a free
+authenticator app. What Google does ([prompts](https://support.google.com/accounts/answer/7026266),
+[2-Step Verification](https://support.google.com/accounts/answer/185839)) and what it became here:
+
+| Google | Hestia |
+|---|---|
+| Prompt on a phone already in: device, place, yes or no | Notice on Telegram and window on every open page: name, at home or outside |
+| Number to match | Always: three numbers on Telegram, the wrong one refuses |
+| «No, it's not me» | «It is not me», and «Block it» under every entry |
+| Second step, then the device is trusted | Authenticator's code typed on the new device, once; nothing without an authenticator |
+| «Try another way», backup codes | Recovery codes |
+| List of devices and sessions | «Devices and access», with who is online now, and links that open the app and the bot |
 
 ## 5. New feature checklist
-Corrections only: no new setting, no new module. Docs: hestia-webui.md, hestia-telegram.md, SETUP.md, swagger. Texts via `tr`.
+No new setting, no new module; Hermes gains `_optional`. Docs: hestia-webui.md, hestia-hermes.md, hestia-telegram.md, SETUP.md, swagger. Texts via `tr`.
 
 ## 6. Acceptance criteria
-`tools/cloud_test/flows_devices.py` all right; in a browser: old tab, new tab, lost storage, reload while waiting.
+`tools/cloud_test/flows_devices.py` all right; in a browser: old tab, new tab, lost storage, reload while waiting; with a Telegram
+stand-in: right number, wrong number, «It is not me», «Block it», code asked once.

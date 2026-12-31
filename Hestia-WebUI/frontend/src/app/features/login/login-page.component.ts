@@ -17,12 +17,17 @@ import { assistantName, tr, TrPipe } from '../../core/i18n';
         <div class="logo">◈</div>
         <h1>{{ name }}</h1>
         @if (auth.deviceNeeded()) {
-          @if (asked(); as a) {
-            <p>{{ "On a device that is already recognised open «Devices and access» and approve this one if it shows the same number:" | tr }}</p>
-            <div class="number">{{ a.number }}</div>
+          @if (second()) {
+            <p>{{ "Approved. One last step: the code of your authenticator app. On this device it is asked only now." | tr }}</p>
+            <hx-field [error]="error()" [hint]="'Without the app, one of the recovery codes you saved' | tr">
+              <input class="hx-input mono" name="code" [(ngModel)]="token" inputmode="numeric" autocomplete="one-time-code" autofocus [attr.aria-label]="'Code of your authenticator app' | tr" /></hx-field>
+            <button hx-btn variant="primary" size="lg" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button>
+          } @else if (asked()) {
+            <p>{{ "Is it you? Tap this number on Telegram, or answer on a device where you are already in:" | tr }}</p>
+            <div class="number">{{ asked()!.number }}</div>
             <p class="sub wait"><hx-spinner [size]="16" /> {{ "I wait for your approval" | tr }}</p>
-            @if (a.codes !== false) { <details><summary>{{ "I have no other device" | tr }}</summary>
-              <hx-field [error]="error()" [hint]="'One of the recovery codes you saved, or the code of your authenticator app' | tr">
+            @if (asked()!.codes !== false) { <details><summary>{{ "Try another way" | tr }}</summary>
+              <hx-field [error]="error()" [hint]="'One of the recovery codes you saved' | tr">
                 <input class="hx-input mono" name="code" [(ngModel)]="token" autocomplete="one-time-code" /></hx-field>
               <button hx-btn variant="primary" block type="submit" [loading]="loading()" [disabled]="!token">{{ "Enter" | tr }}</button></details> }
           } @else {
@@ -74,7 +79,10 @@ export class LoginPageComponent {
       return a?.until > Date.now() ? a : null;
     } catch { return null; }
   }
+  /** Said yes: with an authenticator linked its code is the second step. */
+  second = signal(false);
   private wait(a: Asked | null) {
+    this.second.set(false);
     this.asked.set(a);
     if (a) localStorage.setItem('hestia_asked', JSON.stringify({ ...a, until: Date.now() + a.expires_in * 1000 })); else localStorage.removeItem('hestia_asked');
   }
@@ -97,6 +105,7 @@ export class LoginPageComponent {
     try {
       const r = await this.devices.post<{ status: string; token: string; device_id: string }>(`ask/${a.request_id}`, { claim: a.claim, code });
       if (r.status === 'approved') { this.wait(null); this.auth.recognised(r.token, r.device_id); await this.router.navigateByUrl(this.next); }
+      else if (r.status === 'code') this.second.set(true);
       else if (r.status === 'refused') { this.wait(null); this.error.set(tr('The request was refused.')); }
     } catch (e: any) {
       if (e?.status === 404) this.wait(null);

@@ -131,9 +131,13 @@ def main():
     check("a wrong code does not link it", http("POST", API + "/authenticator/confirm", {"code": "000000"}, pc)[0] == 403)
     codes = http("POST", API + "/authenticator/confirm", {"code": totp(secret, -1)}, pc)[1].get("recovery", [])
     check("linked, with the recovery codes", len(codes) == 8, codes)
-    check("the same code never twice", http("POST", away, {"code": totp(secret, -1)}, pc)[0] == 403)
-    check("approved with the code", http("POST", away, {"code": totp(secret)}, pc)[0] == 200)
-    token = http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[1]["token"]
+    mine = f"{API}/ask/{asked['request_id']}"
+    check("not approved, the six digits alone do not let in from outside", http("POST", mine, {"claim": asked["claim"], "code": totp(secret)}, OUTSIDE)[0] == 403)
+    check("said yes", http("POST", away, {}, pc)[0] == 200)
+    out = http("POST", mine, {"claim": asked["claim"]}, OUTSIDE)[1]
+    check("then the new device is asked for the code", out["status"] == "code" and not out["token"], out)
+    check("the same code never twice", http("POST", mine, {"claim": asked["claim"], "code": totp(secret, -1)}, OUTSIDE)[0] == 403)
+    token = http("POST", mine, {"claim": asked["claim"], "code": totp(secret)}, OUTSIDE)[1]["token"]
     check("the laptop enters from outside", http("GET", API, headers={**OUTSIDE, "X-Access-Token": token})[0] == 200)
     check("its secret is handed over once", http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"]}, OUTSIDE)[0] == 404)
 
@@ -188,6 +192,8 @@ def main():
     check("all blocked but this one", app.call("GET", API)[0] == 401 and http("GET", API, headers=pc)[0] == 200)
     _, asked, _ = http("POST", API + "/ask", {"name": "Stranger", "client": "site"}, OUTSIDE)
     check("nobody lets himself in with a code made up", http("POST", f"{API}/ask/{asked['request_id']}", {"claim": asked["claim"], "code": "123456"}, OUTSIDE)[0] == 403)
+    check("the buttons of the notices only from inside", http("POST", f"/api/devices/answer/{asked['request_id']}", {"number": asked["number"]}, OUTSIDE)[0] == 403
+          and http("POST", f"/api/devices/answer/{asked['request_id']}", {"number": asked["number"]}, pc)[0] == 403)
     got = [http("POST", API + "/ask", {"name": str(i), "client": "site"})[0] for i in range(6)]
     check("few may wait together", got[-1] == 429, got)
     print("\nall right" if not failed else f"\n{failed} failed")
