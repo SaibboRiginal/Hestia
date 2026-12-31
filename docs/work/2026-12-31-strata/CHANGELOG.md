@@ -2,3 +2,5 @@
 
 v1.0 — 2026-12-31 — first version — Marko wants Strata on his PC used by the Raspberry — ext-chat
 v1.1 — 2026-12-31 — no key needed, a firewall rule protects Strata — Marko does not want a key — ext-chat
+v1.2 — 2026-12-31 — whole conversations in every area on a test copy — Marko: the tests were too few and stopped at the first step — ext-chat
+v1.3 — 2026-12-31 — no first piece of the answer in time = next model — real case on the PC, a video program held the graphics card — ai

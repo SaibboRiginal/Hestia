@@ -7,5 +7,5 @@
 - [x] Offline: full sync, detail pages, pictures, honest empty states (37, 37b, 62a)
 - [x] Secret fields: shared field everywhere, gate (2)
 - [x] Errors in words, sizes, long jobs (4, 13, 25)
-- [ ] Real run on the bench, screenshots looked at
-- [ ] Docs, catalog, precheck, PR merged
+- [x] Real run on the bench, screenshots looked at: every secret field with a refusal and a good answer (good answers of Groq, Telegram and Google are simulated), offline on PC and phone, a stopped service that comes back
+- [x] Docs, catalog, precheck, PR merged
