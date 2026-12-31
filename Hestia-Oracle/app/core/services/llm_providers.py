@@ -184,23 +184,59 @@ def missing_model(name: str, model: str) -> bool:
     return have is not None and want.lower() not in have
 
 
-_awake: dict[str, tuple[float, bool]] = {}
+CONNECT_SEC = 5   # a program at home that is on accepts at once; a computer that is off must not hold the next model
+
+
+def auth_headers(name: str) -> dict[str, str]:
+    """The key of an OpenAI-compatible service as it travels ({} without one)."""
+    key = api_key(name)
+    return {"Authorization": f"Bearer {key}"} if key else {}
+
+
+# Strata (dossier 2026-12-31-strata): its app on the computer itself, then shared on the home network.
+STRATA_PORTS = (47831, 47832)
+
+
+def is_strata(name: str) -> bool:
+    """A Strata block: it has thinking levels of its own (without one it always thinks at the highest)."""
+    from urllib.parse import urlsplit
+    prov = get(name)
+    if not prov or prov["type"] != "openai":
+        return False
+    try:
+        port = urlsplit(prov["url"]).port
+    except ValueError:
+        port = None
+    return prov["name"].split("-")[0] == "strata" or port in STRATA_PORTS
+
+
+_awake: dict[str, tuple[float, int]] = {}
+
+
+def _status(name: str) -> int:
+    """What a program on one of the owner's computers answers now (HTTP code, 0 = off), asked at most every 10 seconds."""
+    import requests
+    ptype, now = type_of(name), time.monotonic()
+    when, code = _awake.get(name, (0.0, 0))
+    if not when or now - when > 10:
+        try:
+            code = requests.get(f"{url(name).rstrip('/')}/{'api/version' if ptype == 'ollama' else 'models'}",
+                                headers=auth_headers(name), timeout=2).status_code
+        except Exception as exc:
+            logger.info("[🔄] event=llm_program_off provider=%s error=%s", name, str(exc)[:160])
+            code = 0
+        _awake[name] = (now, code)
+    return code
 
 
 def awake(name: str) -> bool:
-    """A program on one of the owner's computers answers now (asked at most every 10 seconds). For what the pages show:
-    a call never asks first, it moves to the next model by itself."""
-    import requests
-    ptype, now = type_of(name), time.monotonic()
-    when, ok = _awake.get(name, (0.0, False))
-    if not when or now - when > 10:
-        try:
-            ok = requests.get(f"{url(name).rstrip('/')}/{'api/version' if ptype == 'ollama' else 'models'}", timeout=2).status_code < 500
-        except Exception as exc:
-            logger.info("[🔄] event=llm_program_off provider=%s error=%s", name, str(exc)[:160])
-            ok = False
-        _awake[name] = (now, ok)
-    return ok
+    """A program at home is on. For what the pages show: a call never asks first, it moves to the next model by itself."""
+    return 0 < _status(name) < 500
+
+
+def refused(name: str) -> bool:
+    """It is on, and does not accept the key (or wants one)."""
+    return _status(name) in (401, 403)
 
 
 def available(name: str, model: str = "") -> tuple[bool, str]:

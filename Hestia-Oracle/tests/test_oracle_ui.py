@@ -189,7 +189,7 @@ class TestModelsTab:
 def test_programs_to_install_only_when_none_answers(client, monkeypatch):
     from core.services import llm_providers, llm_setup, model_choice
     row = {"name": "ollama", "label": "Ollama", "url": "", "host": "", "type": "ollama", "configured": True,
-           "site": "https://ollama.com/download", "models": [], "embed": []}
+           "site": "https://ollama.com/download", "locked": False, "models": [], "embed": []}
     monkeypatch.setattr(llm_setup, "runtimes", lambda vram, hosts: [{**row, "found": False}])
     out = client.get("/api/ui/models/found").json()
     assert out["found"] == [] and out["programs"] == [{"name": "ollama", "label": "Ollama", "site": row["site"]}]

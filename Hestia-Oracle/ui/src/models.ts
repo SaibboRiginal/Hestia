@@ -15,7 +15,7 @@ type Row = { id: string; label: string; help: string; icon: string; own: boolean
 type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; needs: string;
   detail: string; url: string; key_link: string; lists: boolean; free: boolean };
 type Model = { value: string; label: string; note?: string };
-type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; models: number };
+type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; locked: boolean; models: number };
 /** What the window shows: a service's own settings, or the ways to connect a new one. */
 type Window = { kind: 'service'; name: string } | { kind: 'connect' } | null;
 
@@ -452,6 +452,7 @@ export class OracleModels extends HestiaElement {
         : s.needs === 'key' ? html`<div class="col" style="gap:4px">
           ${this.field('key', s.key_set ? tr('Key (saved: type a new one to change it)') : tr('Key'), { type: 'password' })}
           ${s.key_link ? html`<a class="small" href=${s.key_link} target="_blank" rel="noopener">${tr('Where to get the key')}</a>` : nothing}</div>` : nothing}
+      ${s.needs === 'address' && s.type === 'openai' ? this.field('key', s.key_set ? tr('Key (saved: type a new one to change it)') : tr('Key (if it needs one)'), { type: 'password' }) : nothing}
       ${s.saved ? this.field('label', tr('Name')) : nothing}
       ${s.saved && s.type !== 'claude_cli' && (local || s.type === 'openai') ? this.field('url', tr('Address'), { placeholder: 'http://…' }) : nothing}
       ${this.said ? html`<div class="say ${this.said.ok ? 'ok' : 'ko'}" role="status">${this.said.text}</div>`
@@ -462,7 +463,7 @@ export class OracleModels extends HestiaElement {
         ${s.lists && s.ready ? html`<hxk-button ?disabled=${this.updating === s.name} @click=${() => this.updateList(s.name)}>${this.updating === s.name ? tr('Looking for new models…') : tr('Update the list of models')}</hxk-button>` : nothing}
       </div>
       ${s.saved ? html`<div class="foot">
-        ${s.key_set && s.needs === 'key' ? html`<button class="link" @click=${() => this.removeKey(s)}>${tr('Remove the key')}</button>` : nothing}
+        ${s.key_set && s.needs !== 'code' ? html`<button class="link" @click=${() => this.removeKey(s)}>${tr('Remove the key')}</button>` : nothing}
         <button class="link" @click=${() => this.removeService(s)}>${tr('Remove this service')}</button></div>` : nothing}
     </div>`;
   }
@@ -477,7 +478,7 @@ export class OracleModels extends HestiaElement {
       ${clouds.length ? html`<h3>${tr('Cloud')}</h3>${clouds.map(s => pick('cloud', s.label, s.needs === 'code' ? tr('With your subscription, nothing more to pay') : tr('With a key'), () => this.show(s.name), s.free))}` : nothing}
       <h3>${tr('Local')}</h3>
       ${this.found === null ? html`<span class="small muted">${tr('Looking on this computer…')}</span>`
-        : fresh.map(f => pick('laptop', f.label, tr('{0} models', f.models), () => { this.form = { ...this.form, label: f.label, url: f.url, key: '' }; void this.saveService(null, f.name); }))}
+        : fresh.map(f => pick('laptop', f.label, f.locked ? tr('It wants its key') : tr('{0} models', f.models), () => { this.form = { ...this.form, label: f.label, url: f.url, key: '' }; void this.saveService(null, f.name); }))}
       ${this.programs.length ? html`<span class="small muted">${tr('No program for the models found. Install one, open it and search again: they are free.')}</span>
         ${this.programs.map(p => html`<a class="pick" href=${p.site} target="_blank" rel="noopener"><hxk-icon name="download" size="19"></hxk-icon>
           <span class="m"><b>${p.label}</b><small>${this.about(p.name)}</small></span><hxk-icon name="chevron-right"></hxk-icon></a>`)}
@@ -497,6 +498,7 @@ export class OracleModels extends HestiaElement {
   /** What a program to install is like, in one line. */
   private about(name: string): string {
     return name === 'ollama' ? tr('The simplest: {assistant} downloads by {g:herself|himself} the models suited to your graphics card.')
+      : name.startsWith('strata') ? tr('For big models: it shares them between the graphics card and the memory of the computer.')
       : name === 'lmstudio' ? tr('With a window to search and download the models. Then turn on the local server.')
       : tr('The models are downloaded from there.');
   }

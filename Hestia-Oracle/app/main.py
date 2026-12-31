@@ -462,7 +462,7 @@ def ui_models_found(hosts: str = ""):
     from core.services import llm_providers, llm_setup
     rows = llm_setup.runtimes(0, hosts)
     llm_providers.forget_installed()             # what was off a moment ago may be on: the lists look again
-    return {"status": "ok", "found": [{**{k: r[k] for k in ("name", "label", "url", "host", "type", "configured")},
+    return {"status": "ok", "found": [{**{k: r[k] for k in ("name", "label", "url", "host", "type", "configured", "locked")},
                                        "models": len(r["models"]) + len(r["embed"])}
                                       for r in rows if r["found"]],
             "programs": [] if hosts or any(r["found"] for r in rows) else

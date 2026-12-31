@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2026-12-31
+
+- Strata, a program for big local models, is found by itself where the models are chosen (page and guided setup), also on another computer of the house and with its key; a computer that is off no longer makes the next model wait up to three minutes → `docs/work/2026-12-31-strata/` [ext-chat]
+
 ## 2026-12-25
 
 - The security analysis of GitHub was repeated on the whole of Hestia before the release: the kind of a new device is always written on one line in the log → `docs/work/2026-12-23-github-notices/` [ai]

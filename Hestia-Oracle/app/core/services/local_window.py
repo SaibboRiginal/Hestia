@@ -140,8 +140,8 @@ def refresh_ollama(address: str = "") -> dict[str, int]:
 
 
 # ── OpenAI-compatible local servers ──────────────────────────────────────────────────────────────────
-def _get(url: str) -> Any:
-    resp = requests.get(url, timeout=_TIMEOUT)
+def _get(url: str, headers: dict | None = None) -> Any:
+    resp = requests.get(url, headers=headers or {}, timeout=_TIMEOUT)
     resp.raise_for_status()
     return resp.json()
 
@@ -153,12 +153,12 @@ def _int(value: Any) -> int:
         return 0
 
 
-def _probe_openai(address: str, model: str) -> int:
+def _probe_openai(address: str, model: str, headers: dict | None = None) -> int:
     root = address.rstrip("/")
     root = root[:-3].rstrip("/") if root.endswith("/v1") else root
     want = str(model or "").strip().lower()
     try:                                              # LM Studio
-        rows = (_get(f"{root}/api/v0/models") or {}).get("data") or []
+        rows = (_get(f"{root}/api/v0/models", headers) or {}).get("data") or []
         for row in rows:
             if str(row.get("id") or "").lower() == want or (not want and row.get("state") == "loaded"):
                 found = _int(row.get("loaded_context_length")) or _int(row.get("max_context_length"))
@@ -167,14 +167,14 @@ def _probe_openai(address: str, model: str) -> int:
     except Exception:
         pass
     try:                                              # llama-server
-        props = _get(f"{root}/props") or {}
+        props = _get(f"{root}/props", headers) or {}
         found = _int((props.get("default_generation_settings") or {}).get("n_ctx")) or _int(props.get("n_ctx"))
         if found:
             return found
     except Exception:
         pass
     try:                                              # vLLM and friends
-        rows = (_get(f"{root}/v1/models") or {}).get("data") or []
+        rows = (_get(f"{root}/v1/models", headers) or {}).get("data") or []
         for row in rows:
             if not want or str(row.get("id") or "").lower() == want:
                 found = _int(row.get("max_model_len")) or _int((row.get("meta") or {}).get("n_ctx_train"))
@@ -185,7 +185,7 @@ def _probe_openai(address: str, model: str) -> int:
     return 0
 
 
-def openai_window(address: str, model: str = "") -> int:
+def openai_window(address: str, model: str = "", headers: dict | None = None) -> int:
     """Window of a local OpenAI-compatible server (0 = it does not say)."""
     address = str(address or "").strip()
     if not address:
@@ -197,7 +197,7 @@ def openai_window(address: str, model: str = "") -> int:
         cached = _openai.get(key, 0)
     if fresh:
         return cached
-    found = _probe_openai(address, model)
+    found = _probe_openai(address, model, headers)
     with _lock:
         _read_at[f"{address}|{key[1]}"] = now
         if found:
@@ -217,7 +217,7 @@ def window_of(provider: str, model: str = "") -> tuple[int, str]:
     if ptype == "ollama":
         return ollama_window(model), source(model)
     if ptype in ("openai", "llamacpp") and llm_providers.is_local(provider):
-        found = openai_window(llm_providers.url(provider), model)
+        found = openai_window(llm_providers.url(provider), model, llm_providers.auth_headers(provider))
         return (found, "runtime") if found else (FLOOR, "default")
     found = cloud_window.window(provider, model)
     return (found, "service") if found else (0, "")

@@ -8,6 +8,7 @@ from google import genai
 from google.genai import types
 
 from agents.providers import get_provider, is_provider_type
+from core.services.llm_providers import CONNECT_SEC
 
 logger = logging.getLogger(f"hestia_oracle.{__name__}")
 
@@ -25,7 +26,7 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
     Any other call is sent as before."""
     from core.services import llm_bus
     if getattr(llm_bus._held, "cancel", None) is None or llm_bus.current() == llm_bus.CHAT:
-        response = requests.post(url, json=payload, timeout=timeout)
+        response = requests.post(url, json=payload, timeout=(min(CONNECT_SEC, timeout), timeout))
         response.raise_for_status()
         return response.json() or {}
     body = {**payload, "stream": True}
@@ -37,7 +38,7 @@ def ollama_post(url: str, payload: dict, timeout: float) -> dict:
     tool_calls: list = []
     final: dict = {}
     has_message = False
-    with requests.post(url, json=body, timeout=timeout, stream=True) as resp:
+    with requests.post(url, json=body, timeout=(min(CONNECT_SEC, timeout), timeout), stream=True) as resp:
         resp.raise_for_status()
         for line in resp.iter_lines():
             llm_bus.check_cancel()    # leaving the with-block closes the connection
@@ -519,7 +520,7 @@ class UniversalAgent:
             with requests.post(
                 self.ollama_url,
                 json=payload,
-                timeout=self.ollama_timeout_sec,
+                timeout=(min(CONNECT_SEC, self.ollama_timeout_sec), self.ollama_timeout_sec),
                 stream=True,
             ) as resp:
                 resp.raise_for_status()
