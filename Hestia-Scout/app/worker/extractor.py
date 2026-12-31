@@ -391,6 +391,11 @@ REFUSED_SECONDS = 6 * 3600
 _refused: dict[str, float] = {}
 
 
+def site_refuses(url: str) -> bool:
+    handler = _get_site_registry().get_handler(_said(url))
+    return bool(handler) and time.monotonic() < _refused.get(handler.site_name, 0)
+
+
 def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: FetchResult | None = None) -> dict:
     """Enrich using a site-specific handler, from the listing page: fetched via Atlas, or the ``page`` the owner opened."""
     if not isinstance(payload, dict):

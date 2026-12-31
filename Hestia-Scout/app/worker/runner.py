@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from core import scout_settings
 from core.archive_client import ArchiveClient, ArchiveDown
 from core.atlas_client import FetchResult
+from domain.kinds import for_rent
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
 from domain.places import city_of
@@ -846,7 +847,7 @@ class ScoutWorker:
 
     def read_opened(self, url: str, page: FetchResult) -> str:
         """A listing the owner opened in their own browser: its house is completed, or becomes a house of the list (no
-        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``not_stored``."""
+        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``rental`` (left out) | ``not_stored``."""
         houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
         record = houses.get(url)
         before = (record or {}).get("payload") if isinstance((record or {}).get("payload"), dict) else {}
@@ -854,6 +855,9 @@ class ScoutWorker:
         if self._is_step_pending(payload, "listing_content_enrichment") or not payload.get("title") or not (payload.get("price") or payload.get("specs")):
             logger.warning("event=scout_opened_page_empty url=%s", url)
             return "nothing"
+        if not record and for_rent(payload):
+            logger.info("event=scout_opened_page_rental url=%s", url)
+            return "rental"
         if record:
             payload = with_history(before, enrich_payload_geolocation(payload, self.geocoder))
             stored = self._save(record, payload)

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.2 |
+| **Version** | 3.3 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -131,7 +131,10 @@ His answer to the offer of §9: «Do everything you need to make it work». It d
 - An extension for Edge and Chrome (`Hestia-Atlas/extension`) hands over the listing he opens, on the two sites only, to Atlas on
   the same computer, and Atlas to his Hestia. No button, nothing opened by itself, nothing sent elsewhere.
 - «To complete» in House hunting: the houses known only from their email. One touch opens the listing, and it is read.
-- A listing he opens that Hestia does not know joins the list, without a notice.
+- A listing he opens that Hestia does not know joins the list, without a notice. Rentals are left out.
+- Only the parts of the listing leave his browser, never the whole page: it may hold his name, email or session.
+- Atlas no longer brings its window forward when a site asks if he is a person: the house stays in «To complete» (3.3; the project's
+  coordinator chose it, he can change it).
 - A site that refuses Atlas is tried again after six hours, not every half hour.
 - Installation: Edge lets no program add an extension from outside its store, so once by hand (`extension.bat`); the installer says
   it at the end. On the phone it does not work: there are no such extensions.

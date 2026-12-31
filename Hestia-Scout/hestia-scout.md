@@ -137,7 +137,7 @@ Provider keys live only in Oracle (`ORACLE_KEY_<NAME>`). (Previously Scout embed
 | `PUT` | `/api/ui/tastes` | What counts for the owner: `{about, side}` with side plus, minus, neutral, or empty to forget. The assistant: `POST /api/scout/tastes`, MCP tool `scout_taste` |
 | `GET` | `/api/ui/listings/{key}/opinion` | The assistant's opinion: `state` ok, thinking (ask again), error |
 | `POST` | `/api/scout/unread-pages` | Agenda, every half hour: pages left behind are read when Atlas answers again |
-| `POST` | `/api/scout/opened-page` | A listing the owner opened in their own browser (`{url, html}`, from Atlas): read as it is, no page is opened. A known house is completed, another one joins the list without a notice |
+| `POST` | `/api/scout/opened-page` | A listing the owner opened in their own browser (`{url, html}`, from Atlas): read as it is, no page is opened. A known house is completed, another one joins the list without a notice, a rental is left out |
 | `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?}` |
 | `POST/DELETE` | `/api/ui/listings/{key}/favorite` | Quick action "Preferita" and its undo |
 | `GET` | `/api/ui/stats?city=` | KPI, new per week (8), by status, price by city, cities |

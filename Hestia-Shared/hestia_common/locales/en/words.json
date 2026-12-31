@@ -1932,6 +1932,14 @@
   "connect",
   "get me connected"
  ],
+ "scout.kind.rental": [
+  "for rent",
+  "to rent",
+  "to let"
+ ],
+ "scout.kind.sale": [
+  "for sale"
+ ],
  "scout.kind.auction": [
   "at auction"
  ],

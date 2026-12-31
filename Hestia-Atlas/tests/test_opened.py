@@ -29,7 +29,18 @@ def door(monkeypatch):
     monkeypatch.setattr(opened.requests, "post", lambda url, json, timeout: sent.append((url, json["body"])) or Answer)
     app = FastAPI()
     app.include_router(opened.router)
-    return TestClient(app), sent
+    return TestClient(_From(app)), sent
+
+
+class _From:
+    """The app as a call from ``host`` sees it."""
+    host = "127.0.0.1"
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        await self.app({**scope, "client": (self.host, 1)}, receive, send)
 
 
 def test_only_the_extension_of_this_computer_hands_a_page_over(door):
@@ -44,7 +55,8 @@ def test_only_the_extension_of_this_computer_hands_a_page_over(door):
 def test_other_sites_and_the_check_of_a_site_go_nowhere(door):
     client, sent = door
     mine = {"origin": opened.EXTENSION}
-    for url in ("https://bank.test/annunci/1", "http://www.immobiliare.it/annunci/1", "https://www.immobiliare.it.bad.test/annunci/1"):
+    for url in ("https://bank.test/annunci/1", "http://www.immobiliare.it/annunci/1", "https://www.immobiliare.it.bad.test/annunci/1",
+                "https://www.immobiliare.it/utente/messaggi/", "https://www.idealista.it/annunci/1", "https://www.immobiliare.it/x?u=/annunci/1"):
         assert client.post("/api/fetch/opened", json={**LISTING, "url": url}, headers=mine).status_code == 422
     check = {**LISTING, "html": "<script src='https://geo.captcha-delivery.com/x.js'></script>" + " " * 100}
     assert client.post("/api/fetch/opened", json=check, headers=mine).json() == {"status": "check"} and not sent
@@ -57,3 +69,9 @@ def test_the_id_is_the_one_of_the_manifest_and_it_may_call_this_computer_only():
     assert manifest["host_permissions"] == ["http://127.0.0.1:19030/*"] and "permissions" not in manifest
     sites = {pattern.split("/")[2] for pattern in manifest["content_scripts"][0]["matches"]}
     assert sites == set(opened.READERS)
+
+
+def test_another_computer_cannot_hand_a_page_over(door, monkeypatch):
+    client, sent = door
+    monkeypatch.setattr(_From, "host", "192.0.2.7")
+    assert client.post("/api/fetch/opened", json=LISTING, headers={"origin": opened.EXTENSION}).status_code == 403 and not sent

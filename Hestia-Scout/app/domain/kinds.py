@@ -24,6 +24,19 @@ def at_auction(title: str) -> bool:
     return any(w in str(title or "").lower() for w in words("scout.kind.auction"))
 
 
+LEAST_SALE_PRICE = 5000        # euro: nobody sells a home for less, it is a monthly rent
+
+
+def for_rent(payload: dict) -> bool:
+    """A home to rent: Scout follows the ones to buy, and a rent among them would spoil the average prices."""
+    price, rows = payload.get("price"), payload.get("characteristics") or {}
+    said = " · ".join([str(payload.get("title") or ""), *(str(v) for k, v in rows.items() if has("contract", str(k).lower()))]).lower()
+
+    def says(kind: str) -> bool:
+        return any(w in said for w in words(f"scout.kind.{kind}"))
+    return bool(price and price < LEAST_SALE_PRICE) or says("rental") and not says("sale")
+
+
 def alike(a: dict, b: dict) -> bool:
     """Two homes whose price per m² can be compared: same kind, both sold in the ordinary way, neither (or both) to
     renovate, and of a similar size: a ruin of 500 m² says nothing about a flat of 60."""

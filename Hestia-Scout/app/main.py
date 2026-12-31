@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from tools.geocoding import GeocodingService
 from tools.retrieval import ScoutRetrievalService
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
-from worker.extractor import page_to_read
+from worker.extractor import page_to_read, site_refuses
 from worker.runner import ScoutWorker
 from core import scout_settings
 from core.atlas_client import FetchResult
@@ -279,7 +279,7 @@ def scout_unread_pages():
     a computer that is not always on)."""
     if not scout_settings.settings.get(scout_settings.ENRICHMENT_ENABLED):
         return {"status": "off", "waiting": 0}
-    waiting = sum(page_to_read(r.get("payload") or {}) for r in ui_store.records())
+    waiting = sum(page_to_read(p) and not site_refuses(p.get("url")) for p in (r.get("payload") or {} for r in ui_store.records()))
     if not waiting:
         return {"status": "nothing", "waiting": 0}
     if not _atlas_answers():

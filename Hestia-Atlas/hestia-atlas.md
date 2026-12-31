@@ -6,11 +6,11 @@ Named after Atlas, conveying strength and support for shared fetching.
 ## Purpose
 
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
-Primary use case: bypass bot protection by delegating to a real host Edge browser session.
+Primary use case: read a page the way the owner's own Edge shows it. A site that refuses is not got round.
 Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised: `run_in_edge` minimises it as soon
 as it exists and works in that one tab: a new tab, a background one too, brings the window in front of the owner's
-work (`tests/edge_window_check.py` measures it on Windows). A page that asks «are you a person?» is the only one that brings
-it forward: the owner has two minutes to pass the check by hand, asked at most once every six hours for each site.
+work (`tests/edge_window_check.py` measures it on Windows). A page that asks «are you a person?» is given back as
+`blocked` and the window stays where it is: that listing waits for the owner to open it (below, «Pages the owner opens»).
 
 ## Endpoints
 
@@ -76,8 +76,13 @@ Some sites answer Atlas with their check, and Hestia does not get round it. When
 
 - The extension runs only on the listing pages of Idealista and Immobiliare.it. It opens, clicks and changes nothing, has no
   permission of the browser besides calling this computer (`127.0.0.1:19030`), and leaves out what follows the `?` of the address.
+- Only the listing leaves the browser: `page.js` builds a new page with the parts Scout reads (`PARTS`), of the site's data only the
+  house, of the gallery only the addresses of the photos. Menus, forms, other scripts and whatever says who is logged in stay there.
+  When a reader of Scout learns a new part, add it to `PARTS` too.
+- If the site moved to another page in the same tab before the listing was drawn, nothing is handed over.
+- Because the whole page does not leave, «sold» written elsewhere on the page is not seen this way.
 - Atlas takes a page only from that extension: its id comes from the `key` of the manifest, and a web page cannot send that
-  origin (403). Another site is a 422. The page itself is not kept nor logged: the module keeps the house only.
+  origin (403); a call from another computer is refused too. A page that is not a listing of the two sites is a 422. The page itself is not kept nor logged: the module keeps the house only.
 - The mark on the icon: a tick = handed over; «!» = Atlas is off or Hestia did not take it, the title says which.
 - Set up once by hand, because Edge lets no program add an extension that is not in its store: double click `extension.bat`, switch
   on «Developer mode», «Load unpacked», the `extension` folder. Keep the folder where it is. After an update of Hestia press the

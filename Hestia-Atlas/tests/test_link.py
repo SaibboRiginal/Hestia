@@ -78,3 +78,20 @@ def test_windows_other_accounts_cannot_read_the_key(tmp_path):
     file.write_text("secret-key", encoding="utf-8")
     rights = link.subprocess.run(["icacls", str(file)], capture_output=True, text=True, errors="replace").stdout
     assert file.read_text(encoding="utf-8") == "secret-key" and rights.count(":(") == 1
+
+
+@pytest.mark.skipif(link.os.name != "nt", reason="Windows only")
+def test_a_refused_confirmation_is_asked_again(home, monkeypatch, capsys):
+    monkeypatch.setattr(link, "RUN", r"Software\HestiaTest")
+    monkeypatch.setattr(host, "stop", lambda: True)
+    monkeypatch.setattr(link, "old_shortcut", lambda: home / "old.lnk")
+    (home / "link.json").write_text(json.dumps({"central": "c", "address": "10.0.0.2", "token": "t"}))
+    said = []
+    monkeypatch.setattr(link, "as_administrator", lambda _command: said.append(1) or len(said) > 1)
+    import winreg
+    winreg.CreateKey(winreg.HKEY_CURRENT_USER, link.RUN).Close()
+    try:
+        assert link.remove() == 1 and link.saved()          # the rule is still there, and so is the way to know it
+        assert link.remove() == 0 and len(said) == 2 and not link.saved()
+    finally:
+        winreg.DeleteKey(winreg.HKEY_CURRENT_USER, link.RUN)

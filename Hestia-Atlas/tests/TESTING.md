@@ -7,8 +7,9 @@
 **File:** `Hestia-Atlas/tests/test_atlas.py`: fetch settings, blocked pages, the tools outside the endpoint, the recipes and
 the start from the folder with nothing installed.
 
-`tests/test_opened.py` (`api`) ✅ PASSING: pages the owner opens: only the extension of this computer, only the two sites, the
-check of a site goes nowhere, the id is the one of the manifest.
+`tests/test_opened.py` (`api`) ✅ PASSING: pages the owner opens: only the extension of this computer, only the listings of the two sites, the
+check of a site goes nowhere, the id is the one of the manifest. `tests/opened_page_check.py` (by hand, needs Edge): what leaves the browser of a made-up
+page with an account in it, and nothing when the site changes page.
 
 By hand, on a computer with Edge: `run_host.bat` (or `./run_host.sh`), then `http://localhost:19030/health` and
 `POST /api/recipes/page/run` `{"params": {"url": "https://example.com"}}`.

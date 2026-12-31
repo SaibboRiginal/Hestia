@@ -2086,6 +2086,14 @@
   "connettiti",
   "collegati"
  ],
+ "scout.kind.rental": [
+  "affitto",
+  "affittasi",
+  "locazione"
+ ],
+ "scout.kind.sale": [
+  "vendita"
+ ],
  "scout.kind.auction": [
   "all'asta"
  ],

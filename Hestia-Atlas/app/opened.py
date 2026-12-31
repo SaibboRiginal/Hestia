@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 from urllib.parse import urlsplit
 
 import requests
@@ -18,11 +19,12 @@ logger = logging.getLogger(__name__)
 
 # The id comes from the ``key`` of the manifest, the same on every computer. A web page cannot send this origin.
 EXTENSION = "chrome-extension://kllaocfdlmkeedddlkbbdmfngkodkafk"
-# site → who reads its pages (Hub path)
+# site → the path of the pages read, and who reads them (Hub path)
 READERS = {
-    "www.idealista.it": "scout/api/scout/opened-page",              # external-name: the site's own address
-    "www.immobiliare.it": "scout/api/scout/opened-page",            # external-name: the site's own address
+    "www.idealista.it": (r"/(?:[a-z]{2}/)?immobile/(?:p-)?\d+(?:/|$)", "scout/api/scout/opened-page"),     # external-name: the site's own address
+    "www.immobiliare.it": (r"/(?:[a-z]{2}/)?annunci/(?:p-)?\d+(?:/|$)", "scout/api/scout/opened-page"),    # external-name: the site's own address
 }
+THIS_COMPUTER = ("127.0.0.1", "::1")
 
 router = APIRouter()
 
@@ -35,13 +37,14 @@ class OpenedPage(BaseModel):
 @router.post("/api/fetch/opened")
 def opened_page(req: OpenedPage, request: Request):
     """→ ``{status}``: started | check (the site is asking the owner something: not a page yet)."""
-    if request.headers.get("origin") != EXTENSION:
+    # A program of another computer could write any origin (on Linux Atlas listens on the home network too).
+    if request.headers.get("origin") != EXTENSION or not request.client or request.client.host not in THIS_COMPUTER:
         logger.warning("event=opened_page_refused origin=%s", str(request.headers.get("origin"))[:100])
         raise HTTPException(status_code=403, detail="only the extension of this computer")
     parts = urlsplit(req.url)
-    reader = READERS.get(parts.hostname or "") if parts.scheme == "https" else None
-    if not reader:
-        raise HTTPException(status_code=422, detail="not a site Hestia reads")
+    path, reader = READERS.get(parts.hostname or "", ("", ""))
+    if not reader or parts.scheme != "https" or not re.match(path, parts.path):
+        raise HTTPException(status_code=422, detail="not a page Hestia reads")
     if _is_blocked(req.html):
         return {"status": "check"}
     hub = os.getenv("HUB_API_URL", "http://localhost:19001/api").rstrip("/")

@@ -174,7 +174,8 @@ def remove() -> int:
         pass
     old_shortcut().unlink(missing_ok=True)
     done = not saved() or as_administrator(f"netsh advfirewall firewall delete rule name=\"{RULE}\"")
-    (host.DATA / "link.json").unlink(missing_ok=True)
+    if done:                            # kept otherwise: it is how the next try knows there is a rule to take away
+        (host.DATA / "link.json").unlink(missing_ok=True)
     print("Atlas is off this computer. Take this machine off in System > Machines too, then you can delete its folder."
           if done else "The firewall rule is still there: try again and press Yes.")
     return 0 if done else 1
@@ -187,7 +188,12 @@ def own_python() -> Path | None:
         return None
     if not (home / "python.exe").exists():
         shutil.copytree(sys.base_prefix, home, ignore=shutil.ignore_patterns("site-packages", "Doc", "tcl", "test", "__pycache__", "Scripts"))
-    return home / "python.exe"
+    python = home / "python.exe"
+    # Without the packages of this computer it has no pip, that ``program`` needs: Python brings its own, nothing is downloaded.
+    clean = {**os.environ, "PYTHONNOUSERSITE": "1"}
+    if subprocess.run([str(python), "-c", "import pip"], env=clean, capture_output=True).returncode:
+        subprocess.run([str(python), "-m", "ensurepip"], env=clean, capture_output=True, check=True)
+    return python
 
 
 def main(argv: list[str]) -> int:

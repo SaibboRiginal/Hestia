@@ -184,3 +184,22 @@ def test_only_listings_are_taken_and_the_ones_to_complete_have_their_list(monkey
 def test_there_is_one_and_nothing_else_is_not_shown_as_an_english_yes():
     said = text_facts.checked({"facts": {"climatization": {"value": "yes", "quote": "box doppio"}, "garden": {"value": "no", "quote": "box doppio"}}}, "Con box doppio.")
     assert said["facts"] == {"climatization": {"value": True, "quote": "box doppio"}}
+
+
+def test_a_rental_the_owner_opens_does_not_join_the_houses_to_buy(monkeypatch):
+    from domain.kinds import for_rent
+    from worker import runner
+    monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda p, _g: p)
+    w, sent = _reader({})
+    assert w.read_opened(IMM, _page(PAGE.replace("150000", "800"))) == "rental" and not sent
+    assert for_rent({"title": "Bilocale in affitto, Via Uno"}) and for_rent({"characteristics": {"Contratto": "Affitto"}})
+    assert not for_rent({"title": "Bilocale in vendita, oggi in affitto", "price": 90000}) and not for_rent({"title": "Casa", "price": 90000})
+
+
+def test_a_site_that_refuses_starts_no_round(monkeypatch):
+    import main
+    from worker import extractor
+    monkeypatch.setattr(main.ui_store, "records", lambda fresh=False: [{"payload": {"url": IMM, "pending_steps": {"listing_content_enrichment": True}}}])
+    monkeypatch.setattr(extractor, "_refused", {"immobiliare": extractor.time.monotonic() + 60})
+    monkeypatch.setattr(main, "_atlas_answers", lambda: (_ for _ in ()).throw(AssertionError("nothing to ask")))
+    assert main.scout_unread_pages() == {"status": "nothing", "waiting": 0}

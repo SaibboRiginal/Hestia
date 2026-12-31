@@ -11,3 +11,4 @@
 - v3.0 — 2026-12-31 — pins, real ways, opinion with reasons, house page redone, Atlas among the start-up apps — the owner's answers and his picture of a farmhouse shown badly — user via external chat
 - v3.1 — 2026-12-31 — one set of facts for both sites, facts read from the text, folding sections, his tastes in the opinion; Immobiliare.it refuses Atlas — his comments on the pictures of the new page — user via external chat
 - v3.2 — 2026-12-31 — Hestia reads the listings he opens himself, list «To complete», a site that refuses is left alone for hours — his answer on Immobiliare.it — user via external chat
+- v3.3 — 2026-12-31 — only the listing's parts leave the browser, rentals left out, Atlas's window no longer comes forward for a check — review of the pull request — ai

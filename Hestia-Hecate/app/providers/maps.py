@@ -4,8 +4,8 @@ to go there, along the streets. Free services on OpenStreetMap data, no key and 
 * addresses: Nominatim · services nearby: Overpass · roads: OSRM of FOSSGIS (routing.openstreetmap.de)
 
 They are run by volunteers: one request at a time, at least a second apart, and every answer is kept on disk. They keep
-a log of the requests, so only positions leave from here, never a name, and the owner's own places are rounded to about
-a hundred metres. Whoever calls has the owner's permission (Scout: ``scout.roads.enabled``).
+a log of the requests, so positions leave from here, never a name, and the owner's own places are rounded to about a
+hundred metres. The address of a pin leaves too, once, when the owner saves it (the window says so there). Whoever calls has the owner's permission (Scout: ``scout.roads.enabled``).
 """
 from __future__ import annotations
 
