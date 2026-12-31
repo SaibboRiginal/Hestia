@@ -6,8 +6,8 @@
  * In the guided setup (`ctx.params.place` = setup) the same page without head and box in words, the services first:
  * there the lists nobody touched fill themselves with the models of what gets connected (POST /api/ui/models/start).
  */
-import { HestiaElement, canRetry, downloadLine, html, css, nothing, locale, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
-import type { DownloadState } from '@hestia/webui-sdk';
+import { HestiaElement, atTime as when, canRetry, downloadLine, html, css, nothing, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
+import type { DownloadState, ServiceLimit } from '@hestia/webui-sdk';
 import { API } from './util';
 
 type Step = { provider: string; model: string; thinking: string; model_label: string; provider_label: string; available: boolean; detail: string; exhausted_until: string;
@@ -16,9 +16,8 @@ type Use = { id: string; label: string; help: string };
 type Row = { id: string; label: string; help: string; icon: string; own: boolean; job: boolean; use: 'chat' | 'embedding'; uses: Use[]; steps: Step[] };
 type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; key_hint?: string; needs: string;
   detail: string; url: string; key_link: string; lists: boolean; free: boolean; paused: { kind?: 'busy' | 'limit' | 'quota'; who?: string; back?: string } };
-type Limit = { id: string; unit: 'percent' | 'requests' | 'dollars'; label: string; used: number | null; max: number | null; limit: number | null; resets_at: string };
 /** How far a service may be used, and what to do when another program holds the graphics card (service_rules.py). */
-type Rules = { kind?: 'subscription' | 'free' | 'paid' | 'local'; windows: Limit[]; note: string; balance: string; busy?: string; card_known?: boolean; taken_by?: string };
+type Rules = { kind?: 'subscription' | 'free' | 'paid' | 'local'; windows: ServiceLimit[]; note: string; balance: string; busy?: string; card_known?: boolean; taken_by?: string };
 type Pull = DownloadState & { id: string };
 const moving = (p: Pull) => p.state === 'running' || p.state === 'queued';
 type Model = { value: string; label: string; note?: string };
@@ -28,15 +27,6 @@ type Window = { kind: 'service'; name: string } | { kind: 'connect' } | null;
 
 const TONES: Record<string, string> = { chat: 'accent', strong: 'info', code: 'neutral', vision: 'success', fast: 'warning', embedding: 'info' };
 const FEW = 6;
-
-/** «at 14:05» today, «on 19/11 at 09:00» another day. */
-function when(iso: string): string {
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return iso;
-  const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
-  return d.toDateString() === new Date().toDateString() ? tr('at {0}', time)
-    : tr('on {0} at {1}', d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' }), time);
-}
 
 export class OracleModels extends HestiaElement {
   static properties = { ...HestiaElement.properties, rows: { state: true }, pulls: { state: true }, services: { state: true },
@@ -104,14 +94,6 @@ export class OracleModels extends HestiaElement {
     .svc .acts { align-items: center; gap: 4px; }
     .rules { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
     .lim { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .lim b, .rules > b { font-size: 14.5px; font-weight: 600; }
-    .lim label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); }
-    .lim input { font: inherit; width: 84px; box-sizing: border-box; appearance: textfield; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); text-align: right; }
-    .lim input::-webkit-inner-spin-button { appearance: none; margin: 0; }
-    .lim input:focus-visible { outline: 3px solid var(--focus-ring); }
-    .bar { grid-column: 1 / -1; position: relative; height: 7px; border-radius: 99px; background: var(--surface-3, var(--surface-2)); }
-    .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
-    .bar u { position: absolute; top: -3px; width: 2px; height: 13px; background: var(--text); }
-    .lim span { grid-column: 1 / -1; font-size: 13px; color: var(--text-3); }
     .opt { display: flex; align-items: center; gap: 10px; font-size: 14.5px; min-height: 32px; cursor: pointer; } .opt input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
     .form { display: flex; flex-direction: column; gap: 14px; }
     .say { font-size: 13.5px; } .say.ko { color: var(--danger); } .say.ok { color: var(--success); }
@@ -424,27 +406,6 @@ export class OracleModels extends HestiaElement {
     await this.readRules(name);
   }
 
-  private used(w: Limit): string {
-    if (w.used === null) return tr('Known after the first answer.');
-    const n = (v: number, digits = 0) => v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
-    const what = w.unit === 'percent' ? tr('{0}% used', n(w.used)) : w.unit === 'dollars' ? tr('$ {0} so far', n(w.used, 2))
-      : w.max ? tr('{0} of {1}', n(w.used), n(w.max)) : tr('{0} so far', n(w.used));
-    return w.resets_at ? tr('{0}, starts again {1}', what, when(w.resets_at)) : what;
-  }
-
-  private limit(s: Service, w: Limit) {
-    const top = w.max || Math.max(w.limit || 0, w.used || 0) || 1, part = (v: number) => `${Math.min(100, 100 * v / top)}%`;
-    const save = (e: Event) => {
-      const text = (e.target as HTMLInputElement).value.trim().replace(',', '.');
-      void this.saveRules(s.name, { limits: { [w.id]: text ? Number(text) : null } });
-    };
-    return html`<div class="lim"><b>${w.label}</b>
-      <label>${w.unit === 'dollars' ? tr('up to $') : tr('up to')}<input type="number" min="0" max=${w.unit === 'percent' ? 100 : 1000000} step=${w.unit === 'dollars' ? 'any' : 1} inputmode="decimal"
-        aria-label=${tr('Limit: {0}', w.label)} placeholder=${tr('none')} .value=${w.limit === null ? '' : String(w.limit)} @change=${save}>${w.unit === 'percent' ? '%' : nothing}</label>
-      ${w.max || w.limit ? html`<div class="bar"><i style="width:${part(w.used || 0)}"></i>${w.limit ? html`<u style="left:calc(${part(w.limit)} - 1px)"></u>` : nothing}</div>` : nothing}
-      <span>${this.used(w)}</span></div>`;
-  }
-
   /** The same part for every service: its limits, or what to do when its graphics card is taken. */
   private rulesPart(s: Service) {
     const r = this.rules;
@@ -453,7 +414,7 @@ export class OracleModels extends HestiaElement {
       <div role="radiogroup" aria-labelledby="busy">${[['next', tr('Go to the next service')], ['wait', tr('Wait until it is free')], ['force', tr('Use it anyway')]].map(([v, l]) => html`<label class="opt"><input type="radio" name="busy" .checked=${r.busy === v} @change=${() => this.saveRules(s.name, { busy: v })}>${l}</label>`)}</div>
       <div><b class="small">${tr('For the work I do on my own')}</b><div class="small muted">${tr('I always wait for the models you chose.')}</div></div>
       <span class="small muted">${r.taken_by ? tr('Now it is being used by {0}.', r.taken_by) : r.card_known ? tr('Now it is free.') : tr('I cannot see the graphics card of that computer: Atlas must be on there.')} ${r.note}</span></div>`;
-    return html`<div class="rules">${r.windows.length ? r.windows.map(w => this.limit(s, w)) : html`<span class="small muted">${tr('The limits are here once one of its models is in a list.')}</span>`}
+    return html`<div class="rules">${r.windows.length ? html`<hxk-limits .windows=${r.windows} @limit-change=${(e: CustomEvent) => this.saveRules(s.name, { limits: e.detail })}></hxk-limits>` : html`<span class="small muted">${tr('The limits are here once one of its models is in a list.')}</span>`}
       ${r.balance ? html`<div class="lim"><b>${tr('Credit left')}</b><b>${r.balance}</b></div>` : nothing}
       <span class="small muted">${r.note}</span></div>`;
   }

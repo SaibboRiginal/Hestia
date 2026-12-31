@@ -153,6 +153,7 @@ export class NotesPageComponent {}
   family (`NavService.family()`), and inside an open space the side bar shows that space's pages with «All spaces» to go
   back; no tab strips. `inside` = the label of the top page in that list. A `detail` page is reached from its parent only.
 - **Her balloon** goes under the figure when she stands at the top of the page (`.high`), or it would cover the sentence.
+- **Limits of a service** (models, listening, voice): always the SDK `<hxk-limits>`; a service that has finished its day is grey, never a warning.
 - **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), whole screen on the phone. No module draws its own.
 - **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
   says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).

@@ -8,7 +8,9 @@ export const STATES: Record<string, { label: string; tone: string }> = {
   no_url: { label: tr('the address is missing'), tone: 'warning' },
   not_installed: { label: tr('not installed'), tone: 'warning' },
   downloading: { label: tr('downloading the model'), tone: 'info' },
-  quota: { label: tr('out of quota'), tone: 'warning' },
+  // A service that has finished its day is a normal day: grey, never a warning.
+  quota: { label: tr('Finished for now'), tone: 'neutral' },
+  limit: { label: tr('At the limit you set'), tone: 'neutral' },
   missing: { label: tr('provider removed'), tone: 'danger' },
   wrong_direction: { label: tr('wrong direction'), tone: 'danger' },
 };

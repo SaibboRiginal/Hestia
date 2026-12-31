@@ -128,7 +128,18 @@ def _http_error(resp: requests.Response, what: str) -> EngineError:
         retry_s = float(retry) if retry else None
     except ValueError:
         retry_s = None
-    return EngineError(f"{what}: HTTP {resp.status_code} {resp.text[:200]}", resp.status_code, retry_s)
+    # ElevenLabs says «no more credit» with a 401: it is a limit reached, not a wrong key.
+    status = 429 if "quota_exceeded" in resp.text[:2000] else resp.status_code
+    return EngineError(f"{what}: HTTP {resp.status_code} {resp.text[:200]}", status, retry_s)
+
+
+#: Set by main: who reads the requests of the day a service tells at every answer (``limits.Limits.note_headers``).
+ON_HEADERS: Any = None
+
+
+def _told(provider: dict, model: str, resp: requests.Response) -> None:
+    if ON_HEADERS is not None:
+        ON_HEADERS(str(provider.get("name") or ""), model, resp.headers)
 
 
 def _num(opts: dict, key: str, default: float) -> float:
@@ -562,6 +573,7 @@ class OpenAICompatible(Standard):
             form["prompt"] = str(opts["prompt"])
         resp = requests.post(f"{self.url(provider)}/audio/transcriptions", headers=self._headers(provider),
                              data=form, files={"file": (f"audio.{ext}", data, mime)}, timeout=180)
+        _told(provider, model, resp)
         if resp.status_code >= 400:
             raise _http_error(resp, "transcription")
         return {"text": str(resp.json().get("text") or "").strip(), "language": language}
@@ -576,6 +588,7 @@ class OpenAICompatible(Standard):
             body["language"] = language[:2]      # programs at home (Chatterbox multilingual…) read it; public APIs not
         resp = requests.post(f"{self.url(provider)}/audio/speech", headers=self._headers(provider), json=body,
                              timeout=120)
+        _told(provider, model or voice, resp)
         if resp.status_code >= 400:
             raise _http_error(resp, "speech")
         return resp.content, resp.headers.get("content-type", "audio/wav").split(";")[0]

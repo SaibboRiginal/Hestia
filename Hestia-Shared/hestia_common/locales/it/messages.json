@@ -11163,5 +11163,16 @@
   "{0} has reached the limit you set.": "{0} è al limite che hai messo tu.",
   "I can go past the limit for a few minutes.": "Posso superare il limite per qualche minuto.",
   "Limits of each service": "Limiti di ogni servizio",
-  "How far each service may be used, and what to do when another program uses the graphics card: set from the settings of the service, on the page Models.": "Fin dove si può usare ogni servizio, e cosa fare quando un altro programma usa la scheda video: si imposta dalle impostazioni del servizio, nella pagina Modelli."
+  "How far each service may be used, and what to do when another program uses the graphics card: set from the settings of the service, on the page Models.": "Fin dove si può usare ogni servizio, e cosa fare quando un altro programma usa la scheda video: si imposta dalle impostazioni del servizio, nella pagina Modelli.",
+  "at the limit you set": "al limite che hai messo tu",
+  "Minutes listened this month": "Minuti ascoltati questo mese",
+  "Characters read this month": "Caratteri letti questo mese",
+  "Told by the service: it counts what you use elsewhere too.": "Lo dice il servizio: conta anche quello che usi altrove.",
+  "Counted here: this key may not read the credit. Give it the permission «User: read» on ElevenLabs to see it.": "Contati qui: questa chiave non può leggere il credito. Per vederlo, su ElevenLabs dalle il permesso «User: read».",
+  "back {0}": "riparte {0}",
+  "Finished for now": "Finito per ora",
+  "At the limit you set": "Al limite che hai messo tu",
+  "Not known now.": "Adesso non si sa.",
+  "How far each voice service may be used": "Fino a quanto usare ogni servizio della voce",
+  "Set on the card of each service, on the Voice page: service → {limit: number}. At the limit I go to the next one of the list.": "Si imposta sulla scheda di ogni servizio, nella pagina Voce. Al limite passo al successivo della lista."
 }

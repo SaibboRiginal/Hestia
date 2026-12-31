@@ -123,6 +123,7 @@ class Blocks:
     def __init__(self, get: Callable[[str, Any], Any], registry: Callable[[], list[dict]] | None = None):
         self.get = get
         self._registry = registry or (lambda: [])
+        self.limits: Any = None                  # how far each service may be used (``limits.Limits``), set by main
         self.small = False                       # a small computer (``is_small``), set by main once it is known
         self._lock = threading.Lock()
         self._exhausted: dict[tuple[str, str], float] = {}
@@ -154,7 +155,7 @@ class Blocks:
             rows.append({"name": p["name"], "type": p["type"], "label": p["label"], "url": p["url"] or std.default_url,
                          "options": p["options"], "directions": list(std.directions), "key_env": key_env(p["name"]),
                          "key": bool(p["key"]), "key_hint": saved_hint(p["key"]), "needs_key": std.needs_key, "state": state,
-                         "quota": self.exhausted_for(p["name"]),
+                         "quota": self.exhausted_for(p["name"]), "limited": self.has_limits(p),
                          "models": std.models(p) if state == "ready" else [],
                          "voices": std.voices(p, language) if state == "ready" and "voice" in std.directions else []})
         return rows
@@ -188,10 +189,34 @@ class Blocks:
                 until = self.exhausted_until(s["provider"], s["model"] or s["voice"])
                 if state == "ready" and until:
                     state = "quota"
+                elif state == "ready":
+                    until = self.own_limit(p, s, c["direction"])
+                    state = "limit" if until else state
                 steps.append({**s, "state": state,
                               "until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else None})
             out[name] = {**c, "steps": steps}
         return out
+
+    # ── the owner's limits (they belong to the service, not to a model) ──
+    def has_limits(self, provider: dict) -> bool:
+        return bool(self.limits is not None and self.limits.has(provider))
+
+    def own_limit(self, provider: dict, step: dict, direction: str) -> float:
+        """When the service is back after the limit the owner set on it (0 = it can be used)."""
+        return self.limits.reached(provider, step["model"] or step["voice"], direction) if self.limits is not None else 0.0
+
+    def limits_of(self, name: str) -> dict:
+        """The limits of a service: its models in the chains, and what it is used for."""
+        p = self.providers().get(name)
+        if p is None or self.limits is None:
+            return {}
+        models, uses = [], set()
+        for c in self.chains().values():
+            for s in c["steps"]:
+                if s["provider"] == name:
+                    uses.add(c["direction"])
+                    models.append(s["model"] or s["voice"])
+        return self.limits.view(p, list(dict.fromkeys(models)), uses or set(STANDARDS[p["type"]].directions))
 
     # ── quota state (memory: a restart costs at most one extra 429 per pair) ──
     def mark_exhausted(self, provider: str, model: str, exc: BaseException) -> None:
@@ -307,6 +332,8 @@ class Blocks:
             if ext is not None:
                 p, s = ext
                 try:
+                    if self.own_limit(p, s, direction):
+                        raise EngineError(tr("at the limit you set"))
                     return call(p, s), {"use_case": cfg["id"], "chain": "", "mode": "external", "step": 0,
                                         "provider": p["name"], "model": s["model"], "voice": s["voice"],
                                         "fallback": False}
@@ -328,7 +355,8 @@ class Blocks:
             reason = (tr("missing provider") if p is None else
                       tr("wrong direction") if direction not in STANDARDS[p["type"]].directions else
                       self.provider_state(p) if self.provider_state(p) != "ready" else
-                      "quota" if self.exhausted_until(s["provider"], what) else "")
+                      "quota" if self.exhausted_until(s["provider"], what) else
+                      tr("at the limit you set") if self.own_limit(p, s, direction) else "")
             if reason:
                 self._log_unavailable(s["provider"], what, reason)
                 errors.append(f"{s['provider']}: {reason}")

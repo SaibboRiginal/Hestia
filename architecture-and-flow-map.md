@@ -619,3 +619,4 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 1. A model is needed → Oracle `llm_chains.usable` → rules of each service (`oracle.service_rules`) → for a program at home, Oracle → Hub → Atlas `GET /api/graphics?port=` (kept 15 s; no answer = not busy).
 2. Work on its own with nobody free → waits for the card up to its caller's deadline; the owner's message → Oracle answers `/api/chat` with a question → `question-answer` → the client sends the same message again (`force`), or it goes in the usual queue (`wait`).
 3. Counts: Claude's own percent and Groq's headers at every answer; the others from the rows Oracle sends to Archive, read again after a restart (`llm-usage-store/summary?since=`).
+4. Listening and voice → Echo `Blocks.run` → `limits.reached` of each service (`echo.service_limits`): Groq's headers, ElevenLabs `/user/subscription`, else Echo's own usage rows in Archive → at the limit the next step.
