@@ -413,6 +413,7 @@ export class SetupChainComponent {
     }
     if (p.kind === 'none') return p.note || '';
     if (this.ready()[p.name]) return tr('Ready: choose here');
+    if (this.errors()[p.name]) return this.errors()[p.name];
     return p.keySet ? tr('Key saved') : (p.note || tr('A key is needed'));
   }
 
