@@ -28,7 +28,7 @@ export class DevicesService {
     const ua = navigator.userAgent;
     const android = /Android/.test(ua);
     // A tablet that asks for the «desktop site» (Samsung does it by itself) calls itself Linux or Mac: it is told by the finger.
-    const finger = !android && /Linux|Mac OS/.test(ua) && !/iPhone/.test(ua) && navigator.maxTouchPoints > 1 && matchMedia('(pointer: coarse)').matches;
+    const finger = !android && /Linux|Mac OS/.test(ua) && !/iPhone/.test(ua) && navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
     const kind = /iPad/.test(ua) || finger || (android && !/Mobile/.test(ua)) ? 'tablet' : android || /iPhone/.test(ua) ? 'phone' : 'computer';
     const os = android || finger && /Linux/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) || finger ? 'iOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : 'Linux';
     const browser = /Edg\//.test(ua) ? 'Edge' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : 'Safari';
