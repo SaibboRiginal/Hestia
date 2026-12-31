@@ -10920,5 +10920,13 @@
   "These are the facts of the email only: I have not been able to open the page of the listing yet.": "Questi sono solo i dati della mail: non sono ancora {g:riuscita|riuscito} ad aprire la pagina dell'annuncio.",
   "Keep discarded houses": "Tieni le case scartate",
   "After this many days a discarded house leaves the page for good, and does not come back with the next emails. 0 = never.": "Dopo questi giorni una casa scartata lascia la pagina per sempre e non torna con le mail successive. 0 = mai.",
-  "There is no lift": "Non c'è l'ascensore"
+  "There is no lift": "Non c'è l'ascensore",
+  "A new one": "Uno nuovo",
+  "Which device is it?": "Quale dispositivo è?",
+  "{0} (blocked: it can enter again)": "{0} (bloccato: potrà rientrare)",
+  "It is one already in the list": "È uno già in elenco",
+  "Which one is «{0}»?": "Quale di questi è «{0}»?",
+  "They become one line. Nobody has to ask to enter again.": "Diventano una riga sola. Non serve chiedere di nuovo di entrare.",
+  "Done: it is one device now.": "Fatto: ora è un dispositivo solo.",
+  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo."
 }

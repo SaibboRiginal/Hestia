@@ -22,7 +22,7 @@ public class DeviceRegistry
     public static readonly TimeSpan PendingLife = TimeSpan.FromMinutes(10);
     public static readonly TimeSpan ClockSlack = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan TicketLife = TimeSpan.FromSeconds(60);
-    private const int MaxVisits = 10, MaxNonces = 50_000, WrongCodes = 5;
+    private const int MaxVisits = 10, MaxNonces = 50_000, WrongCodes = 5, MaxSecrets = 8;
 
     private readonly ILogger<DeviceRegistry> _logger;
     private readonly string _file;
@@ -66,6 +66,8 @@ public class DeviceRegistry
         public string Client { get; set; } = "site";          // app | site
         public string Key { get; set; } = "";                 // public key (SPKI, base64) of the app
         public string Secret { get; set; } = "";              // hash of the site's secret
+        public List<string> More { get; set; } = new();       // the same device at another address or in another browser
+        public List<string> Names { get; set; } = new();      // ids of the lines joined to this one
         public bool Blocked { get; set; }
         public DateTime CreatedAt { get; set; }
         public List<Visit> Visits { get; set; } = new();      // newest first
@@ -73,7 +75,7 @@ public class DeviceRegistry
     public class Visit { public DateTime At { get; set; } public DateTime Until { get; set; } public bool Home { get; set; } }
     public class Request
     {
-        public string Id = "", Claim = "", Number = "", Name = "", Kind = "", Client = "", Key = "", Device = "", Token = "";
+        public string Id = "", Claim = "", Number = "", Name = "", Kind = "", Client = "", Key = "", Was = "", Same = "";
         public bool Home;
         public string Status = "pending";                     // pending | approved | refused
         public DateTime Until;
@@ -119,10 +121,19 @@ public class DeviceRegistry
         {
             if (token.StartsWith("t.") && _tickets.Remove(Hash(token), out var t))
                 return t.Until >= _now() && Active(t.Device) is { } owner ? Seen(owner, home) : null;
-            var parts = token.Split('.');
-            if (parts.Length != 3 || parts[0] != "d" || Active(parts[1]) is not { Secret.Length: > 0 } d) return null;
-            return Same(d.Secret, Hash(parts[2])) ? Seen(d, home) : null;
+            return OfSecret(token) is { } d ? Seen(d, home) : null;
         }
+    }
+
+    /// <summary>The site's secret opens now (nothing is written: it is no visit).</summary>
+    public bool Opens(string? token) { lock (_lock) return token is { Length: > 0 and <= 300 } && OfSecret(token) is not null; }
+
+    private Device? OfSecret(string token)
+    {
+        var parts = token.Split('.');
+        if (parts.Length != 3 || parts[0] != "d" || Active(parts[1]) is not { } d) return null;
+        var hash = Hash(parts[2]);
+        return d.More.Prepend(d.Secret).Any(s => s.Length > 0 && Same(s, hash)) ? d : null;
     }
 
     /// <summary>The known, not blocked device with a key: asked before its request's body is read.</summary>
@@ -164,8 +175,9 @@ public class DeviceRegistry
     }
 
     // ── A new device ───────────────────────────────────────────────────────
-    /// <summary>A device asks to enter; null = too many waiting, or a key that is not one.</summary>
-    public Asked? Ask(string name, string kind, string client, string key, bool home)
+    /// <summary>A device asks to enter; null = too many waiting, or a key that is not one. <paramref name="was"/> = the
+    /// id it had before (it lost its secret): only a hint for who approves, it opens nothing.</summary>
+    public Asked? Ask(string name, string kind, string client, string key, bool home, string was = "")
     {
         client = client == "app" ? "app" : "site";
         if (client == "app" && !IsKey(key)) return null;
@@ -176,10 +188,11 @@ public class DeviceRegistry
             string number;
             do number = RandomNumberGenerator.GetInt32(10, 100).ToString(); while (_pending.Values.Any(p => p.Number == number));
             var claim = Random();
+            var before = _state.Devices.FirstOrDefault(d => client == "app" && d.Key == key) ?? _state.Devices.FirstOrDefault(d => was.Length > 0 && (d.Id == was || d.Names.Contains(was)));
             var r = new Request
             {
                 Id = Random()[..16], Claim = Hash(claim), Number = number, Home = home, Client = client, Until = _now() + PendingLife,
-                Name = Clip(name), Kind = kind is "phone" or "tablet" ? kind : "computer", Key = client == "app" ? key : "",
+                Name = Clip(name), Kind = kind is "phone" or "tablet" ? kind : "computer", Key = client == "app" ? key : "", Was = before?.Id ?? "",
             };
             _pending[r.Id] = r;
             _logger.LogInformation("event=device_asked client={Client} home={Home}", r.Client, home);
@@ -194,21 +207,74 @@ public class DeviceRegistry
         {
             Clean();
             if (!_pending.TryGetValue(requestId, out var r) || !Same(r.Claim, Hash(claim))) return null;
-            if (r.Status != "pending") _pending.Remove(requestId);
-            return (r.Status, r.Device, r.Token);
+            if (r.Status == "pending") return (r.Status, "", "");
+            _pending.Remove(requestId);
+            if (r.Status != "approved") return (r.Status, "", "");
+            // Written in the list only now that the device takes it: a page closed meanwhile leaves no device of nobody.
+            var (device, token) = Take(r);
+            return (r.Status, device, token);
         }
     }
 
     public Request? Find(string requestId) { lock (_lock) { Clean(); return _pending.GetValueOrDefault(requestId); } }
 
-    public bool Approve(string requestId)
+    /// <summary>Lets it in, as a new device or as one already in the list (<paramref name="same"/>).</summary>
+    public bool Approve(string requestId, string same = "")
     {
         lock (_lock)
         {
             Clean();
             if (!_pending.TryGetValue(requestId, out var r) || r.Status != "pending") return false;
-            (r.Device, r.Token) = Add(r.Name, r.Kind, r.Client, r.Key);
+            if (same.Length > 0 && !CanBe(r).Any(d => d.Id == same)) return false;
+            r.Same = same;
             r.Status = "approved";
+            r.Until = _now() + PendingLife;
+            return true;
+        }
+    }
+
+    /// <summary>The devices of the list a request may be: same kind, the one it says it was first. The app of another
+    /// browser is never one of them, it would push out the key of the first.</summary>
+    public List<Device> CanBe(Request r)
+    {
+        lock (_lock)
+            return _state.Devices.Where(d => d.Id == r.Was || d.Kind == r.Kind && !d.Blocked && (r.Client != "app" || d.Key.Length == 0))
+                .OrderByDescending(d => d.Id == r.Was).ToList();
+    }
+
+    private (string, string) Take(Request r)
+    {
+        if (r.Same.Length == 0 || _state.Devices.FirstOrDefault(d => d.Id == r.Same) is not { } d) return Add(r.Name, r.Kind, r.Client, r.Key);
+        var token = "";
+        if (r.Client == "app") d.Key = r.Key;
+        else { var secret = Random(); Keep(d, Hash(secret)); token = $"d.{d.Id}.{secret}"; }
+        d.Blocked = false;
+        Save();
+        _logger.LogInformation("event=device_back client={Client}", LogText.Line(r.Client));
+        return (d.Id, token);
+    }
+
+    /// <summary>One more secret for a device; the oldest leaves when they are too many.</summary>
+    private static void Keep(Device d, string hash)
+    {
+        if (d.Secret.Length == 0) { d.Secret = hash; return; }
+        d.More.Add(hash);
+        if (d.More.Count > MaxSecrets - 1) { d.Secret = d.More[0]; d.More.RemoveAt(0); }
+    }
+
+    /// <summary>Two lines of the list are one device: the ways in of the first pass to the second.</summary>
+    public bool Join(string id, string into)
+    {
+        lock (_lock)
+        {
+            if (id == into || Active(id) is not { } from || Active(into) is not { } to || from.Kind != to.Kind || from.Key.Length > 0) return false;
+            // The browser keeps «d.<its id>.<secret>»: the old id goes on opening, as a name of the other one.
+            to.Names.Add(from.Id);
+            to.Names.AddRange(from.Names);
+            foreach (var s in from.More.Prepend(from.Secret).Where(s => s.Length > 0)) to.More.Add(s);
+            to.Visits = to.Visits.Concat(from.Visits).OrderByDescending(v => v.Until).Take(MaxVisits).ToList();
+            _state.Devices.Remove(from);
+            Save();
             return true;
         }
     }
@@ -325,7 +391,7 @@ public class DeviceRegistry
     }
 
     // ── Inside ─────────────────────────────────────────────────────────────
-    private Device? Active(string id) => _state.Devices.FirstOrDefault(d => d.Id == id && !d.Blocked);
+    private Device? Active(string id) => _state.Devices.FirstOrDefault(d => (d.Id == id || d.Names.Contains(id)) && !d.Blocked);
 
     /// <summary>One visit per place while the pauses stay under an hour; written at most every few minutes.</summary>
     private string Seen(Device d, bool home)

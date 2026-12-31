@@ -5,6 +5,7 @@ One line per finished task (details in `docs/work/<task>/`).
 ## 2026-12-31
 
 - House hunting reads everything the listings of Idealista and Immobiliare.it say (energy class, fees, all photos and floor plans, exact position) and shows it, with the link to the site first; the photo comes already from the email, the emails of Immobiliare.it give their houses, the discarded ones leave after 30 days → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
+- A device is approved once and stays that one: new tabs, http or https and a lost page no longer make a new one, and two lines of the same computer can be joined; the authenticator's code is asked only when an authenticator is linked; Telegram no longer gives a login code that opens nothing → `docs/work/2026-12-31-device-access/` [ext-chat]
 
 ## 2026-12-25
 
