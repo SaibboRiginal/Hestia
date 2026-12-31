@@ -82,7 +82,7 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
   asks for the pairing code (System → Machines) and Windows asks to confirm one firewall rule; then `python host.py` starts
   Atlas and a small Hub of its own (`19041` inside the PC, `19042` on the home network, key needed). The link is kept in
   `data/link.json` (a secret); delete it, and unlink the machine on the central home, to go back. A new address of the PC
-  needs a new link.
+  needs a new link. While it is linked, this Atlas works for the central home: a Hestia on this PC does not have it.
 - Linux: `./run_host.sh` (Microsoft Edge needed).
 - `host.py` makes `.venv` (again when `requirements.txt` changes), starts Atlas, restarts it if it stops, one at a time.
   `python host.py --stop` ends it. Log: `data/atlas.log`.

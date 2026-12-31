@@ -36,3 +36,14 @@ def test_the_firewall_opens_one_program_one_port_one_address(monkeypatch):
     monkeypatch.setattr(link.subprocess, "run", lambda cmd, **_kw: asked.append(cmd[-1]) or type("R", (), {"returncode": 1})())
     assert link.open_door("c") is False
     assert "remoteip=10.0.0.9" in asked[0] and f"localport={link.LAN_PORT}" in asked[0] and "program=" in asked[0]
+
+
+def test_the_key_is_kept_only_for_the_owner_and_never_printed(home, monkeypatch, capsys):
+    monkeypatch.setattr(host, "WINDOWS", False)
+    monkeypatch.setattr(host, "prepare", lambda _log: True)
+    monkeypatch.setattr("builtins.input", lambda _text: "123 456")
+    monkeypatch.setattr(link, "join", lambda central, _code: {"central": central, "address": "10.0.0.2", "token": "secret-key"})
+    assert link.main(["c"]) == 0 and link.saved()["token"] == "secret-key"
+    assert "secret-key" not in capsys.readouterr().out + (home / "atlas.log").read_text()
+    if link.os.name != "nt":
+        assert (home / "link.json").stat().st_mode & 0o777 == 0o600

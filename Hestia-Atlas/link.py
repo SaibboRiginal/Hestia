@@ -96,7 +96,8 @@ def open_door(central: str) -> bool:
     where = socket.gethostbyname(central)
     rule = (f"advfirewall firewall add rule name=\"{RULE}\" dir=in action=allow protocol=TCP localport={LAN_PORT} "
             f"remoteip={where} program=\"{relay_python()}\"")
-    ask = f"exit (Start-Process netsh -Verb RunAs -Wait -PassThru -ArgumentList '{rule}').ExitCode"
+    quoted = rule.replace("'", "''")    # a folder may have an apostrophe in its name
+    ask = f"exit (Start-Process netsh -Verb RunAs -Wait -PassThru -ArgumentList '{quoted}').ExitCode"
     return subprocess.run(["powershell", "-NoProfile", "-Command", ask]).returncode == 0
 
 
@@ -120,10 +121,10 @@ def main(argv: list[str]) -> int:
         print(f"I cannot reach {argv[0]}: {exc}")
         return 1
     file = host.DATA / "link.json"
+    file.touch(mode=0o600)              # before the key is in it: nobody else of this computer reads it
+    file.chmod(0o600)
     file.write_text(json.dumps(link), encoding="utf-8")
-    if not host.WINDOWS:
-        file.chmod(0o600)
-    elif not open_door(argv[0]):
+    if host.WINDOWS and not open_door(argv[0]):
         print("Linked, but Windows did not add the firewall rule: the central home cannot reach Atlas yet.")
         return 1
     print("Linked. Now start Atlas: python host.py")
