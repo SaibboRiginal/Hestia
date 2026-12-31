@@ -11,15 +11,19 @@ import requests
 
 import uvicorn
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from tools.geocoding import GeocodingService
 from tools.retrieval import ScoutRetrievalService
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
+from worker.extractor import page_to_read
 from worker.runner import ScoutWorker
 from core import scout_settings
+from core.atlas_client import FetchResult
+from domain.listing_key import listing_key
+from domain.listing_url import is_listing, normalize_listing_url
 from core.scout_settings import settings as scout_central_settings
 from hestia_common import input_errors
 from hestia_common.errors import why
@@ -32,7 +36,7 @@ try:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
+    from hestia_common.agenda_client import AgendaClient, job_rule, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -48,7 +52,7 @@ except ModuleNotFoundError:
         wait_for_http_ready,
         wait_for_hub_services,
     )
-    from hestia_common.agenda_client import AgendaClient, notice_rule, tells
+    from hestia_common.agenda_client import AgendaClient, job_rule, notice_rule, tells
     from hestia_common.mail_client import MailClient, mail_rule
     from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
     from hestia_common import recap
@@ -58,7 +62,11 @@ logger, log_buffer = setup_service_logging("hestia_scout")
 
 # What Scout asks Oracle for (the chain is chosen by the owner in the page Models).
 LLM_USECASES = [llm_usecase("scout.listings", "House hunting · reading listings", chain="fast",
-                            help="Reads the data of the listings from the emails of the portals.")]
+                            help="Reads the data of the listings from the emails of the portals."),
+                llm_usecase("scout.listing_text", "House hunting · facts in the text", chain="fast",
+                            help="Finds in the text of a listing what its data do not say, with the words it comes from."),
+                llm_usecase("scout.opinion", "House hunting · opinion on a house", chain="strong",
+                            help="Says the reasons for and against a house, from its facts, when you open it.")]
 
 TARGET_DOMAIN = "real_estate"
 
@@ -174,6 +182,7 @@ def _run_one_cycle(trigger: str) -> dict:
     try:
         _cycle_state.update(running=True, last_trigger=trigger, last_error=None,
                             last_started=datetime.now(timezone.utc).isoformat(), last_ts=time.time())
+        worker.reopen_old_mails()
         waiting = worker.run_cycle() or 0
         _plan_retry(waiting)
         return {"status": "ok", "trigger": trigger, "waiting": waiting}
@@ -255,6 +264,53 @@ def scout_mail(req: MailDelivery | None = None):
     return scout_cycle(CycleRequest(trigger=f"mail:{req.source}"))
 
 
+def _atlas_answers() -> bool:
+    try:
+        answer = requests.post(f"{os.getenv('HUB_API_URL', 'http://hestia_hub:19001/api').rstrip('/')}/route/atlas/health", timeout=8,
+                               json={"method": "GET", "headers": {}, "query": {}, "body": None, "timeout_seconds": 6}).json()
+        return int(answer.get("status_code") or 500) < 400
+    except (requests.RequestException, ValueError, AttributeError):
+        return False                    # normal: the computer with Atlas is off
+
+
+@api_app.post("/api/scout/unread-pages")
+def scout_unread_pages():
+    """Agenda, every half hour: listings whose page nobody could open are read as soon as Atlas answers again (it runs on
+    a computer that is not always on)."""
+    if not scout_settings.settings.get(scout_settings.ENRICHMENT_ENABLED):
+        return {"status": "off", "waiting": 0}
+    waiting = sum(page_to_read(r.get("payload") or {}) for r in ui_store.records())
+    if not waiting:
+        return {"status": "nothing", "waiting": 0}
+    if not _atlas_answers():
+        return {"status": "atlas_away", "waiting": waiting}
+    logger.info("event=scout_unread_pages waiting=%d", waiting)
+    return {**scout_cycle(CycleRequest(trigger="unread_pages")), "waiting": waiting}
+
+
+class OpenedPage(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    html: str = Field(min_length=100, max_length=8_000_000)
+
+
+@api_app.post("/api/scout/opened-page")
+def scout_opened_page(req: OpenedPage):
+    """A listing the owner opened in their own browser, handed over by Atlas: read as it is, nothing is opened."""
+    url = normalize_listing_url(req.url)
+    if not is_listing(req.url):
+        raise HTTPException(status_code=422, detail="not a listing of a known site")
+    page = FetchResult(html=req.html, url=url, final_url=url, fetch_method="opened_by_owner", content_length=len(req.html))
+
+    def _read():
+        try:
+            worker.read_opened(url, page)
+            ui_store.records(fresh=True)
+        except Exception as exc:  # noqa: BLE001: Archive down; the page is read the next time they open it
+            logger.warning("[🔄] event=scout_opened_page_failed url=%s error=%s", url, why(exc)[:200])
+    threading.Thread(target=_read, daemon=True, name="scout-opened-page").start()
+    return {"status": "started", "house": listing_key(url)}
+
+
 def check_now(days: int = 1) -> dict:
     """«Check now»: ask Iris to pass again the listing mails of the last days, then run the cycle."""
     def _run():
@@ -284,8 +340,10 @@ api_app.include_router(scout_central_settings.router())  # Themis: /api/settings
 # ── WebUI plugin (client plugins SPEC §5): /api/ui/* data + manifest + bundle files ──
 from core import alert
 from core.archive_client import ArchiveClient, ArchiveDown
+from domain.opinion import TOPIC
 from domain.wish import money as wish_money
-from ui_api import ListingStore, build_router as build_ui_router, day_steps, plugin as ui_plugin, recap_facts, set_visit
+from core import places_client
+from ui_api import ListingStore, build_router as build_ui_router, day_steps, pin_error, plugin as ui_plugin, recap_facts, set_visit
 
 @api_app.exception_handler(ArchiveDown)
 def _archive_down(_request, _error):
@@ -378,9 +436,11 @@ def list_tools():
 
 @api_app.post("/api/tools/real_estate/search")
 def search_real_estate(req: RealEstateSearchRequest):
-    items, total = retrieval_service.search_all(req)
+    found = retrieval_service.search_all(req)
+    items, total = found[: req.limit], len(found)
     text = retrieval_service.search_formatted(req, items, total)
-    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "total": total, "display": retrieval_service.display_of(items)}
+    return {"text": text, "domain": TARGET_DOMAIN, "count": len(items), "total": total,
+            "display": retrieval_service.display_of(items, total)}
 
 
 @api_app.post("/api/module/maintenance/reconcile", response_model=ModuleMaintenanceResponse)
@@ -471,6 +531,29 @@ if _HAS_MCP:
         view = ui_store.view(key)
         return {"status": "ok", "house": view["title"], "mark": view["flag"], "visit_at": view["visit_at"]}
 
+    def _mcp_scout_pin_set(name: str, address: str = "", icon: str = "", new_name: str = "") -> dict:
+        try:
+            known = any(p["name"].casefold() == name.strip().casefold() for p in places_client.places())
+            pin = places_client.set_pin(new_name or name, which=name if known else "", icon=icon, address=address, reason="asked in chat")
+        except places_client.PinError as exc:
+            return {"status": "error", "message": pin_error(exc)}
+        return {"status": "ok", "pin": pin["name"], "icon": pin.get("icon") or "", "address": pin.get("address") or "", "new": not known}
+
+    def _mcp_scout_pin_remove(name: str) -> dict:
+        try:
+            return {"status": "ok", "removed": places_client.remove_pin(name, reason="asked in chat")["name"]}
+        except places_client.PinError as exc:
+            return {"status": "error", "message": pin_error(exc), "pins": [p["name"] for p in places_client.places()]}
+
+    def _mcp_scout_taste(about: str = "", side: str = "") -> dict:
+        if side not in ("plus", "minus", "neutral", "forget", ""):
+            return {"status": "error", "message": "side: plus | minus | neutral | forget"}
+        if side and not about.strip():
+            return {"status": "error", "message": tr("nothing to change")}
+        if side and not scout_settings.set_taste(about[:TOPIC], "" if side == "forget" else side, "asked in chat"):
+            return {"status": "error", "message": tr("I couldn't save it, try again")}
+        return {"status": "ok", "tastes": scout_settings.tastes()}
+
     def _mcp_scout_reconcile(dry_run: bool = False) -> dict:
         if dry_run:
             return {"status": "dry_run", "message": "Dry run requested — no changes made."}
@@ -513,7 +596,10 @@ if _HAS_MCP:
 
     mcp_tools = [
         MCPTool(name="scout_search",
-                description="List or search the user's houses. All of them: no filters, limit 50. Give the user every house returned; filter only by what they asked.",
+                description=("The houses found in the listings' emails. «The list of the houses», «all of them», «how many are "
+                             "there» = call it with NO filter and give the whole list. City, price, surface, rooms and `must` "
+                             "only when the LATEST message asks for them, never carried over from an earlier question. "
+                             "`total` = how many match."),
                 parameters={
                     "type": "object",
                     "properties": {
@@ -527,7 +613,7 @@ if _HAS_MCP:
                         "surface_min": {"type": "number", "description": "At least these m²"},
                         "must": {"type": "array", "items": {"type": "string", "enum": ["balcony", "lift", "parking", "upstairs"]},
                                  "description": "Only houses whose listing says they have these (upstairs = not on the ground floor)"},
-                        "limit": {"type": "integer", "description": "Max results (default 12, max 50)"},
+                        "limit": {"type": "integer", "description": "Max results (default 50, the most it gives)"},
                     },
                 }, handler=_mcp_scout_search,
                 title="Search houses", method="POST", path="/api/tools/real_estate/search",
@@ -549,6 +635,45 @@ if _HAS_MCP:
                 }, handler=_mcp_scout_mark,
                 title="Mark a house", method="POST", path="/api/scout/mark",
                 clients=["*"], response_mode="oracle_natural", response_prompt="Confirm in one line what changed on the house.",
+                telegram_visible=True, telegram_group="houses",
+                telegram={"section": "Houses"}),
+        MCPTool(name="scout_pin_set",
+                description="Put a pin of the user on the map of the houses, or change it (their work, the gym, their parents). "
+                            "An existing name = that pin changes. A new pin needs the address, with the town.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string", "description": "Name of the pin"},
+                        "address": {"type": "string", "description": "Street, number and town"},
+                        "icon": {"type": "string", "description": "One emoji that fits the place"},
+                        "new_name": {"type": "string", "description": "Only to rename it"},
+                    },
+                    "required": ["name"],
+                }, handler=_mcp_scout_pin_set,
+                title="Put a pin on the map", method="POST", path="/api/scout/pins",
+                clients=["*"], response_mode="oracle_natural", response_prompt="Confirm the pin and its address in one line.",
+                telegram_visible=True, telegram_group="houses",
+                telegram={"section": "Houses"}),
+        MCPTool(name="scout_pin_remove",
+                description="Take a pin of the user off the map of the houses, by its name.",
+                parameters={"type": "object", "properties": {"name": {"type": "string", "description": "Name of the pin"}}, "required": ["name"]},
+                handler=_mcp_scout_pin_remove,
+                title="Take a pin off the map", method="POST", path="/api/scout/pins/remove",
+                clients=["*"], response_mode="oracle_natural", response_prompt="Confirm in one line which pin is gone.",
+                telegram_visible=True, telegram_group="houses",
+                telegram={"section": "Houses"}),
+        MCPTool(name="scout_taste",
+                description="What counts for the user in a house: a plus, a minus, or nothing (neutral). The opinion on every house "
+                            "follows it. No side = only read what they said so far.",
+                parameters={
+                    "type": "object",
+                    "properties": {
+                        "about": {"type": "string", "description": "The topic, 1 to 3 words («afternoon sun»); one already there = its exact words"},
+                        "side": {"type": "string", "enum": ["plus", "minus", "neutral", "forget"], "description": "forget = it is no longer a taste"},
+                    },
+                }, handler=_mcp_scout_taste,
+                title="What you like in a house", method="POST", path="/api/scout/tastes",
+                clients=["*"], response_mode="oracle_natural", response_prompt="Say in one line what now counts for them in a house.",
                 telegram_visible=True, telegram_group="houses",
                 telegram={"section": "Houses"}),
         MCPTool(name="scout_reconcile",
@@ -669,7 +794,10 @@ if __name__ == "__main__":
     mail.subscribe_async(_mail_rules)
     threading.Thread(target=lambda: agenda.retire(RETIRED_AGENDA_JOBS), daemon=True,
                      name="scout-agenda-retire").start()
-    agenda.register_async([notice_rule(
+    agenda.register_async([job_rule(
+        "scout.unread_pages", "Pages of the houses still to read", service="scout", path="/api/scout/unread-pages",
+        recurrence="FREQ=MINUTELY;INTERVAL=30",
+        description="When the computer that opens the listings is on again, I read the ones left behind."), notice_rule(
         "scout.notices", "New houses", tells("When a house like the ones you look for comes out, I tell you right away.",
                                              on=scout_settings.NOTIFY_ENABLED, page="scout:houses"))])
 

@@ -3,16 +3,20 @@ import time
 import logging
 import requests
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 from core import scout_settings
 from core.archive_client import ArchiveClient, ArchiveDown
+from core.atlas_client import FetchResult
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
 from domain.places import city_of
 from domain.wish import facts_of, judge
 from tools.geocoding import GeocodingService
 from worker.extractor import (
+    PAGE_READER,
     enrich_payload_from_listing,
+    page_to_read,
     enrich_payload_geolocation,
     has_position,
     get_extractor_brain,
@@ -25,9 +29,11 @@ from worker.extractor import (
 )
 from worker.pre_parser import pre_parse_records, select_representative_records
 from worker.status_updater import StatusUpdater
+from worker.text_facts import read_text, text_to_read
 
 
 logger = logging.getLogger("hestia_scout.runner")
+TEXTS_A_ROUND = 10      # one call of the model each
 
 MAX_UNREADABLE_ATTEMPTS = 3   # an email whose extraction is never valid JSON is marked read after this many tries
 
@@ -41,6 +47,16 @@ def is_discarded(payload: dict) -> bool:
 
 def is_favorite(payload: dict) -> bool:
     return str((payload or {}).get("user_flag") or "").strip().lower() == "favorite"
+
+
+# How well the emails are read. Raise it when a change finds more in the emails already read: they are read again once.
+# 2 (2026-12-31) = the photo of each house, and the houses of Immobiliare.it.
+MAIL_READER = 2
+
+
+def was_read(record: dict) -> bool:
+    """An email an older reader went through: its houses are not news, its prices and states are old."""
+    return bool((record.get("payload") or {}).get("ai_evaluation"))
 
 
 def is_hidden(record: dict | None) -> bool:
@@ -141,6 +157,20 @@ class ScoutWorker:
             updated.pop(legacy_key, None)
         return updated
 
+    _old_mails_reopened = False
+
+    def reopen_old_mails(self) -> None:
+        """Once per start: what an older version read goes back in the queue (nothing, when it was all read by this)."""
+        if self._old_mails_reopened:
+            return
+        try:
+            count = self.vault.read_again(self.target_domain, MAIL_READER)
+        except ArchiveDown as exc:              # the next cycle asks again
+            logger.warning("[🔄] event=scout_old_mails_not_reopened reason=%s", exc)
+            return
+        self._old_mails_reopened = True
+        logger.info("event=scout_old_mails_reopened count=%d reader=%d", count, MAIL_READER)
+
     def _save(self, record: dict, payload: dict, status: str | None = None) -> bool:
         """Write only what this pass changed on ``record`` (Archive merges the payload key by key). The maintenance
         reads every house, then works for minutes on the pages: writing the whole payload back put the owner's mark
@@ -150,6 +180,24 @@ class ScoutWorker:
         return self.vault.upsert_entity({
             "entity_id": str(record.get("entity_id")), "domain": record.get("domain") or self.target_domain,
             "status": status or record.get("status") or "active", "payload": changed})
+
+    def _read_texts(self, records: list[dict]) -> None:
+        """What the texts say and the data do not: a few houses each round, the newest first; the others wait for the
+        next one, and a model that does not answer twice in a row is left alone until then."""
+        waiting = [r for r in records if r.get("entity_id") and isinstance(r.get("payload"), dict) and text_to_read(r["payload"])
+                   and not is_discarded(r["payload"])]
+        waiting.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        read = failed = 0
+        for record in waiting[:TEXTS_A_ROUND]:
+            payload = read_text(record["payload"])
+            if payload and self._save(record, payload):
+                record["payload"], read, failed = payload, read + 1, 0
+            else:
+                failed += 1
+                if failed == 2:
+                    break
+        if waiting:
+            logger.info("event=scout_texts_read read=%d waiting=%d", read, len(waiting) - read)
 
     def _price_changed(self, entity_id: str, before: dict, after: dict) -> None:
         """Tell Hermes about a cheaper house (it writes to the owner only when the price is below the last one told).
@@ -263,10 +311,11 @@ class ScoutWorker:
 
         # ── Listing enrichment retry ───────────────────────────────────────────
         # Any entity with pending_steps.listing_content_enrichment=true
-        # is retried here (legacy atlas_enriched=False is still read).
+        # is retried here (legacy atlas_enriched=False is still read), and the houses an older reader went through.
         if self.enable_listing_enrichment:
             enrichment_retried = 0
             enrichment_failed_again = 0
+            failed_in_a_row: dict[str, int] = {}        # by site: one that blocks does not stop the other
             for record in records:
                 entity_id = record.get("entity_id")
                 payload = record.get("payload") if isinstance(
@@ -274,13 +323,12 @@ class ScoutWorker:
                 if not entity_id or not payload:
                     continue
 
-                if not self._is_step_pending(
-                    payload,
-                    "listing_content_enrichment",
-                    legacy_key="atlas_enriched",
-                ):
+                if not page_to_read(payload):
                     continue
 
+                site = urlparse(str(payload.get("url") or entity_id)).netloc
+                if failed_in_a_row.get(site, 0) >= 3:
+                    continue
                 logger.info(
                     "event=retrying_listing_enrichment Retrying listing enrichment | entity_id=%s",
                     entity_id,
@@ -292,12 +340,9 @@ class ScoutWorker:
                     legacy_key="atlas_enriched",
                 ):
                     enrichment_failed_again += 1
-                    if enrichment_failed_again >= 3:
-                        logger.warning(
-                            "event=atlas_circuit_breaker Atlas enrichment failed %s "
-                            "times consecutively — skipping remaining retries",
-                            enrichment_failed_again)
-                        break
+                    failed_in_a_row[site] = failed_in_a_row.get(site, 0) + 1
+                    if failed_in_a_row[site] == 3:
+                        logger.warning("[🔄] event=atlas_circuit_breaker site=%s failed=3 next_try=next_cycle", site)
                     continue
 
                 enriched_payload = self._set_step_pending(
@@ -306,13 +351,15 @@ class ScoutWorker:
                     False,
                     legacy_key="atlas_enriched",
                 )
+                enriched_payload["page_reader"] = PAGE_READER
+                enriched_payload = enrich_payload_geolocation(enriched_payload, self.geocoder)     # a better address: searched again
 
                 enriched_payload = with_history(payload, enriched_payload)
                 if self._save(record, enriched_payload):
                     record["payload"] = enriched_payload
                     self._price_changed(entity_id, payload, enriched_payload)
                     enrichment_retried += 1
-                    enrichment_failed_again = 0
+                    failed_in_a_row[site] = 0
                     logger.info(
                         "event=listing_enrichment_succeeded Listing enrichment succeeded | entity_id=%s",
                         entity_id,
@@ -324,6 +371,8 @@ class ScoutWorker:
                     enrichment_retried,
                     enrichment_failed_again,
                 )
+
+        self._read_texts(records)
 
         # ── Notification retry ──────────────────────────────────────────────────
         # Entities marked pending for dispatch were successfully stored in
@@ -431,7 +480,7 @@ class ScoutWorker:
         # that weren't caught by keyword scanning at ingestion time.
         url_recheck_count = 0
         url_sold_count = 0
-        recheck_failed = 0
+        recheck_failed: dict[str, int] = {}
         for record in (records or []):
             entity_id = record.get("entity_id")
             payload = record.get("payload") if isinstance(
@@ -453,15 +502,17 @@ class ScoutWorker:
             if isinstance(_last_check, (int, float)) and _last_check > (time.time() - 86400):
                 continue
 
+            site = urlparse(_url).netloc
+            if recheck_failed.get(site, 0) >= 3:
+                continue
             enriched = enrich_payload_from_listing(payload, timeout_seconds=15)
             url_recheck_count += 1
             if self._is_step_pending(enriched, "listing_content_enrichment"):
-                recheck_failed += 1
-                if recheck_failed >= 3:     # the page service is down or blocked: try again next cycle
-                    logger.warning("[🔄] event=url_recheck_circuit_breaker failed=%s", recheck_failed)
-                    break
-            else:
-                recheck_failed = 0
+                recheck_failed[site] = recheck_failed.get(site, 0) + 1
+                if recheck_failed[site] == 3:     # the page service is down or blocked: try again next cycle
+                    logger.warning("[🔄] event=url_recheck_circuit_breaker site=%s failed=3", site)
+                continue
+            recheck_failed[site] = 0
             new_status = str(enriched.get("listing_status", "") or "").strip().lower()
             if new_status in prune_statuses and _status not in prune_statuses:
                 self._save(record, enriched, status="active" if is_favorite(payload) else "inactive")
@@ -616,21 +667,25 @@ class ScoutWorker:
         # Only process existing URLs whose covering records are NOT already
         # going to the LLM (those will be re-upserted by the LLM path).
         status_update_count = 0
+        already_read = {r["id"] for r in pending_records if was_read(r)}
         for url in existing_urls:
             covering_record_ids = parsed.url_to_record_ids.get(url, [])
-            if any(rid in representative_ids for rid in covering_record_ids):
+            if any(rid in representative_ids and rid not in already_read for rid in covering_record_ids):
                 # The LLM path will refresh this entity — skip.
                 continue
 
             # Only the part of each email about this house: an alert lists many of them.
+            existing_entity = known_entities.get(url) or {}
+            self._add_photo(existing_entity, parsed.photos.get(url))
+            covering_record_ids = [rid for rid in covering_record_ids if rid not in already_read]
+            if not covering_record_ids:
+                continue                    # only old emails: their price and state are not today's
             combined_text = "\n\n".join(
                 parsed.url_text.get((rid, url)) or parsed.record_id_to_clean_text.get(rid, "")
                 for rid in covering_record_ids
             )
-            existing_entity = known_entities.get(url) or {}
             self._update_price(url, [a for rid in covering_record_ids for a in parsed.url_amounts.get((rid, url), [])],
                                existing_entity)
-            self._add_photo(existing_entity, parsed.photos.get(url))
             updated = self.status_updater.check_and_update(
                 entity_id=url,
                 combined_email_text=combined_text,
@@ -671,7 +726,7 @@ class ScoutWorker:
                     len(batch),
                 )
                 outcome = self._process_llm_batch(
-                    batch_index, batch, parsed.record_id_to_clean_text, parsed, known_entities
+                    batch_index, batch, parsed.record_id_to_clean_text, parsed, known_entities, already_read
                 )
                 if outcome != "ok":
                     for record in batch:
@@ -708,9 +763,9 @@ class ScoutWorker:
             clean_text = parsed.record_id_to_clean_text.get(record_id, "")
             if len(clean_text) <= 20:
                 self.vault.save_evaluation(
-                    record_id, {"status": "skipped_empty"})
+                    record_id, {"status": "skipped_empty", "reader": MAIL_READER})
             else:
-                self.vault.save_evaluation(record_id, {"status": "parsed"})
+                self.vault.save_evaluation(record_id, {"status": "parsed", "reader": MAIL_READER})
 
         logger.info(
             "event=cycle_complete ms=%d waiting=%d \n[✓] Cycle complete.",
@@ -756,14 +811,15 @@ class ScoutWorker:
             elif since < oldest and self._save(record, payload, status="inactive"):
                 logger.info("event=scout_discarded_hidden entity_id=%s", record.get("entity_id"))
 
-    def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active") -> bool:
+    def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active",
+                     tell: bool = True, page: FetchResult | None = None) -> bool:
         """Complete one house (position, page), store it and tell Hermes."""
         payload["url"] = normalize_listing_url(str(payload.get("url") or entity_id)) or entity_id
         t_geo = time.perf_counter()
         payload = enrich_payload_geolocation(payload, self.geocoder)
         logger.info("event=geo_enrich_done ms=%d entity_id=%s", int((time.perf_counter() - t_geo) * 1000), entity_id)
-        if self.enable_listing_enrichment:
-            payload = enrich_payload_from_listing(payload)
+        if page or self.enable_listing_enrichment:
+            payload = enrich_payload_from_listing(payload, page=page)
         house = HouseEntity.from_extracted(entity_id=entity_id, payload=payload, domain=self.target_domain, status=status)
         payload = house.payload.model_dump(mode="json")
         body = house.to_archive_upsert_payload()
@@ -779,7 +835,7 @@ class ScoutWorker:
                     "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))
         if not self.vault.upsert_entity(body):
             return False
-        if is_discarded(payload) or payload.get("listing_status") in GONE:
+        if not tell or is_discarded(payload) or payload.get("listing_status") in GONE:
             return True                             # the owner said no to this house, or it is gone: no notification
         if not self._publish_entity_event(entity_id=house.entity_id, payload=payload):
             # Mark as pending notification so reconcile can retry when Hermes / Hub recovers.
@@ -788,6 +844,31 @@ class ScoutWorker:
                                       "payload": {"pending_steps": pending["pending_steps"]}})
         return True
 
+    def read_opened(self, url: str, page: FetchResult) -> str:
+        """A listing the owner opened in their own browser: its house is completed, or becomes a house of the list (no
+        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``not_stored``."""
+        houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
+        record = houses.get(url)
+        before = (record or {}).get("payload") if isinstance((record or {}).get("payload"), dict) else {}
+        payload = enrich_payload_from_listing(before or {"url": url}, page=page)
+        if self._is_step_pending(payload, "listing_content_enrichment") or not payload.get("title") or not (payload.get("price") or payload.get("specs")):
+            logger.warning("event=scout_opened_page_empty url=%s", url)
+            return "nothing"
+        if record:
+            payload = with_history(before, enrich_payload_geolocation(payload, self.geocoder))
+            stored = self._save(record, payload)
+            if stored:
+                self._price_changed(url, before, payload)
+        else:
+            stored = self._store_house(url, {"url": url}, None, tell=False, page=page)
+        logger.info("event=scout_opened_page_read url=%s known=%s stored=%s", url, bool(record), stored)
+        if not stored:
+            return "not_stored"
+        saved = self.vault.get_entity_map(domain=self.target_domain).get(url)
+        if saved:
+            self._read_texts([saved])
+        return "read"
+
     def _process_llm_batch(
         self,
         batch_index: int,
@@ -795,6 +876,7 @@ class ScoutWorker:
         record_id_to_clean_text: dict[int, str],
         parsed=None,
         known_entities: dict[str, dict] | None = None,
+        already_read: set[int] | None = None,
     ) -> str:
         """Run LLM extraction on one batch of email records.
 
@@ -851,6 +933,10 @@ class ScoutWorker:
             batch_ids = [r["id"] for r in batch]
             # Links of these emails: what the model answers is checked against them.
             links = {u: rid for rid in batch_ids for u in (parsed.record_id_to_urls.get(rid) or [])} if parsed else {}
+            old_ids = already_read or set()
+
+            def is_news(url: str) -> bool:      # in at least one email never read before, not only in the one read here
+                return any(rid not in old_ids for rid in (parsed.url_to_record_ids.get(url) if parsed else None) or [-1])
             stored: set[str] = set()
             lost = 0
             for item in extracted_data:
@@ -866,13 +952,17 @@ class ScoutWorker:
                 if entity_id in stored or is_hidden(known_entities.get(entity_id)):
                     continue
                 stored.add(entity_id)
+                old = links.get(entity_id) in old_ids
+                if old and entity_id in known_entities:
+                    self._add_photo(known_entities[entity_id], parsed.photos.get(entity_id))
+                    continue                        # an old email says nothing new of a house already here
                 payload["url"] = entity_id
                 payload["image"] = payload.get("image") or (parsed.photos.get(entity_id) if parsed else None)
                 if links:                           # the price written next to the link wins over a misread one
                     amounts = parsed.url_amounts.get((links[entity_id], entity_id)) or []
                     if amounts and to_price(payload.get("price")) not in amounts:
                         payload["price"] = pick_price(amounts)
-                if self._store_house(entity_id, payload, known_entities.get(entity_id)):
+                if self._store_house(entity_id, payload, known_entities.get(entity_id), tell=is_news(entity_id)):
                     found_entities += 1
                 else:
                     lost += 1
@@ -884,7 +974,7 @@ class ScoutWorker:
                 logger.warning("[🔄] event=listing_missing_from_answer url=%s stored_from=email", url)
                 house = payload_from_text(url, parsed.url_text.get((record_id, url), ""),
                                           parsed.url_amounts.get((record_id, url)) or [])
-                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None):
+                if self._store_house(url, {**house, "image": parsed.photos.get(url)}, None, tell=is_news(url)):
                     found_entities += 1
                 else:
                     lost += 1

@@ -3,3 +3,11 @@
 - v1.0 — 2026-12-31 — first version — the owner asked to read and show all the data of the listings — user via external chat
 
 - v1.1 — 2026-12-31 — the assistant's search tells how many houses there are, with energy class and fees — the owner asked for the list and got one house — user via external chat
+
+- v2.0 — 2026-12-31 — no drawn area, facts before the opinion, favourites on the map; old emails read again — the owner's answers to the first pictures — user via external chat
+
+- v2.1 — 2026-12-31 — Atlas of the PC linked to the Raspberry alone, without Docker — he wants to use the Atlas of his PC — user via external chat
+
+- v3.0 — 2026-12-31 — pins, real ways, opinion with reasons, house page redone, Atlas among the start-up apps — the owner's answers and his picture of a farmhouse shown badly — user via external chat
+- v3.1 — 2026-12-31 — one set of facts for both sites, facts read from the text, folding sections, his tastes in the opinion; Immobiliare.it refuses Atlas — his comments on the pictures of the new page — user via external chat
+- v3.2 — 2026-12-31 — Hestia reads the listings he opens himself, list «To complete», a site that refuses is left alone for hours — his answer on Immobiliare.it — user via external chat

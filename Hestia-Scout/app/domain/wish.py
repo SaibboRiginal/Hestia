@@ -98,7 +98,7 @@ def judge(view: dict, payload: dict, wish: Wish) -> dict:
 def _must(name: str, view: dict) -> dict:
     if name == "balcony":
         return _check("yes", tr("It has the balcony you want")) if view.get("balcony") else _check("ask", tr("No balcony in the listing"))
-    if name == "lift" and no_lift(view.get("floor")):
+    if name == "lift" and (view.get("lift") is False or no_lift(view.get("floor"))):
         return _check("no", tr("There is no lift"))
     if name == "lift":
         return _check("yes", tr("There is a lift")) if view.get("elevator") else _check("ask", tr("No lift in the listing"))
@@ -128,6 +128,13 @@ def has_all(specs: dict, must: list[str]) -> bool:
     return all(_must(name, _things(specs)).get("state") == "yes" for name in must if name in MUSTS)
 
 
+def has_words(specs: dict) -> list[str]:
+    """What the listing says it has, in words: the ones a search can ask for (``must``)."""
+    names = {"balcony": tr("Balcony or terrace"), "lift": tr("Lift"), "parking": tr("Garage or parking space"),
+             "upstairs": tr("Not on the ground floor")}
+    return [text for name, text in names.items() if has_all(specs, [name])]
+
+
 def _number(value: Any) -> float | None:
     try:
         return float(value) if value not in (None, "") else None
@@ -135,4 +142,4 @@ def _number(value: Any) -> float | None:
         return None
 
 
-__all__ = ["MUSTS", "Wish", "facts_of", "ground_floor", "has_all", "judge", "money"]
+__all__ = ["MUSTS", "Wish", "facts_of", "ground_floor", "has_all", "has_words", "judge", "money"]

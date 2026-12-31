@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 3.2 |
 | **Source** | user via external chat |
-| **Status** | Step 1 built; step 2 waits for the owner's choice |
+| **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -41,8 +41,21 @@ Step 1 (this change):
 - Discarded houses leave after `scout.discarded.keep_days` (30; 0 = never). They stay in Archive as `inactive`, so the
   next emails do not bring them back.
 
-Step 2 (pictures first, the owner picks): his places and the nearby services as pins, an area drawn on the map, their
-weight in the judgement of a house. How the pages of Immobiliare.it are read is also his choice.
+Step 2 (2.0, the owner's answers of 2026-12-31; new pictures first, then built):
+- No area drawn on the map: he does that on the sites. His places stay as pins.
+- The few services that matter are looked up starting from the house, not shown all together on the map.
+- No score and no verdict in place of the facts: objective data first, then the opinion of the assistant with the
+  reasons for and against.
+- The houses with the heart stand out on the map.
+
+Step 3 (2.0): old emails and houses.
+- Emails read by an older version are read again once (`MAIL_READER` in `worker/runner.py`, Archive
+  `POST /api/archive/{domain}/read-again`): they give the photos and the houses that were missed. Their prices and
+  states are old, so a house already here keeps its own, and nobody is notified.
+- A site that blocks the page reader no longer stops the pages of the other one.
+- The pages are read by Atlas on the owner's computer, linked as a machine of the Raspberry: it exists since 1.2.0.
+  Tried with Atlas and its own profile: Immobiliare.it still answers 403 with its check. Only the owner can pass it, by
+  hand, in the window of Atlas.
 
 ## 4. New feature checklist (`docs/REGOLE-DI-MARKO.md`)
 1. Real job for the owner: judge a house without opening the site for each fact.
@@ -59,3 +72,68 @@ weight in the judgement of a house. How the pages of Immobiliare.it are read is 
 - A real page of each site gives class, photos, fees, address and position.
 - A real Immobiliare.it email gives its house with link, price and photo.
 - A house discarded longer ago than the setting is off the page and the next email does not bring it back.
+
+## Step 4 (2.1): Atlas alone, linked to the central home
+
+The owner wants the Raspberry to use the Atlas of his PC. A whole satellite stops the other Hestia services of the PC, so
+`Hestia-Atlas/link.py` links Atlas alone: same pairing code, key and Hub relay, without Docker, on ports of its own
+(`19041` inside the computer, `19042` on the home network, only for who has the key). `host.py` starts both.
+On Windows the firewall gets one rule, confirmed by the owner: that program, that port, the central home's address.
+Limit: the central home knows the PC by its address; when the router gives it another one, link it again.
+
+On the Raspberry itself (Pi 4, 4 GB, arm64, no desktop): not done. Chromium and Xvfb are in its packages, Edge is not;
+about 1.3 GB of memory was free with Hestia running. Nothing was installed or tried there.
+
+## 8. Pins, real ways, opinion, the new house page (3.0)
+
+- **Pins**: the owner's saved places are the pins. Name, emoji, address or a point touched on the map; add, change, remove
+  with Undo. The assistant does the same with two tools.
+- **Ways**: car and foot along the streets, to the pins and to the nearest few services that matter, in the details of a
+  house. Free OpenStreetMap services. Off until the owner agrees: positions leave the home. No straight lines, and no
+  distance for a house that gives only its town.
+- **Page**: price, surface, rooms, town and link on top; photos that open large; short text; named facts in groups; ways;
+  the opinion; what to ask. Nothing twice, no «Other». The site's privacy notice is not an address. Old houses are read again.
+- **Price**: compared only with homes of the same kind, state and size.
+- **Opinion**: after the facts, reasons for and against with their number, contradictions between data and text, questions that
+  fit the kind of home. Use case `scout.opinion` on the list «Strong»: the light model put class G among the reasons for.
+  The strong one is slow, so it works beside the page and is asked once for each house.
+- **Unread pages** wait and are tried every half hour, when Atlas answers.
+- **Atlas** starts with Windows as a start-up app, no window (the owner: no Task Scheduler; a service has no desktop for the
+  check in Edge). The installer does it, the removal undoes it.
+- **Email**: the card also says why the email is written.
+
+Accepted when: tests pass, the owner has seen a farmhouse and a flat of his list on the new page and says yes.
+
+## 9. One set of facts, the text read, folding sections, his tastes (3.1)
+
+- **Same facts for every site** (`domain/house_facts.py`): contract, ownership, free or rented, availability, floor and floors,
+  lift, bathrooms, kitchen, furnished, balcony, terrace, garden, garage, cellar, heating, air conditioning, surface part by
+  part. The data of the listing win, then its own lines, then its text.
+- **From the text** (`worker/text_facts.py`, use case `scout.listing_text`): a model reads the text once and gives each value with
+  the words it comes from. Words that are not in the text = the value is thrown away. On the page it carries the mark «from
+  the text». What nobody says is listed as «Not stated».
+- **Sections fold** and stay as he left them, for every house, with a line of essentials when closed.
+- **Tastes** (`scout.tastes.plus`, `.minus`, `.neutral`): under each reason he says that it does not count for him, or that it is the
+  opposite. The kept opinion follows at once, every later one is written with his tastes. They are seen and taken back in «My
+  tastes», in Settings, or by talking to the assistant (`scout_taste`). What is kept stays as the model wrote it: a taste
+  taken back brings its reason back.
+- **Immobiliare.it**: the site answers Atlas with 403 and its check, also with the old profile and a visible window as in March,
+  when it still opened. Hestia does not get round it: no disguise, no automatic opening from his own browser. Offered to him:
+  Hestia reads the listings he opens himself. The names of the new facts in that site's page data are not known yet, so
+  contract and surface parts come from the drawn page until a real one can be read.
+
+Accepted when: tests pass and he says yes to the real pictures.
+
+## 10. The listings he opens himself (3.2)
+
+His answer to the offer of §9: «Do everything you need to make it work». It does not cover getting round the site's refusal.
+
+- An extension for Edge and Chrome (`Hestia-Atlas/extension`) hands over the listing he opens, on the two sites only, to Atlas on
+  the same computer, and Atlas to his Hestia. No button, nothing opened by itself, nothing sent elsewhere.
+- «To complete» in House hunting: the houses known only from their email. One touch opens the listing, and it is read.
+- A listing he opens that Hestia does not know joins the list, without a notice.
+- A site that refuses Atlas is tried again after six hours, not every half hour.
+- Installation: Edge lets no program add an extension from outside its store, so once by hand (`extension.bat`); the installer says
+  it at the end. On the phone it does not work: there are no such extensions.
+
+Accepted when: a real Immobiliare.it listing he opens is complete on its page.

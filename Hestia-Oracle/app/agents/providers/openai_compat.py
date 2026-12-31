@@ -4,7 +4,8 @@ key ``ORACLE_KEY_<NAME>``, optional for local servers).
 Prompt cache: the static part of the prompt (before ``SYSTEM_PROMPT_DYNAMIC_BOUNDARY``) goes in the
 system message so every request starts with the same prefix; llama-server reuses it with
 ``cache_prompt`` (setting), vLLM with automatic prefix caching (server flag).
-Thinking: ``fast`` sends ``chat_template_kwargs.enable_thinking=false`` (Qwen3-style templates).
+Thinking: ``fast`` sends ``chat_template_kwargs.enable_thinking=false`` (Qwen3-style templates); Strata also gets
+its own level (``reasoning_effort``), because without one it thinks at the highest at every answer.
 """
 from __future__ import annotations
 
@@ -78,16 +79,25 @@ class OpenAICompatProvider(LLMProvider):
             return body     # cloud services (OpenAI, Groq…) refuse the fields they do not know: 400 at every call
         if self.config.get("cache_prompt"):
             body["cache_prompt"] = True  # llama-server extension; ignored by most other servers
-        if think_level(thinking) == "fast":
+        level = think_level(thinking)
+        if level == "fast":
             body["chat_template_kwargs"] = {"enable_thinking": False}
+        from core.services import llm_providers
+        if llm_providers.is_strata(str(self.config.get("name") or "")):
+            body["reasoning_effort"] = {"fast": "none", "normal": "low", "deep": "high"}[level]
         return body
+
+    def _timeout(self) -> tuple[int, int]:
+        """(to connect, to answer): a computer that is off is passed over at once, a slow model has all its time."""
+        from core.services import llm_providers
+        return llm_providers.CONNECT_SEC, int(self.config["timeout_sec"])
 
     def _post(self, body: dict, stream: bool = False):
         ok, detail = self.available()
         if not ok:
             raise RuntimeError(f"openai provider unavailable: {detail}")
         resp = requests.post(self._url("chat/completions"), json=body, headers=self._headers(),
-                             timeout=int(self.config["timeout_sec"]), stream=stream)
+                             timeout=self._timeout(), stream=stream)
         resp.raise_for_status()
         return resp
 
@@ -174,7 +184,7 @@ class OpenAICompatProvider(LLMProvider):
 
     def embed(self, model: str, text: str) -> list[float]:
         resp = requests.post(self._url("embeddings"), json={"model": model, "input": text},
-                             headers=self._headers(), timeout=int(self.config["timeout_sec"]))
+                             headers=self._headers(), timeout=self._timeout())
         resp.raise_for_status()
         rows = (resp.json() or {}).get("data") or [{}]
         return list(rows[0].get("embedding") or [])

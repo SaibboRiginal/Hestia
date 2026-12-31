@@ -3,7 +3,9 @@ import logging
 import os
 import re
 import threading
+import time
 from typing import Any, Awaitable, Callable, Optional
+from urllib.parse import urlsplit
 
 try:
     from playwright.async_api import async_playwright
@@ -61,14 +63,50 @@ _edge_locks = {"edge_profile": threading.Lock(), "search_profile": threading.Loc
 _WINDOW = ["--no-first-run"]
 
 
-async def _minimise(page: Any) -> None:
+async def _set_window(page: Any, state: str) -> None:
     try:
         cdp = await page.context.new_cdp_session(page)
         window = await cdp.send("Browser.getWindowForTarget")
-        await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": "minimized"}})
+        await cdp.send("Browser.setWindowBounds", {"windowId": window["windowId"], "bounds": {"windowState": state}})
         await cdp.detach()
     except Exception as exc:  # noqa: BLE001 — the page is read anyway
-        logger.warning("[🔄] event=atlas_window_not_minimised error=%s", str(exc)[:200])
+        logger.warning("[🔄] event=atlas_window_not_set state=%s error=%s", state, str(exc)[:200])
+
+
+# A page that asks «are you a person?» is for the owner: only then the window comes forward. Nobody answers it for them.
+# Once every few hours for each site: a computer nobody is sitting at must not find ten windows, and a site that keeps
+# saying no is left alone (the listing stays planned and is read at a later round).
+OWNER_WAIT_SECONDS = 120
+ASK_AGAIN_SECONDS = 6 * 3600
+_asked: dict[str, float] = {}
+
+
+async def _owner_check(page: Any) -> str:
+    """Show the window and wait for the owner to pass the check → the page's html once it is open, "" when not."""
+    site = urlsplit(page.url).hostname or ""
+    if time.monotonic() - _asked.get(site, -ASK_AGAIN_SECONDS) < ASK_AGAIN_SECONDS:
+        return ""
+    _asked[site] = time.monotonic()
+    logger.info("event=atlas_owner_check_shown site=%s seconds=%s", site, OWNER_WAIT_SECONDS)
+    await _set_window(page, "normal")
+    await page.bring_to_front()
+    until = time.monotonic() + OWNER_WAIT_SECONDS
+    try:
+        while time.monotonic() < until:
+            await page.wait_for_timeout(2000)
+            try:
+                html = await page.content()
+            except Exception:  # noqa: BLE001 — the page is changing: look again
+                if page.is_closed():
+                    return ""           # the owner closed it: a no
+                continue
+            if _visible_words(html) >= BLOCKED_MAX_WORDS:
+                logger.info("event=atlas_owner_check_passed site=%s", site)
+                return html
+        return ""
+    finally:
+        if not page.is_closed():
+            await _set_window(page, "minimized")
 
 
 def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, profile: str = "edge_profile") -> Any:
@@ -94,7 +132,7 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, pro
             try:
                 # The page opened on launch is the one used; others (a session Edge brought back) are closed.
                 page = context.pages[0] if context.pages else await context.new_page()
-                await _minimise(page)
+                await _set_window(page, "minimized")
                 for other in context.pages:
                     if other is not page:
                         await other.close()
@@ -127,11 +165,15 @@ def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_overrid
         if wait_ms > 0:
             await page.wait_for_timeout(wait_ms)
         html = await page.content()
+        status = response.status if response else 200           # 404/410 = the listing is gone
+        if _is_blocked(html):
+            opened = await _owner_check(page)
+            html, status = (opened, 200) if opened else (html, status)
         return {
             "fetch_method": "edge_local",
             "url": url,
             "final_url": page.url,
-            "http_status": response.status if response else 200,     # 404/410 = the listing is gone
+            "http_status": status,
             "blocked": _is_blocked(html),
             "content_length": len(html),
             "html": html,

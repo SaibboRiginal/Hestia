@@ -24,9 +24,10 @@ plugin_client = import_shared_symbol("hestia_common.plugin_client", "PluginClien
 llm_usecase = import_shared_symbol("hestia_common.oracle_usecases", "usecase")
 llm_capabilities = import_shared_symbol("hestia_common.oracle_usecases", "capabilities")
 
-# What Athena asks Oracle for (chains chosen by the owner in the page Models).
+# What Athena asks Oracle for (chains chosen by the owner in the page Models). All of it is work done on her own, so it takes
+# the list of the background: on «strong» it used up, every day, the best free model the owner talks with (2026-12-31).
 LLM_USECASES = [
-    llm_usecase("athena.strategy", "Thoughts · strategy and memory", chain="strong",
+    llm_usecase("athena.strategy", "Thoughts · strategy and memory", chain="fast",
                 help="The assistant's reasoning (proposals, putting the memories in order)."),
     llm_usecase("athena.review", "Thoughts · answer review", chain="fast",
                 help="Rates the quality of the assistant's answers."),
@@ -34,7 +35,7 @@ LLM_USECASES = [
                 help="Writes the evening or morning recap from the facts of the areas (training, expenses, agenda…)."),
     llm_usecase("athena.today", "Thoughts · sentence of the day", chain="fast",
                 help="Writes the sentence at the top of «Today» from the facts of the day; only when the day changes."),
-    llm_usecase("athena.reflection", "Thoughts · reflection on your life", chain="strong",
+    llm_usecase("athena.reflection", "Thoughts · reflection on your life", chain="fast",
                 help="Reads the signals of the areas and the links across weeks and writes the observations of the evening recap."),
 ]
 plugin_on_device = import_shared_symbol("hestia_common.plugin_client", "on_device")

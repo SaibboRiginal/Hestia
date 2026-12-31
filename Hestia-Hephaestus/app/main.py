@@ -175,14 +175,17 @@ try:
     _hephaestus_mcp_tools = [
         # ── Machines: central and satellites (docs/work/2026-10-30-one-click-setup §4.0) ──
         MCPTool(
-            name="machines_list", description=("The assistant's machines: this one and the satellites, on or off, with the modules running on "
-                                                 "them."),
+            name="machines_list", description=("The COMPUTERS the assistant runs on: this one and the others linked to it, on or off, with the "
+                                               "modules running on them. Not the user's phone or tablet, and not the "
+                                               "link from outside home (away_status)."),
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok"}, title="Machines", method="GET", path="/api/setup/machines",
             clients=["telegram", "ui"], response_mode="oracle_natural", telegram_visible=True,
             telegram_group="system", telegram={"section": "Machines", "label": "List"}),
         MCPTool(
-            name="machines_code", description="A link code (10 minutes) to add a satellite: it is typed into the other machine's installation.",
+            name="machines_code", description=("A code (10 minutes) that lends the assistant ANOTHER COMPUTER: it is typed while installing "
+                                               "the assistant there. Only when the user wants to add a computer. Never "
+                                               "for a phone, a tablet, the app, a link or an address: that is away_status."),
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok"}, title="Link a machine", method="POST",
             path="/api/setup/machines/pair", clients=["telegram", "ui"], response_mode="oracle_natural",
@@ -201,14 +204,22 @@ try:
             path="/api/setup/machines/brain", clients=["telegram", "ui"], response_mode="oracle_natural",
             telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "Brain"}),
         MCPTool(
-            name="away_status", description="Can the assistant be reached from outside home? At which address.",
+            name="away_status", description=("The link that opens the assistant from outside home: the Cloudflare tunnel, on or off, and its "
+                                             "address now. Use it for every request about the tunnel, Cloudflare, the "
+                                             "link, address or URL of the assistant or of its site, opening it from the "
+                                             "phone, away from home, on mobile data or at work, and connecting or "
+                                             "installing the app on a phone or tablet. `url` opens the site; `app_link` "
+                                             "puts the app on the phone already pointing to the right address. The "
+                                             "address changes at every restart: call it every time, never repeat one "
+                                             "from memory. Off = say so and offer away_enable."),
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok"}, title="From outside home", method="GET", path="/api/setup/tunnel",
             clients=["telegram", "ui"], response_mode="oracle_natural",
             telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "From outside home"}),
         MCPTool(
-            name="away_enable", description=(("Turns on (on=true) or off (on=false) the address to use the assistant away from home; only when "
-                                                    "the user asks explicitly.")),
+            name="away_enable", description=("Turns on (on=true) or off (on=false) the Cloudflare tunnel, the link to use the assistant away "
+                                             "from home; only when the user asks explicitly. Answers with the new "
+                                             "address (`url`, and `app_link` for the phone's app)."),
             parameters={"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
             handler=lambda **kw: {"status": "ok"}, title="Turn on or off from outside home", method="POST",
             path="/api/setup/tunnel", clients=["telegram", "ui"], response_mode="oracle_natural",

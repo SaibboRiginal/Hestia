@@ -87,7 +87,7 @@ class TestOllamaWindow:
 @pytest.mark.unit
 class TestOpenAiCompatibleWindow:
     def _get(self, answers: dict):
-        def fake(url, timeout=0):
+        def fake(url, headers=None, timeout=0):
             for suffix, payload in answers.items():
                 if url.endswith(suffix):
                     r = MagicMock()

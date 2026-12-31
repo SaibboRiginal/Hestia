@@ -59,6 +59,7 @@ external AIs, routines, modules. There is no setting to turn it off.
 
 - `email_send` keeps the email (Archive `iris-store`, kind `outbox`) and publishes a Hermes card with recipient, subject
   and the **whole** text, buttons «Send» / «Don't send». The caller reads `status: waiting_confirmation, sent: false`.
+- `why` (`email_send`, `email_answer`): the reason in one line, on the card for the owner; it is never in the email.
 - The buttons carry a one-time code that only the Hermes notification holds. No code → 403.
 - States: `waiting → approved → sending → sent`, or `cancelled`. What leaves is the stored text shown on the card.
 - Hecate accepts only `{id, code}` and collects the text here, once: calling Hecate directly sends nothing.

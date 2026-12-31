@@ -8,7 +8,8 @@ import { tr } from '../../core/i18n';
  * 1 tool» only when the model really reasoned (steps of type `reasoning`), «Tools used · 1» when the
  * trace holds tool calls alone, so a block never reads as thinking that did not happen.
  * `display` (Settings → Reasoning): compact = closed, one line per step · detailed = open,
- * full reasoning text and tool results · live = open while working, closes when the answer arrives.
+ * full reasoning text · live = open while working, closes when the answer arrives.
+ * A tool shows its name as people call it and how it went, never its raw answer.
  * A click on the header always wins over the automatic open/close.
  */
 @Component({
@@ -29,7 +30,6 @@ import { tr } from '../../core/i18n';
             <hx-icon [name]="s.type === 'tool_call' ? 'zap' : s.type === 'tool_result' ? (s.metadata?.ok ? 'check' : 'alert') : 'brain'" [size]="13" />
             <div class="body">
               <span class="txt">{{ label(s) }}</span>
-              @if (full() && s.type === 'tool_result' && s.content) { <pre class="res">{{ s.content }}</pre> }
             </div>
           </li>
         }
@@ -48,8 +48,6 @@ import { tr } from '../../core/i18n';
     li[data-type=tool_result] hx-icon { color: var(--success); }
     .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .txt { white-space: pre-wrap; word-break: break-word; }
-    .res { margin: 0; font-size: 12px; color: var(--text-3); background: var(--surface-2); border-radius: var(--radius-sm); padding: 6px 8px;
-           white-space: pre-wrap; word-break: break-word; max-height: 180px; overflow: auto; }
   `],
 })
 export class ThinkingStepsComponent {
@@ -87,10 +85,10 @@ export class ThinkingStepsComponent {
   });
 
   label(s: ThinkingStep): string {
-    if (s.type === 'tool_call') return tr("Usage {0}", s.tool);
+    if (s.type === 'tool_call') return tr("Usage {0}", s.title || tr('Tool'));
     if (s.type === 'tool_result') {
       const n = s.metadata?.result_count, ms = s.metadata?.duration_ms;
-      return `${s.tool}: ${s.metadata?.ok ? 'ok' : tr('error')}${n ? tr(' · {0} results', n) : ''}${ms ? ` · ${ms} ms` : ''}`;
+      return `${s.title || tr('Tool')}: ${s.metadata?.ok ? 'ok' : tr('error')}${n ? tr(' · {0} results', n) : ''}${ms ? ` · ${ms} ms` : ''}`;
     }
     const text = s.content || '';
     return this.full() ? text : text.split('\n')[0].slice(0, 300);

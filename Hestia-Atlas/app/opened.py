@@ -1,0 +1,60 @@
+"""Pages the owner opened in their own browser, handed over by the extension of this folder (``extension/``).
+
+Atlas opens nothing here: it takes a page only from that extension on this computer, only of the sites below, and gives it
+to the module of this home that reads it, through the Hub."""
+from __future__ import annotations
+
+import logging
+import os
+from urllib.parse import urlsplit
+
+import requests
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .fetcher import _is_blocked
+
+logger = logging.getLogger(__name__)
+
+# The id comes from the ``key`` of the manifest, the same on every computer. A web page cannot send this origin.
+EXTENSION = "chrome-extension://kllaocfdlmkeedddlkbbdmfngkodkafk"
+# site → who reads its pages (Hub path)
+READERS = {
+    "www.idealista.it": "scout/api/scout/opened-page",              # external-name: the site's own address
+    "www.immobiliare.it": "scout/api/scout/opened-page",            # external-name: the site's own address
+}
+
+router = APIRouter()
+
+
+class OpenedPage(BaseModel):
+    url: str = Field(min_length=8, max_length=2000)
+    html: str = Field(min_length=100, max_length=8_000_000)
+
+
+@router.post("/api/fetch/opened")
+def opened_page(req: OpenedPage, request: Request):
+    """→ ``{status}``: started | check (the site is asking the owner something: not a page yet)."""
+    if request.headers.get("origin") != EXTENSION:
+        logger.warning("event=opened_page_refused origin=%s", str(request.headers.get("origin"))[:100])
+        raise HTTPException(status_code=403, detail="only the extension of this computer")
+    parts = urlsplit(req.url)
+    reader = READERS.get(parts.hostname or "") if parts.scheme == "https" else None
+    if not reader:
+        raise HTTPException(status_code=422, detail="not a site Hestia reads")
+    if _is_blocked(req.html):
+        return {"status": "check"}
+    hub = os.getenv("HUB_API_URL", "http://localhost:19001/api").rstrip("/")
+    try:
+        answer = requests.post(f"{hub}/route/{reader}", timeout=22, json={
+            "method": "POST", "headers": {}, "query": {}, "body": req.model_dump(), "timeout_seconds": 20})
+        said = answer.json() if answer.ok else {}
+    except (requests.RequestException, ValueError) as exc:
+        logger.warning("event=opened_page_not_delivered url=%s error=%s", req.url[:200], str(exc)[:200])
+        said = {}
+    status = int(said.get("status_code") or 502)
+    if status >= 400:
+        logger.warning("event=opened_page_not_taken url=%s status=%s", req.url[:200], status)
+        raise HTTPException(status_code=502, detail="Hestia did not take the page")
+    logger.info("event=opened_page_delivered url=%s", req.url[:200])
+    return {"status": str((said.get("payload") or {}).get("status") or "started")}

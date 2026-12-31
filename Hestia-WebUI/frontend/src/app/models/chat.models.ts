@@ -69,6 +69,8 @@ export interface ThinkingStep {
   type: 'reasoning' | 'tool_call' | 'tool_result';
   content: string;
   tool?: string;
+  /** The tool as people call it, in their language. */
+  title?: string;
   turn: number;
   metadata?: ThinkingMetadata;
   isExpanded: boolean;

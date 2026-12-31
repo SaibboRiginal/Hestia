@@ -4,7 +4,7 @@
  * bar. The sentence says what they look for: a touch on a coloured word changes it.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { Listing, Overview, TONE, money, num, past, photo, siteLink, visitDay, where } from './shared';
+import { Listing, Overview, Pin, TONE, money, num, past, photo, siteLink, visitDay, where } from './shared';
 import { houseSide, isSet, overview, spoken } from './wish';
 
 const PAGE = 60, ON_MAP = 200;
@@ -27,10 +27,11 @@ export async function setFlag(el: HestiaElement, l: Listing, flag: Listing['flag
 }
 
 export class ScoutListings extends HestiaElement {
-  static properties = { ...HestiaElement.properties, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
+  static properties = { ...HestiaElement.properties, pinning: { state: true }, placing: { state: true }, pin: { state: true }, spot: { state: true }, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
     loading: { state: true }, error: { state: true }, picked: { state: true }, wishing: { state: true }, cycling: { state: true } };
   declare items: Listing[]; declare total: number; declare o: Overview | null; declare q: string; declare sort: string; declare map: boolean;
   declare loading: boolean; declare error: string; declare picked: string; declare wishing: boolean; declare cycling: boolean;
+  declare pinning: boolean; declare placing: boolean; declare pin: string; declare spot: { lat: number; lon: number } | null;
   private timer = 0;
   private turn = 0;
 
@@ -56,6 +57,7 @@ export class ScoutListings extends HestiaElement {
   constructor() {
     super();
     this.items = []; this.total = 0; this.o = null; this.q = ''; this.sort = 'best'; this.map = false; this.loading = true; this.error = ''; this.picked = ''; this.wishing = false; this.cycling = false;
+    this.pinning = false; this.placing = false; this.pin = ''; this.spot = null;
   }
   private get flag() { return this.ctx?.query?.flag ?? ''; }
 
@@ -63,6 +65,7 @@ export class ScoutListings extends HestiaElement {
     this.map = this.host.config.get('map', false); this.sort = this.ctx.query?.sort ?? this.host.config.get('sort', 'best'); this.q = this.ctx.query?.city ?? '';
     super.connectedCallback();
     if (this.ctx.query?.wish) this.wishing = true;
+    if (this.ctx.query?.pins) { this.map = true; this.pinning = true; }
     for (const e of ['refresh', 'online', 'visible'] as const) this.onHost(e, () => void this.load());
   }
   willUpdate(ch: Map<string, unknown>) {
@@ -86,7 +89,7 @@ export class ScoutListings extends HestiaElement {
     this.error = ''; this.total = r.data.total;
     this.items = more ? [...this.items, ...r.data.items] : r.data.items;
   }
-  private setOverview(o: Overview) { this.o = { ...o, places: o.places ?? this.o?.places }; houseSide(this.host, this.o, this.flag || 'todo', () => (this.wishing = true)); }
+  private setOverview(o: Overview) { this.o = { ...this.o, ...o }; houseSide(this.host, this.o, this.flag || 'todo', () => (this.wishing = true)); }
   private setMap(on: boolean) { this.map = on; void this.host.config.set('map', on); if (on && this.items.length < Math.min(this.total, ON_MAP)) void this.load(); }
   private search(q: string) { this.q = q; clearTimeout(this.timer); this.timer = window.setTimeout(() => void this.load(), 300); }
 
@@ -117,6 +120,7 @@ export class ScoutListings extends HestiaElement {
     }
     if (this.flag === 'discarded') return o.discarded ? tr('You discarded {0}.', n(o.discarded)) : tr('You discarded none.');
     if (this.flag === 'outside') return o.outside ? tr('I kept {0} apart.', n(o.outside)) : tr('I kept none apart.');
+    if (this.flag === 'to_complete') return o.to_complete ? tr('{0} to complete.', n(o.to_complete)) : tr('Every house is complete.');
     if (!o.todo) return tr('No house to evaluate now.');
     return o.just_right ? tr('{0} to evaluate, {1}.', n(o.todo), plural(o.just_right, 'is just what you look for', 'are just what you look for')) : tr('{0} to evaluate.', n(o.todo));
   }
@@ -126,6 +130,7 @@ export class ScoutListings extends HestiaElement {
     if (this.flag === 'visit') return tr('Open a house and say when you go: it goes in your calendar too.');
     if (this.flag === 'discarded') return tr('I never show them again, unless you put them back.');
     if (this.flag === 'outside') return tr('Something important is not as you want it: the reason is on each one.');
+    if (this.flag === 'to_complete') return tr('The email said only a little of them. On the computer with my extension, a touch opens the listing and I read it while you look at it.');
     if (!o.today) return isSet(o.wish) ? tr("When one like this comes out, I'll tell you.") : tr('They come from the alert emails of the property sites.');
     const seen = plural(o.today, 'house arrived today', 'houses arrived today');
     return o.today > o.today_kept ? tr('{0}, I set {1} aside for you.', seen, o.today - o.today_kept) : `${seen}.`;
@@ -137,7 +142,8 @@ export class ScoutListings extends HestiaElement {
   }
 
   // ── houses ──────────────────────────────────────────────────────────
-  private open(l: Listing) { this.host.navigate('houses/' + l.id); }
+  /** Among the houses to complete a touch opens the listing itself: that is all the owner has to do. */
+  private open(l: Listing) { if (this.flag === 'to_complete') window.open(l.url, '_blank', 'noopener'); else this.host.navigate('houses/' + l.id); }
   private note(l: Listing) {
     if (l.status === 'sold') return html`<div class="no" style="color:var(--danger)">${tr('It has been sold')}</div>`;
     if (l.visit_at) return html`<div class="no" style="color:var(--accent)">${tr('Visit: {0}', visitDay(l.visit_at))}</div>`;
@@ -164,8 +170,11 @@ export class ScoutListings extends HestiaElement {
   private onMap() {
     const placed = this.items.filter(l => l.lat != null && l.lon != null), lost = this.items.length - placed.length;
     const short = (p: number | null) => p ? (p >= 1000 ? tr('{0}k', num(Math.round(p / 1000))) : num(p)) : '?';
-    return html`<div class="split">
-      ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title }))} .places=${this.o?.places ?? []} active=${this.picked} @pick=${(e: CustomEvent) => this.pick(e.detail)}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
+    return html`<div class="bar pins">${this.placing ? html`<b>${tr('Touch the point on the map')}</b><hxk-button @click=${() => { this.placing = false; this.pinning = true; }}>${tr('Cancel')}</hxk-button>`
+        : html`<hxk-button icon="map-pin" @click=${() => { this.pin = ''; this.spot = null; this.pinning = true; }}>${tr('My pins')}</hxk-button>`}</div>
+      <div class="split">
+      ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title, fav: l.flag === 'favorite' }))} .places=${this.o?.places ?? []} active=${this.picked} ?placing=${this.placing} @pick=${(e: CustomEvent) => this.pick(e.detail)}
+          @place=${(e: CustomEvent) => { this.pin = e.detail; this.spot = null; this.pinning = true; }} @spot=${(e: CustomEvent) => { this.spot = e.detail; this.placing = false; this.pinning = true; }}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
       <div><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
   }
   private body() {
@@ -191,6 +200,8 @@ export class ScoutListings extends HestiaElement {
         <select aria-label=${tr('Sort')} @change=${(e: any) => { this.sort = e.target.value; void this.host.config.set('sort', this.sort); void this.load(); }}>${SORTS.map(([v, l]) => html`<option value=${v} ?selected=${v === this.sort}>${l}</option>`)}</select></div>` : nothing}
       ${this.body()}
       <hxk-say placeholder=${tr('Show me only the ones with a garage…')} .hints=${{ page: 'houses', ...(this.flag ? { list: this.flag } : {}), ...(this.picked && this.map ? { house: this.items.find(l => l.id === this.picked)?.url ?? '' } : {}) }}></hxk-say>
+      <scout-pins .host=${this.host} .pins=${this.o.places ?? []} .icons=${this.o.pin_icons ?? []} .open=${this.pinning} .pin=${this.pin} .spot=${this.spot} @close=${() => (this.pinning = false)}
+        @touch-map=${() => { this.pinning = false; this.placing = true; }} @saved=${(e: CustomEvent<Pin[]>) => { this.o = { ...this.o!, places: e.detail }; }}></scout-pins>
       <scout-wish .host=${this.host} .wish=${this.o.wish} .open=${this.wishing} @close=${() => (this.wishing = false)}
         @saved=${(e: CustomEvent) => { this.wishing = false; this.setOverview(e.detail); window.setTimeout(() => void this.load(), 600); }}></scout-wish>
     </div>`;

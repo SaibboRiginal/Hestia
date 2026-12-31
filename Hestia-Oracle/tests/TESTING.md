@@ -422,6 +422,13 @@ Oracle Enhancement Plan (P1-P3) feature tests. 20 cases, all passing.
 - `test_oracle_ui.py::TestModelsTab`, `test_oracle_api.py`: Modelli view without keys, writes through Themis with
   validation, quota reset of one pair; `/api/llm/usage` reads the Archive store.
 
+## §Strata (2026-12-31, dossier docs/work/2026-12-31-strata)
+
+- `test_strata.py`: missing key and program off are told apart, the window is read with the key, the chat mode becomes the
+  thinking level only for Strata, a computer that is off is passed over at once, found on another computer once and never
+  taken for llama.cpp.
+- By hand, with a real model: `tools/model_bench` (`collect.py` in the Oracle container, then `bench.py`).
+
 ## §Finestra del modello locale (2026-11-12, dossier docs/work/2026-11-12-context-and-shortcuts)
 
 - `test_local_window.py`: the window is read from Ollama `/api/ps` and never overridden on «automatica» (no

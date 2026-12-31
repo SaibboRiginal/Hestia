@@ -138,6 +138,7 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 | Home Assistant («Home») | WebUI → **Connections** → Home Assistant: address + long-lived access token, «Test» | Not linked = the house is simply not connected. [`Hestia-Lares/hestia-lares.md`](../Hestia-Lares/hestia-lares.md). |
 | Images («Images») | WebUI → **Connections** → ComfyUI: its address (+ optional key), «Test» shows video card and models | A model in ComfyUI's `checkpoints` folder is enough; own workflows can be uploaded from the WebUI. [`Hestia-Apollo/hestia-apollo.md`](../Hestia-Apollo/hestia-apollo.md). |
 | Garmin, Android phone as a sensor | WebUI → **Connections** → Garmin (password never stored) / Android phone («Create the phone's key», then Tasker/MacroDroid); Garmin also «Link Garmin» from Telegram | [`Hestia-Hecate/hestia-hecate.md`](../Hestia-Hecate/hestia-hecate.md). |
+| Strata on the PC with the graphics card | In the PC's firewall: let only the Hestia computer reach Strata. Then switch on the sharing on the local network in Strata. In Hestia: WebUI → **Modelli** → Connect → the PC's address → Search. An API key is optional: with the firewall rule it is not needed; without the rule, set one before sharing | Give the PC a fixed address in the router. With the PC off, the next model of each list answers. The memory search needs a model of its own (Strata has none). |
 | llama-server (saved chat context) | `LLAMACPP_MODELS_DIR`, `LLAMACPP_MODEL` in the root `.env`, then compose profile `llamacpp` | Optional; first in the local chains when running. |
 | Outlook calendar | WebUI → **Connections** → Outlook: the Microsoft app's client ID, then the code on Microsoft's page | Same file. |
 | Claude Code as coding engine | `CLAUDE_CODE_OAUTH_TOKEN` in `Hestia-Oracle/app/.env` | From `claude setup-token` (Pro/Max). Forge then can use the `claude` engine. |
@@ -150,9 +151,10 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 ## Who can open Hestia
 
 *Altro* → **Dispositivi e accessi**: «Riconosci questo dispositivo» on the first one; from then on a new phone, tablet or
-computer asks to enter and you approve it when it shows the same number. If you ask from
+computer shows a number and you say yes: on Telegram tap that number, or answer in the window that opens on a device where
+you are already in. Every entry is told on Telegram, with «Blocca». If you ask from
 another browser or address of the same computer, pick that computer when you approve. An authenticator app (free) is optional:
-once linked, its code is asked for whoever comes from outside home; keep the recovery codes away from the phone. Lost a device: open it in the list, «L'ho
+once linked, a new device that asks from outside home, or that you let in from Telegram, also types its code, once; keep the recovery codes away from the phone. Lost a device: open it in the list, «L'ho
 perso: blocca». Locked out of everything: on the computer where Hestia runs, `docker exec hestia_webui rm
 /app/data/devices.json` and `docker restart hestia_webui` open it again at home.
 

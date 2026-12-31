@@ -158,6 +158,7 @@ PERSONAL["themis.personal.places"]["item"] = {
     "type": "object", "label": "Place",
     "fields": {"id": {"type": "string", "label": "Id"}, "name": {"type": "string", "label": "Name"},
                "address": {"type": "string", "label": "Address or city"},
+               "icon": {"type": "string", "label": "Icon"},
                "kind": {"type": "enum", "label": "Type", "options": [{"value": "home", "label": "Home"},
                                                                     {"value": "work", "label": "Work"},
                                                                     {"value": "other", "label": "Other"}]},

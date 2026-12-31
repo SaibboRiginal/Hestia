@@ -4,10 +4,12 @@ import { firstValueFrom } from 'rxjs';
 import { tr } from '../core/i18n';
 
 export interface DeviceVisit { at: string; until: string; home: boolean; }
-export interface Device { id: string; name: string; kind: string; client: string; app?: boolean; blocked: boolean; created_at: string; visits: DeviceVisit[]; }
+export interface Device { id: string; name: string; kind: string; client: string; app?: boolean; online: boolean; blocked: boolean; created_at: string; visits: DeviceVisit[]; }
 export interface WaitingDevice { id: string; name: string; kind: string; client: string; number: string; home: boolean; needs_code: boolean; was: string; can_be: { id: string; name: string; blocked: boolean }[]; }
 export interface DevicesState {
   me: string; how: string; closed: boolean; authenticator: boolean; recovery_left: number; telegram_stopped: boolean;
+  /** The owner's bot, "" = none; where the app of phone and tablet is. */
+  bot: string;
   devices: Device[]; waiting: WaitingDevice[];
 }
 export interface Asked { request_id: string; claim: string; number: string; expires_in: number; codes?: boolean; }

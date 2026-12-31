@@ -201,3 +201,5 @@ The map says how long ago in the owner's language and shows the names of the mod
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): `src/serve.py` opens the two doors with `socket.create_server`; who reaches them is decided by the ports compose publishes.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): The registry and the machines are written with `safe_file` (whole after a power cut).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, step 4): a relay can run outside Docker beside Atlas (`Hestia-Atlas/link.py`). Env only for that: `HUB_PORT` (19001), `HUB_LAN_PORT` (19031), `HUB_LOCAL_ADDRESS` (empty = every address; there `127.0.0.1`, so the open door stays inside the computer), `HUB_DATA_DIR` (`/code/data`).

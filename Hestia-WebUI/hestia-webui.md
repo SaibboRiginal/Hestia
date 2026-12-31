@@ -61,7 +61,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
 | ANY | `/api/webui/plugins/{module}/call/{path}` | Plugin → its own module; 403 outside its `api_prefix` (the prefix without its last `/` is allowed) |
 | GET | `/api/ai/widgets?q=` · `/api/ai/dashboards` | Assistant tools `webui_widgets` / `webui_dashboards` (internal, via Hub) |
 | POST | `/api/ai/mcp` | Same tools as MCP JSON-RPC (`capabilities.mcp_endpoint`, domains system/settings); was `/mcp` before 2026-10-18 |
-| POST | `/api/webui/devices/ask` · `ask/{id}` | A new device asks to enter `{name, kind, client, key?}` → `{request_id, number, claim}`; then looks at its request `{claim, code?}` → `waiting` / `refused` / `approved` + token. The only two open to whoever is not recognised |
+| POST | `/api/webui/devices/ask` · `ask/{id}` | A new device asks to enter `{name, kind, client, key?}` → `{request_id, number, claim}`; then looks at its request `{claim, code?}` → `waiting` / `refused` / `code` (approved, the authenticator's code is missing) / `approved` + token. The only two open to whoever is not recognised |
+| POST | `/api/devices/answer/{id}` · `/api/devices/block/{id}` | The buttons of the notices (Hermes, through the Hub; internal network only): `{word, number}` answers a request, empty number = «It is not me»; block a device that entered |
 | GET · POST · PUT · DELETE | `/api/webui/devices…` | Devices and access: list, `first`, `waiting/{id}/approve\|refuse`, rename, `{id}/block`, `{id}/unblock`, remove, `telegram/resume`, `ticket`, `authenticator`, `authenticator/confirm` (see «Devices and access») |
 | POST | `/mcp` | **Public MCP door for external AIs** (`McpDoorController`): body + `Authorization: Bearer` → Hub → Hestia-MCP `/mcp/external` (token, scope, rate limit there); no WebUI login, always a token, also at home. GET/DELETE → 405 |
 | GET | `/.well-known/oauth-protected-resource[/mcp]` · `/.well-known/oauth-authorization-server` | OAuth metadata (`OAuthDoorController` → Hub → Hestia-MCP, with `X-Hestia-Public-Base`) |
@@ -431,8 +432,8 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   Personali → Assistente (generic Themis row). The drawer keeps `auto`.
 - Reasoning display (WebUI presentation, `webui.look.thinking`): hidden · **compact** ·
   detailed · live — default compact (was hidden, so nothing showed). `<chat-thinking [display]>`: compact closed,
-  detailed open with full reasoning and tool results, live open while working and closed when the answer comes;
-  a click wins. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
+  detailed open with full reasoning, live open while working and closed when the answer comes;
+  a click wins. A tool shows its name as people call it and how it went, never its raw answer. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
   The title says what is inside: «Ragionamento · N passi · M strumenti» only when the model really reasoned (N =
   reasoning steps), «Strumenti usati · M» when the trace holds tool calls alone; an empty frame is not a step
   (docs/work/2026-11-11-empty-reasoning).
@@ -592,10 +593,18 @@ Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `Devic
 - **Closed or open**: until a first device is recognised the house works as before (open at home, token from outside).
   «Recognise this device» closes it: from then on every device asks once, at home too, and Telegram's old login link no
   longer enters. Sessions opened inside Telegram stay.
-- **Entering**: the new device shows a two-digit number; a recognised one sees the same number and approves (a notice
-  says it). **The authenticator's code is asked only when an authenticator is linked** (a device asking from outside, an
-  approval from inside Telegram, a blocked one let in again, Telegram resumed). Without one a recognised device decides
-  alone; a session opened inside Telegram cannot. With no other device: a recovery code.
+- **Entering** (like Google's prompt; 2026-12-31): the new device shows a two-digit number. Yes comes from
+  - a recognised device: a window on every open page (`app-device-requests`, pushed as `ReceiveDevices`) or this page;
+  - Telegram: the notice carries three numbers and «It is not me». The right one lets it in, a wrong one refuses it. Only
+    Hestia's own containers can call `POST /api/devices/answer/{id}` and `/block/{id}` (`InternalNetworkGuard`), and the
+    answer carries a word known only to the notice. From outside at most six notices an hour; the pages show them all.
+- **Second step**: only with an authenticator linked, and then the NEW device types its code, once (`ask/{id}` answers
+  `code` until it is right): asked from outside home, said yes on Telegram, or a blocked device let in again. From then on
+  it is remembered. Without an authenticator nothing asks for a code.
+- **«Try another way»**: a request nobody answered enters with a recovery code; from outside the six digits alone are
+  refused, and five wrong ones close the request without stopping the owner's own check.
+- **Every entry is told** («A device entered», with «Block it»). A blocked or removed device loses its open pages at once
+  (`OpenPages`, the live connections of ChatHub, also what «Online» in the list comes from).
 - **One device, one line** (2026-12-31, dossier `docs/work/2026-12-31-device-access`): every tab of a browser is the same
   device (a tab refused with an old secret takes the one of the other tabs, and never deletes it); only the site's own 401
   (`access: "refused"`) sends to the login page, never a module's; the secret is also in an HttpOnly cookie that opens
@@ -890,7 +899,8 @@ with `Services/LogText.Line`, which keeps it on one line. The kind and the clien
 `.github/workflows/phone-app.yml` on GitHub Pages (`https://saibboriginal.github.io/Hestia/`), one fixed https address, only a
 door and never data. The pages are those of the installed Hestia:
 - `connect.js` (`index.html`): the first connection, once, on the home wifi (`?connect` opens it again: address, start over).
-- `hestia.js`, before the pages: finds Hestia (home `http://hestia.local:19015` first, then the way from outside), asks her to
+- `hestia.js`, before the pages: finds Hestia (home `http://hestia.local:19015` and her address as a number first, because many
+  phones do not find `.local` names, then the way from outside), asks her to
   prove who she is at that address (`GET /api/webui/app/about?ask=`, signed with her key, learned the first time and never
   changed), signs every request with the key of the device, downloads the site's files (`GET /api/webui/app/files`, signed list,
   each file checked) into the cache `hestia-site-<version>`; a new version is taken in the background and used at the next opening.
@@ -908,6 +918,12 @@ opens the bot (`t.me/<bot>?start=connect`). There, or with «connect me» writte
 opens the tunnel (`WayFromOutside`), and the signed address reaches the app by push (`POST /api/push/send` of Hermes) and by the
 button in the answer. From home «Get ready» opens it before going out (`POST /api/webui/app/way`). An address with another
 signature is ignored. Try it: `tools/cloud_test/flows_devices.py`.
+- `GET /connect` (open) leads to the app already pointing here: the way from outside, signed, and the home address as a number
+  only to who asks from home. It is the link to give for a phone or tablet (`app_link` of the tool `away_status`), and what the
+  button of the page opens.
+- **The address changes at every start of the tunnel** (a restart of the computer is enough): `WayFromOutside.FollowAsync`, with the
+  keepalive to the Hub, notices it and pushes the new one to the devices, only when an app is among them; the last told is in
+  `/app/data/way.txt` (`WEBUI_WAY_FILE`). Without notifications the app learns it at home, or with «Connect me».
 
 ## Copy on the device and queue (2026-12-24)
 
@@ -940,3 +956,5 @@ browser had saved is taken once.
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): State files (`TokenManager`, `DeviceRegistry`, `DoneOnce`) go through `SafeFile`. Setup: free voice services carry «Free», other programs for models are shown only when none is found.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `<hx-toast-host>` and `<hx-dialog-host>` live in the root of the app (`app.component.ts`), so messages and questions show also outside the shell (guided setup, sign-in).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): the places editor of the settings keeps the emoji a place got on the map of the houses (`icon`).

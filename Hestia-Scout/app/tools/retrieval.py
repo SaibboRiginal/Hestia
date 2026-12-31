@@ -4,7 +4,7 @@ import requests
 
 from domain.places import in_place
 from core.archive_client import ArchiveDown
-from domain.wish import has_all, money
+from domain.wish import has_all, has_words, money
 from tools.geocoding import GeocodingService, extract_city_from_text, haversine_km
 from tools.schemas import ModuleToolQueryRequest, RealEstateSearchRequest
 from hestia_common.i18n import t as tr, words  # fixed texts in the owner's language
@@ -61,6 +61,7 @@ class ScoutRetrievalService:
                 "elevator": specs.get("elevator"),
                 "balcony_or_terrace": specs.get("balcony_or_terrace"),
                 "garage_or_parking": specs.get("garage_or_parking"),
+                "floor": specs.get("floor"),
             },
         }
 
@@ -264,10 +265,10 @@ class ScoutRetrievalService:
             return ""
 
     def search(self, req: RealEstateSearchRequest) -> list[dict]:
-        return self.search_all(req)[0]
+        return self.search_all(req)[: req.limit]
 
-    def search_all(self, req: RealEstateSearchRequest) -> tuple[list[dict], int]:
-        """The best ``limit`` houses, and how many there are in all."""
+    def search_all(self, req: RealEstateSearchRequest) -> list[dict]:
+        """Every house that matches, best first: who shows fewer of them says how many there are."""
         # The houses the owner discarded and the sold ones stay out of every search (they still are on the page).
         entities = [e for e in self._fetch_archive_entities(req)
                     if str(e.get("user_flag") or "").strip().lower() != "discarded"
@@ -290,11 +291,12 @@ class ScoutRetrievalService:
             key=lambda entity: self._score_entity(entity, req, center_geo),
             reverse=True,
         )
-        return [self._compact_entity(entity) for entity in ranked[: req.limit]], len(ranked)
+        return [self._compact_entity(entity) for entity in ranked]
 
-    def display_of(self, items: list[dict]) -> dict:
+    def display_of(self, items: list[dict], total: int | None = None) -> dict:
         """Telegram card of a listing search (hestia_common.display): one line per house, link on the title."""
         from hestia_common.display import action, display, item
+        total = max(total or 0, len(items))
         rows = []
         for it in items[:20]:
             specs = it.get("specs") if isinstance(it.get("specs"), dict) else {}
@@ -302,12 +304,13 @@ class ScoutRetrievalService:
                              [self._fmt_price(it.get("price")), self._fmt_surface(specs.get("surface_m2")),
                               self._fmt_rooms(specs.get("rooms")), str(it.get("address") or "").strip()],
                              url=str(it.get("url") or "").strip()))
-        return display(tr("Available houses"), subtitle=tr("{0} found", len(items)) if items else "", items=rows,
+        return display(tr("Available houses"), subtitle=tr("{0} found", total) if items else "", items=rows,
                        lines=[] if rows else [tr("No house found.")],
-                       footer=tr("alt::and {0} more", len(items) - 20) if len(items) > 20 else "",
+                       footer=tr("alt::and {0} more", total - 20) if total > 20 else "",
                        actions=[action(tr("Search"), "scout_search", style="primary"), action(tr("Check emails"), "scout_fetch")])
 
-    def search_formatted(self, req: RealEstateSearchRequest, items: list[dict] | None = None, total: int = 0) -> str:
+    def search_formatted(self, req: RealEstateSearchRequest, items: list[dict] | None = None,
+                         total: int | None = None) -> str:
         """Return pre-formatted markdown with one [title](url) bullet per listing.
         The LLM can pass this through directly without needing to format links."""
         items = self.search(req) if items is None else items
@@ -325,8 +328,8 @@ class ScoutRetrievalService:
 
             energy = tr("energy class {0}", item["energy_class"]) if item.get("energy_class") else ""
             fees = tr("fees {0}/month", money(item["condo_fees_monthly_eur"])) if item.get("condo_fees_monthly_eur") else ""
-
-            detail_parts = [p for p in [price, surface, rooms, energy, fees, address] if p]
+            # what it has too: asked «which ones have a balcony», the answer must be able to say it
+            detail_parts = [p for p in [price, surface, rooms, energy, fees, address, *has_words(specs)] if p]
             detail = " · ".join(detail_parts) if detail_parts else ""
 
             if url:
@@ -337,5 +340,5 @@ class ScoutRetrievalService:
             else:
                 lines.append(f"• {title} — {detail}" if detail else f"• {title}")
 
-        more = "\n\n" + tr("These are {0} of {1} houses.", len(items), total) if total > len(items) else ""
-        return tr("🏠 **Available houses** ({0})\n\n", len(items)) + "\n\n".join(lines) + more
+        shown = str(len(items)) if (total or 0) <= len(items) else tr("{0} of {1}", len(items), total)
+        return tr("🏠 **Available houses** ({0})\n\n", shown) + "\n\n".join(lines)

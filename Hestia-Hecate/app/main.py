@@ -18,6 +18,7 @@ from providers.drive import DriveError, drive_files
 from zoneinfo import ZoneInfo
 from hestia_common import input_errors
 from hestia_common import recap as recap_contract
+from providers.maps import MOST_PLACES, MapsError, MapsService
 from providers.weather import WeatherError, WeatherService, recap_facts
 from schemas.calendar_events import CalendarEvent
 import devices_api
@@ -1093,6 +1094,39 @@ def gateway_calendar_ensure(body: dict):
 # ── Weather (Open-Meteo) ─────────────────────────────────────────────────────
 weather = WeatherService(places=lambda: hecate_settings.get(PERSONAL_PLACES) or [],
                          cache_minutes=lambda: hecate_settings.get(WEATHER_CACHE_MINUTES, 30))
+
+
+# ── Maps (free services on OpenStreetMap data: ``providers/maps.py``) ─────────
+maps = MapsService("data/maps.json")
+
+
+class MapPlace(BaseModel):
+    id: str = ""
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+
+
+class AroundRequest(BaseModel):
+    lat: float = Field(ge=-90, le=90)
+    lon: float = Field(ge=-180, le=180)
+    places: list[MapPlace] = Field(default_factory=list, max_length=MOST_PLACES)
+
+
+@app.post("/api/gateway/maps/around")
+def gateway_maps_around(req: AroundRequest):
+    """The real way (by car, on foot) from a point to the given places and to the nearest important services."""
+    return maps.around(req.lat, req.lon, [p.model_dump() for p in req.places])
+
+
+@app.get("/api/gateway/maps/find")
+def gateway_maps_find(q: str):
+    """The position of an address, to the street number."""
+    try:
+        found = maps.find(q)
+    except MapsError as exc:
+        logger.warning("event=maps_find_failed error=%s", exc)
+        raise HTTPException(status_code=502, detail=tr("The map does not answer now: try again in a moment."))
+    return {"status": "ok" if found else "not_found", **(found or {})}
 
 
 def _weather_call(fn, *args, **kwargs) -> dict:

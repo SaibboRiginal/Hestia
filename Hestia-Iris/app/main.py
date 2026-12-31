@@ -89,8 +89,9 @@ try:
                 "properties": {
                     "id": {"type": "string", "description": "Mail id"},
                     "text": {"type": "string", "description": "The answer, first person, as the owner would write it"},
+                    "why": {"type": "string", "description": "Why it is worth answering, one short sentence for the owner (not sent)"},
                 },
-                "required": ["id"],
+                "required": ["id", "why"],
             },
             handler=lambda **kw: {"status": "ok", "tool": "email_answer", "params": kw},
             title="Answer an email", method="POST", path="/api/email/answer",
@@ -123,8 +124,9 @@ try:
                     "to": {"type": "string", "description": "Recipient address"},
                     "subject": {"type": "string", "description": "Subject"},
                     "body": {"type": "string", "description": "Message body"},
+                    "why": {"type": "string", "description": "Why this email, one short sentence for the owner (not sent)"},
                 },
-                "required": ["to", "subject", "body"],
+                "required": ["to", "subject", "body", "why"],
             },
             handler=lambda **kw: {"status": "ok", "tool": "email_send", "params": kw},
             title="Write a message", method="POST", path="/api/email/send",
@@ -224,6 +226,7 @@ class EmailSendRequest(BaseModel):
     subject: str = ""
     body: str
     thread_id: str | None = None
+    why: str = ""                # the reason, shown to the owner on the card and never sent
     reply_to: str = ""           # id of the mail answered: address, subject and conversation come from it
 
 
@@ -403,7 +406,7 @@ def _prepare(req: EmailSendRequest) -> dict[str, Any]:
     elif req.thread_id and not subject.lower().startswith("re:"):
         subject = f"Re: {subject}"
     try:
-        outbox.prepare(to, subject, req.body, **more)
+        outbox.prepare(to, subject, req.body, why=req.why, **more)
     except OutboxError as exc:
         raise HTTPException(status_code=exc.status, detail=exc.detail)
     # ``confirm`` = «waiting for the owner» for the chat (no «Done»); the card itself is Hermes'.
@@ -629,6 +632,7 @@ def email_letter_done(req: DoneRequest) -> dict[str, Any]:
 class AnswerRequest(BaseModel):
     id: str
     text: str = ""
+    why: str = ""
 
 
 @app.post("/api/email/answer")
@@ -637,7 +641,7 @@ def email_answer(req: AnswerRequest) -> dict[str, Any]:
     text = req.text.strip() or next((r["text"] for r in email_letter_help(req.id)["replies"]), "")
     if not text:
         raise HTTPException(status_code=503, detail=tr("I couldn't prepare an answer, write it yourself"))
-    return _prepare(EmailSendRequest(reply_to=req.id, body=text))
+    return _prepare(EmailSendRequest(reply_to=req.id, body=text, why=req.why))
 
 
 @app.get("/api/email/box")

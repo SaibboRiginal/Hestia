@@ -1,12 +1,13 @@
 /**
  * <scout-map> — the houses on a street map (docs/work/2026-12-22-pages-redesign §3.7): a price for every house, the
- * owner's places as dark labels. Drag, wheel, pinch, + and −, arrow keys. The pictures of the map come from
+ * owner's places as dark labels with their icon, the favourites in red with a heart. Drag, wheel, pinch, + and −, arrow keys. The pictures of the map come from
  * OpenStreetMap, straight to the browser; nothing about the houses is sent there.
  */
 import { LitElement, css, html, nothing, plural, tokens, tr } from '@hestia/webui-sdk';
 
-export interface MapPoint { id: string; lat: number; lon: number; label: string; title?: string }
-export interface MapPlace { name: string; lat: number; lon: number }
+export interface MapPoint { id: string; lat: number; lon: number; label: string; title?: string; fav?: boolean }
+/** `id` = a pin of the owner: a touch tells `place`. */
+export interface MapPlace { id?: string; name: string; icon?: string; lat: number; lon: number }
 
 const TILE = 256, MIN = 5, MAX = 18;
 const TILES = 'https://tile.openstreetmap.org';       // external-name: the site's own address
@@ -15,8 +16,10 @@ const toX = (lon: number, z: number) => (lon + 180) / 360 * world(z);
 const toY = (lat: number, z: number) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world(z); };
 
 export class ScoutMap extends LitElement {
-  static properties = { points: { attribute: false }, places: { attribute: false }, active: {}, z: { state: true }, x: { state: true }, y: { state: true }, size: { state: true } };
+  static properties = { points: { attribute: false }, places: { attribute: false }, active: {}, placing: { type: Boolean, reflect: true }, z: { state: true }, x: { state: true }, y: { state: true }, size: { state: true } };
   declare points: MapPoint[]; declare places: MapPlace[]; declare active: string;
+  /** The next touch on the map is a point: it is told with `spot`. */
+  declare placing: boolean;
   /** Centre of the map in pixels of the whole world at zoom `z`. */
   declare z: number; declare x: number; declare y: number; declare size: [number, number];
   private fitted = '';
@@ -34,12 +37,14 @@ export class ScoutMap extends LitElement {
     .m::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
     .h { background: #fff; color: #13212b; box-shadow: 0 3px 12px rgba(20, 40, 60, .3); cursor: pointer; } .h:hover { z-index: 3; } .h:focus-visible { outline: 3px solid var(--focus-ring); }
     .h[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); z-index: 4; }
-    .p { background: #13212b; color: #fff; z-index: 2; pointer-events: none; }
+    .p { background: #13212b; color: #fff; z-index: 2; cursor: pointer; } .p:not(button) { pointer-events: none; } .p:focus-visible { outline: 3px solid var(--focus-ring); }
+    .h.fav { background: #d92d3a; color: #fff; z-index: 3; } .h.fav[aria-pressed=true] { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #d92d3a; }
+    :host([placing]) .all { cursor: crosshair; } :host([placing]) .m { pointer-events: none; opacity: .55; }
     .zoom { position: absolute; right: 12px; top: 12px; z-index: 5; display: grid; border-radius: 13px; overflow: hidden; background: #fff; box-shadow: 0 3px 12px rgba(20, 40, 60, .22); }
     .zoom button { width: 38px; height: 38px; border: 0; background: none; color: #13212b; font: 500 20px/1 var(--font-sans); cursor: pointer; } .zoom button:hover { background: #eef2f4; } .zoom button + button { border-top: 1px solid #e3e8eb; }
     .by { position: absolute; right: 0; bottom: 0; z-index: 5; font-size: 11px; padding: 3px 8px; background: rgba(255, 255, 255, .82); color: #44525c; border-radius: 9px 0 0; text-decoration: none; }
   `];
-  constructor() { super(); this.points = []; this.places = []; this.active = ''; this.z = 12; this.x = 0; this.y = 0; this.size = [0, 0]; }
+  constructor() { super(); this.points = []; this.places = []; this.active = ''; this.placing = false; this.z = 12; this.x = 0; this.y = 0; this.size = [0, 0]; }
 
   connectedCallback() {
     super.connectedCallback();
@@ -64,11 +69,11 @@ export class ScoutMap extends LitElement {
   /** Labels that would cover each other are one: «6 houses». */
   private groups(): MapPoint[][] {
     const out: { x: number; y: number; points: MapPoint[] }[] = [];
-    for (const p of this.points) {
+    for (const p of this.points.filter(q => !q.fav)) {
       const x = toX(p.lon, this.z), y = toY(p.lat, this.z), near = out.find(g => Math.abs(g.x - x) < 76 && Math.abs(g.y - y) < 36);
       if (near) near.points.push(p); else out.push({ x, y, points: [p] });
     }
-    return out.map(g => g.points);
+    return [...out.map(g => g.points), ...this.points.filter(q => q.fav).map(q => [q])];          // a favourite is never inside a group
   }
   /** Closer, until they part; houses at the same address: one after the other. */
   private spreadOut(g: MapPoint[]) {
@@ -85,7 +90,12 @@ export class ScoutMap extends LitElement {
     const dx = at[0] - this.size[0] / 2, dy = at[1] - this.size[1] / 2;
     this.x = (this.x + dx) * k - dx; this.y = (this.y + dy) * k - dy; this.z = z;
   }
-  private at(e: PointerEvent | WheelEvent): [number, number] { const r = this.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  private spot(e: MouseEvent) {
+    if (!this.placing || this.moved) return;
+    const [x, y] = this.at(e), n = world(this.z), px = this.x - this.size[0] / 2 + x, py = this.y - this.size[1] / 2 + y;
+    this.dispatchEvent(new CustomEvent('spot', { detail: { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * py / n))) * 180 / Math.PI, lon: ((px / n * 360) % 360 + 360) % 360 - 180 } }));
+  }
+  private at(e: MouseEvent): [number, number] { const r = this.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   private wheeled = 0;
   private wheel(e: WheelEvent) {
     e.preventDefault();
@@ -122,11 +132,12 @@ export class ScoutMap extends LitElement {
     if (w && this.fitted) for (let i = Math.floor(left / TILE); i * TILE < left + w; i++) for (let j = Math.max(0, Math.floor(top / TILE)); j < n && j * TILE < top + h; j++) tiles.push([i, j]);
     const put = (p: { lat: number; lon: number }) => `left:${Math.round(toX(p.lon, this.z) - left)}px;top:${Math.round(toY(p.lat, this.z) - top)}px`;
     return html`<div class="all" tabindex="0" role="group" aria-label=${tr('Map')} @wheel=${this.wheel} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up}
-        @keydown=${this.key} @dblclick=${(e: any) => this.zoom(1, this.at(e))}>
+        @keydown=${this.key} @click=${this.spot} @dblclick=${(e: any) => this.zoom(1, this.at(e))}>
         <div class="tiles">${tiles.map(([i, j]) => html`<img src="${TILES}/${this.z}/${((i % n) + n) % n}/${j}.png" alt="" draggable="false" referrerpolicy="origin"
           style="left:${Math.round(i * TILE - left)}px;top:${Math.round(j * TILE - top)}px">`)}</div>
-        ${this.fitted ? html`${this.places.map(p => html`<span class="m p" style=${put(p)}>${p.name}</span>`)}
-          ${this.groups().map(g => g.length === 1 ? html`<button class="m h" style=${put(g[0])} title=${g[0].title ?? nothing} aria-pressed=${g[0].id === this.active} @click=${() => { if (!this.moved) this.tell(g[0].id); }}>${g[0].label}</button>`
+        ${this.fitted ? html`${this.places.map(p => p.id ? html`<button class="m p" style=${put(p)} aria-label=${tr('Change the pin {0}', p.name)} @click=${() => { if (!this.moved) this.dispatchEvent(new CustomEvent('place', { detail: p.id })); }}>${p.icon} ${p.name}</button>`
+          : html`<span class="m p" style=${put(p)}>${p.icon} ${p.name}</span>`)}
+          ${this.groups().map(g => g.length === 1 ? html`<button class="m h ${g[0].fav ? 'fav' : ''}" style=${put(g[0])} title=${g[0].title ?? nothing} aria-pressed=${g[0].id === this.active} @click=${() => { if (!this.moved) this.tell(g[0].id); }}>${g[0].fav ? html`<hxk-icon name="heart" size="13"></hxk-icon> ` : nothing}${g[0].label}</button>`
             : html`<button class="m h many" style=${put({ lat: g.reduce((a, p) => a + p.lat, 0) / g.length, lon: g.reduce((a, p) => a + p.lon, 0) / g.length })} aria-pressed=${g.some(p => p.id === this.active)} @click=${() => this.spreadOut(g)}>${plural(g.length, 'house', 'houses')}</button>`)}` : nothing}</div>
       <div class="zoom"><button aria-label=${tr('Closer')} @click=${() => this.zoom(1)}>+</button><button aria-label=${tr('Farther')} @click=${() => this.zoom(-1)}>−</button></div>
       <a class="by" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;

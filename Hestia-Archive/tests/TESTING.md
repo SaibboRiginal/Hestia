@@ -50,3 +50,7 @@
 - `feedback_submit` handler creates its own `SessionLocal()` — not FastAPI `Depends` — since MCP calls run outside the request lifecycle.
 - Feedback records use `source_service="mcp"` to distinguish MCP-submitted grades from internal Oracle feedback submissions.
 - The handler defaults `quality_label` to `"mixed"` when not provided rather than rejecting the call.
+
+## Records read again (2026-12-31)
+
+`tests/test_read_again.py` (`unit`) ✅ PASSING: only what an older reader evaluated goes back in the queue.

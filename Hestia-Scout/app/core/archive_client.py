@@ -49,6 +49,13 @@ class ArchiveClient:
             logger.warning("event=vault_connection_failed Vault connection failed: %s", e)
         raise ArchiveDown("waiting emails not readable")
 
+    def read_again(self, domain: str, reader: int) -> int:
+        """Puts the emails an older reader went through back in the queue. ``ArchiveDown`` when it does not answer."""
+        answer = self._route_archive("POST", f"api/archive/{domain}/read-again", query={"reader": reader})
+        if not isinstance(answer, dict) or "reopened" not in answer:
+            raise ArchiveDown("old emails not reopened")
+        return int(answer["reopened"])
+
     def save_evaluation(self, record_id: int, evaluation: dict) -> bool:
         """Sends the graded homework back to the Vault."""
         payload = {"evaluation": evaluation}

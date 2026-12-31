@@ -3,7 +3,7 @@ import { ButtonComponent, IconComponent } from '../../ui';
 import { CentralSettingsApi } from './central-settings.api';
 import { tr, TrPipe } from '../../core/i18n';
 
-export interface Place { id: string; name: string; address: string; kind: 'home' | 'work' | 'other'; lat?: number; lon?: number }
+export interface Place { id: string; name: string; address: string; kind: 'home' | 'work' | 'other'; icon?: string; lat?: number; lon?: number }
 
 const KINDS: { value: Place['kind']; label: string; icon: string }[] = [
   { value: 'home', label: tr('Home'), icon: 'home' }, { value: 'work', label: tr('Work'), icon: 'briefcase' },
@@ -90,6 +90,7 @@ export class PlacesEditorComponent implements OnInit {
     return (Array.isArray(v) ? v : []).filter(x => x && typeof x === 'object').map((x: any) => ({
       id: String(x.id || ''), name: String(x.name || ''), address: String(x.address || ''),
       kind: (['home', 'work', 'other'].includes(x.kind) ? x.kind : 'other') as Place['kind'],
+      ...(x.icon ? { icon: String(x.icon) } : {}),                 // chosen on the map of the houses: kept
       ...(typeof x.lat === 'number' && typeof x.lon === 'number' ? { lat: x.lat, lon: x.lon } : {}),
     }));
   }

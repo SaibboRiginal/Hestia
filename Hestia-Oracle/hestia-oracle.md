@@ -17,7 +17,7 @@ The conversational AI brain of Hestia. Receives messages from interface services
 ### Universal LLM Connector — providers, chains, use cases (dossier `docs/work/2026-10-19-oracle-blocks`)
 Three object settings (Themis, live; edited on the page **Models**, below):
 - **Providers** `oracle.providers` = `{name: {type, label, url}}`. Type = the standard it speaks: `ollama`,
-  `openai` (any OpenAI-compatible server: llama-server, vLLM, DeepSeek, OpenRouter), `anthropic` (Anthropic API or a
+  `openai` (any OpenAI-compatible server: Strata, llama-server, vLLM, DeepSeek, OpenRouter), `anthropic` (Anthropic API or a
   compatible endpoint), `gemini`, `claude_cli` (Claude subscription through the `claude` CLI). Defaults: `ollama`
   (address from infra `OLLAMA_URL`), `llamacpp` (llama-server `http://host.docker.internal:8080/v1`), `gemini`,
   `deepseek`, `claude-api`, `claude`. **Keys only in env** as `ORACLE_KEY_<NAME>` (upper-case, non-alphanumerics → `_`,
@@ -374,7 +374,8 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 - **Changes with undo** (Cindy 13): after `final`, a `changes` frame lists the successful writes of the turn
   (`{tool, title, detail, undo {tool, args, label}}`); `undo` comes from the module's write result
   (`hestia_common.mcp_helpers.undo("finance_delete", id=…)`). Clients show «Cancel» per change and call the undo
-  tool through Hestia-MCP.
+  tool through Hestia-MCP. `title` is the tool as people call it, `detail` what the owner named in the call (title, name,
+  text…): never the tool's raw answer.
 - **Goal of a conversation** (Cindy 23, `core/services/conversation_goal.py`): «Goal…» at the start of a
   message (or tool `goal_set`) fixes a goal; after each answer to the owner the loop works on it for
   `oracle.goal.rounds_per_answer` rounds (at most `oracle.goal.rounds` in all), emits `goal.progress`
@@ -813,11 +814,22 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   error items kept; logs head + errors + tail). Budget `agent_loop.tool_result_budget` = 4 % of the answering
   model's window (floor 800, ceiling 24,000 chars; 16k ≈ 2,000); no setting. A shortened result says so and gives `result_more(ref="rN", part=2)`:
   a turn tool (always present when the turn has tools) that reads the whole copy kept for the turn, no new call to
-  the module. Stubbed old results point to it too. Prompt JSON (module entities, notification payloads) has no indent.
+  the module. Stubbed old results point to it too. **Limits next to the result** (`agent_loop.result_limits`, every reading tool of
+  every module, the external engine too): a list says which filters it was called with («not everything»), an empty one that
+  it does not prove the thing does not exist. **One answer**: the text written after the tools is the answer; the final prompt is
+  asked only when it is empty. The `thinking` frames of a tool carry its `title`. Prompt JSON (module entities, notification payloads) has no indent.
 - **Type `openai`** — "Compatibile OpenAI" (llama-server, vLLM, DeepSeek, OpenRouter): address in the provider
   (`…/v1`, default `llamacpp` = `http://host.docker.internal:8080/v1`), optional key `ORACLE_KEY_<NAME>`. Static prompt
   part goes in the system message; `cache_prompt` (setting `oracle.provider.openai.cache_prompt`) for llama-server;
   quick mode sends `chat_template_kwargs.enable_thinking=false`; native tools, SSE stream, images, `/embeddings`.
+  A computer that is off is passed over after 5 seconds (`llm_providers.CONNECT_SEC`, Ollama too): only the answer has
+  the whole timeout.
+- **Strata** (dossier `docs/work/2026-12-31-strata`) — a type `openai` block (`llm_providers.is_strata`: its name or its
+  port) on the computer with the graphics card, never on the Raspberry. No key is needed when the PC's firewall lets in
+  only the Hestia computer; one that is set is typed on the page Models (the program is shown as «It wants its key»). The chat mode becomes its `reasoning_effort` (quick `none`,
+  automatic `low`, thinking `high`), because without one it thinks at the highest at every answer. It has no embeddings:
+  the memory search stays on its own model (Ollama). `tools/model_bench` compares its models on Italian requests with
+  Oracle's real tools.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over
@@ -924,7 +936,8 @@ The setup shows the page Models itself, so the choices are saved there at once. 
 
 - `runtimes(vram_gb, hosts)`: the programs for local models at home, found by asking their usual port on the same host as
   Ollama (`host.docker.internal`) and on each other computer of `hosts` (e.g. Hestia on a Raspberry, the models on the
-  PC): Ollama (11434), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000). Hestia keeps no model list for them:
+  PC): Ollama (11434), Strata (its app 47831, shared on the home network 47832; started from the terminal 8080, told from
+  llama.cpp by its `/health`), LM Studio (1234), Jan (1337), llama.cpp (8080), vLLM (8000). Hestia keeps no model list for them:
   the program knows. `CATALOG` (no video card → `gemma4:e4b`; 6–11 GB → `qwen3:8b`; 12 GB+ → `qwen3:14b`) holds the
   advised ones (`recommend`), none when the memory cannot hold it.
 - `test(provider)`: spends no tokens: it reads the service's model list with its key (Gemini `v1beta/models`,

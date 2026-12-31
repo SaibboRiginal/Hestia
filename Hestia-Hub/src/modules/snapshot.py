@@ -18,7 +18,7 @@ from hestia_common import safe_file
 
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
-SNAPSHOT_PATH = Path("/code/data/registry.json")   # volume ./Hestia-Hub/data:/code/data
+SNAPSHOT_PATH = Path(os.getenv("HUB_DATA_DIR") or "/code/data") / "registry.json"   # volume ./Hestia-Hub/data:/code/data
 SNAPSHOT_VERSION = 1
 MAX_AGE_SECONDS = 24 * 3600.0     # older heartbeats are not restored (read before Themis can answer)
 REFRESH_WRITE_INTERVAL = 30.0     # heartbeat-only changes are written at most this often (SD card)

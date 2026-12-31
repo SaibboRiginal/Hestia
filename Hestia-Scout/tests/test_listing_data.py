@@ -182,12 +182,103 @@ def test_a_lift_the_listing_denies_is_a_no_and_not_a_question():
 def test_the_assistant_gets_every_house_and_knows_how_many_there_are(monkeypatch):
     from tools.retrieval import ScoutRetrievalService
     from tools.schemas import RealEstateSearchRequest
-    rows = [{"entity_id": f"https://x.test/{i}", "title": f"Casa {i}", "energy": {"energy_class": "C"}} for i in range(45)]
+    rows = [{"entity_id": f"https://x.test/{i}", "title": f"Casa {i}", "energy": {"energy_class": "C"},
+             "pricing": {"condo_fees_monthly_eur": 80}} for i in range(45)]
     service = ScoutRetrievalService("", "d", None)
     monkeypatch.setattr(service, "_fetch_archive_entities", lambda _req: rows)
-    items, total = service.search_all(RealEstateSearchRequest(limit=50))
-    assert (len(items), total) == (45, 45)
-    req = RealEstateSearchRequest()
-    items, total = service.search_all(req)
-    text = service.search_formatted(req, items, total)
-    assert (len(items), total) == (12, 45) and "45" in text and "C" in text
+    assert len(service.search(RealEstateSearchRequest())) == 45          # the list is all of them
+    req = RealEstateSearchRequest(limit=12)
+    found = service.search_all(req)
+    text = service.search_formatted(req, found[: req.limit], len(found))
+    assert "12 di 45" in text and text.count("classe energetica C") == 12 and "80 €" in text
+
+
+# ── the emails already read are read again, once ─────────────────────────────
+@pytest.mark.parametrize("fresh", [False, True])      # True: a new email about the same houses waits too
+def test_an_old_email_gives_its_photo_and_new_houses_but_no_old_price_and_no_notice(monkeypatch, fresh):
+    from worker import runner
+    other = "https://www.idealista.it/immobile/8"
+    src = "https://img4.idealista.it/blur/x/id.pro.it.image.master/{}.jpg"
+    body = "".join(f'<a href="{url}/"><img src="{src.format(n)}">Casa bella con giardino</a> {price} euro<br>'
+                   for url, n, price in ((IDE, 1, "300.000"), (other, 2, "150.000")))
+    short = "".join(f'<a href="{url}/">Casa</a> {price} euro<br>' for url, price in ((IDE, "190.000"), (other, "150.000")))
+    known = {IDE: {"entity_id": IDE, "domain": "d", "status": "active", "payload": {"url": IDE, "price": 200000}}}
+    done, told = {}, []
+
+    class Vault(_Vault):
+        def get_unevaluated(self, domain):
+            return [] if done else [{"id": 1, "payload": {"title": "", "body": body, "ai_evaluation": {"status": "parsed"}}}] + (
+                [{"id": 2, "payload": {"title": "", "body": short}}] if fresh else [])
+
+        def get_entity_map(self, domain, status="active", **_kw):
+            return known if status == "active" else {}
+
+        def save_evaluation(self, record_id, evaluation):
+            done[record_id] = evaluation
+            return True
+
+    class Brain:
+        def evaluate(self, _text):
+            return {"raw_response": json.dumps([{"entity_id": u, "payload": {"url": u, "price": p}} for u, p in ((IDE, 300000), (other, 150000))]),
+                    "model_used": "m"}
+    w = runner.ScoutWorker.__new__(runner.ScoutWorker)
+    w.target_domain, w._cycle_counter, w._llm_failures, w.vault = "d", 0, {}, Vault()
+    w.brain, w.geocoder, w.status_updater = Brain(), None, type("S", (), {"check_and_update": lambda *_a, **_k: False})()
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda key, floor=None: 5 if key == runner.scout_settings.BATCH_MAX_SIZE else 0)
+    monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: False))
+    monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
+    monkeypatch.setattr(runner.ScoutWorker, "_publish_entity_event", lambda self, entity_id, payload: told.append(entity_id) or True)
+    assert w.run_cycle() == 0 and done[1]["reader"] == runner.MAIL_READER
+    sent = {}
+    for b in w.vault.sent:
+        sent.setdefault(b["entity_id"], {}).update(b["payload"])
+    assert sent[IDE]["image"] == src.format(1)
+    assert sent[IDE].get("price") == (190000 if fresh else None)            # never the price of the old email
+    assert sent[other]["price"] == 150000 and sent[other]["image"] == src.format(2)
+    assert sorted(told) == ([IDE, other] if fresh else [])      # the first one costs less today, the second is new
+
+
+def test_old_emails_are_reopened_once_and_again_only_after_a_failure():
+    from core.archive_client import ArchiveDown
+    from worker import runner
+    answers = [ArchiveDown("x"), 6]
+
+    class Vault:
+        def read_again(self, _domain, reader):
+            assert reader == runner.MAIL_READER
+            answer = answers.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+    w = runner.ScoutWorker.__new__(runner.ScoutWorker)
+    w.target_domain, w.vault = "d", Vault()
+    for _ in range(3):
+        w.reopen_old_mails()
+    assert answers == []
+
+
+def test_a_site_that_blocks_does_not_stop_the_other(monkeypatch):
+    from worker import runner
+    houses = [f"https://www.immobiliare.it/annunci/{n}" for n in range(5)] + [IDE]
+    asked = []
+
+    def page(payload, **_kw):
+        asked.append(payload["url"])
+        return {**payload, "pending_steps": {"listing_content_enrichment": payload["url"] != IDE}}
+    rows = [{"entity_id": u, "domain": "d", "status": "active", "created_at": "2026-12-01", "payload":
+             {"url": u, "title": "Casa", "price": 1, "location": {"lat": 1.0, "lon": 1.0}, "pending_steps": {"listing_content_enrichment": True}}} for u in houses]
+
+    class Vault(_Vault):
+        def get_entity_records(self, *_a, **_k):
+            return rows
+
+        def cleanup_entities(self, *_a, **_k):
+            return {}
+    w = runner.ScoutWorker.__new__(runner.ScoutWorker)
+    w.target_domain, w.vault, w.geocoder = "d", Vault(), None
+    monkeypatch.setattr(runner, "enrich_payload_from_listing", page)
+    monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
+    monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: True))
+    monkeypatch.setattr(runner.ScoutWorker, "_publish_entity_event", lambda *_a, **_k: True)
+    w.reconcile_entities()
+    assert len([u for u in asked if "immobiliare" in u]) == 3 and IDE in asked

@@ -1321,7 +1321,7 @@ components:
           type: string
         limit:
           type: integer
-          default: 12
+          default: 50
           minimum: 1
           maximum: 50
         city:
@@ -2065,6 +2065,18 @@ paths:
       responses:
         "200":
           description: List of records
+
+  /api/archive/{domain}/read-again:
+    post:
+      tags: [Archive — Records]
+      summary: Reopen the records an older reader evaluated
+      servers:
+        - url: http://localhost:19002
+      parameters:
+        - {name: domain, in: path, required: true, schema: {type: string}}
+        - {name: reader, in: query, required: true, schema: {type: integer}, description: "reopens what has ai_evaluation.reader below this, or none"}
+      responses:
+        "200": {description: "{status, reopened}"}
 
   /api/archive/{record_id}:
     patch:
@@ -3624,6 +3636,30 @@ paths:
       responses:
         "200": {description: "OK"}
 
+  /api/gateway/maps/around:
+    post:
+      tags: [Hecate]
+      summary: "The real way (car, foot) from a point to the given places and to the nearest supermarket, pharmacy, station, gym, hospital (OpenStreetMap, kept)"
+      servers:
+        - url: http://localhost:19003
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [lat, lon], properties: {lat: {type: number}, lon: {type: number}, places: {type: array, items: {type: object, required: [lat, lon], properties: {id: {type: string}, lat: {type: number}, lon: {type: number}}}}}}
+      responses:
+        "200": {description: "{complete, places[], services[]}"}
+
+  /api/gateway/maps/find:
+    get:
+      tags: [Hecate]
+      summary: "The position of an address, to the street number"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status: ok|not_found, lat, lon, label}"}
+
   /api/gateway/garmin/status:
     get:
       tags: [Hecate]
@@ -4051,6 +4087,7 @@ paths:
               properties:
                 id: {type: string, description: Mail id}
                 text: {type: string}
+                why: {type: string, description: "Why it is written, in one line: shown to the owner on the card, never sent"}
       responses:
         "200": {description: "{status: waiting_confirmation, sent: false, message}"}
         "503": {description: No answer prepared}
@@ -4093,6 +4130,9 @@ paths:
                 reply_to:
                   type: string
                   description: Id of the mail answered (address, subject and conversation come from it)
+                why:
+                  type: string
+                  description: "Why it is written, in one line: shown to the owner on the card, never sent"
       responses:
         "200":
           description: "{status: waiting_confirmation, sent: false, message}"
@@ -5088,7 +5128,7 @@ paths:
       parameters:
         - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house (comma separated, at most 4)"}
       responses:
-        "200": {description: "{status, found[{name,label,url,host,type,configured,models}], programs[{name,label,site}]} (models = how many; programs = the ones to install, only when none answers)"}
+        "200": {description: "{status, found[{name,label,url,host,type,configured,locked,models}], programs[{name,label,site}]} (models = how many; locked = it wants its key first; programs = the ones to install, only when none answers)"}
 
   /oracle/api/embed:
     post:
@@ -7800,6 +7840,140 @@ paths:
       responses:
         "200": {description: "{status, house, mark, visit_at}"}
 
+  /api/scout/unread-pages:
+    post:
+      tags: [Scout]
+      summary: "Agenda (every half hour): the listings whose page nobody could open are read when Atlas answers again"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{status: started|busy|nothing|atlas_away|off, waiting}"}
+
+  /api/scout/opened-page:
+    post:
+      tags: [Scout]
+      summary: "A listing the owner opened in their own browser, handed over by Atlas: its house is completed or joins the list"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
+      responses:
+        "200": {description: "{status: started, house}"}
+        "422": {description: Not a listing of a known site}
+
+  /api/scout/pins:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_pin_set: put or change a pin of the owner on the map of the houses"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}, address: {type: string}, icon: {type: string, description: One emoji}, new_name: {type: string}}}
+      responses:
+        "200": {description: "{status, pin, icon, address, new} or {status: error, message}"}
+
+  /api/scout/pins/remove:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_pin_remove: take a pin off the map"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}}}
+      responses:
+        "200": {description: "{status, removed} or {status: error, message, pins}"}
+
+  /api/ui/pins:
+    post:
+      tags: [Scout]
+      summary: "Put or change a pin (empty id = a new one). The pins are the owner's saved places"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {id: {type: string}, name: {type: string}, icon: {type: string}, address: {type: string}, kind: {type: string, enum: [home, work, other]}, lat: {type: number}, lon: {type: number}}}
+      responses:
+        "200": {description: "The pins"}
+
+  /api/ui/pins/{pin_id}:
+    parameters:
+      - {name: pin_id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [Scout]
+      summary: "Take a pin away"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "The pins"}
+
+  /api/ui/roads:
+    put:
+      tags: [Scout]
+      summary: "Real distances on or off (setting scout.roads.enabled): positions go to free OpenStreetMap services"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [on], properties: {on: {type: boolean}}}
+      responses:
+        "200": {description: "{on}"}
+
+  /api/ui/listings/{key}/roads:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Scout]
+      summary: "The real way from the house to the pins and to the nearest important services"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{state: ok|off|no_position|error, complete, places[{name, icon, lat, lon, car{km, min}, foot{km, min}}], services[]}"}
+
+  /api/scout/tastes:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_taste: what counts for the owner in a house; without side it only reads"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {about: {type: string}, side: {type: string, enum: [plus, minus, neutral, forget]}}}
+      responses:
+        "200": {description: "{status, tastes{plus[], minus[], neutral[]}} or {status: error, message}"}
+
+  /api/ui/tastes:
+    put:
+      tags: [Scout]
+      summary: "What counts for the owner in a house, for the opinion on every house (empty side = forget it)"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [about], properties: {about: {type: string, maxLength: 40}, side: {type: string, enum: [plus, minus, neutral, ""]}}}
+      responses:
+        "200": {description: "{plus[], minus[], neutral[]}"}
+
+  /api/ui/listings/{key}/opinion:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Scout]
+      summary: "What the assistant thinks of the house, kept while its facts stay; thinking = ask again in some seconds"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{state: ok|thinking|error, short, for[{text, about}], against[{text, about}], doubts[], ask[], opinion, message}; thinking can carry the opinion of before"}
+
   /api/ui/overview:
     get:
       tags: [Scout]
@@ -7807,7 +7981,7 @@ paths:
       servers:
         - url: http://localhost:19006
       responses:
-        "200": {description: "{todo, just_right, favorite, visit, outside, discarded, today, today_kept, wish, places}"}
+        "200": {description: "{todo, just_right, favorite, visit, outside, discarded, today, today_kept, wish, places, pin_icons, roads}"}
 
   /api/ui/wish:
     put:
@@ -7991,7 +8165,7 @@ paths:
               $ref: "#/components/schemas/RealEstateSearchRequest"
       responses:
         "200":
-          description: "{text (one line per house, linked), domain, count, total (all that match), display (Telegram card)}"
+          description: "{text (one line per house, linked, with what it has), domain, count (given here), total (how many match), display (Telegram card)}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  CHRONOS — 19007
@@ -8797,6 +8971,15 @@ paths:
       responses:
         "200": {description: "{this{role, hardware}, nodes[], brain_on}"}
 
+  /api/setup/address:
+    get:
+      tags: [Hephaestus]
+      summary: "This machine's address in the home network, as the installer read it (for the app of phone and tablet)"
+      servers:
+        - url: http://localhost:19010
+      responses:
+        "200": {description: "{lan_ip} (empty = not known)"}
+
   /api/setup/machines/pair:
     post:
       tags: [Hephaestus]
@@ -8916,7 +9099,7 @@ paths:
       servers:
         - url: http://localhost:19010
       responses:
-        "200": {description: "{on, url, phase (start|download|address|ready|error), detail?}"}
+        "200": {description: "{on, url, app_link? (the phone app already pointing here), phase (start|download|address|ready|error), detail?}"}
     post:
       tags: [Hephaestus]
       summary: "Turn the Cloudflare quick tunnel to the WebUI on or off; on answers at once, a thread downloads the cloudflared image (a job in Download) and starts it, GET tells the phase"
@@ -12531,6 +12714,23 @@ paths:
         "200": {description: "{reused, access_id, client_id, redirect_uri, code_challenge, scope, tools, name, expires_days, resource, expires_at}"}
         "404": {description: Unknown code}
 
+  /api/fetch/opened:
+    post:
+      tags: [Atlas]
+      summary: "A page the owner opened in their own browser, handed over by the extension of this computer"
+      servers:
+        - url: http://localhost:19030
+          description: Atlas (on the host PC)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [url, html], properties: {url: {type: string}, html: {type: string}}}
+      responses:
+        "200": {description: "{status: started | check}"}
+        "403": {description: Only the extension of this computer}
+        "422": {description: Not a site Hestia reads}
+        "502": {description: Hestia did not take the page}
+
   /api/web/search:
     get:
       tags: [Atlas]
@@ -14357,14 +14557,25 @@ paths:
       responses:
         "200": {description: "{signed, sign, key}; signed = JSON {kind: files, version, files: [[path, sha256, size]]}"}
 
+  /connect:
+    get:
+      tags: [WebUI]
+      summary: "Open: leads to the published phone app, already pointing to this Hestia (the way from outside, signed; the home address only to who asks from home)"
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: lang, in: query, required: false, schema: {type: string, enum: [it, en]}}
+      responses:
+        "302": {description: "to the app"}
+
   /api/webui/app/way:
     get:
       tags: [WebUI]
-      summary: "Phone app: signed address of the way from outside home (null = closed) and the bot's name"
+      summary: "Phone app: signed address of the way from outside home (null = closed), the bot's name, the address at home as a number"
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{way: {signed, sign} | null, bot}"}
+        "200": {description: "{way: {signed, sign} | null, bot, home}"}
     post:
       tags: [WebUI]
       summary: "Phone app: opens the way from outside home (waits up to 40 s)"
@@ -14396,13 +14607,13 @@ paths:
     post:
       tags: [WebUI]
       summary: What became of the request (no token required)
-      description: "Body {claim, code?}. code = authenticator or recovery code, when no other device can approve."
+      description: "Body {claim, code?}. code = the authenticator's, once approved (status code); before, a recovery code (at home also the authenticator's)."
       servers:
         - url: http://localhost:19015
       parameters:
         - {name: id, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{status: waiting | refused | approved, device_id?, token?}"}
+        "200": {description: "{status: waiting | refused | code (approved, the code is missing) | approved, device_id?, token?}"}
         "403": {description: "the code is not right, or it was already used"}
         "404": {description: "expired: ask again"}
   /api/webui/devices/back:
@@ -14422,13 +14633,38 @@ paths:
       servers:
         - url: http://localhost:19015
       responses:
-        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, devices, waiting}"}
+        "200": {description: "{me, how, closed, authenticator, recovery_left, telegram_stopped, bot, devices (with online), waiting}"}
+  /api/devices/answer/{id}:
+    post:
+      tags: [WebUI]
+      summary: A button of the notice «A new device asks to enter» (internal network only)
+      description: "Body {word, number}. The right number approves, a wrong or empty one refuses."
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "already answered or expired"}
+  /api/devices/block/{id}:
+    post:
+      tags: [WebUI]
+      summary: The button «Block it» of the notice «A device entered» (internal network only)
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{message}"}
+        "403": {description: "not from Hestia's own containers"}
+        "409": {description: "no longer in the list"}
   /api/webui/devices/{path}:
     post:
       tags: [WebUI]
       summary: Everything else of Devices and access
       description: >-
-        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {code?, same?: a device of can_be} · waiting/{id}/refuse ·
+        first {name, kind} (this one, when none is recognised) · waiting/{id}/approve {same?: a device of can_be} · waiting/{id}/refuse ·
         {id}/block {telegram, tunnel, others} · {id}/unblock {code?} · {id}/join {with} · telegram/resume {code?} (code only when an authenticator is linked) · ticket (one-use, 60 s, for
         the chat's WebSocket) · authenticator {code?} · authenticator/confirm {code} → {recovery}. PUT {id} {name} renames,
         DELETE {id} removes.

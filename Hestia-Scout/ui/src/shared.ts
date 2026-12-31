@@ -8,15 +8,28 @@ export interface Listing {
   image: string; status: string; status_label: string; flag: '' | 'favorite' | 'discarded';
   source: string; created_at: string | null; updated_at: string | null;
   lat: number | null; lon: number | null; visit_at: string; was: { price: number; at: string } | null;
-  fits: boolean; just_right: boolean; checks: Check[]; note: { tone: string; text: string } | null;
+  page_read: boolean; fits: boolean; just_right: boolean; checks: Check[]; note: { tone: string; text: string } | null;
   area: { city: string; count: number; ppm2: number } | null;
 }
 export interface Check { state: 'yes' | 'no' | 'ask'; text: string }
 export interface Wish { towns: string[]; price_max: number; rooms_min: number; surface_min: number; must: string[] }
 export interface Overview {
-  todo: number; just_right: number; favorite: number; visit: number; outside: number; discarded: number;
-  today: number; today_kept: number; wish: Wish; places?: { name: string; kind: string; lat: number; lon: number }[];
+  todo: number; just_right: number; favorite: number; visit: number; outside: number; discarded: number; to_complete: number;
+  today: number; today_kept: number; wish: Wish; places?: Pin[]; pin_icons?: string[]; roads?: boolean;
 }
+/** A place of the owner on the map. `exact` false: only its town is known, so no way is measured to it. */
+export interface Pin { id: string; name: string; icon: string; kind: string; address: string; lat: number; lon: number; exact: boolean }
+export interface Way { km: number; min: number }
+export interface Roads {
+  state: 'ok' | 'off' | 'no_position' | 'error'; complete?: boolean;
+  places?: (Pin & { car: Way | null; foot: Way | null })[];
+  services?: { kind: string; name: string; icon: string; lat: number; lon: number; car: Way | null; foot: Way | null }[];
+}
+/** A reason of the opinion and its general topic: the owner says on the topic if it counts for them. */
+export interface Reason { text: string; about: string }
+export type Side = 'plus' | 'minus' | 'neutral';
+export type Tastes = Record<Side, string[]>;
+export interface Opinion { state: 'ok' | 'thinking' | 'error'; short?: string; for?: Reason[]; against?: Reason[]; doubts?: string[]; ask?: string[]; opinion?: string; message?: string }
 export interface ListingDetail extends Listing {
   summary: string; images: string[]; features: string[];
   characteristics: Record<string, string>; heating: string | null; year_built: number | null;
@@ -25,8 +38,12 @@ export interface ListingDetail extends Listing {
   energy_class: string | null; consumption_kwh_m2: number | null; certificate: string | null; climatization: string | null;
   property_type: string | null; total_floors: number | null; kitchen: string | null; furnished: string | null; exposure: string | null;
   availability: string | null; usable_surface_m2: number | null; land_m2: number | null; price_max: number | null; heating_expenses: string | null;
-  plans: string[]; videos: string[]; surfaces: { name: string; surface_m2: number | null; floor: string | null }[]; page_read: boolean;
-  points: Check[]; ask: string[]; places: string[]; message: string;
+  plans: string[]; videos: string[]; surfaces: { name: string; surface_m2: number | null; floor: string | null }[];
+  lift: boolean | null; points: Check[]; ask: string[]; message: string;
+  contract: string | null; ownership: string | null; occupancy: string | null; garage: string | true | null; balconies: string | true | null;
+  terrace: string | true | null; garden: string | true | null; cellar: string | true | null; windows?: string; works_done?: string;
+  /** What comes from the text of the listing, not from its data: field → the words it was read from. */
+  read: Record<string, string>; missing: string[]; text_read: boolean; tastes: Tastes;
 }
 export interface Stats {
   total: number; new: number; favorites: number; discarded: number; available: number;

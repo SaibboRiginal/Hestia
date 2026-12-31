@@ -5,7 +5,7 @@
  * asked (`hestia.js`), which signs it and sends it to home or to the way from outside. */
 importScripts('store.js');
 const BASE = new URL('./', self.registration.scope).pathname;
-const OWN = 'hestia-door-v1', DATA = 'hestia-data-v1', PICTURES = 'hestia-pictures-v1', STATE = 'hestia-state';
+const OWN = 'hestia-door-v2', DATA = 'hestia-data-v1', PICTURES = 'hestia-pictures-v1', STATE = 'hestia-state';
 const FILES = ['index.html', 'google.html', 'google.js', 'connect.js', 'connect.css', 'hestia.js', 'store.js', 'app.webmanifest', 'locales/it.json', 'locales/it.webmanifest', 'icon-192.png', 'icon-512.png', 'permission.svg'];
 
 self.addEventListener('install', e => {

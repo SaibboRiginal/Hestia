@@ -41,6 +41,8 @@ WISH_SURFACE = "scout.wish.surface_min"
 WISH_MUST = "scout.wish.must"
 WISH_KEYS = {"towns": WISH_TOWNS, "price_max": WISH_PRICE, "rooms_min": WISH_ROOMS, "surface_min": WISH_SURFACE,
              "must": WISH_MUST}
+ROADS_ENABLED = "scout.roads.enabled"
+TASTE_KEYS = {"plus": "scout.tastes.plus", "minus": "scout.tastes.minus", "neutral": "scout.tastes.neutral"}
 PLACES = "themis.personal.places"
 
 DEFAULT_SENDERS = ["nonrispondere@idealista.it", "noreply@notifiche.immobiliare.it"]  # external-name: the site's own address
@@ -59,6 +61,14 @@ settings.declare([
             options=[("balcony", "Balcony or terrace"), ("lift", "Lift"), ("parking", "Garage or parking space"),
                      ("upstairs", "Not on the ground floor")],
             help="Houses that have these things come first; what the listing does not say is a question for the agency."),
+    setting(TASTE_KEYS["plus"], "What is a plus for you", "list", [], group="Your tastes", order=-5,
+            help="Things that count in favour of a house, one per line (for example: afternoon sun). The opinion on every house follows them."),
+    setting(TASTE_KEYS["minus"], "What is a minus for you", "list", [], group="Your tastes", order=-4,
+            help="Things that count against a house, one per line."),
+    setting(TASTE_KEYS["neutral"], "What does not count for you", "list", [], group="Your tastes", order=-3,
+            help="Things that are no reason for you, neither in favour nor against, one per line."),
+    setting(ROADS_ENABLED, "Real distances along the streets", "bool", False, group="Distances", order=0,
+            help="For the house you open: how long it takes to your places and to the nearest shops and services. The positions, never the names, go to free services on OpenStreetMap data (routing.openstreetmap.de and overpass-api.de), that keep a log of the requests; your places are rounded to about 100 metres."),
     setting(MAIL_SENDERS, "Listing senders", "list", list(DEFAULT_SENDERS), group="Email check",
             order=1,
             help="Addresses (or domains) of the real estate portals: their emails reach House hunt as soon as they arrive. Ignored if you set custom email searches."),
@@ -112,6 +122,24 @@ def wish() -> Wish:
     must = [m for m in _as_list(settings.get(WISH_MUST), ",") if m in MUSTS]
     return Wish(towns=tuple(_as_list(settings.get(WISH_TOWNS), ",")), price_max=get_int(WISH_PRICE, 0),
                 rooms_min=get_int(WISH_ROOMS, 0), surface_min=get_int(WISH_SURFACE, 0), must=tuple(must))
+
+
+def tastes() -> dict[str, list[str]]:
+    """What counts for the owner: ``{plus, minus, neutral}``, each a list of topics."""
+    return {side: _as_list(settings.get(key), "\n") for side, key in TASTE_KEYS.items()}
+
+
+def set_taste(about: str, side: str, reason: str) -> bool:
+    """``about`` goes in ``side`` (plus | minus | neutral) and leaves the others; no side = forgotten."""
+    topic = " ".join(about.split())
+    now = tastes()
+    for name in sorted(TASTE_KEYS, key=lambda n: n != side):            # the new place first: a failure half way loses nothing
+        rows = [t for t in now[name] if t.casefold() != topic.casefold()] + ([topic] if name == side else [])
+        if rows != now[name]:
+            if not settings.put(TASTE_KEYS[name], rows, reason=reason):
+                return False
+            settings.took(TASTE_KEYS[name], rows)
+    return True
 
 
 def mail_rule_parts() -> tuple[list[str], list[str]]:
