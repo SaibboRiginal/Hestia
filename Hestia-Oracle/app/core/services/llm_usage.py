@@ -153,6 +153,8 @@ def price(provider: str, model: str, inp: int, cached: int, out: int, reported: 
 # ── push to Archive ──────────────────────────────────────────────────────────
 
 def push(row: dict) -> None:
+    from core.services import service_rules
+    service_rules.note_row(row)         # what the limits of each service count
     global _scheduled, _executor
     with _lock:
         if len(_pending) >= _MAX_PENDING:

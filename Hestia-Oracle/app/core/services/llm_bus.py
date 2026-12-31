@@ -121,6 +121,11 @@ def deadline_from_headers(headers: dict | None) -> float:
     return 0.0
 
 
+def deadline_at() -> float:
+    """When the caller of this call gives up (0 = no deadline)."""
+    return _deadline.get()
+
+
 def cancel_requested() -> bool:
     """True when the call this thread runs was asked to stop for the owner (providers that can, check it)."""
     ev = getattr(_held, "cancel", None)

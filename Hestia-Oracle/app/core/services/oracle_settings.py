@@ -26,6 +26,7 @@ except ModuleNotFoundError:  # local runs without PYTHONPATH
 PROVIDERS_KEY = "oracle.providers"
 CHAINS_KEY = "oracle.chains"
 USECASES_KEY = "oracle.usecases"
+SERVICE_RULES_KEY = "oracle.service_rules"
 CHAIN_COOLDOWN = "oracle.quota.cooldown_minutes"
 USAGE_RETENTION = "oracle.usage.retention_days"
 PRICING_KEY = "oracle.pricing"
@@ -60,6 +61,8 @@ def _definitions() -> list[dict]:
                 help="Which models answer, in order: when one runs out, the next one takes over until the first is back."),
         setting(USECASES_KEY, "Module uses", "object", {}, group="Models", order=2, editor="llm_usecases",
                 help="Which models each kind of work uses. Empty = the suggested choice."),
+        setting(SERVICE_RULES_KEY, "Limits of each service", "object", {}, group="Models", order=2,
+                help="How far each service may be used, and what to do when another program uses the graphics card: set from the settings of the service, on the page Models.", technical=True),
         setting(CHAIN_COOLDOWN, "Pause of a model without quota", "int", 60, group="Models", order=3,
                 min=1, max=1440, unit="min", advanced=True,
                 help="When the provider does not say when the quota refills (Gemini daily: Pacific midnight).", technical=True),

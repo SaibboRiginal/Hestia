@@ -28,6 +28,9 @@ class Silent(requests.Timeout):
     """The program accepted the question and does not begin to answer."""
 
 
+PATIENT_SEC = 600      # «use it anyway» while another program holds the graphics card
+
+
 def _first_piece_sec(body: dict) -> float:
     """How long the first piece may take: the longer the question, the longer the reading (about 2,500 characters a
     second is a quarter of what a home graphics card does)."""
@@ -114,12 +117,18 @@ class OpenAICompatProvider(LLMProvider):
             raise RuntimeError(f"openai provider unavailable: {detail}")
         resp = requests.post(self._url("chat/completions"), json=body, headers=self._headers(),
                              timeout=self._timeout(), stream=stream)
+        if not self._home():
+            from core.services import service_rules
+            service_rules.note_headers(str(self.config.get("name") or ""), str(body.get("model") or ""), resp.headers)
         resp.raise_for_status()
         return resp
 
     def _chunks(self, body: dict) -> Iterator[dict]:
         """The pieces of a streamed answer. The clock is ours: while it is stuck Strata still sends keep-alive lines."""
+        from core.services import service_rules
         limit = _first_piece_sec(body) if self._strata() else 0
+        if limit and service_rules.patient(str(self.config.get("name") or "")):
+            limit = PATIENT_SEC
         started, waiting = time.monotonic(), bool(limit)
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         with self._post(body, stream=True) as resp:

@@ -154,6 +154,33 @@ def test_chat_refused_with_503_when_no_model(monkeypatch):
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("choice", ["force", "wait"])
+def test_owner_is_asked_when_only_his_rules_stop_the_answer(monkeypatch, choice):
+    """2026-12-31: a graphics card in use or his own limit → a question; the answer sends the same message again."""
+    import main
+    from core.services import service_rules
+    from fastapi.testclient import TestClient
+    ask = {"service": "home", "prompt": "Shall I?", "options": [{"value": "force", "label": "Yes"}, {"value": "wait", "label": "Later"}]}
+    forced = []
+    from core.oracle_engine import OracleEngine
+    monkeypatch.setattr(main, "engine", OracleEngine())     # other tests leave a stand-in there
+    monkeypatch.setattr(main, "_no_usable_model", lambda: True)
+    monkeypatch.setattr(service_rules, "question", lambda uc: ask)
+    monkeypatch.setattr(service_rules, "force", forced.append)
+    monkeypatch.setattr(user_questions, "save", lambda *a, **k: None)
+    client = TestClient(main.app)
+    head = {"X-Hestia-Origin": "user:webui"}
+    res = client.post("/api/chat", json={"message": "how is the day?", "session_id": "s-rules", "client": "webui"}, headers=head)
+    frames = [json.loads(line) for line in res.text.splitlines()]
+    assert [f["type"] for f in frames] == ["token", "final", "question"] and "Shall I?" in frames[0].values()
+    out = client.post("/api/chat/question-answer", json={"session_id": "s-rules", "question_id": frames[2]["question_id"], "answer": choice}).json()
+    assert out["resume"]["message"] == "how is the day?"
+    assert forced == (["home"] if choice == "force" else [])
+    if choice == "wait":        # the same message now goes in the queue, with no second question
+        assert client.post("/api/chat", json={"message": "how is the day?", "session_id": "s-rules", "client": "webui"}, headers=head).status_code == 503
+
+
+@pytest.mark.unit
 def test_recent_failure_does_not_refuse_the_chat(monkeypatch):
     """A chain that only failed recently is still tried (a success clears «none»); only no usable step refuses."""
     import main

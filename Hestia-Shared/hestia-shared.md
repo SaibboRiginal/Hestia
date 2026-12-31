@@ -793,3 +793,5 @@ written in plain English in the module and translated where it is shown.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): a saved place of the owner has an optional `icon` (one emoji, the pin on the map of the houses); word lists `scout.kind.*`, `scout.label.to_renovate`, `scout.word.land`; `hxk-dialog` has the size `photo`; Italian of the new house page and of the installer.
 **2026-12-31** (dossier `docs/work/2026-12-31-strata`): Italian texts of Strata on the page Models. No library change.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-service-limits`): Italian texts of the limits of each service and of the busy graphics card. No library change.

@@ -9,11 +9,15 @@
 import { HestiaElement, html, css, nothing, locale, repeat, talkStyles, toneColor, tr } from '@hestia/webui-sdk';
 import { API } from './util';
 
-type Step = { provider: string; model: string; thinking: string; model_label: string; provider_label: string; available: boolean; detail: string; exhausted_until: string };
+type Step = { provider: string; model: string; thinking: string; model_label: string; provider_label: string; available: boolean; detail: string; exhausted_until: string;
+  own_limit?: boolean; busy?: string };
 type Use = { id: string; label: string; help: string };
 type Row = { id: string; label: string; help: string; icon: string; own: boolean; job: boolean; use: 'chat' | 'embedding'; uses: Use[]; steps: Step[] };
 type Service = { name: string; label: string; type: string; local: boolean; saved: boolean; ready: boolean; key_set: boolean; needs: string;
-  detail: string; url: string; key_link: string; lists: boolean; free: boolean };
+  detail: string; url: string; key_link: string; lists: boolean; free: boolean; paused: { kind?: 'busy' | 'limit' | 'quota'; who?: string; back?: string } };
+type Limit = { id: string; unit: 'percent' | 'requests' | 'dollars'; label: string; used: number | null; max: number | null; limit: number | null; resets_at: string };
+/** How far a service may be used, and what to do when another program holds the graphics card (service_rules.py). */
+type Rules = { kind?: 'subscription' | 'free' | 'paid' | 'local'; windows: Limit[]; note: string; balance: string; busy?: string; card_known?: boolean; taken_by?: string };
 type Model = { value: string; label: string; note?: string };
 type Found = { name: string; label: string; url: string; host: string; type: string; configured: boolean; locked: boolean; models: number };
 /** What the window shows: a service's own settings, or the ways to connect a new one. */
@@ -35,7 +39,7 @@ export class OracleModels extends HestiaElement {
   static properties = { ...HestiaElement.properties, rows: { state: true }, services: { state: true },
     error: { state: true }, open: { state: true }, source: { state: true }, find: { state: true }, all: { state: true },
     tune: { state: true }, models: { state: true }, updating: { state: true }, library: { state: true }, win: { state: true },
-    form: { state: true }, busy: { state: true }, said: { state: true }, found: { state: true }, uses: { state: true } };
+    form: { state: true }, busy: { state: true }, said: { state: true }, found: { state: true }, uses: { state: true }, rules: { state: true } };
   declare rows: Row[] | null; declare services: Service[]; declare error: string;
   /** The open job, the service its candidates are taken from ('' = all), the words typed, every candidate shown. */
   declare open: string; declare source: string; declare find: string; declare all: boolean;
@@ -44,6 +48,7 @@ export class OracleModels extends HestiaElement {
   declare models: Record<string, Model[]>; declare updating: string;
   declare win: Window; declare form: { key: string; label: string; url: string; host: string };
   declare busy: string; declare said: { ok: boolean; text: string } | null; declare found: Found[] | null;
+  declare rules: Rules | null;
   private programs: { name: string; label: string; site: string }[] = [];
 
   static styles = [...HestiaElement.styles, talkStyles, css`
@@ -91,6 +96,20 @@ export class OracleModels extends HestiaElement {
     h2 { font-size: 17px; font-weight: 600; margin: 12px 0 0; }
     .svc { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid var(--border); }
     .svc:first-child { border-top: 0; } .svc .ic { width: 38px; height: 38px; border-radius: 11px; } .svc .t b { font-size: 14.5px; }
+    .pill { font-size: 13px; padding: 4px 11px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+    .pill.on { background: var(--success-soft); color: var(--success); } .pill.busy { background: var(--warning-soft); color: var(--warning); }
+    .svc .acts { align-items: center; gap: 4px; }
+    .rules { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--border); padding-top: 14px; }
+    .lim { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; } .lim b, .rules > b { font-size: 14.5px; font-weight: 600; }
+    .lim label { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); }
+    .lim input { font: inherit; width: 84px; box-sizing: border-box; appearance: textfield; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); text-align: right; }
+    .lim input::-webkit-inner-spin-button { appearance: none; margin: 0; }
+    .lim input:focus-visible { outline: 3px solid var(--focus-ring); }
+    .bar { grid-column: 1 / -1; position: relative; height: 7px; border-radius: 99px; background: var(--surface-3, var(--surface-2)); }
+    .bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+    .bar u { position: absolute; top: -3px; width: 2px; height: 13px; background: var(--text); }
+    .lim span { grid-column: 1 / -1; font-size: 13px; color: var(--text-3); }
+    .opt { display: flex; align-items: center; gap: 10px; font-size: 14.5px; min-height: 32px; cursor: pointer; } .opt input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
     .form { display: flex; flex-direction: column; gap: 14px; }
     .say { font-size: 13.5px; } .say.ko { color: var(--danger); } .say.ok { color: var(--success); }
     .pick { box-sizing: border-box; text-decoration: none; display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; color: var(--text); text-align: left; cursor: pointer; padding: 11px 12px;
@@ -113,7 +132,7 @@ export class OracleModels extends HestiaElement {
   constructor() {
     super(); this.rows = null; this.services = []; this.error = ''; this.open = ''; this.source = ''; this.find = '';
     this.all = false; this.tune = ''; this.models = {}; this.updating = ''; this.library = false; this.win = null;
-    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false;
+    this.form = { key: '', label: '', url: '', host: '' }; this.busy = ''; this.said = null; this.found = null; this.uses = false; this.rules = null;
   }
 
   connectedCallback() {
@@ -218,6 +237,8 @@ export class OracleModels extends HestiaElement {
 
   /** What a model of the list cannot do now, in one sentence ('' = it answers). */
   private why(s: Step): string {
+    if (s.busy) return tr('The graphics card is being used by {0}.', s.busy);
+    if (s.own_limit) return tr('At the limit you set, back {0}.', when(s.exhausted_until));
     if (s.exhausted_until) return tr('Paused, back {0}.', when(s.exhausted_until));
     if (!s.available && this.setup && this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready)) return tr('I download it when you go on.');
     return s.available ? '' : tr('Skipped: {0}', s.detail);
@@ -249,7 +270,7 @@ export class OracleModels extends HestiaElement {
     const thinking = (value: string) => this.setSteps(row, row.steps.map(x => x === s ? { ...s, thinking: value } : x));
     return html`<div class="step"><div class="line"><span class="n">${i + 1}</span>
         <div class="m"><b>${s.model_label}</b><small>${s.provider_label}</small>${why ? html`<span class="why">${why}
-          ${s.exhausted_until ? html`<button class="link" data-dense @click=${() => this.retry(s)}>${tr('Try again now')}</button>`
+          ${s.busy || s.own_limit ? nothing : s.exhausted_until ? html`<button class="link" data-dense @click=${() => this.retry(s)}>${tr('Try again now')}</button>`
             : this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready) ? html`<button class="link" data-dense @click=${() => this.download(row, s)}>${tr('Download it')}</button>` : nothing}</span>` : nothing}</div>
         <div class="acts">
           <button class="i" aria-label=${tr('Settings of {0}', s.model_label)} aria-expanded=${open} @click=${() => { this.tune = open ? '' : id; }}><hxk-icon name="settings"></hxk-icon></button>
@@ -353,16 +374,73 @@ export class OracleModels extends HestiaElement {
     return html`<div><h2>${tr('Connected services')}</h2><p class="sub">${tr('The models come from here: cloud services, or programs on your computers.')}</p></div>
       <div class="box">${this.services.filter(s => this.inHome(s)).map(s => html`<div class="svc">
           <span class="ic" style=${this.tone(s.ready ? 'vision' : '')}><hxk-icon name=${s.local ? 'laptop' : 'cloud'} size="18"></hxk-icon></span>
-          <div class="t"><b>${s.label}</b><span class=${s.ready ? '' : 'off'}>${s.ready ? (s.local ? tr('Local, ready') : tr('Cloud, ready')) : s.detail}</span></div>
-          <div class="acts"><button class="i" aria-label=${tr('Settings of {0}', s.label)} @click=${() => this.show(s.name)}><hxk-icon name="settings"></hxk-icon></button>
+          <div class="t"><b>${s.label}</b><span class=${s.ready ? '' : 'off'}>${s.ready ? this.stateOf(s) : s.detail}</span></div>
+          <div class="acts">${s.ready ? this.pill(s) : nothing}<button class="i" aria-label=${tr('Settings of {0}', s.label)} @click=${() => this.show(s.name)}><hxk-icon name="settings"></hxk-icon></button>
             <button class="i" aria-label=${tr('Remove {0}', s.label)} @click=${() => this.removeService(s)}><hxk-icon name="x"></hxk-icon></button></div></div>`)}
         <button class="link plus last" @click=${() => this.connect()}><hxk-icon name="plus" size="16"></hxk-icon>${tr('Connect another service')}</button></div>`;
+  }
+
+  private stateOf(s: Service): string {
+    if (s.paused?.kind === 'busy') return tr('The graphics card is being used by {0}.', s.paused.who || '');
+    if (s.paused?.kind) return s.paused.kind === 'limit' ? tr('At the limit you set, back {0}.', when(s.paused.back || '')) : tr('Finished for now, back {0}.', when(s.paused.back || ''));
+    return s.local ? tr('On your computers') : s.type === 'claude_cli' ? tr('Subscription') : s.free ? tr('It has a free part') : tr('Pay as you go');
+  }
+
+  /** A service that has finished its day is a normal day: grey, never a warning. */
+  private pill(s: Service) {
+    const k = s.paused?.kind;
+    return html`<span class="pill ${k === 'busy' ? 'busy' : k ? '' : 'on'}">${k === 'busy' ? tr('Card in use') : k ? tr('Resting') : tr('alt::Ready')}</span>`;
+  }
+
+  private async readRules(name: string) {
+    const r = await this.host.api('GET', `${API}/models/services/${encodeURIComponent(name)}/rules`);
+    if (r.ok && this.win?.kind === 'service' && this.win.name === name) this.rules = r.data.rules?.kind ? r.data.rules : null;
+  }
+
+  private async saveRules(name: string, body: any) {
+    await this.send('PUT', `services/${encodeURIComponent(name)}/rules`, body);
+    await this.readRules(name);
+  }
+
+  private used(w: Limit): string {
+    if (w.used === null) return tr('Known after the first answer.');
+    const n = (v: number, digits = 0) => v.toLocaleString(locale(), { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    const what = w.unit === 'percent' ? tr('{0}% used', n(w.used)) : w.unit === 'dollars' ? tr('$ {0} so far', n(w.used, 2))
+      : w.max ? tr('{0} of {1}', n(w.used), n(w.max)) : tr('{0} so far', n(w.used));
+    return w.resets_at ? tr('{0}, starts again {1}', what, when(w.resets_at)) : what;
+  }
+
+  private limit(s: Service, w: Limit) {
+    const top = w.max || Math.max(w.limit || 0, w.used || 0) || 1, part = (v: number) => `${Math.min(100, 100 * v / top)}%`;
+    const save = (e: Event) => {
+      const text = (e.target as HTMLInputElement).value.trim().replace(',', '.');
+      void this.saveRules(s.name, { limits: { [w.id]: text ? Number(text) : null } });
+    };
+    return html`<div class="lim"><b>${w.label}</b>
+      <label>${w.unit === 'dollars' ? tr('up to $') : tr('up to')}<input type="number" min="0" max=${w.unit === 'percent' ? 100 : 1000000} step=${w.unit === 'dollars' ? 'any' : 1} inputmode="decimal"
+        aria-label=${tr('Limit: {0}', w.label)} placeholder=${tr('none')} .value=${w.limit === null ? '' : String(w.limit)} @change=${save}>${w.unit === 'percent' ? '%' : nothing}</label>
+      ${w.max || w.limit ? html`<div class="bar"><i style="width:${part(w.used || 0)}"></i>${w.limit ? html`<u style="left:calc(${part(w.limit)} - 1px)"></u>` : nothing}</div>` : nothing}
+      <span>${this.used(w)}</span></div>`;
+  }
+
+  /** The same part for every service: its limits, or what to do when its graphics card is taken. */
+  private rulesPart(s: Service) {
+    const r = this.rules;
+    if (!s.ready || !r) return nothing;
+    if (r.kind === 'local') return html`<div class="rules"><b id="busy">${tr('If another program uses the graphics card')}</b>
+      <div role="radiogroup" aria-labelledby="busy">${[['next', tr('Go to the next service')], ['wait', tr('Wait until it is free')], ['force', tr('Use it anyway')]].map(([v, l]) => html`<label class="opt"><input type="radio" name="busy" .checked=${r.busy === v} @change=${() => this.saveRules(s.name, { busy: v })}>${l}</label>`)}</div>
+      <div><b class="small">${tr('For the work I do on my own')}</b><div class="small muted">${tr('I always wait for the models you chose.')}</div></div>
+      <span class="small muted">${r.taken_by ? tr('Now it is being used by {0}.', r.taken_by) : r.card_known ? tr('Now it is free.') : tr('I cannot see the graphics card of that computer: Atlas must be on there.')} ${r.note}</span></div>`;
+    return html`<div class="rules">${r.windows.length ? r.windows.map(w => this.limit(s, w)) : html`<span class="small muted">${tr('The limits are here once one of its models is in a list.')}</span>`}
+      ${r.balance ? html`<div class="lim"><b>${tr('Credit left')}</b><b>${r.balance}</b></div>` : nothing}
+      <span class="small muted">${r.note}</span></div>`;
   }
 
   private show(name: string) {
     const s = this.services.find(x => x.name === name);
     this.form = { key: '', label: s?.saved ? s.label : '', url: s?.saved ? s.url : '', host: '' };
-    this.said = null; this.win = { kind: 'service', name };
+    this.said = null; this.rules = null; this.win = { kind: 'service', name };
+    if (s?.ready) void this.readRules(name);
   }
 
   private connect() {
@@ -462,6 +540,7 @@ export class OracleModels extends HestiaElement {
         ${s.saved ? html`<hxk-button ?loading=${this.busy === 'try' && !typed} @click=${() => this.tryService(s.name)}>${tr('Try it')}</hxk-button>` : nothing}
         ${s.lists && s.ready ? html`<hxk-button ?disabled=${this.updating === s.name} @click=${() => this.updateList(s.name)}>${this.updating === s.name ? tr('Looking for new models…') : tr('Update the list of models')}</hxk-button>` : nothing}
       </div>
+      ${this.rulesPart(s)}
       ${s.saved ? html`<div class="foot">
         ${s.key_set && s.needs !== 'code' ? html`<button class="link" @click=${() => this.removeKey(s)}>${tr('Remove the key')}</button>` : nothing}
         <button class="link" @click=${() => this.removeService(s)}>${tr('Remove this service')}</button></div>` : nothing}

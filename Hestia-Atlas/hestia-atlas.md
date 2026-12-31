@@ -19,6 +19,9 @@ work (`tests/edge_window_check.py` measures it on Windows). A page that asks «a
 - POST `/api/web/read` `{url, timeout_seconds}` → `{title, url, text}`: the words of one page
 - POST `/api/fetch/html` (the HTML, for modules)
 - GET `/api/recipes` · POST `/api/recipes/{name}/run` · POST `/api/recipes/run` (site recipes, below)
+- GET `/api/graphics?port=` → `{known, total_mb, free_mb, addresses, engine_found, programs[{name, mb, engine}]}`: who uses the graphics card
+  of this computer (`app/graphics.py`; NVIDIA). `engine` = the program that answers on `port`, with its family. Names only: command lines are
+  never returned nor logged. Oracle asks before a local model.
 
 Port **19030** (`FETCH_PORT`; `SERVICE_BASE_URL` must name the same one). Only `http`/`https` addresses are opened.
 

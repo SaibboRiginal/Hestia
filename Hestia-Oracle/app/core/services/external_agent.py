@@ -78,7 +78,7 @@ def brain(use_case: str = "oracle.general") -> dict[str, str]:
 def mode_for(use_case: str) -> str:
     """internal | external for *use_case*: external when the first usable model of its list is the Claude subscription
     (a list written on the page Models, or the older brain mode), or when Codex is the external agent."""
-    from core.services import llm_chains
+    from core.services import llm_chains, service_rules
     conf = llm_chains.usecase_config(use_case)
     if conf["mode"] == "internal":
         return "internal"
@@ -89,7 +89,8 @@ def mode_for(use_case: str) -> str:
         return "internal"
     if cfg["agent"] == "claude" and cfg["fallback"] == "internal":      # out of quota: the next of the list, at once
         first = next(iter(llm_chains.chain_steps(use_case)), None)
-        if first and llm_chains.exhausted_until(first["provider"], first["model"]):
+        if first and (llm_chains.exhausted_until(first["provider"], first["model"])
+                      or service_rules.block(first["provider"], first["model"])):
             return "internal"
     return "external"
 
@@ -335,7 +336,7 @@ class ClaudeCodeAgent:
 
     @classmethod
     def command(cls, model: str, system: str, resume: str, mcp_file: str, effort: str = "") -> list[str]:
-        cmd = [cls.bin(), "-p", "--output-format", "json", "--tools", ""]
+        cmd = [cls.bin(), "-p", "--output-format", "json", "--verbose", "--tools", ""]
         if model:
             cmd += ["--model", model]
         if effort:
@@ -360,10 +361,8 @@ class ClaudeCodeAgent:
             proc = _subprocess(cls.command(model, system, resume, mcp_file if bridge else "", effort), prompt, _timeout())
         finally:
             os.unlink(mcp_file)
-        try:
-            data = json.loads(proc.stdout or "{}")
-        except ValueError:
-            data = {}
+        from agents.providers.claude_cli import closing
+        data = closing(proc.stdout or "")
         if proc.returncode != 0 or data.get("is_error") or "result" not in data:
             raise AgentError(f"claude rc={proc.returncode}: {(data.get('result') or proc.stderr or proc.stdout or '')[:300]}")
         usage = data.get("usage") or {}
