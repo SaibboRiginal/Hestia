@@ -821,8 +821,8 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   A computer that is off is passed over after 5 seconds (`llm_providers.CONNECT_SEC`, Ollama too): only the answer has
   the whole timeout.
 - **Strata** (dossier `docs/work/2026-12-31-strata`) — a type `openai` block (`llm_providers.is_strata`: its name or its
-  port) on the computer with the graphics card, never on the Raspberry. Its key is typed on the page Models like any other
-  (a program that wants one is shown as «It wants its key»). The chat mode becomes its `reasoning_effort` (quick `none`,
+  port) on the computer with the graphics card, never on the Raspberry. No key is needed when the PC's firewall lets in
+  only the Hestia computer; one that is set is typed on the page Models (the program is shown as «It wants its key»). The chat mode becomes its `reasoning_effort` (quick `none`,
   automatic `low`, thinking `high`), because without one it thinks at the highest at every answer. It has no embeddings:
   the memory search stays on its own model (Ollama). `tools/model_bench` compares its models on Italian requests with
   Oracle's real tools.

@@ -90,7 +90,7 @@
    "accepted": [
     "scout_search"
    ],
-   "arguments": "150"
+   "arguments": "150|149"
   },
   {
    "text": "Cosa mi metto domani sera per una cena fuori?",
@@ -211,7 +211,8 @@
     "none",
     "ask_user",
     "module_manual",
-    "connections_status"
+    "connections_status",
+    "away_status"
    ],
    "arguments": ""
   },

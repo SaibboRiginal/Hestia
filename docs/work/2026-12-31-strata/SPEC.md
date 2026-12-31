@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (Marko 2026-12-31: Strata, on his PC, in place of Ollama on the Raspberry, and offered everywhere a program for the models can be chosen, guided setup included) |
 | **Status** | In progress |
 
@@ -24,6 +24,8 @@ Strata on the PC with the graphics card works for a Hestia on another computer (
   llama.cpp's: `/health` with `max_context` = Strata. More ports, one row.
 - **Key**: a program answering 401 is shown («It wants its key»); any local service has an optional key field; the page says
   whether the key is missing, wrong, or the program is off.
+- **No key needed at home**: the owner chose none; what protects Strata is a firewall rule on the PC that lets in only the
+  Hestia computer. The key stays optional.
 - **Thinking**: chat mode → `reasoning_effort` (`none`, `low`, `high`), sent to Strata only.
 - **Off = passed over**: 5 seconds to connect, for every program at home and Ollama; the answer keeps its own timeout.
 - **Memory search** stays on Ollama: Strata has no embeddings.
@@ -43,7 +45,7 @@ Strata on the PC with the graphics card works for a Hestia on another computer (
 9. Texts: English + `tr`, Italian in the catalog.
 
 ## 5. Acceptance criteria
-- [ ] The Raspberry's Hestia finds Strata on the PC, asks for its key and answers with it.
+- [ ] The Raspberry's Hestia finds Strata on the PC, connects without a key (or asks for it when one is set) and answers with it.
 - [ ] The three downloaded models compared, one recommended with its numbers.
 - [ ] With the PC off the next model answers within seconds.
 - [ ] Memory search still works on the Raspberry.
