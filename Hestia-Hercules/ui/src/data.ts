@@ -72,7 +72,7 @@ export class Local {
       this.device = (await this.kv.get<string>('device')) || '';
       if (!this.device) { this.device = 'webui-' + uuid().slice(0, 8); await this.kv.set('device', this.device); }
     } catch { /* private mode / no IndexedDB: memory only */ }
-    if (this.host.online) await this.sync();
+    if (this.host.online || !this.cursor) await this.sync();      // never opened here: the copy the site took by itself
   }
 
   onChange(cb: () => void): () => void { this.listeners.add(cb); return () => this.listeners.delete(cb); }

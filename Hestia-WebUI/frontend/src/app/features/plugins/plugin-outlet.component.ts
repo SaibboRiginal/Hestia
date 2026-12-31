@@ -26,6 +26,7 @@ import { PageFacts } from './page-facts';
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
     .slot { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .slot[hidden] { display: none; }
     .slot > * { flex: 1; min-height: 0; }
     .st { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3);
           font-size: 13px; text-align: center; padding: 16px; min-height: 80px; }
