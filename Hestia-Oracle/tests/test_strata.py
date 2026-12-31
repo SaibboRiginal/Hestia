@@ -4,16 +4,22 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 import requests
 
+from agents.providers import openai_compat
 from agents.providers.openai_compat import OpenAICompatProvider
-from core.services import llm_providers, llm_setup, local_window, model_choice, oracle_settings
+from core.services import llm_chains, llm_providers, llm_setup, local_window, model_choice, oracle_settings
 
 pytestmark = pytest.mark.unit
 MODEL = "test-model-iq3_s"
+
+
+def _piece(delta, finish=None):
+    return {"choices": [{"index": 0, "delta": delta, "finish_reason": finish}]}
 
 
 class _Strata(BaseHTTPRequestHandler):
@@ -26,7 +32,19 @@ class _Strata(BaseHTTPRequestHandler):
 
     def do_POST(self):
         self.server.asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        self._say(200, {"choices": [{"message": {"content": "ok"}}]})
+        if not self.server.asked.get("stream"):
+            return self._say(200, {"choices": [{"message": {"content": "ok"}}]})
+        self.send_response(200)
+        self.end_headers()
+        try:
+            for piece in self.server.pieces:
+                line = piece if isinstance(piece, str) else "data: " + json.dumps(piece)
+                self.wfile.write(f"{line}\n\n".encode())
+                self.wfile.flush()
+                if line.startswith(":"):
+                    time.sleep(0.05)
+        except OSError:
+            pass    # the caller gave up
 
     def _say(self, code, body):
         data = json.dumps(body).encode()
@@ -50,6 +68,7 @@ def strata(monkeypatch):
     llm_providers.forget_installed()
     local_window.reset()
     server.base = base
+    server.pieces = [_piece({"role": "assistant"}), _piece({"content": "ok"}), _piece({}, "stop"), "data: [DONE]"]
     yield server
     server.shutdown()
     server.server_close()
@@ -115,3 +134,44 @@ def test_found_on_another_computer_once_and_not_as_llama_cpp(monkeypatch):
     assert rows["strata-10-0-0-2"]["locked"] and rows["strata-10-0-0-2"]["models"] == []
     here = [r["name"] for r in llm_setup.runtimes(0)]
     assert here.count("strata") == 1                          # three ports, one row
+
+
+def test_a_tool_call_in_pieces_is_put_together(strata):
+    strata.pieces = [
+        _piece({"role": "assistant"}), _piece({"reasoning_content": "look"}),
+        _piece({"tool_calls": [{"index": 0, "id": "a", "function": {"name": "scout_search", "arguments": ""}}]}),
+        _piece({"tool_calls": [{"index": 0, "function": {"arguments": '{"balcony": '}}]}),
+        _piece({"tool_calls": [{"index": 0, "function": {"arguments": "true}"}}]}),
+        _piece({"tool_calls": [{"index": 1, "id": "b", "function": {"name": "away_status", "arguments": "{}"}}]}),
+        _piece({}, "tool_calls"), "data: [DONE]"]
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 5})
+    got = provider.ask_with_tools(MODEL, "", "houses with a balcony", [{"name": "scout_search"}, {"name": "away_status"}])
+    assert [(c["name"], c["params"]) for c in got["tool_calls"]] == [("scout_search", {"balcony": True}), ("away_status", {})]
+
+
+@pytest.mark.parametrize("call", ["ask", "ask_stream"])
+def test_ready_but_silent_is_given_up_although_it_keeps_the_line_open(strata, monkeypatch, call):
+    """No video memory left: the model is «ready», keep-alive lines go on, no answer ever begins (2026-12-31)."""
+    monkeypatch.setattr(openai_compat, "_first_piece_sec", lambda body: 0.3)
+    strata.pieces = [_piece({"role": "assistant"})] + [": keep-alive"] * 60
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 180})
+    started = time.monotonic()
+    with pytest.raises(openai_compat.Silent):
+        "".join(getattr(provider, call)(MODEL, "", "hello"))
+    assert time.monotonic() - started < 2
+
+
+def test_an_answer_cut_halfway_is_not_an_answer(strata):
+    strata.pieces = [_piece({"content": "I found"})]
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 5})
+    with pytest.raises(RuntimeError):
+        provider.ask(MODEL, "", "hello")
+
+
+@pytest.mark.parametrize("error,rests", [(openai_compat.Silent("x"), True), (requests.ConnectTimeout("x"), True),
+                                         (requests.ReadTimeout("x"), False), (RuntimeError("x"), False)])
+def test_a_silent_computer_rests_so_the_next_steps_do_not_wait_again(monkeypatch, error, rests):
+    seen = []
+    monkeypatch.setattr(llm_chains, "rest", lambda uc, step, seconds=60: seen.append(step["provider"]))
+    llm_chains.ChainAgent("oracle.general")._failed({"provider": "strata", "model": MODEL}, error, [])
+    assert bool(seen) is rests
