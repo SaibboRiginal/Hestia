@@ -499,7 +499,7 @@ def test_a_wrong_bot_token_is_told_and_no_network_does_not_stop(monkeypatch, cap
     """It said «The bot did not restart», after having replaced the token (docs/work/2026-12-31-faults-of-1-2-0)."""
     import requests as http
     from types import SimpleNamespace
-    from setup import router
+    from app.setup import router
 
     monkeypatch.setattr(router.requests, "get", lambda *a, **k: SimpleNamespace(status_code=401))
     assert "@BotFather" in router.bot_refusal(TOKEN)
