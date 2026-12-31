@@ -198,3 +198,5 @@ every text.
 
 `GET /api/settings/search` first keeps the settings with every word of the query, then the closest ones in the module asked, then
 in all modules: a query in a model's words, or in the wrong module, is no longer an empty answer.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute» when the Archive does not answer.

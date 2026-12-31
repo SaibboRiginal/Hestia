@@ -219,7 +219,13 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   The frame already draws the widget title and a chevron to its page: the widget body never repeats them. In a
   flex column filling the cell, keep the key line (`.big`, title) from shrinking (`flex-shrink: 0`), or `truncate` hides it whole.
 - Errors from `host.api` are already sentences for people (`r.error`); decide on `r.status` (0 offline, 502/503/504
-  not available), never compare `r.error` with a code. The mascot keeps a free strip at the bottom of `main`: never pin
+  not available), never compare `r.error` with a code. Never a text that only says «try again»: the cause, and the button that
+  solves it (`core/why.ts`; gate `check_vague_errors.py`).
+- A token, key or password is `<hx-secret>` (Angular) or `<hxk-secret>` (plugins): dots, eye, result beside it, last four characters once saved,
+  emptied only by «Remove». A failed save never empties it (gate `check_secret_fields.py`).
+- What takes long shows its step, numbers, last and next time: `<hxk-job>`; a download shows `downloadLine` and «Try again».
+- What could not be read is «missing», never «nothing here» (`hxk-empty`, `host.missing`).
+- The mascot keeps a free strip at the bottom of `main`: never pin
   a control to the very bottom-right corner (dossier `docs/work/2026-11-28-real-test-webui-fixes`).
 - **One page pattern** (dossier `docs/work/2026-11-27-webui-rethink` piece 2): a list page opens with
   `<hxk-page-head heading sub ask>` — title, one line of context, at most ONE primary action in the slot (refresh is an

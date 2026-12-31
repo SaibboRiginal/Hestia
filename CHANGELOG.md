@@ -4,6 +4,12 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-31
 
+- A model downloaded from a page is told as downloaded: the check after it broke, so for every user of 1.2.0 each download ended as «failed» though the model was there → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Google links again by itself from the site with an access of type «Web application» (it failed for every user of 1.2.0): the card tells the address to register and what to do if Google refuses it, then tries mail, calendar and Drive one by one and gives the button that switches on the one that is off; the page «Email» says it too instead of «not linked» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- A key, token or password never leaves its field, neither when it is accepted nor when it is refused: one shared field with dots and eye, the result beside it, the last four characters once saved, emptied only by «Remove» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Without network every page opens, also the pieces, outfits, products and houses never opened before; what is missing is told as missing, no more as an empty wardrobe → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Errors say their cause (off, starting, too slow, no internet, key refused, limit used up) instead of «try again in a minute», and the pages that can wait ask again by themselves → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Downloads show size, percent, speed and time left, say when they are stopped and why, with «Try again» beside them; «Check emails» of the houses and the PayPal check of the expenses show their steps, the numbers and how the last one ended → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
 - Strata, a program for big local models, is found by itself where the models are chosen (page and guided setup), also on another computer of the house and with its key; a computer that is off no longer makes the next model wait up to three minutes → `docs/work/2026-12-31-strata/` [ext-chat]
 - Atlas alone can be linked to a Raspberry, without Docker and without stopping the Hestia of the PC (`Hestia-Atlas/link.py`); a house in both an old and a new email is announced → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
 - House hunting reads the old alert emails again once, for the photos and the houses it had missed, without new notices; a site that blocks no longer stops the other → `docs/work/2026-12-31-all-listing-data/` [ext-chat]

@@ -197,3 +197,5 @@ Seasons are shown in the owner's language in statistics and suggestions, and the
 Page `today` (`ui/src/dress.ts`, `GET /dress`): the three ideas of today as big pictures, one tap on «I wear this»; then what is worn, «I changed», «I am not wearing it».
 `app/core/day.py`: the ideas are kept until the hour, the clothes or the marks change; `GET /tile` (the picture of the idea, or of what is worn) and the step
 «Get dressed» of the path, after the face.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every piece and outfit, with its photos, is taken for use without network (`on_device(each=…)`): an outfit never opened opens too. What could not be read is told as missing, never as an empty wardrobe.

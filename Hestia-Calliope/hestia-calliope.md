@@ -84,3 +84,5 @@ bill, a contract, a warranty, a medical report… and reads the fields; `POST /a
 folder of its kind (made when missing), with `facts` {kind, from, date, amount, currency, due, summary} on the `document` record: shown beside the
 preview, given by `document_read` and `document_created_list`, found by the search. A date ahead → the answer offers «Remind me on …» (`reminder_add`, two
 days before at 9). The very same file is not kept twice. Undo deletes it for good.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; file sizes come from the SDK (`bytes`).

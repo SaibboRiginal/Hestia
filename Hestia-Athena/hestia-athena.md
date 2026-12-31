@@ -518,3 +518,5 @@ only gives a step its hour; a step without one stands in its part of the day (fa
 Telegram: «face done», «no gym today»). Agenda job `athena.today.prepare`, every day 06:15, silent: the day and its sentence are ready when he opens them.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): in the diary a notice with a `connection` action opens that card in Connections and begins the sign-in, instead of only marking the notice.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute» in the day and in «What I learned».

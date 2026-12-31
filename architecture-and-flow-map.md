@@ -608,3 +608,9 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 1. Browser without its secret → WebUI `devices/back` (its own cookie) → in again; else `devices/ask` with the id it had (`was`) → push to every open page and notice through Hub → Hermes (Telegram: three numbers, «It is not me»).
 2. Recognised device → `devices/waiting/{id}/approve` («a new one» or `same` = one of the list), or the button on Telegram → Hermes → Hub → WebUI `devices/answer/{id}` → with an authenticator linked the new device types its code (`ask/{id}` = `code`) → it takes its secret → notice «A device entered» with «Block it» → `devices/block/{id}`.
 3. «Access to the web page» on Telegram with a device recognised → `admin/generate-token` says `closed` → same answer as «Connect me».
+
+### What went wrong travels as a cause 2026-12-31 (dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+1. A module that cannot work → `hestia_common.failures` → `{detail, problem, retry}`; nobody answers → the Hub's `problem` `off`/`slow` → page, Telegram and assistant say the same sentence.
+2. Google returns → WebUI → Hub → Hecate `hecate.google` card with `state` → code exchanged → mail, calendar and Drive tried one by one → `services_off` with the page that switches each on. Mail off → Iris `problem: api_off` + `fix_url` → page «Email».
+3. «Check emails» of the houses, «Go over the last 30 days» of the expenses: page POST → job in a thread (`LongJob`) → page reads its GET every two seconds until the end.
+4. Site or app connected → `prepare()`: `ready`, then `each` row by row, then the pictures → copy on the device.

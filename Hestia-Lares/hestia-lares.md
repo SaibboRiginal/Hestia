@@ -72,3 +72,5 @@ A device, a room or a quick action is found in the owner's words (`hestia_common
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): every kind of device has its own services (shutters, locks, thermostats) and an impossible command is refused with words; when the push line falls the house is read again at most every 30 s and ``connected`` says the truth; a silent line is probed every minute; an entity removed in Home Assistant goes away; «at home» is said again every 6 h; no «Undo» where the opposite command would not take it back.
 
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; never a command to the house (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`).

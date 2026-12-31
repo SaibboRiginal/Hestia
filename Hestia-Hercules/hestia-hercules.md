@@ -252,3 +252,5 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 - The plan of the gym comes in from a screenshot (`/plan-photo`, or a photo in chat): read by Oracle `hercules.plan_photo`, looked at, then saved.
 - `GET /tile`: the workouts of the week as dots. `GET /api/module/day`: today's workout, the activity slots, what was done.
 - Week page, summary, recap and signals no longer say what was not done (`missed_streak` is gone).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every template, exercise and past session of the lists is taken for use without network (`on_device(each=…)`).
