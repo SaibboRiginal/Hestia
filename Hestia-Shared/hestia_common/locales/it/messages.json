@@ -10928,5 +10928,22 @@
   "Which one is «{0}»?": "Quale di questi è «{0}»?",
   "They become one line. Nobody has to ask to enter again.": "Diventano una riga sola. Non serve chiedere di nuovo di entrare.",
   "Done: it is one device now.": "Fatto: ora è un dispositivo solo.",
-  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo."
+  "You can let them in again only from this device.": "Potrai farli rientrare solo da questo dispositivo.",
+  "Open Telegram": "Apri Telegram",
+  "Code of your authenticator app": "Codice della tua app Authenticator",
+  "It is not me": "Non sono io",
+  "{0}, at home. If it is yours, tap the number you see on it.": "{0}, in casa. Se è tuo, tocca il numero che ci vedi sopra.",
+  "{0}, from outside home. If it is yours, tap the number you see on it.": "{0}, da fuori casa. Se è tuo, tocca il numero che ci vedi sopra.",
+  "A device entered": "È entrato un dispositivo",
+  "{0}, at home. From now on it enters by itself. If it was not you, block it.": "{0}, in casa. Da ora entra da solo. Se non eri tu, bloccalo.",
+  "{0}, from outside home. From now on it enters by itself. If it was not you, block it.": "{0}, da fuori casa. Da ora entra da solo. Se non eri tu, bloccalo.",
+  "Block it": "Blocca",
+  "Wrong number: refused. Ask again from the device.": "Numero sbagliato: rifiutato. Chiedi di nuovo dal dispositivo.",
+  "Now write on it the code of your authenticator app.": "Ora scrivi sul dispositivo il codice della tua app Authenticator.",
+  "Then it asks for the code of your authenticator app: write it there.": "Poi ti chiede il codice della tua app Authenticator: scrivilo lì.",
+  "Approved. One last step: the code of your authenticator app. On this device it is asked only now.": "Confermato. Ultimo passo: il codice della tua app Authenticator. Su questo dispositivo te lo chiedo solo adesso.",
+  "Without the app, one of the recovery codes you saved": "Senza l'app, uno dei codici di recupero che hai salvato",
+  "Is it you? Tap this number on Telegram, or answer on a device where you are already in:": "Sei tu? Tocca questo numero su Telegram, oppure rispondi da un dispositivo dove sei già entrato:",
+  "One of the recovery codes you saved": "Uno dei codici di recupero che hai salvato",
+  "Try another way": "Prova in un altro modo"
 }

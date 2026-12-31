@@ -18,6 +18,18 @@ public class WayFromOutside
     public WayFromOutside(HubClient hub, PublicUrlService publicUrl, DeviceRegistry devices, ILogger<WayFromOutside> logger)
     { _hub = hub; _public = publicUrl; _devices = devices; _logger = logger; }
 
+    private static string _bot = "";
+    private static DateTime _botAsked;       // without an answer it is not asked again for a minute: the page reads the list often
+    /// <summary>The name of the owner's bot; "" = Telegram not linked or not answering.</summary>
+    public async Task<string> BotAsync()
+    {
+        if (_bot.Length > 0 || DateTime.UtcNow - _botAsked < TimeSpan.FromMinutes(1)) return _bot;
+        _botAsked = DateTime.UtcNow;
+        var (status, answer) = await _hub.RouteRawAsync("telegram", "/api/access", HttpMethod.Get, timeoutSeconds: 5);
+        if (status < 400 && answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("bot", out var b)) _bot = b.GetString() ?? "";
+        return _bot;
+    }
+
     /// <summary>The address now, "" when closed or still opening.</summary>
     public async Task<string> UrlAsync()
     {

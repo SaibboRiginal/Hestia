@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import * as signalR from '@microsoft/signalr';
+import { HttpClient } from '@angular/common/http';
 import { AuthService } from './auth.service';
 import { phoneApp } from '../core/phone-app';
 import { Subject, Observable } from 'rxjs';
@@ -12,6 +13,7 @@ export interface HermesPush { kind: 'notification' | 'update' | string; notifica
 @Injectable({ providedIn: 'root' })
 export class SignalRService {
   private auth = inject(AuthService);
+  private http = inject(HttpClient);
   private hub: signalR.HubConnection | null = null;
   private eventSubject = new Subject<ServerEvent>();
   private notificationSubject = new Subject<HermesPush>();
@@ -26,6 +28,9 @@ export class SignalRService {
    * ("main" page chat or the "assistant" drawer) owns the events. Others ignore them.
    */
   activeChannel = 'main';
+  private devicesSubject = new Subject<void>();
+  /** A device asks to enter, or was answered: read the requests again. */
+  devices$: Observable<void> = this.devicesSubject.asObservable();
   private claimSubject = new Subject<string>();
   private reconnectSubject = new Subject<void>();
   /** Fired after an automatic reconnect (pushes may have been missed meanwhile). */
@@ -71,9 +76,15 @@ export class SignalRService {
       this.notificationSubject.next(localize(push));   // module texts (titles, actions) in the owner's language
     });
 
+    this.hub.on('ReceiveDevices', () => this.devicesSubject.next());
+
     this.hub.onreconnecting(() => this.connectionState.set('connecting'));
     this.hub.onreconnected(() => { this.connectionState.set('connected'); this.reconnectSubject.next(); });
-    this.hub.onclose(() => this.connectionState.set('disconnected'));
+    this.hub.onclose(() => {
+      this.connectionState.set('disconnected');
+      // Closed by the site: this device was blocked or removed. The first refused request leads out (auth.interceptor).
+      if (this.auth.getToken()) this.http.get('/api/webui/devices').subscribe({ error: () => undefined });
+    });
 
     try {
       await this.hub.start();

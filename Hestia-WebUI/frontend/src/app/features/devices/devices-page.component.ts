@@ -5,7 +5,9 @@ import { fmt } from '../../ui/date-utils';
 import { assistantName, tr, TrPipe } from '../../core/i18n';
 import { qrPath } from '../../core/qr';
 import { AuthService } from '../../services/auth.service';
-import { Device, DevicesService, DevicesState, WaitingDevice, deviceError } from '../../services/devices.service';
+import { phoneApp } from '../../core/phone-app';
+import { DeviceRequestComponent } from './device-request.component';
+import { Device, DevicesService, DevicesState, deviceError } from '../../services/devices.service';
 
 type Ask = { title: string; text: string; label: string; run: (code: string) => Promise<unknown>; done: string };
 
@@ -15,28 +17,14 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
  */
 @Component({
   selector: 'app-devices-page',
-  imports: [TrPipe, FormsModule, ...UI],
+  imports: [TrPipe, FormsModule, DeviceRequestComponent, ...UI],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hx-page-header [title]="'Devices and access' | tr" [subtitle]="'Who can open {assistant}, and from where' | tr"></hx-page-header>
     <div class="body">
       @if (state(); as s) {
         @for (w of s.waiting; track w.id) {
-          <section class="hx-card new" role="alert">
-            <div class="top"><hx-icon [name]="icon(w.kind)" [size]="22" tone="warning" /><div class="main"><b>{{ w.name || ('New device' | tr) }}</b>
-              <span class="sub">{{ w.home ? ('It asks to enter, at home' | tr) : ('It asks to enter, from outside home' | tr) }}</span></div></div>
-            <p>{{ "Do you see the same number on that device?" | tr }}</p>
-            <div class="number">{{ w.number }}</div>
-            @if (w.can_be.length) {
-              <label class="which"><span>{{ "Which device is it?" | tr }}</span>
-                <select class="hx-input" [ngModel]="same(w)" (ngModelChange)="picked[w.id] = $event">
-                  <option value="">{{ "A new one" | tr }}</option>
-                  @for (d of w.can_be; track d.id) { <option [value]="d.id">{{ d.blocked ? ('{0} (blocked: it can enter again)' | tr: d.name) : d.name }}</option> }
-                </select></label>
-            }
-            <div class="acts"><button hx-btn variant="danger" (click)="refuse(w)">{{ "No, refuse" | tr }}</button>
-              <button hx-btn variant="primary" icon="check" (click)="approve(w)">{{ "Yes, it is mine" | tr }}</button></div>
-          </section>
+          <section class="hx-card new" role="alert"><app-device-request [w]="w" [state]="s" (answered)="load()" /></section>
         }
 
         @if (!s.closed) {
@@ -56,7 +44,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
                   <span class="main"><b>{{ d.name }}</b><span class="sub">{{ line(d) }}</span></span>
                   @if (d.blocked) { <hx-badge tone="danger">{{ "Blocked" | tr }}</hx-badge> }
                   @else if (d.id === s.me) { <hx-badge tone="accent">{{ "This device" | tr }}</hx-badge> }
-                  @else if (now(d)) { <hx-badge tone="success">{{ "Connected" | tr }}</hx-badge> }
+                  @else if (now(d)) { <hx-badge tone="success">{{ "Online" | tr }}</hx-badge> }
                 </button>
                 @if (open() === d.id) {
                   <div class="more">
@@ -80,6 +68,10 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
             }
             <li class="hx-card"><div class="top"><hx-icon name="send" [size]="22" [tone]="s.telegram_stopped ? 'danger' : 'info'" />
               <span class="main"><b>Telegram</b><span class="sub">{{ s.telegram_stopped ? ('Stopped: it takes no commands and receives nothing' | tr) : ('Your account: it answers only to you' | tr) }}</span></span>
+              @if (!s.telegram_stopped) {
+                @if (!inApp) { <a hx-btn size="sm" variant="ghost" [href]="s.app_url" target="_blank" rel="noopener">{{ "Open the app" | tr }}</a> }
+                @if (s.bot) { <a hx-btn size="sm" [href]="'https://t.me/' + s.bot" target="_blank" rel="noopener">{{ "Open Telegram" | tr }}</a> }
+              }
               @if (s.telegram_stopped) { <button hx-btn size="sm" icon="unlock" (click)="resume()">{{ "Let it in again" | tr }}</button> }</div></li>
           </ul>
 
@@ -130,9 +122,8 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
     b { font-weight: 600; font-size: 14.5px; } .sub { font-size: 13px; color: var(--text-3); }
     .more { padding: 0 14px 14px 48px; display: flex; flex-direction: column; gap: 6px; } .name { display: flex; gap: 8px; max-width: 420px; } .visit { display: flex; gap: 7px; align-items: center; font-size: 13px; color: var(--text-2); }
     .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; } .new .acts { padding: 0 14px 14px; justify-content: flex-end; }
-    .which { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; padding: 4px 14px 0; font-size: 13.5px; color: var(--text-2); } .which select { width: auto; max-width: 100%; }
-    .new { border-color: var(--warning); } .new p { padding: 0 14px; text-align: center; color: var(--text-2); }
-    .number { font: 700 44px/1.2 var(--font-mono); letter-spacing: 8px; text-align: center; } .all { align-self: flex-start; width: auto; }
+    .new { border-color: var(--warning); }
+    .all { align-self: flex-start; width: auto; }
     .linking { display: flex; gap: 18px; padding: 0 14px 16px; flex-wrap: wrap; } .linking svg { width: 190px; border-radius: var(--radius-md); }
     .steps { flex: 1; min-width: 230px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 13.5px; } .steps form { display: flex; gap: 8px; } code { font-family: var(--font-mono); overflow-wrap: anywhere; }
     .ask { display: flex; flex-direction: column; gap: 12px; } .bad { color: var(--danger); font-size: 13px; }
@@ -154,6 +145,7 @@ export class DevicesPageComponent {
   ask = signal<Ask | null>(null);
   askError = signal('');
   code = '';
+  readonly inApp = !!phoneApp;
   sorted = computed(() => {
     const s = this.state();
     const last = (d: Device) => d.visits[0]?.until || d.created_at;
@@ -172,7 +164,7 @@ export class DevicesPageComponent {
   }
 
   icon(kind: string) { return kind === 'phone' ? 'phone' : kind === 'tablet' ? 'tablet' : 'laptop'; }
-  now(d: Device) { return !!d.visits[0] && Date.now() - Date.parse(d.visits[0].until) < 5 * 60000; }
+  now(d: Device) { return d.online; }
   when(at: string) { return fmt.dateTime(new Date(at)); }
   codesLeft(n: number) { return tr('Linked. Recovery codes left: {0}', n); }
   line(d: Device) {
@@ -212,18 +204,6 @@ export class DevicesPageComponent {
     finally { this.busy.set(false); this.code = ''; }
   }
 
-  approve(w: WaitingDevice) {
-    const run = async (code = '') => {
-      // The first approval closes the house: this device enters first, or it would find itself outside.
-      if (!this.state()?.closed) this.auth.recognised((await this.api.post<{ token: string }>('first', this.api.here())).token);
-      return this.api.post(`waiting/${w.id}/approve`, { code, same: this.same(w) });
-    };
-    if (!w.needs_code) return void this.act(run, tr('Approved: it can enter.'));
-    this.withCode(tr('Approve the device'), tr('Approve'), tr('Approved: it can enter.'), run);
-  }
-  /** What the owner picked; before that the device it says it was, or at home the one with its same name. */
-  picked: Record<string, string> = {};
-  same(w: WaitingDevice) { return this.picked[w.id] ?? (w.can_be.find(d => d.id === w.was) || w.home && w.can_be.find(d => d.name === w.name) || null)?.id ?? ''; }
   /** The other lines that may be this same computer or phone. */
   twins(d: Device) { return d.blocked || d.app ? [] : (this.state()?.devices || []).filter(o => o.id !== d.id && o.kind === d.kind && !o.blocked); }
   async join(d: Device) {
@@ -231,7 +211,6 @@ export class DevicesPageComponent {
       this.twins(d).map(o => ({ value: o.id, label: o.name })));
     if (into) await this.act(() => this.api.post(`${d.id}/join`, { with: into }), tr('Done: it is one device now.'));
   }
-  refuse(w: WaitingDevice) { return this.act(() => this.api.post(`waiting/${w.id}/refuse`), tr('Refused.')); }
 
   rename(d: Device, name: string) {
     if (name.trim() && name.trim() !== d.name) return this.act(() => this.api.rename(d.id, name.trim()), tr('Saved'));

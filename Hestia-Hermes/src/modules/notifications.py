@@ -259,9 +259,15 @@ def public_question(question: Any) -> dict[str, Any] | None:
             "allow_other": bool(question.get("allow_other"))}
 
 
-def asks(spec: dict[str, Any]) -> bool:
-    """The notification waits for an answer (buttons, a secret form or a question)."""
+def answerable(spec: dict[str, Any]) -> bool:
+    """It has something to tap or fill in (buttons, a secret form, a question): seen on one client, it stays on the others."""
     return bool(spec.get("actions") or spec.get("secret") or spec.get("question"))
+
+
+def asks(spec: dict[str, Any]) -> bool:
+    """The notification waits for an answer. Not when its buttons are only an offer (``optional``, e.g. «Block it» under
+    «A device entered»): they stay, nothing counts or recalls them."""
+    return answerable(spec) and not spec.get("optional")
 
 
 def public_actions(actions: list[dict[str, Any]]) -> list[dict[str, str]]:
@@ -302,7 +308,7 @@ def view(row: dict[str, Any], client: str = "") -> dict[str, Any]:
         "updated_at": row.get("updated_at"),
         "state": state,
         "read": state not in UNREAD_STATES,
-        "pending": bool(actions or secret or question) and state in ANSWERABLE_STATES,
+        "pending": asks(n) and state in ANSWERABLE_STATES,
         "secret": secret,
         "question": question,
         "title": n.get("title") or "",
@@ -392,6 +398,7 @@ class NotificationCenter:
         link: dict[str, Any] | None = None,
         quiet: bool = False,
         voice: bool = False,
+        optional: bool = False,
         secret: dict[str, Any] | None = None,
         question: dict[str, Any] | None = None,
         counted: bool = True,
@@ -441,6 +448,8 @@ class NotificationCenter:
             spec["question"] = normalized_question
         if quiet:   # the answer is asked elsewhere (e.g. a confirm card in the chat): inbox copy, no push
             spec["quiet"] = True
+        if optional:   # its buttons are an offer: nothing waits for an answer
+            spec["optional"] = True
         if held:
             spec["held"] = notify_level
         if replaces:
@@ -588,6 +597,7 @@ class NotificationCenter:
             "origin": origin or None,
             "repeat": public_repeat(spec.get("repeat")),
             "link": spec.get("link"),
+            "pending": asks(spec),
             "secret": public_secret(spec.get("secret")),
             "question": public_question(spec.get("question")),
             "payload": event_payload or {},
@@ -646,7 +656,7 @@ class NotificationCenter:
             notification_id, "seen", only_if_states=UNREAD_STATES, payload_merge={"read": seen})
         if status == 200 and isinstance(row, dict):
             spec = ((row.get("payload") or {}).get("notification") or {})
-            self._broadcast(row, {"state": "seen", "seen": seen, "pending": asks(spec)})
+            self._broadcast(row, {"state": "seen", "seen": seen, "pending": answerable(spec)})
             logger.info("event=notification_seen notification_id=%s client=%s", notification_id, client)
             return {"status": "ok", "changed": True}
         if status == 409:
@@ -961,7 +971,7 @@ class NotificationCenter:
             stored = row.get("payload") or {}
             deliveries = dict(stored.get("deliveries") or {})
             spec = stored.get("notification") or {}
-            if row.get("lifecycle_state") == "seen" and not asks(spec):
+            if row.get("lifecycle_state") == "seen" and not answerable(spec):
                 continue   # already read somewhere: a late ring on the other client says nothing new
             created = _parse_ts(row.get("created_at"))
             stuck = row.get("lifecycle_state") == "created" and created is not None \
@@ -1012,7 +1022,7 @@ class NotificationCenter:
             spec = stored.get("notification") or {}
             if not spec.get("held") or stored.get("held_released"):
                 continue
-            if presence_holds(level, spec.get("level", "info"), spec.get("actions") or ([1] if asks(spec) else []),
+            if presence_holds(level, spec.get("level", "info"), spec.get("actions") or ([1] if answerable(spec) else []),
                               stored.get("event_payload")):
                 continue   # still held under the new level
             released.append(row)
@@ -1053,7 +1063,7 @@ class NotificationCenter:
         for row in rows:
             stored = row.get("payload") or {}
             spec = stored.get("notification") or {}
-            if row.get("lifecycle_state") == "seen" and asks(spec):
+            if row.get("lifecycle_state") == "seen" and answerable(spec):
                 continue  # still waiting for an answer: never removed
             if (stored.get("event_payload") or {}).get("_chat"):
                 continue  # a message of the conversation (the assistant wrote first): it stays in the chat
