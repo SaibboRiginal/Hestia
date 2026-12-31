@@ -18,6 +18,7 @@ VAGUE = re.compile(r"""(?:try|trying|retry) (?:it )?again (?:shortly|later|in a 
                    r"""|not reachable, try again""", re.I)
 FILES = ("*.py", "*.ts", "*.cs", "*.js")
 SKIP = re.compile(r"/tests?/|\.test\.|^tools/|/locales/|/dist/|node_modules|\.min\.")
+TAIL = re.compile(r"\s{2,}(?:#|//)\s.*$")      # a comment after the code is nobody's text
 COMMENT = re.compile(r"^\s*(?:#|//|\*|/\*)")
 
 
@@ -32,7 +33,7 @@ def main() -> int:
         for i, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             if COMMENT.match(line) or "vague-ok:" in line or "logger." in line:
                 continue
-            if VAGUE.search(line):
+            if VAGUE.search(TAIL.sub("", line)):
                 bad.append(f"{name}:{i}: {line.strip()[:170]}")
     if bad:
         print("check_vague_errors FAILED: say why it did not work, not only «try again»:")
