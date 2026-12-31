@@ -765,7 +765,7 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   it reads Ollama's own value again every 6 h, in case the owner raised it. Before 2026-11-12 a setting defaulted to
   8192 and was always sent: it silently replaced a larger window set in Ollama (64k → 8k) and prompts were cut.
   OpenAI-compatible local servers are read too: LM Studio `/api/v0/models` (`loaded_context_length`),
-  llama-server `/props` (`n_ctx`), vLLM `/v1/models` (`max_model_len`).
+  llama-server `/props` (`n_ctx`), vLLM and Strata `/v1/models` (`max_model_len`, `context_length`, `meta.n_ctx`).
   **Cloud models** are read from the service too (`core/services/cloud_window.py`, background, cached 24 h): Gemini
   `models.get` → `inputTokenLimit`, OpenAI-compatible cloud `/models` → `context_length` / `context_window` /
   `max_model_len`. A service that does not declare it (Claude CLI, Anthropic, DeepSeek) uses its type's usual

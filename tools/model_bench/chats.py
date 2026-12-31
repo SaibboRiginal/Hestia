@@ -45,7 +45,7 @@ def archive(path: str, body: dict):
 
 def seed() -> None:
     for i, (title, price, rooms, m2, energy, fees, balcony, town) in enumerate(DATA["seed"]["houses"]):
-        url = f"{SITE}{39000000 + i}/"
+        url = f"{SITE}{39000000 + i}"                    # as Scout writes a link: without the last «/»
         ok, out = archive("api/entities", {"entity_id": url, "domain": "real_estate", "status": "active", "payload": {
             "url": url, "source_site": "idealista", "title": title, "price": price, "address": f"{title.split(' ', 1)[1]}, {town}",
             "listing_status": "available", "specs": {"rooms": rooms, "surface_m2": m2, "balcony_or_terrace": balcony},
