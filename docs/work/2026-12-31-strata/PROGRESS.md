@@ -8,13 +8,21 @@
 
       | | Right | Median | RAM left (lowest) | First tool wrong |
       |---|---|---|---|---|
-      | Qwen3.8-Flash-Next | 40/42 | 7.8 s | 10.4 GiB | discard a house |
-      | Muse-Glimmer 1.5 30B | 38/42 | 14.6 s | 31.7 GiB | an expense, discard a house |
-      | NemoChonk-Nano-95B | 37/42 | 6.9 s | 10.6 GiB | list of the houses (no tool), deadlines, mood |
+      | Qwen3.8-Flash-Next | 42/42 | 7.8 s | 10.4 GiB | none |
+      | Muse-Glimmer 1.5 30B | 40/42 | 14.6 s | 31.7 GiB | an expense |
+      | NemoChonk-Nano-95B | 35/42 | 6.9 s | 10.6 GiB | list of the houses (no tool), deadlines, mood, discard a house (number in place of the link) |
 
-      With low thinking 18-19 of 21, and slower: no gain. Recommended: Qwen3.8-Flash-Next without thinking
-- [ ] The owner chooses the model; it enters the lists after the Raspberry has this version
+      Counted again: «discard house 12» needs the link, so looking the house up first is right.
+      With low thinking no better, and slower. Recommended: Qwen3.8-Flash-Next without thinking
+- [x] The owner chose Qwen3.8-Flash-Next
+- [ ] It enters the lists after the Raspberry has this version
 - [x] The Raspberry connected without a key (sharing on, one Windows firewall rule only for the Raspberry); it answered a
       question from the Oracle container. Not in any list of models yet. Version 1.2.0 there does not send the thinking
       level, so a short answer took 30 s: solved by this work, to be seen after the update
 - [ ] Real run from the Raspberry: a chat answer, a tool, the PC off, a memory found
+- [x] Whole conversations: `tools/model_bench/test_copy.py` (a second Hestia with made-up data) and `chats.py` (56
+      conversations, 68 requests, 23 areas), tried in the cloud with the fake model
+- [ ] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC
+- [x] A Strata that is ready but silent (video memory taken by another program, seen on the PC: 184 s without an answer) is
+      given up in time and rests two minutes
+- [ ] The same with the real Strata: answers and tool calls in pieces

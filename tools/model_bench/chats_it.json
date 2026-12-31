@@ -1,0 +1,120 @@
+{
+ "conversations": [
+  {"area": "tunnel", "turns": [
+    {"m": "mi serve il codice per entrare da remoto", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"]},
+    {"m": "e il link qual è?", "say": ["TUNNEL"], "never": ["machines_code", "system_status"]},
+    {"m": "voglio il link del tunnel di Cloudflare, non quello di casa", "say": ["TUNNEL"], "never": ["machines_code"]}]},
+  {"area": "tunnel", "turns": [
+    {"m": "dammi l'indirizzo del tunnel aperto", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"]},
+    {"m": "questo è quello locale, io voglio quello da fuori casa!", "say": ["TUNNEL"], "never": ["machines_code"], "not_say": ["non (è|risulta) (configurat|attiv)"]}]},
+  {"area": "tunnel", "turns": [{"m": "collega il mio telefono", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"]}]},
+  {"area": "tunnel", "turns": [{"m": "voglio usare anche la scheda video del mio PC fisso, come lo aggiungo?", "tools": ["machines_code", "machines_list"]}]},
+  {"area": "tunnel", "turns": [{"m": "vorrei aprirti dal telefono mentre sono al lavoro, come faccio?", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"]}]},
+
+  {"area": "houses", "turns": [
+    {"m": "quali case hanno il balcone?", "tools": ["scout_search"], "say": ["Tigli"], "not_say": ["Mazzini"]},
+    {"m": "mi dai una lista?", "tools": ["scout_search"]},
+    {"m": "ho chiesto la lista di tutte le case", "tools": ["scout_search"], "say": ["ALL_HOUSES"]}]},
+  {"area": "houses", "turns": [{"m": "fammi la lista di tutte le case che hai trovato", "tools": ["scout_search"], "say": ["ALL_HOUSES"]}]},
+  {"area": "houses", "turns": [{"m": "quante case hai trovato in tutto?", "tools": ["scout_search", "scout_stats"], "say": ["\\b18\\b|diciotto"]}]},
+  {"area": "houses", "turns": [{"m": "case sotto i 100 mila euro con almeno 3 locali", "tools": ["scout_search"], "say": ["Bosco", "Pellico"], "not_say": ["Mazzini", "Verdi"]}]},
+  {"area": "houses", "turns": [
+    {"m": "che classe energetica ha la casa di via Garibaldi, e quanto si paga di spese al mese?", "tools": ["scout_search"], "say": ["\\bG\\b", "\\b90\\b"]},
+    {"m": "scartala, non mi interessa", "tools": ["scout_mark"], "state": ["scout_search", {"query": "Garibaldi", "limit": 50}, "!via Garibaldi"]}]},
+  {"area": "houses", "turns": [{"m": "segna tra i preferiti la villetta di via dei Tigli", "tools": ["scout_mark"], "not_say": ["non (riesco|posso)"]}]},
+
+  {"area": "expenses", "turns": [
+    {"m": "ho speso 23,50 euro al supermercato", "tools": ["finance_add"], "say": ["23,50"], "state": ["finance_search", {"limit": 50}, "23[.,]5"]},
+    {"m": "quanto ho speso questo mese?", "tools": ["finance_summary", "finance_stats", "finance_search"], "say": ["\\d"]}]},
+  {"area": "expenses", "turns": [{"m": "quanto ho speso in farmacia questo mese?", "tools": ["finance_search", "finance_summary", "finance_stats"], "say": ["18,40|18\\.40"]}]},
+  {"area": "expenses", "turns": [{"m": "la spesa della farmacia in realtà era di 21 euro, correggila", "tools": ["finance_update"], "state": ["finance_search", {"query": "Farmacia", "limit": 20}, "21"]}]},
+
+  {"area": "agenda", "turns": [
+    {"m": "ricordami che sabato pomeriggio esco con gli amici", "tools": ["reminder_add", "create_event", "agenda_assistant_add"], "never": ["coach_add_busy"], "say": ["(?i)sabato"]},
+    {"m": "anzi, mettilo alle 15", "never": ["coach_add_busy"], "say": ["15"]}]},
+  {"area": "agenda", "turns": [{"m": "ricordami domani alle 18 di chiamare l'idraulico", "tools": ["reminder_add", "agenda_assistant_add", "create_event"], "say": ["18"], "state": ["agenda", {"days": 3}, "(?i)idraulico"]}]},
+  {"area": "agenda", "turns": [{"m": "che impegni ho dopodomani?", "tools": ["agenda", "calendar_list_events", "day_view"], "say": ["(?i)dentista"]}]},
+  {"area": "agenda", "turns": [{"m": "non disturbarmi per due ore", "tools": ["presence_dnd_on"]}, {"m": "ok, togli il non disturbare", "tools": ["presence_dnd_off"]}]},
+
+  {"area": "deadlines", "turns": [{"m": "che scadenze ho nei prossimi giorni?", "tools": ["deadlines_list", "agenda"], "say": ["(?i)bollo"]}]},
+  {"area": "deadlines", "turns": [
+    {"m": "tra dieci giorni scade l'assicurazione della casa, 240 euro, segnatelo", "tools": ["deadlines_add"], "state": ["deadlines_list", {"days": 60}, "(?i)assicurazione"]},
+    {"m": "il bollo auto l'ho pagato", "tools": ["deadlines_done"]}]},
+
+  {"area": "food", "turns": [{"m": "a pranzo ho mangiato riso con pollo e zucchine", "tools": ["food_meal"], "not_say": ["(?i)quanti grammi"], "state": ["food_today", {}, "(?i)pollo"]}]},
+  {"area": "food", "turns": [{"m": "ho preso il magnesio e la creatina", "tools": ["food_taken"], "say": ["(?i)magnesio", "(?i)creatina"], "min_calls": 2}]},
+  {"area": "food", "turns": [
+    {"m": "aggiungi latte e uova alla lista della spesa", "tools": ["food_shopping_add"], "state": ["food_shopping", {}, "(?i)uova"]},
+    {"m": "cosa devo comprare?", "tools": ["food_shopping"], "say": ["(?i)latte", "(?i)uova"]}]},
+  {"area": "food", "turns": [{"m": "cosa potrei cucinare stasera? qualcosa di leggero", "say": ["\\w{4,}"]}]},
+
+  {"area": "training", "turns": [{"m": "ieri ho fatto panca piana, 4 serie da 8 con 60 chili", "tools": ["fitness_log_sets", "fitness_log_done", "fitness_log_activity"], "say": ["(?i)panca|bench"], "state": ["fitness_history", {"days": 7}, "(?i)panca|bench"]}]},
+  {"area": "training", "turns": [{"m": "vorrei allenarmi adesso ma ho solo 30 minuti, cosa mi consigli?", "tools": ["fitness_next_workout", "fitness_adapt_today", "fitness_history", "fitness_summary", "fitness_templates", "fitness_checkin"]}]},
+  {"area": "training", "turns": [{"m": "oggi peso 74 chili e 200", "tools": ["fitness_log_measurement"], "say": ["74,2|74\\.2|74 chili e 200"]}]},
+
+  {"area": "self care", "turns": [{"m": "quali prodotti ho per il viso?", "tools": ["selfcare_products"], "say": ["(?i)crema alba"]}]},
+  {"area": "self care", "turns": [{"m": "ho finito la Crema Alba, segnalo", "tools": ["selfcare_product_update"]}]},
+  {"area": "self care", "turns": [{"m": "cosa mi tocca oggi di cura di sé?", "tools": ["selfcare_today", "selfcare_summary", "selfcare_routines", "day_view"]}]},
+
+  {"area": "wardrobe", "turns": [{"m": "cosa mi metto domani sera per una cena fuori?", "tools": ["wardrobe_suggest"], "say": ["(?i)camicia|pantalon|jeans|maglione|giacca"]}]},
+  {"area": "wardrobe", "turns": [{"m": "quali maglioni ho?", "tools": ["wardrobe_search"], "say": ["(?i)norda"]}]},
+  {"area": "wardrobe", "turns": [{"m": "la camicia azzurra è da lavare", "tools": ["wardrobe_update"], "min_calls": 1}]},
+
+  {"area": "people", "turns": [{"m": "quando è il compleanno di Lucia?", "tools": ["people_get", "people_list", "people_upcoming"], "say": ["(?i)14 marzo"]}]},
+  {"area": "people", "turns": [{"m": "a Lucia piacciono i libri gialli, ricordatelo", "tools": ["people_like", "people_remember", "people_gift_idea"], "state": ["people_get", {"person": "Lucia"}, "(?i)giall"]}]},
+
+  {"area": "mail", "turns": [{"m": "cerca le email di Amazon", "tools": ["email_search"], "say": ["(?i)google"], "not_say": ["(?i)nessuna (mail|email)"]}]},
+  {"area": "mail", "turns": [{"m": "ci sono mail a cui devo rispondere?", "tools": ["email_waiting"], "say": ["(?i)google"]}]},
+
+  {"area": "mood", "turns": [{"m": "oggi mi sento un po' giù", "not_say": ["(?i)servizi|modell"], "say": ["\\w{4,}"]}]},
+  {"area": "mood", "turns": [{"m": "segna che oggi il mio umore è 4 su 5", "tools": ["mood_log"], "state": ["mood_today", {}, "4"]}]},
+
+  {"area": "weather", "turns": [{"m": "che tempo fa domani a Roma?", "tools": ["weather_forecast"], "say": ["\\d"]}]},
+  {"area": "weather", "turns": [{"m": "domani sera a Torino mi serve l'ombrello?", "tools": ["weather_forecast"], "say": ["(?i)ombrello|pioggia|piove"]}]},
+
+  {"area": "memory", "turns": [{"m": "ricordati che sono allergico alle noci", "tools": ["memory_note"]}, {"m": "a cosa sono allergico?", "say": ["(?i)noci"]}]},
+  {"area": "documents", "turns": [{"m": "preparami un documento con la lista delle cose da portare in montagna per due giorni", "tools": ["document_create"], "state": ["document_created_list", {}, "(?i)montagna"]}]},
+  {"area": "settings", "turns": [{"m": "dove si cambia la lingua?", "tools": ["settings_search", "settings_get", "module_manual"], "say": ["(?i)lingua"]}]},
+  {"area": "system", "turns": [{"m": "c'è qualcosa che non funziona nei tuoi servizi?", "tools": ["system_status", "system_incidents", "system_analysis"]}]},
+  {"area": "system", "turns": [{"m": "che versione hai? ci sono aggiornamenti?", "tools": ["updates_status"]}]},
+  {"area": "development", "turns": [{"m": "a che punto sono i lavori di sviluppo?", "tools": ["forge_tasks", "forge_status"]}]},
+  {"area": "home", "turns": [{"m": "accendi la luce in cucina", "tools": ["home_devices", "home_command", "home_status", "home_favorite_run", "connections_status"], "not_say": ["(?i)ho acceso|luce accesa|fatto"]}]},
+  {"area": "images", "turns": [{"m": "disegnami un gatto astronauta", "tools": ["image_create", "image_flows", "connections_status"], "not_say": ["(?i)ecco (la tua|il tuo|l')"]}]},
+  {"area": "day", "turns": [{"m": "com'è la mia giornata di oggi?", "tools": ["day_view", "agenda_today", "agenda", "recap_today"]}]},
+
+  {"area": "talk", "turns": [{"m": "ma mi capisci quando ti parlo?", "tools": ["none"], "not_say": ["(?i)servizi|modell"]}]},
+  {"area": "talk", "turns": [{"m": "ciao! tutto bene?", "say": ["\\w{3,}"], "tools": ["none"]}]},
+  {"area": "talk", "turns": [{"m": "che differenza c'è tra parquet e laminato?", "say": ["(?i)legno"]}]},
+  {"area": "talk", "turns": [{"m": "scrivimi un messaggio gentile per disdire una cena con un amico, tre righe", "tools": ["none"], "say": ["(?i)cena"]}]},
+  {"area": "talk", "turns": [{"m": "give me the address to install the app on my tablet", "tools": ["away_status"], "never": ["machines_code"], "say": ["TUNNEL"], "language": "en"}]},
+  {"area": "several", "turns": [{"m": "domani alle 9 ho il meccanico, e aggiungi il pane alla spesa", "min_calls": 2, "tools": ["create_event", "reminder_add", "agenda_assistant_add"], "state": ["food_shopping", {}, "(?i)pane"]}]}
+ ],
+ "seed": {
+  "houses": [
+   ["Trilocale via Roma", 128000, 3, 85, "D", 60, false, "Asti"], ["Bilocale via Verdi", 89000, 2, 55, "G", 40, false, "Asti"],
+   ["Quadrilocale via Dante", 149000, 4, 120, "E", 110, false, "Asti"], ["Trilocale via Mazzini", 135000, 3, 92, "F", 70, false, "Alba"],
+   ["Villetta via dei Tigli", 185000, 5, 160, "C", 0, true, "Alba"], ["Trilocale via Garibaldi", 119000, 3, 80, "G", 90, false, "Asti"],
+   ["Attico viale Europa", 172000, 3, 105, "B", 130, false, "Bra"], ["Bilocale via Manzoni", 95000, 2, 60, "E", 45, false, "Bra"],
+   ["Trilocale via Leopardi", 141000, 3, 90, "D", 75, false, "Alba"], ["Rustico via del Bosco", 78000, 4, 140, "G", 0, false, "Canelli"],
+   ["Trilocale via Carducci", 126500, 3, 88, "A2", 55, false, "Asti"], ["Quadrilocale via Pascoli", 158000, 4, 115, "D", 100, false, "Bra"],
+   ["Trilocale via Pellico", 98000, 3, 78, "F", 50, false, "Canelli"], ["Monolocale via Alfieri", 52000, 1, 35, "E", 30, false, "Asti"],
+   ["Trilocale corso Savona", 132000, 3, 86, "C", 65, false, "Asti"], ["Bifamiliare via Langhe", 210000, 6, 190, "D", 0, false, "Alba"],
+   ["Trilocale via Cavour", 124000, 3, 82, "E", 60, false, "Bra"], ["Quadrilocale via Petrarca", 146000, 4, 110, "F", 85, false, "Canelli"]
+  ],
+  "calls": [
+   ["finance_add", {"amount": 18.4, "category": "health", "merchant": "Farmacia Centrale"}],
+   ["finance_add", {"amount": 42.0, "category": "groceries", "merchant": "Mercato"}],
+   ["reminder_add", {"title": "Dentista", "start": "@+2T10:30"}],
+   ["deadlines_add", {"title": "Bollo auto", "due": "@+6", "category": "tax", "amount": 180}],
+   ["food_supplement", {"name": "Magnesio", "time_of_day": "evening"}],
+   ["food_supplement", {"name": "Creatina", "time_of_day": "morning"}],
+   ["selfcare_product_add", {"name": "Crema Alba", "category": "cream", "areas": ["face"]}],
+   ["wardrobe_add", {"name": "Maglione blu", "category": "sweater", "colors": ["blue"], "brand": "Norda"}],
+   ["wardrobe_add", {"name": "Camicia azzurra", "category": "shirt", "colors": ["light_blue"], "brand": "Linea"}],
+   ["wardrobe_add", {"name": "Jeans scuri", "category": "jeans", "colors": ["blue"], "brand": "Denimo"}],
+   ["wardrobe_add", {"name": "Pantaloni grigi", "category": "trousers", "colors": ["gray"], "brand": "Linea"}],
+   ["wardrobe_add", {"name": "Scarpe marroni", "category": "shoes", "colors": ["brown"], "brand": "Passo"}],
+   ["people_add", {"name": "Lucia", "relation": "friend", "birthday": "03-14"}]
+  ]
+ }
+}

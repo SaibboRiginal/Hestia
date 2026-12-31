@@ -632,6 +632,7 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
 ## Deployment Evolution Contract
 
 1. Current default: local build/deploy orchestration.
+   A model is tried against the whole Hestia with a test copy (`tools/model_bench/test_copy.py`, `chats.py`): made-up data, no Docker socket.
    Test bench without the local PC: `tools/cloud_test.py` (Claude cloud session or GitHub Codespace); test
    credentials come only from the environment (Codespaces secrets) through `docker-compose.cloud-test.yml`, never files.
    In Codespaces the stack starts by itself (`cloud_test.py start`, waits for Docker, log `.cloud-test/start.log`; no Docker = rebuild the container; devcontainer image pinned to Debian 12 for docker-in-docker; runs as a non-root user, so the bench never needs root-only paths; ports 19015/19000 forwarded as plain HTTP; `cloud_test.py` with no argument = start if off + login link + guide).

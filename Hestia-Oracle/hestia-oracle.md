@@ -830,6 +830,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   automatic `low`, thinking `high`), because without one it thinks at the highest at every answer. It has no embeddings:
   the memory search stays on its own model (Ollama). `tools/model_bench` compares its models on Italian requests with
   Oracle's real tools.
+  With no video memory left (a game, a video program) it says «ready», keeps the line open and never answers: its answers
+  are read in pieces, and no first piece in 20 s plus the time to read the question (`_first_piece_sec`) = `Silent`: the
+  next model answers and Strata rests two minutes (`llm_chains.rest`), like a computer that is off.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over
