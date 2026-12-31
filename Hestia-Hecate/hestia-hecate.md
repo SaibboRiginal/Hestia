@@ -496,6 +496,8 @@ The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for th
 
 ## Linking Google, what 1.2.0 got wrong (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 
+`hecate.mcp.servers` is a **list** (it was declared an object, so Themis refused every external MCP server). Microsoft's codes and traces go to the log, the card gets `providers.outlook.refusal()` in words.
+
 - `google_oauth.parse_code_input`: a text is an address only when it **starts** with `http(s)://`. Google's `scope` holds `https://`, so the
   automatic return was read as an address without a query and the whole of it was sent as the code: every link with a client of type «Web
   application» failed. The automatic return is refused without the `state` it left with; a code pasted by hand may come alone.

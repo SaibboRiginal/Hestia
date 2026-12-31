@@ -795,6 +795,8 @@ written in plain English in the module and translated where it is shown.
 
 ## Why it did not work, how far it is (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 
+`SettingsClient.refusal` = why Themis refused the last `put` («» = it did not answer); `connections.not_saved(settings)` says that reason. `setting()` refuses a default that is not of its type.
+
 - `hestia_common.failures`: the one place that explains a failure. `why(exc, what="Gmail")` and `of_answer(status, payload, what)` give
   `Failure(problem, text, status)`; `answer(exc)` the HTTP answer `{detail, problem, retry}`; `say(problem, …)` a sentence. Kinds: `off` · `slow` ·
   `network` · `broken` · `limit` · `key` · `missing` · `refused`. An exception with `.said` brings its own sentence. `retry` = waiting helps, and then

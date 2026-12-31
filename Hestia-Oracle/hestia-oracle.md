@@ -1067,6 +1067,8 @@ The step «rereading the conversation» shown while the assistant works is in th
 
 ## Models: true results, reasons, progress (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 
+`llm_providers.note_key(name, good)` keeps what the service said of its key (a test, a 401 while answering, a real answer): the row of the service and its steps say the same as the test, until the key changes or it answers.
+
 - A model pulled from a page ended as «failed» though it was there: the check after the download used a name never imported
   (every user of 1.2.0). A test takes a pull to its end; `tools/governance/check_undefined_names.py` stops the same kind of fault.
 - Ollama is tried by reading its list, not by calling a model that may not be there: `empty: true` = it answers, no model to chat with yet.

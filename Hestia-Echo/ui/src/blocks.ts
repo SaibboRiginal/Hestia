@@ -93,6 +93,7 @@ export class EchoBlocks extends HestiaElement {
     if (!r.ok) { if (key) this.wrong = { ...this.wrong, [name]: r.data?.detail || r.error || tr('Not saved') }; else this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); this.requestUpdate(); return; }
     if (!key) this.keys = { ...this.keys, [name]: '' };      // empties: its owner removed it
     this.sent = { ...this.sent, [name]: key };
+    if (key) await this.tryKey(name);
     if (!key) this.host.toast(tr('Key removed'), 'success');
     this.requestUpdate();
     if (!Object.values(this.dirty).some(Boolean)) void this.load();
@@ -101,11 +102,18 @@ export class EchoBlocks extends HestiaElement {
   private keyRow(name: string, live: any) {
     const key = this.keys[name] || '', busy = this.saving === `key:${name}`, fresh = !!key.trim() && key !== this.sent[name];
     return html`<div class="state"><hxk-secret style="flex:1" label=${tr('Key')} .value=${key} saved=${live.key_hint || (live.key ? '•' : '')} removable
-        result=${busy ? 'busy' : this.wrong[name] ? 'bad' : key && !fresh ? 'ok' : ''} note=${this.wrong[name] || (busy ? tr('Saving…') : key && !fresh ? tr('Key saved') : '')}
+        result=${busy ? 'busy' : this.wrong[name] ? 'bad' : key && !fresh ? 'ok' : ''} note=${this.wrong[name] || (busy ? tr('Saving…') : key && !fresh ? tr('It answers.') : '')}
         @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.wrong = { ...this.wrong, [name]: '' }; this.requestUpdate(); }}
         @enter=${() => { if (fresh) void this.saveKey(name, key); }} @remove=${() => this.dropKey(name, live)}>
       <hxk-button size="sm" icon="check" ?disabled=${!fresh} ?loading=${busy} @click=${() => this.saveKey(name, key)}>${tr('Save the key')}</hxk-button></hxk-secret>
     </div>`;
+  }
+  /** A key just saved is tried at once (its list is read, nothing spent): a wrong one is not told as «saved» and no more. */
+  private async tryKey(name: string) {
+    this.saving = `key:${name}`; this.requestUpdate();
+    const r = await this.host.api('POST', `${API}/setup/test`, { body: { provider: name } });
+    this.saving = '';
+    this.wrong = { ...this.wrong, [name]: r.ok && r.data?.ok ? '' : r.data?.detail || r.error || tr('Not available right now') };
   }
   /** «Remove»: a key only typed leaves its field, a saved one is removed after the question. */
   private dropKey(name: string, live: any) {
