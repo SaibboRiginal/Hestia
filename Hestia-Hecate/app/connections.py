@@ -452,7 +452,7 @@ class OutlookConnector(Connector):
             self.flow = {}
             if out.get("error"):
                 return {"state": "not_connected", "detail": "", "actions": self._actions(),
-                        "step": {"kind": "form", "text": tr("Microsoft's sign-in did not end: try again."), "fields": [],
+                        "step": {"kind": "form", "text": str(out["error"]), "fields": [],
                                  "submit": tr("Link Outlook")}}
         if not has_client or self.editing:
             return {"state": "not_connected", "detail": "", "step": self._client_step(),

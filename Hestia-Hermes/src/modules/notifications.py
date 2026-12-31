@@ -699,7 +699,7 @@ class NotificationCenter:
             return 409, {"status": "already_handled", "answer": stored.get("answer"),
                          "state": previous.get("lifecycle_state")}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         logger.info("event=notification_answer_claimed notification_id=%s client=%s action_id=%s",
                     notification_id, client, action_id)
 
@@ -747,7 +747,7 @@ class NotificationCenter:
         if status == 409:
             return 409, {"status": "already_handled"}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         code, payload = self._route(secret["service"], secret["path"], {"values": clean, "client": client},
                                     timeout=15, trace_id=notification_id)
         clean.clear()
@@ -788,7 +788,7 @@ class NotificationCenter:
             return 409, {"status": "already_handled", "answer": stored.get("answer"),
                          "state": (current or {}).get("lifecycle_state") if isinstance(current, dict) else None}
         if status != 200:
-            return 503, {"status": "error", "detail": "archive unavailable"}
+            return 503, {"status": "error", "detail": failures.say("off", archive=True)}
         body = {**_replace_client(question.get("body") or {}, client), "answer": "\n".join(parts),
                 "answers": parts, "client": client, "notification_id": notification_id}
         code, payload = self._route(question["service"], question["path"], body,
