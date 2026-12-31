@@ -1122,6 +1122,16 @@
   "remind me"
  ],
  "memory.self": [
+  "i usually",
+  "times a week",
+  "i don't (?:eat|drink|smoke|drive|work|use|like)",
+  "i eat",
+  "i drink",
+  "i weigh",
+  "i wake up",
+  "i train",
+  "i never",
+  "i always",
   "i am",
   "i'm",
   "my",

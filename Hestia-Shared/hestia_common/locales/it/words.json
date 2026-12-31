@@ -1165,6 +1165,15 @@
   "ricordami"
  ],
  "memory.self": [
+  "di solito",
+  "volte (?:a|alla) settimana",
+  "tutti i giorni",
+  "non (?:mangio|bevo|fumo|sopporto|uso|guido|lavoro)",
+  "mangio",
+  "bevo",
+  "faccio (?:il|la|l'|un|una)",
+  "peso \\d+",
+  "mi (?:alleno|sveglio|alzo|trovo bene|dà fastidio)",
   "io",
   "mi chiamo",
   "mio",

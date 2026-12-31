@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (test of 1.2.0 from zero, go given 2026-12-31) |
 | **Status** | In progress |
 
