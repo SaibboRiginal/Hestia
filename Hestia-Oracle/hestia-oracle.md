@@ -888,7 +888,7 @@ found at home or on another computer, any address of the OpenAI standard). A pro
 (`llm_providers.awake`, asked at most every 10 s, only for the pages). Every change is saved at once.
 
 **Limits and busy card** (`core/services/service_rules.py`, setting `oracle.service_rules`, dossier `docs/work/2026-12-31-service-limits`):
-in the settings of each service, read and written at `…/services/{name}/rules`. Claude tells the percent of its session
+in the settings of each service (rows of the SDK `<hxk-limits>`, shared with the page Voice), read and written at `…/services/{name}/rules`. Claude tells the percent of its session
 and week at every answer (`--output-format json --verbose` → `rate_limit_event`); free services count requests a day per
 model (Groq tells them in its headers), paid ones the dollars of the month; counts restart from Archive. For a program at
 home Atlas tells who holds the graphics card: `next` · `wait` · `force`. `llm_chains.usable` applies all of it;

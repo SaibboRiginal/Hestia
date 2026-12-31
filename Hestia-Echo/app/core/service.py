@@ -99,6 +99,8 @@ class Echo:
                "error": error[:200] if error else ""}
         self.recent.appendleft({"at": time.strftime("%Y-%m-%dT%H:%M:%S"), **row})
         self.keep.usage_add(row)
+        if ok and self.blocks.limits is not None:
+            self.blocks.limits.note_use(str(info.get("provider")), seconds=seconds, chars=chars)
 
     def _keep(self, keep: dict | None, cls_default: str, data: bytes, mime: str, meta: dict) -> str | None:
         if not isinstance(keep, dict):
