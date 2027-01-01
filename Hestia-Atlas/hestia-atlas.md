@@ -6,10 +6,11 @@ Named after Atlas, conveying strength and support for shared fetching.
 ## Purpose
 
 Provides a shared API for HTML fetching so all Hestia services can reuse one hardened fetch layer.
-Primary use case: bypass bot protection by delegating to a real host Edge browser session.
+Primary use case: read a page the way the owner's own Edge shows it. A site that refuses is not got round.
 Policy: only the owner's real Edge (no plain requests, no headless browser), with its window minimised: `run_in_edge` minimises it as soon
 as it exists and works in that one tab: a new tab, a background one too, brings the window in front of the owner's
-work (`tests/edge_window_check.py` measures it on Windows).
+work (`tests/edge_window_check.py` measures it on Windows). A page that asks «are you a person?» is given back as
+`blocked` and the window stays where it is: that listing waits for the owner to open it (below, «Pages the owner opens»).
 
 ## Endpoints
 
@@ -70,6 +71,26 @@ Response body:
 - `blocked` = an anti-bot marker **and** almost no words to read (`BLOCKED_MAX_WORDS`): the portals load that script on
   every page. One browser at a time per profile (`_edge_locks`), the profile folder is locked by the running one (dossier `docs/work/2026-12-22-daily-use-acceptance`).
 
+## Pages the owner opens (`extension/`, `app/opened.py`)
+
+Some sites answer Atlas with their check, and Hestia does not get round it. When the owner opens a listing in their own Edge
+(or Chrome), the small extension of this folder hands that page to Atlas: `POST /api/fetch/opened {url, html}` →
+`{status: started | check}`. Atlas gives it through the Hub to the module that reads that site (`READERS`, today Scout).
+
+- The extension runs only on the listing pages of Idealista and Immobiliare.it. It opens, clicks and changes nothing, has no
+  permission of the browser besides calling this computer (`127.0.0.1:19030`), and leaves out what follows the `?` of the address.
+- Only the listing leaves the browser: `page.js` builds a new page with the parts Scout reads (`PARTS`), of the site's data only the
+  house, of the gallery only the addresses of the photos. Menus, forms, other scripts and whatever says who is logged in stay there.
+  When a reader of Scout learns a new part, add it to `PARTS` too.
+- If the site moved to another page in the same tab before the listing was drawn, nothing is handed over.
+- Because the whole page does not leave, «sold» written elsewhere on the page is not seen this way.
+- Atlas takes a page only from that extension: its id comes from the `key` of the manifest, and a web page cannot send that
+  origin (403); a call from another computer is refused too. A page that is not a listing of the two sites is a 422. The page itself is not kept nor logged: the module keeps the house only.
+- The mark on the icon: a tick = handed over; a dash = left out (a rental, or no house on the page), the title says why; «!» = Atlas is off or Hestia did not take it, the title says which.
+- Set up once by hand, because Edge lets no program add an extension that is not in its store: double click `extension.bat`, switch
+  on «Developer mode», «Load unpacked», the `extension` folder. Keep the folder where it is. After an update of Hestia press the
+  reload arrow on the extension's card when its version changed.
+
 ## Hub registration
 
 Registers as service `atlas` in Hub with capability `fetch_html_endpoint=/api/fetch/html`.
@@ -77,12 +98,15 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 
 ## Host startup (`host.py`)
 
-- Windows: the installer prepares it and adds it to the programs that open with Windows (shortcut
-  «Hestia - Atlas» in the Startup folder, its own minimised window: closing it stops Atlas). By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
+- Windows: the installer prepares it and puts it among the start-up apps (`link.py --start`: `HKCU\…\Run`, value «Hestia - Atlas»,
+  a small `Hestia - Atlas.exe` beside this folder that opens no window). The Task Manager lists it and can switch it off. It is not
+  a service: a service has no desktop and could not show the owner a site's check in Edge. What it does is in
+  `data/atlas.log`; `python host.py --stop` stops it, `unlink.bat` takes it off (start, firewall, link).
+  Keep it in one fixed folder: an antivirus may ask about it, and that folder is what the owner allows. By hand: `run_host.bat`. It listens on this computer only: Docker Desktop reaches it anyway.
 - On a satellite (Hestia on a Raspberry, Edge on this PC) it starts too, and the PC's small Hub hands it the calls of the
   central home (`/host/atlas`, see `Hestia-Hub/hestia-hub.md` «Machines»).
 - Atlas alone for a central home, without Docker and without stopping the Hestia of this PC: `python link.py hestia.local`
-  asks for the pairing code (System → Machines) and Windows asks to confirm one firewall rule; then `python host.py` starts
+  asks for the pairing code (System → Machines) and Windows asks once to confirm the firewall rule (the older shortcut goes away in the same step); then Atlas starts by itself, now and with Windows (`link.bat` = the same with a double click); on Linux `python host.py` starts
   Atlas and a small Hub of its own (`19041` inside the PC, `19042` on the home network, key needed). The link is kept in
   `data/link.json` (a secret); delete it, and unlink the machine on the central home, to go back. A new address of the PC
   needs a new link. While it is linked, this Atlas works for the central home: a Hestia on this PC does not have it.
@@ -138,3 +162,6 @@ The Hub registration declares `when_to_use`, `manual` and `title`: in Oracle's o
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): Atlas starts again from its folder (it did not find `hestia_common`, and its
 old port 19014 is Metis's); a parameter that is the whole address is no longer encoded; the browser no longer closes before
 the page opens; a missing browser is a 503; `atlas_recipe` without a name lists the recipes, as its description says.
+
+**2027-01-01** (dossier `docs/work/2026-12-31-all-listing-data`): extension 1.1.0 also tells when the site answers 404 or 410 to a listing the owner
+opened (address and answer only, no page); `/api/fetch/opened` takes `status`.

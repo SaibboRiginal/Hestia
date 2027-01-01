@@ -5,6 +5,7 @@
 - [x] Round button without menu, Ctrl+J, «Talk» with the same chip
 - [x] What the assistant is told (`ChatHub`)
 - [x] Docs and Italian texts
-- [ ] Looked at on the cloud bench, computer and phone
+- [x] Looked at on the cloud bench, computer and phone
+- [x] One source with the page of a house (`host.chat` says what is open through the same signal)
 - [ ] PR merged
 - [ ] Owner's real run

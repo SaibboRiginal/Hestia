@@ -1314,7 +1314,7 @@ try:
                 telegram_group="training",
                 telegram={"section": "Today", "primary": 1}),
         MCPTool(name="fitness_log_sets", description=("Log sets in the workout in progress from text: 'bench 80x8, 80x8, 77.5x7; pull up 8, 7, 6'. "
-                                                      "Weight x reps (x sets), optional @RPE. They tell it afterwards («yesterday I did bench 4x8 with 60»): "
+                                                      "Weight x reps (x sets), optional @RPE: 4 sets of 8 with 60 kg = 'bench 60x8x4'. They tell it afterwards («yesterday I did bench 4x8 with 60»): "
                                                       "`date` = the day they did it, and it is saved as a finished workout of that day."),
                 parameters={"type": "object", "properties": {"text": S, "date": S}, "required": ["text"]}, handler=_t(_log),
                 title="Log set", method="POST", path=f"{API}/sessions/log-text", clients=["telegram", "ui"],

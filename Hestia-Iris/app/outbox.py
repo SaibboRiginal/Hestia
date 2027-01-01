@@ -90,8 +90,10 @@ class Outbox:
         return row
 
     # ── prepare ──────────────────────────────────────────────────────────────
-    def prepare(self, to: str, subject: str, body: str, *, reply_to: str = "", thread_id: str = "", in_reply_to: str = "") -> dict:
+    def prepare(self, to: str, subject: str, body: str, *, reply_to: str = "", thread_id: str = "", in_reply_to: str = "",
+                why: str = "") -> dict:
         """Keep the email and ask the owner. Nothing is sent. Without a card to see there is no email.
+        ``why``: the reason, for the owner only: it is on the card, never in the email.
         An answer also keeps the mail answered (``reply_to``) and its conversation."""
         to, subject = _line(to), _line(subject)
         if "@" not in to:
@@ -109,7 +111,7 @@ class Outbox:
                     "method": "POST", "path": f"/api/email/outbox/{row['id']}/answer",
                     "body": {"code": code, "action": action, "client": "<client>"}}
         text = tr("To: <b>{0}</b>\nSubject: <b>{1}</b>", html.escape(to), html.escape(subject)) + \
-            "\n\n" + html.escape(row["body"])
+            (f"\n{tr('Why: {0}', html.escape(_line(why)[:300]))}" if why.strip() else "") + "\n\n" + html.escape(row["body"])
         status, _ = self.hub("hermes", "POST", "api/events/ingest", timeout=15, body=reminder_event(
             module="iris", domain="email", key=f"iris.outbox.{row['id']}", kind="iris.outbox",
             title=tr("Do I send this email?"), text=text, page="email", level="warning",

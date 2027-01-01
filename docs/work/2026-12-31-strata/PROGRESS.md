@@ -35,3 +35,6 @@
 - [x] «I added the bread» without adding it, «yesterday» written on today: the two notes and the missing date that led the model there
 - [x] «Stop» left the graphics card writing (22,886 to 23,871 tokens after it); a set could only be added, never corrected
 - [x] Two changes of one turn on the same card wiped each other, both told as saved (every module)
+- [x] Muse repeated: 68 of 77 short, 7 of 12 long; the busy card tried for real (question, queued answer, use it anyway, background waits); «Stop» in 4 s
+- [x] Faults seen there: «4x8 60kg» saved as 4 kg, products used not readable, gauge at 100 % with the window not read, «Unavailable» left after the answer, stuck word seen late
+- [ ] Qwen, run by a script on the PC without anybody following it; then one comparison

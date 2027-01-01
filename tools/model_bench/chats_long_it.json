@@ -57,7 +57,7 @@
  {"m": "e con la Crema Alba posso usarlo insieme?", "say": ["(?i)crema alba|sì|si"]},
  {"m": "segna che stamattina li ho messi tutti e due", "tools": ["selfcare_log", "selfcare_check"]},
  {"m": "quindi oggi cosa ho usato sul viso?", "say": ["(?i)siero luna", "(?i)crema alba"]}],
- "end": [["selfcare_products", {"status": "all"}, "(?i)siero luna"]]},
+ "end": [["selfcare_products", {"status": "all"}, "(?i)siero luna"], ["selfcare_today", {}, "(?is)products_used.*(siero luna.*crema alba|crema alba.*siero luna)"]]},
 {"area": "wardrobe", "goal": "an outfit from his own garments, changed and saved", "turns": [
  {"m": "domani ho un colloquio di lavoro, cosa mi metto? solo roba che ho", "tools": ["wardrobe_suggest", "wardrobe_search"], "say": ["(?i)camicia", "(?i)pantaloni"]},
  {"m": "la camicia azzurra è a lavare, senza quella", "say": ["(?i)maglione"]},

@@ -6,6 +6,7 @@ import { marked } from 'marked';
 import { SignalRService } from './signalr.service';
 import { ChatMessage, ChatNotice, ThinkingStep, ServerEvent, PendingQuestion } from '../models/chat.models';
 import { NoticePrefsService } from './notice-prefs.service';
+import { PresenceService } from './presence.service';
 import { MascotService, StageOrder } from './mascot.service';
 import { ToastService } from '../ui';
 import { VoiceService } from './voice.service';
@@ -35,6 +36,7 @@ export class ChatService {
   private toast = inject(ToastService);
   private injector = inject(Injector);
   private mascot = inject(MascotService);
+  private presence = inject(PresenceService);
   /** Last assistant message: notices (e.g. memory saved) can arrive after `final`. */
   private lastAssistantId: string | null = null;
 
@@ -445,6 +447,7 @@ export class ChatService {
           break;
         }
         if (streamId && event.reply) {
+          this.presence.answered(true);
           this.finalizeStreaming(streamId, event.reply, event.domain, event.session_id);
           if (event.origin?.label) this.patch(streamId, { origin: event.origin });
           if (event.trace_id) this.patch(streamId, { traceId: event.trace_id });
@@ -465,6 +468,7 @@ export class ChatService {
 
       case 'queued':
         // Oracle offline: the message waits in Archive and gets its answer when Oracle is back.
+        this.presence.answered(false);
         if (streamId) {
           this.finalizeStreaming(streamId, event.content || tr('Message queued'));
           this.messages.update(msgs => msgs.map(m => m.id === streamId ? { ...m, queuedId: event.queue_id } : m));
@@ -562,6 +566,7 @@ export class ChatService {
 
   private handleQueuedAnswer(event: ServerEvent): void {
     const reply = event.reply || '';
+    this.presence.answered(true);
     // Several queued messages answered together (v3 C): the reply goes under the last one.
     const ids = event.queue_ids?.length ? event.queue_ids : [event.queue_id];
     const last = ids[ids.length - 1];

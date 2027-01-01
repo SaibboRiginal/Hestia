@@ -119,6 +119,12 @@ class TestOpenAiCompatibleWindow:
         with patch("core.services.local_window.requests.get", side_effect=self._get(answers)):
             assert local_window.openai_window("http://localhost:47832/v1", "big") == 131072
 
+    def test_the_only_model_of_a_server_answers_for_any_name(self):
+        """Strata after a change of model: the lists still carry the name of the one before."""
+        answers = {"/v1/models": {"data": [{"id": "new", "context_length": 131072}]}}
+        with patch("core.services.local_window.requests.get", side_effect=self._get(answers)):
+            assert local_window.openai_window("http://localhost:47832/v1", "old") == 131072
+
     def test_first_read_happens_on_a_machine_just_started(self):
         """The clock used for the cache starts near zero at boot: «never read» must not look «just read»."""
         answers = {"/props": {"n_ctx": 16384}}
@@ -207,6 +213,11 @@ class TestContextStats:
         assert sum(r["tokens"] for r in stats["breakdown"]) == stats["context_used_tokens"] == 20000
         assert [r["id"] for r in stats["breakdown"]] == ["system", "tools", "history", "message", "results"]
         assert stats["session_usage"]["by_model"][0]["estimated"] is True
+
+    def test_a_window_not_read_yet_never_says_the_chat_is_full(self):
+        self._turn("n", "ollama", "unknown", 20000, {"system": 1000, "tools": 19000})
+        stats = self._engine("ollama", "unknown").estimate_context_stats("n")
+        assert stats["window_source"] == "default" and stats["context_used_pct"] == 0 and stats["over_window"] is False
 
     def test_cloud_model_has_its_own_window(self):
         self._turn("c", "gemini", "flash", 5000, {"system": 1000, "tools": 4000})
