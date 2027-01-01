@@ -11175,5 +11175,6 @@
   "Not known now.": "Adesso non si sa.",
   "How far each voice service may be used": "Fino a quanto usare ogni servizio della voce",
   "Set on the card of each service, on the Voice page: service → {limit: number}. At the limit I go to the next one of the list.": "Si imposta sulla scheda di ogni servizio, nella pagina Voce. Al limite passo al successivo della lista.",
-  "visit on {0}": "visita il {0}"
+  "visit on {0}": "visita il {0}",
+  "{0} got stuck on the same words, so I stopped it.": "{0} si è incantato a ripetere le stesse parole e l'ho fermato."
 }

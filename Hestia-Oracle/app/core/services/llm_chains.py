@@ -26,6 +26,7 @@ import requests
 from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
+from agents.providers.endless import Endless, Watch
 from core.services import embedding_phrases, llm_bus
 
 logger = logging.getLogger("hestia_oracle.llm_chains")
@@ -622,7 +623,7 @@ class ChainAgent:
             logger.warning("[🔄] event=llm_chain_step_failed use_case=%s provider=%s model=%s error=%s",
                            self.use_case, step["provider"], step["model"], str(exc)[:200])
             from agents.providers.openai_compat import Silent
-            if isinstance(exc, (Silent, requests.ConnectTimeout)):
+            if isinstance(exc, (Silent, Endless, requests.ConnectTimeout)):
                 rest(self.use_case, step, 120)    # an answer has many steps: do not wait for the same computer at each
         errors.append(f"{step['provider']}/{step['model']}: {str(exc)[:160]}")
 
@@ -651,7 +652,8 @@ class ChainAgent:
             if until:
                 told[name] = tr("{0}: its limit is used up, it answers again {1}.", label, when_words(until))
             elif f"{name}/{step['model']}" in failed:
-                told[name] = failures.why(failed[f"{name}/{step['model']}"], label, local=llm_providers.is_local(name)).text
+                stuck = "stuck repeating itself" in failed[f"{name}/{step['model']}"]
+                told[name] = tr("{0} got stuck on the same words, so I stopped it.", label) if stuck else failures.why(failed[f"{name}/{step['model']}"], label, local=llm_providers.is_local(name)).text
             else:
                 ok, detail = llm_providers.available(name, step["model"])
                 told[name] = f"{label}: {detail}" if not ok else tr("{0} did not do it.", label)
@@ -805,7 +807,7 @@ class ChainAgent:
         errors: list[str] = []
         wait_card(self.use_case)
         for index, step, agent in self.steps():
-            started = False
+            started, watch = False, Watch()
             with self._usage(index, step) as usage:
                 pass   # the context is re-bound around each next(): a generator may resume elsewhere
             stream = agent.ask_stream(user_message)
@@ -825,6 +827,7 @@ class ChainAgent:
                         started = True
                         self._answered(index, step)
                     yield token
+                    watch.add(token)
             except Exception as exc:
                 if started:
                     llm_usage.finish(usage, "error", str(exc)[:300])
