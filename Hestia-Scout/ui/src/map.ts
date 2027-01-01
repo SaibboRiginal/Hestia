@@ -14,11 +14,14 @@ const TILE = 256, MIN = 5, MAX = 18;
 const TILES = 'https://tile.openstreetmap.org';       // external-name: the site's own address
 const world = (z: number) => TILE * 2 ** z;
 const toX = (lon: number, z: number) => (lon + 180) / 360 * world(z);
+const middle = (g: { lat: number; lon: number }[]) => ({ lat: g.reduce((a, p) => a + p.lat, 0) / g.length, lon: g.reduce((a, p) => a + p.lon, 0) / g.length });
 const toY = (lat: number, z: number) => { const s = Math.sin(lat * Math.PI / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * world(z); };
 
 export class ScoutMap extends LitElement {
-  static properties = { points: { attribute: false }, places: { attribute: false }, active: {}, placing: { type: Boolean, reflect: true }, z: { state: true }, x: { state: true }, y: { state: true }, size: { state: true } };
+  static properties = { points: { attribute: false }, near: { attribute: false }, places: { attribute: false }, active: {}, placing: { type: Boolean, reflect: true }, z: { state: true }, x: { state: true }, y: { state: true }, size: { state: true } };
   declare points: MapPoint[]; declare places: MapPlace[]; declare active: string;
+  /** What the map closes in on, until it is empty again: then every house. */
+  declare near: { lat: number; lon: number }[];
   /** The next touch on the map is a point: it is told with `spot`. */
   declare placing: boolean;
   /** Centre of the map in pixels of the whole world at zoom `z`. */
@@ -36,6 +39,7 @@ export class ScoutMap extends LitElement {
     .tiles { filter: saturate(.6) brightness(1.04); } :host([dark]) .tiles { filter: saturate(.6) invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
     .m { position: absolute; transform: translate(-50%, calc(-100% - 7px)); border: 0; font: 600 13.5px/1 var(--font-sans); padding: 9px 12px; border-radius: 12px; white-space: nowrap; }
     .m::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+    .m.under { transform: translate(-50%, 7px); } .m.under::after { bottom: auto; top: -5px; }
     .h { background: #fff; color: #13212b; box-shadow: 0 3px 12px rgba(20, 40, 60, .3); cursor: pointer; } .h:hover { z-index: 3; } .h:focus-visible { outline: 3px solid var(--focus-ring); }
     .h[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); z-index: 4; }
     .p { background: #13212b; color: #fff; z-index: 2; cursor: pointer; text-decoration: none; } .p:hover { z-index: 4; background: #2a3d4b; } .p:focus-visible { outline: 3px solid var(--focus-ring); }
@@ -46,7 +50,7 @@ export class ScoutMap extends LitElement {
     .go { position: absolute; left: 12px; bottom: 12px; z-index: 5; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 15px; border-radius: 13px; background: #fff; color: #13212b; box-shadow: 0 3px 12px rgba(20, 40, 60, .3); font: 600 14px/1 var(--font-sans); text-decoration: none; } .go:hover { background: #eef2f4; } .go:focus-visible { outline: 3px solid var(--focus-ring); }
     .by { position: absolute; right: 0; bottom: 0; z-index: 5; font-size: 11px; padding: 3px 8px; background: rgba(255, 255, 255, .82); color: #44525c; border-radius: 9px 0 0; text-decoration: none; }
   `];
-  constructor() { super(); this.points = []; this.places = []; this.active = ''; this.placing = false; this.z = 12; this.x = 0; this.y = 0; this.size = [0, 0]; }
+  constructor() { super(); this.points = []; this.places = []; this.active = ''; this.near = []; this.placing = false; this.z = 12; this.x = 0; this.y = 0; this.size = [0, 0]; }
 
   connectedCallback() {
     super.connectedCallback();
@@ -55,12 +59,13 @@ export class ScoutMap extends LitElement {
   }
   disconnectedCallback() { super.disconnectedCallback(); this.watch?.disconnect(); }
 
-  willUpdate() {
+  willUpdate(ch: Map<string, unknown>) {
     const key = this.points.map(p => p.id).join();
     if (this.size[0] && this.size[1] && this.points.length && key !== this.fitted) { this.fitted = key; this.fit(); }
+    if (ch.has('near') && this.fitted) { if (this.near.length) this.fit(this.near); else if ((ch.get('near') as unknown[] | undefined)?.length) this.fit(); }
   }
   /** Every house on the map, as close as they allow (a place of the owner far away does not count). */
-  private fit(points = this.points, closest = 15) {
+  private fit(points: { lat: number; lon: number }[] = this.points, closest = 15) {
     const lats = points.map(p => p.lat), lons = points.map(p => p.lon);
     const [n, s, e, w] = [Math.max(...lats), Math.min(...lats), Math.max(...lons), Math.min(...lons)];
     let z = closest;
@@ -76,6 +81,20 @@ export class ScoutMap extends LitElement {
       if (near) near.points.push(p); else out.push({ x, y, points: [p] });
     }
     return [...out.map(g => g.points), ...this.points.filter(q => q.fav).map(q => [q])];          // a favourite is never inside a group
+  }
+  /** Where each place writes its name, so that it covers neither the houses nor another place: above its point or below it,
+   *  with the name or with its picture only. */
+  private labels(groups: MapPoint[][]): { place: MapPlace; cls: string; named: boolean }[] {
+    type Box = [number, number, number, number];
+    const box = (p: { lat: number; lon: number }, w: number, under: boolean): Box => { const x = toX(p.lon, this.z), y = toY(p.lat, this.z) + (under ? 7 : -40); return [x - w / 2 - 2, y, x + w / 2 + 2, y + 33]; };
+    const wide = (text: string) => 26 + text.length * 7.4;
+    const taken: Box[] = groups.map(g => box(middle(g), g.length > 1 ? 74 : wide(g[0].label), false));
+    return this.places.map(place => {
+      const named = wide(place.name) + 22, ways: [number, boolean][] = [[named, false], [named, true], [44, false], [44, true]];
+      const free = ways.find(([w, under]) => { const b = box(place, w, under); return !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]); }) ?? ways[3];
+      taken.push(box(place, ...free));
+      return { place, cls: free[1] ? 'under' : '', named: free[0] === named };
+    });
   }
   /** Closer, until they part; houses at the same address: one after the other. */
   private spreadOut(g: MapPoint[]) {
@@ -133,15 +152,16 @@ export class ScoutMap extends LitElement {
     const tiles = [];
     if (w && this.fitted) for (let i = Math.floor(left / TILE); i * TILE < left + w; i++) for (let j = Math.max(0, Math.floor(top / TILE)); j < n && j * TILE < top + h; j++) tiles.push([i, j]);
     const house = this.points.length === 1 ? this.points[0] : this.points.find(p => p.id === this.active);
+    const groups = this.fitted ? this.groups() : [];
     const put = (p: { lat: number; lon: number }) => `left:${Math.round(toX(p.lon, this.z) - left)}px;top:${Math.round(toY(p.lat, this.z) - top)}px`;
     return html`<div class="all" tabindex="0" role="group" aria-label=${tr('Map')} @wheel=${this.wheel} @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up}
         @keydown=${this.key} @click=${this.spot} @dblclick=${(e: any) => this.zoom(1, this.at(e))}>
         <div class="tiles">${tiles.map(([i, j]) => html`<img src="${TILES}/${this.z}/${((i % n) + n) % n}/${j}.png" alt="" draggable="false" referrerpolicy="origin"
           style="left:${Math.round(i * TILE - left)}px;top:${Math.round(j * TILE - top)}px">`)}</div>
-        ${this.fitted ? html`${this.places.map(p => html`<a class="m p" style=${put(p)} href=${placeOnMaps(p)} target="_blank" rel="noopener" draggable="false" title=${tr('Open in Google Maps')} aria-label=${tr('{0}: open in Google Maps', p.name)}
-            @click=${(e: Event) => { if (this.moved) e.preventDefault(); }}>${p.icon} ${p.name}</a>`)}
-          ${this.groups().map(g => g.length === 1 ? html`<button class="m h ${g[0].fav ? 'fav' : ''}" style=${put(g[0])} title=${g[0].title ?? nothing} aria-pressed=${g[0].id === this.active} @click=${() => { if (!this.moved) this.tell(g[0].id); }}>${g[0].fav ? html`<hxk-icon name="heart" size="13"></hxk-icon> ` : nothing}${g[0].label}</button>`
-            : html`<button class="m h many" style=${put({ lat: g.reduce((a, p) => a + p.lat, 0) / g.length, lon: g.reduce((a, p) => a + p.lon, 0) / g.length })} aria-pressed=${g.some(p => p.id === this.active)} @click=${() => this.spreadOut(g)}>${plural(g.length, 'house', 'houses')}</button>`)}` : nothing}</div>
+        ${this.fitted ? html`${this.labels(groups).map(({ place: p, cls, named }) => html`<a class="m p ${cls}" style=${put(p)} href=${placeOnMaps(p)} target="_blank" rel="noopener" draggable="false" title=${named ? tr('Open in Google Maps') : p.name} aria-label=${tr('{0}: open in Google Maps', p.name)}
+            @click=${(e: Event) => { if (this.moved) e.preventDefault(); }}>${p.icon}${named ? ` ${p.name}` : ''}</a>`)}
+          ${groups.map(g => g.length === 1 ? html`<button class="m h ${g[0].fav ? 'fav' : ''}" style=${put(g[0])} title=${g[0].title ?? nothing} aria-pressed=${g[0].id === this.active} @click=${() => { if (!this.moved) this.tell(g[0].id); }}>${g[0].fav ? html`<hxk-icon name="heart" size="13"></hxk-icon> ` : nothing}${g[0].label}</button>`
+            : html`<button class="m h many" style=${put(middle(g))} aria-pressed=${g.some(p => p.id === this.active)} @click=${() => this.spreadOut(g)}>${plural(g.length, 'house', 'houses')}</button>`)}` : nothing}</div>
       <div class="zoom"><button aria-label=${tr('Closer')} @click=${() => this.zoom(1)}>+</button><button aria-label=${tr('Farther')} @click=${() => this.zoom(-1)}>−</button></div>
       ${house && !this.placing ? html`<a class="go" href="${MAPS}${house.lat},${house.lon}" target="_blank" rel="noopener"><hxk-icon name="external" size="16"></hxk-icon>${this.points.length > 1 ? tr('Open {0} in Google Maps', house.label) : tr('Open in Google Maps')}</a>` : nothing}
       <a class="by" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a>`;

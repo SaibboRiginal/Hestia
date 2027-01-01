@@ -11393,5 +11393,8 @@
   "A routine of yours": "Una tua routine",
   "Keep the words of what I do by myself for": "Tieni le parole di quello che faccio per conto mio per",
   "What was asked and answered in each job, on the page «What I'm doing». After these days only the fact that it happened stays.": "Cosa ho chiesto e cosa mi è stato risposto in ogni lavoro, nella pagina «Cosa sto facendo». Dopo questi giorni resta solo che il lavoro c'è stato.",
-  "What {assistant} does by {g:herself|himself}: the job running now, the latest ones, what was asked to the model and what it answered, and which model it was.": "Cosa fa {assistant} per conto suo: il lavoro in corso, gli ultimi, cosa ha chiesto al modello, cosa ha risposto e quale modello era."
+  "What {assistant} does by {g:herself|himself}: the job running now, the latest ones, what was asked to the model and what it answered, and which model it was.": "Cosa fa {assistant} per conto suo: il lavoro in corso, gli ultimi, cosa ha chiesto al modello, cosa ha risposto e quale modello era.",
+  "I found nothing near it.": "Non ho trovato niente vicino.",
+  "Open the house": "Apri la casa",
+  "See all the houses": "Vedi tutte le case"
 }

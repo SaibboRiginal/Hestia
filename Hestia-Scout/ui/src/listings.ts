@@ -4,7 +4,7 @@
  * bar. The sentence says what they look for: a touch on a coloured word changes it.
  */
 import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
-import { Listing, Overview, Pin, TONE, money, num, past, photo, siteLink, visitDay, where } from './shared';
+import { Listing, Overview, Pin, Roads, TONE, money, noWays, num, past, photo, siteLink, visitDay, wayTime, where } from './shared';
 import { houseSide, isSet, overview, spoken } from './wish';
 
 const PAGE = 60, ON_MAP = 200;
@@ -28,10 +28,12 @@ export async function setFlag(el: HestiaElement, l: Listing, flag: Listing['flag
 
 export class ScoutListings extends HestiaElement {
   static properties = { ...HestiaElement.properties, pinning: { state: true }, placing: { state: true }, spot: { state: true }, items: { state: true }, total: { state: true }, o: { state: true }, q: { state: true }, sort: { state: true }, map: { state: true },
-    loading: { state: true }, error: { state: true }, picked: { state: true }, wishing: { state: true }, cycling: { state: true } };
+    loading: { state: true }, error: { state: true }, picked: { state: true }, over: { state: true }, ways: { state: true }, wishing: { state: true }, cycling: { state: true } };
   declare items: Listing[]; declare total: number; declare o: Overview | null; declare q: string; declare sort: string; declare map: boolean;
-  declare loading: boolean; declare error: string; declare picked: string; declare wishing: boolean; declare cycling: boolean;
+  declare loading: boolean; declare error: string; declare picked: string; declare over: string; declare wishing: boolean; declare cycling: boolean;
   declare pinning: boolean; declare placing: boolean; declare spot: { lat: number; lon: number } | null;
+  /** The ways of the houses touched so far on the map. */
+  declare ways: Record<string, Roads>;
   private timer = 0;
   private turn = 0;
 
@@ -50,14 +52,14 @@ export class ScoutListings extends HestiaElement {
     .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; --tall: max(440px, calc(100dvh - 380px)); } scout-map, .list { height: var(--tall); } .list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1px 6px 1px 1px; }
     .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
     .row1 .bt { align-self: start; padding: 4px 4px 0 0; } .out { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--accent); }
-    .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
-    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; } .list { height: auto; overflow: visible; padding: 0; } }
+    .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .ar { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; padding: 2px 4px 4px; } .bits { display: flex; flex-wrap: wrap; gap: 6px; } .bits > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-size: 13.5px; } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
+    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; } .list { height: auto; overflow: visible; padding: 0; } .row1[data-on=true] { order: -1; } }
     @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
   `];
 
   constructor() {
     super();
-    this.items = []; this.total = 0; this.o = null; this.q = ''; this.sort = 'best'; this.map = false; this.loading = true; this.error = ''; this.picked = ''; this.wishing = false; this.cycling = false;
+    this.items = []; this.total = 0; this.o = null; this.q = ''; this.sort = 'best'; this.map = false; this.loading = true; this.error = ''; this.picked = ''; this.over = ''; this.ways = {}; this.wishing = false; this.cycling = false;
     this.pinning = false; this.placing = false; this.spot = null;
   }
   private get flag() { return this.ctx?.query?.flag ?? ''; }
@@ -160,25 +162,48 @@ export class ScoutListings extends HestiaElement {
     return html`<div class="ft"><a class="out truncate" href=${l.url} target="_blank" rel="noopener" @click=${(e: Event) => e.stopPropagation()}>${siteLink(l)}</a>
       <button class="hide" @click=${(e: Event) => this.mark(e, l, 'discarded')}><hxk-icon name=${hidden ? 'undo' : 'eye-off'} size="15"></hxk-icon>${hidden ? tr('house::Put it back') : tr('Hide')}</button></div>`;
   }
-  private keys(l: Listing) { return (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) this.open(l); }; }
+  private keys(l: Listing, run = () => this.open(l)) { return (e: KeyboardEvent) => { if (e.key === 'Enter' && e.target === e.currentTarget) run(); }; }
   private card(l: Listing) {
     return html`<article class="card lc ${l.flag} ${l.status}" tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}>${photo(l.image)}
       <div class="tx"><div class="top"><span class="price">${l.price ? money(l.price) : tr('Price on request')}</span>${this.heart(l)}</div>
         <div class="tt truncate" title=${l.title}>${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.foot(l)}</div></article>`;
   }
   private line(l: Listing) {
-    return html`<article class="card lc row1 ${l.flag} ${l.status}" id="h-${l.id}" data-on=${l.id === this.picked} tabindex="0" aria-label=${l.title} @click=${() => this.open(l)} @keydown=${this.keys(l)}
-        @pointerenter=${(e: PointerEvent) => { if (e.pointerType === 'mouse') this.picked = l.id; }} @focus=${() => (this.picked = l.id)}>${photo(l.image)}
-      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.foot(l)}</div><div class="bt">${this.heart(l)}</div></article>`;
+    return html`<article class="card lc row1 ${l.flag} ${l.status}" id="h-${l.id}" data-on=${l.id === this.picked} tabindex="0" aria-label=${l.title} aria-current=${l.id === this.picked} @click=${() => this.touch(l)} @keydown=${this.keys(l, () => this.touch(l))}
+        @pointerenter=${(e: PointerEvent) => { if (e.pointerType === 'mouse') this.over = l.id; }} @pointerleave=${() => (this.over = '')}>${photo(l.image)}
+      <div><div class="price">${l.price ? money(l.price) : tr('Price on request')}</div><div class="tt truncate">${l.title}</div><div class="fa truncate">${where(l)}</div>${this.note(l)}${this.foot(l)}</div><div class="bt">${this.heart(l)}</div>${l.id === this.picked ? this.around(l) : nothing}</article>`;
   }
-  private pick(id: string) { this.picked = id; this.renderRoot.querySelector(`#h-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  /** A house touched on the map or in the list beside it: its pins and the nearest places come out. */
+  private async pick(id: string) {
+    this.picked = id;
+    await this.updateComplete;
+    const small = matchMedia('(max-width: 1000px)').matches;                 // there the house comes first, right under the map
+    this.renderRoot.querySelector(small ? 'scout-map' : `#h-${id}`)?.scrollIntoView({ block: small ? 'start' : 'nearest', behavior: 'smooth' });
+    if (this.ways[id]?.complete) return;
+    const r = await this.host.api<Roads>('GET', `/api/ui/listings/${encodeURIComponent(id)}/roads`);
+    this.ways = { ...this.ways, [id]: r.ok ? r.data : { state: 'error' } };
+  }
+  /** On the map the first touch shows what is around, the second opens the house. */
+  private touch(l: Listing) { if (this.picked === l.id || this.flag === 'to_complete') this.open(l); else void this.pick(l.id); }
+  private around(l: Listing) {
+    const r = this.ways[l.id], rows = [...(r?.places ?? []), ...(r?.services ?? [])].map(p => ({ ...p, way: wayTime(p) })).filter(p => p.way);
+    return html`<div class="ar">${rows.length ? html`<div class="bits">${rows.map(p => html`<span><span aria-hidden="true">${p.icon}</span>${p.name} <b>${p.way}</b></span>`)}</div>` : html`<div class="fa">${noWays(r) || tr('I found nothing near it.')}</div>`}
+      <hxk-button size="sm" variant="primary" @click=${(e: Event) => { e.stopPropagation(); this.open(l); }}>${tr('Open the house')}</hxk-button></div>`;
+  }
+  private near: { of: string; at: { lat: number; lon: number }[] } = { of: '', at: [] };
+  /** The house picked and its nearest places: the same array until they change, so the map closes in once. */
+  private closeIn() {
+    const l = this.items.find(i => i.id === this.picked), found = (l && this.ways[l.id]?.services) || [], of = l && l.lat != null && found.length ? `${l.id}:${found.length}` : '';
+    if (of !== this.near.of) this.near = { of, at: of ? [{ lat: l!.lat!, lon: l!.lon! }, ...found] : [] };
+    return this.near.at;
+  }
   private onMap() {
     const placed = this.items.filter(l => l.lat != null && l.lon != null), lost = this.items.length - placed.length;
     const short = (p: number | null) => p ? (p >= 1000 ? tr('{0}k', num(Math.round(p / 1000))) : num(p)) : '?';
     return html`<div class="bar pins">${this.placing ? html`<b>${tr('Touch the point on the map')}</b><hxk-button @click=${() => { this.placing = false; this.pinning = true; }}>${tr('Cancel')}</hxk-button>`
-        : html`<hxk-button icon="map-pin" @click=${() => { this.spot = null; this.pinning = true; }}>${tr('My pins')}</hxk-button>`}</div>
+        : html`<hxk-button icon="map-pin" @click=${() => { this.spot = null; this.pinning = true; }}>${tr('My pins')}</hxk-button>${this.picked ? html`<hxk-button icon="home" @click=${() => (this.picked = '')}>${tr('See all the houses')}</hxk-button>` : nothing}`}</div>
       <div class="split">
-      ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title, fav: l.flag === 'favorite' }))} .places=${this.o?.places ?? []} active=${this.picked} ?placing=${this.placing} @pick=${(e: CustomEvent) => this.pick(e.detail)}
+      ${placed.length ? html`<scout-map ?dark=${this.ctx.theme === 'dark'} .points=${placed.map(l => ({ id: l.id, lat: l.lat!, lon: l.lon!, label: short(l.price), title: l.title, fav: l.flag === 'favorite' }))} .places=${[...(this.o?.places ?? []), ...(this.ways[this.picked]?.services ?? [])]} .near=${this.closeIn()} active=${this.over || this.picked} ?placing=${this.placing} @pick=${(e: CustomEvent) => void this.pick(e.detail)}
           @spot=${(e: CustomEvent) => { this.spot = e.detail; this.placing = false; this.pinning = true; }}></scout-map>` : html`<hxk-state kind="empty" text=${tr('I do not know where these houses are.')}></hxk-state>`}
       <div class="list"><div class="rows">${this.items.map(l => this.line(l))}</div>${lost && placed.length ? html`<div class="lost">${tr('{0} without a place on the map: the listing does not say the address.', plural(lost, 'house', 'houses'))}</div>` : nothing}</div></div>`;
   }

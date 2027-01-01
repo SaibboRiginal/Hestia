@@ -25,6 +25,11 @@ export interface Roads {
   places?: (Pin & { car: Way | null; foot: Way | null })[];
   services?: { kind: string; name: string; icon: string; lat: number; lon: number; car: Way | null; foot: Way | null }[];
 }
+/** «11 min on foot», by car when it is far; empty when the way is not known. */
+export const wayTime = (p: { car: Way | null; foot: Way | null }) => p.foot && p.foot.min <= 30 ? tr('{0} min on foot', p.foot.min) : p.car ? tr('{0} min by car', p.car.min) : '';
+/** Why there are no ways (empty: there are). */
+export const noWays = (r: Roads | null | undefined) => !r ? tr('I am measuring the roads…') : r.state === 'off' ? tr('Open it to let me measure the ways.')
+  : r.state === 'no_position' ? tr('The listing does not say the street: I cannot measure the way.') : r.state === 'error' ? tr('The map services do not answer now.') : '';
 /** A reason of the opinion and its general topic: the owner says on the topic if it counts for them. */
 export interface Reason { text: string; about: string }
 export type Side = 'plus' | 'minus' | 'neutral';
