@@ -226,8 +226,8 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   emptied only by «Remove». A failed save never empties it (gate `check_secret_fields.py`).
 - What takes long shows its step, numbers, last and next time: `<hxk-job>`; a download shows `downloadLine` and «Try again».
 - What could not be read is «missing», never «nothing here» (`hxk-empty`, `host.missing`).
-- The mascot keeps a free strip at the bottom of `main`: never pin
-  a control to the very bottom-right corner (dossier `docs/work/2026-11-28-real-test-webui-fixes`).
+- The pet walks on the bottom of the window: what scrolls ends with `var(--foot-inset, …)`, and no control is pinned to the very
+  bottom-right corner, where the assistant stands.
 - **One page pattern** (dossier `docs/work/2026-11-27-webui-rethink` piece 2): a list page opens with
   `<hxk-page-head heading sub ask>` — title, one line of context, at most ONE primary action in the slot (refresh is an
   icon-only ghost button; a second action goes in the page) and «Ask», which opens the assistant on this page

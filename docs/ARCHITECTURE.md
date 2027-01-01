@@ -846,7 +846,7 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
    grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
    client does what it can and ignores the rest; the characters never press or move anything on the page. All of a role have the same height and the same area to click, whoever drew them. They are never in
-   the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. A client without a page (Telegram) gets
+   the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. No strip of the page is theirs, and they are not drawn in the Chat on a phone. A client without a page (Telegram) gets
    the same orders as stickers (`GET /api/appearance/sticker`).
    The ready-made ones are drawings shipped with Aphrodite (a woman in a black suit, eight invented creatures) bent and redrawn by
    `tools/mascot_art/`: no image model is needed to show them.
@@ -872,6 +872,7 @@ Dossier `docs/work/2026-12-31-faults-of-1-2-0`; every rule has its gate in `tool
 4. What a page could not read is told as missing, never as empty. Without network the last copy is shown with its date.
 5. A module with detail pages declares them for use without network (`on_device(each=[each_of(…)])`).
 6. A service tested is tested for what it is: Ollama answers with its list, a model not there is «missing», not «down».
+- A menu or a panel opens beside its button, under it or above it, and is always whole inside the window (WebUI `ui/beside.ts`).
 
 ## Startup Readiness Contract
 
