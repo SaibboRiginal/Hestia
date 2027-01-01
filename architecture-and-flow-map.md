@@ -377,27 +377,18 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    `ORACLE_KEY_<NAME>` into `Hestia-Oracle/app/.env` → Oracle `setup/reload-keys` (works in a second), `…/services/{name}/test`
    → the untouched lists fill themselves (`model_start`) → Themis `oracle.chains` (actor user). «Next» → Hephaestus
    `/api/setup/brain/apply` → Oracle `setup/apply` (somebody can answer? then the missing Ollama downloads).
-   Any listening model or voice: the same element → Echo `/api/voice/library*` → Hugging Face → `hestia_common.downloads`.
+   Any listening model or voice: the same element → Echo `/api/voice/models/library*` → Hugging Face → `hestia_common.downloads`.
    Any other local model: `<hxk-models>` (setup and Models) → plugin proxy → Oracle `/api/ui/models/library*` →
    Ollama library, its registry and Hugging Face (names and sizes) + Hephaestus `/api/setup/state` (memory, disk) →
    Ollama `/api/pull` through `hestia_common.downloads`.
-2b. Voice: Hephaestus → Hub → Echo `/api/voice/setup/catalog?hosts=` (Echo's blocks per direction ascolto/voce, plus
-   speech programs found at home: Speaches/LocalAI `/v1/models`, Wyoming `describe`, on this computer and the named
-   ones); a key →
-   Hephaestus writes `ECHO_KEY_<NAME>` into `Hestia-Echo/app/.env` → Echo `setup/reload-keys` (re-create only as
-   fallback) → Echo
-   `setup/test` (the service's voice/model list, no audio; `recommended` preselected) → `setup/apply` with the steps
-   in order per direction (one local engine, then cloud services) → Themis `echo.chains` (those first, others kept) →
-   Echo queues the local models (download source `http`/`whisper`). The brain's cloud services work the same way:
-   Oracle `setup/test` returns `recommended`, `setup/apply` takes `cloud_models {service: [models]}` in order.
-   The page has one step component for Modelli (chat models only), Memoria (embedding models in order, at home or in
-   the cloud such as Gemini's; `embedding: {steps}`; every stored vector keeps its `embedding_model` and a search sends
-   `query_vectors` from each model, Archive `app/vectors.py`), Ascolto and Voce; `setup/apply` also takes `modes` (Ragionamento/Codice/Immagini with their
-   own model first in `potente/codice/visione`) and `order` (the «Scelti» list in the user's order, local and cloud
-   mixed, Hephaestus → Oracle `plan_chains` sorts the chat steps by it); a mode can carry its own `steps` list.
+2b. Voice: `/setup` mounts `<echo-models>` → plugin proxy → Echo `/api/voice/models/*` (the page Voce itself, the same doors as Oracle's):
+   programs found at home (`…/found`: Speaches/LocalAI `/v1/models`, Wyoming `describe`); a key → Hephaestus writes `ECHO_KEY_<NAME>` into
+   `Hestia-Echo/app/.env` → Echo `setup/reload-keys` (re-create only as fallback) → `…/services/{name}/test` (its list read, no audio) →
+   Themis `echo.chains` (actor user). «Confirm» → Hephaestus `/api/setup/voice/apply` → Echo `/api/voice/models/prefetch` (local models queued).
    «The models are ready»: WebUI `setup/brain/hello` → Hephaestus → Hub → Oracle `/api/llm/generate`
-   (use case `hephaestus.setup`) → the assistant's first message shown on the page. Voce/Ascolto «Ascolta» and
-   «Try speaking»: WebUI `setup/voice/preview|hear` → Hephaestus → Hub → Echo `/api/voice/setup/preview|hear`.
+   (use case `hephaestus.setup`) → the assistant's first message shown on the page. «Listen» and
+   «Try speaking»: the same element → Echo `/api/voice/models/preview|hear`.
+2d. Cost elsewhere: page Consumption → Oracle `/api/ui/usage/elsewhere` → Archive `llm-usage-store/summary?group=day_part` × `price_list.py`.
 2c. Connections (`hestia_common.connections`): setup screen «Your services» and the page **Connections** mount
    `<hxk-connections>` with every module that has `connection` contributions in the Hub catalog → WebUI
    `/api/webui/plugins/<module>/call/…` → Hub → the module's `GET {api_prefix}connections` (every service the same

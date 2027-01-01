@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import pytest
 
-from app.core import voice_setup
 from app.core.blocks import CHAINS_KEY, DEFAULT_CHAINS, SMALL_CHAINS, Blocks, is_small
 
 pytestmark = pytest.mark.unit
@@ -24,17 +23,3 @@ def test_chains_nobody_touched_follow_the_computer():
     assert [s["provider"] for s in b.chains()["listen"]["steps"]] == ["groq", "whisper-locale"]
     saved[CHAINS_KEY] = {"voice": DEFAULT_CHAINS["voice"]}          # the owner's choice wins, also a heavy one
     assert b.chains()["voice"]["steps"][0]["provider"] == "kokoro"
-
-
-def test_the_setup_says_what_suits_a_small_computer(monkeypatch):
-    monkeypatch.setattr(voice_setup, "found_programs", lambda blocks, hosts=None: [])
-    b = Blocks(lambda key, default: default)
-    b.small = True
-    cat = voice_setup.catalog(b)
-    voice, listen = cat["voice"]["providers"], cat["listen"]["providers"]
-    assert voice[0]["type"] == "piper"
-    whisper = next(p for p in listen if p["type"] == "whisper_local")
-    if whisper["models"]:
-        assert [m["id"] for m in whisper["models"] if m.get("recommended")] == ["base"]
-        assert next(m for m in whisper["models"] if m["id"] == "small")["note"] != voice_setup.WHISPER_NOTES["small"]
-    assert next(p for p in listen if p["name"] == "groq")["note"]

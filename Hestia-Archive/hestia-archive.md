@@ -343,3 +343,5 @@ Archive declares `capabilities.mcp_endpoint`: backups, automatic alerts and feed
 **2026-12-31** (same dossier, v2.0): `POST /api/archive/{domain}/read-again?reader=N` puts back among the unevaluated the records whose `ai_evaluation.reader` is below N (or missing); the old evaluation stays on them.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; a restore not started says why. The backup page uses the shared sizes of the SDK (`bytes`).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-models-and-voice`): `GET /api/llm-usage-store/summary?group=day_part` groups the use by day, client (empty = work the assistant does on her own) and `cost_kind`: what Oracle needs to say what the same use would have cost elsewhere.

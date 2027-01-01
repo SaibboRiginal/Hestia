@@ -421,6 +421,7 @@ class UiServiceRules(BaseModel):
 class UiService(BaseModel):
     label: str = ""
     url: str = ""
+    type: str = ""       # of a program found at home: ollama | openai
 
 
 def _choice(fn, *args) -> dict:
@@ -487,7 +488,7 @@ def ui_models_service_rules_read(name: str):
 def ui_models_service_save(name: str, req: UiService):
     """Connect a service (a known one, or any address of the usual standard) or change its name and address."""
     from core.services import model_choice
-    return _choice(model_choice.save_service, name, req.label, req.url)
+    return _choice(model_choice.save_service, name, req.label, req.url, req.type)
 
 
 @app.delete("/api/ui/models/services/{name}")
@@ -509,21 +510,20 @@ def ui_models_service_test(name: str):
     out = llm_setup.test(name)
     if out.get("ok"):
         _choice(model_start.fill)
-    return {"status": "ok", "ok": bool(out.get("ok")), "limited": bool(out.get("limited")), "detail": out.get("detail") or ""}
+    return {"status": "ok", "ok": bool(out.get("ok")), "limited": bool(out.get("limited")), "empty": bool(out.get("empty")), "detail": out.get("detail") or ""}
 
 
 @app.get("/api/ui/models/found")
 def ui_models_found(hosts: str = ""):
-    """The programs for local models that answer now, on this computer and on the computers named in ``hosts``; when
-    none does, ``programs`` = the ones to install."""
+    """The programs for local models that answer now, on this computer and on the computers named in ``hosts``;
+    ``programs`` = the other known ones, to open or to install here."""
     from core.services import llm_providers, llm_setup
     rows = llm_setup.runtimes(0, hosts)
     llm_providers.forget_installed()             # what was off a moment ago may be on: the lists look again
     return {"status": "ok", "found": [{**{k: r[k] for k in ("name", "label", "url", "host", "type", "configured", "locked")},
                                        "models": len(r["models"]) + len(r["embed"])}
                                       for r in rows if r["found"]],
-            "programs": [] if hosts or any(r["found"] for r in rows) else
-            [{k: r[k] for k in ("name", "label", "site")} for r in rows]}
+            "programs": [{k: r[k] for k in ("name", "label", "site", "configured")} for r in rows if not r["found"] and not r["host"]]}
 
 
 @app.get("/api/ui/models/library")
@@ -656,6 +656,17 @@ def ui_usage(group: str = "module", days: int = 7, module: str = "", session_id:
 def _named_rows(data: dict) -> dict:
     from core.services.model_names import named
     return {**data, "rows": [named(r) for r in data.get("rows") or [] if isinstance(r, dict)]}
+
+
+@app.get("/api/ui/usage/elsewhere")
+def ui_usage_elsewhere(days: int = 7):
+    """«What it would have cost»: the tokens of the last *days* at the prices of each pay-per-use service."""
+    from core.services import llm_usage, price_list
+    try:
+        data = llm_usage.query("summary", {"group": "day_part", "days": days, "limit": 2000})
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail=f"usage not readable: {exc}")
+    return {"status": "ok", **price_list.elsewhere((data or {}).get("rows") or [], days)}
 
 
 @app.get("/api/ui/usage/calls")

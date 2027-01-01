@@ -10,7 +10,8 @@ export interface SetupState {
   /** false: this Hestia is installed without the voice (a small computer always on). */
   voice_available?: boolean;
   later: string[];
-  voice?: { listen?: VoiceStep | VoiceStep[]; speak?: VoiceStep | VoiceStep[] };
+  /** Empty until listening and voice were confirmed. */
+  voice?: Record<string, unknown>;
   /** ``done`` (``recipe`` on a home set up before 1.2): somebody can answer; ``summary`` = who, in one sentence. */
   brain: { done?: boolean; recipe?: string; summary?: string };
   hardware: { os?: string; ram_gb?: number; gpu?: string; vram_gb?: number; free_gb?: number };
@@ -19,17 +20,6 @@ export interface SetupState {
   backup: { passphrase: boolean; hint?: string };
 }
 /** Any module's download (models through Ollama, voices in Hestia's data folder), as the Download page lists them. */
-/** A speech service of the setup «Voice» (Echo's blocks): local engines first, then cloud ones (key needed). */
-export interface VoiceOption { id: string; label: string; note?: string; lang?: string; lang_label?: string; recommended?: boolean; }
-export interface VoiceProvider { name: string; label: string; type: string; local: boolean; needs_key: boolean; key: boolean; key_hint?: string;
-  state: string; models: VoiceOption[]; voices: VoiceOption[]; note?: string; found?: boolean; free?: boolean; url?: string; }
-/** ``url``/``type``/``label`` only for a speech program found at home that is not a block yet. */
-export interface VoiceStep { provider: string; model: string; voice: string; url?: string; type?: string; label?: string; }
-/** Per direction: the services, the first step now and the whole chain in order. */
-export interface VoiceDirection { providers: VoiceProvider[]; current: VoiceStep; steps?: VoiceStep[];
-  /** Free speech programs not found at home, offered to install (Chatterbox, Kokoro, Speaches). */
-  programs?: { name: string; label: string; site: string; note: string }[]; }
-export interface VoiceCatalog { listen: VoiceDirection; voice: VoiceDirection; }
 export interface Download { module?: string; id: string; what: string; source?: string;
   state: 'queued' | 'running' | 'paused' | 'done' | 'error'; size: number; done: number;
   speed?: number; eta_s?: number | null; error?: string; stalled?: boolean; trouble?: string; }
@@ -47,26 +37,12 @@ export class SetupApi {
   state() { return this.get<SetupState>('state'); }
   later(step: string) { return this.post<SetupState>('later', { step }); }
   complete() { return this.post<SetupState>('complete'); }
-  /** «Listen» on a chosen voice / «Try» of listening, with that provider only (nothing saved). */
-  voicePreview(provider: string, voice: string, model = '') {
-    return this.post<{ ok: boolean; audio_b64?: string; mime_type?: string; detail?: string }>('voice/preview', { provider, voice, model });
-  }
-  voiceHear(provider: string, model: string, audio_b64: string, mime_type: string) {
-    return this.post<{ ok: boolean; text?: string; detail?: string }>('voice/hear', { provider, model, audio_b64, mime_type });
-  }
   /** «The models are ready»: the assistant's first message, written with the models just chosen. */
   hello() { return this.post<{ ok: boolean; text?: string; model?: string; provider?: string; detail?: string }>('brain/hello'); }
   /** The models are chosen on their own page (saved there at once): here only «done», refused when nobody can answer. */
   apply() { return this.post<Outcome>('brain/apply'); }
-  /** Setup «Voice»: the speech services (Echo), «Try» (a typed key is saved first), the choice → Echo's chains. */
-  voiceCatalog(hosts: string[] = []) { return this.get<VoiceCatalog>('voice/catalog' + (hosts.length ? `?hosts=${encodeURIComponent(hosts.join(','))}` : '')); }
-  voiceTest(provider: string, key = '') {
-    return this.post<Outcome & { models?: VoiceOption[]; voices?: VoiceOption[]; recommended?: Record<string, string[]> }>('voice/test', { provider, key });
-  }
-  /** Per direction the steps in order: the local engine, then the cloud services as fallbacks. */
-  voiceApply(listen: VoiceStep[], speak: VoiceStep[]) { return this.post<Outcome & { queued?: string[] }>('voice/apply', { listen, speak }); }
-  /** Echo's local voice models (through the WebUI voice door, not Hephaestus). */
-  prefetchVoice() { return firstValueFrom(this.http.post<{ queued: string[] }>('/api/webui/voice/models/prefetch', {})); }
+  /** Listening and voice, chosen on their own page (saved there at once): done, and what runs at home starts to arrive. */
+  voiceApply() { return this.post<Outcome & { queued?: string[] }>('voice/apply'); }
   pulls() { return this.get<{ downloads: Download[] }>('brain/pulls').then(r => r.downloads || []); }
   /** Every download of every module (models and voices): the same list as the Download page. */
   allDownloads() {

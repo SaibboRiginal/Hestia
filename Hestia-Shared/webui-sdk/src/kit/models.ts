@@ -3,7 +3,7 @@
  * (docs/work/2026-12-24-any-local-model; Marko 2026-12-24: «if I want to download a model, it must download it»).
  *
  * One element for the guided setup (Models, Memory, Listening, Voice), page Models and Voice → Engines. It talks to
- * the module that owns the use, same doors: Oracle (`/api/ui/models/library…`) or Echo (`/api/voice/library…`): the recommended models first, then what the Ollama library and Hugging Face have for the
+ * the module that owns the use, same doors: Oracle (`/api/ui/models/library…`) or Echo (`/api/voice/models/library…`): the recommended models first, then what the Ollama library and Hugging Face have for the
  * text typed. A row opens on its versions, each with its size and whether it suits the computer; «Download» starts there
  * and shows its progress, «Stop» gives it up.
  *
@@ -94,7 +94,7 @@ export class HxkModels extends LitElement {
 
   private get to(): ModelTarget { return this.targets[this.target] || { provider: 'ollama', label: 'Ollama' }; }
   private get speech(): boolean { return this.use === 'listen' || this.use === 'voice'; }
-  private get api(): string { return this.speech ? '/api/voice/library' : '/api/ui/models/library'; }
+  private get api(): string { return this.speech ? '/api/voice/models/library' : '/api/ui/models/library'; }
   private get text(): string { const t = (this.box ? this.typed : this.query || '').trim(); return t.length > 1 ? t : ''; }
   private where() { return { provider: this.to.provider, ...(this.to.url ? { url: this.to.url } : {}) }; }
 

@@ -31,14 +31,14 @@ export type { DoingJob } from './kit/doing';
 export { bought } from './kit/bought';
 export type { Bought } from './kit/bought';
 export { HxkQuicklog } from './kit/quicklog';
-export { HxkChain } from './kit/chain';
+export { ModelChoice } from './kit/choice';
+export type { ChoiceModel, ChoiceRow, ChoiceService, ChoiceStep } from './kit/choice';
 export { HxkLimits, atTime } from './kit/limits';
 export type { ServiceLimit } from './kit/limits';
 export { HxkConnections } from './kit/connections';
 export type { ConnectionSource } from './kit/connections';
 export { HxkModels } from './kit/models';
 export type { ModelTarget } from './kit/models';
-export type { ChainOpt, ChainStep, ChainStepState } from './kit/chain';
 export type { QuickAction } from './kit/quicklog';
 
 import { definePlugin } from './base';
@@ -50,7 +50,6 @@ import { HxkCopy, HxkSecret } from './kit/secret';
 import { HxkJob } from './kit/progress';
 import { HxkDoing } from './kit/doing';
 import { HxkQuicklog } from './kit/quicklog';
-import { HxkChain } from './kit/chain';
 import { HxkLimits } from './kit/limits';
 import { HxkConnections } from './kit/connections';
 import { HxkModels } from './kit/models';
@@ -61,7 +60,7 @@ import { HxkEmpty, HxkHero, HxkPageHead, HxkSay } from './kit/page';
 definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
   'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField, 'hxk-secret': HxkSecret, 'hxk-copy': HxkCopy, 'hxk-job': HxkJob,
-  'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
+  'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
   'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits, 'hxk-mail': HxkMail, 'hxk-path': HxkPath, 'hxk-doing': HxkDoing,
 });
 

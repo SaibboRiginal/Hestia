@@ -4982,7 +4982,7 @@ paths:
       servers:
         - url: http://localhost:19004
       parameters:
-        - {name: group, in: query, schema: {type: string, enum: [module, session, usecase, model, step, day], default: module}}
+        - {name: group, in: query, schema: {type: string, enum: [module, session, usecase, model, step, day, day_part], default: module}}
         - {name: days, in: query, schema: {type: integer, default: 7}}
         - {name: module, in: query, schema: {type: string}}
         - {name: session_id, in: query, schema: {type: string}}
@@ -5228,6 +5228,17 @@ paths:
       responses:
         "200": {description: "{status, available, detail, model?, running, runs: [{task, started_at, state: running|done|failed, ok, ms, turns, cost_usd, error}]}"}
 
+  /oracle/api/ui/usage/elsewhere:
+    get:
+      tags: [Oracle]
+      summary: What the same use would have cost on each pay-per-use service, from the price list with its date (real path /api/ui/usage/elsewhere)
+      servers:
+        - url: http://localhost:19004
+      parameters:
+        - {name: days, in: query, schema: {type: integer, default: 7}}
+      responses:
+        "200": {description: "{read_on, days[], span, tokens {chat, own: {input, cached, output}}, paid, paid_month, rows[{id, service, label, page, in, cached, out, chat, own, total, day, month, days[{chat, own}]}]} ($ per million tokens for in, cached, out; own = work done on her own)"}
+
   /oracle/api/ui/models/choice:
     get:
       tags: [Oracle]
@@ -5258,7 +5269,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [steps], properties: {steps: {type: array, items: {type: object, required: [provider, model], properties: {provider: {type: string}, model: {type: string}, thinking: {type: string, enum: ['', 'true', 'false']}}}}}}
+            schema: {type: object, required: [steps], properties: {steps: {type: array, items: {type: object, required: [provider, model], properties: {provider: {type: string}, model: {type: string}, thinking: {type: string, description: "'' = automatic, true | false, or a level the model has (low, medium, high, …)"}}}}}}
       responses:
         "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,thinking,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,lists}]} = the page after the change"}
         "400": {description: "Refused, reason in words"}
@@ -5593,11 +5604,11 @@ paths:
   /api/llm-usage-store/summary:
     get:
       tags: [Archive]
-      summary: Sums of LLM usage rows grouped by module | session | usecase | model | step | day
+      summary: Sums of LLM usage rows grouped by module | session | usecase | model | step | day | day_part (day, client, cost_kind)
       servers:
         - url: http://localhost:19002
       parameters:
-        - {name: group, in: query, schema: {type: string, enum: [module, session, usecase, model, step, day], default: module}}
+        - {name: group, in: query, schema: {type: string, enum: [module, session, usecase, model, step, day, day_part], default: module}}
         - {name: days, in: query, schema: {type: integer, default: 7}}
         - {name: since, in: query, schema: {type: string, format: date-time}, description: "From this moment, instead of days"}
         - {name: module, in: query, schema: {type: string}}
@@ -9412,69 +9423,12 @@ paths:
         "200": {description: "{on, url, phase, detail?}"}
         "502": {description: Docker not answering}
 
-  /api/setup/voice/catalog:
-    get:
-      tags: [Hephaestus]
-      summary: "Setup «Voice»: Echo's speech services per direction (→ Echo /api/voice/setup/catalog), hosts passed on"
-      servers:
-        - url: http://localhost:19010
-      parameters:
-        - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house to look on too (comma separated, at most 4)"}
-      responses:
-        "200": {description: "{listen {providers[], current, steps, programs[]}, voice {…}}; programs = free speech programs to install {name, label, site, note}"}
-
-  /api/setup/voice/preview:
-    post:
-      tags: [Hephaestus]
-      summary: "Setup «Listen» on a chosen voice (→ Echo /api/voice/setup/preview)"
-      servers:
-        - url: http://localhost:19010
-      responses:
-        "200": {description: "{ok, audio_b64, mime_type, duration_s} or {ok: false, detail} (also when the voice answers with a mute file)"}
-
-  /api/setup/voice/hear:
-    post:
-      tags: [Hephaestus]
-      summary: "Setup «Test» of listening with the chosen engine (→ Echo /api/voice/setup/hear)"
-      servers:
-        - url: http://localhost:19010
-      responses:
-        "200": {description: "{ok, text} or {ok: false, detail}"}
-
-  /api/setup/voice/test:
-    post:
-      tags: [Hephaestus]
-      summary: "Save ECHO_KEY_<PROVIDER> (if given), re-create Echo, then «Test» (→ Echo /api/voice/setup/test)"
-      servers:
-        - url: http://localhost:19010
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                provider: {type: string}
-                key: {type: string, description: written to Hestia-Echo/app/.env, never returned}
-      responses:
-        "200": {description: "{ok, detail, models[], voices[], saved} (saved false = the key was not kept)"}
-        "400": {description: key or value refused}
-
   /api/setup/voice/apply:
     post:
       tags: [Hephaestus]
-      summary: "The voice choice → Echo /api/voice/setup/apply (chains + local downloads); remembered in the setup state"
+      summary: "Setup «Voice» confirmed: the lists are already saved by Echo's page; the missing local models are queued (→ Echo /api/voice/models/prefetch) and the step is remembered as done"
       servers:
         - url: http://localhost:19010
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                listen: {type: array, items: {type: object, properties: {provider: {type: string}, model: {type: string}}}, description: "steps in order: the local engine, then cloud services as fallbacks (one object still accepted)"}
-                speak: {type: array, items: {type: object, properties: {provider: {type: string}, voice: {type: string}, model: {type: string}}}}
       responses:
         "200": {description: "{ok, queued[], downloads[]}"}
 
@@ -15366,13 +15320,6 @@ paths:
       responses:
         "200": {description: the job}
 
-  /api/webui/voice/models/prefetch:
-    post:
-      tags: [WebUI]
-      summary: "Queue the local voice models (→ Echo /api/voice/models/prefetch)"
-      responses:
-        "200": {description: OK}
-
   /api/webui/presence:
     get:
       tags: [WebUI]
@@ -15544,16 +15491,236 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/voice/setup/catalog:
+  /api/voice/models/choice:
     get:
       tags: [Echo]
-      summary: "Setup «Voice»: providers per direction (listen, voice), local first, with models/voices (cloud: once its key is there) and the chain's current first step; plus speech programs found at home (Chatterbox 8004, Kokoro-FastAPI 8880, Speaches 8000 / LocalAI 8080 with the OpenAI API, Wyoming 10300/10200) on this computer and the computers in hosts"
+      summary: "Every job (listening, speaking) with its ordered models or voices, and every service with its state (never a key)."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+
+  /api/voice/models/start:
+    post:
+      tags: [Echo]
+      summary: "The page inside the guided setup: the lists nobody touched get what is connected, then the page."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/choice/{row}:
+    put:
+      tags: [Echo]
+      summary: "The new list of a job: {steps: [{provider, model, model_label?}]} (model = the voice, in a list of voices)."
       servers:
         - url: http://localhost:19021
       parameters:
-        - {name: hosts, in: query, required: false, schema: {type: string}, description: "other computers of the house to look on too (comma separated, at most 4)"}
+        - {name: row, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{listen {providers[{name,label,type,local,needs_key,key,state,note,models[],voices[],found?,url?}] (found = a program at home, not a block yet: its url comes back with the step and apply adds it), current {provider,model,voice}, steps[] (the whole chain)}, voice {…}}; note = one line on what the engine is (Kokoro vs Piper)"}
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+    delete:
+      tags: [Echo]
+      summary: "Models Choice Drop"
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: row, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/choice/{use_case}/own:
+    post:
+      tags: [Echo]
+      summary: "A list only for this use, starting as a copy of the one it follows."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: use_case, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/services/{name}:
+    put:
+      tags: [Echo]
+      summary: "Connect a service, or change its name, address and settings: {label, url, type, options}."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+    delete:
+      tags: [Echo]
+      summary: "Disconnect a service: its key is forgotten, its models leave every list."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status, rows[{id,label,help,icon,own,job,use,uses[],steps[{provider,model,model_label,provider_label,available,detail,exhausted_until}]}], services[{name,label,type,local,saved,ready,key_set,needs,detail,url,key_link,key_steps[],lists}]} = the page after the change"}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/services/{name}/test:
+    post:
+      tags: [Echo]
+      summary: "Does it answer? {ok, detail} in plain words, its list read with the key: nothing spent."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/services/{name}/rules:
+    get:
+      tags: [Echo]
+      summary: "How far a service may be used, with what is used now ({} = an engine of the house: nothing to limit)."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+    put:
+      tags: [Echo]
+      summary: "The owner's limits of a service: {limits: {id: number}} (empty or 0 = no limit), stored through Themis."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/list:
+    get:
+      tags: [Echo]
+      summary: "What a service offers for listening or speaking: options = [{value, label, note, tags, best}]."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: provider, in: query, required: true, schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/voice/models/found:
+    get:
+      tags: [Echo]
+      summary: "The speech programs that answer at home and are not connected yet; programs = the free ones to install."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: hosts, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/voice/models/providers/{name}/key:
+    post:
+      tags: [Echo]
+      summary: "The key of a service typed in its window (empty = removed): ECHO_KEY_<NAME> in Echo's .env through Hephaestus, used at once. Never logged nor returned."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/quota/reset:
+    post:
+      tags: [Echo]
+      summary: "«Try again now»: forget that a service had finished its quota or did not answer."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: provider, in: query, required: false, schema: {type: string}}
+        - {name: model, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/preview:
+    post:
+      tags: [Echo]
+      summary: "«Listen» on a voice: a short sentence with that service and voice, before or after it is chosen."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/hear:
+    post:
+      tags: [Echo]
+      summary: "«Try» on a listening model: the recording heard by that service and model."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/library:
+    get:
+      tags: [Echo]
+      summary: "Models that can be downloaded, read live from Hugging Face, and the ones already here (installed)."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: q, in: query, required: false, schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/voice/models/library/versions:
+    get:
+      tags: [Echo]
+      summary: "What a model or a voice repository offers, with its size and whether it suits this computer."
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: use, in: query, required: false, schema: {type: string}}
+      responses:
+        "200": {description: OK}
+
+  /api/voice/models/library/downloads:
+    get:
+      tags: [Echo]
+      summary: "Voice Library Downloads"
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: OK}
+
+    post:
+      tags: [Echo]
+      summary: "{model, use}: download now."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
+
+  /api/voice/models/library/downloads/cancel:
+    post:
+      tags: [Echo]
+      summary: "«Stop»: {id} of a download."
+      servers:
+        - url: http://localhost:19021
+      responses:
+        "200": {description: OK}
+        "400": {description: "Refused, reason in words"}
 
   /api/voice/setup/reload-keys:
     post:
@@ -15563,128 +15730,6 @@ paths:
         - url: http://localhost:19015
       responses:
         "200": {description: "{status, keys[]} (names only)"}
-
-  /api/voice/setup/test:
-    post:
-      tags: [Echo]
-      summary: "Setup «Test» of a speech service: its model/voice list read with the key, no audio made"
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, properties: {provider: {type: string}}}
-      responses:
-        "200": {description: "{ok, detail, models[], voices[], recommended {listen[], voice[]}}"}
-
-  /api/voice/setup/preview:
-    post:
-      tags: [Echo]
-      summary: "Setup «Listen»: a short sentence spoken by that provider and voice only (no chain, nothing saved)"
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, properties: {provider: {type: string}, voice: {type: string}, model: {type: string}, text: {type: string}}}
-      responses:
-        "200": {description: "{ok, audio_b64, mime_type, duration_s} or {ok: false, detail} (also when the voice answers with a mute file)"}
-
-  /api/voice/setup/hear:
-    post:
-      tags: [Echo]
-      summary: "Setup «Test» of listening: the recording heard by that provider and model only (nothing saved)"
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, properties: {provider: {type: string}, model: {type: string}, audio_b64: {type: string}, mime_type: {type: string}}}
-      responses:
-        "200": {description: "{ok, text} or {ok: false, detail}"}
-
-  /api/voice/setup/apply:
-    post:
-      tags: [Echo]
-      summary: "Setup choice → echo.chains (the chosen steps first, in order, in listen/voice: one local engine then cloud services; the others kept as fallbacks), then the local models are queued"
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                listen: {type: array, items: {type: object}, description: "steps in order ({provider, model, voice}); one object still accepted"}
-                speak: {type: array, items: {type: object}}
-      responses:
-        "200": {description: "{queued[], downloads[]}"}
-        "502": {description: Themis refused}
-
-  /api/voice/library:
-    get:
-      tags: [Echo]
-      summary: Listening models and voices that can be downloaded, read live from Hugging Face
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: q, in: query, required: false, description: "words, owner/model or a page address; empty = the most used", schema: {type: string}}
-        - {name: use, in: query, required: false, schema: {type: string, enum: [listen, voice]}}
-      responses:
-        "200": {description: "{models[{name, use, sizes[], source, exact}], recommended[], installed[], detail}"}
-
-  /api/voice/library/versions:
-    get:
-      tags: [Echo]
-      summary: What a model or a voice repository offers, with size and whether it suits this computer
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: name, in: query, required: true, schema: {type: string}}
-        - {name: use, in: query, required: false, schema: {type: string, enum: [listen, voice]}}
-      responses:
-        "200": {description: "{name, source, use, versions[{model, tag, size_gb, default, fit}]}"}
-        "404": {description: "It does not exist or Echo cannot run it (the reason in words)"}
-
-  /api/voice/library/downloads:
-    get:
-      tags: [Echo]
-      summary: The voice downloads with their progress
-      servers:
-        - url: http://localhost:19021
-      responses:
-        "200": {description: "{downloads[]}"}
-    post:
-      tags: [Echo]
-      summary: Download a searched model or voice
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, required: [model], properties: {model: {type: string}, use: {type: string, enum: [listen, voice]}}}
-      responses:
-        "200": {description: "{download}"}
-        "400": {description: The reason in words}
-
-  /api/voice/library/downloads/cancel:
-    post:
-      tags: [Echo]
-      summary: Stop a download
-      servers:
-        - url: http://localhost:19021
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: {type: object, required: [id], properties: {id: {type: string}}}
-      responses:
-        "200": {description: download row}
 
   /echo/health:
     get:
@@ -15873,106 +15918,10 @@ paths:
       responses:
         "200": {description: OK}
 
-  /api/voice/standards:
-    get:
-      tags: [Echo]
-      summary: "Engine standards with directions and options → {items}"
-      servers:
-        - url: http://localhost:19021
-      responses:
-        "200": {description: OK}
-
-  /api/voice/providers:
-    get:
-      tags: [Echo]
-      summary: "Providers with state, key env name (never the key), quota, models, voices → {items, mode, external}"
-      servers:
-        - url: http://localhost:19021
-      responses:
-        "200": {description: OK}
-
   /api/voice/providers/options:
     get:
       tags: [Echo]
       summary: "Options of «External engine» (Themis options_source) → {options}"
-      servers:
-        - url: http://localhost:19021
-      responses:
-        "200": {description: OK}
-
-  /api/voice/providers/{name}/key:
-    post:
-      tags: [Echo]
-      summary: "The key typed on a speech provider's card (empty = removed), saved through Hephaestus and used at once"
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: name, in: path, required: true, schema: {type: string}}
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object, properties: {key: {type: string}}}
-      responses:
-        "200": {description: "{status, key_set} (never the key)"}
-        "404": {description: Provider not saved yet}
-        "422": {description: "Key refused or not saved, reason in words"}
-
-  /api/voice/providers/{name}/limits:
-    get:
-      tags: [Echo]
-      summary: How far a voice service may be used, with what is used now
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: name, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: "{limits{windows[{id,unit(requests|characters|minutes),label,used,max,limit,resets_at}], note}}; {} = an engine of the house"}
-        "404": {description: Unknown service}
-    put:
-      tags: [Echo]
-      summary: Set how far a voice service may be used
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: name, in: path, required: true, schema: {type: string}}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [limits]
-              properties:
-                limits: {type: object, additionalProperties: {type: number, nullable: true}, description: "window id -> number, null = no limit"}
-      responses:
-        "200": {description: As the read}
-        "404": {description: Unknown service}
-        "422": {description: "Refused, reason in words"}
-
-  /api/voice/providers/{name}/retry:
-    post:
-      tags: [Echo]
-      summary: "Forget the quota state of a provider"
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: name, in: path, required: true, schema: {type: string}}
-      responses:
-        "200": {description: OK}
-
-  /api/voice/chains:
-    get:
-      tags: [Echo]
-      summary: "Chains with each step's state (ready, no_key, quota until…) → {items}"
-      servers:
-        - url: http://localhost:19021
-      responses:
-        "200": {description: OK}
-
-  /api/voice/usecases:
-    get:
-      tags: [Echo]
-      summary: "Uses declared by modules (voice_usecases) with chosen chain and mode → {items}"
       servers:
         - url: http://localhost:19021
       responses:
@@ -15986,21 +15935,6 @@ paths:
         - url: http://localhost:19021
       responses:
         "200": {description: "{options: [{value, label}]}"}
-
-  /api/voice/blocks/{part}:
-    put:
-      tags: [Echo]
-      summary: "Page edit of providers | chains | usecases {value} → stored through Themis; 422 invalid, 502 Themis refused"
-      servers:
-        - url: http://localhost:19021
-      parameters:
-        - {name: part, in: path, required: true, schema: {type: string}}
-      requestBody:
-        content:
-          application/json:
-            schema: {type: object}
-      responses:
-        "200": {description: OK}
 
   /api/voice/usage:
     get:

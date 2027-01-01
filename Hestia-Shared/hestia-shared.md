@@ -332,7 +332,7 @@ code in `body`, which clients never see. Example: `Hestia-Iris/app/outbox.py`.
 Italian catalog 2026-11-18: setup «Memoria» text for several memory models.
 Italian catalog 2026-12-25: the words of the page Models (jobs in everyday words, «Servizi collegati», «Aggiungi un modello»).
 Italian catalog 2026-11-19: plain notice titles (Development proposal/applied/…, Gmail not connected, Something is not working…) and the button verbs `alt::Start`, `alt::Undo`.
-`hxk-chain` is the one editor of an ordered «provider + model» list (brain chains, memory, voice engines; 2026-11-18): chevrons to move, a picker with only the models that fit, a one-sentence state per step and «Try again now».
+`ModelChoice` (`webui-sdk/src/kit/choice.ts`, 2027-01-01) is the one page of ordered lists and services, for models, memory and voice: a module extends it with its address (`base`) and its `words`; it holds the picker with readable filters, the change in place, the window of a service with key steps, try with the seconds, limits, and the programs found at home.
 `hxk-stat` items take `list` (entries shown in a panel under the tiles) or `open` (the plugin's action): a tile that
 counts things opens them (2026-11-18). A plain `title` gets the site's one tooltip (WebUI `ui/tooltip.ts`).
 

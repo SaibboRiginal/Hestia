@@ -192,11 +192,11 @@ def runtimes(vram_gb: float = 0, hosts: str | list[str] | None = None) -> list[d
     block (same address) keeps its block name; one on another computer is named ``<program>-<address>``."""
     from concurrent.futures import ThreadPoolExecutor
     from core.services import llm_providers
-    ollama = {"name": "ollama", "label": "Ollama", "type": "ollama", "host": "",
-              "url": llm_providers.url("ollama") if llm_providers.get("ollama") else "",
-              "site": OLLAMA_SITE, "configured": bool(llm_providers.get("ollama")), "found": False,
+    # Taken off the services it is looked for all the same: what was removed can be connected again.
+    ollama = {"name": "ollama", "label": "Ollama", "type": "ollama", "host": "", "url": llm_providers.url("ollama"),
+              "site": OLLAMA_SITE, "configured": "ollama" in llm_providers.providers(), "found": False,
               "models": [], "embed": [], "locked": False}
-    if ollama["configured"] and _ollama_up():
+    if _ollama_up():
         ollama["found"] = True
         ollama["models"] = local_models(vram_gb)
         ollama["embed"] = _ollama_embed(llm_providers.url("ollama"))
@@ -320,12 +320,13 @@ def test(provider: str, model: str = "") -> dict[str, Any]:
     for the picker. Returns ``{ok, detail, model, models}`` in words a person understands; ``model`` = the one to
     preselect (the one asked, else Hestia's default, else the cheapest-looking listed). Only a service with no list
     to read gets one tiny real call."""
-    from core.services import llm_providers
+    from core.services import llm_providers, model_choice
     if not llm_providers.get(provider):
         return {"ok": False, "detail": tr("This service is not configured.")}
+    llm_providers.forget_installed()        # turned on a moment ago: asked now, not remembered
     ok, why = llm_providers.available(provider)
     if not ok:
-        return {"ok": False, "detail": why}
+        return {"ok": False, "detail": model_choice.why_not(provider, why)}
     listed, error = _list_checked(provider)
     if error:
         return {"ok": False, "detail": error, "models": []}
@@ -380,6 +381,9 @@ def when_words(until: float) -> str:
     return tr("at {0}", f"{at:%H:%M}") if at.date() == datetime.now().date() else tr("on {0} at {1}", f"{at.day}/{at.month}", f"{at:%H:%M}")
 
 
+TRY_SEC = 90
+
+
 def _tiny_call(provider: str, model: str) -> dict[str, Any]:
     """One tiny real call («ok»), for services whose model list cannot be read."""
     from agents.universal_agent import UniversalAgent
@@ -388,8 +392,10 @@ def _tiny_call(provider: str, model: str) -> dict[str, Any]:
         return {"ok": False, "detail": tr("No model to try."), "models": []}
     started = time.monotonic()
     try:
-        answer = UniversalAgent(role_prompt="", provider=provider, model_name=model, thinking=False,
-                                label="oracle.setup").ask("Reply only with: ok")
+        agent = UniversalAgent(role_prompt="", provider=provider, model_name=model, thinking=False, label="oracle.setup")
+        if isinstance(getattr(getattr(agent, "_impl", None), "config", None), dict):
+            agent._impl.config["timeout_sec"] = TRY_SEC         # somebody is looking at the page: never the minutes of a real answer
+        answer = agent.ask("Reply only with: ok")
     except Exception as exc:
         text = str(exc)
         if llm_chains.is_quota_error(exc):       # it knows who we are: the access is good, only not now

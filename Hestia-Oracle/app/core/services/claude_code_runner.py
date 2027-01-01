@@ -23,6 +23,8 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+from hestia_common.i18n import t as tr
+
 logger = logging.getLogger("hestia_oracle.claude_code")
 
 # Read/write + run tests + inspect git. No commit/push (Forge commits), no network
@@ -58,13 +60,13 @@ def _model() -> str:
 def status() -> dict[str, Any]:
     if not shutil.which(_bin()):
         return {"available": False,
-                "detail": "Claude Code not installed in Oracle (build with --build-arg INSTALL_CLAUDE_CODE=1)"}
+                "detail": tr("Claude's program is not installed here: it is added from the models page.")}
     creds = Path(os.path.expanduser("~/.claude/.credentials.json"))
     # An API key never reaches Claude Code (agents.llm_config.cli_env strips it): only the subscription logs in.
     from agents.llm_config import claude_token
     if not (claude_token() or creds.exists()):
         return {"available": False,
-                "detail": "no auth: set CLAUDE_CODE_OAUTH_TOKEN in Oracle .env (run `claude setup-token`)"}
+                "detail": tr("Claude is not connected: connect it from the models page.")}
     if not _workdir_root().is_dir():
         return {"available": False, "detail": f"worktree root {_workdir_root()} not mounted"}
     return {"available": True, "detail": "ok", "model": _model() or "default"}
