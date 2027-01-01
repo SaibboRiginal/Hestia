@@ -738,7 +738,8 @@ function Wait-Healthy {
 }
 
 # -- 9b. Atlas: the web search and the listings, read with this computer's Edge (outside Docker) --------------------
-# Its own minimised window and a shortcut in the Startup folder, both with its name: nothing hidden from the owner.
+# No window; it is among the start-up apps of the Task Manager with its name: the owner sees it and can switch it off.
+# The same step links only the Atlas of a PC to a Raspberry (Hestia-Atlas/link.py). The shortcut is the older way.
 $AtlasLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Hestia - Atlas.lnk'
 
 function Find-Python {   # a real Python 3.10-3.13 (not the Microsoft Store placeholder); empty = none
@@ -769,14 +770,12 @@ function Start-Atlas {
     if (-not (Invoke-Retry (T 'Preparing the web search') { Invoke-Step $python @($hostFile, '--prepare') })) {
         Note (T 'The web search is not ready yet: it tries again by itself every time Windows starts.')
     }
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut($AtlasLink)
-    $link.TargetPath = $python
-    $link.Arguments = "`"$hostFile`""
-    $link.WorkingDirectory = Split-Path $hostFile
-    $link.WindowStyle = 7   # minimised
-    $link.Description = 'Hestia: web search and page reading'
-    $link.Save()
-    Start-Process $AtlasLink | Out-Null
+    Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
+    if (-not (Invoke-Step $python @((Join-Path (Split-Path $hostFile) 'link.py'), '--start'))) {
+        Note (T 'The web search does not start with Windows yet: run the installer again. If your antivirus stops it, allow only this folder: {0}' (Split-Path $hostFile))
+    }
+    $extension = Join-Path (Split-Path $hostFile) 'extension.bat'      # the browser wants the owner's own hand for this one
+    if (Test-Path $extension) { Note (T 'House hunting: to let Hestia read the listings you open yourself, add its extension to Edge once: double click {0}' $extension) }
     Write-Log 'atlas_started'
 }
 
@@ -785,7 +784,7 @@ function Stop-Atlas {
     Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
     $hostFile = Join-Path $Dir 'Hestia-Atlas\host.py'
     $python = Find-Python
-    if ($python -and (Test-Path $hostFile)) { Invoke-Step $python @($hostFile, '--stop') | Out-Null }
+    if ($python -and (Test-Path $hostFile)) { Invoke-Step $python @((Join-Path (Split-Path $hostFile) 'link.py'), '--remove') | Out-Null }
 }
 
 # -- 10. browser + shortcut ---------------------------------------------------------------------------------------

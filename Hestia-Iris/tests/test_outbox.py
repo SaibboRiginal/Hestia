@@ -42,6 +42,13 @@ def test_tap_sends_the_text_of_the_card_once(client, fake_hub, fake_hecate):
     assert len(fake_hecate.messages) == 1
 
 
+def test_the_reason_is_on_the_card_and_never_in_the_email(client, fake_hub, fake_hecate):
+    _, card = _prepare(client, fake_hub, why="You asked for a <visit>")
+    assert "You asked for a &lt;visit&gt;" in card["_message"]
+    fake_hub.tap(client, card, "send")
+    assert "You asked" not in json.dumps(fake_hecate.messages)
+
+
 def test_dont_send_is_final(client, fake_hub, fake_hecate):
     _, card = _prepare(client, fake_hub)
     assert fake_hub.tap(client, card, "cancel").status_code == 200

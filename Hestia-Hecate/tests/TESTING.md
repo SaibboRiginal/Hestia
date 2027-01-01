@@ -43,3 +43,5 @@
 | 7.25 | `test_provider_error_explains_testing_mode` | ✅ |
 
 Tests use a temp `GOOGLE_TOKEN_FILE` (see `tests/conftest.py`): never write to `/code/data`.
+
+`tests/test_maps.py` (`unit`) ✅ PASSING: ways, nearest services, answers kept, a service that does not answer.

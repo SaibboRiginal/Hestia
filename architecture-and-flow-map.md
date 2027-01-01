@@ -473,6 +473,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
    request to the site, redirect not followed), dedupe, extraction, enrichment (the page, through Atlas).
 3. Scout writes entities to Archive and emits events to Hermes. At its start it has the emails of an older reader reopened
    (Archive `read-again`): they give photos and missed houses, no events.
+   A hidden house whose days are over, or a listing that answers 404/410 twice a day apart (to Atlas, or to the owner: extension →
+   Atlas → `/api/scout/opened-page` with `status`; the first time it is only hidden), is deleted: Scout → Archive `/api/entities` with `replace`, status `forgotten`.
 
 ## Notes
 
