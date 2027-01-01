@@ -300,6 +300,16 @@ GEMINI_MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-pro-
 _LOCAL_HOSTS = ("localhost", "127.0.0.1", "::1", "host.docker.internal", "host-gateway")
 
 
+def hosted_by(address: str, domain: str) -> bool:
+    """Whether *address* belongs to *domain* (``api.groq.com`` → ``groq.com``): the host is read, never the whole text."""
+    from urllib.parse import urlsplit
+    try:
+        host = (urlsplit(str(address or "")).hostname or "").lower()
+    except ValueError:
+        return False
+    return host == domain or host.endswith("." + domain)
+
+
 def is_local(name: str) -> bool:
     """True for a provider that runs on the user's machines (Ollama, llama-server, LM Studio, Jan… on this PC or the
     home network), False for a cloud service. Decided by type, then by address: an OpenAI-compatible block on

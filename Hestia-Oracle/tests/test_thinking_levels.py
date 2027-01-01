@@ -153,3 +153,11 @@ def test_openai_compatible_body(monkeypatch):
     with tl.using("high"):
         assert deepseek._body("m", [], True)["reasoning_effort"] == "high"
     assert "reasoning_effort" not in deepseek._body("m", [], True)
+
+
+@pytest.mark.unit
+def test_a_service_is_known_by_its_host_not_by_a_word_in_the_address():
+    assert llm_providers.hosted_by("https://api.groq.com/openai/v1", "groq.com")
+    assert not llm_providers.hosted_by("https://example.org/groq.com", "groq.com")
+    assert not llm_providers.hosted_by("https://notgroq.com/v1", "groq.com")
+    assert not llm_providers.hosted_by(None, "groq.com")

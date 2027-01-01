@@ -50,10 +50,10 @@ def levels(provider: str, model: str) -> list[str]:
     if ptype == "openai":
         if llm_providers.is_strata(provider):
             return ["none", "low", "high"]
-        host = llm_providers.url(provider).lower()
-        if "deepseek.com" in host:
+        address = llm_providers.url(provider)
+        if llm_providers.hosted_by(address, "deepseek.com"):
             return ["none", "low", "high", "max"]
-        if "groq.com" in host:
+        if llm_providers.hosted_by(address, "groq.com"):
             return _groq(name)
         if llm_providers.is_local(provider):
             return ["none", "on"]

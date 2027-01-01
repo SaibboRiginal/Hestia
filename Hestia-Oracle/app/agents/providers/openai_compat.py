@@ -98,9 +98,10 @@ class OpenAICompatProvider(LLMProvider):
 
     def _body(self, model: str, messages: list[dict], thinking: Any, **extra) -> dict:
         body: dict[str, Any] = {"model": model, "messages": messages, **extra}
+        from core.services import llm_providers
         picked = picked_level()
         if not self._home():
-            if picked and "deepseek.com" in str(self.config.get("base_url") or "").lower():
+            if picked and llm_providers.hosted_by(self.config.get("base_url"), "deepseek.com"):
                 body["thinking"] = {"type": "disabled" if picked == "none" else "enabled"}
             if picked and not (picked == "none" and "thinking" in body):
                 body["reasoning_effort"] = picked
