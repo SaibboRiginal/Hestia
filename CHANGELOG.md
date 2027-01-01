@@ -5,6 +5,7 @@ One line per finished task (details in `docs/work/<task>/`).
 ## 2027-01-01
 
 - «Stop» really stops a model at home while it writes, and the graphics card is free at once; a set of a workout logged wrong can be corrected or taken away from the chat → `docs/work/2026-12-31-strata/` [ext-chat]
+- On New Year's Eve and New Year's Day the home has fireworks instead of confetti, soft and glowing, on light and dark pages → `docs/work/2027-01-01-new-year-fireworks/` [ext-chat]
 - Exercises told afterwards («yesterday bench 4x8 with 60») are saved as a finished workout of that day, without a plan; the assistant is no longer told «already saved» about a thing it has not saved → `docs/work/2026-12-31-strata/` [ext-chat]
 - A model that gets stuck repeating the same words is stopped within seconds and the next one answers (a local one went on for 55 minutes); no answer lasts over ten minutes → `docs/work/2026-12-31-strata/` [ext-chat]
 - Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
