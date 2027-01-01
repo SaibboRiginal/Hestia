@@ -1556,20 +1556,22 @@
   "abbonament"
  ],
  "plutus.paypal.amount_label": [
-  "importo",
-  "totale",
-  "pagamento di",
-  "hai inviato",
+  "(?:hai )?autorizzato un pagamento di",
+  "hai pagato",
+  "hai inviato(?: un pagamento di)?",
+  "ti ha inviato",
   "hai ricevuto",
+  "pagamento di",
   "rimborso di",
-  "hai pagato"
+  "importo (?:del rimborso|rimborsato|totale)",
+  "rimborso totale"
  ],
  "plutus.paypal.merchant": [
-  "(?:pagamento)\\s+(?:a)\\s+(.+?)(?:\\s+(?:di|per)\\s+[-€$£\\d]|[.\\n|]|$)",
-  "(?:hai inviato)\\s+(?:un pagamento)?\\s*(?:di)?\\s*[^\\n]*?\\s+(?:a)\\s+(.+?)(?:[.\\n|]|$)",
-  "(?:rimborso)\\s+(?:da)\\s+(.+?)(?:[.\\n|]|$)",
-  "(.+?)\\s+(?:ti ha inviato|ti ha rimborsato)",
-  "(?:esercente|venditore)\\s*[:\\n]\\s*(.+?)(?:\\n|$)"
+  "(?:tuo ordine)\\s+(?:da\\s+|di\\s+|presso\\s+)?(.{2,80}?)\\s+(?:è|e'|e)\\s+(?:stato|in)\\b",
+  "(?:commerciante|esercente|venditore)\\s*[:|\\n]\\s*(.+?)(?:\\s*\\||\\n|$)",
+  "(?:pagamento|pagato|inviato|autorizzato)\\b[^\\n|]{0,60}?\\s+(?:a favore di|a|presso)\\s+(.+?)(?=\\s+(?:di|per|con|in data)\\s+[-€$£\\d]|\\.\\s|\\.$|[\\n|]|$)",
+  "(?:rimborso)\\s+(?:da|di [^\\n|]{1,25}? da)\\s+(.+?)(?=\\s+sta\\s+|\\s+(?:è|e'|e)\\s+|\\.\\s|\\.$|[\\n|]|$)",
+  "([^\\n|]{2,80}?)\\s+(?:ti ha inviato|ti ha rimborsato)"
  ],
  "plutus.paypal.payment": [
   "ricevuta",
@@ -1578,8 +1580,7 @@
   "hai autorizzato un pagamento",
   "pagamento a",
   "il tuo pagamento",
-  "abbonamento",
-  "ordine"
+  "pagamento automatico"
  ],
  "plutus.paypal.received": [
   "hai ricevuto (?:denaro|un pagamento|\\d)",
@@ -2057,5 +2058,72 @@
   "collegami",
   "connettiti",
   "collegati"
+ ],
+ "plutus.paypal.not_item": [
+  "spese di spedizione",
+  "spedizione",
+  "subtotale",
+  "totale",
+  "iva",
+  "imposte",
+  "sconto",
+  "saldo",
+  "carta",
+  "descrizione",
+  "pagamento",
+  "commissione",
+  "conto"
+ ],
+ "plutus.paypal.authorized": [
+  "hai autorizzato un pagamento"
+ ],
+ "plutus.paypal.news": [
+  "(?:è|e'|e) stato (?:consegnato|spedito)",
+  "(?:è|e'|e) in (?:consegna|arrivo|transito)",
+  "in consegna",
+  "il tuo ordine",
+  "il tuo pacco",
+  "tracciamento",
+  "estratto conto",
+  "riepilogo (?:del|mensile|di)",
+  "denaro (?:è|e') bloccato",
+  "ottima scelta"
+ ],
+ "plutus.paypal.delivered": [
+  "consegnato",
+  "consegnata"
+ ],
+ "plutus.paypal.shipped": [
+  "spedito",
+  "in consegna",
+  "in arrivo",
+  "in transito",
+  "tracciamento"
+ ],
+ "plutus.paypal.day_label": [
+  "data (?:della |di )?transazione",
+  "data (?:del |di )?pagamento",
+  "data"
+ ],
+ "plutus.paypal.order_id": [
+  "codice (?:dell')?ordine",
+  "numero (?:dell')?ordine",
+  "n\\. ordine",
+  "id (?:dell')?ordine",
+  "ordine n\\."
+ ],
+ "plutus.paypal.tracking": [
+  "codice di (?:tracciamento|spedizione)",
+  "numero di (?:tracciamento|spedizione)",
+  "tracking"
+ ],
+ "plutus.merchant_lead": [
+  "(?:a )?favore di",
+  "pagamento (?:a|presso)"
+ ],
+ "plutus.paypal.amount_cell": [
+  "totale(?! parziale| imposte| iva)",
+  "importo",
+  "pagamento(?= ?\\|)"
  ]
 }

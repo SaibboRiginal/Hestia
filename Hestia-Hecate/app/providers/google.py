@@ -11,12 +11,14 @@ from zoneinfo import ZoneInfo
 
 from providers.base import AbstractCalendarProvider
 from schemas.calendar_events import CalendarEvent, CalendarEventRecord
-from hestia_common import safe_file
+from hestia_common import mail_text, safe_file
 
 logger = logging.getLogger("hestia_hecate.google")
 
 GMAIL_READ_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+GMAIL_MODIFY_SCOPE = "https://www.googleapis.com/auth/gmail.modify"      # read/unread, archive, trash; it cannot delete for ever
+GMAIL_FULL_SCOPE = "https://mail.google.com/"
 
 
 class GoogleMailAuthError(Exception):
@@ -25,6 +27,10 @@ class GoogleMailAuthError(Exception):
     Not transient: the caller returns a user-facing error with a re-auth button
     (or falls back to IMAP when configured).
     """
+
+
+class GoogleMailNoModify(GoogleMailAuthError):
+    """Google is linked and the mail can be read, but not changed: linked before this was asked for."""
 
 
 class GoogleMailApiOff(GoogleMailAuthError):
@@ -44,7 +50,7 @@ except ImportError:
 
 _SCOPES = [
     s for s in os.getenv("GOOGLE_OAUTH_SCOPES", "").replace(",", " ").split() if s
-] or ["https://www.googleapis.com/auth/calendar", GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE,
+] or ["https://www.googleapis.com/auth/calendar", GMAIL_READ_SCOPE, GMAIL_SEND_SCOPE, GMAIL_MODIFY_SCOPE,
        "https://www.googleapis.com/auth/drive.file"]
 
 # Persistent token storage path — the ``data/`` directory is volume-mounted
@@ -615,24 +621,49 @@ def _decoded(raw: bytes, part: dict) -> str:
         return raw.decode("utf-8", errors="replace")
 
 
-def _gmail_body(payload: dict) -> str:
+def _gmail_parts(payload: dict) -> tuple[str, str]:
+    """``(plain text, html)`` as they were sent."""
     import base64
 
-    texts: list[str] = []
+    plain: list[str] = []
+    html: list[str] = []
 
     def walk(part: dict) -> None:
         mime = part.get("mimeType", "")
         data = (part.get("body") or {}).get("data")
-        if data and mime in {"text/plain", "text/html"}:
+        if data and mime in {"text/plain", "text/html"} and not part.get("filename"):
             try:
-                texts.append(_decoded(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)), part))
+                (html if mime == "text/html" else plain).append(_decoded(base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)), part))
             except Exception:
                 pass
         for child in part.get("parts") or []:
             walk(child)
 
     walk(payload or {})
-    return "\n\n".join(t for t in texts if t).strip()
+    return "\n\n".join(t for t in plain if t.strip()), "\n".join(t for t in html if t.strip())
+
+
+def _gmail_body(payload: dict) -> str:
+    """What a person reads in the mail: never its code (docs/work/2027-01-01-mail-and-expenses)."""
+    return mail_text.read(*_gmail_parts(payload))
+
+
+def _gmail_files(payload: dict) -> list[dict]:
+    """Files and pictures that came with the mail: ``{id, name, mime, size, cid}``."""
+    out: list[dict] = []
+
+    def walk(part: dict) -> None:
+        body, headers = part.get("body") or {}, {str(h.get("name") or "").lower(): str(h.get("value") or "") for h in part.get("headers") or []}
+        cid = headers.get("content-id", "").strip("<> ")
+        if body.get("attachmentId") and (part.get("filename") or cid):
+            out.append({"id": body["attachmentId"], "name": part.get("filename") or "", "mime": part.get("mimeType") or "application/octet-stream",
+                        "size": int(body.get("size") or 0), "cid": cid,
+                        "inside": bool(cid) and not headers.get("content-disposition", "").lower().startswith("attachment")})
+        for child in part.get("parts") or []:
+            walk(child)
+
+    walk(payload or {})
+    return out
 
 
 class GmailHistoryExpired(Exception):
@@ -640,7 +671,7 @@ class GmailHistoryExpired(Exception):
 
 
 class GoogleMailProvider:
-    """Gmail API provider (read: gmail.readonly; send only with gmail.send)."""
+    """Gmail API provider (read: gmail.readonly; send only with gmail.send; read/unread, archive, trash with gmail.modify)."""
 
     def __init__(self) -> None:
         self._service = None
@@ -660,12 +691,16 @@ class GoogleMailProvider:
         return self.is_available() and GMAIL_SEND_SCOPE in self._scopes
 
     @property
+    def can_modify(self) -> bool:
+        return self.is_available() and bool(self._scopes & {GMAIL_MODIFY_SCOPE, GMAIL_FULL_SCOPE})
+
+    @property
     def scope_missing(self) -> bool:
         """Google is linked, but reading the mail was not granted on its page."""
         return "scope" in str(self._init_error or "") and "not granted" in str(self._init_error)
 
     def status(self) -> dict:
-        return {"available": self.is_available(), "can_send": self.can_send,
+        return {"available": self.is_available(), "can_send": self.can_send, "can_modify": self.can_modify,
                 "error": None if self.is_available() else self._init_error}
 
     def _setup(self) -> None:
@@ -674,7 +709,7 @@ class GoogleMailProvider:
             self._init_error = error or "No Google credentials"
             return
         self._scopes = set(getattr(creds, "scopes", None) or [])
-        if GMAIL_READ_SCOPE not in self._scopes and "https://mail.google.com/" not in self._scopes:
+        if not self._scopes & {GMAIL_READ_SCOPE, GMAIL_MODIFY_SCOPE, GMAIL_FULL_SCOPE}:
             self._init_error = (
                 f"Gmail scope '{GMAIL_READ_SCOPE}' not granted (granted: {sorted(self._scopes)}). "
                 "Re-authorize Google and allow 'read your email'.")
@@ -712,7 +747,10 @@ class GoogleMailProvider:
             ms = int(detail.get("internalDate") or 0)
             created = (datetime.fromtimestamp(ms / 1000, tz=timezone.utc) if ms
                        else datetime.now(timezone.utc)).isoformat()
-        body = _gmail_body(payload) if full else ""
+        plain, html = _gmail_parts(payload) if full else ("", "")
+        body = mail_text.read(plain, html)
+        if mail_text.looks_html(plain) and not html:
+            html = plain
         return {
             "id": detail.get("id", ""),
             "message_id": headers.get("message-id", ""),
@@ -725,6 +763,7 @@ class GoogleMailProvider:
             "created_at": created,
             "snippet": detail.get("snippet", ""),
             "body": body or detail.get("snippet", ""),
+            **({"html": html, "files": _gmail_files(payload)} if full else {}),
             "labels": list(detail.get("labelIds") or []),
             "direction": "inbound",
         }
@@ -838,6 +877,93 @@ class GoogleMailProvider:
             if exc.resp.status == 404:
                 return None
             raise self._http(exc, "message") from exc
+
+    def many(self, ids: list[str]) -> list[dict]:
+        """Headers of many mails, 40 per call; the ones Google leaves out (too many at once) are asked one by one."""
+        self._require()
+        if len(ids) < 4:
+            return [r for r in map(self.headers, ids) if r]
+        found: dict[str, dict] = {}
+        for i in range(0, len(ids), 40):
+            part = ids[i:i + 40]
+            raw: dict[str, dict] = {}
+            gone: set[str] = set()
+
+            def take(mid, answer, exc):
+                if exc is None:
+                    raw[mid] = answer
+                elif isinstance(exc, HttpError) and exc.resp.status == 404:
+                    gone.add(mid)
+
+            try:
+                batch = self._service.new_batch_http_request(callback=take)
+                for mid in part:
+                    batch.add(self._service.users().messages().get(userId="me", id=mid, format="metadata"), request_id=mid)
+                batch.execute()
+            except HttpError as exc:
+                raise self._http(exc, "messages") from exc
+            for mid in part:
+                row = self._as_row(raw[mid], False) if mid in raw else None if mid in gone else self.headers(mid)
+                if row:
+                    found[mid] = {**row, "id": mid}
+        return list(found.values())
+
+    def ids(self, q: str, since: datetime | None = None, most: int = 5000) -> list[str]:
+        """Every mail a search finds, however many, newest first (ids only: one call for 500)."""
+        self._require()
+        query = imap_to_gmail_query(q) + (f" after:{int(since.timestamp())}" if since else "")
+        out: list[str] = []
+        params = {"userId": "me", "maxResults": 500, "q": query.strip()}
+        try:
+            while len(out) < most:
+                found = self._service.users().messages().list(**params).execute()
+                out += [m["id"] for m in found.get("messages") or []]
+                if not found.get("nextPageToken"):
+                    break
+                params["pageToken"] = found["nextPageToken"]
+        except HttpError as exc:
+            raise self._http(exc, "list") from exc
+        return out[:most]
+
+    def modify(self, ids: list[str], add: list[str], remove: list[str]) -> int:
+        """Labels of many mails in one call (``UNREAD``, ``INBOX``): read/unread, put away."""
+        self._may_modify()
+        try:
+            for i in range(0, len(ids), 1000):
+                self._service.users().messages().batchModify(
+                    userId="me", body={"ids": ids[i:i + 1000], "addLabelIds": add, "removeLabelIds": remove}).execute()
+        except HttpError as exc:
+            raise self._http(exc, "modify") from exc
+        return len(ids)
+
+    def trash(self, ids: list[str], back: bool = False) -> int:
+        """To the bin of Gmail (30 days there) or ``back`` from it. A mail that is gone already is not an error."""
+        self._may_modify()
+        box, done = self._service.users().messages(), 0
+        for mid in ids:
+            try:
+                (box.untrash if back else box.trash)(userId="me", id=mid).execute()
+                done += 1
+            except HttpError as exc:
+                if exc.resp.status not in (400, 404):
+                    raise self._http(exc, "trash") from exc
+        return done
+
+    def _may_modify(self) -> None:
+        self._require()
+        if not self.can_modify:
+            raise GoogleMailNoModify("Gmail changes not authorized (scope gmail.modify missing)")
+
+    def attachment(self, message_id: str, attachment_id: str) -> bytes | None:
+        import base64
+        self._require()
+        try:
+            data = self._service.users().messages().attachments().get(userId="me", messageId=message_id, id=attachment_id).execute().get("data") or ""
+        except HttpError as exc:
+            if exc.resp.status in (400, 404):
+                return None
+            raise self._http(exc, "attachment") from exc
+        return base64.urlsafe_b64decode(data + "=" * (-len(data) % 4))
 
     def watch(self, topic: str, label_ids: list[str] | None = None) -> dict:
         """Gmail push: publish mailbox changes on a Pub/Sub topic (expires after 7 days → renew)."""

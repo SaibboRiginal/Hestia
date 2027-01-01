@@ -4,6 +4,7 @@ import logging
 import requests
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.long_job import LongJob
+from hestia_common.mail_client import read_result
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -26,7 +27,7 @@ from worker.extractor import (
     to_price,
     with_price,
 )
-from worker.pre_parser import pre_parse_records, select_representative_records
+from worker.pre_parser import mail_source, pre_parse_records, select_representative_records
 from worker.status_updater import StatusUpdater
 
 
@@ -94,6 +95,8 @@ def with_history(before: dict, after: dict) -> dict:
 class ScoutWorker:
     job = LongJob()                # what it does now, told to the page (main.py gives its own)
     new_houses = 0
+
+    mail_read = staticmethod(lambda results: None)       # tells Iris which emails were read well (set by main)
 
     def __init__(self, target_domain: str):
         # Mails arrive by push: Iris stores them in Archive (this domain) and rings /api/scout/mail.
@@ -683,6 +686,7 @@ class ScoutWorker:
 
         # ── 6. LLM extraction path ────────────────────────────────────
         keep_waiting: set[int] = set(parsed.unreadable_record_ids)
+        given_up: set[int] = set()
         if not representative_ids:
             logger.info(
                 "event=llm_records_require_llm_extraction [LLM] No records require LLM extraction.")
@@ -717,6 +721,7 @@ class ScoutWorker:
                         self._llm_failures[record["id"]] = failures
                         if outcome == "unreadable" and failures >= MAX_UNREADABLE_ATTEMPTS:
                             self._llm_failures.pop(record["id"], None)
+                            given_up.add(record["id"])
                             continue        # the model never gives a readable answer for it: stop retrying
                         keep_waiting.add(record["id"])
                 if outcome == "model_unavailable":
@@ -739,6 +744,7 @@ class ScoutWorker:
         # ── 7. Mark ALL email records as parsed ───────────────────────
         # Records that went through neither path (e.g. empty-text emails)
         # are marked skipped_empty so they don't accumulate.
+        done = []
         for record in pending_records:
             record_id = record["id"]
             if record_id in keep_waiting:
@@ -749,6 +755,9 @@ class ScoutWorker:
                     record_id, {"status": "skipped_empty", "reader": MAIL_READER})
             else:
                 self.vault.save_evaluation(record_id, {"status": "parsed", "reader": MAIL_READER})
+            why = tr("There is no text I can read in it") if len(clean_text) <= 20 else tr("I could not take the houses out of it") if record_id in given_up else ""
+            done.append(read_result(record, not why, why))
+        self.mail_read(done)
 
         logger.info(
             "event=cycle_complete ms=%d waiting=%d \n[✓] Cycle complete.",
@@ -848,7 +857,7 @@ class ScoutWorker:
         for item_index, record in enumerate(batch):
             record_id = record["id"]
             clean_text = record_id_to_clean_text.get(record_id) or (
-                record.get("payload", {}).get("body", "")
+                mail_source(record)
                 + " "
                 + record.get("payload", {}).get("title", "")
             )

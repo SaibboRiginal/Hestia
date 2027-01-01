@@ -125,6 +125,7 @@ worker = ScoutWorker(target_domain=TARGET_DOMAIN)
 MAIL_KEY = "listings"
 RETIRED_AGENDA_JOBS = ["scout.email_cycle"]
 mail = MailClient("scout")
+worker.mail_read = mail.read
 agenda = AgendaClient("scout")
 
 _cycle_lock = threading.Lock()
@@ -140,7 +141,7 @@ def _mail_rules() -> list[dict]:
     return [mail_rule(MAIL_KEY, "Real estate listings", path="/api/scout/mail", domain=TARGET_DOMAIN,
                       senders=senders, queries=queries,
                       description="Emails from property portals: Scout extracts and updates the houses.",
-                      group="Houses", icon="home", color="blue", done="put among the houses", page="scout:houses")]
+                      group="Houses", icon="home", color="blue", done="put among the houses", page="scout:houses", html=True)]
 
 
 def _on_settings_change(changed: dict) -> None:

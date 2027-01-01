@@ -137,7 +137,7 @@ def test_paypal_parse_italian_payment():
     p = paypal.parse("Ricevuta del pagamento a Negozio Esempio",
                      "Hai inviato un pagamento di 23,50 € EUR a Negozio Esempio\nID transazione: 1AB23456CD789012E")
     assert p == {"kind": "payment", "amount": -23.5, "currency": "EUR", "merchant": "Negozio Esempio",
-                 "txn_id": "1AB23456CD789012E"}
+                 "txn_id": "1AB23456CD789012E", "day": None, "order_id": "", "tracking": "", "items": [], "authorized": False}
 
 
 def test_paypal_parse_english_refund_received_and_noise():
@@ -309,6 +309,80 @@ def test_process_mail_oracle_fallback(pl):
     out = pl.process_mail(_mail("mail:finance:g3", "Il tuo pagamento", "Formato che il parser non conosce"))
     assert out["status"] == "added" and out["how"] == "oracle" and out["amount"] == -7.5
     assert pl.get("tx", out["tx_id"])["external_ref"] == "mail:g3"
+
+
+# ── one purchase, one expense, on its day (docs/work/2027-01-01-mail-and-expenses) ──
+RECEIPT = ("Ricevuta del tuo pagamento", "Hai pagato 64,90 € EUR a Nordia SE\nData transazione | 6 dic 2026\nCommerciante | Nordia SE\nCodice ordine | 10404240000001\n"
+           "Codice transazione | 2XX50000000000001\nMaglione in lana | 64,90 € EUR | 1 | 64,90 € EUR\nTotale parziale | 64,90 € EUR\nTotale | 64,90 € EUR")
+DELIVERED = ("Il tuo ordine Nordia è stato consegnato", "Il tuo ordine da Nordia Payments GmbH è stato consegnato\nCodice di tracciamento | IT3500000001\n"
+             "Codice transazione | 8HJ90000000000001\nTotale | 64,90 € EUR")
+
+
+@pytest.mark.parametrize("first", ["receipt", "delivery"])
+def test_a_delivery_is_never_a_second_expense(pl, first):
+    receipt, delivery = _mail("mail:finance:r", *RECEIPT, ts="2026-12-07T09:00:00"), _mail("mail:finance:d", *DELIVERED, ts="2026-12-31T09:00:00")
+    for m in (receipt, delivery) if first == "receipt" else (delivery, receipt):
+        pl.process_mail(m)
+    rows = pl._tx_rows()
+    assert [(t["amount"], t["date"], t["merchant"], t["items"], t["tracking"]) for t in rows] == [(-64.9, "2026-12-06", "Nordia", ["Maglione in lana"], "IT3500000001")]
+    assert [m["kind"] for m in rows[0]["mails"]] == ["payment", "delivered"]
+
+
+def test_what_an_older_reader_wrote_from_a_delivery_is_taken_away(pl):
+    wrong = pl.add_tx({"amount": -64.9, "merchant": "Nordia Payments GmbH", "date": "2026-12-31", "account": "paypal", "category": "shopping",
+                       "external_ref": "paypal:8HJ90000000000001", "mail_ref": "mail:finance:d"}, source="email")
+    pl.store.upsert("mail", catalog.slug("mail:finance:d"), {"ref": "mail:finance:d", "status": "added", "tx_id": wrong["id"]})
+    pl.process_mail(_mail("mail:finance:d", *DELIVERED, ts="2026-12-31T09:00:00"))
+    assert pl._tx_rows() == []
+    pl.process_mail(_mail("mail:finance:r", *RECEIPT, ts="2026-12-07T09:00:00"))
+    t, = pl._tx_rows()
+    assert t["date"] == "2026-12-06" and t["category"] == "shopping" and t["status"] == "confirmed"        # what he had said stays
+
+
+def test_an_expense_the_owner_deleted_does_not_come_back_when_read_again(pl):
+    pl.store.upsert("mail", catalog.slug("mail:finance:r"), {"ref": "mail:finance:r", "status": "added", "tx_id": "gone"})
+    assert pl.process_mail(_mail("mail:finance:r", *RECEIPT))["status"] == "deleted" and pl._tx_rows() == []
+
+
+def test_authorized_then_paid_is_one_and_two_equal_receipts_are_two(pl):
+    pl.process_mail(_mail("mail:finance:a", "ESEMPIO Netherlands B...: 36,20 € EUR", "Hai autorizzato un pagamento di 36,20 € EUR a ESEMPIO Netherlands B...\nTotale | 36,20 € EUR", ts="2026-12-10T09:00:00"))
+    paid = "Hai pagato 36,20 € EUR a Esempio\nCodice transazione | {0}\nTotale | 36,20 € EUR"
+    pl.process_mail(_mail("mail:finance:b", "Ricevuta del tuo pagamento", paid.format("3XX50000000000001"), ts="2026-12-12T09:00:00"))
+    assert len(pl._tx_rows()) == 1 and not pl._tx_rows()[0]["authorized"]
+    pl.process_mail(_mail("mail:finance:c", "Ricevuta del tuo pagamento", paid.format("4XX50000000000001"), ts="2026-12-13T09:00:00"))
+    assert len(pl._tx_rows()) == 2
+
+
+def test_it_understands_by_itself_and_asks_only_in_doubt(pl):
+    for n, shop in enumerate(("Istituti Esempio di Prova", "Ditta Ignota"), 1):
+        pl.process_mail(_mail(f"mail:finance:{n}", "Ricevuta del tuo pagamento", f"Hai inviato un pagamento di {n}0,00 € EUR a favore di {shop} S.P.A.", ts=f"2026-12-1{n}T09:00:00"))
+    asked = []
+    def model(prompt):
+        asked.append(prompt)
+        sure = lambda n: "Istituti" in next(x for x in prompt.split("\n") if x.startswith(f"{n} |"))
+        return '{"payments":[' + ",".join(f'{{"n":{n},"category":"{"health" if sure(n) else "shopping"}","sure":{str(sure(n)).lower()}}}' for n in (1, 2)) + "]}"
+    pl.llm = model
+    assert pl.understand()["settled"] == 1 and len(asked) == 1
+    by = {t["merchant"]: t for t in pl._tx_rows()}
+    assert (by["Istituti Esempio di Prova"]["category"], by["Istituti Esempio di Prova"]["status"]) == ("health", "confirmed")
+    assert by["Ditta Ignota"]["status"] == "to_review" and by["Ditta Ignota"]["category"] == "shopping"      # a proposal, the question stays
+    pl.understand()
+    assert len(asked) == 1                                   # not asked at every mail
+    pl.update_tx(by["Ditta Ignota"]["id"], {"category": "home"})
+    pl.llm = lambda prompt: None
+    pl.process_mail(_mail("mail:finance:3", "Ricevuta del tuo pagamento", "Hai inviato un pagamento di 7,00 € EUR a Ditta Ignota", ts="2026-12-14T09:00:00"))
+    pl.understand()
+    assert [t["category"] for t in pl._tx_rows() if t["merchant"] == "Ditta Ignota"] == ["home", "home"]       # as the other time
+
+
+def test_a_parcel_without_receipt_counts_on_the_day_of_the_order(pl):
+    pl.process_mail(_mail("mail:finance:d", *DELIVERED, ts="2026-12-31T09:00:00"))
+    assert pl.purchases_from_news() == 0                     # nobody knows when it was bought: nothing is made up
+    pl.thing = lambda gid: {"ordered_on": "2026-12-06", "items": ["Maglione in lana"]}
+    assert pl.purchases_from_news() == 1 and pl.purchases_from_news() == 0
+    pl.process_mail(_mail("mail:finance:r", *RECEIPT, ts="2026-12-31T10:00:00"))
+    t, = pl._tx_rows()
+    assert t["date"] == "2026-12-06" and t["external_ref"] == "paypal:2XX50000000000001"
 
 
 # ── statements ───────────────────────────────────────────────────────────────

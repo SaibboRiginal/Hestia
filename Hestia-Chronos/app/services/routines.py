@@ -395,6 +395,7 @@ def on_mail(key: str, reference_ids: list[str], attempt: int = 1) -> dict:
     """Iris rang: the mails are raw records in Archive under ``routine_mail``; the routine reads them as its
     trigger and only then they are marked evaluated. A run that fails (no model now) is tried again by the agenda."""
     from core import archive_client
+    from hestia_common.mail_client import MailClient, read_result
     pending = archive_client._route_archive("GET", f"api/archive/{MAIL_DOMAIN}/unevaluated", timeout=15)
     wanted = set(reference_ids or [])
     texts, read = [], []
@@ -402,16 +403,17 @@ def on_mail(key: str, reference_ids: list[str], attempt: int = 1) -> dict:
         if wanted and rec.get("reference_id") not in wanted:
             continue
         data = rec.get("payload") if isinstance(rec.get("payload"), dict) else {}
-        texts.append(json.dumps({k: data.get(k) for k in ("from", "subject", "snippet", "body", "date")
+        texts.append(json.dumps({k: data.get(k) for k in ("sender", "title", "timestamp", "body")
                                  if data.get(k)}, ensure_ascii=False, default=str)[:2500])
-        read.append(rec["id"])
+        read.append(rec)
 
     def go() -> None:
         if not _safe_run(key, "\n".join(texts) or "mail arrived") and attempt < MAIL_ATTEMPTS:
             _again(key, reference_ids, attempt)
             return
-        for rec_id in read:
-            archive_client._route_archive("PATCH", f"api/archive/{rec_id}", body={"evaluation": {"routine": key}}, timeout=8)
+        for rec in read:
+            archive_client._route_archive("PATCH", f"api/archive/{rec['id']}", body={"evaluation": {"routine": key}}, timeout=8)
+        MailClient("chronos").read([read_result(rec, True) for rec in read])
     threading.Thread(target=go, daemon=True).start()
     return {"ok": True, "key": key, "mails": len(texts)}
 

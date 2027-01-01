@@ -30,18 +30,22 @@ except ModuleNotFoundError:
     from hestia_common.startup_utils import hub_health_url, wait_for_http_ready
 
 from dispatch import Dispatcher
-from letters import REPLY, SORT, Letters, StoreUnavailable, mail_problem, person
+from letters import CHANGES, EVERYWHERE, REPLY, SORT, Letters, NoModify, StoreUnavailable, mail_problem, person
+from things import PURCHASES, SPACES, Things
 from outbox import Outbox, OutboxError
 from hestia_common import search as finder
 from hestia_common.display import action, display, item
 from hestia_common.module_kit import Hub, HubError, Store
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.plugin_client import PluginClient, page, quick_action, search
-from hestia_common.settings_client import SettingsClient
+from hestia_common.settings_client import SettingsClient, setting
 
 logger, log_buffer = setup_service_logging("hestia_iris")
 # «Language» (themis.personal.language): the fixed texts of this module follow the owner's language
-settings = SettingsClient("iris").follow_personal()
+settings = SettingsClient("iris").declare([
+    setting("iris.pictures.senders", "Who may show pictures", "list", [], group="Email",
+            help="Addresses whose pictures appear by themselves when you open their email. A picture kept on the sender's site tells them that you opened it: for the others I ask."),
+]).follow_personal()
 
 app = FastAPI(title="Hestia-Iris", version="1.0.0")
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
@@ -132,6 +136,38 @@ try:
             telegram_visible=True, telegram_group="mail",
                 telegram={"section": "Messages", "primary": 2, "label": "Write"}),
         MCPTool(
+            name="email_change",
+            description="Change mails in the owner's mailbox, ONLY when he asks for it: what = read, unread, archive (out of the inbox), inbox (back), "
+                        "trash (bin, 30 days), untrash. ids from email_waiting or email_search",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "ids": {"type": "array", "items": {"type": "string"}, "description": "Mail ids"},
+                    "what": {"type": "string", "enum": ["read", "unread", "archive", "inbox", "trash", "untrash"]},
+                },
+                "required": ["ids", "what"],
+            },
+            handler=lambda **kw: {"status": "ok", "tool": "email_change", "params": kw},
+            title="Mark, archive or bin emails", method="POST", path="/api/email/letters/change",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            telegram_visible=True, telegram_group="mail",
+                telegram={"section": "Messages"}),
+        MCPTool(
+            name="email_parcels",
+            description="Purchases and parcels told by the mails: shop, what was bought, paid, shipped, delivered, expected day. open=true = still on their way",
+            parameters={
+                "type": "object",
+                "properties": {
+                    "open": {"type": "boolean", "description": "Only what has not arrived"},
+                    "days": {"type": "integer", "description": "How far back (default 30)"},
+                },
+            },
+            handler=lambda **kw: {"status": "ok", "tool": "email_parcels", "params": kw},
+            title="Purchases and parcels", method="GET", path="/api/email/parcels",
+            clients=["telegram", "ui"], response_mode="oracle_natural",
+            telegram_visible=True, telegram_group="mail",
+                telegram={"section": "Messages", "primary": 4, "label": "Parcels"}),
+        MCPTool(
             name="email_thread",
             description="Show an email thread",
             parameters={
@@ -185,15 +221,17 @@ ui = PluginClient("iris", title="Email", icon="mail", color="blue", kind="core",
                   version=os.getenv("IRIS_SERVICE_VERSION", "1.0.0"))
 ui.webui(entry="iris.js", api_prefix="/api/email/",
          pages=[page("email", "Email", element="iris-email", icon="mail", order=145, place="space",
-                     badge={"source": "/api/email/count", "field": "waiting"},
+                     badge={"source": "/api/email/count", "field": "unread"},
                      help="Who waits for an answer first, with an answer already prepared; then the other emails by group, and what {assistant} already took care of."),
+                page("purchases", "Purchases and parcels", element="iris-purchases", detail=True, parent="email"),
                 # listed in the side bar that the plugin draws (ui/src/util.ts)
                 *(page(id_, title, element=element, detail=True, parent="email") for id_, title, element in (
-                    ("all", "All the emails", "iris-box"), ("sent", "Sent emails", "iris-box"), ("rules", "What I check for you", "iris-rules")))],
+                    ("all", "All the emails", "iris-box"), ("sent", "Sent emails", "iris-box"), ("archive", "Archived emails", "iris-box"), ("trash", "Bin", "iris-box"), ("rules", "What I check for you", "iris-rules")))],
          quick_actions=[quick_action("check", "Check emails", "POST", "/api/email/check", icon="refresh",
                                      group="System", order=145)],
          searches=[search("mail", "Email", "/api/email/search", icon="mail", order=100)])
 app.include_router(ui.router())
+app.include_router(settings.router())
 
 def _hecate(method: str, path: str, *, query: dict | None = None, body: dict | None = None,
             timeout: float = 30) -> dict[str, Any]:
@@ -257,6 +295,8 @@ LLM_USECASES = [
                 help="Sorts the new mail by its headers and first words: who waits for you, what is an appointment, a package, news."),
     llm_usecase(REPLY, "Email · prepared answers", chain="fast",
                 help="When you open a mail that waits: what they want in one sentence and two answers to choose from. You send."),
+    llm_usecase(PURCHASES, "Email · purchases and parcels", chain="fast",
+                help="Reads the emails of shops, couriers and payments once and puts together those about the same purchase."),
 ]
 
 
@@ -281,7 +321,7 @@ def register_on_hub_startup() -> None:
         "tags": ["module", "integration"],
         "topology_tags": ["layer:domain", "domain:email", "status:experimental"],
         "capabilities": {
-            "when_to_use": "mail: read, search, prepare an answer or a new mail, letters still waiting for an answer", "manual": "email_search finds letters, email_thread reads one conversation, email_waiting lists what waits for an answer, email_done closes one. email_answer and email_send only PREPARE a letter: the owner sees it and sends it.",
+            "when_to_use": "mail: read, search, prepare an answer or a new mail, letters still waiting for an answer", "manual": "email_search finds letters, email_thread reads one conversation, email_waiting lists what waits for an answer, email_done closes one. email_change marks, archives or bins them when the owner asks. email_parcels = what was bought and where it is. email_answer and email_send only PREPARE a letter: the owner sees it and sends it.",
             "mcp_endpoint": f"{service_base_url.rstrip('/')}/mcp",
             "module_tool_domains": ["email"],
             **llm_capabilities(LLM_USECASES),
@@ -472,7 +512,10 @@ def _hub_call(service: str, method: str, path: str, *, body: Any = None, query: 
 
 
 dispatcher = Dispatcher(_hub_call)
-letters = Letters(Store(Hub(HUB_API_URL), "iris-store", name="iris"), Hub(HUB_API_URL), dispatcher.list)
+letters = Letters(Store(Hub(HUB_API_URL), "iris-store", name="iris"), Hub(HUB_API_URL), dispatcher.list,
+                  pictures=lambda: settings.get("iris.pictures.senders") or [])
+things = Things(letters.store, letters._ask, letters._full, group=lambda x: letters._rule(x).get("group") or "", tell=dispatcher.ring_things)
+letters.on_sorted = things.read
 outbox = Outbox(_hub_call)
 
 
@@ -570,7 +613,7 @@ def email_today() -> dict[str, Any]:
 @app.get("/api/email/count")
 def email_count() -> dict[str, int]:
     letters.store.refresh()
-    return {"waiting": len(letters.waiting())}
+    return {"waiting": len(letters.waiting()), "unread": letters.unread()}
 
 
 @app.get("/api/email/waiting")
@@ -594,9 +637,92 @@ def email_waiting() -> dict[str, Any]:
                                actions=[action(tr("Answer {0}", x["who"][:24]), "email_answer", {"id": x["id"]}) for x in rows[:4]])}
 
 
+@app.exception_handler(NoModify)
+def _no_modify(_req, _exc: NoModify):
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=409, content={"problem": "modify", "detail": tr("Google does not let me change your emails yet: link it again from Connections and allow everything.")})
+
+
+class ReadReport(BaseModel):
+    owner: str
+    results: list[dict[str, Any]] = Field(default_factory=list)
+
+
+@app.post("/api/email/read")
+def email_read_report(req: ReadReport) -> dict[str, Any]:
+    """A module says what became of its mails (``MailClient.read``): read well → read in the mailbox too; not → unread, with the reason."""
+    letters.store.refresh()
+    return {"status": "ok", "marked": letters.reported(req.owner, req.results)}
+
+
+class ChangeRequest(BaseModel):
+    ids: list[str]
+    what: str
+
+
+@app.post("/api/email/letters/change")
+def email_change(req: ChangeRequest) -> dict[str, Any]:
+    """The owner's press, one or more mails: read, unread, archive, inbox, trash, untrash. ``back`` = what undoes it."""
+    if req.what not in CHANGES:
+        raise HTTPException(status_code=422, detail=f"unknown change '{req.what}'")
+    letters.store.refresh()
+    out = letters.change(req.ids, req.what)
+    return {**out, "undo": {"tool": "email_change", "args": {"ids": req.ids, "what": out["back"]}, "label": tr("Undo")}}
+
+
+class PicturesRequest(BaseModel):
+    address: str
+    always: bool = True
+
+
+@app.post("/api/email/pictures")
+def email_pictures(req: PicturesRequest) -> dict[str, Any]:
+    """«Always show the pictures of this sender» (or no longer): the setting ``iris.pictures.senders``."""
+    address = person(req.address)[1].lower()
+    now = [a for a in settings.get("iris.pictures.senders") or [] if a.lower() != address] + ([address] if req.always and address else [])
+    status, _ = _hub_call("themis", "PUT", "api/settings/key/iris.pictures.senders", body={"value": now, "actor": "user"}, timeout=10)
+    if not status or status >= 400:
+        raise HTTPException(status_code=503, detail=tr("I couldn't save"))
+    return {"status": "ok", "always": req.always}
+
+
+@app.get("/api/email/things")
+def email_things(space: str = "", open: bool = False, days: int = Query(default=60, ge=1, le=400)) -> dict[str, Any]:
+    """Purchases, each with its mails: ordered, paid, shipped, delivered, what was in it, the space it concerns."""
+    letters.store.refresh()
+    return {"items": things.list(space=space, open_only=open, days=days), "spaces": list(SPACES), "reading": bool(things._todo())}
+
+
+_STATE = {"ordered": "Ordered", "paid": "Paid", "shipped": "On its way", "arriving": "Arriving", "delivered": "Delivered", "returned": "Sent back", "refunded": "Refunded"}
+
+
+@app.get("/api/email/parcels")
+def email_parcels(days: int = Query(default=30, ge=1, le=400), open: bool = False) -> dict[str, Any]:
+    """The same for the assistant and Telegram, short."""
+    letters.store.refresh()
+    rows = things.list(open_only=open, days=days)
+    return {"status": "ok", "parcels": [{k: t.get(k) for k in ("shop", "items", "state", "amount", "currency", "ordered_on", "paid_on", "shipped_on", "delivered_on", "expected", "order_label", "tracking")}
+                                        | {"mail": t["mails"][-1]["id"]} for t in rows[:30]],
+            "display": display(tr("Purchases and parcels"), items=[item(t["shop"] or t["mails"][-1]["who"], [", ".join(t["items"][:3]) or t["mails"][-1]["subject"], tr(_STATE[t["state"]])]) for t in rows[:10]],
+                               lines=[] if rows else [tr("No purchases in your emails.")])}
+
+
 @app.get("/api/email/letters/{id}")
-def email_letter(id: str) -> dict[str, Any]:
-    return letters.open(id)
+def email_letter(id: str, look: bool = False, pictures: bool = False) -> dict[str, Any]:
+    """One mail. ``look`` = also drawn as its sender made it (``page``, harmless); ``pictures`` = with those kept on the sender's site."""
+    letters.store.refresh()
+    return {**letters.open(id, look, pictures), "thing": things.of(id)}
+
+
+@app.get("/api/email/letters/{id}/thing")
+def email_letter_thing(id: str) -> dict[str, Any] | None:
+    letters.store.refresh()
+    return things.of(id)
+
+
+@app.get("/api/email/letters/{id}/files/{file}")
+def email_letter_file(id: str, file: str) -> dict[str, Any]:
+    return letters.file(id, file)
 
 
 class HelpRequest(BaseModel):
@@ -643,7 +769,7 @@ def email_answer(req: AnswerRequest) -> dict[str, Any]:
 @app.get("/api/email/box")
 def email_box(box: str = "all", q: str = "", limit: int = Query(default=40, ge=1, le=120)) -> dict[str, Any]:
     """The whole mailbox or the sent mail, newest first; ``q`` = words, a name."""
-    where = "in:sent" if box == "sent" else "-in:sent -in:drafts -in:spam -in:trash"
+    where = {"sent": "in:sent", "archive": f"{EVERYWHERE} -in:inbox", "trash": "in:trash"}.get(box, EVERYWHERE)
     data = _hecate("GET", "api/gateway/email/messages", query={"q": f"{q} {where}".strip(), "limit": limit, "light": "true"}, timeout=60)
     if data.get("status") == "error":
         return {"items": [], "problem": mail_problem(data), "fix_url": data.get("fix_url") or ""}
@@ -651,8 +777,8 @@ def email_box(box: str = "all", q: str = "", limit: int = Query(default=40, ge=1
     for m in data.get("messages") or []:
         who, address = person(m.get("to" if box == "sent" else "from") or "")
         items.append({"id": m["id"], "who": who, "address": address, "subject": m.get("subject"), "words": str(m.get("snippet") or "")[:240],
-                      "at": m.get("created_at"), "unread": "UNREAD" in (m.get("labels") or [])})
-    return {"items": items, "problem": "", "more": len(items) >= limit}
+                      "at": m.get("created_at"), "unread": letters.is_unread(m["id"], "UNREAD" in (m.get("labels") or []))})
+    return {"items": items, "problem": "", "may_change": letters.may_change, "more": len(items) >= limit}
 
 
 @app.get("/api/email/dispatch")

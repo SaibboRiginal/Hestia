@@ -1490,20 +1490,22 @@
   "subscription"
  ],
  "plutus.paypal.amount_label": [
-  "total",
-  "amount",
-  "payment of",
-  "you sent",
+  "authorized a payment of",
+  "you(?:'ve| have)? paid",
+  "you sent(?: a payment of)?",
+  "sent you",
   "you received",
+  "payment of",
   "refund of",
-  "you paid"
+  "refund amount",
+  "total refund"
  ],
  "plutus.paypal.merchant": [
-  "(?:payment)\\s+(?:to)\\s+(.+?)(?:\\s+(?:for|of)\\s+[-€$£\\d]|[.\\n|]|$)",
-  "(?:you sent)\\s+(?:a payment)?\\s*(?:of)?\\s*[^\\n]*?\\s+(?:to)\\s+(.+?)(?:[.\\n|]|$)",
-  "(?:refund)\\s+(?:from)\\s+(.+?)(?:[.\\n|]|$)",
-  "(.+?)\\s+(?:sent you|has sent you|refunded)",
-  "(?:merchant|seller)\\s*[:\\n]\\s*(.+?)(?:\\n|$)"
+  "(?:your order)\\s+(?:from\\s+)?(.{2,80}?)\\s+(?:has been|was|is)\\b",
+  "(?:merchant|seller)\\s*[:|\\n]\\s*(.+?)(?:\\s*\\||\\n|$)",
+  "(?:payment|paid|sent|authorized)\\b[^\\n|]{0,60}?\\s+to\\s+(.+?)(?=\\s+(?:for|of|with)\\s+[-€$£\\d]|\\.\\s|\\.$|[\\n|]|$)",
+  "(?:refund)\\s+(?:from|of [^\\n|]{1,25}? from)\\s+(.+?)(?=\\s+is\\s+|\\.\\s|\\.$|[\\n|]|$)",
+  "([^\\n|]{2,80}?)\\s+(?:sent you|has sent you|refunded)"
  ],
  "plutus.paypal.payment": [
   "receipt for your payment",
@@ -1512,8 +1514,7 @@
   "you authorized a payment",
   "payment to",
   "your payment",
-  "subscription",
-  "order"
+  "automatic payment"
  ],
  "plutus.paypal.received": [
   "you(?:'ve| have)? received (?:money|a payment|\\d)",
@@ -1924,5 +1925,66 @@
   "connect me",
   "connect",
   "get me connected"
+ ],
+ "plutus.paypal.not_item": [
+  "postage",
+  "shipping",
+  "subtotal",
+  "total",
+  "vat",
+  "tax",
+  "discount",
+  "balance",
+  "card",
+  "description",
+  "payment",
+  "fee",
+  "account"
+ ],
+ "plutus.paypal.authorized": [
+  "you(?:'ve| have)? authorized a payment"
+ ],
+ "plutus.paypal.news": [
+  "has been (?:delivered|shipped)",
+  "was delivered",
+  "is on its way",
+  "out for delivery",
+  "your order",
+  "your package",
+  "tracking",
+  "account statement",
+  "monthly (?:summary|statement)",
+  "money is on hold",
+  "great choice"
+ ],
+ "plutus.paypal.delivered": [
+  "delivered"
+ ],
+ "plutus.paypal.shipped": [
+  "shipped",
+  "on its way",
+  "out for delivery",
+  "tracking"
+ ],
+ "plutus.paypal.day_label": [
+  "transaction date",
+  "payment date",
+  "date"
+ ],
+ "plutus.paypal.order_id": [
+  "order (?:number|id|no\\.)",
+  "invoice id"
+ ],
+ "plutus.paypal.tracking": [
+  "tracking (?:number|code|id)"
+ ],
+ "plutus.merchant_lead": [
+  "(?:in )?favou?r of",
+  "payment to"
+ ],
+ "plutus.paypal.amount_cell": [
+  "total(?! tax| vat)",
+  "amount",
+  "payment(?= ?\\|)"
  ]
 }

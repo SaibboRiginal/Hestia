@@ -30,9 +30,12 @@ class FakeGmail:
             raise GmailHistoryExpired(start)
         return list(self.added), self.history
 
-    def list_messages(self, q="", limit=20, since=None, full=True):
-        self.searches.append((q, since, full))
-        return [{"id": i} for i in self.added]
+    def ids(self, q, since=None):
+        self.searches.append((q, since))
+        return list(self.added)
+
+    def many(self, ids):
+        return [r for r in map(self.headers, ids) if r]
 
     def headers(self, mid):
         return {"id": mid, "from": f"x{mid}@paypal.it", "subject": f"s{mid}", "labels": ["INBOX"],
@@ -129,7 +132,7 @@ class TestMailWatcher:
         gmail.expired, gmail.added, gmail.history = True, ["z"], "999"
         out = w.run()
         assert out["source"] == "fallback" and out["new"] == 1
-        assert gmail.searches and gmail.searches[0][2] is False and w.state["history_id"] == "999"
+        assert gmail.searches and w.state["history_id"] == "999"
 
     def test_not_authorized_is_skipped(self, env):
         w, gmail, pushed, _ = env

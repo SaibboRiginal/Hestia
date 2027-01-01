@@ -166,6 +166,7 @@ class Dispatcher:
                 current = self.subs.get(sid)
                 fp = fingerprint(rule)
                 data = {k: rule.get(k) for k in ("key", "title", "path", "domain", "description", "group", "icon", "color", "done", "page")}
+                data.update(html=bool(rule.get("html")), things=bool(rule.get("things")))
                 data.update({f: _queries(rule) if f == "queries" else _list(rule.get(f)) for f in MATCH_FIELDS})
                 data.update(owner=owner, fingerprint=fp,
                             backfill_days=int(rule.get("backfill_days", DEFAULT_BACKFILL_DAYS)),
@@ -175,7 +176,8 @@ class Dispatcher:
                             created_at=(current or {}).get("created_at") or _now().isoformat())
                 if current and all(current.get(k) == v for k, v in data.items()):
                     continue
-                if not current or current.get("fingerprint") != fp:
+                # matched otherwise, or wanted from further back than what was given
+                if not current or current.get("fingerprint") != fp or data["backfill_days"] > int(current.get("backfill_days") or 0):
                     backfill.append(sid)
                 self.subs[sid] = {**data, "id": sid}
                 writes.append({"id": sid, "owner": owner, "data": data})
@@ -210,14 +212,14 @@ class Dispatcher:
     def _hecate_search(self, q: str, since: datetime, limit: int = 200, light: bool = False) -> list[dict] | None:
         status, payload = self.hub("hecate", "GET", "api/gateway/email/messages",
                                    query={"q": q, "since": since.date().isoformat(), "limit": limit,
-                                                            **({"light": "true"} if light else {})}, timeout=90)
+                                          **({"light": "true"} if light else {"html": "true"})}, timeout=90)
         if not status or status >= 400 or not isinstance(payload, dict) or payload.get("status") == "error":
             logger.warning("[🔄] event=iris_hecate_search_failed q=%s status=%s", q, status)
             return None
         return payload.get("messages") or []
 
     def _full(self, gmail_id: str) -> dict | None:
-        status, payload = self.hub("hecate", "GET", f"api/gateway/email/messages/{gmail_id}", timeout=30)
+        status, payload = self.hub("hecate", "GET", f"api/gateway/email/messages/{gmail_id}", query={"html": "true"}, timeout=30)
         if status and status < 400 and isinstance(payload, dict):
             return payload.get("message")
         if status == 404:
@@ -284,6 +286,8 @@ class Dispatcher:
                                   "sender": msg.get("from") or "Unknown Sender",
                                   "to": msg.get("to"), "labels": msg.get("labels") or [],
                                   "body": msg.get("body") or msg.get("snippet") or "",
+                                  # as it was made, for who reads links and photos in it (a rule saved before this existed: yes)
+                                  **({"html": msg["html"]} if msg.get("html") and sub.get("html", True) else {}),
                                   "timestamp": msg.get("created_at"),
                                   "subscription": f"{sub['owner']}:{sub['key']}"}}
             status, _ = self.hub("archive", "POST", "api/archive", body=record, timeout=10)
@@ -317,6 +321,15 @@ class Dispatcher:
                                  "count": len(refs), "subjects": subjects[:3], "ring_ok": ring_ok,
                                  "source": source})
         return {"stored": len(refs), "ring_ok": ring_ok, "dropped": dropped}
+
+    def ring_things(self, ids: list[str]) -> None:
+        """More is known about these purchases: whoever asked to know is rung (no mails come with it)."""
+        for sub in self.list():
+            if sub.get("things"):
+                status, _ = self.hub(sub["owner"], "POST", sub["path"].lstrip("/"), body={"owner": sub["owner"], "key": sub["key"], "domain": sub["domain"],
+                                     "count": 0, "reference_ids": [], "things": ids, "source": "things"}, timeout=20)
+                if not status or status >= 400:
+                    logger.warning("[🔄] event=things_ring_failed owner=%s status=%s", sub["owner"], status)
 
     def backfill(self, sid: str, days: int | None = None) -> dict:
         """Deliver the matching mails of the last ``days`` (new subscription or "check now")."""

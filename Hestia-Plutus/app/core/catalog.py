@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 import re
-import unicodedata
 
-from hestia_common.i18n import word_regex, words
+from hestia_common.i18n import words
+from hestia_common.shops import norm_merchant, same_shop, shop_name, unaccented as _unaccented  # noqa: F401 - names of this module too
 
 # id, label, icon, color, kind (expense | income | transfer)
 CATEGORIES = [
@@ -37,24 +37,8 @@ def default_rules() -> dict[str, list[str]]:
     return {cid: list(words(f"plutus.rule.{cid}")) for cid in RULE_CATEGORIES}
 
 
-def _unaccented(text: str | None) -> str:
-    """Lowercase without accents, in every alphabet (dropping what is not ASCII left other scripts empty)."""
-    return "".join(ch for ch in unicodedata.normalize("NFKD", str(text or "")) if not unicodedata.combining(ch)).lower()
-
-
 def slug(text: str | None) -> str:
     return re.sub(r"[\W_]+", "_", _unaccented(text)).strip("_")
-
-
-def norm_merchant(text: str | None) -> str:
-    """Comparable merchant name: lowercase, no accents, no PayPal/card prefixes or trailing codes."""
-    t = _unaccented(text)
-    t = re.sub(r"^(paypal\s*\*|pp\*|sumup\s*\*|sq\s*\*|zettle_\*)", "", t.strip())
-    t = word_regex(r"^(?:{0})", "plutus.merchant_prefix").sub("", t)
-    t = re.sub(r"\b(srl|s\.r\.l\.|spa|s\.p\.a\.|ltd|inc|gmbh|sa)\b\.?", "", t)
-    t = re.sub(r"[#*]\s*\w*\d\w*", "", t)
-    t = re.sub(r"\s{2,}", " ", t)
-    return t.strip(" .-,")
 
 
 _AMOUNT_RE = re.compile(r"(?:[-+−]\s*)?(?:\d{1,3}(?:[.,\s'’]\d{3}){0,5}(?:[.,]\d{1,2})?(?!\d)|\d+(?:[.,]\d{1,2})?)")

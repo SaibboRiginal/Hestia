@@ -1,3 +1,4 @@
+import base64
 import json
 import logging
 import os
@@ -13,7 +14,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
 from providers.registry import CalendarProviderRegistry
-from providers.mail import mail_gateway, MailUnavailable
+from providers.mail import CHANGES, mail_gateway, MailNoModify, MailUnavailable
 from core.google_services import GoogleServices, enable_url
 from providers.drive import DriveError, drive_files
 from zoneinfo import ZoneInfo
@@ -1181,6 +1182,7 @@ def _mail_problem(problem: str) -> str:
     """What the owner reads: how to get mail back, never the technical reason (it is in the log)."""
     return {"api_off": tr("Gmail is switched off in your Google Cloud project: switch it on from the Google card in Connections."),
             "scope": tr("Google is linked without the permission to read the mail: link it again from the Connections page."),
+            "modify": tr("I can read your emails, not change them yet: in Connections open Google, press «Link again» and allow everything."),
             "not_linked": tr("Google is not linked: link it from the Connections page of the site.")}.get(
         problem, tr("I cannot reach Gmail right now. I keep trying by myself."))
 
@@ -1207,10 +1209,11 @@ def gateway_mail_status():
 
 @app.get("/api/gateway/email/messages")
 @app.get("/api/gateway/mail/messages")
-def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 20, light: bool = False):
+def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 20, light: bool = False, html: bool = False):
     """Search mail. ``q``: Gmail syntax, raw IMAP criteria ('FROM "x"') or free text.
 
-    ``light`` = headers and first words only (a list), without reading every body.
+    ``light`` = headers and first words only (a list), without reading every body. ``body`` is always clean text;
+    ``html`` = also the mail as it was made, for who reads links and photos in it.
     Gmail API (OAuth token); an auth failure notifies the user with a re-auth button.
     """
     since_dt = _parse_since(since)
@@ -1219,18 +1222,84 @@ def gateway_email_messages(q: str = "", since: str | None = None, limit: int = 2
     except MailUnavailable as exc:
         logger.warning("[🔄] event=gateway_email_unavailable error=%s", exc)
         return _mail_unavailable(exc, q)
-    return {"status": "ok", "query": q, "backend": backend, "count": len(rows), "messages": rows}
+    return {"status": "ok", "query": q, "backend": backend, "count": len(rows), "messages": rows if html else [_plain(r) for r in rows]}
+
+
+def _plain(row: dict) -> dict:
+    return {k: v for k, v in row.items() if k != "html"}
+
+
+@app.get("/api/gateway/email/ids")
+def gateway_email_ids(q: str = "", since: str | None = None):
+    """Every mail a search finds, however many (ids only, newest first): who was off for long takes them all from here."""
+    try:
+        ids = mail_gateway.ids(q, _parse_since(since))
+    except MailUnavailable as exc:
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc, q))
+    return {"status": "ok", "count": len(ids), "ids": ids}
+
+
+class MailIds(BaseModel):
+    ids: list[str]
+
+
+@app.post("/api/gateway/email/headers")
+def gateway_email_headers(req: MailIds):
+    """Headers, labels and first words of these mails (at most 200 per call); the ones deleted meanwhile are missing."""
+    try:
+        rows = mail_gateway.headers(list(dict.fromkeys(req.ids))[:200])
+    except MailUnavailable as exc:
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
+    return {"status": "ok", "count": len(rows), "messages": [_plain(r) for r in rows]}
+
+
+class MailChange(BaseModel):
+    ids: list[str]
+    what: str
+
+
+@app.post("/api/gateway/email/change")
+def gateway_email_change(req: MailChange):
+    """``what`` = read · unread · archive · inbox · trash · untrash. Nothing is ever deleted for ever: Google does not allow it with this
+    permission. Without the permission (Google linked before it was asked) → 409 ``problem: modify``."""
+    if req.what not in (*CHANGES, "trash", "untrash"):
+        raise HTTPException(status_code=422, detail=f"unknown change '{req.what}'")
+    if not req.ids:
+        return {"status": "ok", "count": 0}
+    try:
+        return {"status": "ok", "count": mail_gateway.change(req.ids[:5000], req.what)}
+    except MailNoModify:
+        raise HTTPException(status_code=409, detail={"problem": "modify", "error": _mail_problem("modify"), "action_required": "reauth_google"})
+    except MailUnavailable as exc:
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
+
+
+MAX_FILE = 15 * 1024 * 1024            # a file of a mail passes whole through the Hub
+
+
+@app.get("/api/gateway/email/messages/{message_id}/files/{file_id}")
+def gateway_email_file(message_id: str, file_id: str):
+    """A file or a picture that came with a mail (``files`` of the message)."""
+    try:
+        raw = mail_gateway.attachment(message_id, file_id)
+    except MailUnavailable as exc:
+        raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
+    if raw is None:
+        raise HTTPException(status_code=404, detail="file not found")
+    if len(raw) > MAX_FILE:
+        raise HTTPException(status_code=413, detail=tr("This file is too big to open from here: open the email in Gmail."))
+    return {"status": "ok", "data_b64": base64.b64encode(raw).decode("ascii"), "size": len(raw)}
 
 
 @app.get("/api/gateway/email/messages/{message_id}")
-def gateway_email_message(message_id: str):
+def gateway_email_message(message_id: str, html: bool = False):
     try:
         row = mail_gateway.get(message_id)
     except MailUnavailable as exc:
         raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
     if not row:
         raise HTTPException(status_code=404, detail=f"message '{message_id}' not found")
-    return {"status": "ok", "message": row}
+    return {"status": "ok", "message": row if html else _plain(row)}
 
 
 @app.get("/api/gateway/email/threads/{thread_id}")
@@ -1242,7 +1311,7 @@ def gateway_email_thread(thread_id: str):
         raise HTTPException(status_code=503, detail=_mail_unavailable(exc))
     if not rows:
         raise HTTPException(status_code=404, detail=f"thread '{thread_id}' not found")
-    return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": rows}
+    return {"status": "ok", "thread_id": thread_id, "count": len(rows), "messages": [_plain(r) for r in rows]}
 
 
 def _approved_email(email_id: str, code: str) -> dict:
@@ -1532,7 +1601,8 @@ def gateway_auth_google_state():
             "linked": linked, "mail_trouble": mail_gateway.trouble() if linked else "",
             "pending": bool(session), "auth_url": session.get("auth_url") or "", "redirect_uri": redirect,
             "public_redirect": google_oauth.is_public_redirect(redirect), "client_kind": google_oauth.client_kind(),
-            "services_off": _services_off() if linked else {}, "failure": google_oauth.failure(),
+            "services_off": _services_off() if linked else {},
+            "can_modify": not (linked and mail_gateway.only_reads()), "failure": google_oauth.failure(),
             "error": "" if linked else "invalid_grant" if revoked
             else str(_calendar_registry.unavailable.get("google") or "")[:300]}
 
@@ -1985,7 +2055,7 @@ def _apply_google_token(token_data: dict) -> dict:
     logger.info("event=google_oauth_complete active_providers=%s granted_scopes=%s", active, granted)
     if ok:
         off = _services_off(force=True)
-        gmail_ok = "https://www.googleapis.com/auth/gmail.readonly" in granted and "mail" not in off
+        gmail_ok = any(f"https://www.googleapis.com/auth/gmail.{x}" in granted for x in ("readonly", "modify")) and "mail" not in off
         _google_notices_over(*[a for a in _GOOGLE_NOTICES if gmail_ok or a != "reauth_google_gmail"])
         _notify_action_required(
             "google_reauth_complete",

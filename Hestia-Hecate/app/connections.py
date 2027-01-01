@@ -230,6 +230,8 @@ class GoogleConnector(Connector):
         from core.google_services import NAMES
         off, extra = s.get("services_off") or {}, []
         words = [self.off_words(off) or tr("Mail, calendar and Drive work.")]
+        if "mail" not in off and not s.get("can_modify", True):
+            words.append(tr("I can read your emails but not mark them as read, archive them or throw them away: press «Link again» and allow everything."))
         if self.instant and "mail" not in off:
             on = self.instant.on()
             words.append(self.instant.detail())
