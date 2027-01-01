@@ -251,3 +251,6 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 - **Keys**: each service says step by step what to choose when its key is created, before it is typed. A refused key (test, or a 401 while it
   is used) is noted (`blocks.note_key`): its row and the steps that use it say so and are skipped, until the key changes or answers.
 - **Minutes left** of ElevenLabs are beside the service and the list of its voices.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-everything-from-the-page`): where the browser gives no microphone (http from another computer) the recordings of this
+page lead to `/secure`, the page of the site that solves it, and back.

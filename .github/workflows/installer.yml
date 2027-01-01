@@ -194,7 +194,11 @@ jobs:
           HESTIA_REPO_URL="https://github.com/${GITHUB_REPOSITORY}.git" HESTIA_CHANNEL=news \
             bash "$HOME/Hestia/install.sh" --no-browser
       - name: Health
-        run: curl -fsS http://localhost:19001/health && curl -fsS -o /dev/null http://localhost:19015
+        run: |
+          curl -fsS http://localhost:19001/health && curl -fsS -o /dev/null http://localhost:19015
+          port=$(sed -n 's/^HESTIA_HTTPS_PORT=//p' "$HOME/Hestia/.env")   # the safe address, with Hestia's own certificate
+          docker cp hestia_webui:/app/data/https/root.pem root.pem
+          curl -fsS -o /dev/null --cacert root.pem "https://localhost:$port/health"
       - name: Log on failure
         if: failure()
         run: tail -n 200 ~/.local/state/hestia-install/install.log || true

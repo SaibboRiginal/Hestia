@@ -171,6 +171,12 @@ bank data are never kept on the device.
 The ports of the modules answer only on the computer where Hestia runs; from the other ones at home use the site
 (`:19015`). After an update, run the installer once to close the ports of an older version.
 
+**Microphone from another computer of the home**: press it once in the chat. Hestia shows the file to open on that computer
+(Windows asks «Yes»), then the site moves by itself to its safe address (https) and the microphone works. Phones and tablets
+need nothing: the app is already on a safe address. The installer uses 443 and 80 when no other program holds them
+(`http://hestia.local` without a number); otherwise https stays on 19443. An https made by hand with a container named
+`hestia_https` is taken over, and the computers that trusted it have nothing to do.
+
 ## Self-development (Forge)
 
 ```mermaid

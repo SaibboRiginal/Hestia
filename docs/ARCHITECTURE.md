@@ -1011,7 +1011,8 @@ The app of phone and tablet takes its pages from the installed Hestia and follow
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»). It tries home by name and by number, and gets the new address of the tunnel by
 itself after a restart; the link to give for a phone is the site's `/connect` (2026-12-31).
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
-Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
+Hub's door for linked machines (`19031`). The site is also on https, served by the WebUI itself with the certificate of home
+(443, or `19443` when taken; never a proxy in front). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
 
 **Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Dossier `docs/work/2026-12-31-all-listing-data`.
 
