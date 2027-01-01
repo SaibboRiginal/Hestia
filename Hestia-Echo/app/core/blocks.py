@@ -108,7 +108,8 @@ class ChainExhausted(RuntimeError):
         self.said = " ".join([tr("No voice engine can do it now."), *dict.fromkeys(said or [])])
 
 
-_STATE_WORDS = {"no_key": lambda label: tr("{0}: the key is missing.", label), "no_url": lambda label: tr("{0}: the address is missing.", label),
+_STATE_WORDS = {"bad_key": lambda label: tr("{0}: the key is not valid.", label),
+                "no_key": lambda label: tr("{0}: the key is missing.", label), "no_url": lambda label: tr("{0}: the address is missing.", label),
                 "not_installed": lambda label: tr("{0} is not on this computer.", label), "downloading": lambda label: tr("{0} is still downloading its model.", label),
                 "quota": lambda label: tr("{0}: its limit is used up for now.", label)}
 
@@ -138,6 +139,7 @@ class Blocks:
         self._lock = threading.Lock()
         self._exhausted: dict[tuple[str, str], float] = {}
         self._unavailable_logged: dict[tuple[str, str], str] = {}
+        self._bad_keys: dict[str, str] = {}      # service → the key it refused
         self._silent: dict[str, float] = {}      # service → until when it stays behind the others
         self._seen: dict[str, str] = {}          # undeclared use → direction
         self._reg_cache: tuple[float, list[dict]] = (0.0, [])
@@ -156,7 +158,9 @@ class Blocks:
         return out
 
     def provider_state(self, provider: dict) -> str:
-        return STANDARDS[provider["type"]].state(provider)
+        state = STANDARDS[provider["type"]].state(provider)
+        refused = state == "ready" and provider.get("key") and self._bad_keys.get(provider.get("name") or "") == provider["key"]
+        return "bad_key" if refused else state
 
     # ── chains ───────────────────────────────────────────────────────────────
     def chains(self) -> dict[str, dict]:
@@ -203,6 +207,14 @@ class Blocks:
 
     def note_answered(self, name: str) -> None:
         self._silent.pop(name, None)
+        self._bad_keys.pop(name, None)
+
+    def note_key(self, name: str, good: bool) -> None:
+        """What the service said of its key: a refused one is not tried again until another is given or it answers."""
+        if good:
+            self._bad_keys.pop(name, None)
+        else:
+            self._bad_keys[name] = (self.providers().get(name) or {}).get("key") or ""
 
     def silent(self, name: str) -> bool:
         return self._silent.get(name, 0.0) > time.monotonic()
@@ -367,6 +379,8 @@ class Blocks:
             except Exception as exc:
                 if isinstance(exc, EngineError) and exc.status_code == 429:
                     self.mark_exhausted(s["provider"], what, exc)
+                elif isinstance(exc, EngineError) and exc.status_code == 401:
+                    self.note_key(s["provider"], False)
                 elif unreachable(exc):
                     self.note_silent(s["provider"])
                 logger.warning("[🔄] event=voice_step_failed use_case=%s chain=%s step=%d provider=%s error=%s",

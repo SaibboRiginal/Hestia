@@ -99,8 +99,8 @@ class VoiceChoice:
         if p is None:
             return False, tr("This service is no longer connected.")
         raw = self.blocks.provider_state(p)
-        if raw in ("no_key", "no_url", "not_installed"):
-            return False, {"no_key": tr("The key is missing."), "no_url": tr("The address is missing."),
+        if raw in ("no_key", "bad_key", "no_url", "not_installed"):
+            return False, {"bad_key": tr("The key is not valid."), "no_key": tr("The key is missing."), "no_url": tr("The address is missing."),
                            "not_installed": tr("It is not on this computer.")}[raw]
         if p["type"] not in voice_setup.LOCAL_TYPES and self.home(p) and not self._is_awake(p):
             return False, tr("The program is off.")
@@ -117,7 +117,7 @@ class VoiceChoice:
         until = self.blocks.exhausted_until(s["provider"], what)
         own = self.blocks.own_limit(p, s, direction) if p is not None and ok else 0.0
         return {"provider": s["provider"], "model": model, "thinking": "", "levels": [],
-                "model_label": voice_catalog.label(p, direction, model, s.get("label") or ""), "provider_label": p["label"] if p else s["provider"],
+                "model_label": voice_catalog.label(p, direction, model, s.get("label") or ""), "provider_label": tr(p["label"]) if p else s["provider"],
                 "available": ok, "detail": detail, "exhausted_until": _iso(max(until, own)), "own_limit": bool(own), "busy": "",
                 "pull": voice_catalog.pull_id(p, model)}
 
@@ -142,7 +142,7 @@ class VoiceChoice:
             if not chain["steps"]:
                 best = next(iter(self.suited(chain["direction"], provs, states)), None)
                 out[-1]["advice"] = best and {"provider": best["provider"], "model": best["model"] if chain["direction"] == "listen" else best["voice"],
-                                              "model_label": best["label"], "provider_label": provs[best["provider"]]["label"], "here": True}
+                                              "model_label": best["label"], "provider_label": tr(provs[best["provider"]]["label"]), "here": True}
         return out
 
     def services(self, provs: dict | None = None, states: dict | None = None) -> list[dict]:
@@ -162,7 +162,7 @@ class VoiceChoice:
             if p["type"] in voice_setup.LOCAL_TYPES and self.blocks.provider_state(p) == "not_installed" and name not in used:
                 continue                     # an engine this installation does not have: nothing here can add it
             own = p["type"] in voice_setup.LOCAL_TYPES
-            out.append({"name": name, "label": p["label"], "type": p["type"], "local": home, "saved": saved, "ready": ok, "key_set": bool(p["key"]),
+            out.append({"name": name, "label": tr(p["label"]), "type": p["type"], "local": home, "saved": saved, "ready": ok, "key_set": bool(p["key"]),
                         "key_hint": saved_hint(p["key"]), "needs": "" if own else "address" if home or p["type"] == "wyoming" else "key",
                         "detail": detail if saved else "", "url": "" if own else p.get("url") or std.default_url, "key_link": KEY_LINKS.get(name, ""),
                         "key_steps": [tr(s) for s in KEY_STEPS.get(name, ())], "free": name in FREE, "lists": False,
@@ -377,6 +377,8 @@ class VoiceChoice:
             self.blocks.note_answered(name)
             voice_catalog.forget(name)
             self.fill()
+        elif out.get("problem") == "key":
+            self.blocks.note_key(name, False)
         return {"ok": bool(out.get("ok")), "detail": out.get("detail") or ""}
 
 

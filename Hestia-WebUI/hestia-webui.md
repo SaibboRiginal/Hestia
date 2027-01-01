@@ -717,39 +717,22 @@ a thin progress line; the buttons (Indietro · Più tardi · Avanti) in a footer
 each title, nothing about modules or features outside the setup. **Models** (2026-12-25) is the page Models of Oracle's
 plugin itself (`<hx-plugin-outlet element="oracle-models">`, `ctx.params.place` = `setup`): services first, each with settings and a cross, then
 the list of each job, memory included, with arrows and cross always in sight (only «Add a model» opens); connecting a service fills the lists by itself, every change is saved there, and «Next»
-(`brain/apply`) goes on only when somebody can answer. Ascolto and Voce are ONE component,
-`setup-chain`, only the direction changes: on top «Chosen» (what is used, in order, each with ↑ ↓ and ×;
-the local one first by default, then any order, local and cloud mixed), below two tabs. «Local» (this computer or another of the home network) = one choice from
-`setup-pick` (search box always shown, the same icons in every step, filter chips by model family / program /
-engine, first few and «Mostra tutti»; tap the chosen one again to leave it out), and «Is it on another computer in the network?» (remembered in the browser, sent as `?hosts=`
-to the catalog, «Search again» looks again for speech programs). The search box also looks on the internet: `<hx-models>`
-(the SDK element `<hxk-models>`, the same of the page Models, dossier `docs/work/2026-12-24-any-local-model`), on Echo
-(`library` = `listen` | `voice`): any faster-whisper model, the voices other people publish; «Search again» there keeps what was chosen. Ascolto and Voce are not among the steps when
-`voice_available` is false (Hephaestus: a «central» home installed up to 1.1.1 has no voice). Notes and «Recommended» come from Echo, which knows whether the computer is small; each cloud service links to its key page. «Cloud» = one row per service that
-opens in place: key typed once and tried in a second (a saved key is checked by itself), «The key works» with
-the models already chosen in the same picker, «Change key». A cloud service is preselected only when its key is
-already saved. «The models are ready» shows the assistant's first message, written
+(`brain/apply`) goes on only when somebody can answer. **Ascolto** and **Voce** (2027-01-01) are
+Echo's `<echo-models>` mounted the same way (`only` = `listen` | `voice`): the same services, lists and windows as Models. Ascolto and Voce are not among the steps when
+`voice_available` is false (Hephaestus: a «central» home installed up to 1.1.1 has no voice).
+«The models are ready» shows the assistant's first message, written
 with the models just chosen (`brain/hello`, «Written with <model>»), drawn by the chat's own `hx-assistant-text`
 (`features/chat/assistant-text.component.ts`: prose, answer blocks, typing dots, caret), so it looks like the chat; when the local model is still downloading it
-writes again once the download is over. In Voce every voice has «Ascolta», in the lists too, before choosing it (a short sentence with that voice,
-`voice/preview`; `setup-pick` `trial`), in Ascolto «Try speaking» on every engine (tap, speak, tap: «Ho capito: …»,
-`voice/hear`); a local engine not downloaded yet says it can be tried after «Confirm», a sound the browser refuses
-to play says so (never a silent play); every sound goes through the site's one player (`VoiceService.play`), so a
-new try stops the one playing (chat included), a second tap on the same voice stops it, and a late answer never
-plays over a newer one. Voce says it speaks in the language you write in; voices are filtered by a language selector next to the
-search (`setup-pick`, items with `lang`; default the chosen voice's language), never the language in every name, and under the local list «Altri programmi gratis» lists the programs not found yet
-(Chatterbox, Kokoro-FastAPI, Speaches) with their site. Ascolto and
-Voce: one local engine (with a line per engine when there are several), then optional cloud services; «Conferma» on
-Voce writes both chains and queues the downloads. The «I tuoi servizi» screen mounts `<hx-connections place="setup">`, the same list as the
+writes again once the download is over. Every sound goes
+through the site's one player (`VoiceService.play`), so a new try stops the one playing. «Conferma» on Voce queues the downloads (`voice/apply`)
+and marks the step done, also when the setup is opened again. The «I tuoi servizi» screen mounts `<hx-connections place="setup">`, the same list as the
 Connections page (every module's services, every service the same card):
 Google connects by hand there (OAuth client with a short guide, «Link Google», pasted address as fallback).
 «Outside home»: one line on what it is, «Active» right there, the steps while it starts, then the address with «Open»
 and «Copy», a warning with «Try again» when no address comes in 90 s. «All set»: each choice as a row that goes
-back to it. In the cloud rows a saved key
-is never typed again: its model list is read at once (no tokens), «Save and try» saves a new one. `setupGuard`
+back to it. `setupGuard`
 redirects only when Hestia itself is opened (home), so a link opened from the setup in another tab (Download,
-Connections) opens that page. Every choice of the voice uses the same card picker
-`setup-pick` (search always, first 5 and «Mostra tutti», the chosen one always visible). The Hub client has no
+Connections) opens that page. The Hub client has no
 global timeout (the old 30 s cap cut the 180 s setup calls, e.g. saving a key while the module restarts); each call
 sets its own, and the setup re-reads the state when an answer is lost. «From outside home» starts in the background
 (phases: image download, shown in Download as «Program», then address). Recommended answer
@@ -990,3 +973,6 @@ browser had saved is taken once.
   Without WebGL a plain background; with reduced motion nothing moves by itself.
 - The figure is the drawing of `tools/mascot_art/drawings/woman.webp` at twice the size, enlarged once with Real-ESRGAN (anime 6B);
   the site holds only the result, nothing is installed.
+
+**Removals once** (2027-01-01): a double press on a remove button of any module's page sends one `DELETE`: the same address asked again while
+the first is going gets its answer (`PluginsService.once`).

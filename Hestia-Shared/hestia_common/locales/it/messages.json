@@ -11589,5 +11589,17 @@
   "voice::Warm": "Calda",
   "voice::Lively": "Vivace",
   "voice::Serious": "Seria",
-  "Dollars per million tokens, per «provider/model» (or just the model): {\"gemini/gemini-2.5-flash\": {\"in\": 0.3, \"out\": 2.5, \"cached\": 0.075}}. Only needed to correct a price: the ones of the best known services are already there. Local models cost 0.": "Dollari per milione di token, per «servizio/modello» (o solo il modello): {\"gemini/gemini-2.5-flash\": {\"in\": 0.3, \"out\": 2.5, \"cached\": 0.075}}. Serve solo per correggere un prezzo: quelli dei servizi più conosciuti ci sono già. I modelli locali costano 0."
+  "Dollars per million tokens, per «provider/model» (or just the model): {\"gemini/gemini-2.5-flash\": {\"in\": 0.3, \"out\": 2.5, \"cached\": 0.075}}. Only needed to correct a price: the ones of the best known services are already there. Local models cost 0.": "Dollari per milione di token, per «servizio/modello» (o solo il modello): {\"gemini/gemini-2.5-flash\": {\"in\": 0.3, \"out\": 2.5, \"cached\": 0.075}}. Serve solo per correggere un prezzo: quelli dei servizi più conosciuti ci sono già. I modelli locali costano 0.",
+  "None of these can answer now.": "Nessuno di questi può rispondere ora.",
+  "Finer settings": "Regolazioni fini",
+  "{0}: the key is not valid.": "{0}: la chiave non è valida.",
+  "It is not on that computer yet.": "Non è ancora su quel computer.",
+  "{0} is in its place": "Ora c'è {0}",
+  "Claude's program is not installed here: it is added from the models page.": "Qui il programma di Claude non è installato: si aggiunge dalla pagina Modelli.",
+  "Claude is not connected: connect it from the models page.": "Claude non è collegato: collegalo dalla pagina Modelli.",
+  "Pages of the houses still to read": "Pagine delle case ancora da leggere",
+  "Your day, ready in the morning": "La tua giornata, pronta al mattino",
+  "Puts the day together before you open it: calendar, clothes, face, training, meals. It tells nobody.": "Mette insieme la giornata prima che tu la apra: calendario, vestiti, viso, allenamento, pasti. Non avvisa nessuno.",
+  "When the computer that opens the listings is on again, I read the ones left behind.": "Quando il computer che apre gli annunci è di nuovo acceso, leggo quelli rimasti indietro.",
+  "Emails the model could not read yet: Scout reads them again.": "Email che il modello non ha ancora potuto leggere: le rileggo."
 }

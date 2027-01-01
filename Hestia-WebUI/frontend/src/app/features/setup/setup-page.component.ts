@@ -298,7 +298,7 @@ function store(key: string, value: string): void {
     .progress span { display: block; height: 100%; background: var(--accent); transition: width var(--dur) var(--ease); }
     .scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.25); }
     .drop { position: absolute; z-index: 41; top: 52px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100vw - 24px)); max-height: calc(100dvh - 80px);
-            overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: var(--surface); border: 1px solid var(--border);
+            overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-float); border: 1px solid var(--border);
             border-radius: var(--radius-lg, 14px); box-shadow: var(--shadow-lg, 0 12px 32px rgba(0,0,0,.18)); }
     .steps-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
     .steps-nav button { display: flex; gap: 10px; align-items: flex-start; width: 100%; text-align: left; padding: 7px 8px; border-radius: var(--radius-sm); background: none; color: var(--text); border: 0; }

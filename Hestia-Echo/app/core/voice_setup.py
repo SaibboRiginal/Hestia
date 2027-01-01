@@ -234,7 +234,7 @@ def check(blocks, name: str, language: str = "it") -> dict[str, Any]:
         if "missing_permissions" in resp.text[:2000]:       # ElevenLabs: a good key without the right to read its voices
             return {"ok": False, "detail": tr("The key is good but it may not read the voices: on the service's site give it the permission «Voices: Read», then try again.")}
         if resp.status_code in (400, 401, 403):
-            return {"ok": False, "detail": tr("The key is not valid.")}
+            return {"ok": False, "problem": "key", "detail": tr("The key is not valid.")}
         if not resp.ok and resp.status_code != 429:
             return {"ok": False, "detail": tr("It does not answer (error {0}).", resp.status_code)}
     logger.info("event=voice_setup_check_ok provider=%s", name)

@@ -565,6 +565,17 @@ export class PluginsService {
     }
   }
 
+  /** A double press on «Remove» is one removal: the second asks nothing and gets the answer of the first. */
+  private removing = new Map<string, Promise<unknown>>();
+  private once<R>(url: string, run: () => Promise<R>): Promise<R> {
+    const going = this.removing.get(url);
+    if (going) return going as Promise<R>;
+    const asked = run();
+    this.removing.set(url, asked);
+    void asked.finally(() => setTimeout(() => this.removing.delete(url), 400));
+    return asked;
+  }
+
   /** Who could not be read and will come back (it is starting, the computer is busy): the open pages of that module read
    *  again after 4, 8, 16… at most 60 seconds, until it answers. Nobody has to press «Try again». */
   private lost = new Map<string, { urls: Set<string>; n: number; timer?: ReturnType<typeof setTimeout> }>();
@@ -593,6 +604,7 @@ export class PluginsService {
       sdk: '1',
       module,
       api: async (method: string, path: string, opts?: { query?: Record<string, unknown>; body?: unknown; optional?: boolean }) => {
+        if (method.toUpperCase() === 'DELETE') return svc.once(address(module, path, opts?.query), () => svc.call(module, method, path, opts));
         if (method.toUpperCase() !== 'GET') return svc.call(module, method, path, opts);
         facts.ask();
         const r = await svc.call(module, method, path, opts);

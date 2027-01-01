@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2027-01-01; points 3, 5, 6, 7, 20b, 32, 56, 57 of his real test of 1.2.0) |
-| **Status** | In progress |
+| **Status** | Done, waiting for his real run |
 
 ## 1. Today (verified in code, main at 1ecd761)
 
@@ -55,6 +55,8 @@ each fault says why and offers the way out. What the use costs elsewhere is know
 10. **Cost elsewhere** (57): `Consumption → Usage`, «What it would have cost»: the same tokens (chat and background apart) at the
     price list of each pay-per-use service, per day and month, cached tokens counted, prices with their date
     (`core/services/price_list.py`, corrected by the setting «Model prices»). The same list prices the calls that reported no cost.
+11. **Same faults elsewhere** (1.1): a refused voice key is kept as such until it changes; the setup opened again shows the voice as done (21d);
+    a double press on a removal is one removal on every page of the modules; icon backgrounds checked on 96 pages in two themes.
 
 Not here: installer (0, 1), Gemini by subscription (58), sign in with Google (78).
 

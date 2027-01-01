@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- Models, memory and voice are one page, in the settings and in the guided setup: a window that succeeds says so and closes, a model is changed with one tap, Ollama removed comes back, a service without a key is skipped and says so, voices have readable names with the advised ones first, each key explains how to create it, a level per model, and «What it would have cost elsewhere» compares the pay-per-use services → `docs/work/2027-01-01-models-and-voice/` [ext-chat]
 - Sets told as «4x8 60 kg» are saved with the right weight; the assistant can say which self-care products were used today; the chat no longer says it is full or unavailable when it is not; a stuck model is recognised sooner → `docs/work/2026-12-31-strata/` [ext-chat]
 - The chat is new: one writing bar on every page with model and level in one button, dictation that writes while you speak and is then put in order, attach with previews, steps that open (three levels, also at the side), what she finds as a button under the answer, and «Talk» on the whole page with a light that follows the voice → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - Two things asked in one message about the same person, list or card are both kept: the second one could wipe the first, and both were told as saved; asked where to approve a new phone, Hestia knows the answer → `docs/work/2026-12-31-strata/` [ext-chat]

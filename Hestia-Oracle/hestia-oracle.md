@@ -1125,3 +1125,14 @@ The step «rereading the conversation» shown while the assistant works is in th
 - **Dictation** (`core/services/dictation.py`, use `oracle.dictation`): `POST /api/chat/dictation {text, session_id}` →
   `{text, changed, said}`: names, commas and repetitions put in order with the last messages beside. An answer too different, late
   or missing leaves the owner's words.
+
+### Models: finished actions close, programs come back, real cost (2027-01-01, dossier `docs/work/2027-01-01-models-and-voice`)
+- The page is the SDK's `ModelChoice` (`<oracle-models>` gives address and words), the same as the voice. A good try closes the window and marks
+  the row; «Update the list» shows the models found there; a tap on a model changes it in place; an empty list says why and what to do.
+- **Programs at home**: Ollama is offered again after its removal and keeps its type; llama-server only when it answers or is in a list.
+- **A service without key** is not available and never called; one that is not reachable rests two minutes with all its models.
+- **Level per model**: `thinking` of a step takes a level the model has; the level picked in a conversation wins.
+- **Keys**: `model_choice.key_steps` says what to choose when the key of each service is created.
+- **Cost elsewhere** (`core/services/price_list.py`, `GET /api/ui/usage/elsewhere?days=`): the tokens of the period, conversations and own work
+  apart, at the price of each pay-per-use service, cached tokens counted, per day and month. Prices carry the day they were read (`READ_ON`) and
+  the page they come from; «Model prices» (`oracle.llm.pricing`) corrects them. `llm_usage.price` uses the same list.

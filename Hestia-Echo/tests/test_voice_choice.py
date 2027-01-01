@@ -166,3 +166,11 @@ def test_one_use_can_have_a_list_of_its_own(page):
     assert page.blocks.usecase_config("echo.test.voice", "voice")["chain"] == "use.echo.test.voice"
     page.drop_own("use.echo.test.voice")
     assert page.blocks.usecase_config("echo.test.voice", "voice")["chain"] == "voice"
+
+
+def test_a_refused_key_is_told_and_not_tried_again(page, monkeypatch):
+    monkeypatch.setenv("ECHO_KEY_ELEVENLABS", "wrong")
+    page.blocks.note_key("elevenlabs", False)
+    assert page.state(page.blocks.providers()["elevenlabs"]) == (False, "La chiave non è valida.")
+    monkeypatch.setenv("ECHO_KEY_ELEVENLABS", "right")
+    assert page.state(page.blocks.providers()["elevenlabs"])[0]

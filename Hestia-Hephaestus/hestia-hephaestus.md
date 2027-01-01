@@ -442,8 +442,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
 
 - `setup/secrets.py`: whitelist `TELEGRAM_BOT_TOKEN`, `ALLOWED_USER_ID` (→ `Hestia-Telegram/app/.env`, telegram),
   `CLAUDE_CODE_OAUTH_TOKEN`, `HF_TOKEN`, `ORACLE_KEY_<NAME>` (→ `Hestia-Oracle/app/.env`, oracle), `ECHO_KEY_<NAME>`
-  (→ `Hestia-Echo/app/.env`, echo: the speech services' keys of the setup «Voice», `/api/setup/voice/*` forwards to
-  Echo's `/api/voice/setup/*`; `voice/apply` takes per direction a list of steps in order, passed on as it is),
+  (→ `Hestia-Echo/app/.env`, echo: the speech services' keys),
   `HESTIA_BACKUP_PASSPHRASE` (→ root `.env`, archive). Values: one line of printable ASCII; ids numeric; bot token
   in BotFather form. Written atomically (active line, else the commented `# KEY=` line, else appended) and given to the owner of
   the folder (this container is root: on Linux the installer run by the user must read them); a value is
@@ -460,13 +459,13 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
 - Keys in seconds (round 6): for Oracle and Echo provider keys (`ORACLE_KEY_*`, `ECHO_KEY_*`, `service.LIVE`),
   `set_secrets` writes the `.env` and then asks the module to re-read it (`POST /api/llm/setup/reload-keys`,
   `/api/voice/setup/reload-keys` through the Hub); only when that fails or the key name does not come back the
-  container is re-created as below. Each service result says `reloaded`, `recreated`, `applied`; `voice/test` waits
-  for health only after a re-create.
+  container is re-created as below. Each service result says `reloaded`, `recreated`, `applied`.
   `POST /api/setup/brain/apply` (no body, 2026-12-25): the models are chosen on Oracle's page Models inside the setup; this
   asks Oracle whether somebody can answer (it starts the missing downloads) and keeps `brain {done, summary}` in the state.
   `POST /api/setup/brain/hello`: the assistant's first message for «I modelli sono pronti», asked to Oracle (`voice: true`: Oracle writes as the assistant; the prompt holds only what to say, the data and the format, never a language: Oracle writes in the personal «Lingua»)
   `/api/llm/generate` with the use case `hephaestus.setup` (chain `chat`) → `{ok, text, model, provider}` (`model` = the name people read).
-  `voice/preview` and `voice/hear` pass the setup's «Ascolta» / «Try speaking» to Echo `/api/voice/setup/*`.
+  `POST /api/setup/voice/apply` (no body, 2027-01-01): the voice is chosen on Echo's page inside the setup; this queues the missing local models
+  (Echo `/api/voice/models/prefetch`) and keeps `voice {done}` in the state.
 - `recreate_with_env`: `env_file` is read only when a container is created, so a restart would not see a new key.
   The container is re-created through the Docker API with the same image, mounts, ports, networks/aliases, restart
   policy and healthcheck plus the changed variables; the old one is renamed and kept until the new one starts, and

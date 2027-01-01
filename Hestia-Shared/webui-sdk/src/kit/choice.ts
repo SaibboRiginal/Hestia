@@ -93,8 +93,8 @@ export abstract class ModelChoice extends HestiaElement {
     .t b { display: block; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
     .t span { display: block; font-size: 13.5px; color: var(--text-3); overflow-wrap: anywhere; }
     .t .off { color: var(--warning); }
-    .in { margin: 14px 0 0 58px; padding: 14px; border-radius: 18px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
-    .m .why .link { padding: 0; font-size: inherit; }
+    .in { scroll-margin-top: 130px; margin: 14px 0 0 58px; padding: 14px; border-radius: 18px; background: var(--surface-2); display: flex; flex-direction: column; gap: 8px; }
+    .m .why .link, .who .off .link { padding: 0; font-size: inherit; }
     .step { padding: 1px 0; }
     .cand { background: var(--surface); border: 1px solid var(--border); border-radius: 13px; padding: 8px 8px 8px 14px; }
     .line { display: flex; align-items: center; gap: 10px; }
@@ -128,6 +128,7 @@ export abstract class ModelChoice extends HestiaElement {
     .svc .acts { align-items: center; gap: 4px; }
     .svc.fresh { animation: fresh 5s ease-out; border-radius: 13px; } @keyframes fresh { 0%, 60% { background: var(--success-soft); } }
     ol.how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; color: var(--text-2); line-height: 1.45; }
+    .go { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; color: var(--accent); }
     summary { cursor: pointer; font-size: 13.5px; color: var(--accent); min-height: 28px; }
     .got { display: flex; flex-direction: column; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 13px; padding: 4px 12px; }
     .got div { display: flex; gap: 8px; align-items: center; padding: 6px 0; font-size: 14px; border-top: 1px solid var(--border); } .got div:first-child { border-top: 0; }
@@ -151,6 +152,8 @@ export abstract class ModelChoice extends HestiaElement {
       .in { margin-left: 0; padding: 10px; }
       .step .m small { display: block; margin: 0; }
       .tune { margin-left: 4px; }
+      .step .i.down { display: none; }
+      .svc .acts { flex-wrap: wrap; justify-content: flex-end; max-width: 90px; }
     }
   `];
 
@@ -287,6 +290,14 @@ export abstract class ModelChoice extends HestiaElement {
     const mine = this.services.filter(s => s.local).map(s => `${s.name}|${row.use}`);
     this.models = Object.fromEntries(Object.entries(this.models).filter(([k]) => !mine.includes(k)));
     this.need(row);
+    void this.reveal();
+  }
+
+  /** The opened choice comes into sight when it opens below the window's edge (always, on a phone). */
+  private async reveal() {
+    await this.updateComplete;
+    const box = this.renderRoot.querySelector('.in');
+    if (box && box.getBoundingClientRect().top > innerHeight * .5) box.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
   /** What a model of the list cannot do now, in one sentence ('' = it answers). */
@@ -295,16 +306,20 @@ export abstract class ModelChoice extends HestiaElement {
     if (s.own_limit) return tr('At the limit you set, back {0}.', when(s.exhausted_until));
     if (s.exhausted_until) return tr('Paused, back {0}.', when(s.exhausted_until));
     if (!s.available && this.setup && this.toDownload(s)) return tr('I download it when you go on.');
+    if (!s.available && this.toDownload(s)) return tr('It is not on that computer yet.');
     return s.available ? '' : tr('Skipped: {0}', s.detail);
   }
 
   /** It is missing only because nobody downloaded it on that computer yet. */
   private toDownload(s: ChoiceStep) { return this.services.some(x => x.name === s.provider && x.type === 'ollama' && x.ready); }
 
-  /** The first of the list does not answer: who does it now. */
-  private now(row: ChoiceRow): string {
-    const s = row.steps.find(x => !this.why(x));
-    return s ? tr('Now {0} answers', s.model_label) : this.why(row.steps[0]);
+  /** The first of the list does not answer: who does it now, or the way out when nobody can. */
+  private now(row: ChoiceRow) {
+    const s = row.steps.find(x => !this.why(x)), svc = this.services.find(x => x.name === row.steps[0].provider);
+    if (s) return html`<span class="off">${tr('Now {0} answers', s.model_label)}</span>`;
+    const keyless = svc && !svc.ready;
+    if (row.steps.length < 2 && !keyless) return nothing;
+    return html`<span class="off">${row.steps.length > 1 ? tr('None of these can answer now.') : nothing} ${keyless ? html`<button class="link" data-dense @click=${() => this.show(svc.name)}>${tr('Settings of {0}', svc.label)}</button>` : nothing}</span>`;
   }
 
   /** A job: what it is, its list with order and removal always in sight, and «Add a model», the only thing that opens. */
@@ -315,7 +330,7 @@ export abstract class ModelChoice extends HestiaElement {
         <div class="t"><b>${row.label}</b><span>${row.help}</span></div>
         <div class="who">
           ${first ? repeat(row.steps, s => `${s.provider}|${s.model}`, (s, i) => this.stepLine(row, s, i)) : this.emptyPart(row)}
-          ${first && this.why(first) && row.steps.length > 1 ? html`<span class="off">${this.now(row)}</span>` : nothing}
+          ${first && this.why(first) ? this.now(row) : nothing}
           <button class="link plus" aria-expanded=${open} aria-label=${open ? tr('Close {0}', row.label) : `${this.words.add}: ${row.label}`}
             @click=${() => this.toggle(row, open ? this.swap : '')}><hxk-icon name=${open ? 'x' : 'plus'} size="16"></hxk-icon>${open ? tr('Close') : this.words.add}</button></div></div>
       ${open ? html`<div class="in">${this.picker(row)}${this.setup ? nothing : this.usesPart(row)}</div>` : nothing}</section>`;
@@ -351,7 +366,7 @@ export abstract class ModelChoice extends HestiaElement {
         <div class="acts">${s.available ? this.trial(row, s.provider, s.model, s.model_label) : nothing}
           <button class="i" aria-label=${tr('Settings of {0}', s.model_label)} aria-expanded=${open} @click=${() => { this.tune = open ? '' : id; }}><hxk-icon name="settings"></hxk-icon></button>
           ${last ? html`<button class="i" aria-label=${tr('Move {0} up', s.model_label)} ?disabled=${!i} @click=${() => move(i - 1)}><hxk-icon name="chevron-up"></hxk-icon></button>
-          <button class="i" aria-label=${tr('Move {0} down', s.model_label)} ?disabled=${i === last} @click=${() => move(i + 1)}><hxk-icon name="chevron-down"></hxk-icon></button>` : nothing}
+          <button class="i down" aria-label=${tr('Move {0} down', s.model_label)} ?disabled=${i === last} @click=${() => move(i + 1)}><hxk-icon name="chevron-down"></hxk-icon></button>` : nothing}
           <button class="i" aria-label=${tr('Remove {0}', s.model_label)} @click=${() => this.removeStep(row, s)}><hxk-icon name="x"></hxk-icon></button></div></div>
       ${open ? html`<div class="tune">
         ${s.levels?.length ? html`<span id="lv">${tr('How much it thinks')}</span>
@@ -408,7 +423,9 @@ export abstract class ModelChoice extends HestiaElement {
     const from = able.filter(s => !this.source || s.name === this.source), swap = row.steps.find(s => `${s.provider}|${s.model}` === this.swap);
     const loading = from.some(s => !this.models[`${s.name}|${row.use}`]);
     const free = from.map(s => (this.models[`${s.name}|${row.use}`] || []).map(m => ({ s, m })).filter(({ m }) => !row.steps.some(x => x.provider === s.name && x.model === m.value)));
-    const marks = [...new Set(free.flat().flatMap(({ m }) => m.tags || []))];
+    const at: Record<string, number> = {};      // «Woman, Man» before «Calm, Warm…», as each voice says them
+    for (const { m } of free.flat()) m.tags?.forEach((t, i) => { at[t] = Math.max(at[t] ?? 0, i); });
+    const marks = Object.keys(at).sort((a, b) => at[a] - at[b]);
     const lists = free.map(l => l.filter(({ s, m }) => this.marks.every(t => m.tags?.includes(t)) && words.every(w => `${m.label} ${m.value} ${m.note || ''} ${s.label}`.toLowerCase().includes(w))));
     // «All»: the first of each service in turn, so every service is seen at once.
     const cands: { s: ChoiceService; m: ChoiceModel }[] = [];
@@ -444,7 +461,7 @@ export abstract class ModelChoice extends HestiaElement {
     const at = row.steps.findIndex(x => `${x.provider}|${x.model}` === this.swap);
     this.open = ''; this.swap = '';
     const ok = await this.setSteps(row, at < 0 ? [...row.steps, step] : row.steps.map((x, i) => i === at ? step : x));
-    if (ok) this.host.toast(at < 0 ? tr('{0} added', m.label) : tr('{0} chosen', m.label), 'success');
+    if (ok) this.host.toast(at < 0 ? tr('{0} added', m.label) : tr('{0} is in its place', m.label), 'success');
     void this.follow();
   }
 
@@ -471,8 +488,6 @@ export abstract class ModelChoice extends HestiaElement {
     const row = this.rows?.find(r => r.id === `use.${u.id}`);
     if (!row) return;
     this.toggle(row);
-    await this.updateComplete;
-    this.renderRoot.querySelector('.in')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   private async drop(row: ChoiceRow) { if (this.twice()) return; if (await this.send('DELETE', `choice/${encodeURIComponent(row.id)}`)) this.open = ''; }
@@ -641,7 +656,7 @@ export abstract class ModelChoice extends HestiaElement {
   private firstModel() {
     const row = this.rows?.find(r => !r.steps.some(s => s.available) && this.libraryOf(r.use).length) || this.rows?.find(r => this.libraryOf(r.use).length);
     this.win = null;
-    if (row) { this.open = ''; this.toggle(row, '', true); void this.updateComplete.then(() => this.renderRoot.querySelector('.in')?.scrollIntoView({ block: 'center', behavior: 'smooth' })); }
+    if (row) { this.open = ''; this.toggle(row, '', true); }
   }
 
   private dialog() {
@@ -655,7 +670,8 @@ export abstract class ModelChoice extends HestiaElement {
   private keyHelp(s: ChoiceService) {
     const link = s.key_link ? html`<a class="small" href=${s.key_link} target="_blank" rel="noopener">${tr('Open the page of the keys')}</a>` : nothing;
     return s.key_steps?.length ? html`<details ?open=${!s.key_set}><summary>${tr('How to get the key')}</summary>
-      <ol class="how">${s.key_steps.map((t, i) => html`<li>${t}${i ? nothing : html` ${link}`}</li>`)}</ol></details>` : link;
+      ${s.key_link ? html`<a class="go" href=${s.key_link} target="_blank" rel="noopener">${tr('Open the page of the keys')} <hxk-icon name="external" size="14"></hxk-icon></a>` : nothing}
+      <ol class="how">${s.key_steps.map(t => html`<li>${t}</li>`)}</ol></details>` : link;
   }
 
   /** What «Update the list» found, the new ones first. */
@@ -678,8 +694,8 @@ export abstract class ModelChoice extends HestiaElement {
       ${s.needs === 'address' && s.type === 'openai' ? this.secret(s, s.key_set ? tr('Key') : tr('Key (if it needs one)')) : nothing}
       ${s.saved ? this.field('label', tr('Name')) : nothing}
       ${s.saved && s.type !== 'claude_cli' && (local || s.type === 'openai') ? this.field('url', tr('Address'), { placeholder: 'http://…' }) : nothing}
-      ${s.saved ? (s.options || []).map(o => html`<hxk-field label=${o.label} type=${o.type || 'text'} unit=${o.unit || ''} help=${o.help || ''} .options=${o.options || []} .value=${this.form.options[o.key] as any}
-        @change=${(e: CustomEvent) => { this.form = { ...this.form, options: { ...this.form.options, [o.key]: e.detail } }; }}></hxk-field>`) : nothing}
+      ${s.saved && s.options?.length ? html`<details><summary>${tr('Finer settings')}</summary>${s.options.map(o => html`<hxk-field label=${o.label} type=${o.type || 'text'} unit=${o.unit || ''} help=${o.help || ''} .options=${o.options || []} .value=${this.form.options[o.key] as any}
+        @change=${(e: CustomEvent) => { this.form = { ...this.form, options: { ...this.form.options, [o.key]: e.detail } }; }}></hxk-field>`)}</details>` : nothing}
       ${s.note ? html`<span class="small muted">${s.note}</span>` : nothing}
       ${beside && !this.said?.empty ? nothing : this.said ? html`<div class="say ${this.said.ok ? 'ok' : 'ko'}" role="status">${this.said.text}</div>
           ${this.said.empty ? html`<div><hxk-button variant="primary" icon="download" @click=${() => this.firstModel()}>${tr('Choose a model to download')}</hxk-button></div>` : nothing}`

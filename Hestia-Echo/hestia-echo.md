@@ -115,7 +115,7 @@ never changes.
   **Parla** (live): the browser notices start and end of speech (`echo.live.silence_ms`), streams the mic to `listen`,
   sends the answer to `say` while it is written and plays it sentence by sentence; speaking again interrupts.
 - **Page «Voce»** (plugin): Prova (mic → text, text → voice, with provider and chain that answered), Motori
-  (providers, chains in the SDK `<hxk-chain>` editor shared with the brain models — only the engines of the chain direction, their models or voices —, uses), Uso (operations, minutes, characters, cost from `echo.pricing`, errors by use and
+  (`<echo-models>`, the SDK's `ModelChoice` shared with the page Models: jobs with their ordered list, services with key and limits), Uso (operations, minutes, characters, cost from `echo.pricing`, errors by use and
   engine), Audio conservati (space by class, listen, download, delete). **La tua voce** (`<echo-your-voice>`, W7): record the voiceprint
   (≥ 6 s, a sentence to read, «Remove the voiceprint»), the personal dictionary (sure words and candidates «n of N»,
   add, remove with «Cancel»). In Prova «Fix the transcription» sends `{heard, corrected}` to `/dictionary/learn`.
@@ -240,3 +240,14 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: when no voice answers, one reason per service (key missing, limit used up, still downloading). A saved key goes to the page as its last four characters (`key_hint`); a refused one stays in its field. Sizes from the SDK. The page tries a key right after saving it (`/setup/test`): a wrong one is told beside its field.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): the text of `listen` is written while he speaks, beside the request (a slow computer writes later, it never holds the microphone). Only the part after the last pause is listened to again (`PARTIAL_*` in `core/service.py`), with the engine of this computer that comes first in the list; without one a cloud service is asked at most every 5 s, because it has few requests a day. The final text still comes from the whole recording.
+
+### One page for models and voice (2027-01-01, dossier `docs/work/2027-01-01-models-and-voice`)
+- **Doors** `/api/voice/models/*` (`core/voice_choice.py`): the same as Oracle's `/api/ui/models/*`, so the page Voce, the guided setup
+  (`ctx.params.place = setup`, `only` = `listen` | `voice`) and the page Models are one SDK element, `ModelChoice`. Every change is saved at once
+  (Themis `echo.chains`, `echo.providers`); a list nobody touched fills itself when a service is connected, free cloud first and a local one behind.
+- **Voices** (`core/voice_catalog.py`): a readable name, woman / man, character (calm, lively, warm, serious) and a line in the owner's language;
+  never an id as a filter. `best` marks the 3-4 advised ones among those that speak the owner's language; «Show all» holds the others. Nothing is
+  chosen beforehand. «Listen» and «Try speaking» work before choosing (`preview`, `hear`).
+- **Keys**: each service says step by step what to choose when its key is created, before it is typed. A refused key (test, or a 401 while it
+  is used) is noted (`blocks.note_key`): its row and the steps that use it say so and are skipped, until the key changes or answers.
+- **Minutes left** of ElevenLabs are beside the service and the list of its voices.
