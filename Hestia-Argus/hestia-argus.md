@@ -116,6 +116,9 @@ Env holds only infrastructure; every tunable is a central setting (below).
 | `LOG_LEVEL` | `INFO` | Boot log level only (live: `argus.log.level`) |
 | `ARGUS_UI_DIST` | `/ui/dist` | WebUI plugin bundle folder (set in the Dockerfile; infra only) |
 
+The same trouble (service, kind, level, event: numbers and ids left out) is written by the model once a day; the next
+notices about it use the same words and cost no model call (`alert_worker._tell`).
+
 ## Central settings
 
 Declared to Themis in `app/core/argus_settings.py` (`GET /api/settings/effective`, `POST /api/settings/reload`);

@@ -801,6 +801,8 @@ written in plain English in the module and translated where it is shown.
   `Failure(problem, text, status)`; `answer(exc)` the HTTP answer `{detail, problem, retry}`; `say(problem, …)` a sentence. Kinds: `off` · `slow` ·
   `network` · `broken` · `limit` · `key` · `missing` · `refused`. An exception with `.said` brings its own sentence. `retry` = waiting helps, and then
   the page asks again by itself. `tools/governance/check_vague_errors.py` refuses a text that only says «try again» (`vague-ok: <reason>` on the line).
+- `hestia_common.model_pause.ModelPause`: automatic work that no model answered comes back later and later (`waiting()`
+  before asking, `failed()` / `answered()` after); what the owner asks for never waits.
 - `hestia_common.long_job.LongJob`: a job started by the owner that takes a while: `with job.run()`, `job.step(text, done, total)`,
   `job.result(text)`, `job.fail(text)`; `job.view()` is the body of its GET, drawn by `<hxk-job path=…>`.
 - `hestia_common.downloads`: a job tells `stalled` (nothing arrived for 20 s) and `trouble` (why, while it starts again by itself); the attempts
