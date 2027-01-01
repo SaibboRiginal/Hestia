@@ -183,10 +183,13 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
   hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, **behind** the page (`z-index: -1`: the backdrop is painted on `html` alone, never over a card or a word), off with *riduci movimento*. What falls is
-  `<hx-falling>` (`layout/falling.component.ts`) over `layout/falling.ts`: shapes, own colours, three depths, one compositor
-  animation per piece; a new effect = one entry in its `EFFECTS` and in Aphrodite's. New Year is
-  `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks). After about 11 s an effect fades out and its
-  elements leave the page. Who lives on
+  `<hx-effects>` (`layout/effects/`, docs/work/2027-01-01-blocks-effects-speed), one engine for all of them: `engine.ts` (only positions: pieces, wind,
+  pointer and finger, what lies on the blocks), `painter.ts` (each piece painted once, then copied), `shapes.ts` (outlines and colours). It falls for as
+  long as the home is open, about 26 steps a second, goes out while the owner writes and stops in a hidden tab. A block with `<hx-ledge />` inside lends its upper edge: snow piles up there,
+  leaves and petals lie down, a pointer or a finger clears it. With no effect of the day the season's `decor.topping` falls. `EffectsService.falling` is the door for who moves in it: the pet
+  leaves a trail, gets covered and shakes it off, jumps at a piece, the assistant pushes it aside and is glad when an edge is cleared. Every year changes amount, size and wind a little (`howOf`).
+  A new effect = one entry in `HOW`, one in `ART` and in Aphrodite's. New Year starts with
+  `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks), about 11 s, then the season falls. Who lives on
   the site is in «Characters» below. A click on the assistant opens the **mini chat** next to it
   (`layout/mascot-chat.component.ts`, with the page attached: see «The assistant's button» at the end; «Open in chat», Esc closes); on the Chat page a click only makes it wave.
   Holding it (550 ms) starts or stops «Parla». While it is on screen the bottom-right bubble is hidden (one door).

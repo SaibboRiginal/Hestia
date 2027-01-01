@@ -8,6 +8,7 @@
 - [ ] The same look on his real phone, with him, after the release
 
 ## Parts 2 and 3
-- [ ] Draft of the grid to try with a finger, his choice
-- [ ] Draft of the snow to try with a finger, his choice
-- [ ] Built after his choice
+- [x] Drafts to try with a finger, his choice (2027-01-01 22:28)
+- [x] One engine for everything that falls, snow as chosen, characters in it (phone bench, snow: 44 % at rest, no late frame; before 38 % and only for 11 s)
+- [ ] The shared grid: home, widgets page, module pages
+- [ ] Leaves and petals drawn better

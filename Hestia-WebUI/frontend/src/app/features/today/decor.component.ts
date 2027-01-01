@@ -54,32 +54,3 @@ export class GarlandComponent {
     return Array.from({ length: Math.floor(this.width / STEP) }, (_, i) => ({ x: (i + .5) * STEP, y: this.y((i + .5) * STEP), c: c[i % c.length] }));
   });
 }
-
-/** What lies on a card in a season: a cap of snow, a few leaves, a few petals. */
-@Component({
-  selector: 'hx-topping',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { 'aria-hidden': 'true', '[attr.data-kind]': 'kind()' },
-  template: `
-    @if (kind() === 'snow') {
-      <svg class="cap" viewBox="0 0 170 24" preserveAspectRatio="none">
-        <path d="M3 15 C6 3 24 1 40 4 S66 1 86 3 S118 0 134 4 S163 2 167 15 C165 21 157 18 151 14 S138 20 129 14 S112 12 101 15 S84 23 74 15 S56 12 46 14 S34 21 24 14 S6 21 3 15Z" fill="#f4fafd" />
-        <path d="M6 14 C14 8 30 9 46 10 S90 9 120 9 S158 9 164 14" stroke="#cfe2ec" stroke-width="1.500" fill="none" opacity=".8" vector-effect="non-scaling-stroke" />
-      </svg>
-    } @else if (kind() === 'leaves') {
-      <svg class="bit" viewBox="0 0 64 26">
-        <path d="M6 22C4 12 12 5 23 6 24 16 16 23 6 22Zm0 0L18 11" fill="#c2570c" stroke="#8a3c08" stroke-width="1" /><path d="M26 23C28 13 37 9 46 13 43 22 35 26 26 23Zm0 0L39 16" fill="#d9971e" stroke="#9a6810" stroke-width="1" />
-        <path d="M46 24C47 18 52 15 59 17 57 23 52 26 46 24Z" fill="#a8421a" />
-      </svg>
-    } @else if (kind() === 'petals') {
-      <svg class="bit" viewBox="0 0 64 26">
-        <path d="M8 22C6 14 14 9 21 13 20 21 15 24 8 22Z" fill="#f4a9c4" /><path d="M24 23C26 17 33 15 38 19 34 24 29 26 24 23Z" fill="#f7c5d7" /><path d="M42 24C42 17 48 14 54 17 53 23 48 26 42 24Z" fill="#ee90b2" />
-      </svg>
-    }`,
-  styles: [`
-    :host { position: absolute; left: -3px; right: -3px; top: -11px; height: 24px; pointer-events: none; z-index: 2; }
-    .cap { width: 100%; height: 24px; display: block; filter: drop-shadow(0 1px 1px rgba(20, 50, 70, .18)); }
-    .bit { position: absolute; right: 14px; top: -7px; height: 24px; }
-  `],
-})
-export class ToppingComponent { readonly kind = input(''); }

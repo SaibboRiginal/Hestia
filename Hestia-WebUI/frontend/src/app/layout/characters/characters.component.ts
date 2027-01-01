@@ -16,6 +16,7 @@ import { REACH } from './path';
 import { Mark, PetAct, PetBrain, Senses } from './pet-brain';
 import { Character, PAGE, Sprite } from './sprite';
 import { Together } from './together';
+import { EffectsService } from '../effects/effects.service';
 import { World, deepActive, deepHit } from './world';
 
 /** Changes of direction in one hand: from here on it was shaken. */
@@ -174,6 +175,7 @@ export class CharactersComponent {
   readonly herSigns = signal<Sign[]>([]);
   private signs = 0;
 
+  private fx = inject(EffectsService);
   private world = new World();
   private body = new Body();
   private brain = new PetBrain(this.body);
@@ -297,6 +299,7 @@ export class CharactersComponent {
     if (pet || her) {
       this.readPage(now);
       this.moveAll(dt, now);
+      if (!this.still) this.play(dt, now);
       this.drawAll(now);
     }
     // Nobody goes anywhere: only the picture changes, some steps a second are enough; fewer while they sleep.
@@ -445,6 +448,35 @@ export class CharactersComponent {
     if (this.brain.marks.length) this.sign(this.petSigns, this.brain.marks.splice(0));
     if (this.her.marks.length) this.sign(this.herSigns, this.her.marks.splice(0));
   }
+
+  /** They live in what falls: the pet leaves a trail, gets covered and shakes it off, jumps at a piece; she pushes it aside when
+   *  she flies, and both enjoy a pointer that clears the edges. */
+  private play(dt: number, now: number): void {
+    const f = this.fx.falling, b = this.body, pet = !!this.look.pet(), from = this.before;
+    this.before = { x: b.x, y: b.y, hx: this.her.x, hy: this.her.y, on: !!b.on };
+    if (!f || !from) { this.covered = 0; return; }
+    if (this.fx.cleared > 14) { this.fx.cleared = 0; if (!this.busy && !this.her.flying) this.her.play('happy', 1.4, now); }
+    else this.fx.cleared *= Math.max(0, 1 - dt * 2);
+    if (this.her.flying) f.hand(this.her.x, this.her.y, (this.her.x - from.hx) / dt, (this.her.y - from.hy) / dt);
+    if (!pet || !b.on) { if (pet && b.held) f.hand(b.x, b.y - 20, (b.x - from.x) / dt, (b.y - from.y) / dt); return; }
+    const went = b.x - from.x;
+    if (!from.on) f.wipe(b.x, b.y, 24, 0, -80);                          // it lands in it
+    else if (Math.abs(went) > .6) { f.wipe(b.x, b.y, 13, went / dt, 0); this.covered = Math.max(0, this.covered - dt * .5); }
+    else this.covered += dt / 24;
+    if (this.covered > 1) {
+      this.covered = 0;
+      this.brain.show('dizzy', 1.1, now);
+      for (let i = 0; i < 30; i++) f.puff(b.x + (Math.random() - .5) * 44, b.y - 18 - Math.random() * 36, (Math.random() - .5) * 330, -60 - Math.random() * 150, 2.4);
+      f.wipe(b.x, b.y, 34);
+      if (!this.busy && !this.her.flying) this.her.play('happy', 2, now);
+    } else if (!b.goal && !this.brain.task?.order && !this.senses?.calm && this.brain.anim(now) !== 'sleep' && Math.random() < dt * .05) {
+      const near = f.pieces.find(p => Math.abs(p.x - b.x) < 40 && b.y - p.y > 70 && b.y - p.y < 130);
+      if (near) { this.brain.hop(62, 'play', 1.2); near.vy = -160; }
+    }
+  }
+  private before: { x: number; y: number; hx: number; hy: number; on: boolean } | null = null;
+  /** How much has fallen on the pet, 0..1. */
+  private covered = 0;
 
   /** The assistant has something to do: no time for games. */
   private get busy(): boolean { return this.doing() !== 'idle' || !!this.mascot.reaction(); }

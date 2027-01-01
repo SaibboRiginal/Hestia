@@ -9,7 +9,7 @@ import { PluginsService } from '../plugins/plugins.service';
 import { QuickActionsService } from '../plugins/quick-actions.service';
 import { QuickChipView } from '../plugins/plugins.types';
 import { SetupCardComponent } from '../setup/setup-card.component';
-import { ToppingComponent } from './decor.component';
+import { LedgeComponent } from '../../layout/effects/ledge.component';
 import { assistantName, locale, tr, TrPipe } from '../../core/i18n';
 
 interface Card {
@@ -29,13 +29,13 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
  */
 @Component({
   selector: 'hx-home-view',
-  imports: [TrPipe, RouterLink, ButtonComponent, IconComponent, SetupCardComponent, ToppingComponent],
+  imports: [TrPipe, RouterLink, ButtonComponent, IconComponent, SetupCardComponent, LedgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid">
       <section class="stage" [class.alone]="!look.assistant()">
         <div class="say" data-perch="off">
-          <p aria-live="polite">{{ says() }}</p>
+          <hx-ledge /><p aria-live="polite">{{ says() }}</p>
           <div class="bs">
             <button hx-btn variant="primary" (click)="day.emit()">{{ "What do I do today?" | tr }}</button>
             @if (step(); as s) { <a hx-btn variant="secondary" [routerLink]="stepLink(s)">{{ s.label || s.title }}</a> }
@@ -50,11 +50,11 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
         }
 
         <div class="cards" [class.edit]="arranging()">
-          @for (c of cards(); track c.id; let i = $index) {
+          @for (c of cards(); track c.id) {
             <a class="c" [routerLink]="arranging() ? null : c.link" tabindex="0" [queryParams]="c.query" [attr.data-id]="c.id" [attr.data-size]="c.size || null" [class.off]="!c.online"
                [style.--h]="c.color" [class.held]="held() === c.id" draggable="false" (contextmenu)="menu($event, c)"
                (pointerdown)="take($event, c.id)" (pointermove)="drag($event)" (pointerup)="drop()" (pointercancel)="drop()" (keydown)="nudge($event, c.id)">
-              @if (topping() && i < 4) { <hx-topping [kind]="topping()" /> }
+              <hx-ledge />
               @if (c.photo) {
                 <img [src]="c.photo" (error)="broken.set(broken().concat(c.photo))" alt="" draggable="false" decoding="async"><span class="cv"><b>{{ c.label }}</b><small>{{ c.tile?.text }}</small></span>
               } @else {
@@ -160,6 +160,8 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
     .sheet :is(a, button) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 8px 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: 500 15.5px var(--font-sans); text-align: left; cursor: pointer; }
     .sheet :is(a, button):hover { background: var(--surface-2); } .sheet button > span, .sheet a > span { flex: 1; } .sheet small { display: block; color: var(--text-3); font-size: 13px; } .sheet hx-icon { color: var(--text-3); } .sheet .yes { color: #22a06b; }
 
+    /* She stands under her own words, as tall as the room that is left: never on a button. */
+    @media (min-width: 861px) { .stage:not(.alone) { display: flex; flex-direction: column; } .stage:not(.alone) .say { position: relative; flex: none; } .seat { position: relative; align-self: flex-end; flex: 1 1 0; height: 0; margin-top: 26px; } }
     @media (max-width: 1180px) and (min-width: 861px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid { grid-template-columns: 290px minmax(0, 1fr); gap: 22px; } .say { width: 236px; } }
     @media (max-width: 860px) {
       .grid { display: block; }
@@ -194,7 +196,6 @@ export class HomeViewComponent {
   readonly arranging = signal(false);
   readonly held = signal('');
   readonly chosen = signal<Card | Small | null>(null);
-  readonly topping = computed(() => this.look.now()?.decor?.topping ?? '');
   /** Pictures that did not arrive (no network): their card is a plain one. */
   readonly broken = signal<string[]>([]);
   readonly says = computed(() => this.today.view()?.headline.text || tr('{0} is here. What do you need?', assistantName()));

@@ -67,7 +67,7 @@ BUILTIN: dict[str, dict] = {
 # What a theme hangs on the home page: a garland under the bar on top, something lying on the cards. Plain names, the client
 # draws them. A look made by the owner takes them from the effect it chose.
 DECOR: dict[str, dict] = {
-    "christmas": {"garland": "lights", "topping": "snow"}, "new_year": {"garland": "lights", "topping": ""},
+    "christmas": {"garland": "lights", "topping": "snow"}, "new_year": {"garland": "lights", "topping": "snow"},
     "birthday": {"garland": "balloons", "topping": ""}, "event": {"garland": "flags", "topping": ""},
     "valentines": {"garland": "hearts", "topping": ""}, "easter": {"garland": "eggs", "topping": "petals"},
     "halloween": {"garland": "pumpkins", "topping": "leaves"}, "spring": {"garland": "", "topping": "petals"},

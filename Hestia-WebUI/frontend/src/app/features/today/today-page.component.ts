@@ -44,7 +44,7 @@ type View = 'home' | 'day';
     <footer><hx-write-box [hint]="view() === 'day' ? ('Today I skip the gym…' | tr) : ('Write to {assistant}…' | tr)" /></footer>`,
   styles: [`
     :host { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-    header { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; width: 100%; max-width: 1296px; margin: 0 auto; padding: 26px 28px 14px; }
+    header { position: relative; z-index: 1; display: flex; align-items: center; gap: 18px; width: 100%; max-width: 1296px; margin: 0 auto; padding: 26px 28px 6px; }
     .hi { flex: 1; min-width: 0; padding-left: var(--head-inset, 0px); }
     h1 { margin: 0; font: 700 clamp(24px, 2.4vw, 32px)/1.15 var(--font-display, var(--font-sans)); letter-spacing: -.02em; overflow-wrap: anywhere; }
     .date { display: block; margin-top: 3px; color: var(--text-3); font-size: 14px; } .date::first-letter { text-transform: uppercase; }
@@ -56,14 +56,14 @@ type View = 'home' | 'day';
     .pager { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 100%; grid-template-rows: minmax(0, 1fr); overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; }
     .pager::-webkit-scrollbar { display: none; }
     .pane { min-width: 0; overflow: hidden auto; overscroll-behavior-y: contain; scroll-snap-align: start; scroll-snap-stop: always; }
-    .wrap { max-width: 1296px; margin: 0 auto; padding: 14px 28px 20px; }
+    .wrap { max-width: 1296px; margin: 0 auto; padding: 22px 28px 20px; }
     footer { width: 100%; max-width: 1296px; margin: 0 auto; padding: 6px 28px 12px; padding-right: calc(28px + var(--say-inset, 0px)); position: relative; z-index: 2; }
     @media (hover: hover) and (pointer: fine) { .pager { overflow-x: hidden; } }
     @media (max-width: 860px) {
-      header { flex-wrap: wrap; gap: 8px 10px; padding: 8px 14px 6px; }
+      header { flex-wrap: wrap; gap: 8px 10px; padding: 8px 14px 0; }
       .seg { order: -2; flex: 1 1 0; margin-left: var(--head-inset, 0px); } .seg button { flex: 1; padding: 0 8px; min-height: 38px; }
       .hi { flex: 1 1 100%; padding: 4px 0 0; } h1 { font-size: 25px; } .date { display: none; } .st { order: -1; padding: 0 11px; min-height: 32px; font-size: 13px; }
-      .wrap { padding: 8px 14px 14px; } footer { padding: 4px 14px 8px; }
+      .wrap { padding: 20px 14px 14px; } footer { padding: 4px 14px 8px; }
     }
   `],
 })

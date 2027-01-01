@@ -17,6 +17,7 @@ const CASES = {
   pet: { ASSISTANT: '0' },
   both: {},
   falling: { EFFECT: 'snow' },
+  leaves: { EFFECT: 'leaves' },
   garland: { GARLAND: 'lights' },
   snow: { EFFECT: 'snow', TOPPING: 'snow', GARLAND: 'lights' },
 };

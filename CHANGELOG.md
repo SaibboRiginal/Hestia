@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The snow is small, glittering and there all the time: it piles up on the edges of the cards, a finger or the mouse clears it, the pet walks in it and shakes it off; leaves, petals, hearts and confetti behave the same way, and on a computer the assistant no longer stands on her own buttons → `docs/work/2027-01-01-blocks-effects-speed/` [ext-chat]
 - The home is lighter on a phone: the holiday lights cost a third of before and the characters no longer make the site work after a tap; the pet and the assistant never stop in front of words or buttons; `tools/webui_bench` measures it without Docker → `docs/work/2027-01-01-blocks-effects-speed/` [ext-chat]
 - An answer that arrives later, when the graphics card is free, is drawn like the others (bold, tables) and not as raw text → `docs/work/2026-12-31-strata/` [ext-chat]
 - The microphone works from every computer of the home: Hestia has a safe address (https) made by herself, switched on by the installer, trusted once with a file to open; an https set up by hand is taken over and who trusted it has nothing to do → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]
