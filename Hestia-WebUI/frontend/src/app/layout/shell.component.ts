@@ -352,8 +352,9 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
     .icon-btn:hover { background: var(--surface-2); color: var(--text); }
     .panel-closed .panel { display: none; }
     main { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; background: transparent; }
-    /* The mascot lives in its own strip at the bottom: it never covers a control (2026-11-28: it hid the last row of Settings). */
-    main.with-mascot { padding-bottom: 76px; }
+    /* The pet walks on the bottom of the window: every page leaves room under its LAST line (--foot-inset, inside what scrolls), so it
+       never covers a control; no strip is taken from the page (2026-12-31: in the chat it was an empty band under the box). */
+    main.with-mascot { --foot-inset: 84px; }
     .opener { display: none; position: absolute; top: 14px; left: 10px; z-index: 5; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-1); }
     .panel-closed .opener { display: inline-grid; }
     .panel-closed main { --head-inset: 44px; }
@@ -408,7 +409,6 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       .opener, .panel-closed .opener { display: inline-grid; top: 12px; }
       .no-line ~ .opener.opener { top: 52px; }
       main { --head-inset: 44px; padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
-      main.with-mascot { padding-bottom: calc(62px + 72px + env(safe-area-inset-bottom, 0px)); }
       .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 700;
                 padding: 4px 4px calc(6px + env(safe-area-inset-bottom, 0px)); background: var(--bg-subtle); border-top: 1px solid var(--border); }
       .tabbar a, .tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; min-height: 52px; justify-content: center;

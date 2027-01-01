@@ -43,7 +43,7 @@ new control flow (`@if`, `@for`, `@switch`). Default look = theme **Aurora** (te
 | `--tap` | 44px on touch screens (`pointer: coarse`), unset elsewhere: `min-height: var(--tap, 0px)` |
 | `--head-inset` | phone only: room for the shell's menu button on a plugin page's first line |
 | `--say-inset` | room at the right of a «write here» box at the bottom of the page, for the shell's round button (0 when the button is not there) |
-| `--foot-inset` | plugin pages: room under the last control for the shell's round button (`.page` applies it, except with a `hxk-say` at the bottom) |
+| `--foot-inset` | room under the last line of a page for the shell's round button and for the pet: bottom padding of what scrolls (`var(--foot-inset, 32px)`), never a strip taken from the page; plugin pages get it from `.page`, except with a `hxk-say` at the bottom |
 
 **New theme** = one `makeTheme(id, label, mode, pair, { bg, surface, text, accent })` line in `THEMES`
 (every other colour is derived with the same steps as the Aurora pair), or a full entry for hand-tuned colours.
@@ -84,8 +84,8 @@ scrollbars per component.
 | `<hx-spinner size>` / `<hx-empty icon title>` | loading / empty state |
 | `<hx-page-header title subtitle>` + projected actions | page top bar; below 860 px it leaves room for the menu button by itself |
 | `<hx-modal [open] title size (closed)>` + `[footer]` slot | dialog (`sm·md·lg·xl`), ESC/backdrop close; native `<dialog>`: always over the windows of the pages, as toasts are |
-| `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel next to an element rect, auto-flip |
-| `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`) |
+| `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel under its button, or above it when there is no room: always whole inside the window, in the browser's top layer (`ui/beside.ts`) |
+| `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`), same place rules as the popover |
 | `<hx-diff [diff] [only] [truncated]>` | unified `git diff` viewer: per-file collapsible (big files start closed), *Unificato / Affiancato* (remembered), `parseDiff()` exported |
 | `<hx-markdown [text]>` | GitHub-flavoured markdown (tables, task lists) with theme styles, sanitized |
 | `<hx-resize [(width)] edge [min] [max] [def] key [inline]>` + `savedWidth(key, def)` | drag handle for a side panel: drag, ←/→, double-click = default, clamped to 90vw, width per browser; `inline` for panels that scroll (sits in the flex row) |

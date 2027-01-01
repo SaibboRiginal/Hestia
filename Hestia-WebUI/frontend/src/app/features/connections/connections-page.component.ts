@@ -20,7 +20,7 @@ import { ConnectionsComponent } from './connections.component';
     <div class="body"><div class="wrap"><hx-connections [open]="open()" [start]="start()" [back]="back()" (started)="begun()" /></div></div>`,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
-    .body { padding: 6px var(--page-pad, 20px) 24px; overflow: auto; }
+    .body { padding: 6px var(--page-pad, 20px) var(--foot-inset, 24px); overflow: auto; }
     .wrap { max-width: 760px; }
   `],
 })

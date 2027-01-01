@@ -142,7 +142,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     </hx-modal>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 18px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 18px; }
     .center { display: grid; place-items: center; padding: 40px; }
     .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 170px; gap: 14px; grid-auto-flow: dense; }
     .cell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); display: flex; flex-direction: column;
@@ -170,7 +170,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     @media (max-width: 860px) {
       /* a finger moves with the arrows: no grip, and the title keeps its own line; every widget is one column wide */
       .editing header { flex-wrap: wrap; } .editing .wt { flex-basis: 100%; } .editing .grip, .editing .sz { display: none; }
-      .body { padding: 14px 12px 28px; }
+      .body { padding: 14px 12px var(--foot-inset, 28px); }
       .grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
       .cell { grid-column: span 1 !important; grid-row: span 1 !important; min-height: 150px; }
       .cell.empty { min-height: 0; }

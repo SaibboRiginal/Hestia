@@ -2,6 +2,10 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2027-01-01
+
+- Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
+
 ## 2026-12-31
 
 - A model downloaded from a page is told as downloaded: the check after it broke, so for every user of 1.2.0 each download ended as «failed» though the model was there → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]

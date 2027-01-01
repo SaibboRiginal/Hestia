@@ -117,7 +117,7 @@ const SCRIPT = 'https://raw.githubusercontent.com/SaibboRiginal/Hestia/main';
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 12px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 12px; }
     .center { display: grid; place-items: center; padding: 40px; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 860px; }
     .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
@@ -139,7 +139,7 @@ const SCRIPT = 'https://raw.githubusercontent.com/SaibboRiginal/Hestia/main';
     .cmd code { flex: 1; min-width: 0; font-size: 12px; overflow-x: auto; white-space: nowrap; }
     .warn, .note { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-3); max-width: 860px; }
     .hint { font-size: 12.5px !important; color: var(--text-3) !important; }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; }
       .cmd { flex-wrap: wrap; } .cmd .os { width: 100%; } }
     @media (max-width: 520px) { .lbl { display: none; } }
   `],
