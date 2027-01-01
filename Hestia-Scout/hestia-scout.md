@@ -462,3 +462,5 @@ Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`):
 (`gone_opened`). Favourites, visits and notes (`keeps`) stay on the page, marked as gone. The record becomes `forgotten`: address and date only.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): the houses told in chat carry `open` (the page of that house) and their picture, for the button under the answer.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the house open, or picked on the map (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

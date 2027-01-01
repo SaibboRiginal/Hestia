@@ -84,3 +84,5 @@ A person is found in the owner's words (`hestia_common.search.named`).
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the person open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

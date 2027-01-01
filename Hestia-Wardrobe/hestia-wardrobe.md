@@ -201,3 +201,5 @@ Page `today` (`ui/src/dress.ts`, `GET /dress`): the three ideas of today as big 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every piece and outfit, with its photos, is taken for use without network (`on_device(each=…)`): an outfit never opened opens too. What could not be read is told as missing, never as an empty wardrobe.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the item, the outfit or the list open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

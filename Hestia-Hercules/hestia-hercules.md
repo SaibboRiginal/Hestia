@@ -260,3 +260,5 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 - Week page, summary, recap and signals no longer say what was not done (`missed_streak` is gone).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every template, exercise and past session of the lists is taken for use without network (`on_device(each=…)`).
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the plan, the exercise, the workout open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

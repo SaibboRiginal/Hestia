@@ -91,3 +91,5 @@ answer the title of what they changed.
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): the month and each deadline are taken for use without network (`on_device(each=…)`).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the deadline open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
