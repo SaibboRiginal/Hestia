@@ -32,7 +32,7 @@
  {"m": "devo portare il documento e la busta paga, scrivilo lì", "state": ["agenda", {"days": 3}, "(?i)busta paga"]},
  {"m": "mi hanno chiamato: spostalo alle 11 e un quarto", "say": ["11[:.]15|11 e un quarto|undici e un quarto"]},
  {"m": "quindi domani cosa ho, a che ora e cosa mi porto?", "say": ["11[:.]15|11 e un quarto", "(?i)documento", "(?i)busta"]}],
- "end": [["agenda", {"days": 3}, "11:15"]]},
+ "end": [["agenda", {"days": 3}, "11:15"], ["agenda", {"days": 3}, "!\"start_at\": \"[^\"]*T10:00"]]},
 {"area": "food", "goal": "a week of light dinners, their shopping list, bought things ticked", "turns": [
  {"m": "voglio cenare leggero per tre sere, senza pesce. Proponimi qualcosa", "say": ["\\w{5,}"], "not_say": ["(?i)\\b(salmone|tonno|merluzzo|branzino|orata)\\b"]},
  {"m": "la seconda cambiala con qualcosa di vegetariano", "say": ["\\w{5,}"], "not_say": ["(?i)\\b(salmone|tonno|merluzzo)\\b"]},
@@ -49,7 +49,7 @@
  {"m": "ho sbagliato, la seconda erano 7 ripetizioni", "say": ["7"]},
  {"m": "ora rematore, tre serie da 12 con 40", "tools": ["fitness_log_sets"], "say": ["(?i)remator|row"]},
  {"m": "ho finito. Fammi il riassunto con tutte le serie", "tools": ["fitness_history", "fitness_finish_session", "fitness_summary", "fitness_next_workout"], "say": ["50", "60", "40", "(?i)remator|row"]}],
- "end": [["fitness_exercise_stats", {"exercise": "panca piana"}, "\"heaviest\": \\{\"value\": 60"], ["fitness_exercise_stats", {"exercise": "rematore"}, "\"heaviest\": \\{\"value\": 40"]]},
+ "end": [["fitness_exercise_stats", {"exercise": "panca piana"}, "\"heaviest\": \\{\"value\": 60"], ["fitness_exercise_stats", {"exercise": "rematore"}, "\"heaviest\": \\{\"value\": 40"], ["fitness_history", {"days": 2}, "\"volume\": 2840\\b"]]},
 {"area": "self care", "goal": "a product added with its use, free to be used in the morning", "turns": [
  {"m": "ho comprato un siero nuovo, si chiama Siero Luna, è al retinolo", "tools": ["selfcare_product_add"], "state": ["selfcare_products", {"status": "all"}, "(?i)siero luna"]},
  {"m": "quando è meglio metterlo?", "say": ["(?i)sera"]},

@@ -114,3 +114,18 @@ def test_tile_counts_the_week(env):
     after.save({"template_id": t["id"]})
     card = after.tile()
     assert card["done"] is True and card["value"] == "1"
+
+
+def test_a_set_logged_wrong_is_corrected_not_added(env):
+    """«the second one was 7 reps»: it was logged as one more set (real run, 2027-01-01)."""
+    hc, _, _ = env
+    sid = hc.log_sets_text(None, "panca piana 50x10, 60x8, 60x8; squat 80x5")["session_id"]
+    out = hc.fix_set("panca piana", 2, reps=7)
+    assert out["sets_now"][0]["sets"] == ["50x10", "60x7", "60x8"] and len(_sets(hc, sid)) == 4
+    assert hc.fix_set("panca piana", remove=True)["sets_now"][0]["sets"] == ["50x10", "60x7"]
+    hc.finish_session(sid)
+    assert hc.fix_set(number=1, weight=82.5)["sets_now"][1]["sets"] == ["82.5x5"]
+    with pytest.raises(Exception):
+        hc.fix_set("panca piana", 9, reps=3)
+    with pytest.raises(domain.Invalid):
+        hc.fix_set("panca piana", 1)

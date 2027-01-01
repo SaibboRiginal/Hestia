@@ -8,3 +8,4 @@ v1.4 — 2026-12-31 — the window of Strata is read from `context_length` / `me
 v1.5 — 2027-01-01 — twelve whole jobs over many messages (74), judged by what is really there at the end; the list of the houses says favourites and visits — Marko: «not the first exchange, the full one»; the gap was found while writing them — ext-chat
 v1.6 — 2027-01-01 — an answer that repeats the same words without end, or lasts over ten minutes, is stopped — real case on the PC: Muse, twice, 55 minutes each — ai
 v1.7 — 2027-01-01 — «done» told and not true: the refusal of a copy in memory no longer says «already saved» of another thing; exercises of a past day have their own way in — real answers of Muse on the PC, partly the fault of Hestia — ai
+v1.8 — 2027-01-01 — «Stop» reaches the model while it writes; a wrong set of a workout can be corrected; the long jobs look for duplicates and press «Yes» on the card — found by the long jobs of Muse on the PC — ai

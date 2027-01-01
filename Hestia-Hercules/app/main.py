@@ -387,6 +387,14 @@ def session_log_text(body: dict = Body(...)):
     return hercules.log_sets_text(body.get("session_id"), str(body.get("text") or ""))
 
 
+@app.post(f"{API}/sessions/fix-set")
+def session_fix_set(body: dict = Body(...)):
+    out = hercules.fix_set(str(body.get("exercise") or ""), body.get("number"), weight=body.get("weight"), reps=body.get("reps"),
+                           remove=bool(body.get("remove")))
+    signals.changed()
+    return out
+
+
 @app.get(f"{API}/sessions/{{id}}")
 def session_get(id: str):
     return hercules.session_detail(id)
@@ -1123,7 +1131,12 @@ try:
             signals.changed()
             return out
         r = hercules.log_sets_text(None, text)
-        return {"logged": r["logged"], "unknown": r["unknown"], "session_id": r["session_id"]}
+        return {"logged": r["logged"], "unknown": r["unknown"], "session_id": r["session_id"], "sets_now": r.get("sets_now") or []}
+
+    def _fix_set(exercise: str = "", number: int | None = None, weight: float | None = None, reps: int | None = None, remove: bool = False) -> dict:
+        out = hercules.fix_set(exercise, number, weight=weight, reps=reps, remove=remove)
+        signals.changed()
+        return out
 
     def _finish(notes: str = "", effort: int | None = None) -> dict:
         act = hercules.active_session()
@@ -1307,6 +1320,12 @@ try:
                 title="Log set", method="POST", path=f"{API}/sessions/log-text", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today"}),
+        MCPTool(name="fitness_fix_set", description=("Correct a set already logged, or take it away («the second one was 7 reps», «remove the last "
+                                                     "one»): number from 1, empty = the last. Never log it again with fitness_log_sets: that adds one."),
+                parameters={"type": "object", "properties": {"exercise": S, "number": I, "weight": {"type": "number"}, "reps": I,
+                                                             "remove": {"type": "boolean"}}}, handler=_t(_fix_set),
+                title="Correct a set", method="POST", path=f"{API}/sessions/fix-set", clients=["telegram", "ui"],
+                telegram_group="training", telegram={"section": "Today"}),
         MCPTool(name="fitness_finish_session", description="Finish the workout in progress: summary and new records.",
                 parameters={"type": "object", "properties": {"notes": S, "effort": I}}, handler=_t(_finish),
                 title="End workout", method="POST", path=f"{API}/sessions/{{id}}/finish",

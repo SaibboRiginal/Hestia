@@ -553,8 +553,43 @@ class Hercules:
         sess = sess or self.start_session(name=tr("Training"))
         for one in found:
             self.log_set(sess["id"], one)
-        return {"session_id": sess["id"], "logged": len(found), "unknown": unknown,
+        return {"session_id": sess["id"], "logged": len(found), "unknown": unknown, "sets_now": self.sets_now(sess["id"]),
                 "session": self.session_detail(sess["id"])}
+
+    def sets_now(self, session_id: str) -> list[dict]:
+        """Every set of a workout as it stands, in few words: who logged twice sees it."""
+        exs = {e["id"]: e for e in self.store.items("exercise")}
+        out: dict[str, list[str]] = {}
+        for s in self._sets_of(session_id):
+            kg, reps = s.get("weight_kg"), s.get("reps")
+            out.setdefault(s["exercise_id"], []).append("x".join(f"{v:g}" for v in (kg, reps) if v is not None) or f"{s.get('duration_s') or 0:g} s")
+        return [{"exercise": (exs.get(k) or {}).get("name"), "sets": v} for k, v in out.items()]
+
+    def fix_set(self, exercise: str = "", number: int | None = None, *, weight: float | None = None, reps: int | None = None,
+                remove: bool = False) -> dict:
+        """One set already logged, changed or taken away: ``number`` from 1, empty = the last one. In the workout in
+        progress, else in the last one done."""
+        last = sorted(self.store.items("session"), key=lambda s: s.get("started_at") or "")[-1:]
+        sess = self.active_session() or (last[0] if last else None)
+        sets = self._sets_of(sess["id"]) if sess else []
+        if exercise:
+            exs = [e for e in self.store.items("exercise") if e["id"] in {s["exercise_id"] for s in sets}]
+            ex = self._find_exercise(exercise, exs)
+            sets = [s for s in sets if ex and s["exercise_id"] == ex["id"]]
+        else:
+            sets = [s for s in sets if s["exercise_id"] == max(sets, key=lambda s: s.get("completed_at") or "")["exercise_id"]]
+        at = len(sets) if number is None else int(number)
+        if not 1 <= at <= len(sets):
+            raise NotFound(tr("I do not find that set"))
+        if not remove and weight is None and reps is None:
+            raise domain.Invalid(tr("nothing to change"))
+        one = sets[at - 1]
+        if remove:
+            self.delete("set", one["id"])
+        else:
+            kg = weight if weight is None or self.cfg("units", "kg") != "lb" else round(weight * 0.45359237, 2)
+            self.save("set", {**one, **({"weight_kg": kg} if kg is not None else {}), **({"reps": reps} if reps is not None else {})}, id=one["id"])
+        return {"saved": True, "session_id": sess["id"], "sets_now": self.sets_now(sess["id"])}
 
     def read_sets(self, text: str) -> tuple[list[dict], list[str]]:
         """The sets written in *text* and what was not understood; nothing is saved."""

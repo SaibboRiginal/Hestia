@@ -11,7 +11,8 @@ Now:
 - ``follow`` replays from an offset (0 = the whole turn: a client that comes back rebuilds the thinking steps and
   the text) and sends a ``heartbeat`` line when the turn is silent (a local model waiting in line), so no proxy or
   client read timeout cuts the connection. Clients ignore unknown frame types.
-- ``stop`` is the only way to stop a turn («Stop» in the clients); it acts at the next frame of the turn.
+- ``stop`` is the only way to stop a turn («Stop» in the clients); it acts at the next frame of the turn, and inside an
+  answer of a model at home at its next word (``check_stop``): the connection closes and the graphics card is free.
 - A finished turn stays readable for ``GRACE_S`` (a client that comes back right at the end still gets the final).
 
 Exposed by ``GET /api/chat/live``, ``GET /api/chat/live/stream`` and ``POST /api/chat/stop`` (swagger).
@@ -35,6 +36,11 @@ HEARTBEAT_S = 15.0          # silence after which a follower gets a heartbeat li
 GRACE_S = 120.0             # a finished turn stays readable this long
 MAX_EVENTS = 50_000         # lines kept per turn (a runaway stream never fills the memory)
 HEARTBEAT_LINE = json.dumps({"type": "heartbeat"}) + "\n"
+
+
+class Stopped(BaseException):
+    """The owner pressed «Stop». Like ``GeneratorExit`` it is not an ``Exception``: nobody on the way takes it for a
+    fault, so no other model is asked and no error is told."""
 
 
 class Turn:
@@ -130,6 +136,8 @@ def _run(turn: Turn, stream: Iterator[str]) -> None:
             if turn.stop_requested:
                 logger.info("event=live_turn_stopped turn_id=%s session_id=%s", turn.id, turn.session_id)
                 break
+    except Stopped:
+        logger.info("event=live_turn_stopped turn_id=%s session_id=%s inside=model", turn.id, turn.session_id)
     except Exception as exc:  # the turn's own errors are already frames; this is a crash of the stream itself
         logger.exception("[🔄] event=live_turn_failed turn_id=%s session_id=%s error=%s fallback=error_frame",
                          turn.id, turn.session_id, exc)
@@ -200,6 +208,19 @@ def stop(session_id: str) -> int:
     if n:
         logger.info("event=live_turn_stop_requested session_id=%s turns=%d", session_id, n)
     return n
+
+
+def running() -> bool:
+    """This code runs inside a turn that the owner can stop."""
+    turn = _this_turn.get()
+    return turn is not None and not turn.done
+
+
+def check_stop() -> None:
+    """Raise ``Stopped`` when the owner stopped the turn this code runs in (called while a model writes)."""
+    turn = _this_turn.get()
+    if turn is not None and turn.stop_requested:
+        raise Stopped
 
 
 def steps() -> list[dict]:

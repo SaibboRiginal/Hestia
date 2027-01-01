@@ -838,6 +838,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   A model that gets stuck on the same words (Muse did it for 55 minutes) is stopped after about 2,000 characters
   (`agents/providers/endless.py`, every provider read in pieces) and no answer lasts more than ten minutes from its first
   piece (`ANSWER_SEC`): the next model answers and the stuck one rests two minutes.
+  «Stop» reaches a model at home (Strata, llama-server, Ollama) while it writes: inside a live turn its answer is read in
+  pieces and `live_turns.check_stop()` closes the connection at the next one (`Stopped`, not an `Exception`: no other model
+  is asked). The same check lets the owner's turn take the card from a background call on Strata, as on Ollama.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over
