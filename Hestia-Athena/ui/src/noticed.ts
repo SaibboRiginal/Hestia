@@ -16,7 +16,7 @@ export class AthenaNoticed extends HestiaElement {
     .t { font-size: 15.5px; line-height: 1.45; overflow-wrap: anywhere; } .s { color: var(--text-3); font-size: 13px; margin-top: 3px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .why { margin-top: 6px; color: var(--text-2); font-size: 14px; }
     h2 { font-size: 16.5px; margin: 8px 0 0; }
-    .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; align-items: start; } .two .card { padding: 16px 18px; } .two h2 { margin: 0 0 8px; }
+    hx-board .card { padding: 16px 18px; } hx-board h2 { margin: 0 0 8px; }
     .l { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; font-size: 14.5px; line-height: 1.4; } .l > span:last-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .l .ic { width: 28px; height: 28px; border-radius: 9px; }
   `];
@@ -51,11 +51,11 @@ export class AthenaNoticed extends HestiaElement {
           ${this.open === o.id ? html`<div class="why">${o.reasoning}</div>` : nothing}
           <div class="acts"><hxk-button size="sm" variant="primary" @click=${() => this.host.say?.(tr('You noticed this about me: «{0}». What can we do about it?', o.text))}>${tr("Let's talk about it")}</hxk-button>
             ${o.reasoning ? html`<hxk-button size="sm" variant="ghost" @click=${() => (this.open = this.open === o.id ? '' : o.id)}>${tr('Why?')}</hxk-button>` : nothing}</div></div></section>`)}</div>` : nothing}
-      <div class="two">
-        ${now.length ? html`<section class="card"><h2>${tr('Worth a look')}</h2>${now.map(s => html`<div class="l">${this.icon(s.domain)}<span>${s.text}${s.severity !== 'info' ? html` <hxk-badge tone=${(SEVERITY[s.severity] || SEVERITY.info).tone}>${(SEVERITY[s.severity] || SEVERITY.info).label}</hxk-badge>` : nothing}</span>
+      <hx-board key="athena/noticed" arrange>
+        ${now.length ? html`<section class="card" data-block="now" data-name=${tr('Worth a look')} data-cells="6 1"><h2>${tr('Worth a look')}</h2>${now.map(s => html`<div class="l">${this.icon(s.domain)}<span>${s.text}${s.severity !== 'info' ? html` <hxk-badge tone=${(SEVERITY[s.severity] || SEVERITY.info).tone}>${(SEVERITY[s.severity] || SEVERITY.info).label}</hxk-badge>` : nothing}</span>
           ${s.page ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.host.navigate(s.page, {}, s.module)}>${tr('Open')}</hxk-button>` : nothing}</div>`)}</section>` : nothing}
-        ${links.length ? html`<section class="card"><h2>${tr('Things that go together')}</h2>${links.slice(0, 6).map(l => html`<div class="l">${this.icon()}<span>${this.together(l)}</span></div>`)}</section>` : nothing}
-      </div>
+        ${links.length ? html`<section class="card" data-block="links" data-name=${tr('Things that go together')} data-cells="6 1"><h2>${tr('Things that go together')}</h2>${links.slice(0, 6).map(l => html`<div class="l">${this.icon()}<span>${this.together(l)}</span></div>`)}</section>` : nothing}
+      </hx-board>
       <hxk-say placeholder=${tr('What have you noticed about how I sleep?')} .hints=${{ page: 'what I noticed' }}></hxk-say></div>`;
   }
 }

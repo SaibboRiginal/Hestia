@@ -275,3 +275,5 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 a muscle group with at least 3 hard sets today or yesterday rests, a workout that is mostly on one of his limits (`avoid`) waits, then comes the one whose muscles have been still the longest. Four days in a row,
 or already trained today: rest. Pure rules, each answer has its `reason`, `rest_day` and `choices[{id, name, why, ok}]`; `GET /next?wish=legs` (tool `fitness_next_workout`, `wish`) starts from the muscles he wants.
 The week page shows the reason and the other workouts, one tap to start; the step of the day says «if you like», and is not there on a rest day. A programme or a day he chose always wins.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page progress sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

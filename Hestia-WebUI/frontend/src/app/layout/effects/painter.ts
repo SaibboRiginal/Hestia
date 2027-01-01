@@ -1,4 +1,5 @@
 import { Falling, Ledge, STEP } from './engine';
+import { FLORA } from './flora';
 import { ART, Kind } from './shapes';
 
 /** Draws what the engine moves. Every piece is painted once on a small canvas and then only copied. */
@@ -17,8 +18,9 @@ function soft(core: number, dark: boolean): Art {
   spot(30, 29, 28, core, dark ? '232,243,255' : '255,255,255', 1);
   return c;
 }
-/** A leaf, a petal, a heart: its layers, then light from the upper left and shade below, so that it has a body. */
+/** Leaves and petals come from `flora.ts`; a heart, a star: its layers, then light from the upper left and shade below, so that it has a body. */
 function solids(kind: Exclude<Kind, 'snow'>): Art[] {
+  if (kind === 'leaves' || kind === 'petals') return FLORA[kind].map(paint => { const [c, g] = sheet(112); g.translate(56, 56); g.lineCap = g.lineJoin = 'round'; paint(g); return c; });
   const { shapes, tints } = ART[kind], n = Math.max(shapes.length * 2, tints.length);
   return Array.from({ length: n }, (_, i) => {
     const [c, g] = sheet(112), tint = tints[i % tints.length], colour = (v: number | string) => typeof v === 'number' ? tint[v] : v;

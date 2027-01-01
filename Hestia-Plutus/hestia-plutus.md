@@ -201,3 +201,5 @@ The recap piece says when, why and where for the payments written down by itself
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): the recap line of today says «Spent today», because «My day» shows it during the day too; the one of a past day has no day in it, the recap says which.
 
 - **What is open, for the assistant** (2027-01-01): the pages tell the site the expense open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page overview and statistics sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

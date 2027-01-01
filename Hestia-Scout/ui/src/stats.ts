@@ -17,13 +17,11 @@ export class ScoutStats extends HestiaElement {
   static styles = [...HestiaElement.styles, css`
     .head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
     .head select { margin-left: auto; }
-    .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
     table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
     th { text-align: left; font-weight: 500; color: var(--text-3); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
     td { padding: 7px 8px; border-bottom: 1px solid var(--border); } td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
     tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); }
     .back { display: inline-flex; align-items: center; gap: 4px; color: var(--text-2); cursor: pointer; font-size: 13px; background: none; border: 0; padding: 0; font: inherit; }
-    @media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
   `];
   constructor() { super(); this.s = null; this.city = ''; this.error = ''; }
   connectedCallback() {
@@ -47,21 +45,21 @@ export class ScoutStats extends HestiaElement {
         { label: tr('pl::Available'), value: num(s.available) }, { label: tr('Favourites'), value: num(s.favorites) },
         { label: tr('Average price'), value: compactEuro(s.avg_price) }, { label: tr('average €/m²'), value: s.avg_ppm2 ? num(s.avg_ppm2) : '—' },
       ]}></hxk-stat>
-      <div class="two">
-        <hxk-card heading=${tr("New houses per week")}>
+      <hx-board key="scout/stats" arrange>
+        <hxk-card data-block="weeks" data-name=${tr("New houses per week")} data-cells="6 1" heading=${tr("New houses per week")}>
           <hxk-chart type="bar" .labels=${s.weeks.map(w => w.label)} .series=${[{ name: tr('f.pl::New'), values: s.weeks.map(w => w.count) }]}></hxk-chart>
         </hxk-card>
-        <hxk-card heading=${tr("Listing states")}>
+        <hxk-card data-block="states" data-name=${tr("Listing states")} data-cells="6 1" heading=${tr("Listing states")}>
           ${s.by_status.length ? html`<hxk-chart type="donut" .labels=${s.by_status.map(b => b.label)}
               .series=${[{ name: tr('Listings'), values: s.by_status.map(b => b.count) }]}></hxk-chart>` : html`<hxk-state kind="empty"></hxk-state>`}
         </hxk-card>
-      </div>
-      ${this.city ? nothing : html`<hxk-card heading=${tr("Prices per city")}>
+      ${this.city ? nothing : html`<hxk-card data-block="prices" data-name=${tr("Prices per city")} data-cells="12 1" heading=${tr("Prices per city")}>
         ${s.price_by_city.length ? html`<table><thead><tr><th>${tr("City")}</th><th class="n">${tr("Houses")}</th><th class="n">${tr("Average price")}</th><th class="n">€/m²</th></tr></thead>
           <tbody>${s.price_by_city.map(c => html`<tr class="click" @click=${() => this.host.navigate('houses', { city: c.city })}>
             <td>${c.city}</td><td class="n">${c.count}</td><td class="n">${euro(c.avg_price)}</td><td class="n">${c.avg_ppm2 ? num(c.avg_ppm2) : '—'}</td></tr>`)}</tbody></table>`
           : html`<hxk-state kind="empty" text=${tr("The cities come from the addresses of the listings")}></hxk-state>`}
       </hxk-card>`}
+      </hx-board>
     </div>`;
   }
 }

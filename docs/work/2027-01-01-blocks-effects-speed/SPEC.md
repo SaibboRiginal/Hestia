@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (his real use of 1.2.0, go given on 2027-01-01) |
 | **Status** | Part 1 done · part 3: engine done, leaves and petals to be drawn better · part 2 to build |
 

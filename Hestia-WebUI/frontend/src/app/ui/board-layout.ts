@@ -8,7 +8,7 @@ export interface Cell { id: string; w: number; h: number; own: boolean; }
 export interface Spot extends Cell { x: number; y: number; }
 /** What a block asks for when nobody has touched it: «w h» on a computer, «w h» on a phone. */
 export type Wish = { id: string; w: number; h: number; pw: number; ph: number; fixed: '' | 'wide' | 'all' };
-/** As it is saved: [id, w, h, 1 when the height is the owner's]. */
+/** As it is saved: [id, w, h, 1 when the height is the owner's]; a height nobody chose follows the content. */
 export type Kept = [string, number, number, number?][];
 
 export const ROW = 48, MAX_H = 24;
@@ -40,7 +40,7 @@ export function arranged(blocks: Wish[], kept: unknown, cols: Cols): Cell[] {
   });
   return out;
 }
-export const keep = (cells: Cell[]): Kept => cells.map(c => c.own ? [c.id, c.w, c.h, 1] : [c.id, c.w, c.h]);
+export const keep = (cells: Cell[]): Kept => cells.map(c => c.own ? [c.id, c.w, c.h, 1] : [c.id, c.w, 1]);
 
 /** Each block in the first free place, in order: they never lie on each other and a small one fills a hole left above. */
 export function place(cells: Cell[], cols: Cols): Spot[] {

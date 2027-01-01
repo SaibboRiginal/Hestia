@@ -13,7 +13,6 @@ export class PlutusOverview extends HestiaElement {
     form: { state: true }, asked: { state: true }, envelope: { state: true }, days: { state: true } };
   declare s: any; declare items: any[]; declare m: any; declare month: string; declare only: string; declare form: boolean; declare asked: any; declare envelope: any; declare days: number;
   static styles = [...HestiaElement.styles, talkStyles, plutusStyles, css`
-    .split { display: grid; grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr); gap: 18px; align-items: start; } .r { display: grid; gap: 16px; }
     .env { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 14px; }
     .e { position: relative; overflow: hidden; min-height: 124px; padding: 14px 15px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; }
     .e:hover { border-color: var(--border-strong); } .e[aria-pressed=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
@@ -23,7 +22,6 @@ export class PlutusOverview extends HestiaElement {
     .e .u { font-size: 13.5px; color: var(--text-2); } .e.new { border-style: dashed; background: none; color: var(--text-2); align-items: center; justify-content: center; gap: 8px; font-weight: 600; grid-column: 1 / -1; min-height: 54px; flex-direction: row; }
     .only { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; } .only b { flex: 1; font-size: 16px; }
     .cm { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; } .cm span:first-child { flex: 1; min-width: 0; } .cm .d { color: var(--text-3); font-size: 13.5px; } .more { justify-self: center; margin-top: 12px; }
-    @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); } .r { order: -1; } }
     @media (max-width: 480px) { .env { grid-template-columns: 1fr 1fr; gap: 10px; } .e { min-height: 112px; padding: 11px 12px; } .e .n { font-size: 14px; gap: 7px; } .e .ic { width: 28px; height: 28px; } .e .q { font-size: 20px; } }
     @media (prefers-reduced-motion: reduce) { .e .fill { transition: none; } }
   `];
@@ -82,17 +80,17 @@ export class PlutusOverview extends HestiaElement {
   }
   private envelopes() {
     const s = this.s, rows = [...s.categories].sort((a: any, b: any) => Number(!!b.budget) - Number(!!a.budget));
-    return html`<div class="env">${rows.map((c: any) => this.tile(c))}
+    return html`<div class="env" data-block="envelopes" data-name=${tr('Budget')} data-cells="5 1">${rows.map((c: any) => this.tile(c))}
       <button class="e new" @click=${() => this.host.navigate('budget')}><hxk-icon name=${s.budget ? 'edit' : 'plus'} size="18"></hxk-icon>${s.budget ? tr('Change the envelopes') : tr('Prepare the envelopes')}</button></div>`;
   }
   private coming() {
     const s = this.s;
-    return s.coming.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('Still to come')}</h2>${s.coming.map((c: any) => html`<div class="cm"><span class="truncate">${c.merchant}</span><span class="d">${dayLabel(c.date)}</span><span class="amt">${money(c.amount, c.currency || s.currency)}</span></div>`)}</div>` : nothing;
+    return s.coming.length ? html`<div class="card" data-block="coming" data-name=${tr('Still to come')} data-cells="5 1"><h2 style="margin-bottom:6px">${tr('Still to come')}</h2>${s.coming.map((c: any) => html`<div class="cm"><span class="truncate">${c.merchant}</span><span class="d">${dayLabel(c.date)}</span><span class="amt">${money(c.amount, c.currency || s.currency)}</span></div>`)}</div>` : nothing;
   }
   /** Never added to the month: a dollar is not a euro. */
   private others() {
     const list = this.s.other_currencies || [];
-    return list.length ? html`<div class="card"><h2 style="margin-bottom:6px">${tr('In other currencies')}</h2>${list.map((o: any) => html`<div class="cm"><span class="truncate">${plural(o.count, 'transaction', 'transactions')}</span>
+    return list.length ? html`<div class="card" data-block="others" data-name=${tr('In other currencies')} data-cells="5 1"><h2 style="margin-bottom:6px">${tr('In other currencies')}</h2>${list.map((o: any) => html`<div class="cm"><span class="truncate">${plural(o.count, 'transaction', 'transactions')}</span>
       <span class="amt">${[o.spent ? money(o.spent, o.currency) : '', o.income ? money(o.income, o.currency, true) : ''].filter(Boolean).join(' · ')}</span></div>`)}
       <p class="small muted" style="margin:6px 0 0">${tr("I keep them apart: they don't count in the month's total.")}</p></div>` : nothing;
   }
@@ -100,7 +98,7 @@ export class PlutusOverview extends HestiaElement {
     const s = this.s, c = this.only && (s.categories.find((x: any) => x.id === this.only) ?? this.m?.categories.find((x: any) => x.id === this.only));
     const rows = c ? this.items.filter(t => t.category === c.id) : this.items;
     const dates = [...new Set(rows.map(t => t.date))], shown = rows.filter(t => dates.indexOf(t.date) < this.days);
-    return html`<div class="card">
+    return html`<div class="card" data-block="diary" data-name=${tr('Expenses')} data-cells="7 1">
       ${c ? html`<div class="only"><b>${tr('Only «{0}»', c.label)}</b><hxk-button size="sm" @click=${() => (this.envelope = { ...c, currency: s.currency })}>${c.budget ? tr('Change the amount') : tr('Set an amount')}</hxk-button>
         <hxk-button size="sm" variant="ghost" icon="x" @click=${() => (this.only = '')}>${tr('All')}</hxk-button></div>` : nothing}
       ${rows.length ? diary(this.host, shown, s.currency, t => (this.asked = t)) : html`<div class="empty">${c ? tr('Nothing here this month.') : tr('Nothing written this month.')}</div>`}
@@ -116,7 +114,7 @@ export class PlutusOverview extends HestiaElement {
         <div class="row"><hxk-button variant="ghost" icon="chevron-left" title=${tr('Month before')} @click=${() => this.shift(-1)}></hxk-button>
           <hxk-button variant="ghost" icon="chevron-right" title=${tr('Month after')} ?disabled=${!!s.days_left} @click=${() => this.shift(1)}></hxk-button></div>
         <hxk-button variant="primary" @click=${() => (this.form = true)}>${tr('Write an expense')}</hxk-button></hxk-hero>
-      <div class="split">${this.list()}<div class="r">${this.envelopes()}${this.coming()}${this.others()}</div></div>
+      <hx-board key="plutus/expenses" arrange>${this.envelopes()}${this.list()}${this.coming()}${this.others()}</hx-board>
       <hxk-say placeholder=${tr('I spent 12 euros at the bar…')} .hints=${{ page: 'expenses', month: s.month, ...(this.only ? { category: this.only } : {}) }}></hxk-say>
       ${this.form ? html`<plutus-tx-form .host=${this.host} .preset=${this.only} @close=${(e: CustomEvent) => { this.form = false; if (e.detail) void this.load(); }}></plutus-tx-form>` : nothing}
       ${this.asked ? html`<plutus-what .host=${this.host} .tx=${this.asked} @done=${(e: CustomEvent) => { this.asked = null; if (e.detail) void this.load(); }}></plutus-what>` : nothing}

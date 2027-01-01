@@ -1,9 +1,10 @@
 /**
- * The shapes of what falls on special days: leaves, petals, pumpkins, confetti, hearts, stars, computed or built from half an
- * outline and its mirror (snow needs none: soft round flakes). Pure functions (no Angular), tested in `tests/effects.test.mjs`.
+ * The shapes of what falls on special days: pumpkins, confetti, hearts, stars, computed or built from half an
+ * outline and its mirror (snow needs none: soft round flakes; leaves and petals: `flora.ts`). Pure functions (no Angular), tested in `tests/effects.test.mjs`.
  */
 export type Kind = 'snow' | 'leaves' | 'petals' | 'pumpkins' | 'confetti' | 'hearts' | 'stars';
-export type Solid = Exclude<Kind, 'snow'>;
+/** Made of outlines here; leaves and petals are painted in `flora.ts`. */
+export type Drawn = Exclude<Kind, 'snow' | 'leaves' | 'petals'>;
 /** One layer of a shape. A number is a colour of the piece's tint, a string is that colour. */
 export interface Part { d: string; fill?: number | string; line?: number | string; width?: number; opacity?: number; }
 
@@ -36,31 +37,6 @@ const polygon = (points: P[]) => 'M' + points.map(([x, y]) => `${n(x)} ${n(y)}`)
 const both = (d: string) => d + d.replace(/(-?[\d.]+) (-?[\d.]+)/g, (_, x, y) => `${n(-x)} ${y}`);
 
 // ── the shapes; tint = [body, shade, light] ───────────────────────────
-
-const LEAVES: Part[][] = [
-  // birch: small teeth do not show at this size, the veins do
-  [{ d: mirrored([0, -46], [[[22, -32], [30, 2], [0, 28]]]), fill: 0 }, { d: 'M0 -46C-22 -32 -30 2 0 28Z', fill: 2, opacity: 0.35 },
-    { d: 'M0 -38L0 47' + both('M0 14L15 0M0 0L17 -14M0 -14L13 -27'), line: 1, width: 2.4 }],
-  // oak
-  [{ d: mirrored([0, -47], [[[11, -47], [14, -37], [8, -32]], [[20, -36], [25, -22], [12, -17]], [[28, -20], [30, -2], [14, -1]],
-    [[25, 1], [22, 16], [8, 14]], [[5, 20], [3, 25], [0, 29]]]), fill: 0 },
-    { d: 'M0 -38L0 47' + both('M0 9L14 6M0 -5L19 -10M0 -20L15 -26'), line: 1, width: 2.4 }],
-  // maple
-  [{ d: mirrored([0, -48], [[[6, -35]], [[14, -38]], [[11, -17]], [[23, -29]], [[26, -22]], [[41, -25]], [[36, -13]], [[44, -7]], [[23, 10]], [[26, 17]], [[3, 14]], [[0, 15]]]),
-    fill: 0, line: 0, width: 3 }, { d: 'M0 -36L0 47' + both('M0 12L31 -15M0 12L18 11M0 -8L9 -24'), line: 1, width: 2.2 }],
-];
-
-const PETAL = mirrored([0, -31], [[[4, -37], [8, -43], [14, -42]], [[36, -24], [30, 22], [0, 44]]]);
-const PETALS: Part[][] = [
-  [{ d: PETAL, fill: 0 }, { d: mirrored([0, 0], [[[13, 6], [10, 30], [0, 44]]]), fill: 1, opacity: 0.55 },
-    { d: 'M0 34L0 -18' + both('M0 34C7 14 11 0 12 -20'), line: 2, width: 1.6, opacity: 0.8 }],
-  // seen from the side, curled
-  [{ d: 'M-6 -44C30 -30 32 18 2 44C-6 18 -20 -8 -6 -44Z', fill: 0 }, { d: 'M-6 -44C8 -20 12 14 2 44C-6 18 -20 -8 -6 -44Z', fill: 1, opacity: 0.6 }],
-  // a whole blossom, now and then
-  [{ d: [0, 72, 144, 216, 288].map(a => place(PETAL, 0.52, 25 * Math.sin(a * RAD), -25 * Math.cos(a * RAD), a)).join(''), fill: 0, line: 1, width: 1.2 },
-    { d: ellipse(0, 0, 8, 8), fill: 1 },
-    { d: [36, 108, 180, 252, 324].map(a => place('M0 -6L0 -15', 1, 0, 0, a)).join(''), line: '#eab308', width: 2.6 }],
-];
 
 const RIBS: Part[] = [
   { d: 'M-3 -24C-4 -34 -2 -40 6 -46L13 -42C7 -37 6 -32 7 -24Z', fill: '#4d7c0f' },
@@ -98,15 +74,13 @@ const STARS: Part[][] = [
   [{ d: star(46, 10, 4), fill: 0 }],
 ];
 
-/** Shapes and colours of every kind. */
-export const ART: Record<Solid, { shapes: Part[][]; tints: string[][] }> = {
-  leaves: { shapes: LEAVES, tints: [['#c2410c', '#7c2d12', '#fb923c'], ['#d97706', '#92400e', '#fcd34d'], ['#a3201d', '#641313', '#f87171'], ['#a16207', '#5f3a08', '#facc15'], ['#7c7a1c', '#48470f', '#d3d15a']] },
-  petals: { shapes: PETALS, tints: [['#f9a8d4', '#ec4899', '#fdf2f8'], ['#fbcfe8', '#f472b6', '#ffffff'], ['#fda4af', '#e11d48', '#fff1f2'], ['#f5d0fe', '#d946ef', '#ffffff']] },
+/** Shapes and colours of every drawn kind. */
+export const ART: Record<Drawn, { shapes: Part[][]; tints: string[][] }> = {
   pumpkins: { shapes: PUMPKINS, tints: [['#f97316', '#c2410c', '#fb923c'], ['#ea7a12', '#b0480b', '#fba042'], ['#f59e0b', '#c2670a', '#fbbf24']] },
   confetti: { shapes: CONFETTI, tints: [['#ef4444', '#991b1b', '#fecaca'], ['#f59e0b', '#b45309', '#fef3c7'], ['#22c55e', '#15803d', '#dcfce7'], ['#3b82f6', '#1d4ed8', '#dbeafe'], ['#a855f7', '#7e22ce', '#f3e8ff'], ['#ec4899', '#be185d', '#fce7f3']] },
   hearts: { shapes: HEARTS, tints: [['#e11d48', '#9f1239', '#ffe4e6'], ['#ec4899', '#be185d', '#fce7f3'], ['#fb7185', '#e11d48', '#fff1f2']] },
   stars: { shapes: STARS, tints: [['#f59e0b', '#b45309', '#fef3c7'], ['#eab308', '#a16207', '#fef9c3'], ['#fbbf24', '#d97706', '#fffbeb']] },
 };
 
-export const KINDS: Kind[] = ['snow', ...Object.keys(ART) as Solid[]];
+export const KINDS: Kind[] = ['snow', 'leaves', 'petals', ...Object.keys(ART) as Drawn[]];
 export const falls = (effect: string): effect is Kind => (KINDS as string[]).includes(effect);

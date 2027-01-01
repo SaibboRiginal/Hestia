@@ -97,7 +97,7 @@ public class WebUISettings
         UserSetting("webui.look.home", "Home", "object", new Dictionary<string, object?>(), 25,
             "Favourite cards of the home and order of the others: {favourites, order}.", oracle: "propose", group: "Look"),
         UserSetting("webui.look.boards", "Blocks of the pages", "object", new Dictionary<string, object?>(), 26,
-            "Place and size of the blocks of each page, for each width of the screen: {page: {4|8|12: [[block, width, height, own height]]}}.", group: "Look"),
+            "Place and size of the blocks of each page, for each width of the screen: page, then 4, 8 or 12 columns, then a list of block, width, height, own height.", group: "Look"),
     };
 
     private static Dictionary<string, object?> UserSetting(string key, string label, string type, object? def,

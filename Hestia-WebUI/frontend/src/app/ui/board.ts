@@ -15,9 +15,11 @@ type Store = { get(key: string): Record<string, unknown>; set(key: string, value
 type Hand = { id: string; how: 'move' | 'w' | 'h' | 'wh'; x: number; y: number; dx: number; dy: number; width: number; height: number; far: boolean; pointer: number };
 
 const CSS = `
-  :host { display: grid; gap: var(--board-gap, 14px); grid-auto-rows: minmax(${ROW}px, auto); position: relative; }
+  :host { display: grid; gap: var(--board-gap, 14px); grid-auto-rows: ${ROW}px; position: relative; }
   :host([hidden]) { display: none; }
-  ::slotted(*) { min-width: 0; min-height: 0; box-sizing: border-box; margin: 0 !important; }
+  ::slotted(*) { min-width: 0; min-height: 0; box-sizing: border-box !important; margin: 0 !important; }
+  ::slotted(:not([data-own])) { align-self: start; min-height: 100% !important; }
+  ::slotted([data-measure]) { min-height: 0 !important; }
   ::slotted([data-own]) { contain: size; overflow: auto; }
   ::slotted([data-held]) { z-index: 6; opacity: .92; }
   .f { position: relative; z-index: 5; border: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); border-radius: var(--board-round, 24px); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
@@ -56,8 +58,9 @@ export class BoardElement extends HTMLElement {
   private undo: string[] = [];
   private first = '';
   private told = '';
-  private sizes = new ResizeObserver(() => this.load());
-  private kids = new MutationObserver(() => this.load());
+  private sizes = new ResizeObserver(() => this.soon());
+  private kids = new MutationObserver(() => this.soon());
+  private asked = 0;
 
   constructor() {
     super();
@@ -73,7 +76,7 @@ export class BoardElement extends HTMLElement {
   connectedCallback(): void {
     BoardElement.all.add(this);
     this.sizes.observe(this);
-    this.kids.observe(this, { childList: true, subtree: false });
+    this.kids.observe(this, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'data-block', 'data-cells'] });
     window.addEventListener('pointermove', this.move); window.addEventListener('pointerup', this.drop); window.addEventListener('pointercancel', this.drop);
     this.load();
   }
@@ -104,18 +107,29 @@ export class BoardElement extends HTMLElement {
   /** Reads blocks and arrangement again, and draws. */
   load(): void {
     if (!this.isConnected || !this.clientWidth) return;
-    for (const n of this.children) this.kids.observe(n, { attributes: true, attributeFilter: ['hidden', 'data-block', 'data-cells'] });
     const cols = colsOf(this.clientWidth);
     if (cols !== this.cols) { this.undo = []; this.hand = null; }
     this.cols = cols;
     if (this.hand?.far) return;
+    this.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     this.cells = arranged(this.blocks().map(n => wish(n.dataset['block']!, n.dataset['cells'], n.dataset['fixed'])), this.kept()[cols], cols);
+    this.measure();
     this.draw();
+  }
+
+  /** Something inside changed: once for every frame, not at each word. */
+  private soon(): void { if (!this.asked) this.asked = requestAnimationFrame(() => { this.asked = 0; this.load(); }); }
+  /** A block whose height nobody chose takes the cells its content needs. */
+  private measure(): void {
+    const by = new Map(this.blocks().map(n => [n.dataset['block']!, n])), gap = parseFloat(getComputedStyle(this).rowGap) || 0;
+    const free = this.cells.filter(c => !c.own && by.has(c.id)).map(c => ({ c, n: by.get(c.id)! }));
+    for (const { c, n } of free) { this.sizes.observe(n); n.removeAttribute('data-own'); n.style.gridColumn = `span ${c.w}`; n.toggleAttribute('data-measure', true); }
+    for (const f of free) f.c.h = Math.min(400, Math.max(f.c.h, Math.ceil((f.n.offsetHeight + gap) / (ROW + gap) - .03)));
+    for (const { n } of free) n.removeAttribute('data-measure');
   }
 
   private draw(): void {
     const spots = place(this.cells, this.cols), by = new Map(this.blocks().map(n => [n.dataset['block']!, n]));
-    this.style.gridTemplateColumns = `repeat(${this.cols}, minmax(0, 1fr))`;
     for (const s of spots) {
       const n = by.get(s.id);
       if (!n) continue;
@@ -161,13 +175,10 @@ export class BoardElement extends HTMLElement {
     if (how === 'move' && e.pointerType === 'touch') this.wait = setTimeout(() => { this.hand = hand; this.begin(hand); navigator.vibrate?.(12); }, 180);
     else { this.hand = hand; if (e.pointerType === 'mouse') e.preventDefault(); f.focus({ preventScroll: true }); }
   }
-  /** From here it is a change: every block keeps the size it is seen with, so that only the one in the hand changes. */
+  /** From here it is a change, and it can be undone. */
   private begin(g: Hand): void {
     this.undo.push(JSON.stringify(this.kept()));
     if (this.undo.length > 40) this.undo.shift();
-    const gap = parseFloat(getComputedStyle(this).rowGap) || 0;
-    const tall = new Map([...this.frames.querySelectorAll<HTMLElement>('.f')].map(f => [f.dataset['id']!, f.getBoundingClientRect().height]));
-    this.cells = this.cells.map(c => c.own ? c : { ...c, h: Math.min(MAX_H, Math.max(c.h, Math.ceil(((tall.get(c.id) ?? 0) + gap) / (ROW + gap) - .05))) });
     g.far = true;
     this.draw();
   }

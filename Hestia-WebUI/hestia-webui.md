@@ -116,7 +116,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
     Favourites are `webui.look.home`, their place and size `webui.look.boards`; a long press (or right click) opens the quick actions, «Arrange» moves and resizes them on `<hx-board>`.
 - **`<hx-board key="…">`** (`ui/board.ts`, cells in `ui/board-layout.ts`, test `tests/board.test.mjs`): the one grid for blocks, 4 columns on a phone, 8 on a tablet, 12 on a computer, rows of 48 px. Children carry `data-block` (name), `data-cells="w h pw ph"`
   (computer, phone), `data-fixed`, `data-name`; while `editing` a block is dragged (on touch after a short hold, so the page still scrolls), pulled by the right or lower border or by the corner, moved with the arrows and resized with Shift + arrows; «Undo», «As it was at first», «Done».
-  Saved by width in `webui.look.boards`. A plain custom element: plugin pages use the tag as it is, with `arrange` for a button of its own.
+  Saved by width in `webui.look.boards`. A plain custom element: plugin pages use the tag as it is, with `arrange` for a button of its own: progress (training), statistics (wardrobe, houses, expenses), expenses of the month, mood of today and trend, home devices, what was noticed, activity of the models. A block nobody gave a height is measured and takes the rows its content needs, again when the content changes.
   - The card «My day» of the home shows the first three things of the path, in its order; the next one with an hour is always among them.
   - Look of the path (2027-01-01): cards left and right, as wide as their words; the dots leave the side of a card and come down on the next one (`.dots`, pure CSS, no fixed heights); green = done.
   - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
@@ -187,7 +187,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
   hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, **behind** the page (`z-index: -1`: the backdrop is painted on `html` alone, never over a card or a word), off with *riduci movimento*. What falls is
   `<hx-effects>` (`layout/effects/`, docs/work/2027-01-01-blocks-effects-speed), one engine for all of them: `engine.ts` (only positions: pieces, wind,
-  pointer and finger, what lies on the blocks), `painter.ts` (each piece painted once, then copied), `shapes.ts` (outlines and colours). It falls for as
+  pointer and finger, what lies on the blocks), `painter.ts` (each piece painted once, then copied), `shapes.ts` (outlines and colours), `flora.ts` (seven leaves and seven petals, painted with veins and light, none symmetric). It falls for as
   long as the home is open, about 26 steps a second, goes out while the owner writes and stops in a hidden tab. A block with `<hx-ledge />` inside lends its upper edge: snow piles up there,
   leaves and petals lie down, a pointer or a finger clears it. With no effect of the day the season's `decor.topping` falls. `EffectsService.falling` is the door for who moves in it: the pet
   leaves a trail, gets covered and shakes it off, jumps at a piece, the assistant pushes it aside and is glad when an edge is cleared. Every year changes amount, size and wind a little (`howOf`).
