@@ -954,6 +954,8 @@ browser had saved is taken once.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `<hx-toast-host>` and `<hx-dialog-host>` live in the root of the app (`app.component.ts`), so messages and questions show also outside the shell (guided setup, sign-in).
 
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): the places editor of the settings keeps the emoji a place got on the map of the houses (`icon`).
+
 ## Without network, causes, secrets (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 
 - **Everything ahead, on the site too**: `PluginsService.prepare()` no longer runs only in the phone app. It takes the bundles, the addresses
@@ -966,6 +968,8 @@ browser had saved is taken once.
   gives a `problem`, otherwise off, slow or broken. A page read while a part is starting asks again by itself (4, 8, 16… 60 s) and says so.
 - **Downloads**: one line everywhere (`core/progress.ts`: size in kB, MB or GB, percent, speed, time left, «Stopped» with its reason) and «Try again» beside it.
 - **Secrets**: `<hx-secret>` (`ui/secret.component.ts`) for every token, key and password: login, guided setup, backup, Telegram.
+- **The chat in a module's page**: `features/chat/page-chat.component.ts` (`hx-page-chat`) is the same chat and write box with a
+  conversation of its own; a module asks for it with `host.chat` (`features/plugins/plugins.service.ts`). It writes with the one writing bar below.
 
 ### One writing bar, steps to open, things under the answer, voice on the whole page (2027-01-01, dossier `docs/work/2027-01-01-usable-chat`)
 - **`<hx-write-bar [hint] [session] [context] [(text)] [(mode)] (sent)>`** (`features/chat/write-bar.component.ts`): the ONE place to write

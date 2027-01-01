@@ -116,7 +116,9 @@ def upsert_entity(entity: schemas.EntityUpsert, db: Session = Depends(database.g
 
     if db_entity:
         db_entity.status = entity.status
-        if db_entity.payload and entity.payload:
+        if entity.replace:
+            db_entity.payload, db_entity.embedding, db_entity.embedding_model = entity.payload, entity.embedding, entity.embedding_model
+        elif db_entity.payload and entity.payload:
             merged = dict(db_entity.payload)
             for key, new_val in entity.payload.items():
                 old_val = merged.get(key)
@@ -136,11 +138,11 @@ def upsert_entity(entity: schemas.EntityUpsert, db: Session = Depends(database.g
             db_entity.payload = merged
         else:
             db_entity.payload = entity.payload
-        if entity.embedding:
+        if entity.embedding and not entity.replace:
             db_entity.embedding = entity.embedding
             db_entity.embedding_model = entity.embedding_model
     else:
-        db_entity = models.EntityRecord(**entity.model_dump())
+        db_entity = models.EntityRecord(**entity.model_dump(exclude={"replace"}))
         db.add(db_entity)
 
     db.commit()

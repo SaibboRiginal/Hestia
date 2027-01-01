@@ -16,3 +16,5 @@
 | 9.5 | `test_email_send` | ⬜ |
 | 9.6 | `test_email_thread` | ⬜ |
 | 9.7 | `test_hub_commands_registered` | ⬜ |
+
+`tests/test_outbox.py` (`unit`) ✅ PASSING: also the reason of an email, on the card and not in the email.

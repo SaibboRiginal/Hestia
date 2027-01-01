@@ -130,7 +130,16 @@ Provider keys live only in Oracle (`ORACLE_KEY_<NAME>`). (Previously Scout embed
 | `GET` | `/api/ui/overview` | Numbers of the side bar, what the owner looks for, their places |
 | `PUT` | `/api/ui/wish` | What the owner looks for: `{towns, price_max, rooms_min, surface_min, must}` → settings `scout.wish.*` |
 | `POST/DELETE` | `/api/ui/listings/{key}/visit` | `{at}`: the visit on the house and in the calendar (agenda event `scout.visit.<key>`); DELETE removes both. Once past, the page says «The visit was on…» and offers a new one |
-| `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?}` |
+| `POST/DELETE` | `/api/ui/pins`, `/api/ui/pins/{id}` | The owner's pins (their saved places): name, emoji, address or a point touched on the map |
+| `POST` | `/api/scout/pins`, `/api/scout/pins/remove` | The same for the assistant: MCP tools `scout_pin_set`, `scout_pin_remove` |
+| `PUT` | `/api/ui/roads` | `{on}`: real distances (setting `scout.roads.enabled`) |
+| `GET` | `/api/ui/listings/{key}/roads` | The real way to the pins and to the nearest important services: `state` ok, off, no_position, error |
+| `PUT` | `/api/ui/tastes` | What counts for the owner: `{about, side}` with side plus, minus, neutral, or empty to forget. The assistant: `POST /api/scout/tastes`, MCP tool `scout_taste` |
+| `GET` | `/api/ui/listings/{key}/opinion` | The assistant's opinion: `state` ok, thinking (ask again), error |
+| `POST` | `/api/scout/unread-pages` | Agenda, every half hour: pages left behind are read when Atlas answers again |
+| `POST` | `/api/scout/opened-page` | A listing the owner opened in their own browser (`{url, html}`, from Atlas): read as it is, no page is opened. A known house is completed, another one joins the list without a notice, a rental is left out (the contract decides; without one, the price and the title) and the answer says so |
+| `POST` | `/api/scout/mark` | MCP tool `scout_mark`: `{house, mark?, visit_at?, note?}`; `note` = what the owner says of that house (`owner_note`) |
+| `POST` | `/api/scout/house` | MCP tool `scout_house`: `{house}` → every fact, the text, the owner's note, the kept opinion |
 | `POST/DELETE` | `/api/ui/listings/{key}/favorite` | Quick action "Preferita" and its undo |
 | `GET` | `/api/ui/stats?city=` | KPI, new per week (8), by status, price by city, cities |
 | `GET` | `/api/ui/quick/new` | Home chips: newest listings not yet marked |
@@ -382,7 +391,7 @@ check of the houses (`has_position`).
 
 `domain/wish.py` compares every listing with `scout.wish.*`, without a model: a check is `yes`, `no` or `ask` (the listing does not say).
 Town, price, rooms and surface decide `fits` (else the house is «left out», flag `outside`); the things in `must` only order. `ui_api.compare`
-adds the average €/m² of the town (three houses or more), the distance from the owner's places (`core/places_client.py`, Hecate through Hub)
+adds the average €/m² of the similar homes of the town (three or more, `domain/kinds.py: alike`)
 and the one line of the card. Price changes are kept in `payload.price_history` (`worker.runner.with_history`). Events to Hermes carry
 `wanted`; `core/alert.py` keeps the alert `scout-wish` (filter `wanted = true`) in step when the settings change, never at start.
 Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles), `listing.ts` (one house), `wish.ts` (sentence, window, side bar).
@@ -418,6 +427,38 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 
 **2026-12-31 (same dossier, v2.0)**: at the start Scout asks Archive to reopen the emails an older reader went through (`MAIL_READER`, raise it when a change finds more in an email). From those only photos and missing houses are taken, without notices, unless a new email holds the house too. The stop after three failed pages counts for each site (`event=atlas_circuit_breaker site=…`).
 
+## The page of one house (2026-12-31, dossier `docs/work/2026-12-31-all-listing-data` §8)
+
+- Facts first, each once and with its name (`domain/kinds.py: not_shown_yet`): no «Other» row. Photos open large. The text of the
+  listing is short, the whole of it on request.
+- `domain/kinds.py` tells a flat from a house. Prices are compared only between homes of the same kind, state and size, never
+  with an auction. 35% under the others is a question, not a bargain. A house on its own is not asked about lift or fees.
+- The ways (`roads`) are real ways by car and on foot from Hecate, never a straight line; a listing that gives only its town
+  has none. Off until the owner switches them on, because positions leave the home. The pins are rounded to about 100 metres.
+- Every site gives the same facts (`domain/house_facts.py`): its data, then its lines, then its text. The text is read once by
+  a model (`worker/text_facts.py`, use case `scout.listing_text`, ten houses a round, newest first); a value whose words are not
+  in the text is thrown away. `read` = field and words, `missing` = what nobody says.
+- Tastes (`scout.tastes.plus`, `.minus`, `.neutral`) move the reasons of the kept opinion when it is shown (`opinion.settled`) and are
+  given to the model for the next one. They change the opinion of every house, so each is written again when opened.
+- The opinion (`domain/opinion.py`, use case `scout.opinion`, list «Strong») comes after the facts: reasons for and against,
+  contradictions between data and text, what to ask. The model works beside the page (`OpinionWriter.think`), one call for
+  each house, kept in `payload.opinion` until a fact changes. Two different areas of land are found without a model.
+- `PAGE_READER` in `worker/extractor.py`: a page read by an older reader is read once more by itself.
+
+**2026-12-31**, listings the owner opens (same dossier, §10): the list «To complete» (`flag=to_complete`) has the houses known only from
+their email; there a touch opens the listing in the owner's browser, and the extension of Atlas hands the page over. A site that
+answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), the houses stay planned.
+
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Check emails» is a `LongJob`: `GET /api/ui/cycle` tells the step, how many emails out of how many, the new houses found, why it did not work and when it tries again; the page «Houses» draws it with `<hxk-job>` instead of a message that disappears. Each house of the lists is taken for use without network (`on_device(each=…)`).
+
+**In the page (2027-01-01)**: «Hide» on every card, row and listing, «Hidden» to see them again; closed sections show their main facts;
+«Let's talk about this house» is the site's chat (`host.chat`) with one conversation for each house; on the map a touch on a shop or a pin
+opens Google Maps, and the chosen house has its own button. A touch on a house of the map (or of the list beside it) asks `/api/ui/listings/{key}/roads` and shows its pins and
+nearest places; the second touch opens it.
+Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`): specs, rows and text together; «No» is an answer, silence is a question.
+
+**Houses that are deleted (2027-01-01)**: hidden ones after `scout.discarded.keep_days`; the ones whose listing answers 404/410 (`gone_at`,
+`_unavailable_http_status`) twice, a day apart (`_forget_gone`); words on the page only hide. When the owner opens one and the site answers so, it is hidden first
+(`gone_opened`). Favourites, visits and notes (`keeps`) stay on the page, marked as gone. The record becomes `forgotten`: address and date only.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): the houses told in chat carry `open` (the page of that house) and their picture, for the button under the answer.

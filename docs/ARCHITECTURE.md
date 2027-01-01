@@ -1009,3 +1009,5 @@ itself after a restart; the link to give for a phone is the site's `/connect` (2
 Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
 
 **Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Dossier `docs/work/2026-12-31-all-listing-data`.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): Hecate also owns the free map services (`/api/gateway/maps/around`, `/api/gateway/maps/find`: ways and nearest services from OpenStreetMap); Scout asks it through Hub, only when the owner agreed. An answer of a model that takes minutes is prepared beside the page: the module answers `thinking` and the page asks again.

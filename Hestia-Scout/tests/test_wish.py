@@ -88,7 +88,6 @@ class FakeAgenda:
 def page(monkeypatch):
     houses = [_house(1), _house(2, price=300000), _house(3, specs={"balcony_or_terrace": False}),
               _house(4, price=200000, price_history=[{"at": NOW.isoformat(), "price": 210000}])]
-    monkeypatch.setattr(ui_api, "saved_places", lambda: [{"name": "Work", "kind": "work", "lat": 45.58, "lon": 9.27}])
     monkeypatch.setattr(scout_settings, "wish", lambda: WISH)
     agenda, app = FakeAgenda(), FastAPI()
     app.include_router(ui_api.build_router(ui_api.ListingStore(FakeArchive(houses), "real_estate"), dict, dict, agenda))

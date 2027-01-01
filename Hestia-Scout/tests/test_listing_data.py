@@ -122,18 +122,180 @@ def _record(flag, days=None, status="active"):
     return {"entity_id": f"{flag}{days}", "status": status, "payload": {"user_flag": flag, **at}}
 
 
-def test_only_old_discarded_houses_leave(monkeypatch):
+class _Houses(_Vault):
+    """Archive with its houses: a payload is merged, or takes the place of the old one (``replace``)."""
+    def __init__(self, *records):
+        super().__init__()
+        self.rows = {r["entity_id"]: r for r in records}
+
+    def get_entity_map(self, domain, status="active", **_kw):
+        return {k: dict(r) for k, r in self.rows.items() if r["status"] == status}
+
+    def upsert_entity(self, body):
+        old = {} if body.get("replace") else self.rows.get(body["entity_id"], {}).get("payload") or {}
+        self.rows[body["entity_id"]] = {**body, "payload": {**old, **body["payload"]}}
+        return super().upsert_entity(body)
+
+
+def _worker(*records):
     from worker import runner
     w = runner.ScoutWorker.__new__(runner.ScoutWorker)
-    w.target_domain, w.vault = "d", _Vault()
-    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
-    w._hide_old_discarded([_record("discarded", 40), _record("discarded", 5), _record("favorite", 40), _record("discarded")])
-    assert [(b["entity_id"], b["status"], sorted(b["payload"])) for b in w.vault.sent] == [
-        ("discarded40", "inactive", []), ("discardedNone", "active", ["flagged_at"])]      # its time starts now
-    w.vault.sent.clear()
+    w.target_domain, w.vault, w._alive, w.geocoder = "d", _Houses(*records), {}, None
+    return w
+
+
+def test_only_old_discarded_houses_are_deleted(monkeypatch):
+    from worker import runner
+    rows = [_record("discarded", 40), _record("discarded", 5), _record("favorite", 40), _record("discarded"), _record("discarded", 50, "inactive")]
+    w = _worker(*rows)
     monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 0)
-    w._hide_old_discarded([_record("discarded", 400)])
-    assert not w.vault.sent                                 # 0 = never
+    w._forget_old_discarded([r for r in rows if r["status"] == "active"])
+    assert {k: r["status"] for k, r in w.vault.rows.items() if r["status"] == "forgotten"} == {}       # 0 = never
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
+    w._forget_old_discarded([r for r in rows if r["status"] == "active"])
+    gone = {k: r["payload"] for k, r in w.vault.rows.items() if r["status"] == "forgotten"}
+    assert sorted(gone) == ["discarded40", "discarded50"] and all(set(p) == {"url", "forgotten_at"} for p in gone.values())      # nothing else is kept
+    assert w.vault.rows["discardedNone"]["payload"]["flagged_at"]                          # its time starts now
+    assert runner.is_hidden(w.vault.rows["discarded40"])                                  # an email does not bring it back
+
+
+def test_a_house_put_back_meanwhile_is_not_deleted(monkeypatch):
+    from worker import runner
+    read = _record("discarded", 40)
+    w = _worker({**read, "payload": {**read["payload"], "user_flag": "none"}})
+    monkeypatch.setattr(runner.scout_settings, "get_int", lambda *_a: 30)
+    w._forget_old_discarded([read])
+    assert w.vault.rows["discarded40"]["status"] == "active"
+
+
+DAYS = 86400
+
+
+def _site(monkeypatch, *answers):
+    """Atlas answers these pages, one after the other: (status, html) or None."""
+    from core.atlas_client import FetchResult
+    from worker import extractor
+    left = list(answers)
+
+    class Atlas:
+        def fetch_html(self, url, timeout_seconds=0):
+            said = left.pop(0)
+            return said and FetchResult(html=said[1], url=url, final_url=url, fetch_method="t", http_status=said[0])
+    extractor._refused.clear()
+    monkeypatch.setattr(extractor, "_get_atlas", lambda: Atlas())
+    return left
+
+
+HOUSE_PAGE = '<strong class="price">200.000 €</strong><div class="info-features"><span>80 m²</span><span>3 locali</span></div><div class="comment">Il box non è più disponibile</div>'
+CHANGED_PAGE = '<div class="new-x">200.000 €</div><div class="new-y">Bella casa, il box non è più disponibile</div>'
+GONE_PAGE = (404, "<p>x</p>")
+OUT = {"url": IDE, "listing_status": "sold", "_unavailable_http_status": 404}
+
+
+@pytest.mark.parametrize("before, ago, other_opens, answer, ends", [
+    ({}, 2, True, GONE_PAGE, "forgotten"),
+    ({"user_flag": "discarded"}, 2, True, GONE_PAGE, "forgotten"),
+    ({"_unavailable_http_status": 0}, 2, True, GONE_PAGE, "inactive"),               # the first time it was only words: a day from now
+    ({}, 0.5, True, GONE_PAGE, "inactive"),                                          # the second look is a day later
+    ({}, 2, False, GONE_PAGE, "inactive"),                                           # the site says it of every listing
+    ({"user_flag": "favorite"}, 2, True, GONE_PAGE, "inactive"),
+    ({"visit_at": "2020-01-01T10:00:00+01:00"}, 2, True, GONE_PAGE, "inactive"),     # a visit already done
+    ({"owner_note": {"text": "Bella", "at": "x"}}, 2, True, GONE_PAGE, "inactive"),
+    ({}, 2, True, (200, "<p>Annuncio rimosso</p>"), "inactive"),                     # words never delete
+    ({}, 2, True, (200, CHANGED_PAGE), "inactive"), ({}, 2, True, (200, "<p>Case in zona</p>"), "inactive"),       # no house: not back either
+    ({}, 2, True, (403, "<p>x</p>"), "inactive"), ({}, 2, True, (503, "<p>x</p>"), "inactive"), ({}, 2, True, None, "inactive"),
+    ({}, 2, True, (200, HOUSE_PAGE), "active"),                                      # it is there again
+])
+def test_a_listing_is_deleted_only_when_the_site_answers_twice_that_it_is_not_there(monkeypatch, before, ago, other_opens, answer, ends):
+    import time
+    from urllib.parse import urlparse
+    w = _worker({"entity_id": IDE, "status": "inactive", "payload": {**OUT, "gone_at": time.time() - ago * DAYS, **before}})
+    w._alive = {urlparse(IDE).netloc: time.time()} if other_opens else {}
+    _site(monkeypatch, answer)
+    w._forget_gone()
+    assert w.vault.rows[IDE]["status"] == ends
+    if ends == "active":
+        assert w.vault.rows[IDE]["payload"]["listing_status"] == "unknown" and not w.vault.rows[IDE]["payload"]["gone_at"]
+
+
+def test_with_the_site_closed_the_second_look_stops_after_three(monkeypatch):
+    import time
+    from urllib.parse import urlparse
+    w = _worker(*({"entity_id": f"{IDE}{n}", "status": "inactive", "payload": {**OUT, "url": f"{IDE}{n}", "gone_at": time.time() - 2 * DAYS}} for n in range(6)))
+    w._alive = {urlparse(IDE).netloc: time.time()}
+    left = _site(monkeypatch, *[None] * 6)
+    w._forget_gone()
+    assert len(left) == 3
+
+
+@pytest.mark.parametrize("status, html, blocked, out, by_http", [
+    (404, "<p>x</p>", False, True, True), (410, "<p>x</p>", False, True, True), (404, "<p>x</p>", True, False, False), (403, "<p>x</p>", True, False, False),
+    (500, "<p>x</p>", False, False, False), (451, "<p>Annuncio non più disponibile</p>", False, False, False),
+    (200, "<p>L'annuncio che cerchi non è più disponibile</p>", False, True, False),
+    (200, "<p>Il servizio non è più disponibile</p>", False, False, False),          # maintenance
+    (200, HOUSE_PAGE, False, False, False), (200, CHANGED_PAGE, False, False, False),       # words of the description, also when the site changes its page
+])
+def test_what_counts_as_gone(status, html, blocked, out, by_http):
+    from core.atlas_client import FetchResult
+    from worker import extractor
+    page = FetchResult(html=html, url=IDE, final_url=IDE, fetch_method="t", http_status=status, blocked=blocked)
+    extractor._refused.clear()
+    said = extractor.enrich_payload_from_listing({"url": IDE, "title": "Casa", "price": 200000}, page=page)
+    assert (bool(said.get("gone_at")), said.get("_unavailable_http_status") in extractor.GONE_HTTP, said.get("listing_status") == "sold") == (out, by_http, out)
+    assert bool(said.get("house_read_at")) is (html == HOUSE_PAGE)          # only then the site is believed to be open
+    extractor._refused.clear()
+
+
+def test_a_listing_the_owner_finds_gone_is_hidden_first_and_deleted_later():
+    import time
+    from worker import runner
+    w = _worker({"entity_id": IDE, "status": "active", "payload": {"url": IDE, "title": "Casa"}},
+                {"entity_id": IMM, "status": "active", "payload": {"url": IMM, "visit_at": "2099-01-01T10:00:00+01:00"}})
+    assert (w.gone_opened(IDE), w.gone_opened(IDE), w.gone_opened(IMM), w.gone_opened("https://x.test/1")) == ("hidden", "hidden", "kept", "unknown")
+    house, visit = w.vault.rows[IDE], w.vault.rows[IMM]
+    assert (house["status"], house["payload"]["user_flag"], house["payload"]["title"]) == ("active", "discarded", "Casa") and house["payload"]["flagged_at"]
+    assert (visit["status"], visit["payload"]["listing_status"], visit["payload"].get("user_flag")) == ("active", "sold", None)
+    assert runner.not_gone(house["payload"])["user_flag"] == "none"         # opened again and it is there: among the others
+    house["payload"]["gone_at"] = time.time() - 2 * DAYS
+    assert w.gone_opened(IDE) == "deleted" and house is not w.vault.rows[IDE] and w.vault.rows[IDE]["status"] == "forgotten"
+
+
+def test_a_gone_house_the_owner_puts_back_stays():
+    from ui_api import ListingStore
+    from worker import runner
+    w = _worker({"entity_id": IDE, "status": "active", "payload": {"url": IDE, "title": "Casa"}})
+    w.gone_opened(IDE)
+    w.vault.get_entity_records = lambda *_a, **_k: list(w.vault.rows.values())
+    store = ListingStore(w.vault, "d")
+    from domain.listing_key import listing_key
+    assert store.patch(listing_key(IDE), {"user_flag": "none"})["status"] == "unknown"
+    back = w.vault.rows[IDE]["payload"]
+    assert not runner.is_gone(back) and back["listing_status"] not in runner.GONE
+
+
+def test_a_gone_house_with_a_visit_or_a_note_stays_on_the_page(monkeypatch):
+    """One whole round: the site answers 404 to all of them, only the plain one leaves the page."""
+    from worker import runner
+    base = {"title": "Casa", "price": 1, "location": {"lat": 1.0, "lon": 1.0}, "page_reader": 99}
+    mine = {"visit": {"visit_at": "2099-01-01T10:00:00+01:00"}, "note": {"owner_note": {"text": "Bella"}}, "love": {"user_flag": "favorite"},
+            "hidden": {"user_flag": "discarded", "flagged_at": "2099-01-01"}, "plain": {}}
+    w = _worker(*({"entity_id": f"{IDE}{k}", "domain": "d", "status": "active", "created_at": "2026-12-01", "payload": {**base, "url": f"{IDE}{k}", **v}} for k, v in mine.items()))
+    w.brain = w.status_updater = None
+    w.vault.get_entity_records = lambda *_a, **_k: [dict(r) for r in w.vault.rows.values()]
+    w.vault.cleanup_entities = lambda *_a, **_k: {}
+    monkeypatch.setattr(runner, "enrich_payload_from_listing", lambda p, **_k: {**p, "gone_at": 1, "_unavailable_http_status": 404, "listing_status": "sold"})
+    monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
+    monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: True))
+    monkeypatch.setattr(runner.ScoutWorker, "_publish_entity_event", lambda *_a, **_k: True)
+    w.reconcile_entities()
+    w.reconcile_entities()
+    assert {k: w.vault.rows[f"{IDE}{k}"]["status"] for k in mine} == {"visit": "active", "note": "active", "love": "active", "hidden": "active", "plain": "inactive"}
+    assert {r["payload"]["listing_status"] for r in w.vault.rows.values()} == {"sold"}
+
+
+def test_the_kind_of_home_is_read_in_the_title_when_the_site_gives_it_only_there():
+    from domain.kinds import type_in
+    assert (type_in("Trilocale in vendita in Via Prova"), type_in("Villetta in vendita"), type_in("Via Prova 1")) == ("Trilocale", "Villetta", "")
 
 
 def test_a_hidden_house_is_not_new_again(monkeypatch):
@@ -169,7 +331,7 @@ def test_the_page_gets_the_energy_class_once_and_says_if_the_listing_was_read():
               "characteristics": {"Classe energetica": "C (IPE non indicato)", "Cantina": "sì"},
               "media": {"images": [f"https://x.test/{i}.jpg" for i in range(30)], "plans": ["javascript:x"]}}}
     view = ui_api.detail_view(record)
-    assert view["energy_class"] == "C" and view["characteristics"] == {"Cantina": "sì"}
+    assert view["energy_class"] == "C" and view["cellar"] is True and view["characteristics"] == {}
     assert len(view["images"]) == 30 and view["plans"] == [] and view["page_read"] is False
 
 
@@ -286,8 +448,11 @@ def test_a_site_that_blocks_does_not_stop_the_other(monkeypatch):
 
         def cleanup_entities(self, *_a, **_k):
             return {}
+
+        def get_entity_map(self, *_a, **_k):
+            return {}
     w = runner.ScoutWorker.__new__(runner.ScoutWorker)
-    w.target_domain, w.vault, w.geocoder = "d", Vault(), None
+    w.target_domain, w.vault, w.geocoder, w._alive = "d", Vault(), None, {}
     monkeypatch.setattr(runner, "enrich_payload_from_listing", page)
     monkeypatch.setattr(runner, "enrich_payload_geolocation", lambda payload, _geo: payload)
     monkeypatch.setattr(runner.ScoutWorker, "enable_listing_enrichment", property(lambda self: True))

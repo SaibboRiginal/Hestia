@@ -42,6 +42,7 @@ class EntityUpsert(BaseModel):
     embedding: Optional[List[float]] = Field(
         None, description="The mathematical vector for RAG")
     embedding_model: Optional[str] = Field(None, description="Model that made the vector")
+    replace: bool = Field(False, description="The payload takes the place of the stored one (and of its vector) instead of being merged: how a module deletes what it knew")
 
 
 def _vector_to_list(value):
