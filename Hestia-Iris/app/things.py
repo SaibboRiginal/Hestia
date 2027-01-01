@@ -224,7 +224,9 @@ class Things:
     def view(t: dict) -> dict:
         """``state`` = where it is now; ``path`` = the steps known, with their day."""
         path = [{"stage": s, "on": t[DAY_OF[s]]} for s in ("ordered", "paid", "shipped", "delivered", "returned", "refunded") if t.get(DAY_OF[s])]
-        arriving = any(m["stage"] == "arriving" for m in t["mails"])
+        arriving = next((m["day"] for m in reversed(t["mails"]) if m["stage"] == "arriving"), "")
+        if arriving and not t.get("delivered_on"):
+            path.append({"stage": "arriving", "on": t.get("expected") or arriving})
         state = next((s for s in ("refunded", "returned", "delivered") if t.get(DAY_OF[s])), "arriving" if arriving else "shipped" if t.get("shipped_on") else "paid" if t.get("paid_on") else "ordered")
         return {**{k: v for k, v in t.items() if k not in ("orders", "parcels")}, "order_id": (t.get("orders") or [""])[0], "tracking": (t.get("parcels") or [""])[0], "path": path, "state": state}
 

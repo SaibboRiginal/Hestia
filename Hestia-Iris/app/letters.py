@@ -19,7 +19,6 @@ import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from email.utils import parseaddr
 from typing import Any, Callable
 from urllib.parse import quote
 
@@ -27,7 +26,7 @@ from hestia_common import i18n, identity, mail_text
 from hestia_common.i18n import t as tr
 from hestia_common.module_kit import HubError, Store, StoreUnavailable, now_iso, parse_dt
 
-from dispatch import header_match
+from dispatch import header_match, split_sender
 
 logger = logging.getLogger("hestia_iris.letters")
 
@@ -72,8 +71,11 @@ nothing. Never invent facts, times, prices or promises he did not give."""
 
 def person(header: str) -> tuple[str, str]:
     """«"Anna Rossi" <anna@x.it>» → (Anna Rossi, anna@x.it)."""
-    name, address = parseaddr(header or "")
-    return (name.strip().strip('"') or address.split("@")[0] or header or "?"), address
+    name, address = split_sender(header)
+    name = name.strip().strip('"')
+    if "@" in name:                                  # an address written as its own name: the house it writes from
+        name = name.rsplit("@", 1)[1].split(".")[-2 if name.rsplit("@", 1)[1].count(".") else 0].capitalize()
+    return (name or address.split("@")[0] or header or "?"), address
 
 
 def _json(raw: str) -> dict:
@@ -108,6 +110,7 @@ class Letters:
         self.synced_at = ""
         self._last = 0.0
         self.on_sorted: Callable[[], Any] = lambda: None
+        self.on_synced: Callable[[], Any] = lambda: None
         self._sync_lock, self._sort_lock = threading.Lock(), threading.Lock()
 
     # ── keeping the list ─────────────────────────────────────────────────────
@@ -193,6 +196,7 @@ class Letters:
                 logger.info("event=letters_first_month mails=%d", len(whole))
             self.problem, self.synced_at, self._last = "", now_iso(), time.monotonic()
             self.sort()
+            self.on_synced()
             return True
         except LookupError as exc:
             self.problem = str(exc)

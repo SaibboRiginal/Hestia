@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html as html_lib
 import json
 import logging
 import os
@@ -166,8 +167,13 @@ def _build_service(name: str, version: str, creds):
         if not hasattr(local, "http"):
             local.http = google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60))
         return HttpRequest(local.http, *args, **kwargs)
-    return build(name, version, http=google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60)),
-                 requestBuilder=request, cache_discovery=False)
+    other = os.getenv("GOOGLE_API_URL", "").strip()       # the stand-in of the test bench (tools/cloud_test/fake_gmail.py); empty = Google's own
+    service = build(name, version, http=google_auth_httplib2.AuthorizedHttp(creds, http=httplib2.Http(timeout=60)),
+                    requestBuilder=request, cache_discovery=False, **({"client_options": {"api_endpoint": other}} if other else {}))
+    if other:                                              # Google's library always sends many calls at once over https
+        from googleapiclient.http import BatchHttpRequest
+        service.new_batch_http_request = lambda callback=None: BatchHttpRequest(callback=callback, batch_uri=f"{other.rstrip('/')}/batch")
+    return service
 
 
 class GoogleCalendarProvider(AbstractCalendarProvider):
@@ -751,6 +757,7 @@ class GoogleMailProvider:
         body = mail_text.read(plain, html)
         if mail_text.looks_html(plain) and not html:
             html = plain
+        words = mail_text.tidy(html_lib.unescape(detail.get("snippet") or "")).replace("\n", " ")      # Gmail gives its first words written for a web page
         return {
             "id": detail.get("id", ""),
             "message_id": headers.get("message-id", ""),
@@ -761,8 +768,8 @@ class GoogleMailProvider:
             "reply_to": headers.get("reply-to", ""),
             "date": headers.get("date", ""),
             "created_at": created,
-            "snippet": detail.get("snippet", ""),
-            "body": body or detail.get("snippet", ""),
+            "snippet": words,
+            "body": body or words,
             **({"html": html, "files": _gmail_files(payload)} if full else {}),
             "labels": list(detail.get("labelIds") or []),
             "direction": "inbound",

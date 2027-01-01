@@ -84,7 +84,12 @@ class MailWatcher:
         try:
             history_id = self.state.get("history_id")
             if not history_id:
-                self.state.update(history_id=gmail.current_history_id(), last_ok=started.isoformat(),
+                now_id = gmail.current_history_id()
+                if not self.push([], "first"):           # just linked: Iris reads back the past on her own
+                    self.state["last_error"] = "iris_unreachable"
+                    self._save()
+                    return {"status": "error", "error": "iris_unreachable", "new": 0}
+                self.state.update(history_id=now_id, last_ok=started.isoformat(),
                                   last_error=None, last_new=0)
                 self._save()
                 logger.info("event=mail_watch_initialized history_id=%s", self.state["history_id"])

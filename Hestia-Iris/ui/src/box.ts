@@ -130,16 +130,16 @@ export class IrisEmail extends HestiaElement {
   }
   private reader(phone: boolean) {
     const id = this.open;
-    if (!id) return this.pinned && !phone ? html`<div class="pane mail" data-perch="off"><hxk-empty icon="mail" heading=${tr('Choose an email')}>${tr('It opens here and stays beside the list.')}</hxk-empty></div>` : nothing;
+    if (!id) return this.pinned && !phone ? html`<div class="pane mail" data-perch="read"><hxk-empty icon="mail" heading=${tr('Choose an email')}>${tr('It opens here and stays beside the list.')}</hxk-empty></div>` : nothing;
     const mail = html`<iris-mail .host=${this.host} .ctx=${this.ctx} mail=${id} box=${this.box} ?pinned=${this.pinned} ?wide=${this.wide} @close=${() => this.show('')} @pin=${() => this.pin()} @wide=${() => (this.wide = !this.wide)} @changed=${(e: CustomEvent) => this.did(e.detail)}></iris-mail>`;
     return phone ? html`<dialog aria-label=${tr('The email')} @cancel=${(e: Event) => { e.preventDefault(); this.show(''); }}>${mail}</dialog>`
-      : html`<section class="pane mail ${this.pinned ? '' : `over ${this.wide ? 'wide' : ''}`}" data-perch="off" aria-label=${tr('The email')}>${mail}</section>`;
+      : html`<section class="pane mail ${this.pinned ? '' : `over ${this.wide ? 'wide' : ''}`}" data-perch="read" aria-label=${tr('The email')}>${mail}</section>`;
   }
   render() {
     const [title, sub] = this.heading(), list = this.seen(), phone = narrow(), people = [...new Map((this.items ?? []).filter(m => m.address).map(m => [m.address, m])).values()];
     return html`<div class="wrapper"><div class="top"><h1>${title}${sub && !(phone && this.box !== 'email') ? html`<small>${sub}</small>` : nothing}</h1>${theirs(this.problem) ? nothing : html`<hxk-button variant="primary" icon="edit" @click=${() => (this.writing = true)}>${tr('v::Write')}</hxk-button>`}</div>
       ${this.problem && this.items && !this.items.length ? trouble(this.host, this.problem, () => void this.load(), this.fix) : html`${troubleLine(this.host, this.problem, this.fix)}${this.d && !this.d.may_change && this.box === 'email' ? html`<div class="card warn"><hxk-icon name="info" size="18"></hxk-icon><span>${tr('I can read your emails but not change them: what you mark as read here stays unread in Gmail.')}</span><hxk-button size="sm" @click=${() => this.host.openConnection('hecate.google', true)}>${tr('Link Google again')}</hxk-button></div>` : nothing}${this.chips()}
-      <div class="both ${this.pinned && !phone ? 'pin' : ''}"><div class="pane" data-perch="off">${this.bar(list)}<div class="scr">${this.items === undefined ? html`<hxk-state kind="loading"></hxk-state>`
+      <div class="both ${this.pinned && !phone ? 'pin' : ''}"><div class="pane" data-perch="read">${this.bar(list)}<div class="scr">${this.items === undefined ? html`<hxk-state kind="loading"></hxk-state>`
         : list.length ? repeat(list, m => m.id, m => this.row(m)) : html`<hxk-state kind="empty" text=${this.q ? tr('No email with these words') : tr('Nothing here.')}></hxk-state>`}
         ${this.more ? html`<div style="text-align:center;margin-top:8px"><hxk-button variant="ghost" ?loading=${this.busy} @click=${() => { this.limit += 50; void this.load(); }}>${tr('Show more')}</hxk-button></div>` : nothing}</div></div>${this.pinned || phone ? this.reader(phone) : nothing}</div>
         ${this.pinned || phone ? nothing : this.reader(false)}`}

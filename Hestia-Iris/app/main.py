@@ -519,6 +519,7 @@ letters = Letters(Store(Hub(HUB_API_URL), "iris-store", name="iris"), Hub(HUB_AP
                   pictures=lambda: settings.get("iris.pictures.senders") or [])
 things = Things(letters.store, letters._ask, letters._full, group=lambda x: letters._rule(x).get("group") or "", tell=dispatcher.ring_things)
 letters.on_sorted = things.read
+letters.on_synced = dispatcher.catch_up
 outbox = Outbox(_hub_call)
 
 
@@ -578,6 +579,9 @@ def email_incoming(req: IncomingRequest):
 
 def _new_letters(messages: list[dict], matched: dict[str, str]) -> None:
     try:
+        if not messages:                             # the mailbox was just linked: the last month, now
+            letters.sync(force=True)
+            return
         letters.store.refresh()
         if letters.take(messages, matched):
             letters.sort()

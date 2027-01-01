@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import threading
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -26,6 +27,7 @@ logger = logging.getLogger("hestia_iris.dispatch")
 
 MATCH_FIELDS = ("senders", "subject_contains", "labels", "queries")
 DEFAULT_BACKFILL_DAYS = 7
+AT_ONCE = 50
 
 HubCall = Callable[..., tuple[int, Any]]   # (service, method, path, *, body=None, query=None, timeout=...) → (status, payload)
 
@@ -57,8 +59,14 @@ def fingerprint(rule: dict) -> str:
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 
+def split_sender(header_from: str) -> tuple[str, str]:
+    """(name, address). «service@shop.it <service@shop.it>» without quotes is read too: the standard reader refuses it."""
+    m = re.fullmatch(r"\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*", header_from or "")
+    return (m[1].strip().strip('"'), m[2]) if m and "@" in m[1] else parseaddr(header_from or "")
+
+
 def sender_address(header_from: str) -> str:
-    return (parseaddr(header_from or "")[1] or header_from or "").strip().lower()
+    return (split_sender(header_from)[1] or header_from or "").strip().lower()
 
 
 def sender_matches(address: str, senders: list[str]) -> bool:
@@ -119,6 +127,7 @@ class Dispatcher:
         self.stats: dict[str, Any] = {"incoming_batches": 0, "incoming_messages": 0, "unmatched": 0,
                                       "last_incoming_at": None, "last_source": None}
         self._lock = threading.RLock()
+        self._filling: set[str] = set()
 
     # ── storage (Archive iris-store) ─────────────────────────────────────────
     def load(self, force: bool = False) -> bool:
@@ -175,9 +184,13 @@ class Dispatcher:
                             last_ring=(current or {}).get("last_ring"),
                             created_at=(current or {}).get("created_at") or _now().isoformat())
                 if current and all(current.get(k) == v for k, v in data.items()):
+                    if int(current.get("owed") or 0) > 0:
+                        backfill.append(sid)
                     continue
-                # matched otherwise, or wanted from further back than what was given
-                if not current or current.get("fingerprint") != fp or data["backfill_days"] > int(current.get("backfill_days") or 0):
+                # matched otherwise, or wanted from further back than what was given; ``owed`` stays until the mailbox was really read
+                new = not current or current.get("fingerprint") != fp or data["backfill_days"] > int(current.get("backfill_days") or 0)
+                data["owed"] = data["backfill_days"] if new else int(current.get("owed") or 0)
+                if data["owed"] > 0:
                     backfill.append(sid)
                 self.subs[sid] = {**data, "id": sid}
                 writes.append({"id": sid, "owner": owner, "data": data})
@@ -340,24 +353,57 @@ class Dispatcher:
         days = int(days if days is not None else sub.get("backfill_days", DEFAULT_BACKFILL_DAYS))
         if days <= 0:
             return {"status": "ok", "found": 0, "stored": 0}
-        since = _now() - timedelta(days=days)
-        rows: dict[str, dict] = {}
-        failed = False
-        for q, check_headers in gmail_query(sub):
-            found = self._hecate_search(q, since)
-            if found is None:
-                failed = True
-                continue
-            for m in found:
-                if m.get("id") and (not check_headers or header_match(sub, m)):
-                    rows[m["id"]] = m
-        result = self.deliver(sub, list(rows), rows=rows, source="backfill") if rows else {"stored": 0}
-        logger.info("event=mail_backfill owner=%s key=%s days=%d found=%d stored=%d", sub["owner"], sub["key"],
-                    days, len(rows), result["stored"])
-        out = {"status": "error" if failed and not rows else "ok", "found": len(rows), "stored": result["stored"], "days": days}
+        with self._lock:
+            if sid in self._filling:
+                return {"status": "ok", "found": 0, "stored": 0, "days": days}
+            self._filling.add(sid)
+        try:
+            since, ids, failed = _now() - timedelta(days=days), [], False
+            for q, check_headers in gmail_query(sub):
+                found = self._all(q, since, sub if check_headers else None)
+                failed = failed or found is None
+                ids += [i for i in found or [] if i not in ids]
+            stored = 0
+            for i in range(0, len(ids), AT_ONCE):           # oldest first: an order comes before its delivery
+                got = self.deliver(sub, ids[i:i + AT_ONCE], source="backfill")
+                stored += got["stored"]
+                failed = failed or got["stored"] + got["dropped"] < len(ids[i:i + AT_ONCE])
+            if not failed and days >= int(sub.get("owed") or 0) and sid in self.subs and sub.get("owed"):
+                sub["owed"] = 0
+                self._write([{"id": sid, "owner": sub["owner"], "data": {k: v for k, v in sub.items() if k != "id"}}])
+        finally:
+            with self._lock:
+                self._filling.discard(sid)
+        logger.info("event=mail_backfill owner=%s key=%s days=%d found=%d stored=%d complete=%s", sub["owner"], sub["key"],
+                    days, len(ids), stored, str(not failed).lower())
+        out = {"status": "error" if failed and not ids else "ok", "found": len(ids), "stored": stored, "days": days}
         if out["status"] == "error":
             out["error"] = tr("I can't read the mailbox: check in Connections that Google is linked")
         return out
+
+    def _all(self, q: str, since: datetime, sub: dict | None) -> list[str] | None:
+        """Ids of every mail the search finds, however many, oldest first; with ``sub`` only those whose headers match it."""
+        status, payload = self.hub("hecate", "GET", "api/gateway/email/ids", query={"q": q, "since": since.date().isoformat()}, timeout=90)
+        if not status or status >= 400 or not isinstance(payload, dict) or payload.get("status") == "error":
+            logger.warning("[🔄] event=iris_backfill_search_failed q=%s status=%s fallback=next_look", q, status)
+            return None
+        ids = list(reversed(payload.get("ids") or []))
+        if not sub:
+            return ids
+        good: set[str] = set()
+        for i in range(0, len(ids), 100):
+            status, payload = self.hub("hecate", "POST", "api/gateway/email/headers", body={"ids": ids[i:i + 100]}, timeout=90)
+            if not status or status >= 400 or not isinstance(payload, dict):
+                return None
+            good |= {m["id"] for m in payload.get("messages") or [] if m.get("id") and header_match(sub, m)}
+        return [i for i in ids if i in good]
+
+    def catch_up(self) -> int:
+        """Past mails still owed to somebody (the mailbox was not linked, or Google was away, when they were asked): now it can be read."""
+        owed = [s["id"] for s in self.list() if int(s.get("owed") or 0) > 0]
+        for sid in owed:
+            self.backfill(sid, int(self.subs[sid]["owed"]))
+        return len(owed)
 
 
 def _parse(value: Any) -> datetime:
