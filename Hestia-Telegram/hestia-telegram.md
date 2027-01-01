@@ -370,3 +370,7 @@ The list of the assistant's planned things counts the repetitions of an entry (`
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: `ui.reason(answer)` gives the sentence of a failed call (from `problem` or from the module), `ui.error` no longer adds «try again» by itself.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): supplements are taken by group with one button («Taken» on the notice and in «Nutrition»); the guided questions of `food_supplement` ask the moments and the group, those of `food_diet` the target weight and the intolerances.
+
+## Computers (2027-01-01)
+
+The code that links a computer says where to write it: the page `/link` of the site, on that computer (dossier `docs/work/2027-01-01-everything-from-the-page`).

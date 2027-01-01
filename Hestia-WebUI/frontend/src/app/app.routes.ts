@@ -15,6 +15,8 @@ export const routes: Routes = [
   { path: 'welcome', redirectTo: 'setup' },
   // No guard: the microphone is missing also on a device that is still asking to enter.
   { path: 'secure', loadComponent: () => import('./features/connection/secure-page.component').then(m => m.SecurePageComponent), title: tr('Safe address · {assistant}') },
+  // No guard: the computer to link writes only its code and is never a recognised device.
+  { path: 'link', data: { alone: true }, loadComponent: () => import('./features/computers/link-computer.component').then(m => m.LinkComputerComponent), title: tr('Link a computer · {assistant}') },
   {
     path: '',
     component: ShellComponent,
@@ -29,7 +31,9 @@ export const routes: Routes = [
       { path: 'calendar', redirectTo: '/p/chronos/agenda' },
       { path: 'download', loadComponent: () => import('./features/downloads/downloads-page.component').then(m => m.DownloadsPageComponent), title: tr('Downloads · {assistant}') },
       { path: 'updates', loadComponent: () => import('./features/updates/updates-page.component').then(m => m.UpdatesPageComponent), title: tr('Updates · {assistant}') },
-      { path: 'machines', loadComponent: () => import('./features/machines/machines-page.component').then(m => m.MachinesPageComponent), title: tr('Machines · {assistant}') },
+      { path: 'computers', loadComponent: () => import('./features/computers/computers-page.component').then(m => m.ComputersPageComponent), title: tr('Computers and phones · {assistant}') },
+      { path: 'computers/link', loadComponent: () => import('./features/computers/link-computer.component').then(m => m.LinkComputerComponent), title: tr('Link a computer · {assistant}') },
+      { path: 'machines', redirectTo: 'computers' },
       { path: 'connections', loadComponent: () => import('./features/connections/connections-page.component').then(m => m.ConnectionsPageComponent), title: tr('Connections · {assistant}') },
       { path: 'connection', loadComponent: () => import('./features/connection/connection-page.component').then(m => m.ConnectionPageComponent), title: tr('Connection · {assistant}') },
       { path: 'devices', loadComponent: () => import('./features/devices/devices-page.component').then(m => m.DevicesPageComponent), title: tr('Devices and access · {assistant}') },

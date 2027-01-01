@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { ArrivingComponent } from '../../layout/arriving.component';
 import { FormsModule } from '@angular/forms';
 import { marked } from 'marked';
 import { Router, RouterLink } from '@angular/router';
@@ -41,7 +42,7 @@ function store(key: string, value: string): void {
  */
 @Component({
   selector: 'app-setup-page',
-  imports: [TrPipe, ...UI, FormsModule, RouterLink, ConnectionsComponent, PluginOutletComponent, AssistantTextComponent],
+  imports: [TrPipe, ArrivingComponent, ...UI, FormsModule, RouterLink, ConnectionsComponent, PluginOutletComponent, AssistantTextComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="bar">
@@ -91,6 +92,7 @@ function store(key: string, value: string): void {
     }
 
     <main class="scroll">
+      <hx-arriving />
       <div class="col" [class.wide]="screen() === 'models'">
         @if (!state()) {
           <div class="center">

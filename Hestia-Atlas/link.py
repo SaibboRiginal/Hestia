@@ -5,7 +5,7 @@ A whole satellite (``install.ps1 -Join``) needs Docker and stops the other Hesti
 the same link, pairing code and key included, but its small Hub runs beside Atlas without Docker, on ports of its own: a
 whole Hestia on the same computer keeps working.
 
-    python link.py hestia.local      ask for the pairing code (System → Machines on the central home) and link
+    python link.py hestia.local [CODE]   link with the code of the page «Computers and phones» (asked when it is missing)
     python host.py                   from then on starts Atlas and its small Hub together
     python link.py --remove          take it off again
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import getpass
 import json
+import locale
 import os
 import shutil
 import socket
@@ -28,12 +29,22 @@ from pathlib import Path
 
 import host
 
+sys.path.insert(0, str(host.ROOT.parent / "Hestia-Shared"))
+from hestia_common import i18n  # noqa: E402 - Python's own library is enough for it
+
 HUB = host.ROOT.parent / "Hestia-Hub"
 SHARED = host.ROOT.parent / "Hestia-Shared"
 CENTRAL_PORT, LOCAL_PORT, LAN_PORT = 19031, 19041, 19042
 RULE = "Hestia Atlas link"
 NAME = "Hestia - Atlas"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def tr(text: str, *values) -> str:
+    """In the language of the page that made the file (``HESTIA_LANG``), else of this computer."""
+    lang = os.environ.get("HESTIA_LANG") or (locale.getlocale()[0] or "")
+    code = "it" if lang.lower().startswith("ital") else lang[:2].lower()      # Windows says «Italian_Italy»
+    return i18n.t(text, *values, lang=code or "en")
 
 
 def saved() -> dict:
@@ -102,7 +113,7 @@ def only_mine(file: Path) -> None:
     done = subprocess.run(["icacls", str(file), "/inheritance:r", "/grant:r", f"{getpass.getuser()}:F"],
                           capture_output=True)
     if done.returncode:
-        print(f"Other accounts of this computer may still read {file}.")
+        print(tr("Other accounts of this computer may still read {0}.", file))
 
 
 def firewall_rule(central: str) -> str:
@@ -133,7 +144,7 @@ def start_with_windows() -> bool:
             winreg.SetValueEx(key, NAME, 0, winreg.REG_SZ, f'"{exe}"')
             kept = winreg.QueryValueEx(key, NAME)[0] == f'"{exe}"'
     except OSError as exc:
-        print(f"Windows or your antivirus did not let Atlas start by itself: {exc}")
+        print(tr("Windows or your antivirus did not let it start by itself: {0}", exc))
         return False
     subprocess.Popen([str(exe)], cwd=host.ROOT, close_fds=True)
     return kept
@@ -157,9 +168,9 @@ def set_up(central: str) -> bool:
     door = as_administrator(f"del /q \"{old_shortcut()}\" & netsh advfirewall firewall delete rule name=\"{RULE}\" & "
                             f"{firewall_rule(central)}")
     if not door:
-        print("Windows did not add the firewall rule: the central home may not reach Atlas.")
+        print(tr("The Yes of Windows is missing: {assistant} cannot reach this computer yet."))
     if old_shortcut().exists():
-        print(f"The old start is still there, your antivirus may hold it: {old_shortcut()}")
+        print(tr("The old start is still there, your antivirus may hold it: {0}", old_shortcut()))
     return start_with_windows() and door
 
 
@@ -176,9 +187,15 @@ def remove() -> int:
     done = not saved() or as_administrator(f"netsh advfirewall firewall delete rule name=\"{RULE}\"")
     if done:                            # kept otherwise: it is how the next try knows there is a rule to take away
         (host.DATA / "link.json").unlink(missing_ok=True)
-    print("Atlas is off this computer. Take this machine off in System > Machines too, then you can delete its folder."
-          if done else "The firewall rule is still there: try again and press Yes.")
+    print(tr("Done: this computer no longer helps {assistant}. Unlink it in the page «Computers and phones» too, then you can delete this folder.")
+          if done else tr("The Yes of Windows is missing: try again and press Yes."))
     return 0 if done else 1
+
+
+def left_out(folder: str, names: list[str]) -> set[str]:
+    """What the copy of Python does without."""
+    unused = {"site-packages", "test", "__pycache__"} | ({"doc", "tcl", "scripts"} if Path(folder) == Path(sys.base_prefix) else set())
+    return {n for n in names if n.lower() in unused}
 
 
 def own_python() -> Path | None:
@@ -186,8 +203,9 @@ def own_python() -> Path | None:
     home = host.ROOT.parent / "python"
     if Path(sys.base_prefix) == home:
         return None
-    if not (home / "python.exe").exists():
-        shutil.copytree(sys.base_prefix, home, ignore=shutil.ignore_patterns("site-packages", "Doc", "tcl", "test", "__pycache__", "Scripts"))
+    # ``Lib/venv/scripts`` makes the module's environment: only the ``Scripts`` at the top is left out (Windows tells no capitals apart).
+    if not (home / "python.exe").exists() or not (home / "Lib/venv/scripts").exists():
+        shutil.copytree(sys.base_prefix, home, ignore=left_out, dirs_exist_ok=True)
     python = home / "python.exe"
     # Without the packages of this computer it has no pip, that ``program`` needs: Python brings its own, nothing is downloaded.
     clean = {**os.environ, "PYTHONNOUSERSITE": "1"}
@@ -202,25 +220,25 @@ def main(argv: list[str]) -> int:
         return 0 if start_with_windows() else 1
     if argv == ["--remove"]:
         return remove()
-    if len(argv) != 1:
+    if len(argv) not in (1, 2):
         print(__doc__)
         return 1
     if host.WINDOWS and (python := own_python()):
         return subprocess.call([str(python), str(host.ROOT / "link.py"), *argv])
     with host.log_file() as log:
         if not host.prepare(log):
-            print(f"Atlas could not be prepared: see {host.DATA / 'atlas.log'}")
+            print(tr("Something did not download: check the internet connection and open the file again. Details: {0}", host.DATA / "atlas.log"))
             return 1
     if host.WINDOWS:
         own_program()
-    code = input("Pairing code (6 digits, from System > Machines): ")
+    code = argv[1] if len(argv) == 2 else input(tr("Code (6 digits, from the page «Computers and phones»): "))
     try:
         link = join(argv[0], code)
     except urllib.error.HTTPError as exc:
-        print("Wrong or expired code: ask for a new one." if exc.code == 403 else f"Refused: error {exc.code}.")
+        print(tr("The code is wrong, used or expired: take a new one in the page.") if exc.code == 403 else tr("{assistant} refused the link (error {0}).", exc.code))
         return 1
     except OSError as exc:
-        print(f"I cannot reach {argv[0]}: {exc}")
+        print(tr("I cannot reach {0}: check that it is on and on the same network.", argv[0]))
         return 1
     file = host.DATA / "link.json"
     file.touch(mode=0o600)              # before the key is in it: nobody else of this computer reads it
@@ -229,15 +247,14 @@ def main(argv: list[str]) -> int:
         only_mine(file)
     file.write_text(json.dumps(link), encoding="utf-8")
     if not host.WINDOWS:
-        print("Linked. Now start Atlas: python host.py")
+        print(tr("Linked. To start: python host.py"))
         return 0
-    print("Now Windows asks once to let the central home reach Atlas: press Yes.")
+    print(tr("Windows now asks to let {assistant} reach this computer: press Yes."))
     if not set_up(argv[0]):
-        print("Linked, but not everything is set: open link.bat again and press Yes.")
+        print(tr("Linked, but something is missing: open link.bat and press Yes."))
         return 1
-    print("Linked. Atlas is running and starts by itself with Windows, without a window (see data/atlas.log).")
-    print("Your antivirus may stop it, because it opens your browser by itself: if it does, allow this folder only,")
-    print(f"nothing wider: {host.ROOT.parent}")
+    print(tr("Linked. It is on, and it starts by itself with Windows, without a window."))
+    print(tr("If your antivirus stops it, allow only this folder: {0}", host.ROOT.parent))
     return 0
 
 

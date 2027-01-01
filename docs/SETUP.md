@@ -7,6 +7,15 @@
 
 ## Installer
 
+**One command, then a page.** The terminal asks only the password of the computer (Linux, Mac), once, and prints the address of a
+page: `http://localhost:19099`, or from another device of the home the same port and the code written there (a Raspberry
+without a screen). The page asks one thing at a time, with the answer already chosen for that computer: language, a new home or one that
+helps another (address and code), where the models come from, folder; where Hestia already is, update or start from
+nothing. Docker arrives while you answer. Then it shows how far it is; the base comes first, so you can talk and go on
+with the setup while the other modules arrive. A problem is shown there with its button (internet missing: it tries again
+by itself; another Hestia on; Windows to restart). Closed or switched off halfway: the same command goes on with the same answers.
+`--update`, `--no-page` / `-NoPage`, `--no-browser` or no terminal (a script) = no page, everything told in the terminal.
+
 `install.ps1` (Windows; `Install-Hestia.cmd` is its double-click launcher) and `install.sh` (Linux; macOS only on the
 simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, 14 for an always-on home, 8 where Hestia already runs, internet, virtualization,
 free ports: a busy one is named with what holds it, and another Hestia already on is offered to be stopped) → git → WSL2 + Docker Desktop (Windows) / Docker Engine + compose (Linux) → Ollama on the host (no model: the
@@ -23,8 +32,9 @@ inside a throwaway `python:3.12-slim` container: random `HESTIA_DB_PASSWORD` on 
 | `--lang en\|it` / `-Lang en\|it` | language of the messages; default the computer's (Italian when it is in Italian, otherwise English); `HESTIA_LANG` does the same for `irm \| iex` |
 | `--uninstall` / `-Uninstall` | stop and remove the containers, data kept; add `--purge` / `-Purge` (type DELETE, or the word in your language) to delete data too. What was downloaded (modules, models, voices) stays, and a new install uses it again; `--downloads` / `-Downloads` deletes that as well |
 | `--dry-run` / `-DryRun`, `--no-browser` / `-NoBrowser` | print the steps only · do not open the browser |
+| `--models none` / `-Models none` | no program for local models on this computer: only online services (a re-run keeps it) |
 | `--role all\|central\|satellite` / `-Role` | everything here (default) · always-on home without training (its voice uses cloud services or light local ones) · only voice and training, near a video card (a re-run keeps the role) |
-| `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (code from Sistema → Macchine on the central one) |
+| `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (the page «Computers and phones» of the central one makes a file with everything inside). `-Helper` (Windows): only reads sites and listings for it, no Docker |
 
 **Where the downloads go.** On Linux one folder, `/var/lib/hestia-downloads`, outside Hestia's own: `ollama` (the models,
 when Hestia installed Ollama; those already on the computer are moved there), `voice` (listening and voice models), `claude`
@@ -67,8 +77,8 @@ on the automatic sign-in of the system for a restart without you). What you save
 is made on the computer every 8 minutes when something changed, and if a power cut ruins them they come back from it.
 
 **Più macchine (central + satellites).** On the always-on machine (a Pi, a mini PC) install with `--role central`;
-on the PC with the video card open Sistema → **Macchine** → «Link a machine» on the central one and paste the
-command it shows on the PC (`… --join CODE --central IP`, code valid 10 minutes). The PC then runs only voice and
+on the PC with the video card open Connections → **Computers and phones** → «Link a computer»: it gives a file to open with two
+clicks, or a code to write on the other computer (valid twelve hours, once); on Mac and Linux one line to paste. The PC then runs only voice and
 model training plus a small Hub that passes everything to the central one, and on Windows Atlas (web search and house
 listings with the PC's Edge, only while the PC is on); its Ollama listens on the home network
 (Linux: systemd drop-in, ufw opened to the LAN for 11434/19031; Windows: `OLLAMA_HOST=0.0.0.0` for the user,
@@ -76,7 +86,7 @@ answer «Allow» if Windows asks). «Use its graphics card» runs the brain's lo
 off its parts show «Unavailable» and the central's own copy (if any) answers. «Unlink» revokes it. Never open
 these ports on the router.
 
-**Da fuori casa.** Sistema → Macchine → «From outside home» → *Attiva* (or the same screen in the guided setup, or
+**Da fuori casa.** Connections → Computers and phones → «From outside home» → *Attiva* (or the same screen in the guided setup, or
 from Telegram): Hephaestus starts a `cloudflared` quick tunnel container (`hestia_tunnel`, no Cloudflare account)
 pointing at the WebUI and shows its `https://….trycloudflare.com` address. From that address Hestia always asks the
 login; at home nothing changes. The address changes when the tunnel restarts (the WebUI reads the new one by itself
@@ -137,7 +147,7 @@ The guided setup («Benvenuto», after the installer) writes these for you; by h
 | Backup on Google Drive | the passphrase, in the guided setup, step Backup (keep it in a password manager too: without it the backups cannot be opened) + *Google Drive API* enabled and scope `drive.file` on the Google OAuth app | Then WebUI → Impostazioni → Sistema → Archivio → Backup → «Link Google Drive». Terminal: `python tools/hestia_backup.py list / restore / undo`. Details: [`Hestia-Archive/hestia-archive.md`](../Hestia-Archive/hestia-archive.md). |
 | Home Assistant («Home») | WebUI → **Connections** → Home Assistant: address + long-lived access token, «Test» | Not linked = the house is simply not connected. [`Hestia-Lares/hestia-lares.md`](../Hestia-Lares/hestia-lares.md). |
 | Images («Images») | WebUI → **Connections** → ComfyUI: its address (+ optional key), «Test» shows video card and models | A model in ComfyUI's `checkpoints` folder is enough; own workflows can be uploaded from the WebUI. [`Hestia-Apollo/hestia-apollo.md`](../Hestia-Apollo/hestia-apollo.md). |
-| Garmin, Android phone as a sensor | WebUI → **Connections** → Garmin (password never stored) / Android phone («Create the phone's key», then Tasker/MacroDroid); Garmin also «Link Garmin» from Telegram | [`Hestia-Hecate/hestia-hecate.md`](../Hestia-Hecate/hestia-hecate.md). |
+| Garmin, an Android phone that says when you are at home | WebUI → **Connections** → Garmin (password never stored) / Know when I am at home (links to paste in MacroDroid, free); Garmin also «Link Garmin» from Telegram | [`Hestia-Hecate/hestia-hecate.md`](../Hestia-Hecate/hestia-hecate.md). |
 | Strata on the PC with the graphics card | In the PC's firewall: let only the Hestia computer reach Strata. Then switch on the sharing on the local network in Strata. In Hestia: WebUI → **Modelli** → Connect → the PC's address → Search. An API key is optional: with the firewall rule it is not needed; without the rule, set one before sharing | Give the PC a fixed address in the router. With the PC off, the next model of each list answers. The memory search needs a model of its own (Strata has none). |
 | llama-server (saved chat context) | `LLAMACPP_MODELS_DIR`, `LLAMACPP_MODEL` in the root `.env`, then compose profile `llamacpp` | Optional; first in the local chains when running. |
 | Outlook calendar | WebUI → **Connections** → Outlook: the Microsoft app's client ID, then the code on Microsoft's page | Same file. |

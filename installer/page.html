@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hestia</title>
+<!-- The page of the installation, on every system (docs/work/2027-01-01-everything-from-the-page §3.2). Served by server.py or
+     server.ps1, before anything else exists: one file, nothing from outside. Texts are English, translated with installer.tsv. -->
+<style>
+:root{--ink:#0e1f26;--soft:#47606a;--accent:#0f8f84;--line:#d5e1e5;--card:#ffffffd9;--on:#fff;--bg:#eef5f7;--foot:#fbfdfd;--warn:#a8650a;--warnbg:#fffaf1;--glow:#0f8f8424;--glow2:#3b6ea51f}
+@media (prefers-color-scheme:dark){:root{--ink:#e6f0f2;--soft:#9fb5bc;--accent:#3cc2b4;--line:#2b3f46;--card:#16262cd9;--on:#1a2e35;--bg:#0d181c;--foot:#101e23;--warn:#e0a04a;--warnbg:#2a2214;--glow:#3cc2b41c;--glow2:#3b6ea52b}}
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:radial-gradient(ellipse at 12% 8%,var(--glow),transparent 55%),radial-gradient(ellipse at 88% 92%,var(--glow2),transparent 60%),var(--bg);min-height:100dvh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:18px 26px;font-weight:600}
+header i{width:24px;height:24px;border-radius:50%;border:3px solid var(--accent);display:grid;place-items:center}header i::after{content:"";width:9px;height:9px;border-radius:50%;background:#3b62e0}
+main{flex:1;width:min(600px,100% - 36px);margin:0 auto;padding:12px 0 28px;display:flex;flex-direction:column;gap:12px}
+h1{font-size:28px;font-weight:600;letter-spacing:-.3px;line-height:1.2}p{color:var(--soft)}p.top{margin-bottom:6px}
+.k{font:inherit;color:inherit;text-align:left;width:100%;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+button.k{cursor:pointer}.k>span:nth-of-type(2){flex:1;min-width:0;overflow-wrap:anywhere}.k b{display:block;font-weight:600}.k small{font-size:14px;color:var(--soft)}
+.k[aria-checked=true]{border-color:var(--accent);background:var(--on)}.k.now{border-color:var(--accent)}main>.k.done,main>.k.now,main>.k.later{padding:8px 14px}.k.warn{border-color:var(--warn);background:var(--warnbg)}
+.ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;flex:none;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}.warn .ic{color:var(--warn);background:color-mix(in srgb,var(--warn) 14%,transparent)}
+.r{width:20px;height:20px;border-radius:50%;border:2px solid var(--soft);flex:none}[aria-checked=true] .r{border:6px solid var(--accent)}
+.b{font:inherit;font-weight:600;min-height:44px;border:1px solid transparent;border-radius:13px;padding:10px 20px;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+@media (prefers-color-scheme:dark){.b{color:#06211e}}
+.b.g{background:var(--on);color:var(--ink);border-color:var(--line)}.b:disabled{opacity:.5;cursor:default}
+[hidden]{display:none!important}.done{opacity:.75}.later{opacity:.5}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 50%,transparent);outline-offset:2px}
+label{display:flex;flex-direction:column;gap:5px;font-weight:600}input{font:inherit;color:inherit;background:var(--on);border:2px solid var(--line);border-radius:13px;padding:11px 14px;width:100%}
+input.code{font-size:28px;letter-spacing:6px;font-weight:600}.err{color:var(--warn);font-weight:600}
+.row{display:flex;gap:10px;flex-wrap:wrap}ul{padding-left:20px;color:var(--soft)}details{color:var(--soft)}
+footer{background:var(--foot);border-top:1px solid var(--line);padding:12px 26px;display:flex;align-items:center;gap:14px;position:sticky;bottom:0}
+footer>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}footer small{font-size:14px;color:var(--soft)}footer small b{color:var(--ink)}
+.bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--accent);border-radius:5px;transition:width .6s}.stop .bar i{background:var(--warn)}
+@media (max-width:560px){footer{flex-wrap:wrap;padding:12px 18px}footer>div{flex-basis:100%}footer .b{flex:1}}
+</style>
+<header><i></i>Hestia</header>
+<main id="main" aria-live="polite"></main>
+<footer id="foot" hidden><div><small id="what"></small><div class="bar"><i id="fill" style="width:0"></i></div></div><button class="b g" id="back" hidden></button><button class="b" id="next" hidden></button></footer>
+<script>
+const $ = id => document.getElementById(id), main = $('main');
+const ICONS = {home:'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',link:'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  cloud:'M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.6A3.8 3.8 0 0 1 17.5 18z',host:'M3 4h18v6H3zM3 14h18v6H3zM7 7h.01M7 17h.01',laptop:'M5 5h14v10H5zM2 19h20',
+  folder:'M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z',refresh:'M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5',
+  trash:'M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6',alert:'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z',check:'M20 6 9 17l-5-5',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'};
+let words = {}, lang = 'en', facts = null, state = null, at = 0, shown = '', lost = 0;
+const a = {kind:'new', role:'', models:'', dir:'', central:'', code:'', sure:false};
+const t = (s, ...v) => v.reduce((o, x, i) => o.replaceAll(`{${i}}`, x), words[s] || s);
+function el(tag, props = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e && k !== 'role' ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null)); return e; }
+function icon(name) { const s = el('span', {className:'ic'}); s.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[name]}"/></svg>`; return s; }
+async function ask(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method:'POST', headers:{'Content-Type':'application/json','X-Hestia':'1'}, body:JSON.stringify(body)});
+  const out = await r.json().catch(() => ({})); return {status:r.status, ...out};
+}
+const title = (h, p) => [el('h1', {textContent:h}), p ? el('p', {className:'top', textContent:p}) : null];
+function choice(key, value, name, big, small, extra) {
+  const on = a[key] === value;
+  return el('button', {className:'k', type:'button', role:'radio', 'aria-checked':String(on), onclick:() => { a[key] = value; extra?.(); draw(true); }},
+    icon(name), el('span', {}, el('b', {textContent:big}), el('small', {textContent:small})), el('span', {className:'r'}));
+}
+function input(key, label, props = {}) { const i = el('input', {value:a[key], autocomplete:'off', spellcheck:false, ...props, oninput:e => { a[key] = e.target.value; buttons(); }, onkeydown:e => { if (e.key === 'Enter' && !$('next').disabled) $('next').click(); }}); return el('label', {}, label, i); }
+
+// ── the questions, one at a time ──────────────────────────────────────────
+const here = () => [facts.board || facts.name, t('{0} GB of memory', facts.ram), t('{0} GB free', facts.free)].filter(Boolean).join(' · ');
+const QUESTIONS = [
+  {id:'lang', draw:() => [...title(t('Which language do we speak?')), ...Object.entries(facts.languages).map(([c, n]) =>
+      el('button', {className:'k', type:'button', role:'radio', 'aria-checked':String(lang === c), onclick:async () => { await ask('/language', {lang:c}); await texts(c); draw(true); }},
+        el('span', {className:'ic', textContent:c.toUpperCase()}), el('span', {}, el('b', {textContent:n})), el('span', {className:'r'})))]},
+  {id:'kind', when:() => facts.existing, draw:() => [...title(t('I am already on this computer'), facts.dir),
+      choice('kind', 'update', 'refresh', t('Update or repair'), t('Your data and your settings stay.')),
+      choice('kind', 'erase', 'trash', t('Start from nothing'), t('Memories, chats, settings and accounts are deleted. There is no way back.')),
+      a.kind === 'erase' ? el('label', {style:'flex-direction:row;align-items:center;gap:12px'}, el('input', {type:'checkbox', checked:a.sure, style:'width:22px;height:22px;flex:none', onchange:e => { a.sure = e.target.checked; buttons(); }}), t('Yes, delete everything')) : null],
+    ok:() => a.kind !== 'erase' || a.sure},
+  {id:'role', when:() => a.kind !== 'update', draw:() => [...title(t('Where do I live?'), t('A place that stays on, where I keep your data.')),
+      choice('role', facts.small ? 'central' : 'all', 'home', t('On this computer'), here()),
+      choice('role', 'satellite', 'link', t('I already live elsewhere: this computer helps me'), t('I ask you for the code you see there.'))]},
+  {id:'link', when:() => a.kind !== 'update' && a.role === 'satellite', draw:() => [...title(t('Link to the other Hestia'), t('Open the other one, «Link a computer»: you see the address and the code.')),
+      input('central', t('Address'), {placeholder:'hestia.local'}), input('code', t('Code'), {className:'code', inputMode:'numeric', maxLength:12})],
+    ok:() => a.central.trim() && a.code.replace(/\D/g, '').length >= 4},
+  {id:'models', when:() => a.kind !== 'update' && a.role !== 'satellite', draw:() => [...title(t('Where do my models come from?'), t('They are what lets me understand and answer. You choose which ones afterwards.')),
+      choice('models', 'none', 'cloud', t('Only from online services'), facts.gpu ? t('Some are free. Nothing to download here.') : t('Advised here: no graphics card, and some are free.')),
+      choice('models', 'local', 'host', t('Also from this computer'), facts.gpu ? t('Advised here: there is a graphics card.') : t('It works, but the answers are slow.'))]},
+  {id:'dir', when:() => !facts.existing, draw:() => [...title(t('Where do I keep your data?'), t('{0} GB are needed, {1} are free.', need(), facts.free)),
+      input('dir', t('Folder')), facts.dir_ok || facts.dir !== a.dir ? null : el('p', {className:'err', textContent:facts.taken ? t('There is already something else in this folder: choose another one.') : t('I cannot write in this folder: choose another one.')}),
+      facts.free < need() ? el('p', {className:'err', textContent:t('There is not enough space here: free some or choose another folder.')}) : null],
+    leave:async () => { const f = await ask('/folder', {dir:a.dir.trim()}); Object.assign(facts, f); a.dir = f.dir; return f.dir_ok && f.free >= need() && !f.existing; }},
+  {id:'sum', draw:() => [...title(t('All ready'), t('From here on I do everything by myself. You can close this page: I go on.')),
+      line('home', a.kind === 'update' ? t('Update or repair') : a.role === 'satellite' ? t('This computer helps the other Hestia') : t('On this computer'), a.role === 'satellite' ? a.central : facts.board || facts.name),
+      a.kind !== 'update' && a.role !== 'satellite' ? line('cloud', t('Models'), a.models === 'none' ? t('Only from online services') : t('Also from this computer')) : null,
+      line('folder', t('Folder'), a.dir), a.kind === 'erase' ? line('trash', t('Start from nothing'), t('Memories, chats, settings and accounts are deleted. There is no way back.')) : null,
+      err ? el('p', {className:'err', textContent:err}) : null]},
+];
+let err = '';
+const need = () => facts.need[facts.existing ? 'update' : a.role] || 20;
+const line = (name, big, small) => el('div', {className:'k'}, icon(name), el('span', {}, el('b', {textContent:big}), el('small', {textContent:small})));
+const list = () => QUESTIONS.filter(q => !q.when || q.when());
+function buttons() {
+  const q = list(), now = q[at], asking = state?.phase === 'ask';
+  $('back').hidden = !asking || at === 0; $('next').hidden = !asking;
+  $('back').textContent = t('Back'); $('next').textContent = at === q.length - 1 ? a.kind === 'update' ? t('Go on') : t('Install') : t('Next');
+  $('next').disabled = !!(now?.ok && !now.ok());
+}
+$('back').onclick = () => { at--; err = ''; draw(true); };
+$('next').onclick = async () => {
+  const q = list();
+  if (q[at].leave && !await q[at].leave()) return draw(true);
+  if (at < q.length - 1) { at++; return draw(true); }
+  const r = await ask('/begin', a);
+  err = r.status === 200 ? '' : {folder:t('I cannot write in this folder: choose another one.'), central:t('The address is not right: copy it from the other Hestia.')}[r.wrong] || t('Something is missing: go back and check the answers.');
+  err ? draw(true) : look();
+};
+
+// ── while it works ────────────────────────────────────────────────────────
+const STEPS = {check:'I check the computer', tools:'I prepare the programs I need', models:'I prepare the models', code:'I prepare your home', base:'I download the base', modules:'I download your spaces', finish:'Last touches'};
+const time = s => s < 90 ? t('less than two minutes') : t('about {0} minutes', Math.round(s / 60));
+const size = mb => mb >= 1000 ? (mb / 1000).toLocaleString(lang, {maximumFractionDigits:1}) + ' GB' : mb + ' MB';
+function foot() {
+  const p = state.progress, stop = state.phase === 'problem', bits = [];
+  $('foot').hidden = false; $('foot').className = stop ? 'stop' : '';
+  if (p.total) bits.push(t('{0} of {1}', p.done, p.total));
+  if (p.mb) bits.push(size(p.mb));
+  if (stop) bits.push(t('it starts again from here')); else if (p.left) bits.push(time(p.left));
+  $('what').replaceChildren(el('b', {textContent:state.phase === 'done' ? t('Everything is on') : stop ? t('Paused') : t(STEPS[p.step])}), bits.length ? '  ' + bits.join(' · ') : '');
+  $('fill').style.width = p.percent + '%'; buttons();
+}
+const site = path => `http://${location.hostname}:19015${path}`;
+const PROBLEMS = {
+  restart:() => [t('Windows has to restart'), t('It finishes preparing what I need. Save your open work: after the restart I open again by myself and go on from here.'), t('Restart now')],
+  internet:() => [t('Internet is not answering'), t('What has already arrived stays. I try again by myself in {0} seconds.', state.again_in), t('Try now')],
+  stop_other:() => [t('Another Hestia is already on here'), t('It uses the places I need. If I switch it off, its data stays where it is.'), t('Switch it off and go on')],
+};
+function working() {
+  if (state.phase === 'problem') {
+    const [big, small, button] = (PROBLEMS[state.problem.fix] || (() => [t('I stopped here'), state.problem.text || t('Something did not go as it should.'), t('Try again')]))();
+    return [...title(t('One thing is waiting for you'), t('What has already arrived stays.')),
+      el('div', {className:'k warn'}, icon('alert'), el('span', {}, el('b', {textContent:big}), el('small', {textContent:small}))),
+      el('div', {className:'row'}, el('button', {className:'b', type:'button', textContent:button, onclick:async () => { await ask('/again', {fix:state.problem.fix}); look(); }}),
+        el('button', {className:'b g', type:'button', textContent:t('Change the answers'), onclick:async () => { await ask('/change', {}); at = 0; facts = null; look(); }})),
+      state.problem.fix ? null : el('details', {}, el('summary', {textContent:t('For who wants to look inside')}), state.problem.log)];
+  }
+  const helper = state.answers.role === 'satellite';
+  if (state.phase === 'done' && helper) return [...title(t('Linked'), t('From now on this computer helps the other Hestia. You can close this page.')), ...notes()];
+  if (state.ready || state.phase === 'done') return [...title(t('I am ready to talk'), state.phase === 'done' ? t('Everything is on.') : t('The other spaces switch on by themselves, one at a time.')),
+    el('div', {className:'row'}, el('a', {className:'b', href:site('/setup'), textContent:t('Go on with the setup')}), el('a', {className:'b g', href:site('/'), textContent:t('Write to me')})), ...notes()];
+  const ids = Object.keys(STEPS).filter(s => !(helper && s === 'modules')), on = ids.indexOf(state.progress.step);
+  return [...title(t('I am preparing everything'), t('You can close this page: I go on. Do not switch off the computer.')),
+    ...ids.map((s, i) => { const k = line(i < on ? 'check' : i === on ? 'refresh' : 'clock', t(STEPS[s]), i < on ? t('done') : i === on ? t('now') : t('then')); k.classList.add(i < on ? 'done' : i === on ? 'now' : 'later'); return k; })];
+}
+const notes = () => state.notes.length ? [el('p', {textContent:t('To know:')}), el('ul', {}, ...state.notes.map(n => el('li', {textContent:n})))] : [];
+
+// ── drawing ───────────────────────────────────────────────────────────────
+function draw(force) {
+  const key = state.phase + state.ready + JSON.stringify(state.problem) + state.again_in + lang + state.notes.length + (state.phase === 'working' ? state.progress.step : '');
+  foot();
+  if (!force && key === shown) return;
+  const held = document.activeElement?.closest?.('main') ? [...main.querySelectorAll('button,input,a')].indexOf(document.activeElement) : -1;
+  shown = key; main.replaceChildren(...(state.phase === 'ask' ? list()[at].draw() : working()).filter(Boolean));
+  if (held >= 0) main.querySelectorAll('button,input,a')[held]?.focus(); buttons();
+}
+function code(open) {
+  $('foot').hidden = true; const i = el('input', {className:'code', inputMode:'numeric', maxLength:6, autocomplete:'one-time-code', 'aria-label':t('Code')});
+  const go = async () => { const r = await ask('/enter', {code:i.value}); r.status === 200 ? look() : code(r.code); };
+  main.replaceChildren(...title(t('Write the code'), t('You find it in the window where you launched the installation.')),
+    ...(open === false ? [el('p', {className:'err', textContent:t('Too many wrong codes: launch the installation again.')})] : [i, el('div', {className:'row'}, el('button', {className:'b', type:'button', textContent:t('Next'), onclick:go}))]));
+  i.onkeydown = e => { if (e.key === 'Enter') go(); }; i.focus(); shown = '';
+}
+async function texts(c) { const r = await ask('/texts?lang=' + (c || '')); words = r.texts || {}; lang = r.lang || 'en'; document.documentElement.lang = lang; }
+let timer = 0;
+async function look() {
+  clearTimeout(timer);
+  try {
+    const s = await ask('/state');
+    if (s.status === 401) return code(s.code);
+    if (s.lang !== lang) await texts(s.lang);
+    state = s; lost = 0;
+    if (!facts && s.phase === 'ask') {
+      facts = await ask('/facts');
+      Object.assign(a, {kind:facts.existing ? 'update' : 'new', role:facts.role || (facts.small ? 'central' : 'all'), models:facts.gpu ? 'local' : 'none', dir:facts.dir, central:facts.central, code:facts.code, sure:false});
+    }
+    draw();
+  } catch {
+    // The installation closes its page a little after the end: then Hestia herself answers.
+    if (state?.phase === 'done') return;
+    if (++lost > 3) { shown = ''; $('foot').hidden = true; main.replaceChildren(...title(t('The installation is not running'), t('Launch it again with the same command: it starts again from here, with the same answers.'))); }
+  }
+  timer = setTimeout(look, 1500);
+}
+texts('').then(look, look);
+</script>
+</html>

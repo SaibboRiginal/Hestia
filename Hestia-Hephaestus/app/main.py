@@ -179,30 +179,30 @@ try:
                                                "modules running on them. Not the user's phone or tablet, and not the "
                                                "link from outside home (away_status)."),
             parameters={"type": "object", "properties": {}},
-            handler=lambda **kw: {"status": "ok"}, title="Machines", method="GET", path="/api/setup/machines",
+            handler=lambda **kw: {"status": "ok"}, title="Computers", method="GET", path="/api/setup/machines",
             clients=["telegram", "ui"], response_mode="oracle_natural", telegram_visible=True,
-            telegram_group="system", telegram={"section": "Machines", "label": "List"}),
+            telegram_group="system", telegram={"section": "Computers", "label": "List"}),
         MCPTool(
-            name="machines_code", description=("A code (10 minutes) that lends the assistant ANOTHER COMPUTER: it is typed while installing "
-                                               "the assistant there. Only when the user wants to add a computer. Never "
+            name="machines_code", description=("A code (12 hours, one use) that lends the assistant ANOTHER COMPUTER: it is written there in the page /link "
+                                               "of the site. Only when the user wants to add a computer. Never "
                                                "for a phone, a tablet, the app, a link or an address: that is away_status."),
             parameters={"type": "object", "properties": {}},
-            handler=lambda **kw: {"status": "ok"}, title="Link a machine", method="POST",
+            handler=lambda **kw: {"status": "ok"}, title="Link a computer", method="POST",
             path="/api/setup/machines/pair", clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "alt::Link"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Computers", "label": "alt::Link"}),
         MCPTool(
             name="machines_unlink", description="Unlink a satellite (by id from the list): its modules leave.",
             parameters={"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
-            handler=lambda **kw: {"status": "ok"}, title="Unlink a machine", method="POST",
+            handler=lambda **kw: {"status": "ok"}, title="Unlink a computer", method="POST",
             path="/api/setup/machines/revoke", clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "Unlink"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Computers", "label": "Unlink"}),
         MCPTool(
             name="machines_brain", description=(("Run the local models on a satellite's graphics card (address from the list); empty address = "
                                                     "back on this machine.")),
             parameters={"type": "object", "properties": {"address": {"type": "string"}, "name": {"type": "string"}}},
-            handler=lambda **kw: {"status": "ok"}, title="Models on another machine", method="POST",
+            handler=lambda **kw: {"status": "ok"}, title="Models on another computer", method="POST",
             path="/api/setup/machines/brain", clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "Brain"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Computers", "label": "Brain"}),
         MCPTool(
             name="away_status", description=("The link that opens the assistant from outside home: the Cloudflare tunnel, on or off, and its "
                                              "address now. Use it for every request about the tunnel, Cloudflare, the "
@@ -215,7 +215,7 @@ try:
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok"}, title="From outside home", method="GET", path="/api/setup/tunnel",
             clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "From outside home"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Computers", "label": "From outside home"}),
         MCPTool(
             name="away_enable", description=("Turns on (on=true) or off (on=false) the Cloudflare tunnel, the link to use the assistant away "
                                              "from home; only when the user asks explicitly. Answers with the new "
@@ -223,7 +223,7 @@ try:
             parameters={"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]},
             handler=lambda **kw: {"status": "ok"}, title="Turn on or off from outside home", method="POST",
             path="/api/setup/tunnel", clients=["telegram", "ui"], response_mode="oracle_natural",
-            telegram_visible=True, telegram_group="system", telegram={"section": "Machines", "label": "Away from home on/off"}),
+            telegram_visible=True, telegram_group="system", telegram={"section": "Computers", "label": "Away from home on/off"}),
         MCPTool(
             name="updates_status", description="Installed version, whether a new one exists and what it brings.",
             parameters={"type": "object", "properties": {}},

@@ -190,7 +190,7 @@ def _yes_no(value) -> bool | None:
     """The phone's apps often send words («true», «1») instead of a JSON boolean."""
     if isinstance(value, bool):
         return value
-    return {"true": True, "1": True, "on": True, "false": False, "0": False, "off": False}.get(str(value).strip().lower())
+    return {"true": True, "1": True, "on": True, "yes": True, "false": False, "0": False, "off": False, "no": False}.get(str(value).strip().lower())
 
 
 def _home(wifi: str, explicit) -> bool | None:

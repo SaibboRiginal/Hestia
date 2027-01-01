@@ -27,6 +27,7 @@ import { ChatService } from '../services/chat.service';
 import { LiveVoiceService } from '../services/live-voice.service';
 import { NavGroup, NavLink, NavService } from './nav.service';
 import { assistantName, tr, TrPipe } from '../core/i18n';
+import { ArrivingComponent } from './arriving.component';
 import { whyNot } from '../core/why';
 
 interface RailButton { g: NavGroup; label: string; icon: string; }
@@ -41,7 +42,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
  */
 @Component({
   selector: 'app-shell',
-  imports: [TrPipe, DeviceRequestsComponent, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, VoiceStageComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
+  imports: [TrPipe, ArrivingComponent, DeviceRequestsComponent, NgTemplateOutlet, RouterOutlet, RouterLink, RouterLinkActive, DatePipe, ButtonComponent, IconComponent, LogoComponent, ResizeHandleComponent, AssistantDrawerComponent, CommandPaletteComponent, AppearanceLayerComponent, VoiceStageComponent, ChatHistoryComponent, QuickBubbleComponent, MascotChatComponent, SideSectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="shell" [class.panel-closed]="panelClosed()" [class.mobile-open]="mobileOpen()">
@@ -211,6 +212,7 @@ interface RailButton { g: NavGroup; label: string; icon: string; }
       <main [class.with-mascot]="mascot.present() && !mascot.seat() && !mascot.box()" [style.--say-inset.px]="mascot.present() || assistant.isOpen() ? 0 : 56">
         @if (!plugins.online()) { <a class="no-line" routerLink="/connection"><hx-icon name="offline" [size]="16" tone="warning" />{{ "Not connected" | tr }}@if (plugins.waiting(); as n) { · {{ n }} {{ "to send" | tr }} } <b>{{ "Connect me" | tr }}</b></a> }
         <button class="icon-btn opener" (click)="openDrawer()" [attr.aria-label]="'Open the panel' | tr" [title]="'Open the panel' | tr"><hx-icon name="sidebar" [size]="17" /></button>
+        <hx-arriving />
         <router-outlet />
       </main>
       <!-- Phone: the rail becomes a bottom bar. -->

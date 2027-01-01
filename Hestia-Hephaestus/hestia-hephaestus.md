@@ -476,13 +476,15 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   minutes, 5 tries, compared in constant time); the bot, while `ALLOWED_USER_ID` is empty, forwards a 6-digit
   message to `telegram/claim` and the sender becomes the owner (the bot is re-created 3 s later, after its reply).
   The models themselves are Oracle's (page Models).
+- **Arriving** (2027-01-01): `GET /api/setup/arriving` → `{arriving, done, total}` from `.hestia-install/arriving.json`, written by the installer while the home is already on and the other
+  modules are still downloading; nothing for half an hour = `arriving: false`.
 - **Macchine** (§4.0, 2026-10-31): `GET /api/setup/machines` → `{this: {role, hardware}, nodes, brain_on}` (role
   from `hardware.json`, written by the installer: `all` · `centrale` · `satellite`; `hardware.lan_ip`; `brain_on` =
   the address whose Ollama the brain uses, empty = this machine). `POST /api/setup/machines/pair` → Hub
   `/api/nodes/pair` plus `central` (this machine's LAN address, for the command shown to the user);
   `POST /api/setup/machines/revoke {id}` → Hub `DELETE /api/nodes/{id}`; `POST /api/setup/machines/brain
   {address, name}` → Oracle `/api/llm/setup/machine` (empty address = back here). MCP tools `machines_list`,
-  `machines_code`, `machines_unlink`, `machines_brain` (Telegram section «Machines»).
+  `machines_code`, `machines_unlink`, `machines_brain` (Telegram section «Computers»).
 - **Da fuori casa** (`setup/tunnel.py`, P5b): `GET /api/setup/tunnel` → `{on, url, phase}` (`start` · `download` ·
   `address` · `ready` · `error`); `POST /api/setup/tunnel {on}` answers within 15 s while a thread downloads the image
   the first time (a job of Hephaestus' `hestia_common.downloads`, source `docker`, progress summed over the layers,
@@ -491,7 +493,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   it in the «Hestia» group, service `tunnel`; an older one without them is made again) and starts `hestia_tunnel` = `cloudflare/cloudflared:2024.12.2` on `hestia_net`, restart
   `unless-stopped`, command `tunnel --no-autoupdate --metrics 0.0.0.0:20241 --url http://hestia_webui:19015`, then
   reads the address (metrics `/quicktunnel`, fallback the container log); `on=false` stops it (stays off
-  after a reboot). Setup step `away`. MCP tools `away_status`, `away_enable` (Telegram «Machines»): their descriptions name
+  after a reboot). Setup step `away`. MCP tools `away_status`, `away_enable` (Telegram «Computers»): their descriptions name
   what people ask for (tunnel, Cloudflare, link, URL, phone, app), those of `machines_*` say they are only for other computers.
   With the address there is also `app_link` = `<url>/connect`, the site's door to the phone app, and `first_time`, where a new device is approved (read by the assistant, with the page named in the owner's language). `GET /api/setup/address` →
   `{lan_ip}` (this machine's number in the home network, read by the WebUI for the app; never offered as a link).

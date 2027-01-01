@@ -25,7 +25,7 @@ from hestia_common import safe_file
 logger = logging.getLogger(f"hestia_hub.{__name__}")
 
 NODES_PATH = Path(os.getenv("HUB_DATA_DIR") or "/code/data") / "nodes.json"
-CODE_TTL = 600
+CODE_TTL = 12 * 3600   # the other computer may have Docker to install and a restart to make; what protects the code are the tries
 CODE_TRIES = 5
 ROLES = ("satellite",)
 NODE_HEADER = "X-Hestia-Node-Token"
@@ -72,6 +72,11 @@ class Nodes:
                     logger.warning("event=hub_pair_code_burned reason=too_many_tries")
                 raise NodeError("wrong pairing code", 403)
             self._code = {}
+            # Linked again (a new install of it): the old line, silent by now, would stay there «off» for ever.
+            silent = time.time() - 180
+            for old in [i for i, n in self._nodes.items() if n["name"] == name and n["address"] == address
+                        and (n.get("last_seen") or 0) < silent]:
+                del self._nodes[old]
             token = secrets.token_urlsafe(32)
             node_id = secrets.token_hex(4)
             self._nodes[node_id] = {"id": node_id, "name": name, "role": role, "address": address,

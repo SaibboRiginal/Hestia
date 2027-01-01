@@ -2220,7 +2220,22 @@ connections.register(connections.GarminConnector(
     devices_api.garmin, sync=lambda: devices_api.garmin_sync({"days": 2}),
     first_sync=lambda: threading.Thread(target=lambda: devices_api.garmin_sync({"days": 2}), daemon=True,
                                         name="garmin-first-sync").start()))
-connections.register(connections.PhoneConnector(devices_api.phone_status))
+def _phone_addresses() -> dict:
+    """Where a phone reaches the site: at home by number (many phones do not find «hestia.local»), outside by the tunnel."""
+    def ask(path: str) -> dict:
+        try:
+            status, answer = _route_via_hub("hephaestus", path, method="GET", timeout_seconds=4)
+            return answer if status < 400 and isinstance(answer, dict) else {}
+        except Exception as exc:
+            logger.warning("[🔄] event=phone_address_failed path=%s error=%s", path, exc)
+            return {}
+
+    ip = ask("/api/setup/address").get("lan_ip")
+    way = ask("/api/setup/tunnel")
+    return {"home": f"http://{ip}:19015" if ip else "", "away": way.get("url") if way.get("on") else ""}
+
+
+connections.register(connections.PhoneConnector(devices_api.phone_status, _phone_addresses))
 external_mcp = connections.register(connections.ExternalMcpConnector(settings=hecate_settings))
 
 
