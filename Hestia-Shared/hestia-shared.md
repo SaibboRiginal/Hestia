@@ -839,3 +839,4 @@ safe address. That file is a Windows program: `SecureController.Say` takes the c
 
 **2027-01-01** (same dossier): `locales/<lang>/installer.tsv` also holds the texts of the page of the installation (`installer/page.html`), which reads it
 before anything else exists; the cards of the phone that says when its owner is at home have their Italian in `messages.json`.
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): Italian text of the supplements page. No library change.
