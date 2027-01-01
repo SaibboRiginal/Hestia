@@ -434,7 +434,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   An empty frame is not a step (docs/work/2026-11-11-empty-reasoning).
 - Every menu and panel (`hx-popover`, `hx-menu`) opens beside its button in the browser's top layer (`ui/beside.ts`): under it or
   above it, whole inside the window.
-- `<hx-chat-gauge>` in the header: ring with the % of the context window of the provider in use; `<hx-chat-context>` in the side panel with
+- `<hx-chat-gauge>` in the header: ring with the % of the context window of the provider in use (a dash while the window was not read yet); `<hx-chat-context>` in the side panel with
   provider/model and billing kind, a coloured bar of what the last prompt was made of (instructions, tools of the
   turn, history, your message, tool results, free space) with a legend whose rows add up to the total, where the
   window comes from (read from the local program, declared by the cloud service, or the service's usual value when
@@ -676,7 +676,7 @@ push `queued_answer` to every tab, which replaces the bubble. The Chat page show
 the presence effect `chat.reply` is `queued`; the badge popover lists the overlay. The «Create with Hestia» drawer does
 not queue (it answers «riprova appena torna»). A message Archive gives up on (`failed` after 5 drains) becomes one
 Hermes notice for the owner with its text (key `chat_queue.failed.webui.<id>`), never a silent loss (core review
-2026-11-27 §4.2).
+2026-11-27 §4.2). The strip goes away as soon as an answer arrives (`PresenceService.answered`): the presence follows minutes later.
 
 **Writing while the answer runs** (dossier `docs/work/2026-11-18-real-test-problems` B): Enter while an answer
 streams puts the text in a «waiting» list above the box (`ChatService.waiting`); when the stream ends
@@ -954,6 +954,8 @@ browser had saved is taken once.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): `<hx-toast-host>` and `<hx-dialog-host>` live in the root of the app (`app.component.ts`), so messages and questions show also outside the shell (guided setup, sign-in).
 
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): the places editor of the settings keeps the emoji a place got on the map of the houses (`icon`).
+
 ## Without network, causes, secrets (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 
 - **Everything ahead, on the site too**: `PluginsService.prepare()` no longer runs only in the phone app. It takes the bundles, the addresses
@@ -966,6 +968,8 @@ browser had saved is taken once.
   gives a `problem`, otherwise off, slow or broken. A page read while a part is starting asks again by itself (4, 8, 16… 60 s) and says so.
 - **Downloads**: one line everywhere (`core/progress.ts`: size in kB, MB or GB, percent, speed, time left, «Stopped» with its reason) and «Try again» beside it.
 - **Secrets**: `<hx-secret>` (`ui/secret.component.ts`) for every token, key and password: login, guided setup, backup, Telegram.
+- **The chat in a module's page**: `features/chat/page-chat.component.ts` (`hx-page-chat`) is the same chat and write box with a
+  conversation of its own; a module asks for it with `host.chat` (`features/plugins/plugins.service.ts`). It writes with the one writing bar below.
 
 ### One writing bar, steps to open, things under the answer, voice on the whole page (2027-01-01, dossier `docs/work/2027-01-01-usable-chat`)
 - **`<hx-write-bar [hint] [session] [context] [(text)] [(mode)] (sent)>`** (`features/chat/write-bar.component.ts`): the ONE place to write

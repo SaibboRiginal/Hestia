@@ -1,10 +1,10 @@
-"""Keep Atlas running on the owner's computer, in a window of its own (dossier docs/work/2026-12-23-web-search-own-browser).
+"""Keep Atlas running on the owner's computer, without any window (Marko 2026-12-31) (dossier docs/work/2026-12-23-web-search-own-browser).
 
 Atlas works outside Docker because it opens the owner's Edge. This file needs only Python itself: it prepares the
 module's own environment (``.venv``, again when ``requirements.txt`` changes), starts it and starts it again if it
-stops. The installer puts it among the programs that open with Windows, minimised and with its name: a program that hides
-and drives a browser is what an antivirus looks for, and the owner must see what runs on their computer.
-``run_host.bat`` / ``run_host.sh`` run it by hand.
+stops. The installer puts it among the programs that open with Windows, run by ``pythonw`` (no console): not a Windows
+service, because services have no desktop and could not open the owner's Edge. It is listed by name in Windows' startup
+apps, and it writes what it does in ``data/atlas.log``. ``run_host.bat`` / ``run_host.sh`` run it by hand, in a window.
 
     python host.py            prepare and keep running (does nothing when it is already running)
     python host.py --prepare  only prepare the environment
@@ -27,6 +27,12 @@ PORT = int(os.getenv("FETCH_PORT") or 19030)
 # so it is not offered to the home network. On Linux the containers come in from Docker's own network.
 LISTEN = os.getenv("FETCH_HOST") or ("127.0.0.1" if WINDOWS else "0.0.0.0")
 MAX_LOG = 2_000_000
+
+
+def hidden() -> dict:
+    """What a child needs when this program has no console (``pythonw``): without it Windows opens one for each child.
+    With a console the children share it, so closing that window stops them too."""
+    return {"creationflags": subprocess.CREATE_NO_WINDOW} if WINDOWS and not sys.__stdout__ else {}
 
 
 def venv_python() -> Path:
@@ -52,7 +58,8 @@ def prepare(log) -> bool:
     if not venv_python().exists():
         steps.insert(0, [sys.executable, "-m", "venv", ".venv"])
     for step in steps:
-        if subprocess.run(step, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log).returncode:
+        if subprocess.run(step, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                          **hidden()).returncode:
             log.write(f"[🔄] event=atlas_host_prepare_failed step={step[2]}\n")
             return False
     mark.write_text(wanted)
@@ -97,9 +104,10 @@ def keep_running(log) -> int:
     lock = take_lock()
     if not lock:
         return 0
-    if WINDOWS:
-        os.system("title Hestia - Atlas")
-    print(f"Hestia - Atlas: web search and page reading. Close this window to stop it. Log: {DATA / 'atlas.log'}", flush=True)
+    if sys.__stdout__:
+        if WINDOWS:
+            os.system("title Hestia - Atlas")
+        print(f"Hestia - Atlas: web search and page reading. Close this window to stop it. Log: {DATA / 'atlas.log'}", flush=True)
     asked = DATA / "stop"
     asked.unlink(missing_ok=True)
     delay = 5
@@ -140,7 +148,7 @@ def _start_atlas(log):
     return subprocess.Popen(
         [str(venv_python()), "-m", "uvicorn", "app.main:app", "--host", LISTEN, "--port", str(PORT)],
         cwd=ROOT, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
-        env={**os.environ, "PYTHONUTF8": "1", **link.atlas_env()})
+        env={**os.environ, "PYTHONUTF8": "1", **link.atlas_env()}, **hidden())
 
 
 def _pause(seconds: int, asked: Path) -> bool:
@@ -157,6 +165,8 @@ def main(argv: list[str]) -> int:
     with log_file() as log:
         if "--prepare" in argv:
             return 0 if prepare(log) else 1
+        if not sys.stderr:                  # no console: an error of this program goes to the log, not nowhere
+            sys.stderr = log
         return keep_running(log)
 
 

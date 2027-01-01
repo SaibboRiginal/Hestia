@@ -3,7 +3,8 @@ import asyncio
 
 import pytest
 
-from app.fetcher import _minimise
+from app import fetcher
+from app.fetcher import _set_window
 
 
 class _Cdp:
@@ -36,10 +37,10 @@ class _Page:
 @pytest.mark.unit
 def test_window_is_minimised():
     context = _Context()
-    asyncio.run(_minimise(_Page(context)))
+    asyncio.run(_set_window(_Page(context), "minimized"))
     assert context.calls[-1] == ("Browser.setWindowBounds", {"windowId": 7, "bounds": {"windowState": "minimized"}})
 
 
 @pytest.mark.unit
 def test_a_refusal_never_stops_the_reading():
-    asyncio.run(_minimise(_Page(_Context(fails=True))))
+    asyncio.run(_set_window(_Page(_Context(fails=True)), "minimized"))

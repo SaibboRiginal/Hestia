@@ -796,7 +796,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   `default`), `over_window`, and `breakdown` = what the last prompt was made of (system,
   tools of this turn, history, message, tool results), noted by the agent loop (`llm_stats.note_breakdown`) and
   scaled to the size the provider reported, so the rows add up to the total; `session_usage.by_model` = the
-  conversation's calls per model, each with its own `estimated` flag.
+  conversation's calls per model, each with its own `estimated` flag. With `default` (window not read yet) the percentage
+  is 0 and the site shows a dash: a starting value must not say that the chat is full. A local server that did not say its
+  window is asked again after 5 seconds; one that lists a single model answers for any name.
 - **Telemetry**: every call logs `event=llm_call_stats agent=<use case> prompt_tokens cached_tokens cache_hit_pct
   load_ms prompt_ms output_tokens tok_per_s`; `/api/chat/context` returns `runtime` = per-agent averages of the
   last 50 calls. Ollama reports only the tokens it had to evaluate (`prompt_eval_count`), so its cache share is an
@@ -850,7 +852,7 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   are read in pieces, and no first piece in 20 s plus the time to read the question (`_first_piece_sec`) = `Silent`: the
   next model answers and Strata rests two minutes (`llm_chains.rest`), like a computer that is off.
   A model that gets stuck on the same words (Muse did it for 55 minutes) is stopped after about 2,000 characters
-  (`agents/providers/endless.py`, every provider read in pieces) and no answer lasts more than ten minutes from its first
+  (`agents/providers/endless.py`, every provider read in pieces), or 1,000 letters when only the marks between the words change, and no answer lasts more than ten minutes from its first
   piece (`ANSWER_SEC`): the next model answers and the stuck one rests two minutes.
   «Stop» reaches a model at home (Strata, llama-server, Ollama) while it writes: inside a live turn its answer is read in
   pieces and `live_turns.check_stop()` closes the connection at the next one (`Stopped`, not an `Exception`: no other model

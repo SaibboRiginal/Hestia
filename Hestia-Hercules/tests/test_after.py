@@ -129,3 +129,25 @@ def test_a_set_logged_wrong_is_corrected_not_added(env):
         hc.fix_set("panca piana", 9, reps=3)
     with pytest.raises(domain.Invalid):
         hc.fix_set("panca piana", 1)
+
+
+@pytest.mark.parametrize("said", ["4x8 60kg", "4x8 con 60 kg", "4x8, 60 kg", "4x8 @60kg", "60 kg 4x8", "4x8x60", "4x8 60", "60x8x4"])
+def test_sets_first_and_then_the_weight(env, said):
+    """Seen with a real model (2027-01-01): one set with 4 kg, or sixty sets, in place of 4 x 8 with 60."""
+    hc, after, _ = env
+    out = after.sets_done(f"panca piana {said}", hc.today().isoformat())
+    assert out["sets_now"][0]["sets"] == ["60x8"] * 4
+
+
+def test_what_was_right_is_read_as_before(env):
+    hc, _, _ = env
+    def read(text):
+        found, unknown = hc.read_sets(f"panca piana {text}")
+        return [(s.get("weight_kg"), s["reps"]) for s in found], unknown
+    assert read("80x8, 80x8, 77.5x7") == ([(80, 8), (80, 8), (77.5, 7)], [])
+    assert read("20x10, 30x8 40x6") == ([(20, 10), (30, 8), (40, 6)], [])
+    assert read("10x12x3") == ([(10, 12)] * 3, [])
+    assert read("8, 7, 6") == ([(None, 8), (None, 7), (None, 6)], [])
+    assert read("60 kg x 8, 65 kg x 6") == ([(60, 8), (65, 6)], [])
+    # a sentence: its numbers are not repetitions, and nothing is invented
+    assert read("4 serie da 8 con 60 kg")[0] == []

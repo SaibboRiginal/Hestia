@@ -176,7 +176,8 @@ def _probe_openai(address: str, model: str, headers: dict | None = None) -> int:
     try:                                              # vLLM, Strata and friends
         rows = (_get(f"{root}/v1/models", headers) or {}).get("data") or []
         for row in rows:
-            if not want or str(row.get("id") or "").lower() == want:
+            # A server with one model answers with that one, whatever name is asked (Strata after a change of model).
+            if not want or len(rows) == 1 or str(row.get("id") or "").lower() == want:
                 meta = row.get("meta") if isinstance(row.get("meta"), dict) else {}
                 found = (_int(row.get("max_model_len")) or _int(meta.get("n_ctx")) or _int(row.get("context_length"))
                          or _int(meta.get("n_ctx_train")))
@@ -206,6 +207,8 @@ def openai_window(address: str, model: str = "", headers: dict | None = None) ->
             if _openai.get(key) != found:
                 logger.info("event=local_window_read runtime=openai address=%s model=%s context=%d", address, key[1], found)
             _openai[key] = found
+        elif not _openai.get(key):                   # it did not say (a busy card answers late): asked again soon
+            _read_at[f"{address}|{key[1]}"] = now - _TTL * 2 + 5
         return _openai.get(key, 0)
 
 

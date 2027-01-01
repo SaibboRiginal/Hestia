@@ -627,6 +627,7 @@ Work that nobody asked for must not use up the models of the owner (2026-12-31: 
   8 seconds. When the caller has given up, Oracle does not go on to the next model of the list;
 - what the owner asks for himself is always tried at once;
 - an answer always has an end: a model stuck on the same words is stopped within seconds and the next one answers;
+- a value not read yet is not shown as if it were measured (the gauge of the chat shows a dash until the window of the model is known);
 - what a refused tool call answers must be true of every case: «already saved» told of another thing makes the model say «done»;
 - «Stop» closes the connection of a model at home while it writes (`live_turns.check_stop`), so the card is free at once;
 - of the tools called together in one turn the reads run in parallel, the writes one after the other, in the order asked.
@@ -1009,3 +1010,5 @@ itself after a restart; the link to give for a phone is the site's `/connect` (2
 Hub's door for linked machines (`19031`). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
 
 **Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Dossier `docs/work/2026-12-31-all-listing-data`.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): Hecate also owns the free map services (`/api/gateway/maps/around`, `/api/gateway/maps/find`: ways and nearest services from OpenStreetMap); Scout asks it through Hub, only when the owner agreed. An answer of a model that takes minutes is prepared beside the page: the module answers `thinking` and the page asks again.

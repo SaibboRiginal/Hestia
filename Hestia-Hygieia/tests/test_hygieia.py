@@ -508,3 +508,12 @@ def test_undo_of_a_product_from_a_photo(hy, monkeypatch):
     assert hy.from_chat_photo("b")["undo"]["path"].endswith("/photo")
     monkeypatch.setattr(hy, "read_photo", lambda up: ({}, {}))
     assert hy.from_chat_photo("b")["read"] is False
+
+
+def test_what_was_used_on_a_day_can_be_read_back(hy):
+    """A product used on its own was written and could not be read by the assistant (2027-01-01)."""
+    one = hy.save_product({"name": "Siero Luna", "areas": ["face"]})
+    hy.log_product(one["id"])
+    hy.log_product(one["id"])
+    day = hy.today().isoformat()
+    assert hy.used_on(day) == ["Siero Luna"] and hy.used_on("2020-01-01") == []

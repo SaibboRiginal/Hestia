@@ -18,6 +18,16 @@ def site_of(host: str) -> str:
     return next((site for site in LISTING_PATHS if host == site or host.endswith("." + site)), "")
 
 
+def is_listing(url: str) -> bool:
+    """The page of one listing of a known portal (not a search, not another site)."""
+    try:
+        parsed = urlparse(str(url or "").strip())
+    except ValueError:
+        return False
+    site = site_of(parsed.hostname or "")
+    return parsed.scheme == "https" and bool(site and LISTING_PATHS[site].search(parsed.path))
+
+
 def normalize_listing_url(url: str) -> str:
     """Canonical link: ``https://www.<portal>/<listing path>`` for the known portals, else the link without query,
     fragment and trailing slash."""

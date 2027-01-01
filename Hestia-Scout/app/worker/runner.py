@@ -10,13 +10,18 @@ from urllib.parse import urlparse
 
 from core import scout_settings
 from core.archive_client import ArchiveClient, ArchiveDown
+from core.atlas_client import FetchResult
+from domain.kinds import for_rent
 from domain.listing_key import listing_key
 from domain.house_entity import HouseEntity
 from domain.places import city_of
 from domain.wish import facts_of, judge
 from tools.geocoding import GeocodingService
 from worker.extractor import (
+    GONE_HTTP,
+    PAGE_READER,
     enrich_payload_from_listing,
+    page_to_read,
     enrich_payload_geolocation,
     has_position,
     get_extractor_brain,
@@ -29,9 +34,11 @@ from worker.extractor import (
 )
 from worker.pre_parser import mail_source, pre_parse_records, select_representative_records
 from worker.status_updater import StatusUpdater
+from worker.text_facts import read_text, text_to_read
 
 
 logger = logging.getLogger("hestia_scout.runner")
+TEXTS_A_ROUND = 10      # one call of the model each
 
 MAX_UNREADABLE_ATTEMPTS = 3   # an email whose extraction is never valid JSON is marked read after this many tries
 
@@ -47,6 +54,38 @@ def is_favorite(payload: dict) -> bool:
     return str((payload or {}).get("user_flag") or "").strip().lower() == "favorite"
 
 
+# The status of a deleted house: its record holds the address of the listing and nothing else.
+FORGOTTEN = "forgotten"
+DAY = 86400
+
+
+def too_old(payload: dict) -> bool:
+    """Discarded longer ago than the owner keeps them (0 days = always kept)."""
+    days = scout_settings.get_int(scout_settings.DISCARDED_DAYS, 0)
+    since = str(payload.get("flagged_at") or "")
+    return bool(days and is_discarded(payload) and since and since < (datetime.now(timezone.utc) - timedelta(days=days)).isoformat())
+
+
+def keeps(payload: dict) -> bool:
+    """A favourite, a house with a visit (ahead or done) or with the owner's own words: it stays on the page, marked as gone."""
+    note = payload.get("owner_note")
+    return (is_favorite(payload) or str(payload.get("visit_at") or "none") != "none"
+            or bool(str((note.get("text") if isinstance(note, dict) else note) or "").strip()))
+
+
+def is_gone(payload: dict) -> bool:
+    """To delete: the site itself answered «there is no such page», and the owner has nothing of theirs on the house."""
+    return bool(payload.get("gone_at")) and payload.get("_unavailable_http_status") in GONE_HTTP and not keeps(payload)
+
+
+def not_gone(payload: dict) -> dict:
+    """The same house before the site said it was gone (also without the «hidden» that Scout gave it then)."""
+    if not payload.get("gone_at"):
+        return payload
+    return {**payload, "listing_status": "unknown", "gone_at": 0, "_unavailable_http_status": 0, "hidden_as_gone": False,
+            **({"user_flag": "none"} if payload.get("hidden_as_gone") else {})}
+
+
 # How well the emails are read. Raise it when a change finds more in the emails already read: they are read again once.
 # 2 (2026-12-31) = the photo of each house, and the houses of Immobiliare.it.
 MAIL_READER = 2
@@ -58,8 +97,8 @@ def was_read(record: dict) -> bool:
 
 
 def is_hidden(record: dict | None) -> bool:
-    """A discarded house whose time on the page is over: kept only to recognise it in the next emails."""
-    return (record or {}).get("status") == "inactive" and is_discarded((record or {}).get("payload"))
+    """A house that left for good (only its address is kept) or a discarded one on its way out: the next emails do not bring it back."""
+    return (record or {}).get("status") == FORGOTTEN or (record or {}).get("status") == "inactive" and is_discarded((record or {}).get("payload"))
 
 
 def only_known(payload: dict) -> dict:
@@ -114,6 +153,7 @@ class ScoutWorker:
             vault=self.vault, target_domain=target_domain
         )
         self._cycle_counter = 0
+        self._alive: dict[str, float] = {}         # site → when one of its listings last opened
         self._llm_failures: dict[int, int] = {}     # email record id → failed extraction attempts
 
     # ── central settings (Themis, live: read at use time) ─────────────────
@@ -182,6 +222,24 @@ class ScoutWorker:
         return self.vault.upsert_entity({
             "entity_id": str(record.get("entity_id")), "domain": record.get("domain") or self.target_domain,
             "status": status or record.get("status") or "active", "payload": changed})
+
+    def _read_texts(self, records: list[dict]) -> None:
+        """What the texts say and the data do not: a few houses each round, the newest first; the others wait for the
+        next one, and a model that does not answer twice in a row is left alone until then."""
+        waiting = [r for r in records if r.get("entity_id") and isinstance(r.get("payload"), dict) and text_to_read(r["payload"])
+                   and not is_discarded(r["payload"])]
+        waiting.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
+        read = failed = 0
+        for record in waiting[:TEXTS_A_ROUND]:
+            payload = read_text(record["payload"])
+            if payload and self._save(record, payload):
+                record["payload"], read, failed = payload, read + 1, 0
+            else:
+                failed += 1
+                if failed == 2:
+                    break
+        if waiting:
+            logger.info("event=scout_texts_read read=%d waiting=%d", read, len(waiting) - read)
 
     def _price_changed(self, entity_id: str, before: dict, after: dict) -> None:
         """Tell Hermes about a cheaper house (it writes to the owner only when the price is below the last one told).
@@ -295,7 +353,7 @@ class ScoutWorker:
 
         # ── Listing enrichment retry ───────────────────────────────────────────
         # Any entity with pending_steps.listing_content_enrichment=true
-        # is retried here (legacy atlas_enriched=False is still read).
+        # is retried here (legacy atlas_enriched=False is still read), and the houses an older reader went through.
         if self.enable_listing_enrichment:
             enrichment_retried = 0
             enrichment_failed_again = 0
@@ -307,11 +365,7 @@ class ScoutWorker:
                 if not entity_id or not payload:
                     continue
 
-                if not self._is_step_pending(
-                    payload,
-                    "listing_content_enrichment",
-                    legacy_key="atlas_enriched",
-                ):
+                if not page_to_read(payload):
                     continue
 
                 site = urlparse(str(payload.get("url") or entity_id)).netloc
@@ -339,6 +393,8 @@ class ScoutWorker:
                     False,
                     legacy_key="atlas_enriched",
                 )
+                enriched_payload["page_reader"] = PAGE_READER
+                enriched_payload = enrich_payload_geolocation(enriched_payload, self.geocoder)     # a better address: searched again
 
                 enriched_payload = with_history(payload, enriched_payload)
                 if self._save(record, enriched_payload):
@@ -357,6 +413,8 @@ class ScoutWorker:
                     enrichment_retried,
                     enrichment_failed_again,
                 )
+
+        self._read_texts(records)
 
         # ── Notification retry ──────────────────────────────────────────────────
         # Entities marked pending for dispatch were successfully stored in
@@ -429,7 +487,8 @@ class ScoutWorker:
             )
 
         # ── Pruning: archive sold / investment_occupied listings ─────────────
-        # A favourite stays on its page with its state: the owner must see that it is gone.
+        # A house with something of the owner stays on its page with its state: they must see that it is gone. A hidden one
+        # stays among the hidden ones until it is deleted.
         prune_statuses = GONE
         pruned = 0
         for record in (records or []):
@@ -441,7 +500,7 @@ class ScoutWorker:
             listing_status = str(
                 payload.get("listing_status", "") or ""
             ).strip().lower()
-            if listing_status not in prune_statuses or is_favorite(payload):
+            if listing_status not in prune_statuses or is_discarded(payload) or keeps(payload):
                 continue
             self._save(record, payload, status="inactive")
             pruned += 1
@@ -457,7 +516,7 @@ class ScoutWorker:
             )
 
         # ── Discarded houses leave the page after a while ────────────────────
-        self._hide_old_discarded(records or [])
+        self._forget_old_discarded(records or [])
 
         # ── URL availability recheck for active listings ───────────────────
         # Periodically re-fetch listing pages to detect sold/removed listings
@@ -473,17 +532,17 @@ class ScoutWorker:
                 continue
             # Only recheck listings that are still active and available
             _status = str(payload.get("listing_status", "") or "").strip().lower()
-            if _status in prune_statuses or is_discarded(payload):
-                continue  # already handled above, or not wanted: its page is not opened again
+            if _status in prune_statuses:
+                continue  # already handled above
             _url = str(payload.get("url") or "").strip()
             if not _url:
                 continue
             # Skip if we already have pending enrichment (will be retried above)
             if self._is_step_pending(payload, "listing_content_enrichment"):
                 continue
-            # Only recheck listings not checked in the last 24h
+            # Only recheck listings not checked in the last 24h (a discarded one: in the last week, only to know if it still exists)
             _last_check = payload.get("_last_url_check_ts") or 0
-            if isinstance(_last_check, (int, float)) and _last_check > (time.time() - 86400):
+            if isinstance(_last_check, (int, float)) and _last_check > time.time() - DAY * (7 if is_discarded(payload) else 1):
                 continue
 
             site = urlparse(_url).netloc
@@ -497,9 +556,15 @@ class ScoutWorker:
                     logger.warning("[🔄] event=url_recheck_circuit_breaker site=%s failed=3", site)
                 continue
             recheck_failed[site] = 0
+            if (enriched.get("house_read_at") or 0) > (payload.get("house_read_at") or 0):
+                self._alive[site] = time.time()
+            if is_discarded(payload):
+                gone = {k: enriched[k] for k in ("gone_at", "_unavailable_http_status", "listing_status") if enriched.get("gone_at") and k in enriched}
+                self._save(record, {**payload, **gone, "_last_url_check_ts": time.time()})
+                continue
             new_status = str(enriched.get("listing_status", "") or "").strip().lower()
             if new_status in prune_statuses and _status not in prune_statuses:
-                self._save(record, enriched, status="active" if is_favorite(payload) else "inactive")
+                self._save(record, enriched, status="active" if keeps(payload) else "inactive")
                 url_sold_count += 1
                 logger.info(
                     "event=url_recheck_found_sold entity_id=%s old_status=%s url=%s",
@@ -518,6 +583,8 @@ class ScoutWorker:
                 "event=url_recheck_complete URL recheck complete | checked=%s sold=%s",
                 url_recheck_count, url_sold_count,
             )
+
+        self._forget_gone()
 
     def run_cycle(self) -> int:
         """Main work cycle for the Scout worker.
@@ -605,7 +672,7 @@ class ScoutWorker:
             "event=dedup_loading_known_entity_ids [DEDUP] Loading known entity IDs from Archive...")
         try:
             known_entities = self.vault.get_entity_map(domain=self.target_domain)
-            hidden = {url: r for url, r in self.vault.get_entity_map(domain=self.target_domain, status="inactive").items() if is_hidden(r)}
+            hidden = {url: r for status in (FORGOTTEN, "inactive") for url, r in self.vault.get_entity_map(domain=self.target_domain, status=status).items() if is_hidden(r)}
         except ArchiveDown:         # with an empty list every known house would be read again and told as new
             logger.warning("[🔄] event=scout_known_houses_unreadable waiting=%d", len(pending_records))
             return len(pending_records)
@@ -788,30 +855,91 @@ class ScoutWorker:
         if photo and payload and not payload.get("image") and self._save(record, {**payload, "image": photo}):
             record["payload"] = {**payload, "image": photo}
 
-    def _hide_old_discarded(self, records: list[dict]) -> None:
-        days = scout_settings.get_int(scout_settings.DISCARDED_DAYS, 0)
-        if not days:
-            return
-        oldest = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+    def _forget(self, entity_id: str, still) -> bool:
+        """Delete a house: everything known of it goes, only the address stays so that an email does not bring it back.
+        It is read again first: the owner may have put it back while the pages were being opened."""
+        try:
+            houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
+        except ArchiveDown:
+            return False
+        if entity_id not in houses or not still(houses[entity_id].get("payload") or {}):
+            return False
+        return self.vault.upsert_entity({"entity_id": entity_id, "domain": self.target_domain, "status": FORGOTTEN, "replace": True,
+                                         "payload": {"url": entity_id, "forgotten_at": datetime.now(timezone.utc).isoformat()}})
+
+    def _forget_old_discarded(self, records: list[dict]) -> None:
         for record in records:
             payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
-            if not is_discarded(payload):
-                continue
-            since = payload.get("flagged_at")
-            if not since:                       # discarded before the date was kept: its time starts now
+            if is_discarded(payload) and not payload.get("flagged_at"):        # discarded before the date was kept: its time starts now
                 self._save(record, {**payload, "flagged_at": datetime.now(timezone.utc).isoformat()})
-            elif since < oldest and self._save(record, payload, status="inactive"):
-                logger.info("event=scout_discarded_hidden entity_id=%s", record.get("entity_id"))
+        try:
+            left = self.vault.get_entity_map(domain=self.target_domain, status="inactive").values()       # taken off the page by an older version
+        except ArchiveDown:
+            left = []
+        for record in [*records, *left]:
+            if too_old(record.get("payload") or {}) and self._forget(str(record.get("entity_id")), too_old):
+                logger.info("event=scout_discarded_deleted entity_id=%s", record.get("entity_id"))
+
+    def _forget_gone(self) -> None:
+        """A listing that is gone is looked at again every day for a month. Deleted when the site answers 404 or 410 both times, a
+        day apart; back on the page when its house is read again. A block, an error or a page without a house changes nothing, and
+        nothing is deleted while no house of that site is read: a site that says «not there» to everything is not believed."""
+        try:
+            houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
+        except ArchiveDown:
+            return
+        failed: dict[str, int] = {}
+        for entity_id, record in houses.items():
+            payload = record.get("payload") if isinstance(record.get("payload"), dict) else {}
+            site = urlparse(str(payload.get("url") or entity_id)).netloc
+            now = time.time()
+            if (not now - 30 * DAY < (payload.get("gone_at") or 0) < now - DAY or (payload.get("_last_url_check_ts") or 0) > now - DAY
+                    or self._alive.get(site, 0) < now - DAY or failed.get(site, 0) >= 3):
+                continue
+            page = enrich_payload_from_listing({**payload, "listing_status": "unknown"}, timeout_seconds=15)
+            if self._is_step_pending(page, "listing_content_enrichment"):
+                failed[site] = failed.get(site, 0) + 1
+                continue
+            failed[site] = 0
+            if (page.get("house_read_at") or 0) >= now:
+                sold = page.get("listing_status") in GONE and not keeps(payload) and not is_discarded(payload)
+                shown = {"hidden_as_gone": False, "user_flag": "none"} if payload.get("hidden_as_gone") else {}
+                self._save(record, {**page, **shown, "_last_url_check_ts": now}, status="inactive" if sold else "active")
+                logger.info("event=scout_gone_is_back entity_id=%s", entity_id)
+            elif page.get("gone_at", 0) <= now - DAY and page.get("_unavailable_http_status") in GONE_HTTP and self._forget(entity_id, is_gone):
+                logger.info("event=scout_gone_deleted entity_id=%s", entity_id)
+            else:
+                said = {k: page[k] for k in ("gone_at", "_unavailable_http_status") if k in page}
+                self._save(record, {**payload, **said, "_last_url_check_ts": now})
+
+    def gone_opened(self, url: str) -> str:
+        """The owner opened a listing and the site told them it is not there. → ``hidden`` (the first time: they can put it back) |
+        ``deleted`` (again, a day or more later) | ``kept`` (it has something of theirs) | ``unknown`` (not a house of the list)."""
+        houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
+        record = houses.get(url)
+        if not record:
+            return "unknown"
+        before = record.get("payload") or {}
+        done = "kept" if keeps(before) else "hidden"
+        if is_gone(before) and before["gone_at"] < time.time() - DAY:
+            done = "deleted" if self._forget(url, is_gone) else "kept"
+        else:
+            first = before.get("gone_at") if before.get("_unavailable_http_status") in GONE_HTTP else 0
+            hide = {"user_flag": "discarded", "flagged_at": datetime.now(timezone.utc).isoformat(), "hidden_as_gone": True}
+            self._save(record, {**before, "gone_at": first or time.time(), "_unavailable_http_status": 404, "listing_status": "sold",
+                                **(hide if done == "hidden" and not is_discarded(before) else {})}, status="active")
+        logger.info("event=scout_gone_opened entity_id=%s done=%s", url, done)
+        return done
 
     def _store_house(self, entity_id: str, payload: dict, known: dict | None, status: str = "active",
-                     tell: bool = True) -> bool:
+                     tell: bool = True, page: FetchResult | None = None) -> bool:
         """Complete one house (position, page), store it and tell Hermes."""
         payload["url"] = normalize_listing_url(str(payload.get("url") or entity_id)) or entity_id
         t_geo = time.perf_counter()
         payload = enrich_payload_geolocation(payload, self.geocoder)
         logger.info("event=geo_enrich_done ms=%d entity_id=%s", int((time.perf_counter() - t_geo) * 1000), entity_id)
-        if self.enable_listing_enrichment:
-            payload = enrich_payload_from_listing(payload)
+        if page or self.enable_listing_enrichment:
+            payload = enrich_payload_from_listing(payload, page=page)
         house = HouseEntity.from_extracted(entity_id=entity_id, payload=payload, domain=self.target_domain, status=status)
         payload = house.payload.model_dump(mode="json")
         body = house.to_archive_upsert_payload()
@@ -836,6 +964,45 @@ class ScoutWorker:
             self.vault.upsert_entity({"entity_id": house.entity_id, "domain": self.target_domain, "status": house.status,
                                       "payload": {"pending_steps": pending["pending_steps"]}})
         return True
+
+    def _opened(self, url: str, page: FetchResult) -> tuple[str, dict | None, dict, dict]:
+        """(why it is left out: ``nothing`` | ``rental`` | empty, the house already known, what it said before, what the page says)."""
+        houses = {**self.vault.get_entity_map(domain=self.target_domain, status="inactive"), **self.vault.get_entity_map(domain=self.target_domain)}
+        record = houses.get(url)
+        before = (record or {}).get("payload") if isinstance((record or {}).get("payload"), dict) else {}
+        payload = enrich_payload_from_listing(not_gone(before) or {"url": url}, page=page)
+        why_not = ""
+        if self._is_step_pending(payload, "listing_content_enrichment") or not payload.get("title") or not (payload.get("price") or payload.get("specs")):
+            why_not = "nothing"
+        elif not record and for_rent(payload):
+            why_not = "rental"
+        return why_not, record, before, payload
+
+    def left_out(self, url: str, page: FetchResult) -> str:
+        """Quick, for the owner who is looking at the page: ``nothing`` (no listing in it) | ``rental`` | empty (it is taken)."""
+        return self._opened(url, page)[0]
+
+    def read_opened(self, url: str, page: FetchResult) -> str:
+        """A listing the owner opened in their own browser: its house is completed, or becomes a house of the list (no
+        notice: they are looking at it). → ``read`` | ``nothing`` (not a listing, or the site's check) | ``rental`` (left out) | ``not_stored``."""
+        why_not, record, before, payload = self._opened(url, page)
+        if why_not:
+            logger.info("event=scout_opened_page_left_out url=%s why=%s", url, why_not)
+            return why_not
+        if record:
+            payload = with_history(before, enrich_payload_geolocation(payload, self.geocoder))
+            stored = self._save(record, payload, status="active" if before.get("gone_at") and not payload.get("gone_at") else None)
+            if stored:
+                self._price_changed(url, before, payload)
+        else:
+            stored = self._store_house(url, {"url": url}, None, tell=False, page=page)
+        logger.info("event=scout_opened_page_read url=%s known=%s stored=%s", url, bool(record), stored)
+        if not stored:
+            return "not_stored"
+        saved = self.vault.get_entity_map(domain=self.target_domain).get(url)
+        if saved:
+            self._read_texts([saved])
+        return "read"
 
     def _process_llm_batch(
         self,
