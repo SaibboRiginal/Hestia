@@ -32,3 +32,4 @@
 - [x] In chat the favourites and the visits could be written but not read back: `scout_search` says them
 - [ ] The long jobs with Muse and Qwen on the PC; what a larger context costs; the busy card tried for real
 - [x] A model stuck on the same words is stopped and the next one answers (Muse on the PC, twice, 55 minutes each)
+- [x] «I added the bread» without adding it, «yesterday» written on today: the two notes and the missing date that led the model there

@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- Exercises told afterwards («yesterday bench 4x8 with 60») are saved as a finished workout of that day, without a plan; the assistant is no longer told «already saved» about a thing it has not saved → `docs/work/2026-12-31-strata/` [ext-chat]
 - A model that gets stuck repeating the same words is stopped within seconds and the next one answers (a local one went on for 55 minutes); no answer lasts over ten minutes → `docs/work/2026-12-31-strata/` [ext-chat]
 - Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]

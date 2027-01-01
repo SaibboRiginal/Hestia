@@ -350,7 +350,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
-  user said «ricorda» (answer `already_known`, no notice); delete/cancel tools need the user's own words for it, or
+  user said «ricorda» (answer `already_known`, no notice; the note says that another thing asked is not saved yet); delete/cancel tools need the user's own words for it, or
   a «yes» to her own question about it (a tool that asks with a card is never refused);
   `forge_develop` needs an explicit build ask or a «yes» to the proposal (else «chiedi con ask_user»); at most 6
   writes per turn. On a question a write tool called with no values passes (a read, e.g. `food_diet`). A refused

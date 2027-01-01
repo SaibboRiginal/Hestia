@@ -82,7 +82,8 @@ class TurnGuards:
                 and not getattr(tool, "asks_owner", False):
             return "BLOCKED: the user did not ask to delete or cancel anything. Don't."
         if name == "memory.save" and self.module_writes and not self.remember:
-            return ("ALREADY SAVED by this turn's action: don't copy it into memory too. Answer the user.")
+            return ("ALREADY DONE if it is what this turn's action saved: no copy in memory. If it is another thing they asked "
+                    "(shopping, expense, calendar…), it is NOT saved yet: call its own tool now. Otherwise answer.")
         if self.writes >= MAX_WRITES:
             return (f"BLOCKED: already {MAX_WRITES} changes this turn. Stop and ask the user whether "
                     "to go on.")

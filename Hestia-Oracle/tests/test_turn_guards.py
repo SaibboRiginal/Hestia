@@ -65,7 +65,7 @@ def test_one_thing_one_place():
     _turn("mia mamma si chiama Laura e vive a Trieste", person, mem)
     assert person.handler(name="Laura")[0]
     ok, out = mem.handler(fact="La madre si chiama Laura")
-    assert ok and out["already_known"]
+    assert ok and out["already_known"] and "NOT saved yet" in out["note"]      # «and add bread»: told as done, never added
     person2, mem2 = _tool("people_add"), _tool("memory.save", out=(True, "Memory saved"))
     _turn("ricorda che mia mamma si chiama Laura e segnala nelle persone", person2, mem2)
     person2.handler(name="Laura")
