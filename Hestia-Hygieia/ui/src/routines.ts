@@ -329,7 +329,7 @@ export class HygieiaRoutine extends HestiaElement {
             ${v.reason ? html`<div class="small">«${v.reason}»</div>` : nothing}</div></div>`)}
       </div>
       <div><hxk-button variant="ghost" icon="trash" @click=${() => this.archive()}>${tr("f::Archive")}</hxk-button></div>
-      <hxk-say placeholder=${tr('No retinol for a week, my skin is irritated…')} .hints=${{ page: 'selfcare routine', routine: r.name, routine_id: r.id }}></hxk-say>
+      <hxk-say about=${r.name} placeholder=${tr('No retinol for a week, my skin is irritated…')} .hints=${{ page: 'selfcare routine', routine: r.name, routine_id: r.id }}></hxk-say>
       ${this.picking ? this.picker() : nothing}
     </div>`;
   }

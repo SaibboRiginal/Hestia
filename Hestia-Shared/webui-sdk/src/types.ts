@@ -90,6 +90,9 @@ export interface HestiaHost {
   assistant(open: AssistantOpen): void;
   /** Sends what the owner wrote in the page's box; the answer opens next to it (kit `hxk-say`). */
   say?(text: string, hints?: Record<string, string | number>): void;
+  /** What is open on this page: its name as the owner reads it («The red coat», '' = the page itself) and the compact
+   *  hints for the assistant. The chat opened from here has it attached. `hxk-say` tells it by itself (its `hints` and `about`). */
+  here?(about: string, hints?: Record<string, string | number>): void;
   /** Where the assistant's figure sits while this element is on the page (kit `hxk-hero`). */
   seat?(el: HTMLElement | null): void;
   /** The page has a box at the bottom (kit `hxk-say` tells it by itself). */

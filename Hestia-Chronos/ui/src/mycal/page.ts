@@ -325,7 +325,7 @@ export class ChronosCalendar extends HestiaElement {
         ${segmented<View>([{ value: 'days', label: tr('Days') }, { value: 'week', label: tr('Week') }, { value: 'month', label: tr('Month') }], this.view, v => this.setView(v))}
       </hxk-hero>
       ${this.view === 'month' ? this.renderMonth() : this.view === 'week' ? this.renderWeek() : this.renderDays()}
-      <hxk-say placeholder=${tr('Move the gym to tomorrow, note the dentist on Thursday at 10…')} .hints=${{ day: this.day, view: this.view }}></hxk-say>
+      <hxk-say about=${this.open?.thing.title || (this.view === 'days' ? cap(dayLong(this.day)) : '')} placeholder=${tr('Move the gym to tomorrow, note the dentist on Thursday at 10…')} .hints=${{ ...(this.open ? { open: this.open.thing.title, at: this.open.thing.start ?? '' } : {}), day: this.day, view: this.view }}></hxk-say>
       ${this.renderOpen()}
       <chronos-thing-form .seed=${this.form} .busy=${this.busy} @save=${(e: CustomEvent) => void this.save(e.detail)} @close=${() => (this.form = null)}></chronos-thing-form>
     </div>`;

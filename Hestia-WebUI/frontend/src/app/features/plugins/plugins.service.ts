@@ -83,6 +83,8 @@ export class PluginsService {
   /** Counters next to plugin pages that declare a `badge` (page id → number). */
   /** What the page on screen lists in the side bar (host.side). */
   readonly side = signal<SideGroup[]>([]);
+  /** What is open on the page on screen, as the page says it (host.here): the chat opened from there has it attached. */
+  readonly here = signal<{ about: string; hints: Record<string, string | number> } | null>(null, { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   readonly badges = signal<Record<string, number>>({});
   private connection = inject(ConnectionService);
   readonly online = this.connection.online;
@@ -622,6 +624,7 @@ export class PluginsService {
       side: (sections: { label?: string; month?: SideMonth; items: (Omit<SideLink, 'link' | 'query'> & { page?: string; query?: Record<string, string> })[] }[]) => {
         svc.side.set(sections.map(s => ({ ...s, items: s.items.map(i => ({ ...i, link: i.page ? svc.link(module, i.page) : '', query: i.query ?? {} })) })));
       },
+      here: (about: string, hints?: Record<string, string | number>) => { svc.here.set({ about: String(about || '').trim().slice(0, 120), hints: hints ?? {} }); },
       seat: (el: HTMLElement | null) => { svc.mascot.seat.set(el); },
       box: () => { svc.mascot.box.set(true); },
       notify: (title: string, body?: string, o?: { tag?: string }) => notify(title, body, o?.tag),

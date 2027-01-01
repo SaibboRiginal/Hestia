@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { uid } from '../core/uid';
+import { ChatDoorService } from './chat-door.service';
 import { ChatService } from './chat.service';
 import { PendingQuestion } from '../models/chat.models';
 import { SessionService } from './session.service';
@@ -39,6 +40,7 @@ export class LiveVoiceService {
   private voice = inject(VoiceService);
   private chat = inject(ChatService);
   private session = inject(SessionService);
+  private door = inject(ChatDoorService);
 
   state = signal<LiveState>('off');
   partial = signal('');
@@ -114,6 +116,7 @@ export class LiveVoiceService {
     this.mode = mode;
     this.state.set('starting');
     this.error.set('');
+    await this.door.begin();
     try {
       const cfg = await this.voice.get<any>('live').catch(() => ({}));
       this.silenceMs = Number(cfg?.silence_ms) || this.silenceMs;
@@ -160,7 +163,7 @@ export class LiveVoiceService {
     this.state.set('thinking');
     this.partial.set('');
     this.said.set('');
-    void this.chat.sendDocument(photo, '', this.session.sessionId() || '', this.mode);
+    void this.chat.sendDocument(photo, '', this.session.sessionId() || '', this.mode, this.door.packet() || undefined);
     this.followAnswer();
   }
 
@@ -234,7 +237,7 @@ export class LiveVoiceService {
     this.said.set(text);
     this.chat.messages.update(msgs => [...msgs, { id, role: 'user', content: text, timestamp: new Date(),
                                                   audio: { url: URL.createObjectURL(blob), seconds } }]);
-    await this.chat.sendMessage(text, this.session.sessionId() || '', this.mode, 'generic', undefined, id, true);
+    await this.chat.sendMessage(text, this.session.sessionId() || '', this.mode, 'generic', this.door.packet() || undefined, id, true);
     this.followAnswer();
   }
 

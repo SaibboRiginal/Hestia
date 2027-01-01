@@ -282,7 +282,7 @@ export class HygieiaProduct extends HestiaElement {
         ${p.inci ? html`<details><summary class="small muted">${tr("INCI")}</summary><div class="small" style="white-space:pre-wrap">${p.inci}</div></details>` : nothing}
       </div>
       </div><div><hxk-button variant="ghost" icon="trash" @click=${() => this.drop()}>${tr("Delete")}</hxk-button></div>
-      <hxk-say placeholder=${tr('How do I use it with the retinol?')} .hints=${{ page: 'selfcare product', product: p.name, product_id: p.id }}></hxk-say>
+      <hxk-say about=${p.name} placeholder=${tr('How do I use it with the retinol?')} .hints=${{ page: 'selfcare product', product: p.name, product_id: p.id }}></hxk-say>
       ${this.form ? html`<hygieia-product-form .host=${this.host} .product=${p} @close=${(e: CustomEvent) => { this.form = false; if (e.detail) this.load(); }}></hygieia-product-form>` : nothing}
     </div>`;
   }

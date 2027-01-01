@@ -24,7 +24,7 @@ type HistoryItem = { role: string; content: string; at?: string; model?: string;
 /** Status frames that only echo a cancel (the chat is already freed by `cancelStream`). */
 const STATUS_IGNORED = new Set(['Cancelled', 'Stream cancelled']);
 
-export type WaitingText = { id: string; text: string; sent?: boolean };
+export type WaitingText = { id: string; text: string; context?: string; sent?: boolean };
 
 @Injectable({ providedIn: 'root' })
 export class ChatService {
@@ -79,7 +79,7 @@ export class ChatService {
     // it dropped, Oracle kept writing it. The conversation is drawn again and the answer followed from its start.
     this.signalR.reconnected$.subscribe(() => {
       const target = this.running?.sessionId;
-      if (this.channel !== 'main' || !this.currentStreamingId() || !target || this.running?.context) return;
+      if (this.channel !== 'main' || !this.currentStreamingId() || !target) return;
       if (this.uploading) return;   // a file is analysed over its own request, not over this connection
       const id = this.currentStreamingId()!;
       const waiting = this.waiting().map(w => ({ ...w, sent: false }));
@@ -260,9 +260,9 @@ export class ChatService {
   /** «Stop»: the server stops the answer and the chat is free at once — never wait for a frame that may not come
    * (the server answers a cancel with a status frame, not with `stream_done`). */
   /** Enter while the answer runs: the text waits and goes as the next message when the answer ends. */
-  queue(text: string): void {
+  queue(text: string, context?: string): void {
     const t = text.trim();
-    if (t) this.waiting.update(w => [...w, { id: uid(), text: t }]);
+    if (t) this.waiting.update(w => [...w, { id: uid(), text: t, context }]);
   }
 
   /** «Add now»: the running answer reads the text at its next step; if it cannot, the text stays waiting. */
@@ -301,7 +301,7 @@ export class ChatService {
     const target = this.running;
     if (!items.length || !target) return;
     this.waiting.set([]);
-    void this.sendMessage(items.map(i => i.text).join('\n\n'), target.sessionId, target.mode, target.model, target.context);
+    void this.sendMessage(items.map(i => i.text).join('\n\n'), target.sessionId, target.mode, target.model, items[items.length - 1].context);
   }
 
   cancelStream(): void {

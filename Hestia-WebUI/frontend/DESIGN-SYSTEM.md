@@ -132,7 +132,7 @@ export class NotesPageComponent {}
 - **Destructive actions**: `DialogService.confirm(..., danger=true)` and, when possible, a toast with "Annulla".
 - **Loading**: `<hx-spinner>` inline; never block the whole page.
 - **Keyboard**: page-level shortcuts via `@HostListener('document:keydown')`, ignore when focus is in inputs.
-  Global: **Ctrl/⌘+J** = "Crea con Hestia" (shell).
+  Global: **Ctrl/⌘+J** = the small chat, with this page attached (shell).
 - **"Crea con Hestia" entry point**: any page that creates or changes things offers a ghost button with the
   `sparkle` icon (accent color) labelled *Chiedi a Hestia* / *Crea con Hestia…* that calls
   `AssistantService.open({page, intent, label, hints, suggestions, prompt})`. `label` is the chip the user sees
@@ -161,6 +161,9 @@ export class NotesPageComponent {}
 - **Writing to her**: always `<hx-write-bar>` (`features/chat/write-bar.component.ts`), on every page; never another box. No
   instruction line under it; the hints live in the placeholder and the tooltips. Mic (tap dictates, hold = voice message) and
   «Talk» sit together in the box. What she found or made is a button with preview under the answer (`hx-answer-things`).
+- **The page attached** (2027-01-01): the assistant's button opens the chat with the page on screen attached (`<hx-page-chip>`), and its
+  X takes it off. A page never gets a «Let's talk about it» button of its own for this: it says what is open on it, with
+  `<hxk-say .hints about=${name}>` or, without a box, `this.host.here?.(name, hints)` in `updated()`. `about` = the name the owner reads.
 - **Voice**: soft light in gradients, never bars or thin lines; the figure only when her character is on the site.
 - **Random ids**: `uid()` from `core/uid.ts` (`crypto.randomUUID` is missing on plain-http LAN addresses).
 

@@ -405,6 +405,11 @@ export class ChronosAgenda extends HestiaElement {
     </chronos-dialog>`;
   }
 
+  updated(changed: Map<string, unknown>) {
+    super.updated?.(changed);
+    if (changed.has('sel')) this.host?.here?.(this.sel?.occ.title || '', this.sel ? { appointment: this.sel.occ.title, start: this.sel.start.toISOString() } : {});
+  }
+
   render() {
     const s = this.store;
     if (!s) return nothing;

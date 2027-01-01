@@ -226,6 +226,7 @@ export class HerculesTemplate extends LocalPage {
     else this.host.toast(r.error || tr('Nothing to undo'), 'warning');
   }
 
+  updated() { if (this.t?.name) this.host.here?.(this.t.name, { template_id: this.t.id }); }
   render() {
     const nr = this.notReady(); if (nr) return nr;
     const t = this.t;

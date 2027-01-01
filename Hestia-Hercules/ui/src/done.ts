@@ -163,6 +163,6 @@ export class HerculesDone extends HestiaElement {
           ${d.activities.map((a: any) => html`<button class="pickb" aria-pressed=${this.kind === a.id} @click=${() => this.act(a.id)}><hxk-icon name=${ICON[a.id] ?? 'pulse'} size="17"></hxk-icon>${a.name}</button>`)}</div>
         ${this.days()}${this.kind ? this.activity() : this.workoutCard()}
         ${!this.kind && d.chosen ? html`<div><hxk-button variant="ghost" icon="camera" ?disabled=${!!this.busy} @click=${() => this.photo()}>${this.busy === 'photo' ? tr('I am reading it…') : tr('Another plan, from a screenshot')}</hxk-button></div>` : nothing}`}
-      <hxk-say placeholder=${tr('Bench 62.5, the rest the same, it was hard…')} .hints=${{ page: 'how did it go', date: this.date, ...(d.name ? { workout: d.name } : {}) }}></hxk-say>${this.plan ? this.reading() : nothing}</div>`;
+      <hxk-say about=${d.name || ''} placeholder=${tr('Bench 62.5, the rest the same, it was hard…')} .hints=${{ page: 'how did it go', date: this.date, ...(d.name ? { workout: d.name } : {}) }}></hxk-say>${this.plan ? this.reading() : nothing}</div>`;
   }
 }

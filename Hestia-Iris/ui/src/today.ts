@@ -85,7 +85,7 @@ export class IrisEmail extends HestiaElement {
         ${theirs(d.problem) ? nothing : html`<hxk-button variant="primary" @click=${() => (this.writing = true)}>${tr('v::Write')}</hxk-button>`}</hxk-hero>
       ${d.problem && empty ? trouble(this.host, d.problem, () => void this.load(), d.fix_url) : html`${troubleLine(this.host, d.problem, d.fix_url)}<div class="split" ?data-open=${reading}>${this.list(d, here)}
         <div class="r">${here ? html`<iris-mail class="reader" .host=${this.host} .ctx=${this.ctx} mail=${here} @changed=${() => { this.shown = ''; void this.load(); }} @back=${() => this.host.navigate('email')}></iris-mail>` : nothing}${reading && narrow() ? nothing : this.mine(d)}</div></div>`}
-      <hxk-say placeholder=${mail ? tr('Answer {0} that…', mail.who.split(' ')[0]) : tr('Write to the plumber that…')} .hints=${{ page: 'email', ...(mail ? { email_id: mail.id, from: mail.who, subject: mail.subject } : {}) }}></hxk-say>
+      <hxk-say about=${mail?.subject || ''} placeholder=${mail ? tr('Answer {0} that…', mail.who.split(' ')[0]) : tr('Write to the plumber that…')} .hints=${{ page: 'email', ...(mail ? { email_id: mail.id, from: mail.who, subject: mail.subject } : {}) }}></hxk-say>
       ${this.writing ? html`<iris-write .host=${this.host} .people=${[...new Map([...d.waiting, ...(d.groups.find(g => g.id === 'person')?.items ?? [])].map(m => [m.address, m])).values()]} @close=${() => (this.writing = false)}></iris-write>` : nothing}
     </div>`;
   }
