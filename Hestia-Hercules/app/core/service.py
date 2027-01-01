@@ -30,7 +30,25 @@ _LOGGED = re.compile(
     r"|(?P<only>\d{1,4}))(?=[, ]|$)"
     r"|(?P<other>[^, ](?:[^, ]|[, ](?!\d))*)", re.I)
 
+# «4x8 60kg», «60 kg 4x8», «4x8x60»: sets first and then the weight, as people write it. Read with the weight first, four
+# sets of eight became one set with 4 kg. Nobody does more than 20 sets: such a number in front is the sets.
+_KG, _SETS, _START = r"(?P<kg>\d{1,4}(?:[.,]\d{1,2})?)", r"(?P<sets>20|1?\d)", r"(?<![\d.,x×*@])(?<![x×*@] )"
+_SETS_FIRST = [
+    re.compile(_START + _SETS + r" ?[x×*] ?(?P<reps>\d{1,3})(?:,? ?[x×*@] ?|,? [^\W\d_]{1,5} |,? )" + _KG + r" ?kg\b(?! ?[x×*])", re.I),
+    re.compile(_START + _KG + r" ?kg,? " + _SETS + r" ?[x×*] ?(?P<reps>\d{1,3})\b(?! ?(?:[x×*]|kg))", re.I),
+    re.compile(_START + _SETS + r" ?[x×*] ?(?P<reps>\d{1,3})(?: ?[x×*] ?| )" + _KG + r"(?![\d.]|,\d| ?[x×*]| ?kg)", re.I),
+]
+
 WEEK_START_KEY = "themis.personal.week_start"   # personal setting shared by every module (owner Themis)
+
+
+def weight_first(text: str) -> str:
+    """The same sets written the way ``_LOGGED`` reads them: weight x reps x sets."""
+    def turn(hit: re.Match, unit: str = "kg") -> str:
+        return f"{hit['kg']}{unit}x{hit['reps']}x{hit['sets']}"
+    text = _SETS_FIRST[1].sub(turn, _SETS_FIRST[0].sub(turn, text))
+    # without «kg» only when the other reading makes no sense: more than 20 sets, or a set of 30 after one of a few kilos
+    return _SETS_FIRST[2].sub(lambda h: turn(h, "") if float(h["kg"].replace(",", ".")) >= 30 else h[0], text)
 
 
 class NotFound(LookupError):
@@ -610,7 +628,11 @@ class Hercules:
             if not ex:
                 unknown.append(name)
                 continue
-            for hit in _LOGGED.finditer(rest):
+            hits = list(_LOGGED.finditer(weight_first(rest)))
+            if any(h["only"] for h in hits) and any(h["other"] and re.search(r"[^\W\d_]", h["other"]) for h in hits[:-1]):
+                unknown.append(part)                         # a sentence, «4 sets of 8 with 60»: its numbers are not repetitions
+                continue
+            for hit in hits:
                 if hit["reps"]:
                     w, rpe = float(hit["weight"].replace(",", ".")), float((hit["rpe"] or "0").replace(",", "."))
                     if pounds and "kg" not in hit[0].lower():

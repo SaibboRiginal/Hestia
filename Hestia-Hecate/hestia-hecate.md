@@ -67,6 +67,8 @@ Adding a new data source = implementing this interface and registering the conne
 | `GET` | `/api/gateway/calendar/events` | List events for a provider/calendar |
 | `POST` | `/api/gateway/calendar/events` | Create event on target providers; optional `calendar_id`, `nag` (false = history events that must not remind) |
 | `POST` | `/api/gateway/calendar/calendars` | Ensure a secondary calendar by name `{name, provider}` → `{status, calendar_id}` (idempotent, cached; e.g. «Workouts» owned by Hercules) |
+| `POST` | `/api/gateway/maps/around` | Real ways (car, foot) from a point to the given places and to the nearest important services |
+| `GET` | `/api/gateway/maps/find` | Position of an address, to the street number (`q`) |
 | `GET` | `/api/gateway/weather/now` | Current weather at `place` (saved place name/id, city, or empty = Casa) |
 | `GET` | `/api/gateway/weather/forecast` | Daily forecast `date_from`–`date_to` (max 16 days), `hourly=true` adds the hours; `status` ok · needs_place · place_not_found · out_of_range · error |
 | `POST` | `/api/gateway/weather/at` | Many `{id, place, at}` pairs in one call → weather at that place and hour (agenda chips) |
@@ -493,6 +495,12 @@ The reads that need a POST (`sync_calendar`, `garmin_sync`) are read-only for th
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): an error on the last page of the Google sign-in is written with `hestia_common.errors.why`.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Google and Outlook sign-ins and the watcher's point are written with `safe_file` (whole after a power cut).
+
+### Maps (`providers/maps.py`, 2026-12-31, dossier `docs/work/2026-12-31-all-listing-data` §8)
+
+Free services on OpenStreetMap data, no key and no card: `routing.openstreetmap.de` for the ways, `overpass-api.de` for the
+services, Nominatim for addresses. One request a second, answers kept in `data/maps.json`. `complete: false` = a service did not
+answer. Only positions leave the home, never a name; the caller asks only when the owner agreed.
 
 ## Linking Google, what 1.2.0 got wrong (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
 

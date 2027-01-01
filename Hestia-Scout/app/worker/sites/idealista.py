@@ -122,7 +122,7 @@ class IdealistaSiteHandler(BaseSiteHandler):
         enriched: dict,
         extras: dict,
     ) -> tuple[dict, dict]:
-        characteristics: dict[str, str] = dict(enriched.get("characteristics") or {})
+        characteristics: dict[str, str] = {}
         features: list[str] = []
 
         for li in soup.select("section#details .details-property_features li"):
@@ -360,6 +360,12 @@ class IdealistaSiteHandler(BaseSiteHandler):
             if icon and has("energy_class", text.lower()):
                 enriched["energy"] = {**(enriched.get("energy") or {}), "energy_class": ENERGY_ICONS.get(int(icon.group(1)))}
 
+        # The first line is the kind of home, when it is not a flat («Farmhouse»): the title starts with it.
+        first = soup.select_one("section#details .details-property_features li")
+        kind = first.get_text(" ", strip=True) if first else ""
+        if kind and str(enriched.get("title") or "").lower().startswith(kind.lower()):
+            specs.setdefault("property_type", kind)
+
         # Updated info.
         update_p = soup.select_one(
             "section.date-update-block p.time-since-last-modification")
@@ -486,11 +492,6 @@ class IdealistaSiteHandler(BaseSiteHandler):
             if m:
                 specs["floor"] = m.group(1).strip()
 
-        if "heating" not in specs:
-            m = word_regex(r"(?:{0})\s+([\w\s]+)", "scout.label.heating").search(text)
-            if m:
-                specs["heating"] = m.group(1).strip()
-
         return enriched, specs
 
     def _apply_feature_text(self, text: str, specs: dict, extras: dict) -> None:
@@ -604,7 +605,9 @@ class IdealistaSiteHandler(BaseSiteHandler):
         for selector in selectors:
             elem = soup.select_one(selector)
             if elem:
-                text = elem.get_text(separator=" ", strip=True)
+                for br in elem.find_all("br"):
+                    br.replace_with("\n")
+                text = re.sub(r"\n{3,}", "\n\n", "\n".join(" ".join(row.split()) for row in elem.get_text().splitlines())).strip()
                 if text and len(text) > 100:
                     enriched["summary"] = self._prefer_summary(
                         enriched.get("summary", ""), text,

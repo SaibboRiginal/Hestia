@@ -119,6 +119,16 @@ Each rule: the decision · what it means in code · allowed exceptions · how to
 - Large requests can be done «one shot»: one dossier with the plan for the record, no per-item approvals, test and
   finalize at the end.
 
+## R13 — Facts first, true distances, free services (2026-12-31)
+- What the owner can do by hand, the assistant can do too (a tool for each action of a page).
+- Facts come before opinions; each fact has its own name and is said once. An opinion gives reasons for and against and
+  tells what does not add up. Prices are compared only between similar things.
+- A distance is the real way, never a straight line. What may be missing goes in the details.
+- Free services only: no key that needs a card. Links open in Google Maps.
+- A message outside shows on its card who gets it, the whole text and why (R10).
+- New pages are shown to the owner with real data before they are released.
+- Host programs are installed the regular Windows way, in one fixed folder, listed where Windows lists them, with their removal.
+
 ## New feature checklist (put it in every SPEC)
 1. What real job does it do for the owner?
 2. Which module owns it (R1)? Does it need a new module?

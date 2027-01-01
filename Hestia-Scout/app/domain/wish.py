@@ -10,6 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from domain.house_facts import specs_of, things_of
 from domain.places import city_of, in_place
 from hestia_common import display
 from hestia_common.i18n import t as tr, word_regex, words
@@ -96,9 +97,11 @@ def judge(view: dict, payload: dict, wish: Wish) -> dict:
 
 
 def _must(name: str, view: dict) -> dict:
+    if name in (view.get("without") or ()):
+        return _check("no", tr("No balcony in the listing") if name == "balcony" else tr("No parking in the listing"))
     if name == "balcony":
         return _check("yes", tr("It has the balcony you want")) if view.get("balcony") else _check("ask", tr("No balcony in the listing"))
-    if name == "lift" and no_lift(view.get("floor")):
+    if name == "lift" and (view.get("lift") is False or no_lift(view.get("floor"))):
         return _check("no", tr("There is no lift"))
     if name == "lift":
         return _check("yes", tr("There is a lift")) if view.get("elevator") else _check("ask", tr("No lift in the listing"))
@@ -113,9 +116,10 @@ def _must(name: str, view: dict) -> dict:
 
 def facts_of(payload: dict) -> dict:
     """The fields ``judge`` compares, read from a stored payload."""
-    specs = payload.get("specs") if isinstance(payload.get("specs"), dict) else {}
+    specs = specs_of(payload)
     return {"city": city_of(payload), "price": payload.get("price"), "rooms": specs.get("rooms"),
-            "surface_m2": specs.get("surface_m2"), **_things(specs)}
+            "surface_m2": specs.get("surface_m2"), **_things(specs),
+            "without": [name for name, there in things_of(payload).items() if there is False]}
 
 
 def _things(specs: dict) -> dict:

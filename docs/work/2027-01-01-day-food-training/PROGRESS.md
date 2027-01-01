@@ -1,12 +1,12 @@
 # PROGRESS
 
 ## A — fields and groups (needed first, to load his real data)
-- [ ] `hestia_common/prices.py`
-- [ ] Demeter: supplements with groups, stock, photo, periods; diet fields
-- [ ] Hygieia: main/spare, links, price history, returned
-- [ ] Hercules: sets per side/tempo/hold, reason of a replacement, limits, heart rate and pace
-- [ ] Pages, tools, Telegram, swagger, docs, translations
-- [ ] Tests, real run, PR
+- [x] `hestia_common/prices.py`
+- [x] Demeter: supplements with groups, stock, photo, periods; diet fields
+- [x] Hygieia: main/spare, links, price history, returned
+- [x] Hercules: sets per side/tempo/hold, reason of a replacement, limits, heart rate and pace
+- [x] Pages, tools, Telegram, swagger, docs, translations
+- [x] Tests, real run, PR
 
 ## B — the day, the meals, the training
 - [ ] Order of the path, card of the home

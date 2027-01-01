@@ -523,3 +523,10 @@ def test_price_history_spare_links_and_returned(hy):
     assert hy.find_product("shampoo")["id"] == p["id"] and spare["role"] == "spare"
     back = hy.set_status(spare["id"], "returned")
     assert back["finished_at"] and back["status"] == "returned"
+def test_what_was_used_on_a_day_can_be_read_back(hy):
+    """A product used on its own was written and could not be read by the assistant (2027-01-01)."""
+    one = hy.save_product({"name": "Siero Luna", "areas": ["face"]})
+    hy.log_product(one["id"])
+    hy.log_product(one["id"])
+    day = hy.today().isoformat()
+    assert hy.used_on(day) == ["Siero Luna"] and hy.used_on("2020-01-01") == []

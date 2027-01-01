@@ -40,7 +40,7 @@ def test_skip_and_own_groups_and_the_group_that_comes_now(nf, monkeypatch):  # n
     food, _, _ = nf
     _three(food)
     food.save_supplement({"name": "Creatine", "moments": ["morning"], "group": "Before the gym"})
-    assert [g["title"] for g in food.supplement_groups()] == ["Morning supplements", "Before the gym", "Evening supplements"]
+    assert [g["key"] for g in food.supplement_groups()] == ["morning", "morning.before-the-gym", "evening"]
     assert food.take_group("before the gym")["items"][0]["name"] == "Creatine"
     now = food.now().replace(hour=21)
     monkeypatch.setattr(food, "now", lambda: now)

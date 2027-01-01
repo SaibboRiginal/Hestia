@@ -196,7 +196,8 @@ class After:
         for one in found:
             self.h.log_set(mine["id"], {**one, "completed_at": mine["started_at"]})
         self.h._emit("done", at=when.isoformat())
-        return {"saved": True, "logged": len(found), "unknown": unknown, "session_id": mine["id"], "date": when.date().isoformat()}
+        return {"saved": True, "logged": len(found), "unknown": unknown, "session_id": mine["id"], "date": when.date().isoformat(),
+                "sets_now": self.h.sets_now(mine["id"])}
 
     def _activity(self, kind: str, body: dict, when: datetime) -> dict:
         aid = domain._str(body.get("id"), 80)
