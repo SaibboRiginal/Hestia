@@ -27,6 +27,7 @@ builder.Services.AddSingleton<PublicUrlService>();
 builder.Services.AddSingleton<PresencePinger>();
 builder.Services.AddSingleton<WebUISettings>();
 builder.Services.AddSingleton<LocalAccess>();
+builder.Services.AddSingleton<HomeCertificate>();
 builder.Services.AddSingleton(sp => new DeviceRegistry(sp.GetRequiredService<ILogger<DeviceRegistry>>()));
 builder.Services.AddSingleton<DoneOnce>();   // what a phone sends twice is done once
 builder.Services.AddSingleton<DeviceAccess>();
@@ -37,6 +38,15 @@ builder.Services.AddSingleton<PluginCatalog>();
 builder.Services.AddSingleton<ChatQueueService>();
 builder.Services.AddSingleton<Texts>();
 builder.Services.AddHostedService<WebUISettingsRegistrar>();
+
+// http as always (tunnel, phone app, first visit) and https with the certificate of home: microphone and pages kept
+// offline. No certificate = http only, the site never stays closed for it.
+builder.WebHost.ConfigureKestrel(k =>
+{
+    k.ListenAnyIP(webuiOpts.Port);
+    var home = k.ApplicationServices.GetRequiredService<HomeCertificate>();
+    if (home.Ready) k.ListenAnyIP(HomeCertificate.Port, l => l.UseHttps(h => h.ServerCertificateSelector = (_, name) => home.For(name)));
+});
 
 // No overall cap: each HubClient call sets its own deadline (quick reads 30 s, a route its timeout_seconds + 5).
 // A fixed 30 s here cut the setup's long calls (a key re-creates Oracle, the tunnel downloads cloudflared) even when
@@ -123,6 +133,8 @@ app.Use(async (context, next) =>
                  ?? context.Request.Scheme;
     var viaCloudflare = context.Request.Headers.ContainsKey("Cf-Connecting-Ip");
     publicUrl.TryDetectFromHost(host, scheme, viaCloudflare);
+    if (!viaCloudflare && LocalAccess.IsPrivate(context.Connection.RemoteIpAddress))
+        context.RequestServices.GetRequiredService<HomeCertificate>().Seen(context.Request.Host.Host);
     await next();
 });
 
@@ -214,6 +226,9 @@ app.UseCors();
 
 app.Use(async (context, next) =>
 {
+    // The page on http asks the same site on https whether this device trusts it already (core/secure-address.ts).
+    var name = context.Request.Host.Host;
+    var secure = LocalAccess.IsHomeHost(name) ? $" https://{name}:{HomeCertificate.PublicPort}" : "";
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
     context.Response.Headers["Referrer-Policy"] = "no-referrer";
     context.Response.Headers["Content-Security-Policy"] =
@@ -225,7 +240,7 @@ app.Use(async (context, next) =>
         // blob URL; without it default-src 'self' blocks them and the browser plays nothing (2026-11-07).
         "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; " +
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-        "font-src 'self' https://fonts.gstatic.com; connect-src 'self' ws: wss:; " +
+        "font-src 'self' https://fonts.gstatic.com; connect-src 'self' ws: wss:" + secure + "; " +
         "img-src 'self' data: blob: https:; media-src 'self' blob: data:; frame-src 'none'; object-src 'none'; " +
         "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org";
     await next();
@@ -281,8 +296,6 @@ app.MapPost("/api/logs/level", (LevelRequest req) =>
 });
 
 var port = webuiOpts.Port;
-app.Urls.Add($"http://0.0.0.0:{port}");
-
 app.Logger.LogInformation("event=webui_startup service={Svc} version={Ver} port={Port}", hestiaOpts.ServiceName, hestiaOpts.ServiceVersion, port);
 
 app.Run();

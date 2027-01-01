@@ -6,6 +6,7 @@ import { PendingQuestion } from '../models/chat.models';
 import { SessionService } from './session.service';
 import { MicLevel, PLAY_FORMAT, VoiceService, b64ToBlob, blobToB64, recorderMime, speakableText } from './voice.service';
 import { tr } from '../core/i18n';
+import { microphone } from '../core/secure-address';
 
 /**
  * Live mode «Talk» (dossier docs/work/2026-10-20-voice-module §7.1): a conversation by voice with the same assistant
@@ -120,7 +121,7 @@ export class LiveVoiceService {
     try {
       const cfg = await this.voice.get<any>('live').catch(() => ({}));
       this.silenceMs = Number(cfg?.silence_ms) || this.silenceMs;
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      const stream = await microphone();
       if (!this.on) { stream.getTracks().forEach(t => t.stop()); return; }   // closed while the browser was asking
       this.stream = stream;
       this.mic.open(stream);

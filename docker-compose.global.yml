@@ -1029,6 +1029,8 @@ services:
     restart: unless-stopped
     ports:
       - "19015:19015"  # WebUI API + static files + SignalR
+      - "${HESTIA_HTTPS_PORT:-19443}:19443"              # The same site over https (microphone). The installer writes 443 when it is free
+      - "${HESTIA_HTTP_DOOR:-127.0.0.1:19080}:19015"     # The address without a number (http://hestia.local). The installer writes 80 when it is free
     environment:
       - Hestia__HubApiUrl=http://hestia_hub:19001/api
       - Hestia__ServiceBaseUrl=http://hestia_webui:19015
@@ -1038,6 +1040,7 @@ services:
       - Hestia__ServiceTags=integration,messaging,chat
       - Hestia__ServiceTopologyTags=layer:client,domain:ui,status:stable
       - WebUI__Port=19015
+      - WEBUI_HTTPS_PORT=${HESTIA_HTTPS_PORT:-19443}           # Number the browser must use for https: the one published above
       - WebUI__SecretKey=${WEBUI_SECRET_KEY:-}
       - WEBUI_ADMIN_SECRET=${WEBUI_ADMIN_SECRET:-}            # Optional: shared secret for /api/webui/admin/* (also set for telegram)
       - WEBUI_PUBLIC_HOST_SUFFIXES=.trycloudflare.com         # Hosts allowed for public-URL auto-detection; requests to them always need the token
