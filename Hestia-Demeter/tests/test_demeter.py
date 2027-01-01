@@ -58,11 +58,11 @@ def test_meals_diet_and_estimate(nf):
 
 def test_supplements_and_coach_needs(nf):
     food, hub, events = nf
-    s = food.save_supplement({"name": "Creatina", "dose": "5 g", "time_of_day": "afternoon", "training_days_only": True})
-    food.save_supplement({"name": "Vitamina D", "time_of_day": "morning", "days": [0, 3]})
+    food.save_supplement({"name": "Creatina", "dose": "5 g", "moments": ["afternoon"], "training_days_only": True})
+    food.save_supplement({"name": "Vitamina D", "moments": "morning", "days": [0, 3]})
     needs = food.needs(food.today(), food.today() + timedelta(days=7))["needs"]
     assert len(needs) == 2 and all(validate_need(n) for n in needs)
-    crea = next(n for n in needs if n["id"] == f"supplement.{s['id']}")
+    crea = next(n for n in needs if n["id"] == "supplements.afternoon")
     assert crea["with"] == {"tag": "workout", "relation": "same_day"}
     food.take("creatina")
     assert "done" in events and next(x for x in food.supplements_today() if x["name"] == "Creatina")["taken"]

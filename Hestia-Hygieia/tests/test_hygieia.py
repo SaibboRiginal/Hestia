@@ -510,6 +510,19 @@ def test_undo_of_a_product_from_a_photo(hy, monkeypatch):
     assert hy.from_chat_photo("b")["read"] is False
 
 
+def test_price_history_spare_links_and_returned(hy):
+    """docs/work/2027-01-01-day-food-training §3.3."""
+    p = hy.save_product({"name": "Shampoo", "brand": "A", "category": "shampoo", "price": 12, "shop": "One", "purchased_at": "2026-11-02",
+                         "links": ["https://two.example/x", "not a link"]})
+    assert p["prices"] == [{"date": "2026-11-02", "price": 12.0, "currency": "EUR", "shop": "One"}] and p["role"] == "main"
+    p = hy.save_product({"price": 9.5, "shop": "Two"}, id=p["id"])
+    assert [x["price"] for x in p["prices"]] == [12.0, 9.5] and p["links"] == [{"url": "https://two.example/x", "shop": "two.example"}]
+    again = hy.repurchase(p["id"])
+    assert len(again["prices"]) == 2                                      # the same thing bought again keeps what it cost
+    spare = hy.save_product({"name": "Shampoo light", "role": "spare"})
+    assert hy.find_product("shampoo")["id"] == p["id"] and spare["role"] == "spare"
+    back = hy.set_status(spare["id"], "returned")
+    assert back["finished_at"] and back["status"] == "returned"
 def test_what_was_used_on_a_day_can_be_read_back(hy):
     """A product used on its own was written and could not be read by the assistant (2027-01-01)."""
     one = hy.save_product({"name": "Siero Luna", "areas": ["face"]})

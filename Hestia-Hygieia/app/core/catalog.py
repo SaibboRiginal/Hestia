@@ -88,7 +88,9 @@ CONFLICTS: list[dict] = [
 
 SLOTS = {"morning": "Morning", "evening": "Evening", "anytime": "When it happens"}
 STATUSES = {"wishlist": "Wish", "stock": "In stock", "in_use": "In use", "paused": "Paused",
-            "finished": "Finished", "discarded": "Thrown away"}
+            "finished": "Finished", "discarded": "Thrown away", "returned": "Returned"}
+OVER = ("finished", "discarded", "returned")          # it is not on the shelf any more; only «finished» says how long a pack lasts
+ROLES = {"main": "Main one", "spare": "Spare"}
 LEVELS = {"full": "Full", "3/4": "Three quarters", "half": "Half", "1/4": "A quarter", "almost_empty": "Almost empty"}
 LEVEL_VALUE = {"full": 1.0, "3/4": 0.75, "half": 0.5, "1/4": 0.25, "almost_empty": 0.08}
 # About how much of a product one use takes (ml or g): the guess behind «how much is left» until a real level or a finished pack says better.
@@ -102,7 +104,7 @@ CADENCE_MODES = {"daily": "Every day", "fixed_days": "Fixed days", "target": "At
 # What the diary keeps besides the body: the day told by voice, the night from the watch.
 DIARY_AREAS: list[dict] = [{"value": "day", "label": "My day"}, {"value": "sleep", "label": "Sleep"}]
 PERIODS = {"week": "week", "month": "month"}
-EVENT_TYPES = ("bought", "opened", "level_changed", "finished", "discarded", "rated", "replaced", "note", "status")
+EVENT_TYPES = ("bought", "opened", "level_changed", "finished", "discarded", "returned", "rated", "replaced", "note", "status")
 LISTS = ("areas", "categories", "actives", "metrics", "conflicts", "tags")
 
 

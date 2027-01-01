@@ -84,7 +84,7 @@ def normalise_activity(a: dict) -> dict:
     return {"id": str(a.get("activityId") or ""), "kind": ACTIVITY_KINDS.get(key, "other"), "type": key,
             "name": str(a.get("activityName") or "")[:120], "start": a.get("startTimeLocal"),
             "minutes": int(seconds // 60) if seconds else None, "km": round(meters / 1000, 2) if meters else None,
-            "calories": _num(a.get("calories"), True), "avg_hr": _num(a.get("averageHR"), True),
+            "calories": _num(a.get("calories"), True), "avg_hr": _num(a.get("averageHR"), True), "max_hr": _num(a.get("maxHR"), True),
             "training_load": _num(a.get("activityTrainingLoad"))}
 
 

@@ -21,7 +21,7 @@ from hestia_common.i18n import t as tr
 from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, now_iso
 
-from .service import SLOTS, TIMES, Nutrition
+from .service import SLOTS, Nutrition
 
 logger = logging.getLogger("hestia_demeter.table")
 
@@ -130,13 +130,13 @@ class Table:
         slot, training = self.next_slot(d, s["meals"]), self.training(d)
         eaten = {m["slot"] for m in s["meals"]}
         if training is False:
-            rest = {x["id"] for x in self.food.supplements() if x.get("training_days_only")}
-            s["supplements"] = [x for x in s["supplements"] if x["taken"] or x["id"] not in rest]
-        s["supplements"].sort(key=lambda x: list(TIMES).index(x["time_of_day"]))
+            s["supplements"] = [x for x in s["supplements"] if x["taken"] or not x["training_days_only"]]
+            s["groups"] = self.food.supplement_groups(d, s["supplements"])
         idea = self.store.data("idea", f"{d}-{slot}") if slot else None
         return {**s, "slot": slot, "training": training,
                 "left": None if s["kcal_target"] is None else s["kcal_target"] - s["kcal"],
                 "protein_left": None if s["protein_target"] is None else s["protein_target"] - s["protein"],
+                "as_needed": [{k: x[k] for k in ("id", "name", "dose", "left", "days_left", "photo")} for x in self.food.as_needed()],
                 "planned": [p for (_, k), p in sorted(self.plans(d, d).items(), key=lambda x: list(SLOTS).index(x[0][1])) if k not in eaten],
                 "idea": self._idea_view(idea)}
 
@@ -214,7 +214,12 @@ class Table:
     def _facts(self, day: date) -> str:
         diet, now = self.food.diet(), self.food.today()
         rows = [f"Per day: {diet['kcal']} kcal" + (f", {diet['protein']} g protein" if diet["protein"] else "") if diet["kcal"] else "",
-                "Rules, always respected: " + "; ".join(diet["rules"]) if diet["rules"] else "", f"Notes: {diet['notes'][:400]}" if diet["notes"] else ""]
+                "Rules, always respected: " + "; ".join(diet["rules"]) if diet["rules"] else "",
+                "Intolerances, never in any dish: " + ", ".join(diet["intolerances"]) if diet["intolerances"] else "",
+                "Never use: " + ", ".join(diet["foods"]["no"]) if diet["foods"]["no"] else "",
+                "Rarely and little: " + ", ".join(diet["foods"]["careful"]) if diet["foods"]["careful"] else "",
+                "Good choices: " + ", ".join(diet["foods"]["yes"][:30]) if diet["foods"]["yes"] else "",
+                f"Goal weight: {diet['target_weight']:g} kg" if diet["target_weight"] else "", f"Notes: {diet['notes'][:400]}" if diet["notes"] else ""]
         near = [m["text"] for m in self.food.meals(now.isoformat(), 6) if m["slot"] in MAIN][-10:]
         near += [p["text"] for p in self.plans(now, now + timedelta(days=9)).values() if p["text"]]
         if near:

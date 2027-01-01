@@ -230,3 +230,6 @@ The recap no longer says what was not done or skipped.
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every product (with its picture), routine and diary area is taken for use without network (`on_device(each=…)`).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): a product keeps every price (`prices`), more shops (`links`), its `role` (`main` / `spare`: the spare one is never
+taken before the main one) and the state `returned`, which like `finished` stays in the history.

@@ -3,7 +3,7 @@
  * dish that comes (planned, or an idea to say yes to), the supplements. Also shows a day of the past (`?day=`).
  */
 import { HestiaElement, css, html, nothing, talkStyles, tr } from '@hestia/webui-sdk';
-import { SLOTS, TIMES, amounts, call, dayName, envelope, foodSide, foodStyles, localDay, num, shift, slotIcon, withWaiting } from './util';
+import { SLOTS, amounts, call, dayName, envelope, foodSide, foodStyles, localDay, num, shift, slotIcon, withWaiting } from './util';
 
 export class DemeterToday extends HestiaElement {
   static properties = { ...HestiaElement.properties, s: { state: true }, day: { state: true }, meal: { state: true }, dish: { state: true }, thinking: { state: true }, noIdea: { state: true } };
@@ -13,6 +13,7 @@ export class DemeterToday extends HestiaElement {
     .me { display: flex; gap: 14px; align-items: center; width: 100%; padding: 12px 0; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
     .me .w { flex: 1; min-width: 0; } .me small { color: var(--text-2); display: block; } .me b { display: block; line-height: 1.3; overflow-wrap: anywhere; } .me:hover b { color: var(--accent); } .me .v { text-align: right; white-space: nowrap; font-weight: 600; } .me .v small { font-weight: 400; }
     .next { background: var(--accent-soft); border-radius: var(--radius-xl); padding: 15px 18px; margin-top: 16px; } .next small { color: var(--text-2); } .next b { display: block; font-size: 17px; margin: 2px 0; } .next + .next { margin-top: 10px; } .list > .next:first-child { margin-top: 0; }
+    .sh { font-size: 18px; margin: 6px 4px -6px; }
     @media (max-width: 1000px) { .r { display: contents; } .split { display: flex; flex-direction: column; align-items: stretch; gap: 14px; } .two { order: -1; } }`];
   constructor() { super(); this.s = undefined; this.day = localDay(); this.meal = null; this.dish = null; this.thinking = false; this.noIdea = false; }
   connectedCallback() {
@@ -29,7 +30,7 @@ export class DemeterToday extends HestiaElement {
     if (day !== this.day) return;
     if (!r.ok) { this.s ??= null; return; }
     this.s = r.data;
-    if (this.now) foodSide(this.host, 'today', r.data.supplements.filter((x: any) => !x.taken).length);
+    if (this.now) foodSide(this.host, 'today', r.data.groups.filter((g: any) => !g.done).length);
     clearTimeout(this.later);
     if (r.data.unknown && tries < 4) this.later = setTimeout(() => this.load(tries + 1), 5000);         // the estimate arrives a moment later
     const key = `${day} ${r.data.slot}`;
@@ -58,13 +59,7 @@ export class DemeterToday extends HestiaElement {
     const meals = withWaiting(this.host, this.day, s.meals, { plan: slot => s.planned.find((p: any) => p.slot === slot) });
     const sum = (k: string) => Math.max(0, (s[k] || 0) + meals.reduce((n, m) => n + (m[k] || 0), 0) - s.meals.reduce((n: number, m: any) => n + (m[k] || 0), 0)), kcal = sum('kcal');
     const eaten = (p: any) => marks.some((w: any) => w.path.endsWith('/plan/eaten') && w.body?.date === p.date && w.body?.slot === p.slot);
-    const taken = (x: any) => marks.filter((w: any) => w.path.endsWith(`/supplements/${x.id}/take`) && (w.body?.date || w.query.date) === this.day).at(-1);
-    return { ...s, meals, kcal, protein: sum('protein'), left: s.left === null ? null : s.left + (s.kcal || 0) - kcal, planned: s.planned.filter((p: any) => !eaten(p)),
-      supplements: s.supplements.map((x: any) => { const w = taken(x); return w ? { ...x, taken: w.method === 'POST' } : x; }) };
-  }
-  private async tick(x: any) {
-    const r = x.taken ? await call(this.host, 'DELETE', `/supplements/${x.id}/take`, undefined, { date: this.day }) : await call(this.host, 'POST', `/supplements/${x.id}/take`, { date: this.day });
-    if (r.ok) await this.load(); else this.requestUpdate();
+    return { ...s, meals, kcal, protein: sum('protein'), left: s.left === null ? null : s.left + (s.kcal || 0) - kcal, planned: s.planned.filter((p: any) => !eaten(p)) };
   }
 
   // ── words ───────────────────────────────────────────────────────────
@@ -116,8 +111,7 @@ export class DemeterToday extends HestiaElement {
           ${s.planned.map((p: any) => this.planned(p))}${this.proposal()}
           ${any ? nothing : html`<p class="muted" style="margin:0">${tr('Nothing yet. You can also say it in chat: «for lunch I ate…».')}</p>`}</div>
         <div class="r"><div class="two">${envelope(tr('Calories'), s.kcal, s.kcal_target, '', 5)}${envelope(tr('Protein'), s.protein, s.protein_target, 'g', 6)}</div>
-          ${s.supplements.length ? html`<div class="card"><h2>${tr('Supplements')}</h2>${s.supplements.map((x: any) => html`<button class="tick" role="checkbox" aria-checked=${x.taken} @click=${() => this.tick(x)}>
-            <span class="o"><hxk-icon name="check" size="14"></hxk-icon></span><span>${x.name}<small>${[x.dose, TIMES[x.time_of_day]?.toLowerCase()].filter(Boolean).join(', ')}</small></span></button>`)}</div>` : nothing}</div></div>
+          ${s.groups.length || s.as_needed?.length ? html`<h2 class="sh">${tr('Supplements')}</h2><demeter-groups .host=${this.host} .day=${this.day} .groups=${s.groups} .more=${this.now ? s.as_needed || [] : []} @changed=${() => this.load()}></demeter-groups>` : nothing}</div></div>
       <hxk-say placeholder=${tr('For lunch I ate a flatbread…')} .hints=${{ page: 'food', day: this.day }}></hxk-say>
       ${this.meal ? html`<demeter-meal .host=${this.host} .day=${this.day} .meal=${this.meal.id || this.meal.slot ? this.meal : null} @done=${(e: CustomEvent) => { this.meal = null; if (e.detail) void this.load(); }}></demeter-meal>` : nothing}
       ${this.dish ? html`<demeter-dish .host=${this.host} .day=${this.day} .slotName=${this.dish.slot} .plan=${this.dish.id ? this.dish : null} @done=${(e: CustomEvent) => { this.dish = null; if (e.detail) void this.load(); }}></demeter-dish>` : nothing}

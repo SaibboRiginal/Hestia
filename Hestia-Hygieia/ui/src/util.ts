@@ -44,7 +44,7 @@ export const slotIcon = (slot: string, size = 14) => { const [n, t] = SLOT_ICON[
 /** [icon, tone] per product event / timeline entry. */
 export const EVENT_ICON: Record<string, [string, string]> = {
   version: ['wrench', 'muted'], bought: ['bag', 'info'], opened: ['unlock', 'accent'], level_changed: ['trend-down', 'warning'],
-  finished: ['check', 'success'], discarded: ['trash', 'danger'], rated: ['star', 'warning'], replaced: ['repeat', 'info'],
+  finished: ['check', 'success'], discarded: ['trash', 'danger'], returned: ['undo', 'info'], rated: ['star', 'warning'], replaced: ['repeat', 'info'],
   note: ['note', 'muted'], journal: ['book', 'accent'],
 };
 export const eventIcon = (type: string, size = 14) => { const e = EVENT_ICON[type]; return e ? icon(e[0], size, e[1]) : '•'; };
@@ -52,7 +52,7 @@ export const eventIcon = (type: string, size = 14) => { const e = EVENT_ICON[typ
 export const alertIcon = (a: any, size = 14) => a.type === 'expiry' ? icon('hourglass', size, (a.days ?? 0) < 0 ? 'danger' : 'warning')
   : a.type === 'restock' ? icon('cart', size, 'info') : icon('alert', size, 'warning');
 export const STATUS_TONE: Record<string, Tone> = {
-  in_use: 'success', stock: 'info', paused: 'neutral', wishlist: 'accent', finished: 'neutral', discarded: 'danger',
+  in_use: 'success', stock: 'info', paused: 'neutral', wishlist: 'accent', finished: 'neutral', discarded: 'danger', returned: 'info',
 };
 export const WEEKDAYS = [tr('Mon'), tr('Tue'), tr('Wed'), tr('Thu'), tr('Fri'), tr('Sat'), tr('Sun')];
 
