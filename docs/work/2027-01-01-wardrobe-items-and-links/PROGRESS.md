@@ -5,6 +5,7 @@
 - [x] 3.3 clean and to wash
 - [x] 3.4 brand, opening, links
 - [x] 3.5 alternatives and same model
-- [ ] 3.6 upright page (moving draft sent, waits for the owner's yes)
+- [x] 3.6 first page built after the owner's yes, pressed on phone, tablet and computer size
 - [x] 3.7 words
-- [ ] Docs, swagger, translations, precheck, pages looked at
+- [x] Docs, swagger, translations, precheck, pages looked at
+- [x] 3.8 categories of the owner with their picture

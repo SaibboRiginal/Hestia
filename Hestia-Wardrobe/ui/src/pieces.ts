@@ -128,6 +128,8 @@ export class WardrobePieces extends WardrobeElement {
         <hxk-button size="sm" icon="check" @click=${() => this.allWashed(items!.filter(p => this.sel.includes(p.id)))}>${tr("Washed")}</hxk-button>
         <hxk-button size="sm" icon="home" @click=${() => this.bulk({ status: 'active' }, tr('back in the wardrobe'))}>${tr("In the wardrobe")}</hxk-button>
         ${this.fixedKind ? nothing : html`<hxk-button size="sm" variant="primary" icon="plus" @click=${() => this.outfitFromSel()}>${tr("Create outfit")}</hxk-button>`}
+        <select class="in" aria-label=${tr('Move to a category')} @change=${(e: any) => { const c = e.target.value; e.target.value = ''; if (c) void this.bulk({ category: c }, tr('moved to «{0}»', label(m, 'category', c))); }}>
+          <option value="">${tr('Move to a category')}</option>${vocabOptions(m, 'category').map(c => html`<option value=${c.key}>${c.label}</option>`)}</select>
         <hxk-button size="sm" variant="ghost" @click=${() => this.bulk({ status: 'to_donate' }, tr('to donate'))}>${tr("To donate")}</hxk-button>
       </div>` : nothing}
     </div>`;
