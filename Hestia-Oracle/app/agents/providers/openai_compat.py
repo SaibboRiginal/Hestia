@@ -135,7 +135,8 @@ class OpenAICompatProvider(LLMProvider):
 
     def _chunks(self, body: dict) -> Iterator[dict]:
         """The pieces of a streamed answer. The clock is ours: while it is stuck Strata still sends keep-alive lines."""
-        from core.services import service_rules
+        from core.services import background_jobs, live_turns, llm_bus, service_rules
+        background_jobs.state(background_jobs.RUNNING)
         limit = _first_piece_sec(body) if self._strata() else 0
         if limit and service_rules.patient(str(self.config.get("name") or "")):
             limit = PATIENT_SEC
@@ -145,6 +146,8 @@ class OpenAICompatProvider(LLMProvider):
         body = {**body, "stream": True, "stream_options": {"include_usage": True}}
         with self._post(body, stream=True) as resp:
             for raw in resp.iter_lines():
+                live_turns.check_stop()          # «Stop», or the owner's turn that needs the card: leaving closes the
+                llm_bus.check_cancel()           # connection, and only that makes the program stop writing
                 line = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw or "")
                 data = None
                 if line.startswith("data:"):
@@ -163,6 +166,7 @@ class OpenAICompatProvider(LLMProvider):
                         if (choice or {}).get("finish_reason") or any(v for k, v in delta.items() if k != "role"):
                             waiting = False
                             first = first or time.monotonic()
+                        background_jobs.piece(delta.get("content"), delta.get("reasoning_content") or delta.get("reasoning"))
                         for key in ("content", "reasoning_content", "reasoning"):
                             watches.setdefault(key, Watch()).add(str(delta.get(key) or ""))
                         for tc in delta.get("tool_calls") or []:
@@ -176,7 +180,8 @@ class OpenAICompatProvider(LLMProvider):
 
     def _complete(self, body: dict) -> dict:
         """The whole answer, in the form of a call that is not streamed."""
-        if not self._strata():
+        from core.services import live_turns
+        if not self._strata() and not (self._home() and live_turns.running()):
             return self._post(body).json() or {}
         text: list[str] = []
         thought: list[str] = []

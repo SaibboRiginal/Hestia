@@ -48,7 +48,7 @@ def write_compose() -> Path:
     fake.write_text((ROOT / "Hestia-Hephaestus/app/setup/tunnel.py").read_text(encoding="utf-8") + f"""
 
 def status(client=None):    # stand-in of the test copy
-    return {{"on": True, "url": "{TUNNEL}", "phase": "ready", "app_link": "{TUNNEL}/connect"}}
+    return {{"on": True, "url": "{TUNNEL}", "phase": "ready", "app_link": "{TUNNEL}/connect", "first_time": FIRST_TIME}}
 """, encoding="utf-8")
     services = {n: s for n, s in cfg["services"].items() if n not in LEFT_OUT}
     for name, svc in services.items():

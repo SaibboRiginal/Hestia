@@ -4,6 +4,7 @@ import os
 import threading
 import requests
 import logging
+from datetime import date
 from pathlib import Path
 import sys
 from fastapi import Body, FastAPI, HTTPException, UploadFile, File, Form, Request
@@ -183,6 +184,15 @@ _oracle_mcp_tools = [
         title="Search a model", method="GET", path="/api/ui/models/library",
         clients=["ui", "telegram"], response_mode="oracle_natural",
         telegram_visible=True, telegram_group="system", telegram={"section": "alt::Download", "label": "Search a model"}),
+    MCPTool(
+        name="oracle.background_jobs",
+        description=("What you are doing or did today by yourself in the background (not the chat): each job with its "
+                     "model, outcome and first words of the result. For «what are you doing», «why is the model busy»."),
+        parameters={"type": "object", "properties": {"limit": {"type": "integer", "description": "Most jobs shown (default 8)"}}},
+        handler=lambda **kw: background_jobs.tool(int(kw.get("limit") or 8)),
+        title="What I'm doing", method="GET", path="/api/ui/doing",
+        clients=["ui", "telegram"], response_mode="oracle_natural",
+        telegram_visible=True, telegram_group="system", telegram={"section": "Health and logs", "label": "What I'm doing"}),
     # ── Oracle self-tools (Plan P3c) ───────────────────────────────────────
     MCPTool(
         name="oracle.context_stats",
@@ -257,6 +267,7 @@ from core.services import oracle_settings as _oracle_settings  # noqa: E402
 from core.services import llm_stats  # noqa: E402
 from core.services import llm_bus, thinking_levels  # noqa: E402
 from core.services import live_turns  # noqa: E402
+from core.services import background_jobs  # noqa: E402
 from core.services import activity_log  # noqa: E402
 from core.services import prompt_config as _prompt_config  # noqa: E402
 from core.services import awareness  # noqa: E402
@@ -280,6 +291,8 @@ ui.webui(entry="oracle.js", api_prefix="/api/ui/",
                      help="Which models do each job (talking, thinking hard, code, photos, background work, memories), in order, from any service or computer, and the services themselves: key, address, state."),
                 page("brain", "Consumption", element="oracle-brain", icon="chart", order=120,
                      help="What the assistant does: latest requests (domain, tools, model, times), Claude Code status, and how much it uses (calls, tokens, cache and costs per module and conversation)."),
+                page("doing", "What I'm doing", element="oracle-doing", icon="pulse", order=103, place="assistant",
+                     help="What {assistant} does by {g:herself|himself}: the job running now, the latest ones, what was asked to the model and what it answered, and which model it was."),
                 page("documents", "Shared files", element="oracle-documents", icon="file", order=121, place="assistant",
                      help="The files you shared with {assistant} (in chat or from here): search them like the chat does, add new ones, keep them forever or delete them.")],
          widgets=[widget("usage-today", "Model usage today", element="oracle-usage-widget", sizes=["s", "m", "l"],
@@ -311,6 +324,30 @@ def ui_activity(limit: int = 30):
     rows = [turn_named(row) for row in activity_log.recent(limit)]
     return {"status": "ok", "count": len(rows), "turns": rows, "last_user_activity_ts": ts or None,
             "idle_seconds": int(time.time() - ts) if ts else None}
+
+
+@app.get("/api/ui/doing/now")
+def ui_doing_now(job: str = ""):
+    """What is running in the background now, from memory (``job``: also its words so far)."""
+    return {"status": "ok", **background_jobs.now(job)}
+
+
+@app.get("/api/ui/doing")
+def ui_doing(day: str = ""):
+    """The background jobs of a day (default today), newest first, without their words."""
+    try:
+        return {"status": "ok", **background_jobs.day(date.fromisoformat(day) if day else None)}
+    except ValueError:
+        raise HTTPException(status_code=422, detail="day must be YYYY-MM-DD")
+
+
+@app.get("/api/ui/doing/{job}")
+def ui_doing_job(job: str):
+    """One job: what was asked to the models, the steps, what they answered."""
+    got = background_jobs.conversation(job)
+    if got is None:
+        raise HTTPException(status_code=404, detail=tr("I don't have this job any more."))
+    return {"status": "ok", **got}
 
 
 @app.get("/api/ui/stats")
@@ -1406,7 +1443,8 @@ def chat_endpoint(req: ChatRequest, request: Request):
         if stage:
             stream = stage_marker.filter_stream(stream, stage["stickers"])
         # The owner's turn goes ahead of background work in the local-model queue (llm_bus).
-        stream = thinking_levels.bind(llm_bus.bind(stream, llm_bus.for_origin(turn_origin)), pick)
+        stream = thinking_levels.bind(llm_bus.bind(background_jobs.bind(stream, turn_origin),
+                                                   llm_bus.for_origin(turn_origin)), pick)
         stream = llm_stats.bind_session(current_session, stream, client=req.client or "")
         # The turn runs on its own: a client that leaves never stops it, its answer is finished and saved; the
         # response only follows it (docs/work/2026-11-27-chat-turn-survives).
@@ -1856,7 +1894,7 @@ def llm_chat_endpoint(req: dict, request: Request):
     from hestia_common import origin as _origin
     headers = dict(request.headers)
     try:
-        with llm_bus.priority(llm_bus.module_priority(_origin.parse(headers))), \
+        with background_jobs.module_call(), llm_bus.priority(llm_bus.module_priority(_origin.parse(headers))), \
                 llm_bus.deadline(llm_bus.deadline_from_headers(headers)):
             return chat(req or {})
     except LLMGatewayError as exc:
@@ -1905,7 +1943,7 @@ def llm_generate_endpoint(req: dict, request: Request):
     if not prompt:
         raise HTTPException(status_code=400, detail="prompt required")
     use_case = str(req.get("use_case") or llm_chains.GENERAL).strip().lower()
-    voice = bool(req.get("voice"))
+    voice, asked = bool(req.get("voice")), prompt
     if voice:
         prompt = f"{_prompt_config.prompt('module_voice_instruction')}\n\n{prompt}"
     from core.services import external_agent
@@ -1913,8 +1951,9 @@ def llm_generate_endpoint(req: dict, request: Request):
     if external_agent.mode_for(use_case) == "external" and not external_agent.by_list(use_case):
         cfg = external_agent.brain(use_case)
         try:   # external agent, one shot without tools
-            text = external_agent.ask(prompt, system=_prompt_config.system_identity() if voice else "",
-                                      use_case=use_case)
+            with background_jobs.module_call(asked):
+                text = external_agent.ask(prompt, system=_prompt_config.system_identity() if voice else "",
+                                          use_case=use_case)
             return {"response": text, "model": cfg["model"], "model_label": model_label("claude", cfg["model"]), "provider": cfg["agent"], "use_case": use_case,
                     "chain": f"agent:{cfg['agent']}"}
         except external_agent.AgentError as exc:
@@ -1927,7 +1966,7 @@ def llm_generate_endpoint(req: dict, request: Request):
     level = llm_bus.module_priority(_origin.parse(dict(request.headers)))
     try:
         # The caller's deadline (Hub header): still in line when it has given up → never run (llm_bus Expired).
-        with llm_bus.priority(level), llm_bus.deadline(llm_bus.deadline_from_headers(dict(request.headers))):
+        with background_jobs.module_call(asked), llm_bus.priority(level), llm_bus.deadline(llm_bus.deadline_from_headers(dict(request.headers))):
             text = agent.ask(prompt)
     except llm_bus.Expired as exc:
         raise HTTPException(status_code=504, detail=str(exc))

@@ -33,3 +33,5 @@
 - [ ] The long jobs with Muse and Qwen on the PC; what a larger context costs; the busy card tried for real
 - [x] A model stuck on the same words is stopped and the next one answers (Muse on the PC, twice, 55 minutes each)
 - [x] «I added the bread» without adding it, «yesterday» written on today: the two notes and the missing date that led the model there
+- [x] «Stop» left the graphics card writing (22,886 to 23,871 tokens after it); a set could only be added, never corrected
+- [x] Two changes of one turn on the same card wiped each other, both told as saved (every module)

@@ -331,7 +331,8 @@ def _python_style_call(text: str) -> dict | None:
 
 ALREADY_DONE = "ALREADY DONE this turn (same thing, same details): don't repeat it, answer the user."
 _WRITE_KEY_PARAMS = ("title", "name", "text", "fact")
-_PROSE_PARAMS = frozenset({"description", "notes", "note", "details", "reason", "comment", "summary", "why"})
+_PROSE_PARAMS = frozenset({"description", "notes", "note", "details", "reason", "comment", "summary", "why", "html",
+                           "content"})
 
 
 def _value_marks(value: Any) -> frozenset[str]:
@@ -986,10 +987,17 @@ def _run_agent_loop(
                     with concurrent.futures.ThreadPoolExecutor(
                         max_workers=min(len(tool_calls_list), max_parallel_tools)
                     ) as executor:
-                        # map() keeps call order, so the scratchpad lines match
-                        # the order the model asked for.
-                        _results_list = list(executor.map(
-                            lambda tc: _ctx.copy().run(_exec_one, tc), tool_calls_list))
+                        # Results in the order the model asked for. Reads run together; writes one after the
+                        # other, in that order: two likes of one person read the same card and the second
+                        # wiped the first, both told as saved (real run, 2027-01-01).
+                        _writes = [i for i, tc in enumerate(tool_calls_list)
+                                   if getattr(tool_map.get(tc.get("name", "")), "writes", False)]
+                        _queues = [[i] for i in range(len(tool_calls_list)) if i not in _writes]
+                        _queues += [_writes] if _writes else []
+                        _done = [r for rows in executor.map(
+                            lambda q: _ctx.copy().run(lambda: [(i, _exec_one(tool_calls_list[i])) for i in q]), _queues)
+                            for r in rows]
+                        _results_list = [r for _, r in sorted(_done, key=lambda x: x[0])]
 
             # Emit thinking + scratchpad for each result
             for r in _results_list:

@@ -29,6 +29,7 @@ USECASES_KEY = "oracle.usecases"
 SERVICE_RULES_KEY = "oracle.service_rules"
 CHAIN_COOLDOWN = "oracle.quota.cooldown_minutes"
 USAGE_RETENTION = "oracle.usage.retention_days"
+BACKGROUND_WORDS = "oracle.background.words_days"
 PRICING_KEY = "oracle.pricing"
 BRAIN_MODE = "oracle.brain.mode"
 BRAIN_AGENT = "oracle.brain.agent"
@@ -86,6 +87,8 @@ def _definitions() -> list[dict]:
                 unit="steps", advanced=True, help="Module agents: most steps (tool calls) of one agent's job.", technical=True),
         setting(USAGE_RETENTION, "Keep model usage for", "int", 90, group="Usage", order=0, min=1,
                 max=3650, unit="days", help="Each model call stays in the Usage panel for these days."),
+        setting(BACKGROUND_WORDS, "Keep the words of what I do by myself for", "int", 7, group="Usage", order=2, min=1, max=365,
+                unit="days", help="What was asked and answered in each job, on the page «What I'm doing». After these days only the fact that it happened stays."),
         setting(PRICING_KEY, "Model prices", "object", {}, group="Usage", order=1,
                 help="Dollars per million tokens, per «provider/model» (or just the model): {\"gemini/gemini-2.5-flash\": {\"in\": 0.3, \"out\": 2.5, \"cached\": 0.075}}. Only needed where the provider does not say the cost; local models cost 0.", technical=True),
     ]

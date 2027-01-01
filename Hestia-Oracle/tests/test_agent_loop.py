@@ -6,6 +6,7 @@ All mocked — no network, no LLM.
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 from unittest.mock import MagicMock, call, patch
 import pytest
@@ -610,6 +611,11 @@ class TestDuplicateWrites:
         b = _xml_tool_call("routine_create", {"title": "Acqua"})
         self._loop(tool, a, b, "Fatto.")
         assert tool.handler.call_count == 2
+        doc = _make_tool("document_create", (True, {"id": "d1"}))
+        doc.writes = True
+        self._loop(doc, _xml_tool_call("document_create", {"title": "Visita", "html": "<p>a</p>"}),
+                   _xml_tool_call("document_create", {"title": "Visita", "html": "<p>a b</p>"}), "Fatto.")
+        assert doc.handler.call_count == 1      # the same document, worded twice
         read = _make_tool("agenda", (True, {"items": []}))
         q = _xml_tool_call("agenda", {"title": "x"})
         self._loop(read, q, q, "Niente.")
@@ -660,3 +666,23 @@ def test_call_tag_answer_is_a_tool_call():
     assert _extract_tool_call("<call:food_today></call:food_today>") == {"name": "food_today", "params": {}}
     assert _extract_tool_call('<call:agenda>{"days": 2}</call:agenda>') == {"name": "agenda", "params": {"days": 2}}
     assert _extract_tool_call("Usa <call:agenda></call:agenda> per vederla.") is None
+
+
+@pytest.mark.unit
+def test_two_writes_of_one_turn_never_run_together():
+    """Two likes of one person: both «saved», only the second was there (real run, 2027-01-01)."""
+    card: list[str] = []
+
+    def like(text):
+        seen = list(card)
+        time.sleep(0.05)
+        card[:] = [*seen, text]
+        return True, {"saved": True}
+    write, read = _make_tool("people_like"), _make_tool("agenda")
+    write.writes, write.handler = True, like
+    both = {"tool_calls": [{"name": "people_like", "params": {"text": "mountains"}}, {"name": "agenda", "params": {}},
+                           {"name": "people_like", "params": {"text": "no alcohol"}}]}
+    answers = [both, {"text": "Done.", "tool_calls": []}]
+    _, _, log = run_agent_loop(user_message="He likes mountains and drinks no alcohol", history_text="", preference_facts=[], tools=[write, read],
+                               ask_fn=_ask_fn_sequence("Done."), ask_tools_fn=lambda prompt, tools: answers.pop(0) if answers else both)
+    assert card == ["mountains", "no alcohol"] and [x["tool"] for x in log] == ["people_like", "agenda", "people_like"]

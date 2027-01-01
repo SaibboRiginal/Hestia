@@ -226,6 +226,8 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   solves it (`core/why.ts`; gate `check_vague_errors.py`).
 - A token, key or password is `<hx-secret>` (Angular) or `<hxk-secret>` (plugins): dots, eye, result beside it, last four characters once saved,
   emptied only by «Remove». A failed save never empties it (gate `check_secret_fields.py`).
+- What the assistant said with a model in the background: always `<hxk-doing base job .live>` (three levels of detail, remembered), with
+  the controller `DoingNow` for what runs in this moment; no page draws that conversation its own way.
 - What takes long shows its step, numbers, last and next time: `<hxk-job>`; a download shows `downloadLine` and «Try again».
 - What could not be read is «missing», never «nothing here» (`hxk-empty`, `host.missing`).
 - The pet walks on the bottom of the window: what scrolls ends with `var(--foot-inset, …)`, and no control is pinned to the very

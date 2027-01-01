@@ -817,7 +817,10 @@ written in plain English in the module and translated where it is shown.
 
 **2027-01-01** (dossier `docs/work/2026-12-31-strata`): Italian texts of favourites and visits in the list of houses told in chat.
 Also the sentence for a model stopped because it was stuck on the same words.
+And of `fitness_fix_set` (correct a set).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-new-year-fireworks`): Italian name of the effect «Fireworks». No library change.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): `display.page(page_id, params, module)` + `open=` on `display()` and `item()`: the page of the site where a thing lives, opened by the button under an answer of the chat; `item(image=)` its picture. `mcp_client.call(..., with_display=True)` keeps the block for a caller that shows it to a person. Icons `sidebar-right`, `image`, `keyboard` in the SDK.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-what-i-am-doing`): SDK: `<hxk-doing base job .live>` draws what was asked and answered in one background job, with the three levels of detail of the chat; the controller `DoingNow` reads what runs now. Used by the page «What I am doing» and by the Diary. Italian texts of both.

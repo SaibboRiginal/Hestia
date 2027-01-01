@@ -262,7 +262,7 @@ def test_tunnel_created_off_compose_started_then_stopped(monkeypatch):
     assert tunnel.status(dock) == {"on": False, "url": "", "phase": ""}
     out = tunnel.start(dock, wait=5)        # the request does not wait for it: here the test waits
     assert out == {"on": True, "url": "https://quiet-river-blue.trycloudflare.com", "phase": "ready",
-                   "app_link": "https://quiet-river-blue.trycloudflare.com/connect"}   # from the log
+                   "app_link": "https://quiet-river-blue.trycloudflare.com/connect", "first_time": tunnel.FIRST_TIME}   # from the log
     assert dock.created["network"] == "hestia_net" and dock.created["restart_policy"]["Name"] == "unless-stopped"
     assert "http://hestia_webui:19015" in dock.created["command"]
     assert tunnel.stop(dock)["on"] is False and dock.box.stopped

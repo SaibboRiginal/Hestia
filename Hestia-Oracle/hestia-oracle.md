@@ -109,6 +109,17 @@ duration, cost and kind (`api` reported or from `oracle.pricing`, `subscription`
 (`ok`/`quota`/`error`). Archive deletes rows older than `oracle.usage.retention_days` (90) on each write.
 `GET /api/llm/usage` sums them. Code: `core/services/llm_usage.py`; `llm_stats` keeps the in-memory live gauge.
 
+### What she does in the background (dossier `docs/work/2027-01-01-what-i-am-doing`)
+`core/services/background_jobs.py` records every question to the models that is not the owner's chat turn nor a vector:
+what was asked, the models that failed before the one that answered, reasoning, tools, answer, outcome. An **exchange** is
+opened where the calls already pass (`ChainAgent`, `llm_gateway.chat`, `external_agent._timed`, `claude_code_runner.run`);
+the exchanges of the same use (or of the same routine turn) less than three minutes apart are one **job**. What Oracle does by itself
+on uses shared with the chat takes its name with `about("memory")`; a new one is added to `TITLES`. Providers that receive
+the answer in pieces (Ollama, Strata, Claude Code) add them with `piece`, so it is seen being written; the others show it whole.
+Ended exchanges go to Archive (`background-store`) on one worker; what it refuses leaves with the next one; the last 120 stay
+in memory. Setting `oracle.background.words_days` (7): then only the fact stays. Page «What I'm doing» (`ui/src/doing.ts`),
+kit `hxk-doing`, diary of Athena, tool `oracle.background_jobs`.
+
 ### Personal chat settings (Themis, scope user)
 - `oracle.chat.tone` (warm · neutral · direct · formal) and `oracle.chat.instructions` (text) are declared by
   Oracle and shared by every client. Resolution: session → client → profile (your defaults) → default.
@@ -347,6 +358,8 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
   returns `action: {ok, approved, message}` and the outcome is added to the conversation. A tool that asks by itself says
   «confirm…» in its description; one with a `confirmed` argument (it asks with its own notification outside the chat) is
   asked here on Oracle's card, which sets it after the yes. A gated tool says to the model «call it at once»: it never asks in words first.
+- **Writes of one turn** run one after the other, in the order asked; reads run together (`agent_loop`, 2027-01-01): two
+  likes of one person read the same card and the second wiped the first.
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
@@ -481,6 +494,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 | `GET` | `/api/sessions` | Global Oracle state (models, uptime, Hub URL) |
 | `GET` | `/api/ui/manifest` · `/ui/webui/oracle.js` | WebUI plugin manifest and bundle (see «WebUI plugin: Cervello») |
 | `GET` | `/api/ui/activity?limit=` | Recent chat turns, newest first (route, domains, tools ok/failed, model/provider, ms, LLM usage of the turn) + last user activity |
+| `GET` | `/api/ui/doing?day=` · `/api/ui/doing/now?job=` · `/api/ui/doing/{job}` | Background jobs of a day · what runs now (memory only, with the words so far) · one job with its conversation |
 | `GET` | `/api/ui/stats?days=` | LLM use: tokens/cost per day (≤31), today per use case × provider × model, rolling averages per use case |
 | `GET` | `/api/ui/code` | Claude Code status (`/api/llm/code/status`) + recent runs (`running`, `runs[]`: task folder, state, ok, ms, turns, cost) |
 | `GET` | `/api/ui/models/choice` · `/api/ui/models/list?provider=&use=` · `/api/ui/models/found?hosts=` | Page Models: every job with its ordered models and every service with its state (never a key) · models of a service · programs for local models found now (none: `programs`, the ones to install) |
@@ -838,6 +852,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   A model that gets stuck on the same words (Muse did it for 55 minutes) is stopped after about 2,000 characters
   (`agents/providers/endless.py`, every provider read in pieces) and no answer lasts more than ten minutes from its first
   piece (`ANSWER_SEC`): the next model answers and the stuck one rests two minutes.
+  «Stop» reaches a model at home (Strata, llama-server, Ollama) while it writes: inside a live turn its answer is read in
+  pieces and `live_turns.check_stop()` closes the connection at the next one (`Stopped`, not an `Exception`: no other model
+  is asked). The same check lets the owner's turn take the card from a background call on Strata, as on Ollama.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over

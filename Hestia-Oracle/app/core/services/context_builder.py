@@ -323,7 +323,9 @@ class ContextBuilder:
                 else f"{m.get('role', '?')}: {m.get('content', '')}" for m in protected))
         if compactable:
             try:
-                summary = str(scribe_agent.ask(self.build_compaction_prompt(compactable)) or "").strip()
+                from core.services import background_jobs
+                with background_jobs.about("compaction"):
+                    summary = str(scribe_agent.ask(self.build_compaction_prompt(compactable)) or "").strip()
             except Exception as exc:
                 logger.warning("[🔄] event=compaction_scribe_call_failed session=%s error=%s fallback=unchanged",
                                session_id, exc)

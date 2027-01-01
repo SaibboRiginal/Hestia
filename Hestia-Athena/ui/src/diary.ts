@@ -2,22 +2,28 @@
  * <athena-diary> — «Diary», the assistant's own page (docs/work/2026-12-22-pages-redesign §3.4): on the left she, how she
  * is and three numbers; on the right the day on one line of time: her questions first, with their buttons, then what she
  * did, told, learned and noticed, each with «Why?» when the reason is known. The days before open one after the other.
- * Reads GET /api/athena/diary?day=; answers with POST /api/athena/diary/answer/{id}; undoes with /learning/{id}/undo.
+ * Under her figure, what she is doing in this moment, live; the jobs she did by herself with a model open in place, with the
+ * words said (docs/work/2027-01-01-what-i-am-doing).
+ * Reads GET /api/athena/diary?day= and /api/athena/doing; answers with POST /api/athena/diary/answer/{id}; undoes with /learning/{id}/undo.
  */
-import { HestiaElement, html, css, nothing, talkStyles, locale, tr } from '@hestia/webui-sdk';
+import { DoingNow, HestiaElement, clockTime, html, css, lasted, nothing, talkStyles, locale, tr } from '@hestia/webui-sdk';
 import { API } from './util';
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const before = (day: string, n = 1) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() - n); return iso(d); };
-const COLOR: Record<string, string> = { ask: 'var(--accent)', did: 'var(--success)', learned: '#8b5cf6', noticed: '#8b5cf6', wrote: '#3b6fe0', told: 'var(--text-3)' };
+const COLOR: Record<string, string> = { ask: 'var(--accent)', did: 'var(--success)', learned: '#8b5cf6', noticed: '#8b5cf6', wrote: '#3b6fe0', job: 'var(--accent)', told: 'var(--text-3)' };
 const TONE: Record<string, string> = { warning: 'var(--warning)', error: 'var(--danger)', critical: 'var(--danger)', success: 'var(--success)' };
 
 /** The words of a chat message: no tags, no emoji. */
 const plain = (text?: string) => (new DOMParser().parseFromString(text ?? '', 'text/html').body.textContent ?? '').replace(/\p{Extended_Pictographic}/gu, '').trim();
 
 export class AthenaDiary extends HestiaElement {
-  static properties = { ...HestiaElement.properties, days: { state: true }, error: { state: true }, open: { state: true }, busy: { state: true }, free: { state: true } };
+  static properties = { ...HestiaElement.properties, days: { state: true }, error: { state: true }, open: { state: true }, busy: { state: true }, free: { state: true }, run: { state: true } };
   declare days: any[]; declare error: string; declare open: string; declare busy: string; declare free: Record<string, string>;
+  /** The time chosen in an open job. */
+  declare run: string;
+  private now = new DoingNow(this, `${API}/doing`, () => { clearTimeout(this.soon); this.soon = setTimeout(() => void this.load(), 4000); });
+  private soon?: ReturnType<typeof setTimeout>;
 
   static styles = [...HestiaElement.styles, talkStyles, css`
     .two { display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -44,15 +50,24 @@ export class AthenaDiary extends HestiaElement {
     .reason { margin-top: 5px; font-size: 13.5px; color: var(--text-2); overflow-wrap: anywhere; } .ans { color: var(--text-3); font-size: 13px; }
     .free { display: flex; gap: 8px; margin-top: 9px; } .free input { flex: 1; min-width: 0; }
     .more { align-self: center; }
+    .doing { display: block; width: 100%; margin-top: 16px; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 16px; background: var(--accent-soft); color: inherit; font: inherit; font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer; }
+    .doing:focus-visible { outline: 3px solid var(--focus-ring); } .doing b { display: flex; align-items: center; gap: 8px; } .doing b i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); flex: none; animation: breathe 1.6s infinite; } @keyframes breathe { 50% { opacity: .35; } }
+    .doing span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-top: 4px; color: var(--text-2); overflow-wrap: anywhere; } .doing small { display: block; margin-top: 4px; color: var(--text-3); font-size: 12.5px; }
+    .in { margin-top: 9px; padding: 13px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-subtle); } .times { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; padding-bottom: 2px; }
+    .times button { flex: none; min-height: 32px; padding: 0 11px; border: 1px solid var(--border-strong); border-radius: 99px; background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; } .times [aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); } .times .bad { border-color: var(--danger); }
+    @media (prefers-reduced-motion: reduce) { .doing b i { animation: none; } }
     @media (max-width: 860px) {
       .two { grid-template-columns: minmax(0, 1fr); gap: 14px; } .page > .two { margin-top: 46px; }
       .me { position: static; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; text-align: left; padding: 14px 16px; }
-      .seat { width: 78px; height: 104px; margin: 0; grid-row: 1; } .n { grid-column: 1 / -1; margin-top: 12px; padding-top: 12px; text-align: center; }
+      .seat { width: 78px; height: 104px; margin: 0; grid-row: 1; } .doing { grid-column: 1 / -1; margin-top: 12px; } .n { grid-column: 1 / -1; margin-top: 12px; padding-top: 12px; text-align: center; }
       .day { padding: 16px; }
     }
   `];
 
-  constructor() { super(); this.days = []; this.error = ''; this.open = ''; this.busy = ''; this.free = {}; }
+  constructor() { super(); this.days = []; this.error = ''; this.open = ''; this.busy = ''; this.free = {}; this.run = ''; }
+
+  protected willUpdate() { this.now.watch(this.now.running[0]?.id ?? ''); }
+  disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.soon); }
 
   connectedCallback() {
     super.connectedCallback();
@@ -127,7 +142,29 @@ export class AthenaDiary extends HestiaElement {
         <hxk-button size="sm" ?disabled=${busy || !text.trim()} @click=${() => text.trim() && this.answer(e, { answer: text.trim() }, tr('Answer sent'))}>${tr('Send')}</hxk-button></form>` : nothing}`;
   }
 
+  /** A job she did by herself: how it went, and the words said, in place. */
+  private jobEntry(e: any, today: boolean) {
+    const open = this.open === e.id, runs: any[] = e.runs, run = runs.find(r => r.id === this.run) ?? runs[0];
+    const more = [e.area === e.text ? '' : e.area, e.model, runs.length > 1 ? tr('{0} times today', runs.length) : ''];
+    if (!today) more[2] = runs.length > 1 ? tr('{0} times', runs.length) : '';
+    return html`<li style="--c:${TONE[e.tone] || COLOR.job}">${this.at(e, today)}
+      <div class="tx">${e.text}<button class="why" aria-expanded=${open} @click=${() => { this.open = open ? '' : e.id; this.run = ''; }}>${open ? tr('Close') : tr('What I did')}</button></div>
+      <div class="ans">${more.filter(Boolean).join(' · ')}</div>${e.tone ? html`<div class="reason">${e.detail || tr('It did not work.')}</div>` : nothing}
+      ${open ? html`<div class="in">${runs.length > 1 ? html`<div class="times" role="group" aria-label=${tr('Times')}>${runs.slice(0, 30).map(r => html`<button class=${r.ok ? '' : 'bad'} aria-pressed=${r.id === run.id} @click=${() => (this.run = r.id)}>${clockTime(r.at)}</button>`)}</div>` : nothing}
+        <hxk-doing plain base=${`${API}/doing`} job=${run.id}></hxk-doing></div>` : nothing}</li>`;
+  }
+
+  /** What she is doing in this moment, as it is being written. */
+  private doing() {
+    const j = this.now.running[0];
+    if (!j) return nothing;
+    const words = (this.now.open ?? []).slice(-1)[0]?.answer?.replace(/\s+/g, ' ').slice(-220) ?? '';
+    return html`<button class="doing" @click=${() => this.host.navigate('doing', { job: j.id }, 'oracle')}><b><i></i>${j.name}</b>${words ? html`<span>${words}</span>` : nothing}
+      <small>${[j.model_label, j.status === 'waiting' ? tr('waiting for the model') : tr('for {0}', lasted(j))].filter(Boolean).join(' · ')}</small></button>`;
+  }
+
   private entry(e: any, today: boolean) {
+    if (e.kind === 'job') return this.jobEntry(e, today);
     const ask = e.kind === 'ask', shown = this.open === e.id;
     const why = e.why ? html`<button class="why" aria-expanded=${shown} @click=${() => (this.open = shown ? '' : e.id)}>${tr('Why?')}</button>` : nothing;
     const text = html`<div class="tx">${e.text}${why}</div>${shown ? html`<div class="reason">${e.why}</div>` : nothing}`;
@@ -144,7 +181,7 @@ export class AthenaDiary extends HestiaElement {
     const known = me.known ?? '–', limits: string[] = me.limits || [];
     return html`<aside class="card me"><div class="seat" data-zoom=${this.ctx?.phone ? 1.15 : 1.6} aria-hidden="true"></div>
       <div><h1>${tr("Hi, I'm here.")}</h1><p>${me.line}</p>
-        <span class="chip ${limits.length ? 'low' : ''}"><i></i>${limits.length ? limits.join(' · ') : tr('All good')}</span></div>
+        <span class="chip ${limits.length ? 'low' : ''}"><i></i>${limits.length ? limits.join(' · ') : tr('All good')}</span></div>${this.doing()}
       <div class="n"><button @click=${() => this.host.navigate('known')}><b>${known}</b><small>${tr('things I know about you')}</small></button>
         <button @click=${() => this.host.navigate('recap')}><b>${me.done}</b><small>${tr('done today by myself')}</small></button>
         <button @click=${() => this.host.navigate('noticed')}><b>${me.days}</b><small>${tr('days together')}</small></button></div></aside>`;

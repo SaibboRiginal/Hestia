@@ -102,8 +102,15 @@ def run(workdir: str, prompt: str, append_system_prompt: str = "",
     with _runs_lock:
         _runs.append(row)
     t0 = time.perf_counter()
+    from core.services import background_jobs
     try:
-        result = _run(workdir, prompt, append_system_prompt, max_turns, timeout_seconds)
+        with background_jobs.module_call(), background_jobs.begin("forge.code", prompt) as job, background_jobs.writing(job):
+            job.trying("claude", _model())
+            job.piece()
+            result = _run(workdir, prompt, append_system_prompt, max_turns, timeout_seconds)
+            job.answered(result.get("summary"))
+            if not result.get("ok"):
+                job.gave_up(result.get("summary") or "")
         row.update(state="done", ok=bool(result.get("ok")), turns=int(result.get("turns") or 0),
                    cost_usd=result.get("cost_usd"))
         return result
@@ -147,6 +154,7 @@ def _run(workdir: str, prompt: str, append_system_prompt: str = "",
     logger.info("event=claude_code_run_start workdir=%s max_turns=%s transcript=%s", target, max_turns, tpath)
     data: dict[str, Any] = {}
     killed = threading.Event()
+    from core.services import background_jobs
     with tempfile.TemporaryFile(mode="w+", encoding="utf-8") as err, \
             tpath.open("w", encoding="utf-8") as out:
         # Oracle's own Anthropic API key (chat provider) is never visible to the coding agent.
@@ -166,6 +174,7 @@ def _run(workdir: str, prompt: str, append_system_prompt: str = "",
                     continue
                 out.write((line if len(line) <= _MAX_LINE else _clip_line(line)) + "\n")
                 out.flush()
+                background_jobs.claude_line(line)
                 if "rate_limit_event" in line[:60]:
                     from core.services import service_rules
                     service_rules.note_claude(line)

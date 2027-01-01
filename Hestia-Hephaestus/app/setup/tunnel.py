@@ -99,6 +99,10 @@ def _pull_image(job) -> None:
             job.check()
 
 
+FIRST_TIME = ("A device that opens the link for the first time must be approved, and never on itself: from the notice on Telegram "
+              "(tap the number the new device shows), or on a device where the assistant is already open, page «Devices and access».")
+
+
 def status(client=None) -> dict[str, Any]:
     with _slock:
         phase, error = _starting["phase"], _starting["error"]
@@ -116,7 +120,7 @@ def status(client=None) -> dict[str, Any]:
     url = address(client, box) if on else ""
     out = {"on": on, "url": url, "phase": "ready" if url else ("address" if on else "")}
     # The site's /connect opens the published app already pointing here (Hestia-WebUI WayFromOutside).
-    return {**out, "app_link": f"{url.rstrip('/')}/connect"} if url else out
+    return {**out, "app_link": f"{url.rstrip('/')}/connect", "first_time": FIRST_TIME} if url else out
 
 
 def start(client=None, wait: float = 0) -> dict[str, Any]:
