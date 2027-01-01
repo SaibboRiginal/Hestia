@@ -176,6 +176,24 @@ class After:
         self.h._emit("done", at=when.isoformat())
         return {**self.outcome(sid), "unknown": unknown}
 
+    def sets_done(self, text: str, day: str) -> dict:
+        """Exercises done on a day, without a plan («yesterday bench 60x8x4»): a finished workout of that day. Told in more
+        than one message they end in the same one."""
+        when = self._when("", day)
+        found, unknown = self.h.read_sets(text)
+        if not found:
+            return {"saved": False, "logged": 0, "unknown": unknown, "session_id": None}
+        mine = next((s for s in self.h.store.items("session") if s.get("source") == "quick" and not s.get("template_id")
+                     and local_date(s.get("started_at"), self.h.tz) == when.date()), None)
+        if not mine:
+            start = max(when - timedelta(hours=1), when.replace(hour=0, minute=0, second=0, microsecond=0)).astimezone(timezone.utc)
+            mine = self.h.save("session", {"name": tr("Training"), "status": "done", "source": "quick", "started_at": start.isoformat(),
+                                           "ended_at": when.astimezone(timezone.utc).isoformat(), "exercises": []})
+        for one in found:
+            self.h.log_set(mine["id"], {**one, "completed_at": mine["started_at"]})
+        self.h._emit("done", at=when.isoformat())
+        return {"saved": True, "logged": len(found), "unknown": unknown, "session_id": mine["id"], "date": when.date().isoformat()}
+
     def _activity(self, kind: str, body: dict, when: datetime) -> dict:
         aid = domain._str(body.get("id"), 80)
         old = next((a for a in self.h.store.items("activity") if aid and a.get("ext") == f"app:{aid}"), None)

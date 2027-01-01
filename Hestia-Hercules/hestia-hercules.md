@@ -248,6 +248,8 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 - which workout (any plan, any day, the likely one first) or an activity (run, walk, stretching…), the weights of the last time, «All the same» or what
   changed by buttons or words («bench 62.5, rows 4x10, the rest the same»), then easy · right · hard. Repeated spaces in the words count as one. No model: it works without the brain and without network.
 - `POST /done` carries the id made on the device (twice = once) and `at`, the time it was really done; the answer says records and the weights for next time.
+- Exercises of a past day without a plan («yesterday bench 4x8 with 60»): `fitness_log_sets` / `POST /sessions/log-text` with `date`
+  save a finished workout of that day (`After.sets_done`); told in more messages they end in the same one.
 - Chat and Telegram: tool `fitness_log_done`, the assistant asks the few questions by herself.
 - The plan of the gym comes in from a screenshot (`/plan-photo`, or a photo in chat): read by Oracle `hercules.plan_photo`, looked at, then saved.
 - `GET /tile`: the workouts of the week as dots. `GET /api/module/day`: today's workout, the activity slots, what was done.

@@ -350,7 +350,7 @@ Setting `oracle.operating_mode` (Models group, live): how a chat turn works. Mor
 - **Turn guards** (`core/services/turn_guards.py`, 2026-10-30): fixed rules in code in front of every write tool of
   a chat turn, whatever the model decides: a question or a request for advice writes nothing (`settings_propose`
   and `forge_develop` excepted); once a module stored what the user said, `memory.save` does not copy it unless the
-  user said «ricorda» (answer `already_known`, no notice); delete/cancel tools need the user's own words for it, or
+  user said «ricorda» (answer `already_known`, no notice; the note says that another thing asked is not saved yet); delete/cancel tools need the user's own words for it, or
   a «yes» to her own question about it (a tool that asks with a card is never refused);
   `forge_develop` needs an explicit build ask or a «yes» to the proposal (else «chiedi con ask_user»); at most 6
   writes per turn. On a question a write tool called with no values passes (a read, e.g. `food_diet`). A refused
@@ -835,6 +835,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   With no video memory left (a game, a video program) it says «ready», keeps the line open and never answers: its answers
   are read in pieces, and no first piece in 20 s plus the time to read the question (`_first_piece_sec`) = `Silent`: the
   next model answers and Strata rests two minutes (`llm_chains.rest`), like a computer that is off.
+  A model that gets stuck on the same words (Muse did it for 55 minutes) is stopped after about 2,000 characters
+  (`agents/providers/endless.py`, every provider read in pieces) and no answer lasts more than ten minutes from its first
+  piece (`ANSWER_SEC`): the next model answers and the stuck one rests two minutes.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over

@@ -11,6 +11,7 @@ import pytest
 import requests
 
 from agents.providers import openai_compat
+from agents.providers.endless import Endless, Watch
 from agents.providers.openai_compat import OpenAICompatProvider
 from core.services import llm_chains, llm_providers, llm_setup, local_window, model_choice, oracle_settings
 
@@ -168,10 +169,45 @@ def test_an_answer_cut_halfway_is_not_an_answer(strata):
         provider.ask(MODEL, "", "hello")
 
 
-@pytest.mark.parametrize("error,rests", [(openai_compat.Silent("x"), True), (requests.ConnectTimeout("x"), True),
+@pytest.mark.parametrize("error,rests", [(openai_compat.Silent("x"), True), (Endless("x"), True), (requests.ConnectTimeout("x"), True),
                                          (requests.ReadTimeout("x"), False), (RuntimeError("x"), False)])
 def test_a_silent_computer_rests_so_the_next_steps_do_not_wait_again(monkeypatch, error, rests):
     seen = []
     monkeypatch.setattr(llm_chains, "rest", lambda uc, step, seconds=60: seen.append(step["provider"]))
     llm_chains.ChainAgent("oracle.general")._failed({"provider": "strata", "model": MODEL}, error, [])
     assert bool(seen) is rests
+
+
+@pytest.mark.parametrize("field", ["content", "reasoning_content"])
+@pytest.mark.parametrize("call", ["ask", "ask_stream"])
+def test_a_model_that_repeats_itself_without_end_is_stopped(strata, call, field):
+    """Seen on the PC (2027-01-01): the same word for 55 minutes."""
+    strata.pieces = [_piece({"content": "Certo. "})] + [_piece({field: "crema "})] * 20000
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 180})
+    got = []
+    with pytest.raises(Endless):
+        got.extend(getattr(provider, call)(MODEL, "", "hello"))
+    assert len("".join(got)) < 3000
+
+
+def test_an_answer_has_an_end_even_when_it_never_repeats(strata, monkeypatch):
+    monkeypatch.setattr(openai_compat, "ANSWER_SEC", 0.2)
+    strata.pieces = [p for i in range(60) for p in (_piece({"content": f"{i} "}), ": keep-alive")]
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 180})
+    with pytest.raises(requests.Timeout):
+        provider.ask(MODEL, "", "hello")
+
+
+@pytest.mark.parametrize("text", [
+    "| | | | |\n" * 60, "-" * 1500, "".join(f"- {i}. zucchine, 2 euro\n" for i in range(400)),
+    "    " * 2000, "".join(f"Lunedì {i}: panca piana 4x8, rematore 4x10, riposo 90 secondi.\n" for i in range(200))])
+def test_long_lists_tables_and_dividers_are_not_a_loop(text):
+    watch = Watch()
+    for at in range(0, len(text), 7):
+        watch.add(text[at:at + 7])
+
+
+def test_the_owner_is_told_that_it_got_stuck():
+    told = llm_chains.ChainAgent._why([{"provider": "strata", "model": MODEL}],
+                                      [f"strata/{MODEL}: {Endless('stuck repeating itself: crema')}"])
+    assert llm_chains.tr("{0} got stuck on the same words, so I stopped it.", "strata") in told
