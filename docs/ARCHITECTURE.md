@@ -219,6 +219,7 @@ Host-side shared web fetch gateway.
   (`/api/web/search`, `/api/web/read`) in the owner's Edge. The Windows installer starts it with the computer.
 - Its Edge window stays minimised: one tab does all the work (a new one brings the window in front of the owner's work).
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
+- `/api/fetch/html` can bring the pictures a page declares (`pictures`, only public addresses): a module that reads a product page (Wardrobe, `hestia_common.product_page`) never downloads from the internet by itself.
 
 ### Hestia-Telegram 💬
 Telegram client: chat with Oracle and **every assistant function** (SPEC `docs/work/2026-10-23-telegram-from-scratch`).
@@ -454,7 +455,7 @@ with goals, what to do today, diary per body area, stats, shopping list (`selfca
 Wardrobe domain module (port 19017): pieces, accessories, outfits, deterministic «What should I wear» with reasons,
 status (laundry, lent…), occasional «Worn» marks with an optional goal, packing lists, stats. Rows in Archive
 `wardrobe-store`, photo bytes in Archive `blobs`; photo recognition only through Oracle; reminders through the agenda
-and Hermes (off by default). Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
+and Hermes (off by default). Items are clean, worn or to wash by their «Worn» marks; an outfit can hold items in the place of others. Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
 
 ### Hestia-Plutus 💶
 Expenses module «Expenses» (port 19020, domain `finance`, `finance_*` tools): transactions, categories and learned rules,

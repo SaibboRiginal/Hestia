@@ -1,9 +1,11 @@
 /** Wardrobe widgets for Home and dashboards: one-tap «Worn», today's idea, laundry, forgotten, numbers, recent. */
 import { css, html, nothing, plural, tr } from '@hestia/webui-sdk';
 import type { QuickAction } from '@hestia/webui-sdk';
-import { API, WardrobeElement, call, dayLabel, img, relDays, wardrobeStyles } from './util';
+import { API, WardrobeElement, branded, call, dayLabel, img, named, relDays, washed, washing, wardrobeStyles } from './util';
 import { listed } from './lists';
 import { collage } from './outfits';
+
+const WASH = 'to_wash,laundry';
 
 abstract class Widget extends WardrobeElement {
   static styles = [...WardrobeElement.styles, wardrobeStyles, css`
@@ -57,7 +59,7 @@ export class WardrobeSuggestWidget extends Widget {
       <div><hxk-button size="sm" icon="plus" @click=${() => this.host.navigate('pieces', { new: '1' })}>${tr("Add items")}</hxk-button></div></div>`;
     return html`<div class="w">
       <div class="click" @click=${() => this.host.navigate('what-to-wear')}><b class="truncate">${s.saved ? s.name : tr('Idea for today')}</b>
-        <div class="strip" style="margin-top:6px">${s.pieces.slice(0, this.size === 'l' ? 7 : 4).map((p: any) => html`<span class="thumb" title=${p.name}>${img(this.host, p.photo, p.name)}</span>`)}</div></div>
+        <div class="strip" style="margin-top:6px">${s.pieces.slice(0, this.size === 'l' ? 7 : 4).map((p: any) => html`<span class="thumb" title=${named(p)}>${img(this.host, p.photo, named(p))}</span>`)}</div></div>
       <div class="reasons">${s.reasons.slice(0, this.size === 'l' ? 4 : 2).map((r: string) => html`<span class="pill">${r}</span>`)}</div>
       <div class="row"><hxk-button size="sm" variant="primary" icon="check" @click=${() => this.wear(s)}>${tr("I'm wearing this")}</hxk-button>
         <hxk-button size="sm" variant="ghost" icon="refresh" @click=${() => this.host.navigate('what-to-wear')}>${tr("Others")}</hxk-button></div>
@@ -65,28 +67,25 @@ export class WardrobeSuggestWidget extends Widget {
   }
 }
 
-/** Pieces in the laundry: tap «Clean» to put one back in the wardrobe. */
+/** What is to wash and what is in the laundry: «Washed» for one, or for all. */
 export class WardrobeLaundryWidget extends Widget {
   static properties = { ...WardrobeElement.properties, items: { state: true } };
   declare items: any[] | undefined;
   protected async load() {
-    const r = await listed(this.host, 'pieces', { status: 'laundry', kind: '', limit: 50 });
+    const r = await listed(this.host, 'pieces', { status: WASH, kind: '', limit: 50 });
     this.items = r.ok ? r.data.items : this.items ?? [];
-  }
-  private async clean(p: any) {
-    const r = await call(this.host, 'PATCH', `/pieces/${p.id}`, { status: 'active' });
-    if (r.ok) { this.host.toast(tr("«{0}» back in the wardrobe", p.name), 'success', { label: tr('Undo'), run: async () => { await call(this.host, 'PATCH', `/pieces/${p.id}`, { status: 'laundry' }); this.load(); } }); this.load(); }
   }
   render() {
     const items = this.items;
     if (items === undefined) return html`<hxk-state kind="loading"></hxk-state>`;
-    if (this.size === 's') return html`<div class="w click" @click=${() => this.host.navigate('pieces', { status: 'laundry' })}>
-      <span class="small muted">${tr("In the laundry")}</span><div class="big">${items.length}</div><span class="small muted">${items.length ? tr('garments') : html`<hxk-icon name="check" size=${12} tone="success"></hxk-icon> ${tr("all clean")}`}</span></div>`;
+    if (this.size === 's') return html`<div class="w click" @click=${() => this.host.navigate('pieces', { status: WASH })}>
+      <span class="small muted">${tr("To wash")}</span><div class="big">${items.length}</div><span class="small muted">${items.length ? tr('garments') : html`<hxk-icon name="check" size=${12} tone="success"></hxk-icon> ${tr("all clean")}`}</span></div>`;
     return html`<div class="w">${items.length ? html`<div class="list">${items.slice(0, 6).map(p => html`<div class="li" style="cursor:default">
-        <span class="thumb">${img(this.host, p.photos?.[0], p.name)}</span><span class="grow truncate">${p.name}</span>
-        <hxk-button size="sm" @click=${() => this.clean(p)}>${tr("Clean")}</hxk-button></div>`)}</div>
-        ${items.length > 6 ? html`<button class="link small" @click=${() => this.host.navigate('pieces', { status: 'laundry' })}>${tr("pl::Others")} ${items.length - 6}</button>` : nothing}`
-      : html`<span class="muted"><hxk-icon name="check" size=${14} tone="success"></hxk-icon> ${tr("Nothing in the laundry")}</span>`}</div>`;
+        <span class="thumb">${img(this.host, p.photos?.[0], p.name)}</span><span class="grow truncate">${branded(p)}<span class="small muted" style="display:block">${washing(p) || tr('In the laundry')}</span></span>
+        <hxk-button size="sm" @click=${() => washed(this.host, [p.id], () => this.load())}>${tr("Washed")}</hxk-button></div>`)}</div>
+        ${items.length > 1 ? html`<hxk-button size="sm" icon="check" @click=${() => washed(this.host, items.map(p => p.id), () => this.load())}>${tr("All washed")}</hxk-button>` : nothing}
+        ${items.length > 6 ? html`<button class="link small" @click=${() => this.host.navigate('pieces', { status: WASH })}>${tr("pl::Others")} ${items.length - 6}</button>` : nothing}`
+      : html`<span class="muted"><hxk-icon name="check" size=${14} tone="success"></hxk-icon> ${tr("Nothing to wash")}</span>`}</div>`;
   }
 }
 
@@ -105,7 +104,7 @@ export class WardrobeForgottenWidget extends Widget {
     return html`<div class="w">
       <span class="small muted">${plural(items.length, 'garment', 'garments')} ${tr("not worn for a long time: wear them again or consider giving them away.")}</span>
       <div class="list">${items.slice(0, this.size === 'l' ? 6 : 3).map(f => html`<div class="li" @click=${() => this.host.navigate('items/' + f.id)}>
-        <span class="thumb">${img(this.host, f.photo, f.name)}</span><span class="grow truncate">${f.name}</span><span class="small muted">${f.last_worn ? relDays(f.last_worn) : tr('never')}</span></div>`)}</div>
+        <span class="thumb">${img(this.host, f.photo, f.name)}</span><span class="grow truncate">${branded(f)}</span><span class="small muted">${f.last_worn ? relDays(f.last_worn) : tr('never')}</span></div>`)}</div>
     </div>`;
   }
 }
@@ -148,6 +147,6 @@ export class WardrobeRecentWidget extends Widget {
       const o = w.outfit_id ? this.outfits?.get(w.outfit_id) : null;
       return html`<div class="li" @click=${() => this.host.navigate(o ? 'outfit/' + o.id : 'items/' + w.pieces?.[0]?.id)}>
         <span class="thumb">${o ? collage(this.host, o) : img(this.host, w.pieces?.[0]?.photo, '')}</span>
-        <span class="grow truncate">${w.outfit_name || w.pieces.map((p: any) => p.name).join(' + ')}</span><span class="small muted">${dayLabel(w.date)}</span></div>`; })}</div></div>`;
+        <span class="grow truncate">${w.outfit_name || w.pieces.map(named).join(' + ')}</span><span class="small muted">${dayLabel(w.date)}</span></div>`; })}</div></div>`;
   }
 }
