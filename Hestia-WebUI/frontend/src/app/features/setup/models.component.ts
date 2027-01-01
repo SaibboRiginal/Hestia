@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, OnDestroy, effect, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { IconComponent, SpinnerComponent } from '../../ui';
+import { SpinnerComponent } from '../../ui';
+import { NotNowComponent } from '../plugins/not-now.component';
 import { PluginsService } from '../plugins/plugins.service';
-import { TrPipe } from '../../core/i18n';
 
 /** What the model is for: the brain (Oracle's search) or the voice (Echo's). */
 export type ModelUse = 'chat' | 'embedding' | 'listen' | 'voice';
@@ -17,20 +17,18 @@ type ModelsElement = HTMLElement & { host?: object; use?: string; targets?: Mode
  */
 @Component({
   selector: 'hx-models',
-  imports: [TrPipe, IconComponent, SpinnerComponent],
+  imports: [SpinnerComponent, NotNowComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @switch (state()) {
       @case ('loading') { <div class="st"><hx-spinner [size]="18" /></div> }
-      @case ('error') { <div class="st"><hx-icon name="alert" [size]="20" /><span>{{ "Not available at the moment" | tr }}</span>
-        <button class="retry" (click)="mount()">{{ "Try again" | tr }}</button></div> }
+      @case ('error') { <hx-not-now (again)="mount()" /> }
     }
     <div #slot [hidden]="state() !== 'ready'"></div>`,
   styles: [`
     :host { display: block; }
     .st { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--text-3);
           font-size: 13px; text-align: center; padding: 16px; min-height: 80px; }
-    .retry { color: var(--accent); font-weight: 500; font-size: 12.5px; }
   `],
 })
 export class ModelsComponent implements OnDestroy {

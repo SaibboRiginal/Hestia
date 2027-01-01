@@ -2,6 +2,8 @@ import os
 import time
 import logging
 import requests
+from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.long_job import LongJob
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlparse
 
@@ -96,10 +98,12 @@ def with_history(before: dict, after: dict) -> dict:
 
 
 class ScoutWorker:
+    job = LongJob()                # what it does now, told to the page (main.py gives its own)
+    new_houses = 0
+
     def __init__(self, target_domain: str):
         # Mails arrive by push: Iris stores them in Archive (this domain) and rings /api/scout/mail.
         self.target_domain = target_domain
-
         self.hub_api_url = os.getenv(
             "HUB_API_URL", "http://hestia_hub:19001/api").rstrip("/")
 
@@ -600,6 +604,7 @@ class ScoutWorker:
         t_pre = time.perf_counter()
         logger.info(
             "event=pre_parse_extracting_listing_urls [PRE-PARSE] Extracting listing URLs from all emails (no LLM)...")
+        self.job.step(tr("I read the emails of the property sites"), 0, len(pending_records))
         parsed = pre_parse_records(pending_records)
 
         total_unique_urls = len(parsed.url_to_record_ids)
@@ -720,6 +725,7 @@ class ScoutWorker:
             ]
 
             for batch_index, batch in enumerate(batches):
+                self.job.step(tr("I take the new houses out of the emails"), batch_index, len(batches))
                 logger.info(
                     "event=llm_batch LLM batch start | batch_index=%s batch_total=%s batch_size=%s",
                     batch_index + 1,
@@ -836,6 +842,7 @@ class ScoutWorker:
                     "yes" if location.get("lat") is not None else "no", len(str(payload.get("summary") or "")), bool(known))
         if not self.vault.upsert_entity(body):
             return False
+        self.new_houses += known is None
         if not tell or is_discarded(payload) or payload.get("listing_status") in GONE:
             return True                             # the owner said no to this house, or it is gone: no notification
         if not self._publish_entity_event(entity_id=house.entity_id, payload=payload):

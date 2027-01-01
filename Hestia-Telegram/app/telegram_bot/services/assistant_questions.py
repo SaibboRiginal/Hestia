@@ -156,7 +156,7 @@ def handle_callback(call) -> None:
     if not _submit(call.message, token, entry, answer):
         core.bot.edit_message_text(original, chat_id=call.message.chat.id, message_id=call.message.message_id,
                                    parse_mode="HTML", reply_markup=_keyboard(token, entry))
-        core.bot.send_message(call.message.chat.id, tr("🔴 <b>Answer not sent</b>\nTry again shortly."),
+        core.bot.send_message(call.message.chat.id, ui.error(tr("Answer not sent"), ui.reason()),
                               parse_mode="HTML")
 
 

@@ -50,7 +50,7 @@ export class HephaestusRepairs extends HestiaElement {
   private async act(t: any, verb: 'approve' | 'rollback') {
     const body = verb === 'approve' ? { approved_by: 'owner' } : { requested_by: 'owner' };
     const r = await this.host.api('POST', `${API}/remediate/${t.task_id}/${verb}`, { body });
-    if (!r.ok) this.host.toast(tr("It didn't work: try again in a moment."), 'warning');
+    if (!r.ok) this.host.toast(r.error || tr('Error'), 'warning');
     this.load();
   }
 

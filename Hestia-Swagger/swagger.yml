@@ -7,6 +7,9 @@ info:
     Each path overrides the server URL to route to the correct service.
     Error `detail` texts and notice texts meant for people follow the owner's language (themis.personal.language,
     hestia_common.locales/<lang>/messages.json); keys, codes and values never change.
+    A failure may carry its kind beside the sentence: {detail, problem, retry}; problem = off, slow, network, broken, limit,
+    key, missing or refused; retry = waiting helps (hestia_common.failures). A saved secret is told by its last four
+    characters only (key_hint, hint, saved).
 
     | Service   | Port  |
     |-----------|-------|
@@ -4750,7 +4753,7 @@ paths:
     post:
       tags: [Oracle]
       summary: Plain generation for services along a use case's chain (no classifier, no tools)
-      description: "A local chain step waits in Oracle's LLM bus (oracle.bus.local_workers workers). Priority from X-Hestia-Origin: level utente = chat, else background; promoted to chat while an owner turn waits for its tools. Cloud steps never wait."
+      description: "A local chain step waits in Oracle's LLM bus (oracle.bus.local_workers workers). Priority from X-Hestia-Origin: level utente = chat, else background; promoted to chat while an owner turn waits for its tools. Cloud steps never wait. 504 = the caller's wait (timeout_seconds of the Hub envelope) ended in line or between two models: the next one is not asked."
       servers:
         - url: http://localhost:19004
       requestBody:
@@ -5148,7 +5151,7 @@ paths:
       parameters:
         - {name: name, in: path, required: true, schema: {type: string}}
       responses:
-        "200": {description: "{status, ok, limited, detail}"}
+        "200": {description: "{status, ok, limited, empty, detail} (empty = Ollama answers and has no model to chat with yet)"}
 
   /oracle/api/ui/models/found:
     get:
@@ -8172,7 +8175,7 @@ paths:
       servers:
         - url: http://localhost:19006
       responses:
-        "200": {description: cycle state}
+        "200": {description: "cycle state + the running job (hestia_common.long_job): {running, step, done, total, started_at, finished_at, result, error, next_at}"}
 
   /api/scout/stats:
     get:
@@ -8198,7 +8201,7 @@ paths:
               $ref: "#/components/schemas/RealEstateSearchRequest"
       responses:
         "200":
-          description: "{text (one line per house, linked, with what it has), domain, count (given here), total (how many match), display (Telegram card)}"
+          description: "{text (one line per house, linked, with what it has, if it is a favourite and when it is visited), domain, count (given here), total (how many match), display (Telegram card)}"
 
   # ══════════════════════════════════════════════════════════════════════════
   #  CHRONOS — 19007
@@ -9195,7 +9198,7 @@ paths:
                 provider: {type: string}
                 key: {type: string, description: written to Hestia-Echo/app/.env, never returned}
       responses:
-        "200": {description: "{ok, detail, models[], voices[]}"}
+        "200": {description: "{ok, detail, models[], voices[], saved} (saved false = the key was not kept)"}
         "400": {description: key or value refused}
 
   /api/setup/voice/apply:
@@ -9228,7 +9231,7 @@ paths:
   /api/setup/telegram/token:
     post:
       tags: [Hephaestus]
-      summary: "Save the BotFather token, re-create the bot, return a one-time code to write to the bot"
+      summary: "Check the BotFather token with Telegram, save it, re-create the bot, return a one-time code to write to the bot (a wrong token: ok false + detail, nothing saved)"
       servers:
         - url: http://localhost:19010
       requestBody:
@@ -12355,6 +12358,13 @@ paths:
         "200": {description: OK}
 
   /api/finance/mail/check:
+    get:
+      tags: [Plutus]
+      summary: "What «Go over the last 30 days» is doing: {running, step, done, total, started_at, finished_at, result, error, next_at} (hestia_common.long_job)"
+      servers:
+        - url: http://localhost:19020
+      responses:
+        "200": {description: OK}
     post:
       tags: [Plutus]
       summary: "«Check PayPal emails»: Iris backfill of the last {days (7)} days, then process (async) {status: started, days}"
@@ -14315,7 +14325,8 @@ paths:
       description: >
         Returns a time-ordered list of thinking cycles. Each record shows what
         Athena observed, what action candidates it considered, and what it
-        actually emitted. This is the audit trail for proactive cognition.
+        actually emitted. This is the audit trail for proactive cognition. A round on its own that finds nothing new
+        today leaves no record.
       servers:
         - url: http://localhost:19009
       parameters:
@@ -15072,7 +15083,7 @@ paths:
   /api/downloads:
     get:
       tags: [Oracle, Echo]
-      summary: "hestia_common.downloads, served by every module with capability downloads (Oracle, Echo): {module, downloads[{id, what, source, module, size, done, speed, eta_s, state queued|running|paused|done|error, error}]}"
+      summary: "hestia_common.downloads, served by every module with capability downloads (Oracle, Echo): {module, downloads[{id, what, source, module, size, done, speed, eta_s, state queued|running|paused|done|error, stalled, trouble, error}]} (stalled = nothing arrived for 20 s, trouble = why, while it starts again by itself)"
       servers:
         - url: http://localhost:19004
         - url: http://localhost:19021
@@ -15475,6 +15486,38 @@ paths:
         "200": {description: "{status, key_set} (never the key)"}
         "404": {description: Provider not saved yet}
         "422": {description: "Key refused or not saved, reason in words"}
+
+  /api/voice/providers/{name}/limits:
+    get:
+      tags: [Echo]
+      summary: How far a voice service may be used, with what is used now
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{limits{windows[{id,unit(requests|characters|minutes),label,used,max,limit,resets_at}], note}}; {} = an engine of the house"}
+        "404": {description: Unknown service}
+    put:
+      tags: [Echo]
+      summary: Set how far a voice service may be used
+      servers:
+        - url: http://localhost:19021
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [limits]
+              properties:
+                limits: {type: object, additionalProperties: {type: number, nullable: true}, description: "window id -> number, null = no limit"}
+      responses:
+        "200": {description: As the read}
+        "404": {description: Unknown service}
+        "422": {description: "Refused, reason in words"}
 
   /api/voice/providers/{name}/retry:
     post:

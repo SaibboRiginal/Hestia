@@ -17,6 +17,7 @@ import mimetypes
 import re
 from typing import Any
 
+from hestia_common import failures
 from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso
 
@@ -49,7 +50,7 @@ class Documents:
             "owner_module": "calliope", "content_type": mime, "data_base64": base64.b64encode(data).decode(),
             "meta": {"name": name, "kind": "document"}}, timeout=30) or {}
         if not meta.get("blob_id"):
-            raise Invalid(tr("I can't save the file, try again shortly"))
+            raise Invalid(tr("The file was not saved. {0}", failures.say("off", archive=True)))
         return meta["blob_id"]
 
     def _drop_blob(self, blob_id: str) -> None:
@@ -402,5 +403,5 @@ class Documents:
                                           "_origin": {"client": "telegram"},
                                           "files": [{"blob_id": d["blob_id"], "name": d["name"], "mime": d["mime"]}]}})
         if not ok:
-            raise Invalid(tr("I can't send it now, try again shortly"))
+            raise Invalid(tr("It was not sent: Telegram is not linked, or the part that sends does not answer."))
         return {"sent": True, "title": d["title"]}

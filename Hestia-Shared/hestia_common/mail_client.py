@@ -24,6 +24,8 @@ from typing import Any, Callable
 
 import requests
 
+from hestia_common import failures
+
 logger = logging.getLogger("hestia_common.mail")
 
 
@@ -128,4 +130,4 @@ class MailClient:
                                      body={"days": days} if days else {}, timeout=110)
         if status and status < 400 and isinstance(payload, dict):
             return payload
-        return {"status": "error", "error": payload if status else "iris unreachable"}
+        return {"status": "error", "error": failures.of_answer(status or 503, payload).text}

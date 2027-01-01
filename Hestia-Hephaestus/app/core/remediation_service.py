@@ -161,7 +161,7 @@ class RemediationService:
         if state == "rolled_back":
             return tr("Repair undone"), label
         again = self.agenda is not None and int(task.get("attempts") or 1) < self._max_attempts
-        return tr("Repair failed"), tr("{0}\nI will try again in a while.", label) if again else label
+        return tr("Repair failed"), tr("{0}\nI will try again in a while.", label) if again else label      # vague-ok: the reason is in the label
 
     def _notify_change(self, event_type: str, task: dict[str, Any]) -> None:
         title, message = self._notice(task)

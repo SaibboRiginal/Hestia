@@ -224,3 +224,5 @@ Products and routines are found in the owner's words (`hestia_common.search.name
 ### On the home and on the path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `app/core/day.py`: `GET /tile` (steps of this part of the day on a ring) and one step per routine (`GET /api/module/day`), the face before everything else, done in one tap.
 The recap no longer says what was not done or skipped.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every product (with its picture), routine and diary area is taken for use without network (`on_device(each=…)`).

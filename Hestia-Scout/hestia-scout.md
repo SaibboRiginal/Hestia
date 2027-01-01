@@ -422,7 +422,7 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 - A captcha of a site is not bypassed: the house keeps the data of the email and its page says so (`page_read`).
 - A discarded house keeps `flagged_at`; the reconcile makes it `inactive` after `scout.discarded.keep_days`.
 
-**2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all.
+**2026-12-31 (same dossier, v1.1)**: `scout_search` answers with `total` beside `count` and says when it shows only some of the houses; each line has the energy class and the monthly fees; its description tells the model how to list them all. Since 2027-01-01 a line also says «among the favourites» and «visit on dd/mm HH:MM».
 
 **2026-12-31 (same dossier, v2.0)**: at the start Scout asks Archive to reopen the emails an older reader went through (`MAIL_READER`, raise it when a change finds more in an email). From those only photos and missing houses are taken, without notices, unless a new email holds the house too. The stop after three failed pages counts for each site (`event=atlas_circuit_breaker site=…`).
 
@@ -447,3 +447,5 @@ Plugin: `listings.ts` (grid/map), `map.ts` (own small map, OpenStreetMap tiles),
 **2026-12-31**, listings the owner opens (same dossier, §10): the list «To complete» (`flag=to_complete`) has the houses known only from
 their email; there a touch opens the listing in the owner's browser, and the extension of Atlas hands the page over. A site that
 answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), the houses stay planned.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Check emails» is a `LongJob`: `GET /api/ui/cycle` tells the step, how many emails out of how many, the new houses found, why it did not work and when it tries again; the page «Houses» draws it with `<hxk-job>` instead of a message that disappears. Each house of the lists is taken for use without network (`on_device(each=…)`).

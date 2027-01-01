@@ -54,7 +54,7 @@ const words = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g
       } @else if (!loaded()) {
         <div class="none">{{ "Loading…" | tr }}</div>
       } @else if (!matches().length) {
-        <div class="none">{{ failed() ? ('Not available, try again shortly.' | tr) : ('No command with these words' | tr) }}</div>
+        <div class="none">{{ failed() || ('No command with these words' | tr) }}</div>
       } @else {
         @for (c of matches(); track c.command; let i = $index) {
           <button type="button" class="opt" role="option" [class.on]="i === active()" [attr.aria-selected]="i === active()"
@@ -99,7 +99,7 @@ export class ChatCommandsComponent {
   private dialogs = inject(DialogService);
   private all = signal<Cmd[]>([]);
   readonly loaded = signal(false);
-  readonly failed = signal(false);
+  readonly failed = signal('');
   readonly active = signal(0);
   readonly picked = signal<Cmd | null>(null);
   readonly busy = signal(false);
@@ -119,7 +119,7 @@ export class ChatCommandsComponent {
   private async load() {
     const r = await this.plugins.call<{ commands?: Cmd[] }>('mcp', 'GET', '/api/mcp/ui/tools');
     this.all.set(r.ok ? (r.data?.commands ?? []) : []);
-    this.failed.set(!r.ok);
+    this.failed.set(r.ok ? '' : r.error ?? '');
     this.loaded.set(true);
   }
 
@@ -169,7 +169,7 @@ export class ChatCommandsComponent {
       { body: { command: c.command, args } });
     let html: string;
     if (!r.ok || r.data?.ok === false) {
-      html = `<p>${esc(r.data?.error || (r.status === 0 ? tr('You are offline: try again when you are back online') : tr('Command failed')))}</p>`;
+      html = `<p>${esc(r.data?.error || (r.status === 0 ? tr('You are offline') : tr('Command failed')))}</p>`;
     } else {
       html = await this.readable(c, r.data?.result);
     }

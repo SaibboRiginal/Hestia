@@ -148,7 +148,7 @@ Conversational reasoning layer with unified agentic tool calling.
 - **No speech engines in Oracle** (2026-10-20): audio inside documents is transcribed by Echo (use `oracle.documents`); WhisperX is gone.
 - **Local model window** (2026-11-12): what the local program already knows is read from it, never asked again in Hestia. The context window of a local model is the one set in Ollama / LM Studio / llama-server (`core/services/local_window.py` reads it). Cloud models too: the window is read from the service when it declares it (`core/services/cloud_window.py`), else the usual value of its type. No window setting exists (2026-11-18): every loop (chat, module agents, Forge) uses `agents.providers.model_window`. Same rule as the model list of the guided setup.
 - **Programs for local models** (2026-12-31): Ollama, Strata, LM Studio, Jan, llama.cpp and vLLM, here or on another computer of the house (Hestia on a Raspberry, the models on the PC with the graphics card), found by `llm_setup.runtimes`, a key each when they want one. A computer that is off is passed over after 5 seconds, then the next model of the list answers.
-- **Rules of each service** (2026-12-31): limits and the busy graphics card belong to a connected service (`oracle.service_rules`), never to a model, and no service or program is named in the code. `llm_chains.usable` is the only answer to «which models of this list can answer now». Who holds a graphics card is told by Atlas on that computer. Work on its own waits for the card, it never takes a weaker model; only the owner can go past a rule, from the chat.
+- **Rules of each service** (2026-12-31): limits and the busy graphics card belong to a connected service (`oracle.service_rules`; `echo.service_limits` for listening and voice), never to a model, and no service or program is named in the code. `llm_chains.usable` is the only answer to «which models of this list can answer now». Who holds a graphics card is told by Atlas on that computer. Work on its own waits for the card, it never takes a weaker model; only the owner can go past a rule, from the chat.
 - **Shaped outputs** (2026-11-17): every output that goes back into a model (tool results, test runs, searches, agent results) passes through one function, `hestia_common.compact_output.shape` (tables for same-shaped lists, «showing N of M», error items kept, logs head + errors + tail). Its room is 4 % of the window of the answering model, no setting; the rest is read on request (`result_more`), never re-called, and its pieces are never shaped again (2026-12-31). A reading result also says its limits: the filters it was called with, and that nothing found is not a proof (2026-12-31). A tool is described with the words people use for what it does, and says what it is not for. The fixed start of every loop prompt is watched between turns (`core/services/prefix_watch.py`, `event=prompt_prefix_changed`): a volatile line there makes the model re-read the whole prompt. No outside tool is installed for this: ideas from other repos are rebuilt in Hestia.
 - **Oracle a blocchi** (2026-10-19): named providers (`oracle.providers`, keys only in env `ORACLE_KEY_<NAME>`) → reusable chains of provider/model steps (`oracle.chains`; a quota error skips that model until its reset and teaches the request limit it names, so next time the step is skipped before the request — `llm_limits`, kept in Archive —; any error moves to the next step; pickers list only the models that fit the use); the memory chain (`embedding`) can have fallback models too: every stored vector keeps its `embedding_model` and a search embeds the query with every model, Archive compares each row with the query of its own model → use cases (`oracle.usecases`: chain, mode, thinking), all edited in the page Models. Default chain `veloce` = local Ollama first, then Gemini. Brain mode interna (chains) or esterna (Claude Code / Codex run the loop with Hestia's tools over a stdio MCP bridge; Archive stays the session truth). Every LLM call is a usage row in Archive (`llm-usage`). Gemini is always called on the API version named in Oracle (`v1beta`), never on the library's default (2026-12-22). The Claude models are never written in the code: Models API with a key, the handshake of the `claude` program with the subscription, whose newer copy Oracle keeps in its data folder; pages show names (`*_label`), never ids (2026-12-24). The limit of the subscription is read from the words of the program (`hestia_common.claude_limit`): the pause lasts until the hour it says, and a reached limit is a working access (2026-12-25). The lists the owner never touched are filled from the connected services (`model_start.py`): Claude's biggest model is never chosen for him, and the background work goes first to the graphics card and to the services with a free part.
 
@@ -323,7 +323,7 @@ Guarded remediation and coding executor.
 
 ### Hestia-Athena 🧭
 Proactive cognition and advisory strategy engine.
-- Runs periodic observe→think→score→act→archive loop.
+- Runs periodic observe→think→score→act→archive loop; the model is asked only for something new of today.
 - **Observer**: gathers system state via Hub routing (service health, entity domains, self-state).
 - **Strategist**: calls Oracle LLM for reasoning, generates structured action candidates (advisory, remediation, notification, maintenance).
 - **Relevance gate**: scores each candidate on urgency, usefulness, novelty, interruption_cost, confidence with retrospective boosting.
@@ -429,7 +429,7 @@ Real-estate domain module.
 - Exposes generic module tools for Oracle retrieval.
 - Reads the whole listing (energy class, fees, photos, plans, position) of Idealista and Immobiliare.it. A site's check
   for people (captcha) is never bypassed: the house keeps the data of its email and says so. Photos stay on the sites.
-- `scout_search` cut by its limit says how many houses match in all (`total`), so the model never takes a part for the whole.
+- `scout_search` cut by its limit says how many houses match in all (`total`), so the model never takes a part for the whole; each line says if the house is a favourite and when it is visited.
 - A better reader reads the old emails once more: Archive reopens what has an older `ai_evaluation.reader`; no notices.
 - A discarded house becomes `inactive` after `scout.discarded.keep_days`; it is still recognised in the next emails.
 - Exposes standardized maintenance reconcile routes (`/api/module/maintenance/reconcile` and alias `/api/maintenance/reconcile`) for assistant-triggered Scout data hygiene.
@@ -615,6 +615,17 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    Calliope 19027, Kairos 19028. Their WebUI plugin is declared with `kit.webui(...)` (bundle `ui/` built in the image,
    manifest + Hub capabilities, W7).
 
+### Automatic work and models
+
+Work that nobody asked for must not use up the models of the owner (2026-12-31: one loop, 369 useless attempts in three days):
+
+- it asks a model only when what it looks at has changed since its last answer;
+- when no model answers it comes back later and later (`hestia_common.model_pause.ModelPause`), never at its usual pace, and
+  in a list of things to read it stops at the first one nobody could read;
+- it gives the model at least a minute or two and sends its wait in the Hub envelope (`timeout_seconds`): a bare body gets
+  8 seconds. When the caller has given up, Oracle does not go on to the next model of the list;
+- what the owner asks for himself is always tried at once.
+
 ## Autonomous Remediation Contract
 
 1. Monitoring is centralized in Argus; Hephaestus consumes remediation requests and executes.
@@ -774,7 +785,9 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
 8. Before pushing, `python tools/governance/precheck.py` runs every gate locally against `origin/main`.
 9. CI hygiene: a new push to a PR cancels the older run; jobs have a timeout; pip downloads are cached and retried;
    the test report never adds a second red step; all governance gates report in one run.
-10. Home widgets: the dashboard frame draws title and link; a widget body never repeats them (`Hestia-WebUI/frontend/DESIGN-SYSTEM.md`).
+10. `check_undefined_names.py` (a name used without import), `check_page_links.py` (a button lands on a page that exists),
+    `check_secret_fields.py`, `check_vague_errors.py`: see «Failures, Long Jobs and Secrets in a Page».
+11. Home widgets: the dashboard frame draws title and link; a widget body never repeats them (`Hestia-WebUI/frontend/DESIGN-SYSTEM.md`).
 
 ## Messaging Contract (Global UX Rules)
 
@@ -844,7 +857,7 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
    (WebUI `layout/characters`: a small game engine, no model). A model only gives orders in one
    grammar (`hestia_common.stage`: a hidden marker in the chat answer, or Aphrodite's `POST /direct` a few times a day), the
    client does what it can and ignores the rest; the characters never press or move anything on the page. All of a role have the same height and the same area to click, whoever drew them. They are never in
-   the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. A client without a page (Telegram) gets
+   the way: at rest most of the time, still while the owner writes, few steps a second when nobody moves, none with the tab hidden, hidden from their own menu. No strip of the page is theirs, and they are not drawn in the Chat on a phone. A client without a page (Telegram) gets
    the same orders as stickers (`GET /api/appearance/sticker`).
    The ready-made ones are drawings shipped with Aphrodite (a woman in a black suit, eight invented creatures) bent and redrawn by
    `tools/mascot_art/`: no image model is needed to show them.
@@ -858,6 +871,19 @@ Applies to every user-facing Telegram delivery path (chat replies, tool results,
 5. Logs must be actionable — include the data that helps diagnose issues (lengths, truncation status, entity IDs).
 6. Routine keepalive success logs must be `DEBUG`; `INFO` is reserved for state changes (created/updated registration, forced refreshes, startup milestones).
 7. Oracle: `INFO` = per-call stats (model, provider, thinking, turns, tools, tokens, answer_len, total_ms). `DEBUG` = full chat transcripts + tool call params/results.
+
+## Failures, Long Jobs and Secrets in a Page (Global UX Contract)
+
+Dossier `docs/work/2026-12-31-faults-of-1-2-0`; every rule has its gate in `tools/governance/`.
+
+1. A failure says its cause in words and offers what solves it; «try again» alone is not an answer. Modules use `hestia_common.failures`
+   (`{detail, problem, retry}`), the site `core/why.ts`; the Hub's refusals carry `problem` (`off`, `slow`). Where waiting helps, the page asks again by itself.
+2. A job that takes long is a `hestia_common.long_job.LongJob` with its GET, drawn by `<hxk-job>`: step, numbers, last time, next time, error in words.
+3. A secret never leaves its field unless the owner removes it: `<hx-secret>` / `<hxk-secret>`; the server tells only the last four characters.
+4. What a page could not read is told as missing, never as empty. Without network the last copy is shown with its date.
+5. A module with detail pages declares them for use without network (`on_device(each=[each_of(…)])`).
+6. A service tested is tested for what it is: Ollama answers with its list, a model not there is «missing», not «down».
+- A menu or a panel opens beside its button, under it or above it, and is always whole inside the window (WebUI `ui/beside.ts`).
 
 ## Startup Readiness Contract
 

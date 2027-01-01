@@ -15,7 +15,7 @@ from typing import Any
 import requests
 from fastapi import Body, FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 try:
@@ -36,7 +36,7 @@ from hestia_common.i18n import words
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase as llm_usecase
 from hestia_common.photos import PhotoError
 from hestia_common import search as finder
-from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, search, widget
+from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, search, widget
 from hestia_common.reminders import reminder_event, reminder_settings, voice_setting
 from hestia_common.transfer import StoreSection, Transfer
 from hestia_common.settings_client import SettingsClient, setting
@@ -185,13 +185,13 @@ async def _conflict(_: Request, exc: Conflict):
 
 @app.exception_handler(StoreUnavailable)
 async def _store_down(_: Request, exc: StoreUnavailable):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again (offline data stays on the phone)")})
+    return failures.answer(exc, archive=True, note=tr("What you do without network stays on the phone."))
 
 
 @app.exception_handler(HubError)
 async def _hub_error(_: Request, exc: HubError):
     logger.warning("[🔄] event=hercules_hub_call_failed status=%s", exc.status)
-    return JSONResponse(status_code=502, content={"detail": tr("service not reachable, try again shortly")})
+    return failures.answer(exc, status=502)
 
 
 @app.get("/health")
@@ -931,7 +931,14 @@ ui.webui(
         f"{API}/bootstrap",
         f"{API}/week",
         f"{API}/goals",
-        f"{API}/stats?per=week&count=12"], writes=[
+        f"{API}/next", f"{API}/summary",
+        f"{API}/stats?per=week&count=4",
+        f"{API}/stats?per=month&count=12",
+        f"{API}/stats?per=week&count=12"], each=[
+        # the exercises he really does, not the whole catalog
+        each_of(f"{API}/bootstrap", f"{API}/exercises/{{exercise_id}}", rows="rows.data.exercises"),
+        each_of(f"{API}/bootstrap", f"{API}/templates/{{id}}", rows="rows", where={"kind": "template"}),
+        each_of(f"{API}/bootstrap", f"{API}/sessions/{{id}}", rows="rows", where={"kind": "session"})], writes=[
         f"POST {API}/done", f"PUT {API}/done/*", f"DELETE {API}/done/*", f"POST {API}/days/skip", f"DELETE {API}/days/skip",
         f"POST {API}/activities/*/slots/*/done", f"POST {API}/activities/*/slots/*/missed"]),
     entry="hercules.js", api_prefix=f"{API}/",

@@ -364,7 +364,8 @@ class Observer:
             return []
         by_service: dict[str, list[str]] = {}
         for ev in events:
-            if isinstance(ev, dict):
+            # «No model could answer» is not a fault to think about: told to the thoughts, it fed on itself.
+            if isinstance(ev, dict) and "event=llm_chain_exhausted" not in str(ev.get("message", "")):
                 msg = str(ev.get("message", "")).strip().splitlines()
                 by_service.setdefault(str(ev.get("service", "?")), []).append(msg[-1][:100] if msg else "")
         return [f"{svc}: {len(msgs)} errors (e.g. {msgs[-1]})" for svc, msgs in list(by_service.items())[:4]]

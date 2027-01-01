@@ -3,7 +3,7 @@
  * Drive, «Restore» on each one, «Undo restore», «Back up now», «Verify now».
  * SPEC docs/work/2026-10-20-backup-drive §2. The texts name no module.
  */
-import { HestiaElement, html, css, nothing, locale, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, bytes, locale, tr } from '@hestia/webui-sdk';
 
 const API = '/api/backup';
 
@@ -17,11 +17,6 @@ const JOB: Record<string, string> = { backup: tr('Backup'), verify: tr('Check'),
 function when(iso?: string | null): string {
   if (!iso) return '–';
   return new Date(iso).toLocaleString(locale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-}
-
-function size(n?: number): string {
-  if (!n) return '–';
-  return n > 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }
 
 export class ArchiveBackupPanel extends HestiaElement {
@@ -134,7 +129,7 @@ export class ArchiveBackupPanel extends HestiaElement {
         <div class="grow" style="flex-basis:180px">
           <div class="t">${last ? html`${tr("Last backup")} ${when(last.created_at)}` : tr('No backup yet')}</div>
           <div class="small muted">
-            ${last ? html`${size(last.size)} · ${last.uploaded ? tr('on Google Drive') : tr('waiting for Drive')}` : nothing}
+            ${last ? html`${bytes(last.size)} · ${last.uploaded ? tr('on Google Drive') : tr('waiting for Drive')}` : nothing}
             ${ver ? html` · ${tr("check")} ${ver.ok ? html`${tr("succeeded on")} ${when(ver.verified_at)}` : html`${tr("failed on")} ${when(ver.verified_at)}`}` : nothing}
           </div>
         </div>
@@ -151,12 +146,12 @@ export class ArchiveBackupPanel extends HestiaElement {
       ${!items.length && !pending.length && !this.list?.error ? html`<div class="small muted">${tr("No backup on Drive yet.")}</div>` : nothing}
       <div>
         ${pending.map((p: any) => html`<div class="item"><hxk-icon name="clock" size="16" tone="warning"></hxk-icon>
-          <div class="grow"><div class="tnum">${when(p.created_at)}</div><div class="small muted">${size(p.size)} ${tr("· on the PC, waiting for Drive")}</div></div></div>`)}
+          <div class="grow"><div class="tnum">${when(p.created_at)}</div><div class="small muted">${bytes(p.size)} ${tr("· on the PC, waiting for Drive")}</div></div></div>`)}
         ${items.map((it: any) => html`<div class="item">
           <hxk-icon name=${it.verify === 'ok' ? 'check-circle' : it.verify === 'fail' ? 'x-circle' : 'history'} size="16"
             tone=${it.verify === 'ok' ? 'success' : it.verify === 'fail' ? 'danger' : 'neutral'}></hxk-icon>
           <div class="grow"><div class="tnum">${when(it.created_at)}</div>
-            <div class="small muted">${size(it.size)}${it.monthly ? tr(' · monthly') : ''}${it.verify === 'ok' ? html` ${tr("· verified on")} ${when(it.verified_at)}`
+            <div class="small muted">${bytes(it.size)}${it.monthly ? tr(' · monthly') : ''}${it.verify === 'ok' ? html` ${tr("· verified on")} ${when(it.verified_at)}`
               : it.verify === 'fail' ? tr(' · check failed') : ''}</div></div>
           <hxk-button size="sm" variant="ghost" icon="undo" ?disabled=${!!job || !st.passphrase_set} @click=${() => this.restore(it)}>${tr("f::Restore")}</hxk-button>
         </div>`)}

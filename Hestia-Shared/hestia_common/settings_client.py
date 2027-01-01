@@ -84,6 +84,8 @@ def setting(key: str, label: str, type: str, default: Any, *, group: str = "Gene
         raise ValueError(f"unknown setting type {type!r}")
     if apply not in APPLY or scope not in SCOPES or oracle not in ORACLE_ACCESS:
         raise ValueError(f"bad apply/scope/oracle for {key}")
+    if (want := {"list": list, "object": dict}.get(type)) and default is not None and not isinstance(default, want):
+        raise ValueError(f"the default of {key} is not a {type}: no value of its kind could ever be saved")
     opts = None
     if options is not None:
         opts = [{"value": o[0], "label": o[1]} if isinstance(o, (tuple, list)) else
@@ -413,7 +415,9 @@ class SettingsClient:
             scope: str | None = None, scope_id: str | None = None) -> bool:
         """Persist a change the USER made through this module's own UI/command (e.g. a Telegram
         command): Themis validates, stores and pushes it back. Never for the module's own choices.
-        ``scope``/``scope_id`` for user settings: ``profile`` · ``client``/<client> · ``session``/<id>."""
+        ``scope``/``scope_id`` for user settings: ``profile`` · ``client``/<client> · ``session``/<id>.
+        False = not saved, and ``refusal`` holds why when Themis answered («» = it did not answer)."""
+        self.refusal = ""
         try:
             status, payload = self._call("PUT", f"api/settings/key/{key}",
                                          body={"value": value, "actor": actor, "reason": reason,
@@ -425,6 +429,8 @@ class SettingsClient:
         if status >= 400:
             logger.warning("event=settings_put_rejected owner=%s key=%s status=%s detail=%s",
                            self.owner, key, status, str(payload)[:200])
+            detail = payload.get("detail") if isinstance(payload, dict) else ""
+            self.refusal = detail if isinstance(detail, str) and status < 500 else ""
             return False
         return True
 

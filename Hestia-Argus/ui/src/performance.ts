@@ -5,19 +5,11 @@
  * Reads GET /api/argus/performance and /api/argus/performance/history. Dossier 2026-10-24-whole-cindy-brainstorm
  * D16 + Cindy 25 (W3) + W7.
  */
-import { HestiaElement, html, css, nothing, locale, moduleLabel, tr } from '@hestia/webui-sdk';
+import { HestiaElement, html, css, nothing, bytes, locale, moduleLabel, tr } from '@hestia/webui-sdk';
 
 const API = '/api/argus';
 const METRICS = [{ id: 'mem_mb', label: tr('Memory'), unit: 'MB' }, { id: 'cpu', label: tr('Processor'), unit: '%' },
                  { id: 'ms', label: tr('Answer'), unit: 'ms' }];
-
-function bytes(n?: number | null): string {
-  if (n === null || n === undefined) return '–';
-  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0, v = Number(n);
-  while (Math.abs(v) >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-  return `${v.toLocaleString(locale(), { maximumFractionDigits: i >= 2 ? 1 : 0 })} ${u[i]}`;
-}
 
 function uptime(s?: number | null): string {
   if (s === null || s === undefined) return '–';

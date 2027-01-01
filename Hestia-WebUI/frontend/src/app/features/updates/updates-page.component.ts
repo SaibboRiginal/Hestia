@@ -95,7 +95,7 @@ export interface UpdateStatus {
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 12px; max-width: 860px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 12px; max-width: 860px; }
     .center { display: grid; place-items: center; padding: 40px; }
     .card { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
     .now { display: flex; gap: 12px; align-items: center; }
@@ -110,7 +110,7 @@ export interface UpdateStatus {
     .main { flex: 1; min-width: 0; }
     .main b { font-size: 13.5px; font-weight: 600; }
     .warn, .note, .hint { display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--text-3); margin: 0; }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } }
     @media (max-width: 520px) { .lbl { display: none; } }
   `],
 })

@@ -5,6 +5,7 @@
  */
 import { css, html, nothing, tr } from '@hestia/webui-sdk';
 import { API, STATUS_TONE, seasonIcon, WardrobeElement, call, dayLabel, dots, img, label, money, photo, relDays, vocabOptions, wardrobeStyles } from './util';
+import { listed } from './lists';
 
 const SORTS: Record<string, string> = { recent: tr('Recently added'), name: tr('Name'), least_worn: tr('Least used'), last_worn: tr('Recently used'), worn: tr('Most used') };
 const QUICK_STATUS = ['active', 'laundry', 'lent', 'to_repair', 'stored', 'to_donate'];
@@ -33,8 +34,8 @@ export class WardrobePieces extends WardrobeElement {
     if (this.fixedKind) query.kind = this.fixedKind;
     else if (!query.kind) query.kind = 'garment,shoes';
     if (query.favorite === '') delete query.favorite;
-    const r = await this.host.api('GET', `${API}/pieces`, { query });
-    if (r.ok) { this.items = r.data.items; this.total = r.data.total; } else if (this.items === undefined) this.items = [];
+    const r = await listed(this.host, 'pieces', query);
+    if (r.ok || !this.items) { this.items = r.ok ? r.data.items : []; this.total = this.items!.length && r.ok ? r.data.total : 0; }
   }
   private filter(k: string, v: string) { this.f = { ...this.f, [k]: this.f[k] === v ? '' : v }; this.load(); }
   private search(v: string) { this.q = v; clearTimeout(this._t); this._t = setTimeout(() => this.load(), 220); }

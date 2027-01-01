@@ -218,7 +218,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
 
 11. **A model against the whole Hestia** — in a separate checkout: `python tools/model_bench/test_copy.py up --llm <address>/v1`
     (a second Hestia with made-up data, usual ports + 10000), then in `tools/model_bench`: `python chats.py seed`,
-    `python chats.py run <name>` (68 requests in every area, answers saved to be read); `test_copy.py down` ends it
+    `python chats.py run <name>` (every area; `--set long` = 12 whole jobs over 74 messages, `--set short` = one thing at a time; answers saved to be read); `test_copy.py down` ends it
 
 ---
 

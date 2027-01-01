@@ -43,7 +43,7 @@ new control flow (`@if`, `@for`, `@switch`). Default look = theme **Aurora** (te
 | `--tap` | 44px on touch screens (`pointer: coarse`), unset elsewhere: `min-height: var(--tap, 0px)` |
 | `--head-inset` | phone only: room for the shell's menu button on a plugin page's first line |
 | `--say-inset` | room at the right of a «write here» box at the bottom of the page, for the shell's round button (0 when the button is not there) |
-| `--foot-inset` | plugin pages: room under the last control for the shell's round button (`.page` applies it, except with a `hxk-say` at the bottom) |
+| `--foot-inset` | room under the last line of a page for the shell's round button and for the pet: bottom padding of what scrolls (`var(--foot-inset, 32px)`), never a strip taken from the page; plugin pages get it from `.page`, except with a `hxk-say` at the bottom |
 
 **New theme** = one `makeTheme(id, label, mode, pair, { bg, surface, text, accent })` line in `THEMES`
 (every other colour is derived with the same steps as the Aurora pair), or a full entry for hand-tuned colours.
@@ -84,8 +84,8 @@ scrollbars per component.
 | `<hx-spinner size>` / `<hx-empty icon title>` | loading / empty state |
 | `<hx-page-header title subtitle>` + projected actions | page top bar; below 860 px it leaves room for the menu button by itself |
 | `<hx-modal [open] title size (closed)>` + `[footer]` slot | dialog (`sm·md·lg·xl`), ESC/backdrop close; native `<dialog>`: always over the windows of the pages, as toasts are |
-| `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel next to an element rect, auto-flip |
-| `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`) |
+| `<hx-popover [open] [anchor]=rect width (closed)>` | floating panel under its button, or above it when there is no room: always whole inside the window, in the browser's top layer (`ui/beside.ts`) |
+| `<hx-menu [items] (select)>` + `[trigger]` slot | dropdown (`{id,label,icon,danger,divider}`), same place rules as the popover |
 | `<hx-diff [diff] [only] [truncated]>` | unified `git diff` viewer: per-file collapsible (big files start closed), *Unificato / Affiancato* (remembered), `parseDiff()` exported |
 | `<hx-markdown [text]>` | GitHub-flavoured markdown (tables, task lists) with theme styles, sanitized |
 | `<hx-resize [(width)] edge [min] [max] [def] key [inline]>` + `savedWidth(key, def)` | drag handle for a side panel: drag, ←/→, double-click = default, clamped to 90vw, width per browser; `inline` for panels that scroll (sits in the flex row) |
@@ -153,6 +153,7 @@ export class NotesPageComponent {}
   family (`NavService.family()`), and inside an open space the side bar shows that space's pages with «All spaces» to go
   back; no tab strips. `inside` = the label of the top page in that list. A `detail` page is reached from its parent only.
 - **Her balloon** goes under the figure when she stands at the top of the page (`.high`), or it would cover the sentence.
+- **Limits of a service** (models, listening, voice): always the SDK `<hxk-limits>`; a service that has finished its day is grey, never a warning.
 - **One window**: `<hxk-dialog ?open heading @close>` (buttons in the slot «footer»), whole screen on the phone. No module draws its own.
 - **She speaks first**: a page of a space opens with `<hxk-hero kicker heading sub>` (the assistant's figure and a sentence that
   says what you are looking at, buttons in the slot) and ends with `<hxk-say placeholder>` (write to her about this page).
@@ -219,8 +220,14 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   The frame already draws the widget title and a chevron to its page: the widget body never repeats them. In a
   flex column filling the cell, keep the key line (`.big`, title) from shrinking (`flex-shrink: 0`), or `truncate` hides it whole.
 - Errors from `host.api` are already sentences for people (`r.error`); decide on `r.status` (0 offline, 502/503/504
-  not available), never compare `r.error` with a code. The mascot keeps a free strip at the bottom of `main`: never pin
-  a control to the very bottom-right corner (dossier `docs/work/2026-11-28-real-test-webui-fixes`).
+  not available), never compare `r.error` with a code. Never a text that only says «try again»: the cause, and the button that
+  solves it (`core/why.ts`; gate `check_vague_errors.py`).
+- A token, key or password is `<hx-secret>` (Angular) or `<hxk-secret>` (plugins): dots, eye, result beside it, last four characters once saved,
+  emptied only by «Remove». A failed save never empties it (gate `check_secret_fields.py`).
+- What takes long shows its step, numbers, last and next time: `<hxk-job>`; a download shows `downloadLine` and «Try again».
+- What could not be read is «missing», never «nothing here» (`hxk-empty`, `host.missing`).
+- The pet walks on the bottom of the window: what scrolls ends with `var(--foot-inset, …)`, and no control is pinned to the very
+  bottom-right corner, where the assistant stands.
 - **One page pattern** (dossier `docs/work/2026-11-27-webui-rethink` piece 2): a list page opens with
   `<hxk-page-head heading sub ask>` — title, one line of context, at most ONE primary action in the slot (refresh is an
   icon-only ghost button; a second action goes in the page) and «Ask», which opens the assistant on this page

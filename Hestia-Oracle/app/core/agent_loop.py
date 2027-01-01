@@ -39,6 +39,7 @@ from core.services import llm_bus as _llm_bus
 from core.services import llm_stats as _llm_stats
 from core.services import prefix_watch as _prefix_watch
 from core.services import steering as _steering
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.compact_output import Shaped, shape as shape_output
 
@@ -895,7 +896,7 @@ def _run_agent_loop(
             logger.error(
                 "event=agent_loop_llm_call_failed Agent loop LLM call failed at turn %d: %s",
                 turn, exc, exc_info=True)
-            final_answer = tr("⚠️ The model is not available. Try again shortly.")
+            final_answer = f"⚠️ {failures.why(exc).text}"
             break
 
         _all_repeated = False
@@ -1201,8 +1202,8 @@ def _run_agent_loop(
                                 final_answer = _TOOL_CALL_PATTERN.sub("", str(ask_fn(final_prompt) or "")).strip()
                             except Exception as again:
                                 logger.warning("[🔄] event=agent_loop_final_retry_failed error=%s", again)
-                        final_answer = final_answer or "".join(final_tokens).strip() or tr(
-                            "⚠️ The model is not available. Try again shortly.")
+                        final_answer = final_answer or "".join(final_tokens).strip() \
+                            or f"⚠️ {failures.why(exc).text}"
                         final_tokens = [final_answer]
                 else:
                     final_answer = clean

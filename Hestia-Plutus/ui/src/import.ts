@@ -96,8 +96,9 @@ export class PlutusImport extends HestiaElement {
         <div class="small muted">${tr("They arrive by themselves: as soon as Gmail receives a PayPal receipt, it reaches Expenses.")}
           ${this.mail?.last_run ? html`${tr("Last check")} ${new Date(this.mail.last_run).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' })}, ${this.mail.added} ${tr("recorded in total.")}` : nothing}</div>
         ${this.mail?.last_error ? html`<div class="note warning">${this.mail.last_error}</div>` : nothing}
+        <hxk-job path="${API}/mail/check" @finished=${() => this.load()}></hxk-job>
         <div class="row wrap"><hxk-button icon="refresh" @click=${async () => { const r = await call(this.host, 'POST', `${API}/mail/check`, { body: { days: 30 } });
-          if (r.ok) this.host.toast(tr('I go over the PayPal emails of the last 30 days'), 'info'); setTimeout(() => this.load(), 5000); }}>${tr("Go over the last 30 days")}</hxk-button>
+          if (r.ok) void this.renderRoot.querySelector<any>('hxk-job')?.again(); }}>${tr("Go over the last 30 days")}</hxk-button>
           <hxk-button variant="ghost" icon="external" @click=${() => this.host.navigate('email', {}, 'iris')}>${tr("Email page")}</hxk-button></div></div>
       <h3>${tr("Imports done")}</h3>
       ${this.list === undefined ? html`<hxk-state kind="loading"></hxk-state>` : this.list === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>`

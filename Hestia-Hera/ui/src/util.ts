@@ -10,7 +10,7 @@ export const GROUPS: Array<[string, string[]]> = [[tr('Family'), ['partner', 'fa
 
 export async function call<T = any>(host: HestiaHost, method: HttpMethod, path: string, body?: unknown, query?: Record<string, string>): Promise<ApiResult<T>> {
   const r = await host.api<T>(method, `${API}${path}`, body === undefined && !query ? undefined : { body, query });
-  if (!r.ok && method !== 'GET') host.toast(r.status === 0 ? tr('Not reachable, try again') : r.error || tr('Error'), 'warning');
+  if (!r.ok && method !== 'GET') host.toast(r.error || tr('Error'), 'warning');
   return r;
 }
 

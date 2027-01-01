@@ -30,7 +30,7 @@ the plugin or the chat, quick entry, categories that learn, budgets, recurring p
 
 | Input | Automatic | Manual |
 |---|---|---|
-| PayPal mails | Iris subscription `plutus:paypal` (senders = `plutus.mail.senders`) stores the mail in Archive under `finance` and rings `POST /api/finance/mail`; Plutus reads `archive/finance/unevaluated`, parses (deterministic, Oracle fallback), marks evaluated | «Recheck PayPal emails» (`POST /api/finance/mail/check`, Iris backfill N days) |
+| PayPal mails | Iris subscription `plutus:paypal` (senders = `plutus.mail.senders`) stores the mail in Archive under `finance` and rings `POST /api/finance/mail`; Plutus reads `archive/finance/unevaluated`, parses (deterministic, Oracle fallback; no model answers → the mails that need one wait together, without asking for each), marks evaluated | «Recheck PayPal emails» (`POST /api/finance/mail/check`, Iris backfill N days) |
 | Bank statement PDF | Sent in chat: Oracle hands the blob to `POST /api/finance/attachments` (declared in `attachment_handlers`), reply = preview + «Li registro?» (no id in the text); «yes» → `finance_import_statement(commit=true)` commits the latest preview (`import_id` optional) | Page *Importa*: upload → preview → confirm; undo |
 | Photographed receipt | Photo or PDF sent in chat, also without words: Oracle sees that it is a receipt and reads the fields → `POST /api/finance/receipts` (`app/core/receipts.py`): expense `source: receipt` with the picture (`receipt` = blob). Same amount and same day (or a few days and the same shop) already there → only the picture goes on that row. A phone notice (1 day) or a statement row that comes later is linked to it, counted once. No total read → nothing saved | *Undo* and *Change place* under the answer; the receipt is on the page of the transaction |
 | Bank app notifications | Phone → Hecate → feed `phone.notification` (`hestia_common.feeds`, `capabilities.feeds`) → `POST /api/finance/phone`; `app/core/phone.py` (deterministic: amount + «pagamento/addebito…» or «ricevuto/accredito…», merchant after «presso/da/a») → transaction `source: phone`, always `to_review`, `external_ref` `phone:` hash (no duplicates); anything else ignored (dossier `2026-10-24-whole-cindy-brainstorm` W4, Cindy 32) | — (choose the apps in Hecate's setting «Apps to listen to») |
@@ -195,3 +195,5 @@ The recap piece says when, why and where for the payments written down by itself
 
 ### On the home (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
 `GET /tile`: what was spent this month. `keep` is false: never kept on a device.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Go over the last 30 days» is a `LongJob`: `GET /api/finance/mail/check` tells the step, how many emails out of how many, how the last one ended; the page draws it with `<hxk-job>`.

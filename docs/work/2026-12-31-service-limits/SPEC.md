@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2026-12-31; drawing approved 17:19 UTC) |
 | **Status** | Built, tried on a test copy |
 
@@ -38,11 +38,15 @@ used, and, for a program on a home computer, what to do when another program use
   it is free» (the message goes in the usual queue). A provider's own «no» cannot be forced.
 - **A free service that has finished its day is normal**: grey «Resting», the hour it is back, no notice.
 
-Not here: Groq and ElevenLabs used for listening and voice (Echo has its own lists): next step.
+- **Listening and voice** (v1.1, Echo, `echo.service_limits`, `core/limits.py`): the same idea on each cloud service of
+  the Voice page. Groq tells the requests of the day in its headers; ElevenLabs tells the characters of its billing month
+  (its key needs «User: read», else they are counted here); the others = minutes listened and characters read this month,
+  counted from the usage rows. An engine of the house has no limit. At the limit the next one of the list answers, the
+  external engine included. Same element on both pages: `<hxk-limits>` of the SDK.
 
 ## 4. New feature checklist
 1. Real job: the owner keeps his subscription for himself and plays or edits videos while Hestia works.
-2. Owner module: Oracle (models); Atlas only tells facts of its computer; Archive only sums.
+2. Owner module: Oracle (models), Echo (listening and voice); Atlas only tells facts of its computer; Archive only sums.
 3. Configuration: one Themis object, edited from the page.
 4. Read when a model is needed (card: at most every 15 s), no loop.
 5. The owner sets the rules and forces; the assistant never does.

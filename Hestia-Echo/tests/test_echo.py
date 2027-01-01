@@ -489,10 +489,13 @@ def test_voice_setup_check_reads_the_list_with_the_key(monkeypatch):
     monkeypatch.setenv("ECHO_KEY_GROQ", "k")
 
     class _Bad:
-        status_code, ok = 401, False
+        status_code, ok, text = 401, False, "{}"
     monkeypatch.setattr(requests, "get", lambda *a, **k: _Bad())
     b = Blocks(lambda key, default=None: default)
     assert voice_setup.check(b, "groq")["detail"] == "La chiave non è valida."
+    monkeypatch.setenv("ECHO_KEY_ELEVENLABS", "k")
+    _Bad.text = '{"detail":{"status":"missing_permissions","message":"missing the permission voices_read"}}'
+    assert "Voices: Read" in voice_setup.check(b, "elevenlabs")["detail"]       # a good key without that right, not a wrong one
     monkeypatch.delenv("ECHO_KEY_GROQ")
     assert voice_setup.check(b, "groq")["detail"] == "Manca la chiave."
 

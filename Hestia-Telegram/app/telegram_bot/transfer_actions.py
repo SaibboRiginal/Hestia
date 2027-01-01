@@ -48,7 +48,7 @@ def modules() -> dict[str, dict]:
         services = (resp.json() or {}).get("services") or []
     except Exception as exc:  # noqa: BLE001
         logger.warning("event=transfer_registry_failed error=%s", exc)
-        raise TransferError(tr("I can't see the modules right now, try again shortly.")) from exc
+        raise TransferError(ui.reason(exc)) from exc
     return {s["name"]: s["capabilities"]["transfer"] for s in services
             if isinstance(s, dict) and isinstance((s.get("capabilities") or {}).get("transfer"), dict)}
 
@@ -168,7 +168,7 @@ def import_confirm(chat_id, args):
         owners = [o for o in p["data"]["modules"] if o in available]
         before = build(owners)
         if len(before["modules"]) < len(owners):          # the way back was promised: without it nothing is written
-            raise TransferError(tr("I couldn't make a copy of how it is now, so I imported nothing. Try again shortly."))
+            raise TransferError(tr("I could not make a copy of how it is now, so I imported nothing: a part of {assistant} does not answer. Press «Import» again in a while."))
     except TransferError:
         _pending[token] = p
         raise
@@ -189,7 +189,7 @@ def restore_backup(chat_id, args):
     ok, hist = catalog.route("archive", "api/backup/list", timeout=30)
     items = (hist or {}).get("items") or [] if ok and isinstance(hist, dict) else []
     if not ok:
-        raise TransferError(tr("I can't read the backups right now, try again shortly."))
+        raise TransferError(tr("I cannot read the backups. {0}", ui.reason(hist)))
     if not items:
         return Rendered(ui.card(tr("Restore a backup"), [ui.note(tr("No backup on Google Drive."))]))
     lines, actions = [], []
@@ -210,7 +210,7 @@ def restore_confirm(chat_id, args):
     if not ok:
         detail = (out or {}).get("detail") if isinstance(out, dict) else None
         message = detail.get("message") if isinstance(detail, dict) else None
-        raise TransferError(tr("Restore not started: {0}.", message) if message else tr("Restore not started, try again."))
+        raise TransferError(tr("Restore not started: {0}.", message) if message else tr("Restore not started. {0}", ui.reason(out)))
     logger.info("event=telegram_backup_restore_started")
     return Rendered(ui.outcome(tr("Restore started")) + "\n" + ui.note(
         tr("It takes a few minutes: I'll tell you when it's done.")),
@@ -222,7 +222,7 @@ def restore_cancel(chat_id, args):
     ok, out = catalog.route("archive", "api/backup/undo", "POST", body={"confirm": True}, timeout=30)
     if not ok:
         raise TransferError(tr("There is no restore to undo.") if "nothing_to_undo" in str(out)
-                            else tr("I can't undo right now, try again."))
+                            else tr("Not undone. {0}", ui.reason(out)))
     return Rendered(ui.outcome(tr("Going back to the data before the restore")))
 
 

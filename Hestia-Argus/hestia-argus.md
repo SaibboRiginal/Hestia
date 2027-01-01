@@ -116,6 +116,9 @@ Env holds only infrastructure; every tunable is a central setting (below).
 | `LOG_LEVEL` | `INFO` | Boot log level only (live: `argus.log.level`) |
 | `ARGUS_UI_DIST` | `/ui/dist` | WebUI plugin bundle folder (set in the Dockerfile; infra only) |
 
+The same trouble (service, kind, level, event: numbers and ids left out) is written by the model once a day; the next
+notices about it use the same words and cost no model call (`alert_worker._tell`).
+
 ## Central settings
 
 Declared to Themis in `app/core/argus_settings.py` (`GET /api/settings/effective`, `POST /api/settings/reload`);
@@ -323,3 +326,5 @@ fails. The title is written without the assistant's voice, in the owner's langua
 `system_analysis` is read-only (`MCPTool(read_only=True)`): a question gets it and no «Done» appears.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; sizes on «Performance» come from the SDK (`bytes`).

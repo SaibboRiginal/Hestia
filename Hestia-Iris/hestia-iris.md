@@ -146,3 +146,5 @@ Going over the last days again without a mailbox that answers says what to check
 The area also names the letters still waiting for an answer.
 
 **Port** (2026-12-24): published on `127.0.0.1` only. It answers to Hestia's containers and to the computer where it runs, never to the home network (`docs/ARCHITECTURE.md`, «Ports»).
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): why the mailbox cannot be read travels to the page as it is: `problem` = `not_linked` · `scope` (linked without the permission) · `api_off` (Gmail switched off in the owner's Google Cloud project, with `fix_url` = the page that switches it on) · `offline`. The button opens Google's card in «Connections» (`host.openConnection('hecate.google')`). Errors say their cause in words (`hestia_common.failures`), never «try again in a minute».

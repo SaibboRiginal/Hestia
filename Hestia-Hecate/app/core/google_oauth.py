@@ -39,6 +39,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -64,6 +65,7 @@ DEFAULT_REDIRECT_URI = "http://localhost:19003/api/gateway/auth/callback/google"
 RETURN_PAGE = "https://saibboriginal.github.io/Hestia/google.html"
 PENDING_TTL_SECONDS = 15 * 60
 _done_state = ""          # the last sign-in finished: its page read again (reload, preview) is not a failure
+_failure = ""             # why the last sign-in did not end well: the card goes back to «Link» with these words
 
 _LOCK = threading.Lock()
 
@@ -213,6 +215,7 @@ def _load_pending() -> dict | None:
     if time.time() > float(data.get("expires_at", 0)):
         logger.info("event=google_oauth_pending_expired")
         _clear_pending()
+        _failed(tr("Google's page was not finished in {0} minutes: press the button again.", PENDING_TTL_SECONDS // 60))
         return None
     return data
 
@@ -250,9 +253,20 @@ def pending() -> dict | None:
     }
 
 
+def _failed(words: str) -> None:
+    global _failure
+    _failure = words
+
+
+def failure() -> str:
+    """Why the last sign-in did not end well («» = it did, or another one began)."""
+    return _failure
+
+
 def cancel() -> None:
     with _LOCK:
         _clear_pending()
+    _failed("")
 
 
 # ── Flow steps ────────────────────────────────────────────────────────────
@@ -296,6 +310,11 @@ def start(back: str = "") -> dict:
         "code_challenge_method": "S256",
     }
     auth_url = f"{AUTH_ENDPOINT}?{urlencode(params)}"
+    refused = refused_by_google(auth_url)
+    if refused:
+        logger.warning("event=google_oauth_refused_before_opening error=%s redirect_uri=%s", refused, redirect)
+        raise GoogleOAuthError(_hint_for(refused))
+    _failed("")
     with _LOCK:
         _save_pending({
             "state": state,
@@ -309,6 +328,22 @@ def start(back: str = "") -> dict:
     return {"auth_url": auth_url, "redirect_uri": redirect, "expires_in": PENDING_TTL_SECONDS}
 
 
+_REFUSALS = ("redirect_uri_mismatch", "invalid_client", "deleted_client", "disabled_client", "unauthorized_client")
+
+
+def refused_by_google(auth_url: str) -> str:
+    """Google shows these errors on its own page and never brings the owner back, so the same address is asked here
+    first: its answer sends to an error page that names the reason (base64). «» = it opens, or nobody can tell."""
+    try:
+        resp = requests.get(auth_url, allow_redirects=False, timeout=6)
+        told = parse_qs(urlparse(str(resp.headers.get("location") or "")).query).get("authError") or [""]
+        raw = base64.urlsafe_b64decode(told[0].replace("+", "-").replace("/", "_") + "=" * (-len(told[0]) % 4)).decode("utf-8", "ignore")
+    except Exception as exc:  # noqa: BLE001 — Google away: the page itself will tell
+        logger.info("[🔄] event=google_oauth_precheck_skipped error=%s", type(exc).__name__)
+        return ""
+    return next((e for e in _REFUSALS if e in raw), "")
+
+
 def parse_code_input(raw: str) -> tuple[str, str | None, str | None]:
     """Extract ``(code, state, error)`` from a raw code, a full redirect URL,
     or a bare query string.  Users paste whatever their browser shows."""
@@ -316,7 +351,8 @@ def parse_code_input(raw: str) -> tuple[str, str | None, str | None]:
     if not text:
         return "", None, None
     query = ""
-    if "://" in text:
+    # An address only when it begins like one: Google's answer holds «https://» in its ``scope`` too.
+    if re.match(r"https?://", text, re.IGNORECASE):
         query = urlparse(text).query
     elif text.startswith("?") or "code=" in text or "error=" in text:
         query = text.lstrip("?")
@@ -332,29 +368,43 @@ def parse_code_input(raw: str) -> tuple[str, str | None, str | None]:
 def complete(raw_code: str, state: str | None = None) -> dict:
     """Exchange the authorization code for tokens.
 
+    An answer of Google (an address or a query, by itself or pasted) must hold the ``state`` of the sign-in begun
+    here; only a bare code typed by hand has none. Whatever ends the sign-in badly is kept for the card (``failure``).
     Returns the token dict in ``google.oauth2.credentials`` JSON shape
     (``token``, ``refresh_token``, ``expiry``, ``client_id``, ...).
     """
     code, parsed_state, error = parse_code_input(raw_code)
     state = state or parsed_state
-    if error:
-        with _LOCK:
-            _clear_pending()
-        raise GoogleOAuthError(
-            tr("Google did not give access ({0}).", error),
-            hint=tr("Access was refused, or your account is not among the test users of the Google Cloud project."))
-    if not code:
+    by_hand = code == str(raw_code or "").strip().strip('"').strip("'")
+    if not code and not error:
         raise GoogleOAuthError(tr("The code is missing: paste the address of the last page, or just the code."))
-
     with _LOCK:
         session = _load_pending()
     if not session:
         raise GoogleOAuthError(tr("This sign-in has expired: start again with «Link Google»."), status_code=404,
                                elsewhere=bool(code and state))
-    if state and state != session.get("state"):
+    if not state and not by_hand:
+        logger.warning("event=google_oauth_answer_without_state")
+        raise GoogleOAuthError(tr("Google's answer arrived incomplete, so I did not use it: press «Link Google» again."))
+    if state and not secrets.compare_digest(state.encode(), str(session.get("state") or "").encode()):
         raise GoogleOAuthError(
             tr("This address belongs to an earlier attempt: use the last page that opened."), elsewhere=True)
+    try:
+        if error:
+            raise GoogleOAuthError(
+                tr("You did not give access on Google's page: press the button again.") if error == "access_denied"
+                else tr("Google did not give access ({0}).", error),
+                hint=tr("If Google refused by itself, your account is not among the test users of your Google Cloud project."))
+        return _exchange(code, session)
+    except GoogleOAuthError as exc:
+        if not by_hand:                      # Google's answer is good once: this sign-in is over, the next one is one button
+            with _LOCK:
+                _clear_pending()
+            _failed(" ".join(w for w in (str(exc), exc.hint) if w))
+        raise
 
+
+def _exchange(code: str, session: dict) -> dict:
     client_id, client_secret = client_credentials()
     try:
         resp = requests.post(
@@ -371,7 +421,7 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         )
     except requests.RequestException as exc:
         logger.warning("event=google_oauth_exchange_unreachable error=%s", type(exc).__name__)
-        raise GoogleOAuthError(tr("Google does not answer: try again in a minute."), status_code=502)
+        raise GoogleOAuthError(tr("I cannot reach Google: check that the internet connection works, then press «Link Google» again."), status_code=502)
 
     payload: dict[str, Any] = {}
     try:
@@ -382,7 +432,8 @@ def complete(raw_code: str, state: str | None = None) -> dict:
         err = str(payload.get("error") or resp.status_code)
         desc = str(payload.get("error_description") or resp.text[:200])
         logger.warning("event=google_oauth_exchange_failed error=%s desc=%s", err, desc)
-        raise GoogleOAuthError(tr("Google did not accept the sign-in ({0}).", err), hint=_hint_for(err))
+        hint = _hint_for(err)
+        raise GoogleOAuthError(tr("Google did not accept the sign-in.") if hint else tr("Google did not accept the sign-in ({0}).", err), hint=hint)
 
     refresh_token = payload.get("refresh_token")
     if not refresh_token:
@@ -415,8 +466,10 @@ def already_done(state: str) -> bool:
 def _hint_for(error: str) -> str:
     hints = {
         "invalid_grant": tr("The code was already used or has expired: start again with «Link Google»."),
-        "redirect_uri_mismatch": tr("In Google Cloud add {0} to the authorized redirect addresses of your client.", redirect_uri()),
+        "redirect_uri_mismatch": tr("Your Google client does not know the way back to me. In Google Cloud open the client, add {0} to «Authorized redirect URIs», save, wait a few minutes and press the button again. If «Authorized redirect URIs» is not there, the client is of the old type: create one of type «Web application».", redirect_uri()),
         "invalid_client": tr("The client ID or secret is wrong, or the client was deleted: type them again in Connections, Google."),
+        "deleted_client": tr("This Google client was deleted: create a new one and type it in Connections, Google."),
+        "disabled_client": tr("This Google client is disabled: switch it on in Google Cloud, or create a new one."),
         "unauthorized_client": tr("This type of client does not work here: create one of type Web application."),
     }
     return hints.get(error, "")

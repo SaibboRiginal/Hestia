@@ -81,6 +81,10 @@ def test_initiate_missing_client_creds(client, monkeypatch):
     ("?code=abc&state=S2", ("abc", "S2", None)),
     ("http://localhost/?error=access_denied&state=S3", ("", "S3", "access_denied")),
     ("  'C0DE'  ", ("C0DE", None, None)),
+    # The answer Google really gives: its scope holds addresses, and the page of the return hands over the bare query.
+    ("?state=S4.eyJv&iss=https://accounts.google.com&code=4/0Ab_c-d&scope=email%20https://www.googleapis.com/auth/calendar%20"
+     "https://www.googleapis.com/auth/gmail.readonly&authuser=0&prompt=consent", ("4/0Ab_c-d", "S4.eyJv", None)),
+    ("state=S5&code=4/xy&scope=https://www.googleapis.com/auth/drive.file", ("4/xy", "S5", None)),
 ])
 def test_parse_code_input(raw, expected):
     assert google_oauth.parse_code_input(raw) == expected
@@ -175,10 +179,48 @@ def test_callback_of_a_sign_in_begun_on_another_hestia_says_what_to_do(client, g
 
 @pytest.mark.unit
 def test_callback_endpoint_shows_error(client, google_env):
+    auth_url = client.post("/api/gateway/auth/initiate/google").json()["auth_url"]
+    state = parse_qs(urlparse(auth_url).query)["state"][0]
+    resp = client.get(f"/api/gateway/auth/callback/google?error=access_denied&state={state}")
+    assert resp.status_code == 400 and "permesso" in resp.text
+    # The card goes back to «Link» with the reason: it does not wait for ever.
+    assert google_oauth.pending() is None and "permesso" in client.get("/api/gateway/auth/google").json()["failure"]
     client.post("/api/gateway/auth/initiate/google")
-    resp = client.get("/api/gateway/auth/callback/google?error=access_denied")
-    assert resp.status_code == 400
-    assert "access_denied" in resp.text
+    assert client.get("/api/gateway/auth/google").json()["failure"] == ""
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("answer", ["code=4/abc&scope=https://www.googleapis.com/auth/calendar", "?code=4/abc&state=", "?error=access_denied",
+                                    "http://localhost:19003/api/gateway/auth/callback/google?code=4/abc"])
+def test_an_answer_without_its_state_is_refused(client, google_env, monkeypatch, answer):
+    client.post("/api/gateway/auth/initiate/google")
+    post = MagicMock(return_value=_token_response())
+    monkeypatch.setattr(google_oauth.requests, "post", post)
+    with pytest.raises(google_oauth.GoogleOAuthError, match="incompleta"):
+        google_oauth.complete(answer)
+    assert not post.called and google_oauth.pending() is not None       # a stranger's link does not end the true sign-in
+
+
+@pytest.mark.unit
+def test_a_refused_return_address_is_told_before_google_opens(client, google_env, monkeypatch):
+    monkeypatch.setenv("HECATE_KEY_GOOGLE_CLIENT_KIND", "web")
+    monkeypatch.setattr(google_oauth, "refused_by_google", lambda url: "redirect_uri_mismatch")
+    monkeypatch.setattr(hecate_main.connections.hub.get("google"), "_initiate", hecate_main._google_words(hecate_main._initiate_google_oauth))
+    out = client.post("/api/gateway/connections/google/again")
+    assert out.status_code == 422 and google_oauth.RETURN_PAGE in out.json()["detail"]
+    assert google_oauth.pending() is None
+
+
+@pytest.mark.unit
+@pytest.mark.parametrize("told,expected", [("ChVyZWRpcmVjdF91cmlfbWlzbWF0Y2ggkAMyAggB", "redirect_uri_mismatch"),
+                                           ("Cg5pbnZhbGlkX2NsaWVudBIfVGhlIE9BdXRoIGNsaWVudCB3YXMgbm90IGZvdW5kLiCRAw", "invalid_client"),
+                                           ("", "")])
+def test_google_error_page_is_read(monkeypatch, told, expected, _google_is_not_asked):
+    """The real shape of Google's answer (2026-12-31): a redirect to its error page with the reason in base64."""
+    monkeypatch.undo()
+    where = f"https://accounts.google.com/signin/oauth/error?authError={told}&flowName=GeneralOAuthFlow" if told else "https://accounts.google.com/v3/signin/identifier"
+    monkeypatch.setattr(google_oauth.requests, "get", lambda *a, **k: MagicMock(headers={"location": where}))
+    assert google_oauth.refused_by_google("https://accounts.google.com/o/oauth2/v2/auth?x=1") == expected
 
 
 @pytest.mark.unit
@@ -281,11 +323,13 @@ def test_web_client_comes_back_by_itself_where_the_site_is_open(client, google_e
     def exchanges():
         return [c.kwargs["data"] for c in post.call_args_list if c.args and c.args[0] == google_oauth.TOKEN_ENDPOINT]
 
-    back = {"values": {"code": f"state={state}&code=4%2Fabc&scope=x"}}
+    back = {"values": {"back": f"state={state}&iss=https://accounts.google.com&code=4%2Fabc&scope=https://www.googleapis.com/auth/calendar"}}
     first = client.post(url, json=back)
     assert first.status_code == 200, first.json()
     assert exchanges()[0]["redirect_uri"] == google_oauth.RETURN_PAGE and exchanges()[0]["code"] == "4/abc"
     again = client.post(url, json=back)                  # the page read again
     assert again.status_code == 200 and len(exchanges()) == 1, again.json()
-    late = client.post(url, json={"values": {"code": "state=other&code=x"}})
+    late = client.post(url, json={"values": {"back": "state=other&code=x"}})
     assert late.status_code == 422 and len(exchanges()) == 1
+    bare = client.post(url, json={"values": {"back": "4/abc"}})      # only the owner's paste may be a bare code
+    assert bare.status_code == 422 and len(exchanges()) == 1

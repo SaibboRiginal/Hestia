@@ -4,6 +4,7 @@ import { UI } from '../../ui';
 import { PickItem, SetupPickComponent } from './setup-pick.component';
 import { ModelPick, ModelsComponent, ModelTarget, ModelUse } from './models.component';
 import { tr, TrPipe } from '../../core/i18n';
+import { whyNot } from '../../core/why';
 
 /** A speech program to install when nothing is found. */
 export interface HomeProgram { name: string; label: string; site: string; note: string; }
@@ -17,10 +18,12 @@ export interface ServiceRow {
   /** 'key': checked at once by reading the service's list; 'none': nothing to type. */
   kind: 'key' | 'none';
   keySet: boolean;
+  /** What the server tells of the saved key: its last four characters, or «•». */
+  keyHint?: string;
   keyLink?: string;
 }
 /** «Try»: the key works or not, what the service has (models or voices) and the ones to choose by themselves. */
-export interface ServiceCheck { ok: boolean; detail?: string; options: PickItem[]; recommended: string[]; }
+export interface ServiceCheck { ok: boolean; saved?: boolean; detail?: string; options: PickItem[]; recommended: string[]; }
 
 interface ChosenRow { key: string; title: string; where: string; waiting: boolean; kind: 'home' | 'model' | 'service'; svc?: string; id?: string; }
 
@@ -152,24 +155,17 @@ export function keyStep(key: string, home: string): { provider: string; model: s
             </button>
             @if (open() === p.name) {
               <div class="svc-body">
-                @if (p.kind === 'key' && (!ready()[p.name] || editKey().includes(p.name))) {
-                  @if (testing() === p.name && !keys[p.name]) {
-                    <p class="hint"><hx-spinner /> {{ "Trying the saved key…" | tr }}</p>
-                  } @else {
-                    <input class="hx-input mono" type="password" autocomplete="off" [attr.aria-label]="('Key of ' | tr) + p.label"
-                           [ngModel]="keys[p.name] || ''" (ngModelChange)="keys[p.name] = $event" (keydown.enter)="check(p.name)"
-                           [placeholder]="p.keySet ? ('Key saved: paste another one to change it' | tr) : ('Paste the key here' | tr)" />
-                    @if (errors()[p.name]) { <p class="err"><hx-icon name="alert" [size]="14" tone="danger" /> {{ errors()[p.name] }}</p> }
-                    <div class="row">
-                      @if (p.keyLink) { <a hx-btn variant="ghost" icon="external" [href]="p.keyLink" target="_blank" rel="noopener">{{ "Get the key" | tr }}</a> }
-                      <button hx-btn variant="primary" [loading]="testing() === p.name" [disabled]="!keys[p.name] && !p.keySet" (click)="check(p.name)">{{ keys[p.name] ? ('Save and try' | tr) : ('alt::Test' | tr) }}</button>
-                    </div>
-                  }
-                } @else {
-                  @if (p.kind === 'key') {
-                    <p class="ok"><hx-icon name="check-circle" [size]="15" tone="success" /> {{ notes()[p.name] || ('The key works.' | tr) }}
-                      <button type="button" class="link" (click)="openKey(p.name)">{{ "Change key" | tr }}</button></p>
-                  }
+                @if (p.kind === 'key') {
+                  <hx-secret [ariaLabel]="('Key of ' | tr) + p.label" [value]="keys()[p.name] || ''" (valueChange)="type(p.name, $event)" [saved]="p.keyHint || (p.keySet ? '•' : '')"
+                             [placeholder]="'Paste the key here' | tr" (enter)="check(p.name)" [result]="result(p.name)" [note]="note(p.name)" />
+                  <div class="row">
+                    @if (p.keyLink) { <a hx-btn variant="ghost" icon="external" [href]="p.keyLink" target="_blank" rel="noopener">{{ "Get the key" | tr }}</a> }
+                    @if (fresh(p.name)) { <button hx-btn variant="primary" [loading]="testing() === p.name" (click)="check(p.name)">{{ "Save and try" | tr }}</button> }
+                    @else if (p.keySet || keys()[p.name]) { <button hx-btn variant="secondary" [loading]="testing() === p.name" (click)="check(p.name)">{{ "alt::Test" | tr }}</button> }
+                    @else { <button hx-btn variant="primary" disabled>{{ "Save and try" | tr }}</button> }
+                  </div>
+                }
+                @if (p.kind !== 'key' || ready()[p.name]) {
                   @if ((lists()[p.name] || []).length) {
                     <app-setup-pick [items]="lists()[p.name]" [multi]="!single()" [chosen]="picks()[p.name] || []" [selected]="(picks()[p.name] || [])[0] || ''"
                                     [limit]="5"  [placeholder]="'Search' | tr" (picked)="pick(p.name, $event)"
@@ -230,9 +226,7 @@ export function keyStep(key: string, home: string): { provider: string; model: s
     .svc.open { border-color: var(--border-strong); }
     .svc-head { display: flex; gap: 10px; align-items: center; width: 100%; padding: 12px; border: 0; background: none; color: var(--text); }
     .svc-body { display: flex; flex-direction: column; gap: 10px; padding: 0 12px 12px; }
-    .hint, .ok, .err { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text-2); line-height: 1.45; }
-    .err { color: var(--danger); }
-    .ok .link { margin-left: auto; }
+    .hint { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--text-2); line-height: 1.45; }
     .row { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   `],
 })
@@ -279,12 +273,13 @@ export class SetupChainComponent {
   draft = signal('');
   /** The text of the local list's search box: the search on the internet follows it. */
   query = signal('');
-  keys: Record<string, string> = {};
+  /** What was typed stays in its field (never emptied here); ``sent`` = the last one the service was tried with. */
+  keys = signal<Record<string, string>>({});
+  private sent = signal<Record<string, string>>({});
   lists = signal<Record<string, PickItem[]>>({});
   notes = signal<Record<string, string>>({});
   errors = signal<Record<string, string>>({});
   testing = signal('');
-  editKey = signal<string[]>([]);
   private asked = new Set<string>();
   private tabSet = false;
 
@@ -400,7 +395,16 @@ export class SetupChainComponent {
     // of Models is its own step sharing the same keys), so «ready» alone does not mean the models are known
     if (opening && p.kind === 'key' && (p.keySet || this.ready()[p.name]) && !(p.name in this.lists()) && this.testing() !== p.name) void this.check(p.name, false);
   }
-  openKey(name: string) { this.editKey.set([...this.editKey().filter(n => n !== name), name]); }
+  type(name: string, value: string) { this.keys.set({ ...this.keys(), [name]: value }); if (this.fresh(name)) this.errors.set({ ...this.errors(), [name]: '' }); }
+  /** Something typed that is not saved yet. */
+  fresh(name: string): boolean { const v = (this.keys()[name] || '').trim(); return !!v && v !== this.sent()[name]; }
+  result(name: string): '' | 'busy' | 'ok' | 'bad' {
+    return this.testing() === name ? 'busy' : this.errors()[name] ? 'bad' : this.ready()[name] && !this.fresh(name) ? 'ok' : '';
+  }
+  note(name: string): string {
+    const r = this.result(name);
+    return r === 'busy' ? tr('Trying the key…') : r === 'bad' ? this.errors()[name] : r === 'ok' ? this.notes()[name] || tr('The key works.') : '';
+  }
 
   status(p: ServiceRow): string {
     if (this.inUse(p.name)) {
@@ -409,6 +413,7 @@ export class SetupChainComponent {
     }
     if (p.kind === 'none') return p.note || '';
     if (this.ready()[p.name]) return tr('Ready: choose here');
+    if (this.errors()[p.name]) return this.errors()[p.name];
     return p.keySet ? tr('Key saved') : (p.note || tr('A key is needed'));
   }
 
@@ -423,13 +428,13 @@ export class SetupChainComponent {
   /** «Save and try» / «Try». When a typed key works the recommended ones are chosen by themselves (``adopt``); a
    * saved key tried by itself only refreshes the list of a service already in use. */
   async check(name: string, adopt = true): Promise<void> {
-    const typed = (this.keys[name] || '').trim();
-    if (!typed && !this.row(name)?.keySet) return;
+    const typed = this.fresh(name) ? this.keys()[name].trim() : '';
+    if (!typed && !this.row(name)?.keySet && !this.sent()[name]) return;
     this.testing.set(name);
     this.errors.set({ ...this.errors(), [name]: '' });
     try {
       const r = await this.tester()(name, typed);
-      this.keys[name] = '';
+      if (typed && r.saved !== false) this.sent.set({ ...this.sent(), [name]: typed });
       this.lists.set({ ...this.lists(), [name]: r.options || [] });
       if (r.ok) {
         const ids = new Set((r.options || []).map(o => o.id));
@@ -447,16 +452,13 @@ export class SetupChainComponent {
           }
         }
         this.notes.set({ ...this.notes(), [name]: r.detail || tr('The key works.') });
-        this.editKey.set(this.editKey().filter(n => n !== name));
         this.mark(name, true);
       } else {
         this.errors.set({ ...this.errors(), [name]: r.detail || tr('It doesn\'t work.') });
-        this.openKey(name);
         this.mark(name, false);
       }
     } catch (e: any) {
-      this.errors.set({ ...this.errors(), [name]: e?.message || tr('Something didn\'t work, try again shortly.') });
-      this.openKey(name);
+      this.errors.set({ ...this.errors(), [name]: e?.message || whyNot(e) });
       this.mark(name, false);
     } finally {
       this.testing.set('');

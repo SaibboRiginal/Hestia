@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
+import { whyNot } from '../core/why';
 import { tr } from '../core/i18n';
 
 export interface DeviceVisit { at: string; until: string; home: boolean; }
@@ -41,5 +42,5 @@ export class DevicesService {
 
 /** The sentence of the server, or a plain one. */
 export function deviceError(e: any): string {
-  return typeof e?.error?.detail === 'string' ? e.error.detail : tr('Not reachable at the moment');
+  return whyNot(e);
 }

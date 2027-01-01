@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from hestia_common import safe_file
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import SAVED, saved_hint
 
 logger = logging.getLogger("hestia_hephaestus.setup.secrets")
 
@@ -85,19 +86,29 @@ def validate(key: str, value: str) -> str:
     return value
 
 
-def is_set(repo: Path, key: str) -> bool:
-    """Whether the key has a value in its .env (the value itself is never read out)."""
+def _saved(repo: Path, key: str) -> str:
     try:
         path = repo / target_for(key).env_file
     except SecretRefused:
-        return False
+        return ""
     if not path.exists():
-        return False
+        return ""
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         name, sep, value = line.partition("=")
         if sep and name.strip() == key and value.strip():
-            return True
-    return False
+            return value.strip()
+    return ""
+
+
+def is_set(repo: Path, key: str) -> bool:
+    """Whether the key has a value in its .env (the value itself is never read out)."""
+    return bool(_saved(repo, key))
+
+
+def hint(repo: Path, key: str) -> str:
+    """What its field may show of a saved secret: a phrase of the owner tells nothing of itself."""
+    value = _saved(repo, key)
+    return (SAVED if value else "") if key == PASSPHRASE else saved_hint(value)
 
 
 def write_env(path: Path, key: str, value: str) -> None:

@@ -21,8 +21,13 @@ export { HxkDialog } from './kit/dialog';
 export { HxkChart } from './kit/chart';
 export type { ChartSeries } from './kit/chart';
 export { HxkField, HxkImagePicker } from './kit/forms';
+export { HxkSecret, HxkCopy } from './kit/secret';
+export { HxkJob, bytes, canRetry, downloadLine } from './kit/progress';
+export type { DownloadState } from './kit/progress';
 export { HxkQuicklog } from './kit/quicklog';
 export { HxkChain } from './kit/chain';
+export { HxkLimits, atTime } from './kit/limits';
+export type { ServiceLimit } from './kit/limits';
 export { HxkConnections } from './kit/connections';
 export type { ConnectionSource } from './kit/connections';
 export { HxkModels } from './kit/models';
@@ -35,8 +40,11 @@ import { HxkBadge, HxkButton, HxkCard, HxkIcon, HxkList, HxkStat, HxkState } fro
 import { HxkChart } from './kit/chart';
 import { HxkDialog } from './kit/dialog';
 import { HxkField, HxkImagePicker } from './kit/forms';
+import { HxkCopy, HxkSecret } from './kit/secret';
+import { HxkJob } from './kit/progress';
 import { HxkQuicklog } from './kit/quicklog';
 import { HxkChain } from './kit/chain';
+import { HxkLimits } from './kit/limits';
 import { HxkConnections } from './kit/connections';
 import { HxkModels } from './kit/models';
 import { HxkEmpty, HxkHero, HxkPageHead, HxkSay } from './kit/page';
@@ -44,9 +52,9 @@ import { HxkEmpty, HxkHero, HxkPageHead, HxkSay } from './kit/page';
 /** Kit elements, registered once for every plugin (prefix `hxk-` so they never clash with the WebUI's own `hx-*`). */
 definePlugin({
   'hxk-icon': HxkIcon, 'hxk-button': HxkButton, 'hxk-badge': HxkBadge, 'hxk-card': HxkCard, 'hxk-stat': HxkStat,
-  'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField,
+  'hxk-state': HxkState, 'hxk-list': HxkList, 'hxk-chart': HxkChart, 'hxk-field': HxkField, 'hxk-secret': HxkSecret, 'hxk-copy': HxkCopy, 'hxk-job': HxkJob,
   'hxk-image-picker': HxkImagePicker, 'hxk-quicklog': HxkQuicklog, 'hxk-chain': HxkChain, 'hxk-connections': HxkConnections, 'hxk-models': HxkModels,
-  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog,
+  'hxk-page-head': HxkPageHead, 'hxk-empty': HxkEmpty, 'hxk-hero': HxkHero, 'hxk-say': HxkSay, 'hxk-dialog': HxkDialog, 'hxk-limits': HxkLimits,
 });
 
 export const SDK_VERSION = '1';

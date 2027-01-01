@@ -67,6 +67,7 @@ Three object settings (Themis, live; edited on the page **Models**, below):
   `event=llm_bus_wait priority=… use_case=… waited_ms=…` when a call waited ≥ 0.5 s.
   Since `docs/work/2026-11-18-real-test-problems` (A): a call still in line when its caller gave up never runs
   (Hub header `X-Hestia-Deadline` → `llm_bus.Expired`, `/api/llm/generate` answers 504, log `[🔄] event=llm_bus_expired`);
+  the same when a model failed slowly and the caller is gone meanwhile: the next one is not asked (`llm_chain_stopped`);
   an owner turn that finds every worker busy with background work asks the newest one to stop (`[🔄]
   event=llm_bus_preempt`): an Ollama call made by a background thread is read as a stream (`universal_agent.ollama_post`)
   and its connection is closed, then the chain puts it back in line (`[🔄] event=llm_call_requeued`); other providers
@@ -888,7 +889,7 @@ found at home or on another computer, any address of the OpenAI standard). A pro
 (`llm_providers.awake`, asked at most every 10 s, only for the pages). Every change is saved at once.
 
 **Limits and busy card** (`core/services/service_rules.py`, setting `oracle.service_rules`, dossier `docs/work/2026-12-31-service-limits`):
-in the settings of each service, read and written at `…/services/{name}/rules`. Claude tells the percent of its session
+in the settings of each service (rows of the SDK `<hxk-limits>`, shared with the page Voice), read and written at `…/services/{name}/rules`. Claude tells the percent of its session
 and week at every answer (`--output-format json --verbose` → `rate_limit_event`); free services count requests a day per
 model (Groq tells them in its headers), paid ones the dollars of the month; counts restart from Archive. For a program at
 home Atlas tells who holds the graphics card: `next` · `wait` · `force`. `llm_chains.usable` applies all of it;
@@ -1076,3 +1077,16 @@ The step «rereading the conversation» shown while the assistant works is in th
   (`[🔄] event=memory_vectors_paused`) and goes on at the next turn. Skills learned by Athena keep their vector.
 
 **2026-12-25** (dossier `docs/work/2026-12-24-clear-model-choice`): the limit of the Claude subscription is recognised by `hestia_common.claude_limit` («You've hit your 5-hour limit · resets 4:20pm (Europe/Rome)»): the pair is paused until the hour Claude says, and «Save and try» counts it as a working access.
+
+## Models: true results, reasons, progress (2026-12-31, dossier `docs/work/2026-12-31-faults-of-1-2-0`)
+
+`llm_providers.note_key(name, good)` keeps what the service said of its key (a test, a 401 while answering, a real answer): the row of the service and its steps say the same as the test, until the key changes or it answers.
+
+- A model pulled from a page ended as «failed» though it was there: the check after the download used a name never imported
+  (every user of 1.2.0). A test takes a pull to its end; `tools/governance/check_undefined_names.py` stops the same kind of fault.
+- Ollama is tried by reading its list, not by calling a model that may not be there: `empty: true` = it answers, no model to chat with yet.
+  A 404 of a service = the model is missing, and says which one.
+- `ChainExhausted.said`: when no model answers, one reason per service (limit used up and until when, key refused, off).
+- A pull that stops says why (disk full, connection broken, file damaged) with «Try again» in its row; speed, size and time left in the
+  same line for every download (`hxk` `downloadLine`).
+- A saved key goes to the page as its last four characters (`key_hint`); a refused one stays in its field.

@@ -81,7 +81,7 @@ export class DemeterDish extends HestiaElement {
           @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter' && text) void this.put({ text }); }}></hxk-field>
         <hxk-field label=${tr('How many at the table')} type="int" .value=${this.people ?? ''} placeholder="1" @change=${(e: any) => (this.people = e.detail)}></hxk-field>
         ${this.ideas === undefined ? nothing : this.ideas?.length ? html`<div class="opts">${this.ideas.map(o => html`<button class="opt" @click=${() => this.put(o)}><b>${o.text}</b><small>${amounts(o)}</small></button>`)}</div>`
-          : html`<span class="muted small">${tr('No idea right now, try again in a moment.')}</span>`}
+          : html`<span class="muted small">${tr('No idea came this time: ask again, maybe with a wish (fish, quick, something light).')}</span>`}
         <div class="acts" style="margin:0"><hxk-button size="sm" icon="sparkle" ?disabled=${!!this.busy} @click=${() => this.ask()}>${this.busy === 'ideas' ? tr("I'm thinking…") : this.ideas?.length ? tr('Other ideas') : tr('Give me some ideas')}</hxk-button>
           <hxk-button size="sm" ?disabled=${!!this.busy} @click=${() => this.put({ text: '', out: true })}>${tr("I'm eating out")}</hxk-button></div></div>
       <div slot="footer" class="acts" style="margin:0">${this.plan ? html`<hxk-button variant="ghost" @click=${() => this.empty()}>${tr('Leave it empty')}</hxk-button>` : nothing}

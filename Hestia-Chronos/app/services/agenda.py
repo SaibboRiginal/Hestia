@@ -41,6 +41,7 @@ from dateutil.rrule import rrulestr
 
 from core import archive_client
 from core import chronos_settings as CS
+from hestia_common import failures
 from hestia_common.areas import module_label
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -149,7 +150,7 @@ def _save(item: dict) -> dict:
     }
     saved = archive_client._route_archive("POST", "api/calendar/items", body=payload, timeout=10)
     if not isinstance(saved, dict):
-        raise AgendaError(tr("I couldn't save it in the agenda: try again shortly."), 503)
+        raise AgendaError(tr("Not saved. {0}", failures.say("off", archive=True)), 503)
     return _to_item(saved)
 
 

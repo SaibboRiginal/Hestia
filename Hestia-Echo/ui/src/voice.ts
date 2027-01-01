@@ -5,8 +5,8 @@
  * «Kept audio» (space by class, recordings to listen/download/delete), «Your voice» (<echo-your-voice>:
  * voiceprint + personal dictionary). In «Test» a wrong transcript can be corrected: the words go to the dictionary.
  */
-import { HestiaElement, html, css, nothing, tr } from '@hestia/webui-sdk';
-import { API, Recorder, blobToB64, bytes, money, playB64, secs, when } from './util';
+import { HestiaElement, html, css, nothing, bytes, tr } from '@hestia/webui-sdk';
+import { API, Recorder, blobToB64, money, playB64, secs, when } from './util';
 
 const TABS = [{ id: 'test', label: tr('alt::Test') }, { id: 'yours', label: tr('Your voice') }, { id: 'engines', label: tr('Engines') },
               { id: 'usage', label: tr('Usage') }, { id: 'audio', label: tr('Audio kept') }];

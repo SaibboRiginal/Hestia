@@ -19,6 +19,7 @@ from urllib.parse import quote, unquote
 
 import requests
 
+from hestia_common import failures
 from hestia_common import model_fit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -113,7 +114,7 @@ def _get(path: str, params: dict | None = None):
         return requests.get(f"{SITE}/{path}", params=params, timeout=TIMEOUT)
     except requests.RequestException as exc:
         logger.info("[🔄] event=speech_library_unreachable path=%s error=%s", path, str(exc)[:160])
-        raise LibraryError(tr("I cannot reach the internet to look for the models: try again shortly.")) from exc
+        raise LibraryError(failures.why(exc, "Hugging Face").text) from exc
 
 
 def _cached(key: str, make):
@@ -134,7 +135,7 @@ def _files(repo: str) -> list[dict[str, Any]]:
         if resp.status_code in (401, 403, 404):
             raise LibraryError(tr("There is no model called «{0}», or it asks for an account.", repo))
         if not resp.ok:
-            raise LibraryError(tr("Hugging Face does not answer: try again shortly."))
+            raise LibraryError(failures.of_answer(resp.status_code, what="Hugging Face").text)
         return [{"path": str(f.get("path") or ""), "size": int(f.get("size") or 0)} for f in resp.json() or [] if f.get("type") == "file"]
     return _cached(f"files|{repo}", read)
 
@@ -145,7 +146,7 @@ def _search(q: str, use: str) -> list[dict[str, Any]]:
     def read():
         resp = _get("api/models", {**params, "sort": "downloads", "limit": 100, "full": "true"})
         if not resp.ok:
-            raise LibraryError(tr("Hugging Face does not answer: try again shortly."))
+            raise LibraryError(failures.of_answer(resp.status_code, what="Hugging Face").text)
         out = []
         for m in resp.json() or []:
             repo = clean_repo(str(m.get("id") or ""))

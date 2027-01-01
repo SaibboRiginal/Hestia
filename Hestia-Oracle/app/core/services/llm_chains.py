@@ -21,6 +21,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from typing import Any, Iterator
+from hestia_common import failures
 import requests
 from hestia_common import claude_limit
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
@@ -97,7 +98,9 @@ _QUOTA_WORDS = ("resource_exhausted", "quota", "rate limit", "rate_limit", "rate
 
 
 class ChainExhausted(RuntimeError):
-    """Every step of a chain failed or is out of quota."""
+    """Every step of a chain failed or is out of quota. ``said`` = why, model by model, in words for the owner."""
+    said = ""
+    problem = "off"
 
 
 def _status(exc: BaseException) -> int:
@@ -594,6 +597,8 @@ class ChainAgent:
         return bool(agent.thinking) if agent else False
 
     def _answered(self, index: int, step: dict) -> None:
+        from core.services import llm_providers
+        llm_providers.note_key(step["provider"], True)
         _answered.set({"use_case": self.use_case, "chain": usecase_config(self.use_case)["chain"], "step": index,
                        "provider": step["provider"], "model": step["model"]})
         note_outcome(self.use_case, index)
@@ -611,6 +616,9 @@ class ChainAgent:
         if quota:
             mark_exhausted(step["provider"], step["model"], exc)
         else:
+            if _status(exc) == 401:
+                from core.services import llm_providers
+                llm_providers.note_key(step["provider"], False)
             logger.warning("[🔄] event=llm_chain_step_failed use_case=%s provider=%s model=%s error=%s",
                            self.use_case, step["provider"], step["model"], str(exc)[:200])
             from agents.providers.openai_compat import Silent
@@ -623,14 +631,39 @@ class ChainAgent:
         cfg = usecase_config(self.use_case)
         logger.error("event=llm_chain_exhausted use_case=%s chain=%s errors=%s", self.use_case, cfg["chain"],
                      " | ".join(errors) or "no usable step")
-        return ChainExhausted(f"chain '{cfg['chain']}' ({self.use_case}): "
-                              + (" | ".join(errors) or "no usable step (keys, logins or quota)"))
+        out = ChainExhausted(f"chain '{cfg['chain']}' ({self.use_case}): "
+                             + (" | ".join(errors) or "no usable step (keys, logins or quota)"))
+        out.said = self._why(steps_of(cfg["chain"], cfg["mode"]), errors)
+        return out
+
+    @staticmethod
+    def _why(steps: list[dict], errors: list[str]) -> str:
+        """One reason per service of the list: its limit is used up, it cannot be used, it failed now."""
+        from core.services import llm_providers
+        from core.services.llm_setup import when_words
+        failed = dict(e.split(": ", 1) for e in errors if ": " in e)
+        told: dict[str, str] = {}
+        for step in steps:
+            name = step["provider"]
+            label, until = llm_providers.label(name), exhausted_until(name, step["model"])
+            if name in told:
+                continue
+            if until:
+                told[name] = tr("{0}: its limit is used up, it answers again {1}.", label, when_words(until))
+            elif f"{name}/{step['model']}" in failed:
+                told[name] = failures.why(failed[f"{name}/{step['model']}"], label, local=llm_providers.is_local(name)).text
+            else:
+                ok, detail = llm_providers.available(name, step["model"])
+                told[name] = f"{label}: {detail}" if not ok else tr("{0} did not do it.", label)
+        return " ".join([tr("None of my models can answer now."), *told.values()]) if told \
+            else tr("I have no model to answer with: choose one in Models.")
 
     def _call(self, method: str, *args, **kwargs):
         errors: list[str] = []
         from core.services import llm_usage
         wait_card(self.use_case)
         for index, step, agent in self.steps():
+            _still_wanted(self.use_case, errors)
             with self._usage(index, step) as usage:
                 try:
                     if method == "embed":    # embeddings never queue (llm_bus docstring)
@@ -672,6 +705,7 @@ class ChainAgent:
         description: str | None = None
         wait_card(self.use_case)
         for index, step, agent in self.steps():
+            _still_wanted(self.use_case, errors)
             # the CLI's short names (haiku, sonnet, opus) say nothing by themselves: every Claude sees
             sees = type_of(step["provider"]) == "claude_cli" or capabilities.model_supports_vision(step["model"])
             if not sees and description is None and self.use_case != DESCRIBE_USECASE:
@@ -802,6 +836,15 @@ class ChainAgent:
             llm_usage.finish(usage)
             return
         raise self._exhausted(errors)
+
+
+def _still_wanted(use_case: str, errors: list[str]) -> None:
+    """A model of the list failed slowly and the caller has given up meanwhile: the next one is not asked. Its answer
+    would be paid and read by nobody."""
+    until = llm_bus.deadline_at()
+    if errors and until and time.time() >= until:
+        logger.info("[🔄] event=llm_chain_stopped use_case=%s reason=caller_gone tried=%d", use_case, len(errors))
+        raise llm_bus.Expired(f"the caller stopped waiting before {use_case} could go on")
 
 
 def _in_line(provider: str, use_case: str, run):

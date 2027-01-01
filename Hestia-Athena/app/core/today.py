@@ -21,6 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime
 from typing import Any, Callable
 
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 from . import path as path_
@@ -270,10 +271,10 @@ class TodayView:
             status, got = self.recap._route(step["module"], call["method"], call["path"], body=call.get("body"), timeout=15)
         except Exception as exc:  # noqa: BLE001
             logger.warning("event=day_step_failed what=%s step=%s error=%s", what, step["ref"], exc)
-            status, got = 503, None
+            status, got = 503, failures.why(exc).body()
         if status >= 400:
             said = (got or {}).get("detail") if isinstance(got, dict) else ""
-            return {"done": False, "error": str(said or tr("It didn't work, try again in a moment."))}
+            return {"done": False, "error": str(said or failures.of_answer(status, got).text)}
         self._facts = None
         logger.info("event=day_step what=%s step=%s", what, step["ref"])
         return {"done": True, "what": what, "id": step["ref"], "title": step["title"], "day": self.view()}

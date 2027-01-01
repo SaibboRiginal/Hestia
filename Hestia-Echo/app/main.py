@@ -19,7 +19,7 @@ from pathlib import Path
 import requests
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 try:
@@ -41,6 +41,7 @@ from .core.blocks import (CHAINS_KEY, COOLDOWN_KEY, DEFAULT_CHAINS, DEFAULT_PROV
                           EXTERNAL_MODEL_KEY, FALLBACK_KEY, MODE_KEY, PROVIDERS_KEY, USECASES_KEY, Blocks,
                           ChainExhausted, is_small)
 from .core.hub import Hub, HubError
+from .core.limits import LIMITS_KEY, Limits
 from .core.dictionary import Dictionary
 from .core.keep import Keep
 from .core.voiceprint import MIN_ENROLL_S, Voiceprint, VoiceprintError
@@ -99,6 +100,8 @@ settings.declare([
     setting(COOLDOWN_KEY, "Pause of an engine without quota", "int", 60, group="Voice", order=11, min=1, max=1440,
             unit="min", advanced=True, technical=True,
             help="When the provider does not say when the quota refills."),
+    setting(LIMITS_KEY, "How far each voice service may be used", "object", {}, group="Voice", order=12, editor="voice_limits",
+            help="Set on the card of each service, on the Voice page: service → {limit: number}. At the limit I go to the next one of the list."),
     setting("echo.audio.space_mb", "Space for audio", "int", 2048, group="Audio kept", order=20, min=100,
             max=200000, unit="MB",
             help="Beyond it, I first remove the oldest generated audio (it is remade from the text). I never remove your recordings: if they alone exceed the limit I tell you."),
@@ -165,6 +168,8 @@ def _know_the_computer(tries: int = 40, wait: float = 15) -> None:
 keep = Keep(hub, settings.get, _notify)
 dictionary = Dictionary(keep, settings.get)
 voiceprint = Voiceprint(keep, settings.get)
+blocks.limits = Limits(settings.get, lambda days: keep.usage(days))
+_standards.ON_HEADERS = blocks.limits.note_headers
 echo = Echo(blocks, keep, settings.get, dictionary=dictionary, voiceprint=voiceprint)
 agenda = AgendaClient("echo", HUB_API_URL)
 
@@ -191,12 +196,12 @@ async def _bad_audio(_: Request, exc: audio.AudioError):
 
 @app.exception_handler(ChainExhausted)
 async def _exhausted(_: Request, exc: ChainExhausted):
-    return JSONResponse(status_code=503, content={"detail": tr("no engine available: {0}", exc)})
+    return JSONResponse(status_code=503, content=failures.why(exc).body())
 
 
 @app.exception_handler(HubError)
 async def _store_down(_: Request, exc: HubError):
-    return JSONResponse(status_code=503, content={"detail": tr("archive not reachable, try again shortly")})
+    return failures.answer(exc, archive=True)
 
 
 @app.get("/health")
@@ -285,7 +290,33 @@ def provider_key(name: str, body: dict = Body(...)):
         send_keys("echo", {env: clean_key(body.get("key"))})
     except ConnectError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    blocks.limits.forget(name)
     return {"status": "ok", "key_set": bool(os.getenv(env, "").strip())}
+
+
+@app.get(API + "/providers/{name}/limits")
+def provider_limits(name: str):
+    """How far a service may be used, with what is used now ({} = an engine of the house: nothing to limit)."""
+    if name not in blocks.providers():
+        raise NotFound(tr("This service is no longer connected."))
+    return {"limits": blocks.limits_of(name)}
+
+
+@app.put(API + "/providers/{name}/limits")
+def provider_limits_write(name: str, body: dict = Body(...)):
+    """The owner's limits of a service: ``{limits: {id: number}}`` (empty or 0 = no limit), stored through Themis."""
+    if name not in blocks.providers():
+        raise NotFound(tr("This service is no longer connected."))
+    if not isinstance(body.get("limits"), dict):
+        raise Invalid(tr("The limit is a number."))
+    try:
+        value = blocks.limits.changed(name, body["limits"], {w["id"] for w in blocks.limits_of(name).get("windows") or []})
+    except ValueError as exc:
+        raise Invalid(str(exc))
+    if not settings.put(LIMITS_KEY, value, actor="user", reason=tr("WebUI Voice")):
+        raise HTTPException(status_code=502, detail=tr("The settings did not accept the change"))
+    settings.took(LIMITS_KEY, value)
+    return {"limits": blocks.limits_of(name)}
 
 
 @app.post(API + "/providers/{name}/retry")

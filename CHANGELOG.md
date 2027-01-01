@@ -2,8 +2,23 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2027-01-01
+
+- Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
+- In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
+
 ## 2026-12-31
 
+- The work she does on her own no longer uses up the models: she thinks with a model only about something new, waits longer and longer when none answers, and no longer throws away answers that arrive after 20 seconds; the memory of the night had only 8 seconds → `docs/work/2026-12-31-automatic-work-and-models/` [ext-chat]
+- A model downloaded from a page is told as downloaded: the check after it broke, so for every user of 1.2.0 each download ended as «failed» though the model was there → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Google links again by itself from the site with an access of type «Web application» (it failed for every user of 1.2.0): the card tells the address to register and what to do if Google refuses it, then tries mail, calendar and Drive one by one and gives the button that switches on the one that is off; the page «Email» says it too instead of «not linked» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- A key, token or password never leaves its field, neither when it is accepted nor when it is refused: one shared field with dots and eye, the result beside it, the last four characters once saved, emptied only by «Remove» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- External MCP servers can be added (they were refused every time), the Telegram token is checked before it is saved, a refused key shows on its service's row too, Microsoft's refusals are told in words → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Habits told in passing («I don't eat meat», «three times a week») can become memories: the filter before the model left them out → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Without network every page opens, also the pieces, outfits, products and houses never opened before; what is missing is told as missing, no more as an empty wardrobe → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Errors say their cause (off, starting, too slow, no internet, key refused, limit used up) instead of «try again in a minute», and the pages that can wait ask again by themselves → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- Downloads show size, percent, speed and time left, say when they are stopped and why, with «Try again» beside them; «Check emails» of the houses and the PayPal check of the expenses show their steps, the numbers and how the last one ended → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
+- The services of listening and voice have their own limits too (Groq: requests a day; ElevenLabs: characters of its month; the others: minutes and characters of the month), and at the limit the next one of the list answers → `docs/work/2026-12-31-service-limits/` [ext-chat]
 - With Strata the assistant sees whole lists again: the size of the text it can read is asked to it (it was taken as 16 times smaller), and the rest of a long result is no longer cut a second time → `docs/work/2026-12-31-strata/` [ai]
 - Each connected service has its own limits (Claude: percent of the session and of the week; free ones: requests a day; paid ones: dollars a month) and a rule for when another program uses the graphics card; the work Hestia does on its own waits for the card, and in the chat it asks what to do with the names of that moment → `docs/work/2026-12-31-service-limits/` [ext-chat]
 - When another program holds the graphics card and Strata does not begin to answer, the next model of the list answers instead of a wait of minutes → `docs/work/2026-12-31-strata/` [ai]

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ConnectionService } from '../../services/connection.service';
 import { PluginsService } from '../plugins/plugins.service';
@@ -33,7 +33,7 @@ import { UI } from '../../ui';
       @if (app && connection.place() === 'home') {
         <section class="hx-card row"><hx-icon name="cloud" [size]="22" [tone]="ready() ? 'success' : 'muted'" />
           <div class="main"><b>{{ "Going out?" | tr }}</b><span class="sub">{{ ready() ? ('Ready: outside home this device connects by itself.' | tr) : ('Open the way from outside now, so you are already connected when you leave the wifi.' | tr) }}</span>
-            @if (late()) { <span class="bad" role="alert">{{ "It is still opening: try again in a minute." | tr }}</span> }</div>
+            @if (late()) { <span class="bad" role="alert">{{ "It is still opening: the first time it can take a few minutes. I keep looking by myself." | tr }}</span> }</div>
           @if (!ready()) { <button hx-btn size="sm" variant="primary" [loading]="busy()" (click)="prepare()">{{ "Get ready" | tr }}</button> }</section>
       }
       @if (app) {
@@ -50,14 +50,14 @@ import { UI } from '../../ui';
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 12px; } .body > * { max-width: 620px; width: 100%; flex-shrink: 0; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 12px; } .body > * { max-width: 620px; width: 100%; flex-shrink: 0; }
     .now { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 26px 20px; } h2 { font-size: 20px; font-weight: 600; } .now p { color: var(--text-2); max-width: 440px; }
     ol { text-align: left; padding-left: 22px; display: grid; gap: 6px; color: var(--text-2); }
     .row { display: flex; align-items: center; gap: 12px; padding: 14px; min-height: 56px; } .link { color: inherit; text-decoration: none; }
     .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } b { font-weight: 600; font-size: 14.5px; } .sub { font-size: 13px; color: var(--text-3); overflow-wrap: anywhere; }
     .phone { display: flex; gap: 18px; padding: 16px; flex-wrap: wrap; align-items: center; } .phone .main { min-width: 220px; } .phone a { color: var(--accent); font-size: 13.5px; } .phone svg { width: 170px; border-radius: var(--radius-md); }
     .now .bad, .bad { color: var(--danger); font-size: 13px; }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } }
   `],
 })
 export class ConnectionPageComponent {
@@ -90,12 +90,16 @@ export class ConnectionPageComponent {
     window.open(bot, '_blank', 'noopener');
   }
 
+  private looking = true;
+  constructor() { inject(DestroyRef).onDestroy(() => { this.looking = false; }); }
+
+  /** Not open yet: asked again by itself while the page is looked at. */
   async prepare() {
     this.busy.set(true);
-    this.late.set(false);
     const ok = await this.app!.prepare().catch(() => false);
     this.ready.set(ok);
     this.late.set(!ok);
     this.busy.set(false);
+    if (!ok) setTimeout(() => { if (this.looking && !this.busy() && !this.ready()) void this.prepare(); }, 15_000);
   }
 }

@@ -114,7 +114,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
     </hx-modal>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 12px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 12px; }
     .body > * { max-width: 760px; width: 100%; flex-shrink: 0; } .center { display: grid; place-items: center; padding: 40px; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
     .top { display: flex; align-items: center; gap: 12px; padding: 14px; } .main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -128,7 +128,7 @@ type Ask = { title: string; text: string; label: string; run: (code: string) => 
     .steps { flex: 1; min-width: 230px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 13.5px; } .steps form { display: flex; gap: 8px; } code { font-family: var(--font-mono); overflow-wrap: anywhere; }
     .ask { display: flex; flex-direction: column; gap: 12px; } .bad { color: var(--danger); font-size: 13px; }
     .codes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; } .codes code { background: var(--surface-2); padding: 8px; border-radius: var(--radius-sm); text-align: center; }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } .more { padding-left: 14px; } .linking { justify-content: center; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } .more { padding-left: 14px; } .linking { justify-content: center; } }
   `],
 })
 export class DevicesPageComponent {

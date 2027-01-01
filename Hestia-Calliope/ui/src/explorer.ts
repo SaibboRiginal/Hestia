@@ -3,9 +3,9 @@
  * on top goes back, forward and up, the list sorts by column, a file chosen shows itself on the right, the right button (or a
  * long touch) opens the menu. Files are dragged in from the computer and from one folder to another.
  */
-import { HestiaElement, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
+import { HestiaElement, bytes, css, html, nothing, plural, talkStyles, tr } from '@hestia/webui-sdk';
 import type { ApiResult, HttpMethod, SideItem } from '@hestia/webui-sdk';
-import { Doc, Folder, amount, day, fileIcon, folderIcon, kindOf, weight, when } from './files';
+import { Doc, Folder, amount, day, fileIcon, folderIcon, kindOf, when } from './files';
 
 const API = '/api/office';
 const MAX_MB = 15;
@@ -244,7 +244,7 @@ export class CalliopeDocs extends HestiaElement {
   }
   private entry(e: Entry) {
     const t = this.target(e.id), dot = html`<button class="dot" aria-label=${tr('Other')} @click=${(x: MouseEvent) => this.openMenu(x, e)}><hxk-icon name="more" size="17"></hxk-icon></button>`;
-    const size = e.folder ? plural(e.folder.files + e.folder.folders, 'thing', 'things') : weight(e.size);
+    const size = e.folder ? plural(e.folder.files + e.folder.folders, 'thing', 'things') : bytes(e.size);
     return html`<div class="${this.icons ? 'ic' : 'rw'} ${this.over === e.id ? 'over' : ''}" role="option" aria-selected=${this.sel.includes(e.id)} draggable=${this.view === 'folder' && !this.editing}
       @click=${(x: MouseEvent) => this.pick(x, e)} @dblclick=${() => this.enter(e)} @contextmenu=${(x: MouseEvent) => this.openMenu(x, e)} @pointerdown=${(x: PointerEvent) => this.touch(x, e)} @pointerup=${this.release} @pointermove=${this.release} @pointercancel=${this.release}
       @dragstart=${(x: DragEvent) => this.drag(x, e)} @dragover=${e.folder ? t.over : nothing} @dragleave=${e.folder ? t.leave : nothing} @drop=${e.folder ? t.drop : nothing}>
@@ -265,7 +265,7 @@ export class CalliopeDocs extends HestiaElement {
   }
   private preview(d: Doc) {
     return html`<aside class="card side"><button class="bg ${d.readable ? '' : 'none'}" aria-label=${tr('Open')} @click=${() => this.look(d)}>${d.readable ? html`<img alt="" src=${this.pic(d, 480)}>` : fileIcon(d.format, 84)}</button>
-      <h2>${d.title}</h2><p>${kindOf(d.format)}, ${weight(d.size)}, ${when(d.updated_at)}</p><p>${d.by === 'owner' ? tr('You put it here.') : tr('I wrote it.')}</p>
+      <h2>${d.title}</h2><p>${kindOf(d.format)}, ${bytes(d.size)}, ${when(d.updated_at)}</p><p>${d.by === 'owner' ? tr('You put it here.') : tr('I wrote it.')}</p>
       ${d.facts ? html`<dl>${d.facts.from ? html`<dt>${tr('From')}</dt><dd>${d.facts.from}</dd>` : nothing}${d.facts.amount ? html`<dt>${tr('Amount')}</dt><dd>${amount(d.facts.amount, d.facts.currency)}</dd>` : nothing}${d.facts.due ? html`<dt>${tr('Due')}</dt><dd>${day(d.facts.due)}</dd>` : nothing}</dl>${d.facts.summary ? html`<p>${d.facts.summary}</p>` : nothing}` : nothing}
       <div class="row"><hxk-button size="sm" variant="primary" @click=${() => this.look(d)}>${tr('Open')}</hxk-button><hxk-button size="sm" @click=${() => this.download(d)}>${tr('Download')}</hxk-button><hxk-button size="sm" @click=${() => this.change(d)}>${tr('Change it')}</hxk-button></div></aside>`;
   }

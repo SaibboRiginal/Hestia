@@ -15,7 +15,7 @@ import { tr, TrPipe } from '../../core/i18n';
   template: `
     <p class="intro">{{ "Each module with an interface brings its pages here, the widgets for the dashboards and the quick actions of Home. What you hide disappears only from this WebUI; the other clients stay as they are." | tr }}</p>
     @if (!plugins.catalog()) {
-      @if (plugins.catalogError()) { <hx-empty icon="offline"  [title]="'Catalog not reachable' | tr">{{ "Hub doesn't answer: try again shortly." | tr }}</hx-empty> }
+      @if (plugins.catalogError()) { <hx-empty icon="offline"  [title]="'Catalog not reachable' | tr">{{ "The list of the modules does not arrive: {assistant} is starting, or it stopped. I keep trying by myself." | tr }}</hx-empty> }
       @else { <hx-spinner /> }
     } @else {
       @for (g of groups(); track g.module) {

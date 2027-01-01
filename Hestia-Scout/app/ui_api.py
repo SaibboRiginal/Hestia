@@ -38,19 +38,19 @@ from domain.house_facts import complete, from_text
 from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from worker.sites.labels import has
 from worker.text_facts import text_to_read
-from hestia_common import identity
+from hestia_common import failures, identity
 from hestia_common.i18n import identity_now, t as tr  # fixed texts in the owner's language
 
 try:
     from hestia_common import tiles
     from hestia_common.day_steps import step
-    from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+    from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 except ModuleNotFoundError:  # local run outside Docker
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
     from hestia_common import tiles
     from hestia_common.day_steps import step
-    from hestia_common.plugin_client import PluginClient, on_device, page, quick_action, widget
+    from hestia_common.plugin_client import PluginClient, each_of, on_device, page, quick_action, widget
 
 logger = logging.getLogger("hestia_scout.ui")
 
@@ -81,8 +81,11 @@ plugin = PluginClient("scout", title="House hunting", icon="home", color="amber"
 plugin.webui(
     offline=on_device(ready=[
         "/api/ui/listings?sort=best&offset=0&limit=60",
+        "/api/ui/listings?sort=best&offset=0&limit=60&flag=favorite",
+        "/api/ui/listings?sort=best&offset=0&limit=60&flag=discarded",
         "/api/ui/overview",
-        "/api/ui/stats"], prices=True),
+        "/api/ui/stats"], each=[each_of("/api/ui/listings?sort=best&offset=0&limit=60", "/api/ui/listings/{id}"),
+                                each_of("/api/ui/listings?sort=best&offset=0&limit=60&flag=favorite", "/api/ui/listings/{id}")], prices=True),
     entry="scout.js", api_prefix="/api/ui/",
     pages=[
         page("houses", "House hunting", element="scout-listings", icon="map-pin", order=20, tile={"source": "/api/ui/tile", "rank": 60},
@@ -373,7 +376,7 @@ class ListingStore:
         ok = self.archive.upsert_entity({"entity_id": record["entity_id"], "domain": record.get("domain") or self.domain,
                                          "status": record.get("status") or "active", "payload": fields})
         if not ok:
-            raise HTTPException(status_code=502, detail=tr("archive not reachable"))
+            raise HTTPException(status_code=502, detail=failures.say("off", archive=True))
         with self._lock:   # local copy updated at once, so the next read shows the change
             record["payload"] = {**(record.get("payload") or {}), **fields}
         logger.info("event=scout_listing_patched key=%s fields=%s", key, ",".join(fields))
@@ -641,7 +644,7 @@ def set_visit(store: ListingStore, agenda: Any, key: str, at: datetime | None) -
     if agenda and not agenda.show(
             f"scout.visit.{key}", tr("Visit: {0}", view["title"]), at, end_at=at + timedelta(hours=1), description=view["address"],
             params={"calendar": {"layer": "commitments", "timed": True, "detail": view["address"], "page": f"houses/{key}"}}):
-        raise HTTPException(status_code=502, detail=tr("The visit is on the house, but not in the calendar: try again"))
+        raise HTTPException(status_code=502, detail=tr("The visit is on the house, but not in the calendar, which does not answer: press «Save» again and I write it there too."))
     return view
 
 
@@ -705,7 +708,7 @@ def build_router(store: ListingStore, run_cycle: Callable[[], dict], cycle_statu
         before = scout_settings.wish().as_dict()
         for name, value in changes.items():
             if before[name] != value and not scout_settings.settings.put(scout_settings.WISH_KEYS[name], value, reason="house hunting page"):
-                raise HTTPException(status_code=502, detail=tr("I couldn't save it, try again"))
+                raise HTTPException(status_code=502, detail=tr("Not saved: the settings do not answer, they are starting or they stopped."))
         wish = Wish(**{k: tuple(v) if isinstance(v, list) else v for k, v in {**before, **changes}.items()})
         return overview(store.views(wish=wish), wish)      # the settings come back a moment later: answer with the new ones
 

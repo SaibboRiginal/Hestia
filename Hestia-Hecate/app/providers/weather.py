@@ -22,6 +22,7 @@ from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
 import requests
+from hestia_common import failures
 from hestia_common.i18n import current as current_language, t as tr, word_regex  # owner language; owner words per language
 
 from hestia_common.typed_numbers import typed_number
@@ -125,11 +126,11 @@ class WeatherService:
         try:
             resp = self._get(url, params)
             if getattr(resp, "status_code", 200) >= 400:
-                raise WeatherError("error", tr("weather service: HTTP {0}", resp.status_code))
+                raise WeatherError("error", failures.of_answer(resp.status_code, what="Open-Meteo").text)
             return resp.json() or {}
         except (requests.RequestException, ValueError) as exc:      # no network, or an answer that is not JSON
             logger.warning("[🔄] event=weather_call_failed url=%s error=%s", url, type(exc).__name__)
-            raise WeatherError("error", tr("weather service not reachable"), tr("try again shortly"))
+            raise WeatherError("error", failures.why(exc, "Open-Meteo").text)
 
     def geocode(self, query: str, count: int = 5) -> list[dict]:
         """City-level candidates for ``query`` («Milan», «Milan, IT», «10 Downing Street, London»)."""
@@ -197,7 +198,7 @@ class WeatherService:
                 return hit[1], True, True
             if isinstance(exc, WeatherError):
                 raise
-            raise WeatherError("error", tr("weather service not reachable"), tr("try again shortly"))
+            raise WeatherError("error", failures.why(exc, "Open-Meteo").text)
         with self._lock:
             self._forecasts[key] = (self._clock(), blob)
         logger.info("event=weather_fetched lat=%s lon=%s cached=false", key[0], key[1])

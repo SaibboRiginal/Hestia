@@ -349,3 +349,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-24** (dossier `docs/work/2026-12-24-app-on-phone-and-tablet`): `POST /api/push/send` {title, message, link} → {sent}: one push to every subscribed device outside the list of notifications, for what a device must get by itself (the new address of the way from outside home).
 
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): the text of a phone notice loses its tags with a linear regex.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»; the code asked by a notice stays in its field (`hxk-secret`) until it is accepted.

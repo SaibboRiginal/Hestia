@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 from uuid import uuid4
 
+from hestia_common import failures
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 from hestia_common.reminders import reminder_event
 
@@ -72,7 +73,7 @@ class Outbox:
             status, payload = self.hub("archive", "GET", "api/iris-store/records",
                                        query={"kind": KIND, "limit": 5000}, timeout=10)
             if not status or status >= 400 or not isinstance(payload, dict):
-                raise OutboxError(503, tr("I can't check this email right now: try again in a moment."))
+                raise OutboxError(503, failures.of_answer(status or 503, payload, archive=True).text)
             for r in payload.get("rows") or []:
                 if not r.get("deleted"):
                     self.rows.setdefault(r["id"], dict(r.get("data") or {}))

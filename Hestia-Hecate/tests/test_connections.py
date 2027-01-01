@@ -80,7 +80,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(connections, "hub", hub)
     g = FakeGoogle()
     hub.register(connections.GoogleConnector(state=lambda: dict(g.s), save_client=g.save, initiate=g.initiate,
-                                             complete=g.complete, cancel=g.cancel, unlink=g.unlink))
+                                             complete=g.complete, services=lambda force: g.s.get("services_off") or {}, cancel=g.cancel, unlink=g.unlink))
     svc = GarminService(tmp_path / "g", factory=lambda e=None, p=None: FakeGarmin(e, p, mfa=bool(e)), env=lambda k: None)
     synced = []
     hub.register(connections.GarminConnector(svc, sync=lambda: synced.append(1) or {"status": "ok"},
@@ -286,6 +286,37 @@ def test_google_link_again_shows_where_to_paste_the_code(world):
     assert r["item"]["state"] == "waiting" and r["item"]["step"]["fields"][0]["name"] == "code"
 
 
+def test_google_says_which_service_is_off_with_its_page(world):
+    """2026-12-25: linked, but Gmail off in the project: the card says it, gives the page and looks again by itself."""
+    g, c = world["g"], world["c"]
+    g.s.update(client_set=True, linked=True, services_off={"mail": {"why": "api_off", "url": "https://console.cloud.google.com/x"}})
+    card = _card(world, "google")
+    assert card["state"] == "connected" and "Gmail" in card["detail"] and card["watch"]
+    assert [x["url"] for x in card["links"]] == ["https://console.cloud.google.com/x"]
+    result = c.post("/api/gateway/connections/google/test").json()["result"]
+    assert result["ok"] is False and len(result["facts"]) == 3
+    g.s["services_off"] = {}
+    assert _card(world, "google")["links"] == [] and c.post("/api/gateway/connections/google/test").json()["result"]["ok"]
+
+
+def test_a_failed_google_sign_in_goes_back_to_its_button(world):
+    world["g"].s.update(client_set=True, public_redirect=True, failure="Google did not accept the sign-in.")
+    card = _card(world, "google")
+    assert card["state"] == "not_connected" and card["detail"] == "Google did not accept the sign-in." and card["step"]["submit"]
+    # What to do when Google refuses the way back is told before its page opens: Google never comes back from there.
+    assert card["step"]["help"]["copy"][0]["value"].startswith("https://") and card["step"]["help"]["copy"][0]["why"]
+
+
+def test_a_saved_secret_shows_only_its_end(world):
+    from hestia_common.secret_hint import saved_hint
+    assert (saved_hint(""), saved_hint("short-password"), saved_hint("GOCSPX-abcdefghijklmnopqrst")) == ("", "•", "qrst")
+    world["hub"].save_secrets({"google_client_id": "1-a.apps.googleusercontent.com", "google_client_secret": "GOCSPX-abcdefghijklmnopqrst"})
+    world["g"].s.update(client_set=True)
+    card = world["c"].post("/api/gateway/connections/google/client").json()["item"]
+    secret = next(f for f in card["step"]["fields"] if f["name"] == "client_secret")
+    assert secret["saved"] == "qrst" and "GOCSPX" not in str(card)
+
+
 def test_google_says_why_in_words(world):
     world["g"].s.update(client_set=True, error="OAuth token refresh error: file: ('invalid_grant: Token has been revoked')")
     detail = _card(world, "google")["detail"]
@@ -322,3 +353,22 @@ def test_a_pasted_bearer_is_cleaned_and_a_broken_key_is_explained():
     assert clean_key(" Bearer abc ") == "abc"
     with pytest.raises(ConnectError):
         send_keys("hecate", {"HECATE_KEY_MCP_X": "two words"})       # refused here: no call is made
+
+
+def test_the_servers_setting_can_hold_the_list_the_card_saves():
+    """It was declared an object with a list as default: Themis refused every server, told as «not answering»."""
+    from core import hecate_settings
+    from hestia_common.settings_client import setting
+
+    assert hecate_settings.settings._defs[hecate_settings.MCP_SERVERS]["type"] == "list"
+    with pytest.raises(ValueError):
+        setting("x.y", "X", "object", [])
+
+
+def test_microsoft_refusals_are_told_in_words():
+    from providers import outlook
+
+    raw = "invalid_client AADSTS700038: 0000 is not a valid application identifier. Trace ID: 4c31 Correlation ID: ffe1"
+    said = outlook.refusal(raw)
+    assert "AADSTS" not in said and "Trace" not in said
+    assert len({said, outlook.refusal("AADSTS90002: Tenant 'x' not found"), outlook.refusal("expired_token"), outlook.refusal("?")}) == 4

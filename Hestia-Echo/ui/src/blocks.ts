@@ -3,7 +3,8 @@
  * .env as ECHO_KEY_<NAME>), chains of listen or voice (order = fallback, quota state per step), every use declared by
  * a module → chain / mode. Built like Oracle's «Models». Saves through Themis (PUT /api/voice/blocks/<part>).
  */
-import { HestiaElement, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
+import { HestiaElement, atTime, html, css, nothing, moduleLabel, tr } from '@hestia/webui-sdk';
+import type { ServiceLimit } from '@hestia/webui-sdk';
 import { API, DIRECTIONS, STATES, clone, slug } from './util';
 
 type Opt = { value: string; label: string };
@@ -13,11 +14,13 @@ const MODES: Opt[] = [{ value: 'internal', label: tr('Internal') }, { value: 'ex
 export class EchoBlocks extends HestiaElement {
   static properties = { ...HestiaElement.properties, live: { state: true }, error: { state: true }, providers: { state: true },
                         chains: { state: true }, overrides: { state: true }, dirty: { state: true }, saving: { state: true },
-                        library: { state: true } };
+                        library: { state: true }, limits: { state: true } };
   declare live: any; declare error: string; declare providers: Record<string, any>; declare chains: Record<string, any>;
   declare overrides: Record<string, any>; declare dirty: Record<string, boolean>; declare saving: string;
   /** The chain whose search of new models or voices is open ('' = none). */
   declare library: string;
+  /** How far each cloud service may be used (limits.py), read after the page. */
+  declare limits: Record<string, { windows?: ServiceLimit[]; note?: string }>;
 
   static styles = [...HestiaElement.styles, css`
     .section { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
@@ -31,13 +34,14 @@ export class EchoBlocks extends HestiaElement {
     .uc:first-of-type { border-top: 0; }
     .key { font-family: var(--font-mono, monospace); font-size: 12px; }
     .lib { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .limits { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
     .actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
     @media (max-width: 560px) { .uc { grid-template-columns: 1fr 1fr; } .uc > :first-child { grid-column: 1 / -1; } }
   `];
 
   constructor() {
     super(); this.live = null; this.error = ''; this.providers = {}; this.chains = {}; this.overrides = {};
-    this.dirty = {}; this.saving = ''; this.library = '';
+    this.dirty = {}; this.saving = ''; this.library = ''; this.limits = {};
   }
 
   connectedCallback() {
@@ -65,6 +69,7 @@ export class EchoBlocks extends HestiaElement {
     const ov: Record<string, any> = {};
     for (const x of this.live.usecases) if (x.overridden) ov[x.id] = { ...(x.chain !== x.suggested_chain ? { chain: x.chain } : {}), ...(x.mode !== 'follow' ? { mode: x.mode } : {}) };
     if (!this.dirty['usecases']) this.overrides = clone(ov);
+    for (const x of this.live.providers) if (x.limited) void this.readLimits(x.name);
   }
 
   private touch(part: Part) { this.dirty = { ...this.dirty, [part]: true }; this.requestUpdate(); }
@@ -80,31 +85,77 @@ export class EchoBlocks extends HestiaElement {
     window.setTimeout(() => this.load(), 800);
   }
 
+  private async readLimits(name: string) {
+    const r = await this.host.api('GET', `${API}/providers/${encodeURIComponent(name)}/limits`);
+    if (r.ok) this.limits = { ...this.limits, [name]: r.data.limits || {} };
+  }
+
+  private async saveLimits(name: string, limits: Record<string, number | null>) {
+    const r = await this.host.api('PUT', `${API}/providers/${encodeURIComponent(name)}/limits`, { body: { limits } });
+    if (r.ok) { this.limits = { ...this.limits, [name]: r.data.limits || {} }; this.host.toast(tr('Saved'), 'success'); }
+    else { this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); await this.readLimits(name); }
+  }
+
+  /** When a service is back, if it is resting: out of its own quota, or at the limit the owner set. */
+  private resting(live: any): { text: string; quota: boolean } | null {
+    const back = Object.values<string>(live.quota || {}).sort()[0];
+    if (back) return { text: tr('Finished for now, back {0}.', atTime(back)), quota: true };
+    const w = (this.limits[live.name]?.windows || []).filter(x => x.limit && x.used !== null && x.used >= x.limit).sort((a, b) => a.resets_at.localeCompare(b.resets_at))[0];
+    return w ? { text: tr('At the limit you set, back {0}.', atTime(w.resets_at)), quota: false } : null;
+  }
+
+  private limitsPart(name: string, live: any) {
+    const l = this.limits[name];
+    if (!live.limited || !l?.note) return nothing;
+    return html`<div class="limits">${l.windows?.length ? html`<hxk-limits .windows=${l.windows} @limit-change=${(e: CustomEvent) => this.saveLimits(name, e.detail)}></hxk-limits>`
+        : html`<span class="hint">${tr('The limits are here once one of its models is in a list.')}</span>`}
+      <span class="hint">${l.note}</span></div>`;
+  }
+
   private std(type: string) { return (this.live?.standards || []).find((s: any) => s.id === type) || {}; }
   private liveProvider(name: string) { return (this.live?.providers || []).find((x: any) => x.name === name) || {}; }
 
-  /** The key typed on a provider's card: saved at once, never shown again. */
+  /** The key typed on a provider's card: saved at once; it stays in its field as dots, saved or refused. */
   private async saveKey(name: string, key: string) {
     if (!key && !(await this.host.confirm(tr('Remove the key?'), tr('Without its key this provider is skipped.'),
                                           { label: tr('Remove the key'), danger: true }))) return;
     this.saving = `key:${name}`;
     const r = await this.host.api('POST', `${API}/providers/${name}/key`, { body: { key } });
     this.saving = '';
-    if (!r.ok) { this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); return; }
-    this.keys = { ...this.keys, [name]: '' };
-    this.host.toast(key ? tr('Key saved') : tr('Key removed'), 'success');
+    if (!r.ok) { if (key) this.wrong = { ...this.wrong, [name]: r.data?.detail || r.error || tr('Not saved') }; else this.host.toast(r.data?.detail || r.error || tr('Not saved'), 'danger'); this.requestUpdate(); return; }
+    if (!key) this.keys = { ...this.keys, [name]: '' };      // empties: its owner removed it
+    this.sent = { ...this.sent, [name]: key };
+    if (key) await this.tryKey(name);
+    if (!key) this.host.toast(tr('Key removed'), 'success');
+    this.requestUpdate();
     if (!Object.values(this.dirty).some(Boolean)) void this.load();
   }
 
-  private keyRow(name: string, live: any, isSet: boolean) {
-    return html`<div class="state">
-      <hxk-field type="password" label=${isSet ? tr('Key (saved: type a new one to change it)') : tr('Key')} .value=${this.keys[name] || ''}
-        @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.requestUpdate(); }}></hxk-field>
-      <hxk-button size="sm" icon="check" ?disabled=${!this.keys[name]} ?loading=${this.saving === `key:${name}`}
-        @click=${() => this.saveKey(name, this.keys[name])}>${tr('Save the key')}</hxk-button>
-      ${isSet ? html`<hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.saveKey(name, '')}>${tr('Remove the key')}</hxk-button>` : nothing}
+  private keyRow(name: string, live: any) {
+    const key = this.keys[name] || '', busy = this.saving === `key:${name}`, fresh = !!key.trim() && key !== this.sent[name];
+    return html`<div class="state"><hxk-secret style="flex:1" label=${tr('Key')} .value=${key} saved=${live.key_hint || (live.key ? '•' : '')} removable
+        result=${busy ? 'busy' : this.wrong[name] ? 'bad' : key && !fresh ? 'ok' : ''} note=${this.wrong[name] || (busy ? tr('Saving…') : key && !fresh ? tr('It answers.') : '')}
+        @change=${(e: CustomEvent) => { this.keys = { ...this.keys, [name]: String(e.detail || '') }; this.wrong = { ...this.wrong, [name]: '' }; this.requestUpdate(); }}
+        @enter=${() => { if (fresh) void this.saveKey(name, key); }} @remove=${() => this.dropKey(name, live)}>
+      <hxk-button size="sm" icon="check" ?disabled=${!fresh} ?loading=${busy} @click=${() => this.saveKey(name, key)}>${tr('Save the key')}</hxk-button></hxk-secret>
     </div>`;
   }
+  /** A key just saved is tried at once (its list is read, nothing spent): a wrong one is not told as «saved» and no more. */
+  private async tryKey(name: string) {
+    this.saving = `key:${name}`; this.requestUpdate();
+    const r = await this.host.api('POST', `${API}/setup/test`, { body: { provider: name } });
+    this.saving = '';
+    this.wrong = { ...this.wrong, [name]: r.ok && r.data?.ok ? '' : r.data?.detail || r.error || tr('Not available right now') };
+  }
+  /** «Remove»: a key only typed leaves its field, a saved one is removed after the question. */
+  private dropKey(name: string, live: any) {
+    if (live.key || this.sent[name]) { void this.saveKey(name, ''); return; }
+    this.keys = { ...this.keys, [name]: '' };      // empties: its owner removed it
+    this.wrong = { ...this.wrong, [name]: '' }; this.requestUpdate();
+  }
+  /** Per provider: the last key saved from here, and why one was refused. */
+  private sent: Record<string, string> = {};
+  private wrong: Record<string, string> = {};
   private keys: Record<string, string> = {};
 
   // ── providers ──────────────────────────────────────────────────────────
@@ -115,6 +166,7 @@ export class EchoBlocks extends HestiaElement {
     const set = (k: string, v: any) => { this.providers = { ...this.providers, [name]: { ...p, [k]: v } }; this.touch('providers'); };
     const setOpt = (k: string, v: any) => set('options', { ...p.options, [k]: v });
     const st = STATES[live.state] || { label: live.state || '–', tone: 'neutral' };
+    const rest = live.state === 'ready' ? this.resting(live) : null;
     const types: Opt[] = (this.live?.standards || []).map((s: any) => ({ value: s.id, label: s.label }));
     return html`<hxk-card heading=${p.label || name} subtitle=${`${name} · ${(std.directions || []).map((d: string) => d === 'voice' ? tr('voice') : tr('listening')).join(' · ')}`}>
       <hxk-button slot="actions" variant="ghost" icon="trash" @click=${() => this.removeProvider(name)}>${tr("alt::Remove")}</hxk-button>
@@ -128,11 +180,12 @@ export class EchoBlocks extends HestiaElement {
           @change=${(e: CustomEvent) => setOpt(o.key, e.detail)}></hxk-field>`)}
       </div>
       <div class="state" style="margin-top:8px">
-        <hxk-badge tone=${st.tone}>${st.label}</hxk-badge>
-        ${Object.keys(live.quota || {}).length ? html`<hxk-badge tone="warning">${tr("no quota")}</hxk-badge>
-          <hxk-button variant="ghost" @click=${() => this.retry(name)}>${tr("Try again now")}</hxk-button>` : nothing}
+        ${rest ? html`<hxk-badge>${tr('Resting')}</hxk-badge><span>${rest.text}</span>
+          ${rest.quota ? html`<hxk-button variant="ghost" @click=${() => this.retry(name)}>${tr("Try again now")}</hxk-button>` : nothing}`
+        : html`<hxk-badge tone=${st.tone}>${st.label}</hxk-badge>`}
       </div>
-      ${live.name && (live.needs_key || live.key || std.needs_url || std.default_url) ? this.keyRow(name, live, !!live.key) : nothing}
+      ${live.name && (live.needs_key || live.key || std.needs_url || std.default_url) ? this.keyRow(name, live) : nothing}
+      ${this.limitsPart(name, live)}
     </hxk-card>`;
   }
 
@@ -175,7 +228,7 @@ export class EchoBlocks extends HestiaElement {
       const l = live[i];
       const st = l ? STATES[l.state] : null;
       if (!l || l.state === 'ready' || !st) return null;
-      return { tone: st.tone, text: `${st.label}${l.until ? tr(" until {0}", String(l.until).slice(11, 16)) : ''}`, retry: l.state === 'quota' };
+      return { tone: st.tone, text: `${st.label}${l.until ? `, ${tr('back {0}', atTime(l.until))}` : ''}`, retry: l.state === 'quota' };
     });
     return { providers, choices, states, field: speaking ? 'voice' : 'model' };
   }

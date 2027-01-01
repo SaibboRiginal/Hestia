@@ -37,7 +37,7 @@ from services import coach as weekly_coach
 from services import notification_worker, sync_worker
 from services import presence as assistant_presence
 from core import presence_settings
-from hestia_common import input_errors
+from hestia_common import failures, input_errors
 from hestia_common.i18n import month_name, t as tr, weekday_name  # fixed texts in the owner's language
 
 try:
@@ -132,7 +132,7 @@ app = FastAPI(title="Hestia Chronos", version="1.0.0")
 @app.exception_handler(archive_client.ArchiveDown)
 async def _archive_down(_request, exc: archive_client.ArchiveDown) -> JSONResponse:
     logger.warning("[🔄] event=archive_down error=%s", exc)
-    return JSONResponse(status_code=503, content={"detail": tr("I can't read the calendar right now: try again in a moment.")})
+    return failures.answer(exc, archive=True)
 input_errors.accept(app)   # a wrong date or number from the caller = 422, never a crash
 from hestia_common.web_origin import accept_home_pages  # noqa: E402 - after the path of the shared package
 accept_home_pages(app)
@@ -629,7 +629,7 @@ def _route_hecate(
         response.raise_for_status()
     except requests.RequestException as exc:
         logger.warning("[🔄] event=calendar_gateway_unreachable path=%s error=%s", path, exc)
-        raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly")) from exc
+        raise HTTPException(status_code=502, detail=failures.why(exc).text) from exc
     routed = response.json() if response.content else {}
     return int((routed or {}).get("status_code", 500)), (routed or {}).get("payload") or {}
 

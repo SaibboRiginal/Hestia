@@ -60,14 +60,17 @@ Types: `src/types.ts`. Context (`el.ctx`): module, surface, id, route/widget par
 `hxk-icon` · `hxk-button` (variant default|primary|ghost|danger, icon, loading) · `hxk-badge` (tone) · `hxk-card`
 (heading, subtitle, clickable, slot actions) · `hxk-stat` (.items KPI; a tile that counts things gets `list` — shown in a panel — or `open`) · `hxk-state` (loading|empty|error|offline,
 event retry) · `hxk-list` (.items, event item-click) · `hxk-chart` (line|bar|donut) · `hxk-field` (Themis types plus `password` and `email`,
-event change) · `hxk-chain` (the one editor of an ordered «provider + model» list: .steps, .providers, .choices
+event change) · `hxk-limits` (how far a service may be used: .windows, event limit-change) · `hxk-chain` (the one editor of an ordered «provider + model» list: .steps, .providers, .choices
 {provider: options that fit}, .states, field model|voice; events steps-change, need-choices, retry) · `hxk-image-picker` (.host, photos) · `hxk-quicklog` (one-tap chips, Annulla, ⋯ other day, progress
 hint) · `hxk-hero` (kicker, heading, sub, slot = buttons: the assistant's figure and what this page says) · `hxk-say`
 (placeholder, .hints: a box to write to the assistant about this page, last thing of the page; both need `talkStyles` in the
 element's styles) · `hxk-page-head` (the one page header: heading, sub = one line of context, default slot = the page's ONE primary
 action, ask = label of the «Ask» button, .suggestions) · `hxk-empty` (the one empty state: icon, heading, text, slot
 action = start button, example = a sentence the owner can tap to say it in chat). Both send `hxk-ask` (`askEvent()`):
-`HestiaElement` catches it and opens the assistant with the page as context. Utility classes in every `HestiaElement`: `.page .card .grid .row .col .grow .muted .small .truncate`.
+`HestiaElement` catches it and opens the assistant with the page as context. · `hxk-secret` (label, saved = what the module
+tells of the saved one, .value, .result {ok, text}; dots and eye, the result beside it, emptied only by «Remove»; never a raw
+`<input type="password">`, gate `check_secret_fields.py`) · `hxk-copy` (value: an address with its copy button) · `hxk-job` (path =
+the GET of a `LongJob`, name, hint, `again()` after the POST, event finished: step, numbers, last time and next one; in its slot the button that starts it). Utility classes in every `HestiaElement`: `.page .card .grid .row .col .grow .muted .small .truncate`.
 
 Texts in the owner's language: write the English text and wrap it, `tr('Save')`, `tr('{0} items', n)` (`tr`,
 `language()` and `locale()` from `@hestia/webui-sdk`). The WebUI loads the catalog (`globalThis.__hestiaI18n`) before any
@@ -76,6 +79,10 @@ plugin, so a module-level constant can be wrapped too; add the Italian text to
 checks it). Dates and numbers: `toLocaleDateString(locale(), …)`, never a literal `'it-IT'`. Never wrap SVG paths or CSS.
 A module id (`hecate`, `service`, `owner` fields) is never shown: `moduleLabel(id)` gives its people's name in the
 owner's language («hecate» → «Account e dispositivi»; mirror of `hestia_common.areas.MODULE_LABELS`, 2026-11-28).
+
+Sizes and downloads: `bytes(n)`, `downloadLine(job)`, `canRetry(job)` (`kit/progress.ts`), never a formatter of its own. A part of a page that
+could not be read: `this.host.missing?.()` before a hand-written «nothing here» (`hxk-empty` does it by itself), `{ optional: true }` on
+a call whose absence changes nothing. Errors: `r.error` is already the cause in words.
 
 Helpers: `plural(n, one, many)` for counts («1 capo», «2 capi»); `this.markEmpty(bool)` in a widget with nothing to
 show (the dashboard shrinks the cell). Touch targets follow `--tap`, scrollbars are thin and themed, and every

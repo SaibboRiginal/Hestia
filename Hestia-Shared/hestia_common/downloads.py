@@ -10,8 +10,10 @@ door, so the WebUI page «Download» can show them all through the Hub.
     caps.update(downloads.capabilities())                        # Hub registration → the WebUI finds it
 
 Job: ``{id, what, source, size, done, speed, eta_s, state, error, module, updated_at}``; states ``queued ·
-running · paused · done · error``. Built-in source ``http``: resumes from the ``.part`` file (HTTP Range),
-checks the free disk **before** starting, verifies an optional sha256, retries 3 times (2/4/8 s). Jobs survive a
+running · paused · done · error``. ``stalled`` = running, but nothing has arrived for a while; ``trouble`` = why the
+last try stopped, while the next one starts by itself. Built-in source ``http``: resumes from the ``.part`` file (HTTP Range),
+checks the free disk **before** starting, verifies an optional sha256, retries 3 times (2/4/8 s; the count starts again
+when something arrived in between). Jobs survive a
 restart (``state_path``): one that was running comes back paused («Resume»). Finished big downloads and every
 failure go to Notifications through Hermes (the only one who writes to the user).
 """
@@ -25,6 +27,8 @@ import threading
 import time
 from pathlib import Path
 from typing import Any, Callable
+from urllib.parse import urlsplit
+from hestia_common import failures
 from hestia_common.display import localized
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -32,6 +36,7 @@ logger = logging.getLogger("hestia_common.downloads")
 
 ACTIVE = ("queued", "running")
 RETRY_DELAYS = (2, 4, 8)
+STALLED_AFTER_S = 20                 # no byte for this long: the page says so, with the way to start again
 NOTIFY_DONE_BYTES = 200_000_000      # a finished download is worth a notice only when it was a long wait
 CHUNK = 1 << 20
 GB = 1e9
@@ -59,7 +64,10 @@ class Job:
         self.data = data
         self._manager = manager
         self._stop = threading.Event()
+        self._run = threading.local()        # the stop flag of the run of this thread: a new run gets a new one
         self._last = (time.monotonic(), int(data.get("done") or 0))
+        self.moved_at = time.monotonic()
+        self.checking = False                # everything arrived, it is being verified: silence is right
 
     @property
     def id(self) -> str:
@@ -76,6 +84,10 @@ class Job:
         with self._manager._lock:
             if size:
                 self.data["size"] = int(size)
+            if done > int(self.data.get("done") or 0):
+                self.moved_at = time.monotonic()
+                self.data["trouble"] = ""
+                self.data["attempts"] = min(int(self.data.get("attempts") or 1), 1)
             self.data["done"] = int(done)
             if now - then >= 1.0:
                 speed = max(0.0, (done - before) / (now - then))
@@ -87,8 +99,18 @@ class Job:
         self.check()
 
     def check(self) -> None:
-        if self._stop.is_set():
+        if getattr(self._run, "stop", self._stop).is_set():
             raise Stopped()
+
+    def begin(self) -> None:
+        """This thread runs the job: it obeys the stop flag of now, not the one of a later run."""
+        self._run.stop, self.moved_at, self.checking = self._stop, time.monotonic(), False
+
+    @property
+    def stalled(self) -> bool:
+        size = int(self.data.get("size") or 0)
+        whole = self.checking or (size and int(self.data.get("done") or 0) >= size)
+        return self.data["state"] == "running" and not whole and time.monotonic() - self.moved_at > STALLED_AFTER_S
 
 
 class Downloads:
@@ -124,6 +146,8 @@ class Downloads:
             raise ValueError(f"unknown download source {source}")
         with self._lock:
             job = self._jobs.get(job_id)
+            if job and job.stalled:                      # asked again because nothing arrives: it starts over
+                return self.resume(job_id)
             if job and job.data["state"] in (ACTIVE if again else (*ACTIVE, "done")):
                 return dict(job.data)
             data = {"id": job_id, "what": what, "source": source, "params": dict(params or {}),
@@ -164,12 +188,12 @@ class Downloads:
     # ── user actions ─────────────────────────────────────────────────────────
     def list(self) -> list[dict[str, Any]]:
         with self._lock:
-            return [self._public(j.data) for j in self._jobs.values()]
+            return [self._public(j) for j in self._jobs.values()]
 
     def get(self, job_id: str) -> dict[str, Any] | None:
         with self._lock:
             job = self._jobs.get(job_id)
-            return self._public(job.data) if job else None
+            return self._public(job) if job else None
 
     def pause(self, job_id: str) -> dict[str, Any]:
         return self._stop_job(job_id, "paused")
@@ -188,10 +212,12 @@ class Downloads:
     def resume(self, job_id: str) -> dict[str, Any]:
         with self._lock:
             job = self._require(job_id)
-            if job.data["state"] in ("paused", "error"):
-                job.data.update(state="queued", error="", attempts=0)
+            if job.stalled:
+                job._stop.set()            # the run that waits for nothing ends on its own flag
+            if job.data["state"] in ("paused", "error") or job.stalled:
+                job.data.update(state="queued", error="", trouble="", attempts=0, damaged=False)
                 self._enqueue(job_id)      # a run still stopping ends on its own stop flag; the next one gets a new one
-            return self._public(job.data)
+            return self._public(job)
 
     retry = resume
 
@@ -221,7 +247,7 @@ class Downloads:
                 job.data["state"] = state
                 job.data["speed"], job.data["eta_s"] = 0, None
                 self._save()
-            return self._public(job.data)
+            return self._public(job)
 
     def _require(self, job_id: str) -> Job:
         job = self._jobs.get(job_id)
@@ -257,6 +283,8 @@ class Downloads:
 
     def _run(self, job: Job) -> None:
         run = self._sources.get(job.data["source"])
+        job.begin()
+        stop = job._stop
         while True:
             try:
                 job.data["attempts"] = int(job.data.get("attempts") or 0) + 1
@@ -273,7 +301,7 @@ class Downloads:
                 final = isinstance(exc, DownloadError) and exc.final
                 attempt = job.data["attempts"]
                 if final or attempt > len(RETRY_DELAYS):
-                    job.data["error"] = str(exc) if isinstance(exc, DownloadError) else tr("Download failed.")
+                    job.data.update(error=self._reason(job, exc), trouble="")
                     logger.warning("event=download_failed module=%s id=%s attempts=%s error=%s", self.module,
                                    job.id, attempt, str(exc)[:200])
                     self._finish(job, "error")
@@ -281,9 +309,21 @@ class Downloads:
                 delay = RETRY_DELAYS[attempt - 1]
                 logger.warning("[🔄] event=download_retry module=%s id=%s attempt=%s in=%ss error=%s", self.module,
                                job.id, attempt, delay, str(exc)[:200])
-                if job._stop.wait(delay):
+                job.data.update(trouble=self._reason(job, exc), speed=0, eta_s=None)
+                if stop.wait(delay):
                     self._finish(job, None)
                     return
+
+    @staticmethod
+    def _reason(job: Job, exc: Exception) -> str:
+        """Why it stopped, in words: the site it comes from does not answer, no internet, the disk…"""
+        if isinstance(exc, DownloadError):
+            return str(exc)
+        if isinstance(exc, OSError) and exc.errno == 28:
+            return tr("The disk is full: free some space.")
+        rows = job.params.get("files") or [job.params]
+        host = urlsplit(str(rows[0].get("url") or "")).hostname or ""
+        return failures.why(exc, "Hugging Face" if host.endswith(("huggingface.co", "hf.co")) else host).text
 
     def _finish(self, job: Job, state: str | None) -> None:
         with self._done:
@@ -291,6 +331,8 @@ class Downloads:
                 job.data["state"] = state
             job.data["speed"], job.data["eta_s"] = 0, None
             job.data["updated_at"] = time.time()
+            if state:
+                job.data["trouble"] = ""
             if state == "done" and job.data.get("size"):
                 job.data["done"] = job.data["size"]
             self._save()
@@ -340,7 +382,7 @@ class Downloads:
         headers = dict(p.get("headers") or {})
         if have:
             headers["Range"] = f"bytes={have}-"
-        with requests.get(p["url"], headers=headers, stream=True, timeout=(15, 120), allow_redirects=True) as resp:
+        with requests.get(p["url"], headers=headers, stream=True, timeout=(15, 45), allow_redirects=True) as resp:
             if resp.status_code == 416:                 # the part file is already complete
                 resp.close()
             elif resp.status_code in (401, 403):
@@ -348,7 +390,7 @@ class Downloads:
             elif resp.status_code == 404:
                 raise DownloadError(tr("The file no longer exists at that address."), final=True)
             elif resp.status_code >= 400:
-                raise DownloadError(tr("The server answered {0}.", resp.status_code))
+                raise DownloadError(failures.of_answer(resp.status_code, what=urlsplit(p["url"]).hostname or "").text)
             else:
                 if resp.status_code == 200 and have:    # no Range support: start again
                     have = 0
@@ -364,10 +406,13 @@ class Downloads:
                             done += len(chunk)
                             job.progress(before + done)
                 if length and done < total and not resp.headers.get("Content-Encoding"):
-                    raise DownloadError(tr("Download failed."))      # cut short: the retry goes on from here
+                    raise DownloadError(tr("The connection broke half way: what has arrived is kept."))      # cut short: the retry goes on from here
         if p.get("sha256") and file_sha256(part) != p["sha256"].lower():
             part.unlink(missing_ok=True)
-            raise DownloadError(tr("The downloaded file is damaged: I download it again."))
+            again = not job.data.get("damaged")
+            job.data["damaged"] = True
+            raise DownloadError(tr("The downloaded file is damaged: I download it again.") if again
+                                else tr("The file arrives damaged every time: choose another one."), final=not again)
         part.replace(dest)
 
     # ── persistence ──────────────────────────────────────────────────────────
@@ -396,8 +441,12 @@ class Downloads:
             logger.warning("[🔄] event=downloads_state_not_saved module=%s error=%s", self.module, exc)
 
     @staticmethod
-    def _public(data: dict[str, Any]) -> dict[str, Any]:
-        return {k: v for k, v in data.items() if k not in ("params",)}
+    def _public(job: Job) -> dict[str, Any]:
+        out = {k: v for k, v in job.data.items() if k not in ("params",)}
+        out["stalled"] = job.stalled
+        if out["stalled"]:
+            out["speed"], out["eta_s"] = 0, None
+        return out
 
     # ── HTTP door ────────────────────────────────────────────────────────────
     def capabilities(self) -> dict[str, Any]:

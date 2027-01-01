@@ -19,6 +19,7 @@ from urllib.parse import parse_qsl, quote
 from .hub import Hub, HubError
 from .registry import Registry
 from .validation import SettingValueError, validate
+from hestia_common import failures
 from hestia_common.search import closest
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
@@ -142,7 +143,7 @@ class Themis:
             shared = self.shared_values(owner)
         except Exception as exc:
             logger.warning("[🔄] event=themis_archive_unreachable owner=%s error=%s", owner, exc)
-            raise ThemisError(tr("archive not reachable"), 503)
+            raise ThemisError(failures.why(exc, archive=True).text, 503)
         return {"owner": owner, "values": values, "shared": shared, "revision": self.revision}
 
     # ── module state ────────────────────────────────────────────────────────

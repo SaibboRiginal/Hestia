@@ -22,6 +22,20 @@ export function readyNow(ready: string[] | undefined, now = new Date()): string[
   };
   return [...new Set((ready ?? []).flatMap(a => [on(a, 0), on(a, 1)]))];
 }
+/** The rows of an answer, under `path` («items», «days.items» = the items of every day, '' = the answer itself). */
+export function rowsOf(data: unknown, path: string): Record<string, unknown>[] {
+  let at: unknown[] = [data];
+  for (const k of path.split('.').filter(Boolean)) at = at.flatMap(x => { const v = x && typeof x === 'object' ? (x as Record<string, unknown>)[k] : null; return Array.isArray(v) ? v : v ? [v] : []; });
+  return at.flat().filter((x): x is Record<string, unknown> => !!x && typeof x === 'object');
+}
+/** «/api/x/pieces/{id}» for one row; a list of values gives one address each, a missing one none. */
+export function filled(address: string, row: Record<string, unknown>): string[] {
+  const m = /\{(\w+)\}/.exec(address);
+  if (!m) return [address];
+  const v = row[m[1]];
+  return (Array.isArray(v) ? v : [v]).filter(x => x !== null && x !== undefined && x !== '' && typeof x !== 'object')
+    .flatMap(x => filled(address.replaceAll(m[0], encodeURIComponent(String(x))), row));
+}
 export interface Kept { data: unknown; at: number }
 interface Meta { url: string; module: string; at: number; used: number; size: number }
 
@@ -96,6 +110,9 @@ export class LocalCopy {
     m.used = Date.now();
     try { return { data: JSON.parse(text), at: m.at }; } catch { return null; }
   }
+
+  /** When the answer kept here was taken; 0 = there is none. */
+  async at(url: string): Promise<number> { await this.db; return this.meta.get(url)?.at ?? 0; }
 
   /** Keeps the answer; true when it is not the one of before. */
   async put(url: string, module: string, data: unknown): Promise<boolean> {

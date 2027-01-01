@@ -236,6 +236,6 @@ export class DayViewComponent {
   async offer(o: TodayOffer): Promise<void> {
     if (o.command) { this.metis.open(o.command, {}, o.label); return; }
     const r = await this.plugins.call(o.service || o.module, o.method || 'POST', o.path || '', { body: o.body ?? {} });
-    if (r.ok) { this.toasts.success(tr('Done')); void this.today.load(); } else this.toasts.error(tr('Did not work, try again'));
+    if (r.ok) { this.toasts.success(tr('Done')); void this.today.load(); } else this.toasts.error(r.error || tr('Error'));
   }
 }

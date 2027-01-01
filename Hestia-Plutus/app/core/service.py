@@ -685,8 +685,9 @@ class Plutus:
                      and f"_{catalog.slug(a.get('name'))}_" in name), "cash")
 
     # ── PayPal mails (pushed by Iris) ────────────────────────────────────────
-    def process_mail(self, record: dict) -> dict:
-        """One raw mail record from Archive → transaction (or ignored). Idempotent by Gmail id / PayPal id."""
+    def process_mail(self, record: dict, ask: bool = True) -> dict:
+        """One raw mail record from Archive → transaction (or ignored). Idempotent by Gmail id / PayPal id.
+        ``ask=False``: no model answers now, a mail that needs one waits."""
         payload = record.get("payload") or {}
         ref = str(payload.get("reference_id") or record.get("reference_id") or "")
         subject, body = str(payload.get("title") or ""), str(payload.get("body") or "")
@@ -696,7 +697,7 @@ class Plutus:
         parsed = paypal.parse(subject, body)
         how = "parser"
         if not parsed and paypal.looks_like_money(subject, body):
-            parsed, how = self._llm_mail(subject, body), "oracle"
+            parsed, how = self._llm_mail(subject, body) if ask else "later", "oracle"
             if parsed == "later":                    # nobody could read it now: it stays in line
                 return {"status": "later", "how": how}
         result: dict[str, Any] = {"status": "ignored", "how": how}

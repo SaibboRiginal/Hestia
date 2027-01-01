@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from . import secrets, tunnel
 from .updater import UpdateRefused, Updater
 from .service import STEPS, SetupService
+from hestia_common import failures
 from hestia_common.i18n import is_yes, t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hephaestus.setup.router")
@@ -64,6 +65,17 @@ class Passphrase(BaseModel):
     passphrase: str = Field(min_length=12)
 
 
+def bot_refusal(token: str) -> str:
+    """Why Telegram does not take this token ("" = it does, or it cannot be asked now: the bot tries by itself).
+    Asked before saving, so a wrong paste is told as such and never replaces a token that works."""
+    try:
+        status = requests.get(f"https://api.telegram.org/bot{token.strip()}/getMe", timeout=10).status_code
+    except requests.RequestException as exc:      # its text holds the address, so the token: only the kind is logged
+        logger.warning("[🔄] event=setup_telegram_unreachable error=%s", type(exc).__name__)
+        return ""
+    return tr("Telegram does not recognise this token: copy it again from @BotFather.") if status in (401, 404) else ""
+
+
 def hub_caller(hub_api_url: str):
     def call(service: str, path: str, method: str = "GET", body: dict | None = None, query: dict | None = None,
              timeout: float = 30, headers: dict | None = None) -> dict:
@@ -74,13 +86,14 @@ def hub_caller(hub_api_url: str):
             resp.raise_for_status()
         except requests.RequestException as exc:
             logger.warning("[🔄] event=setup_call_failed service=%s path=%s error=%s", service, path, type(exc).__name__)
-            raise HTTPException(status_code=502, detail=tr("It does not answer now: try again in a minute.")) from None
+            raise HTTPException(status_code=502, detail=failures.why(exc).text) from None
         routed = resp.json() or {}
         status = int(routed.get("status_code", 500))
         payload = routed.get("payload")
         if status >= 400:
             detail = payload.get("detail") if isinstance(payload, dict) else payload
-            raise HTTPException(status_code=502 if status >= 500 else status, detail=str(detail or status))
+            told = detail if isinstance(detail, str) and detail else failures.of_answer(status, payload).text
+            raise HTTPException(status_code=502 if status >= 500 else status, detail=told)
         return payload if isinstance(payload, dict) else {"payload": payload}
     return call
 
@@ -200,7 +213,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
         if req.key:
             try:
                 if not service.voice_key(req.provider, req.key):
-                    return {"status": "ok", "ok": False, "detail": tr("I couldn't save the key.")}
+                    return {"status": "ok", "ok": False, "saved": False, "detail": tr("I couldn't save the key.")}
             except secrets.SecretRefused as exc:
                 refused(exc)
         return service.echo("POST", "/api/voice/setup/test", body={"provider": req.provider}, timeout=30)
@@ -228,6 +241,8 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
     # ── Telegram ──
     @router.post("/telegram/token")
     def telegram_token(req: Token):
+        if why := bot_refusal(req.token):
+            return {"status": "ok", "ok": False, "detail": why}
         try:
             done = service.set_secrets({"TELEGRAM_BOT_TOKEN": req.token})
         except secrets.SecretRefused as exc:
@@ -254,7 +269,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
             resp = requests.request(method, f"{hub_api_url}/{path}", timeout=10)
         except requests.RequestException as exc:
             logger.warning("[🔄] event=setup_hub_unreachable path=%s error=%s", path, str(exc)[:120])
-            raise HTTPException(status_code=502, detail=tr("service not reachable, try again shortly")) from exc
+            raise HTTPException(status_code=502, detail=failures.why(exc).text) from exc
         if resp.status_code >= 400:
             detail = (resp.json() or {}).get("detail") if "json" in resp.headers.get("content-type", "") else ""
             raise HTTPException(status_code=resp.status_code, detail=str(detail or resp.status_code))

@@ -17,6 +17,7 @@ export class WardrobeSuggest extends WardrobeElement {
     .pcs .tile .ph { aspect-ratio: 1; }
     .pcs .lab { font-size: 10.5px; color: var(--text-3); text-transform: uppercase; letter-spacing: .04em; }
   `];
+  private why = '';
   constructor() { super(); this.res = undefined; this.occasion = ''; this.temp = ''; this.rain = null; this.day = ''; this.styleKey = ''; this.busy = false; }
   connectedCallback() {
     this.occasion = this.ctx?.query?.occasion || this.host?.config.get('lastOccasion', '') || '';
@@ -31,7 +32,7 @@ export class WardrobeSuggest extends WardrobeElement {
     if (this.styleKey) body.styles = [this.styleKey];
     const r = await this.host.api('POST', `${API}/suggest`, { body });
     this.busy = false;
-    this.res = r.ok ? r.data : this.res ?? null;
+    this.res = r.ok ? r.data : this.res ?? null; this.why = r.error || '';
   }
   private setOcc(k: string) {
     this.occasion = this.occasion === k ? '' : k;
@@ -70,7 +71,7 @@ export class WardrobeSuggest extends WardrobeElement {
       ${w ? html`<div class="row small muted"><hxk-icon name=${w.icon || 'cloud'} size=${15} tone=${w.rain ? 'info' : 'warning'}></hxk-icon>
           ${tr("Forecast")} ${w.place ? `${w.place}: ` : ''}${w.min_c != null ? `${w.min_c}–` : ''}${w.temp_c}°${w.condition ? `, ${w.condition}` : ''}
           ${manual ? html`<hxk-button size="sm" variant="ghost" @click=${() => { this.temp = ''; this.rain = null; this.load(); }}>${tr("Use the forecast")}</hxk-button>` : nothing}</div>` : nothing}
-      ${res === undefined ? html`<hxk-state kind="loading"></hxk-state>` : res === null ? html`<hxk-state kind="error" text=${tr("Suggestions not available right now.")}></hxk-state>`
+      ${res === undefined ? html`<hxk-state kind="loading"></hxk-state>` : res === null ? html`<hxk-state kind="error" text=${this.why || tr('Error')} @retry=${() => this.load()}></hxk-state>`
         : !res.items.length ? html`<hxk-state kind="empty" text=${res.hint || tr('No proposals.')}></hxk-state>` : html`
         <div class="grid" style="--min:300px">${res.items.map((s: any, i: number) => html`<div class="card sug">
           <div class="between"><h2 class="truncate">${s.saved ? s.name : tr("Idea {0}", i + 1)}</h2>${s.saved ? html`<hxk-badge tone="accent">${tr("saved")}</hxk-badge>` : nothing}</div>

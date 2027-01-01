@@ -16,8 +16,9 @@ from pathlib import Path
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from hestia_common.connections import ConnectError, Connections, Connector, clean_key, field
+from hestia_common.connections import ConnectError, Connections, Connector, clean_key, field, not_saved, saved_hint
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
+from hestia_common.secret_hint import SAVED
 
 logger = logging.getLogger("hecate.connections")
 
@@ -61,7 +62,7 @@ class GarminConnector(Connector):
                     "actions": actions + ([{"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]
                                           if s.get("tokens") else [])}
         if s.get("waiting_code"):
-            return {"state": "waiting", "detail": tr("Waiting for the code."),
+            return {"state": "waiting", "detail": tr("Your turn: type the code Garmin sent you."),
                     "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
                     "step": {"kind": "form", "text": tr("Garmin sent you a code (mail or SMS): type it here."),
                              "fields": [field("code", tr("Garmin code"), "text", "123456")], "submit": tr("Confirm")}}
@@ -136,9 +137,8 @@ class GmailInstant:
                                  str(self.settings.get(self.topic_key, "") or "")),
                            field("subscription", tr("Subscription"), "text", "projects/<project>/subscriptions/<sub>",
                                  str(self.settings.get(self.subscription_key, "") or "")),
-                           field("account", tr("Service account JSON") + (
-                               f" ({tr('saved: leave empty to keep it')})" if self.connections.has_key("gmail_pubsub_account") else ""),
-                               "textarea")],
+                           field("account", tr("Service account JSON"), "textarea",
+                                 saved=SAVED if self.connections.has_key("gmail_pubsub_account") else "")],
                 "submit": tr("Save and turn on")}
 
     def submit(self, values: dict) -> dict:
@@ -162,14 +162,14 @@ class GmailInstant:
             raise ConnectError(tr("Paste the service account JSON."))
         for key, value in ((self.topic_key, topic), (self.subscription_key, sub)):
             if not self.settings.put(key, value, actor="user", reason="connection card"):
-                raise ConnectError(tr("I couldn't save it: try again in a minute."))
+                raise ConnectError(not_saved(self.settings))
         self.restart()
         return {"message": tr("Gmail instant notices on.")}
 
     def turn_off(self) -> dict:
         for key in (self.topic_key, self.subscription_key):
             if not self.settings.put(key, "", actor="user", reason="connection card"):
-                raise ConnectError(tr("I couldn't save it: try again in a minute."))
+                raise ConnectError(not_saved(self.settings))
         if self.connections.has_key("gmail_pubsub_account"):
             self.connections.save_secret("gmail_pubsub_account", "")
         self.restart()
@@ -183,11 +183,12 @@ class GoogleConnector(Connector):
     CONSOLE = "https://console.cloud.google.com/apis/credentials"
 
     def __init__(self, *, state: Callable[[], dict], save_client: Callable[[dict], None], initiate: Callable[[], dict],
-                 complete: Callable[[str], None], cancel: Callable[[], None], unlink: Callable[[], None],
+                 complete: Callable[[str], None], services: Callable[[bool], dict], cancel: Callable[[], None], unlink: Callable[[], None],
                  instant: "GmailInstant | None" = None):
         self.instant, self.asking = instant, False      # asking: the form of the instant notices is open
         self._state, self._save, self._initiate, self._complete, self._cancel, self._unlink = (
             state, save_client, initiate, complete, cancel, unlink)
+        self._services = services
         self.editing = False
 
     def _client_step(self) -> dict:
@@ -196,29 +197,48 @@ class GoogleConnector(Connector):
                           tr("Enable Google Calendar API, Gmail API and Google Drive API."),
                           tr("In «Audience» press «Publish app»: left in testing, Google takes the access back after 7 days."),
                           tr("«Create credentials» → «OAuth client ID» → type «Web application»."),
-                          tr("In «Authorized redirect URIs» add exactly this address: {0}", self._back_page()),
+                          tr("In «Authorized redirect URIs» add exactly the address written below."),
                           tr("Copy the client ID and secret here, or paste the JSON file it lets you download.")],
+                "copy": [self._back_address()],
                 "link": {"label": tr("Open Google Cloud"), "url": self.CONSOLE},
-                "fields": [field("client_id", tr("Client ID"), "text", "…apps.googleusercontent.com"),
-                           field("client_secret", tr("Client secret"), "password"),
+                "fields": [field("client_id", tr("Client ID"), "text", "…apps.googleusercontent.com", hub.secret("google_client_id")),
+                           field("client_secret", tr("Client secret"), "password", saved=saved_hint(hub.secret("google_client_secret"))),
                            field("json", tr("Or the JSON file"), "textarea")],
                 "submit": tr("Save and link")}
 
     @staticmethod
-    def _back_page() -> str:
+    def _back_address() -> dict:
+        """The way back, with why it is that one: Google refuses an address of a home network."""
         from core import google_oauth
-        return google_oauth.RETURN_PAGE
+        return {"label": tr("Authorized redirect URI"), "value": google_oauth.RETURN_PAGE,
+                "why": tr("Google accepts only a public address, and I live in your home: this fixed page only brings you back here, and keeps nothing. The access stays yours.")}
+
+    @staticmethod
+    def off_words(off: dict) -> str:
+        """Which of mail, calendar and Drive do not work, in words: ``{service: {why, url}}``."""
+        from core.google_services import NAMES
+        by_why: dict[str, list[str]] = {}
+        for name in ("mail", "calendar", "drive"):
+            if off.get(name):
+                by_why.setdefault(off[name]["why"], []).append(NAMES[name])
+        words = {"api_off": lambda n: tr("Switched off in your Google Cloud project: {0}. Switch on and come back here: I notice by myself.", n),
+                 "scope": lambda n: tr("Not allowed on Google's page: {0}. Press «Link again» and allow everything.", n),
+                 "access": lambda n: tr("Google refuses: {0}. Press «Link again».", n)}
+        return " ".join(words[w](", ".join(names)) for w, names in by_why.items() if w in words)
 
     def _linked(self, s: dict) -> dict:
-        trouble, extra = self._mail_words(str(s.get("mail_trouble") or "")), []
-        words = [trouble or tr("Connected.")]
-        if self.instant and not trouble:
+        from core.google_services import NAMES
+        off, extra = s.get("services_off") or {}, []
+        words = [self.off_words(off) or tr("Mail, calendar and Drive work.")]
+        if self.instant and "mail" not in off:
             on = self.instant.on()
             words.append(self.instant.detail())
             extra = [{"id": "instant", "label": tr("Change instant notices") if on else tr("New emails at once (optional)"), "icon": "zap"}]
             if on:
                 extra.append({"id": "instant_off", "label": tr("Turn off instant notices"), "icon": "x"})
         return {"state": "connected", "detail": " ".join(w for w in words if w), "step": None,
+                "links": [{"label": tr("Switch on {0}", NAMES[name]), "url": o["url"]} for name, o in off.items() if o.get("url")],
+                "watch": bool(off),
                 "actions": [{"id": "again", "label": tr("Link again"), "icon": "refresh"}, *extra,
                             {"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"},
                             {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}]}
@@ -236,36 +256,42 @@ class GoogleConnector(Connector):
         web = s.get("public_redirect")
         if s.get("pending"):
             paste = [] if web else [field("code", tr("Address of the last page"))]
-            return {"state": "waiting", "detail": tr("Waiting for Google."),
+            return {"state": "waiting", "detail": tr("Your turn: choose the account on Google's page."),
                     "actions": [{"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"},
                                 {"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
-                    "step": {"kind": "wait", "url": s.get("auth_url") or "",
-                             "text": tr("On Google's page choose the account and grant access: this updates by itself."),
+                    "step": {"kind": "wait", "url": s.get("auth_url") or "", "open": tr("Open Google's page"),
+                             "text": tr("Choose your account in Google's tab and grant access. If you closed that tab, open it again from here."),
                              "guide": [tr("If Google says it has not verified the app: «Advanced», then «Go to {assistant}». The app is yours.")]
-                             + [tr("At the end you come back here by yourself.")] if web else [
-                                 tr("If Google says it has not verified the app: «Advanced», then «Go to {assistant}». The app is yours."),
+                             + ([tr("At the end you come back here by yourself.")] if web else [
                                  tr("On another computer or on the phone the last page does not open, or says that something is missing: it is normal."),
-                                 tr("Copy the address of that last page and paste it here.")],
-                             "fields": paste, "submit": tr("Confirm") if paste else ""}}
+                                 tr("Copy the address of that last page and paste it here.")]),
+                             **self._mismatch(web), "fields": paste, "submit": tr("Confirm") if paste else ""}}
         err = str(s.get("error") or "")
-        return {"state": "not_connected", "detail": self._why(err),
+        return {"state": "not_connected", "detail": str(s.get("failure") or "") or self._why(err),
                 "actions": [{"id": "client", "label": tr("Change Google Cloud access"), "icon": "edit"}],
-                "step": {"kind": "form", "text": tr("Google's page opens: choose the account and grant access."),
+                "step": {"kind": "form", "text": tr("Google's page opens in a new tab: choose the account there and grant access."),
                          "guide": [] if web else [
                              tr("Your Google Cloud access is of the old type: from another computer or from the phone the last page has to be copied by hand."),
                              tr("With one of type «Web application» you come back here by yourself: «Change Google Cloud access» tells how, once.")],
-                         "fields": [], "submit": tr("Link Google")}}
+                         **self._mismatch(web), "fields": [], "submit": tr("Link Google")}}
 
-    @staticmethod
-    def _mail_words(trouble: str) -> str:
-        """The calendar works and the mail does not: the card says the same thing as the notice."""
-        return {"scope": tr("The calendar works, the mail does not: press «Link again» and on Google's page also allow reading your email."),
-                "api_off": tr("The calendar works, the mail does not: turn on Gmail API in your Google Cloud project."),
-                "access": tr("The calendar works, the mail does not: press «Link again».")}.get(trouble, "")
+    def _mismatch(self, web: bool) -> dict:
+        """Google shows «redirect_uri_mismatch» on its own page and never comes back: what to do is told here before."""
+        if not web:
+            return {}
+        return {"help": {"label": tr("Google says «Error 400: redirect_uri_mismatch»?"),
+                         "text": tr("Your Google client does not know this address yet. In Google Cloud open the client, add it to «Authorized redirect URIs», save, wait a few minutes and try again. If «Authorized redirect URIs» is not there, the client is of the old type: create one of type «Web application»."),
+                         "copy": [self._back_address()], "link": {"label": tr("Open Google Cloud"), "url": self.CONSOLE}}}
 
     def test(self) -> dict:
-        out = super().test()
-        return {**out, "ok": out["ok"] and not self._state().get("mail_trouble")}
+        """«Test» tries mail, calendar and Drive one by one."""
+        from core.google_services import NAMES
+        s = self._state()
+        if not s.get("linked"):
+            return super().test()
+        off = self._services(True)
+        facts = [tr("{0}: works", n) if k not in off else tr("{0}: does not work", n) for k, n in NAMES.items()]
+        return {"ok": not off, "detail": self.off_words(off) or tr("Mail, calendar and Drive work."), "facts": facts}
 
     @staticmethod
     def _why(error: str) -> str:
@@ -277,8 +303,9 @@ class GoogleConnector(Connector):
         return tr("Google does not accept the saved access: link it again.")
 
     def submit(self, values: dict) -> dict:
-        if values.get("code"):               # Google's answer, brought back by its page or pasted
-            self._complete(str(values["code"]))
+        # ``back`` = Google's answer brought by its page, always a query with its proof; ``code`` = pasted by the owner.
+        if values.get("back") or values.get("code"):
+            self._complete("?" + str(values["back"]).lstrip("?") if values.get("back") else str(values["code"]))
             self.editing = False
             return {"message": tr("Google linked.")}
         if self.asking and self.instant:
@@ -288,6 +315,8 @@ class GoogleConnector(Connector):
         if not self._state().get("client_set") or self.editing:
             if not any(str(values.get(k) or "").strip() for k in ("client_id", "json")):
                 raise ConnectError(tr("Type the client ID and secret, or paste the JSON file."))
+            if str(values.get("client_id") or "").strip() == hub.secret("google_client_id") and not str(values.get("client_secret") or "").strip():
+                values = {**values, "client_secret": hub.secret("google_client_secret")}      # the saved one stays
             self._save(values)
             self.editing = False
         out = self._initiate()
@@ -401,7 +430,8 @@ class OutlookConnector(Connector):
                 "link": {"label": tr("Open Microsoft Entra"), "url": self.PORTAL},
                 "fields": [field("client_id", tr("Client ID"), "text", "00000000-0000-0000-0000-000000000000", cid),
                            field("tenant", tr("Tenant"), "text", "common", tenant if cid else ""),
-                           field("client_secret", tr("Client secret (only for a work app)"), "password")],
+                           field("client_secret", tr("Client secret (only for a work app)"), "password",
+                                 saved=saved_hint(self.connections.secret("outlook_client_secret")))],
                 "submit": tr("Save and link")}
 
     def state(self) -> dict:
@@ -413,15 +443,16 @@ class OutlookConnector(Connector):
                 self.flow = {}
                 return {"state": "connected", "detail": tr("Connected."), "step": None, "actions": self._actions()}
             if out.get("status") == "pending":
-                return {"state": "waiting", "detail": tr("Waiting for Microsoft."),
+                return {"state": "waiting", "detail": tr("Your turn: type the code on Microsoft's page."),
                         "actions": [{"id": "cancel", "label": tr("Cancel"), "icon": "x"}],
                         "step": {"kind": "wait", "url": self.flow.get("verification_url") or "", "code": self.flow.get("user_code") or "",
+                                 "open": tr("Open Microsoft's page"),
                                  "text": tr("Open Microsoft's page, type this code and grant access: this updates by itself."),
                                  "fields": [], "submit": ""}}
             self.flow = {}
             if out.get("error"):
                 return {"state": "not_connected", "detail": "", "actions": self._actions(),
-                        "step": {"kind": "form", "text": tr("Microsoft's sign-in did not end: try again."), "fields": [],
+                        "step": {"kind": "form", "text": str(out["error"]), "fields": [],
                                  "submit": tr("Link Outlook")}}
         if not has_client or self.editing:
             return {"state": "not_connected", "detail": "", "step": self._client_step(),
@@ -494,7 +525,7 @@ class ExternalMcpConnector(Connector):
     def _put(self, rows: list[dict]) -> None:
         from core import outbound
         if not self.settings.put(outbound.SERVERS, rows, actor="user", reason="connection card"):
-            raise ConnectError(tr("I couldn't save it: try again in a minute."))
+            raise ConnectError(not_saved(self.settings))
 
     def _form(self) -> dict:
         return {"kind": "form", "text": tr("Give it a short name (letters, numbers, _), its address and, if it asks for one, its key."),

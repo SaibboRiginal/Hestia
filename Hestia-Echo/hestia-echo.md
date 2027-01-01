@@ -40,6 +40,12 @@ for every client. Built like Oracle a blocchi: named providers, chains, uses dec
   The first ready step is used; a step out of quota (429) is skipped until its reset (`Retry-After` or
   `echo.chains.cooldown`), «Try again now» clears it. Defaults: `listen` (Whisper locale small → Groq
   whisper-large-v3-turbo), `listening-precise`, `voice` (Kokoro if_sara → Piper it_IT-paola-medium), `voice-natural`.
+- **Limits** `echo.service_limits` (`core/limits.py`, 2026-12-31): how far each cloud service may be used, set on its card
+  (`<hxk-limits>`), never on a model or a voice. Groq tells the requests of the day (`x-ratelimit-*` headers), ElevenLabs
+  the characters of its billing month (`/user/subscription`, read at most every 10 minutes, only when needed; a key
+  without «User: read» = counted here); the others count minutes and characters of this month from the usage rows. At
+  the limit the step is skipped (`limit`), as when its quota ends (`quota`); a number that is not known never stops
+  a service. ElevenLabs' 401 `quota_exceeded` is a quota, not a wrong key.
 - **Uses** `echo.usecases`: every module declares its uses in Hub capabilities `voice_usecases`
   (`hestia_common.voice_usecases.usecase(id, label, direction=, chain=, help=, mode=)`); the page chooses chain and
   mode per use. Undeclared uses still work on the default chain of their direction and are listed as «not declared».
@@ -120,7 +126,7 @@ never changes.
 
 `echo.providers`, `echo.chains`, `echo.usecases`, `echo.mode`, `echo.external.provider`, `echo.external.model`,
 `echo.external.fallback`, `echo.language` (auto = follow the conversation), `echo.voice.max_chars` (1200), `echo.listening.max_seconds` (600),
-`echo.live.silence_ms` (1250), `echo.chains.cooldown` (60 min), `echo.audio.space_mb` (2048),
+`echo.live.silence_ms` (1250), `echo.chains.cooldown` (60 min), `echo.service_limits`, `echo.audio.space_mb` (2048),
 `echo.audio.generated_days` (30), `echo.pricing`; group «Your voice»: `echo.voiceprint.threshold` (0.45),
 `echo.voiceprint.uses` (`["webui.live.listening"]`), `echo.dictionary.confirmations` (2).
 
@@ -141,6 +147,7 @@ never changes.
 | PUT | `/blocks/{providers\|chains\|usecases}` | the page's edit, stored through Themis |
 | POST | `/providers/{name}/key` | `{key}` typed on a provider's card (empty = removed): `ECHO_KEY_<NAME>` through Hephaestus, used at once, never returned |
 | POST | `/providers/{name}/retry` | forget the quota state |
+| GET, PUT | `/providers/{name}/limits` | how far a service may be used `{limits: {windows[{id, unit, label, used, max, limit, resets_at}], note}}` ({} = an engine of the house) · write `{limits: {id: number \| null}}` |
 | GET | `/usage?days=`, `/recent` | use and cost |
 | GET | `/audio`, `/audio/{id}?format=`, `/audio-for?ref_id=` | kept audio (list with space, one, the one of a message) |
 | DELETE | `/audio/{id}`, `/audio?notification_id=\|message_id=` | delete one; drop regenerable audio of a removed notification |
@@ -229,3 +236,5 @@ Page review (2026-11-28, `docs/work/2026-11-28-page-by-page-review`): the Voice 
 `voice_dictionary` answers a `note` (which words are in use, after how many corrections one enters); the area names the dictionary of the owner's words.
 
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Setup catalog: `free` marks the cloud services with a free part without a card (Groq, ElevenLabs), listed first; Groq is not offered as a voice outside English; other speech programs are not suggested on a small computer.
+
+**2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: when no voice answers, one reason per service (key missing, limit used up, still downloading). A saved key goes to the page as its last four characters (`key_hint`); a refused one stays in its field. Sizes from the SDK. The page tries a key right after saving it (`/setup/test`): a wrong one is told beside its field.

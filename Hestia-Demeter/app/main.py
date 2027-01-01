@@ -364,7 +364,7 @@ def _plan(date: str = "", slot: str = "", text: str = "", out: bool = False, peo
 
 def _ideas(date: str = "", slot: str = "", wish: str = "", again: bool = False) -> dict:
     got = table.ideas(date, slot, wish=wish, again=again)
-    lines = [] if got["options"] else [tr("No idea right now, try again in a moment.")]
+    lines = [] if got["options"] else [tr("No idea came this time: ask me again, maybe with a wish (fish, quick, something light).")]
     return {**got, "display": display(IDEAS_FOR[got["slot"]](), lines=lines, items=[
         item(o["text"], [f"{o['kcal']} kcal" if o["kcal"] else "", tr("{0} g protein", o["protein"]) if o["protein"] else ""]) for o in got["options"]],
         actions=[action(o["text"], "food_plan", {"date": got["date"], "slot": got["slot"], "text": o["text"]}) for o in got["options"]])}

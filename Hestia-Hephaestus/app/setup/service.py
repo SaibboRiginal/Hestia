@@ -108,6 +108,7 @@ class SetupService:
     def state(self) -> dict[str, Any]:
         saved = self._load()
         telegram = {"token": secrets.is_set(self.repo, "TELEGRAM_BOT_TOKEN"),
+                    "token_hint": secrets.hint(self.repo, "TELEGRAM_BOT_TOKEN"),
                     "owner": secrets.is_set(self.repo, "ALLOWED_USER_ID")}
         return {
             "completed": bool(saved.get("completed_at")),
@@ -119,7 +120,8 @@ class SetupService:
             "hardware": self.hardware(),
             "telegram": {**telegram, "linked": telegram["token"] and telegram["owner"],
                          "code_active": self._code_active()},
-            "backup": {"passphrase": secrets.is_set(self.repo, "HESTIA_BACKUP_PASSPHRASE")},
+            "backup": {"passphrase": secrets.is_set(self.repo, "HESTIA_BACKUP_PASSPHRASE"),
+                       "hint": secrets.hint(self.repo, "HESTIA_BACKUP_PASSPHRASE")},
         }
 
     def mark(self, step: str = "", later: bool = False, completed: bool = False, **extra) -> dict[str, Any]:

@@ -3,11 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { UI, DialogService, ToastService } from '../../ui';
-import { locale, tr, TrPipe } from '../../core/i18n';
+import { tr, TrPipe } from '../../core/i18n';
+import { canRetry, downloadLine } from '../../core/progress';
+import { whyNot } from '../../core/why';
 
 export interface DownloadRow {
   module: string; id: string; what: string; source: string; size: number; done: number;
   speed: number; eta_s: number | null; state: 'queued' | 'running' | 'paused' | 'done' | 'error'; error: string;
+  stalled?: boolean; trouble?: string;
 }
 
 const STATE: Record<DownloadRow['state'], { label: string; icon: string; tone: string }> = {
@@ -19,13 +22,6 @@ const STATE: Record<DownloadRow['state'], { label: string; icon: string; tone: s
 };
 const SOURCE: Record<string, string> = { ollama: tr('Model'), whisper: tr('Listening'), http: tr('File'), docker: tr('Program') };
 const ORDER: DownloadRow['state'][] = ['running', 'queued', 'paused', 'error', 'done'];
-
-/** Bytes in Italian: «3,1 GB», «420 MB». */
-export function bytes(n: number): string {
-  if (n >= 1e9) return (n / 1e9).toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' GB';
-  if (n >= 1e6) return Math.round(n / 1e6) + ' MB';
-  return Math.max(1, Math.round(n / 1e3)) + ' kB';
-}
 
 /**
  * «Download» (docs/work/2026-10-30-one-click-setup §4.3): everything Hestia downloads — Oracle's models, Echo's voices —
@@ -63,6 +59,7 @@ export function bytes(n: number): string {
                 }
               </div>
               <div class="acts">
+                @if (d.state === 'running' && canRetry(d)) { <button hx-btn size="sm" icon="refresh" (click)="op(d, 'retry')">{{ "Try again" | tr }}</button> }
                 @switch (d.state) {
                   @case ('running') { <button hx-btn size="sm" variant="ghost" icon="pause" (click)="op(d, 'pause')">{{ "Pause" | tr }}</button> }
                   @case ('queued') { <button hx-btn size="sm" variant="ghost" icon="pause" (click)="op(d, 'pause')">{{ "Pause" | tr }}</button> }
@@ -84,7 +81,7 @@ export function bytes(n: number): string {
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 18px 24px 32px; display: flex; flex-direction: column; gap: 12px; }
+    .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 12px; }
     .center { display: grid; place-items: center; padding: 40px; }
     .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 860px; }
     .row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
@@ -98,7 +95,7 @@ export function bytes(n: number): string {
     .bar.paused span { background: var(--warning); }
     .acts { display: flex; gap: 4px; flex-shrink: 0; }
     .note { display: flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--text-3); }
-    @media (max-width: 720px) { .body { padding: 14px 12px 28px; } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; } }
+    @media (max-width: 720px) { .body { padding: 14px 12px var(--foot-inset, 28px); } .row { flex-wrap: wrap; } .acts { width: 100%; justify-content: flex-end; } }
     @media (max-width: 520px) { .lbl { display: none; } }
   `],
 })
@@ -131,7 +128,7 @@ export class DownloadsPageComponent {
       this.offline.set(r.offline || []);
       this.error.set('');
     } catch (e: any) {
-      if (this.rows() === null) this.error.set(e?.error?.detail || tr('{assistant} doesn\'t answer: I\'ll retry shortly.'));
+      if (this.rows() === null) this.error.set(`${whyNot(e)} ${tr('I keep trying by myself.')}`);
     }
   }
 
@@ -139,21 +136,14 @@ export class DownloadsPageComponent {
   source(d: DownloadRow) { return SOURCE[d.source] || d.source; }
   pct(d: DownloadRow) { return d.size ? Math.min(100, (100 * d.done) / d.size) : 0; }
 
-  detail(d: DownloadRow): string {
-    if (d.state === 'error') return d.error || tr('Failed.');
-    if (d.state === 'done') return d.size ? bytes(d.size) : tr('Ready.');
-    const parts = [d.size ? tr('{0} of {1}', bytes(d.done), bytes(d.size)) : this.state(d).label];
-    if (d.state === 'running' && d.speed) parts.push(`${bytes(d.speed)}/s`);
-    if (d.state === 'running' && d.eta_s) parts.push(d.eta_s < 60 ? tr('less than a minute') : tr("{0} min left", Math.round(d.eta_s / 60)));
-    if (d.state === 'paused') parts.push(tr('paused'));
-    return parts.join(' · ');
-  }
+  detail(d: DownloadRow): string { return downloadLine(d); }
+  canRetry = canRetry;
 
   async op(d: DownloadRow, op: string) {
     try {
       await firstValueFrom(this.http.post(`/api/webui/downloads/${encodeURIComponent(d.module)}/${op}`, { id: d.id }));
     } catch (e: any) {
-      this.toasts.error(e?.error?.detail || tr('It did not work, try again shortly.'));
+      this.toasts.error(whyNot(e));
     }
     await this.load();
   }
