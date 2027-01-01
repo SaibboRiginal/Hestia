@@ -9219,7 +9219,7 @@ paths:
       servers:
         - url: http://localhost:19010
       responses:
-        "200": {description: "{on, url, app_link? (the phone app already pointing here), phase (start|download|address|ready|error), detail?}"}
+        "200": {description: "{on, url, app_link? (the phone app already pointing here), first_time? (where a new device is approved, for the assistant), phase (start|download|address|ready|error), detail?}"}
     post:
       tags: [Hephaestus]
       summary: "Turn the Cloudflare quick tunnel to the WebUI on or off; on answers at once, a thread downloads the cloudflared image (a job in Download) and starts it, GET tells the phase"
