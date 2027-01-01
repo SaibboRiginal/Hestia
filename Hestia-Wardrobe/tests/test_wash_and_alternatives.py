@@ -106,3 +106,13 @@ def test_the_brand_comes_first(wd):
         _piece(wd, name, "shirt", brand=brand)
     assert [p["name"] for p in wd.pieces(sort="name")["items"]] == ["Zulu", "Alpha", "Aaa"]
     assert wd.find_piece("Zed Alpha")["name"] == "Alpha"
+
+
+def test_a_category_of_the_owner_with_its_picture_takes_the_items(wd):
+    a = wd.save_piece({"name": "Long sleeve tee", "category": "tshirt"})
+    rows = [*wd.vocab("category"), {"label": "Long sleeves", "parent": "top", "kind": "garment", "slot": "top", "picture": a["id"]}]
+    mine = next(c for c in wd.set_vocabulary("category", rows) if c["label"] == "Long sleeves")
+    assert mine["picture"] == a["id"]
+    wd.bulk([a["id"]], {"category": mine["key"]})
+    p = wd.piece_detail(a["id"])
+    assert (p["category"], p["subcategory"]) == ("top", mine["key"])

@@ -344,9 +344,11 @@ class Wardrobe:
         return {"id": id, "deleted": True, "name": called(p)}
 
     def bulk(self, ids: list[str], changes: dict) -> dict:
-        allowed = {k: v for k, v in changes.items() if k in ("status", "location", "favorite", "condition")}
+        allowed = {k: v for k, v in changes.items() if k in ("status", "location", "favorite", "condition", "category")}
+        if "category" in allowed:
+            allowed["subcategory"] = ""          # the category given is already the most specific one
         if not allowed:
-            raise Invalid(tr("nothing to change (status, location, favorite, condition)"))
+            raise Invalid(tr("nothing to change (status, location, favorite, condition, category)"))
         done = []
         for pid in ids:
             if self.store.get("piece", pid):

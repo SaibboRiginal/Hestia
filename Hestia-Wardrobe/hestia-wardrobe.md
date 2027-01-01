@@ -167,6 +167,15 @@ Reminder rows are never exported. Settings travel through Themis.
   button opens it in another tab.
 - «Vocabularies» is now «Categories, colours and more», opened from «All items» and out of the side bar; «Suitcases and lists» says what it is for.
 
+## First page and categories (2027-01-01, same dossier §3.6 and §3.8)
+
+- «Which item do you start from?»: a sliding row of categories with a picture, then the items; a tap on an item is only for its outfits, a
+  small link opens its own page. Computer and tablet: two rows always in sight, its outfits and the other ones by season. Phone: the
+  outfits come up in the shared window (`hxk-dialog`) over the whole screen.
+- Clothes are grouped by subcategory, shoes and accessories by category. The owner creates and edits them in «Categories, colours and more»;
+  `picture` of a category = the item whose photo stands for it, empty = the item whose name says the category best (`picture()` in `util.ts`).
+  «All items» → «Select» → «Move to a category» moves many at once (`POST /pieces/bulk` with `category`).
+
 ## Telegram card (`display`)
 Tools `wardrobe_summary` and `wardrobe_suggest` return a `display` card: the summary lines with laundry and forgotten pieces; outfit ideas (pieces and the first reason) with one «Metto …» button per idea (`wardrobe_log_worn` with the outfit or its pieces) and «More ideas». Built with `hestia_common.display`; Hestia-MCP keeps it only for Telegram (docs/work/2026-10-23-telegram-from-scratch §6).
 

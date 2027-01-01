@@ -497,7 +497,7 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   what people ask for (tunnel, Cloudflare, link, URL, phone, app), those of `machines_*` say they are only for other computers.
   With the address there is also `app_link` = `<url>/connect`, the site's door to the phone app, and `first_time`, where a new device is approved (read by the assistant, with the page named in the owner's language). `GET /api/setup/address` →
   `{lan_ip}` (this machine's number in the home network, read by the WebUI for the app; never offered as a link).
-- **Aggiorna Hestia** (`setup/updater.py`, P6): versions = git tags `vX.Y.Z`; channel Themis
+- **Aggiorna Hestia** (`setup/updater.py`, P6): versions = git tags `vX.Y.Z` (`vX.Y.0` official, higher patch numbers = intermediate builds made by `.github/workflows/images.yml` after every merge on main, same treatment here); channel Themis
   `hephaestus.update.channel` (`stable` newest tag · `news` `origin/main`). `GET /api/setup/update` (installed,
   channel, available with notes, job, history, previous, blocked) · `POST update/check` · `POST update/apply {ref?}` ·
   `POST update/back` · `POST update/answer {answer}` (the Hermes question «Installo?») · `POST update/daily` (agenda
@@ -508,8 +508,12 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   containers: image change → pull `ghcr.io/saibboriginal/hestia:<svc>-<ver>` when the container runs a ready-made
   image, else Docker SDK build from the compose `build` (read as text), then `recreate_with_env(image=…)`; others
   restart; health through the Hub; any error/unhealthy → previous commit and previous images, restart, notice.
-  Hephaestus restarts itself last; its own image change, and new container settings in
-  `docker-compose.global.yml` (comments aside), are left to the installer: the final notice says to run it with `--update`. MCP tools `updates_status`,
+  What is inside an image (pages, libraries: `deployer.in_image`, read from the Dockerfile) is compared with the version
+  of the image each module runs, so a module left behind catches up. Hephaestus restarts itself last. New container settings in `docker-compose.global.yml` (comments aside), a new module
+  and a new image of Hephaestus go through `docker compose up -d --no-deps` of a throwaway `docker:28-cli` container,
+  when the install runs ready-made images; a copy built from the code is told to run the installer with `--update`.
+  «Back» uses the images still on the disk (`previous_images` in the state); after an update the ready-made images that
+  no container uses and that are not of the version before are deleted. MCP tools `updates_status`,
   `updates_install`, `updates_rollback` (Telegram «Updates»).
 
 

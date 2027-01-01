@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 2.0 |
+| **Version** | 2.1 |
 | **Source** | user via external chat (test of 1.2.0, points 26c, 62b-62f, wardrobe fields of 79; go of 2027-01-01) |
 | **Status** | In progress |
 
@@ -59,6 +59,10 @@ outfits of the chosen item and the other outfits by season. The page of an item 
 ### 3.7 Words
 «Vocabularies» → «Categories, colours and more», reached from «All items», no longer in the side bar; «Suitcases and lists» says in
 one sentence what it does.
+
+### 3.8 Categories with a picture
+The owner creates, renames and orders the categories (page «Categories, colours and more») and chooses the picture of each among the
+photos of his items; without a choice it is the photo of the item whose name says the category best. Many items move to a category at once.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: add what he bought without typing; know what is clean.

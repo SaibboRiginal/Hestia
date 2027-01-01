@@ -28,7 +28,7 @@ inside a throwaway `python:3.12-slim` container: random `HESTIA_DB_PASSWORD` on 
 |---|---|
 | none, `--update`, `--repair` / `-Update`, `-Repair` | install, or resume / repair / update an existing one |
 | `--dir PATH` / `-Dir PATH` | install folder |
-| `--channel stable` (default for a new install; a re-run keeps the channel in use) / `latest` | latest release with ready-made images · latest code on `main`, built locally |
+| `--channel stable` (default for a new install; a re-run keeps the channel in use) / `latest` | newest version with ready-made images, intermediate builds included (one after every finished change) · latest code on `main`, built locally |
 | `--lang en\|it` / `-Lang en\|it` | language of the messages; default the computer's (Italian when it is in Italian, otherwise English); `HESTIA_LANG` does the same for `irm \| iex` |
 | `--uninstall` / `-Uninstall` | stop and remove the containers, data kept; add `--purge` / `-Purge` (type DELETE, or the word in your language) to delete data too. What was downloaded (modules, models, voices) stays, and a new install uses it again; `--downloads` / `-Downloads` deletes that as well |
 | `--dry-run` / `-DryRun`, `--no-browser` / `-NoBrowser` | print the steps only · do not open the browser |

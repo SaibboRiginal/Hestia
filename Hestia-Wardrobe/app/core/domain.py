@@ -448,6 +448,8 @@ def vocabulary(name: str, values: list[dict]) -> list[dict]:
                     item[k] = _int(v[k], 1, 5)
             if v.get("wash_after") not in (None, ""):
                 item["wash_after"] = _int(v["wash_after"], 0, 99)
+            if v.get("picture"):                       # the item whose photo stands for the category
+                item["picture"] = _text(v["picture"], 64)
         if name == "color" and v.get("hex") and _HEX.match(str(v["hex"])):
             item["hex"] = str(v["hex"]).lower()
         out.append(item)

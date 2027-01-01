@@ -48,6 +48,8 @@ class FakeBox:
     def __init__(self, name):
         self.name = name
         self.restarts = 0
+        self.attrs = {"Config": {"Image": name.replace("_", "-")}}
+        self.image = type("Image", (), {"id": f"id:{name}", "tags": []})()
 
     def restart(self, timeout=30):
         self.restarts += 1
@@ -178,3 +180,67 @@ def test_a_copy_newer_than_the_last_version_is_not_taken_back(repos, tmp_path):
     assert u.check()["available"] is None
     commit(origin, {"Hestia-Oracle/app/main.py": "v4\n"}, "four", "v1.2.0")
     assert u.check()["available"]["ref"] == "v1.2.0"
+
+
+def test_changed_and_new_modules_are_read_from_the_compose_file(repos, tmp_path):
+    """Comments and the shared sections do not count; a module that was not there is «new»."""
+    origin, install = repos
+    head = "services:\n  oracle:\n    ports: [1]   # a\n  hub:\n    ports: [2]\n"
+    commit(origin, {"docker-compose.global.yml": head + "volumes:\n  data:\n"}, "three", "v1.2.0")
+    commit(origin, {"docker-compose.global.yml": head.replace("# a", "# b").replace("[2]", "[3]")
+                    + "  fresh:\n    ports: [4]\nvolumes:\n  more:\n"}, "four", "v1.2.1")
+    u = make(install, tmp_path)
+    u._git("fetch", "--tags", "origin")
+    u._git("checkout", "-q", "v1.2.1")
+    assert u._compose_changes("v1.2.0") == ({"hub"}, ["fresh"])
+
+
+class FakeImages:
+    def __init__(self, names):
+        self.all = {n: type("Image", (), {"id": f"id:{n}", "tags": [n]})() for n in names}
+
+    def list(self, name=None):
+        return list(self.all.values())
+
+    def remove(self, name):
+        del self.all[name]
+
+
+def test_only_images_in_use_and_of_the_version_before_stay(tmp_path):
+    names = [f"{up.IMAGES}:{n}" for n in ("hub-1.2.0", "webui-1.2.1", "webui-1.2.2", "webui-1.2.3", "ollama-cpu-arm64")]
+    client = type("Docker", (), {})()
+    client.images = FakeImages(names)
+    boxes = [type("Box", (), {"attrs": {"Image": f"id:{n}"}})() for n in (names[0], names[3])]
+    client.containers = type("Boxes", (), {"list": staticmethod(lambda all=False: boxes)})()
+    up.Updater._drop_old_images(client, {names[2]})
+    assert sorted(client.images.all) == sorted([names[0], names[2], names[3], names[4]])
+
+
+def test_pages_and_libraries_are_in_the_image_the_code_is_not(tmp_path):
+    """Updated by the button of 1.2.0, the modules kept their old pages: a restart does not bring them."""
+    for name, lines in {"Hestia-Hub": "COPY Hestia-Shared/webui-sdk/src ./src\nCOPY Hestia-Hub/ui/ /ui/\n"
+                                      "COPY --from=ui /x /ui\nCOPY Hestia-Hub/requirements.txt /code/r.txt\n"
+                                      "COPY Hestia-Shared/hestia_common /c\nCOPY Hestia-Hub/src /code/src\n",
+                        "Hestia-WebUI": "COPY Hestia-WebUI/app/ ./app/\nCOPY Hestia-Shared/hestia_common /c\n"}.items():
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "Dockerfile").write_text("FROM x\n" + lines)
+    inside = lambda svc, f: up.deployer.in_image(tmp_path, svc, [f])
+    for f in ("Hestia-Hub/ui/src/a.ts", "Hestia-Shared/webui-sdk/src/a.ts", "Hestia-Hub/requirements.txt", "Hestia-Hub/Dockerfile"):
+        assert inside("hub", f), f
+    for f in ("Hestia-Hub/src/main.py", "Hestia-Shared/hestia_common/i18n.py", "Hestia-Hub/hestia-hub.md", "Hestia-Scout/ui/a.ts"):
+        assert not inside("hub", f), f
+    assert inside("webui", "Hestia-Shared/hestia_common/a.json") and inside("webui", "Hestia-WebUI/app/a.cs")
+
+
+def test_a_module_left_behind_is_compared_with_its_own_image(repos, tmp_path):
+    origin, install = repos
+    commit(origin, {"Hestia-Hub/Dockerfile": "FROM x\nCOPY Hestia-Hub/ui/ /ui/\n"}, "three", "v1.2.0")
+    commit(origin, {"Hestia-Hub/ui/a.ts": "new page\n"}, "four", "v1.2.1")
+    commit(origin, {"Hestia-Oracle/app/main.py": "v9\n"}, "five", "v1.2.2")
+    u = make(install, tmp_path)
+    u._git("fetch", "--tags", "origin")
+    u._git("checkout", "-q", "v1.2.2")
+    dock = FakeDocker(["hub"])
+    assert u._in_image(dock, {"hub"}, "v1.2.1") == set()
+    dock.boxes["hestia_hub"].attrs["Config"]["Image"] = f"{up.IMAGES}:hub-1.2.0"
+    assert u._in_image(dock, {"hub"}, "v1.2.1") == {"hub"}

@@ -338,7 +338,7 @@ def create_setup_router(repo: Path, data_dir: Path, hub_api_url: str, *, channel
             out = tunnel.start(wait=15) if req.on else tunnel.stop()
         except Exception as exc:
             logger.warning("[🔄] event=setup_tunnel_failed on=%s error=%s", req.on, str(exc)[:200])
-            raise HTTPException(status_code=502, detail=tr("I couldn't change the link from outside home: check that Docker is on and try again."))
+            raise HTTPException(status_code=502, detail=tr("I couldn't change the link from outside home: the program that makes it does not answer."))
         service.mark("away")
         return {"status": "ok", **out}
 
