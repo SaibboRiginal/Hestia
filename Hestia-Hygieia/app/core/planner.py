@@ -311,7 +311,7 @@ class Day:
             done = logged.get(s["id"])
             out.append({"step_id": s["id"], "order": s.get("order") or 0, "label": self._step_name(s),
                         "product": {"id": p["id"], "name": p.get("name"), "brand": p.get("brand"),
-                                    "status": p.get("status"), "favorite": bool(p.get("favorite"))} if p else None,
+                                    "status": p.get("status"), "favorite": bool(p.get("favorite")), "photo": p.get("photo_thumb") or p.get("photo")} if p else None,
                         "amount": s.get("amount") or "", "wait_seconds": int(s.get("wait_seconds") or 0),
                         "optional": bool(s.get("optional")), "note": s.get("note") or "",
                         "cadence": norm_cadence(s["cadence"]) if s.get("cadence") else None,
