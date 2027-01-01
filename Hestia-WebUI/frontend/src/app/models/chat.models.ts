@@ -15,6 +15,8 @@ export interface ChatMessage {
   notices?: ChatNotice[];
   /** Oracle offline: id of the queued message this placeholder waits for (SPEC oracle-offline). */
   queuedId?: number;
+  /** Files sent with this message: the pictures are shown in the bubble (only while this page is open). */
+  files?: { name: string; url?: string }[];
   /** hx-icon drawn before a user bubble (paperclip = file, zap = command); never an emoji in the text. */
   icon?: string;
   /** The answer failed: drawn with an alert icon in the danger colour. */
@@ -80,6 +82,22 @@ export interface ThinkingMetadata {
   ok?: boolean;
   result_count?: number;
   duration_ms?: number;
+  /** What was asked to the tool, without the plumbing. */
+  asked?: Record<string, string>;
+  /** The answer as the model read it (cut): only at the most detailed level. */
+  result?: string;
+  /** It changed something. */
+  writes?: boolean;
+  /** What it found, in plain words, with where it lives on the site (Oracle `tool_steps`). */
+  shows?: Shows;
+}
+
+/** A page of the site: `module` only when it is not the one of the service that answered. */
+export interface Place { page: string; params?: Record<string, string>; module?: string; }
+export interface Thing { title: string; meta?: string[]; url?: string; tone?: string; image?: string; open?: Place; }
+export interface Shows {
+  title: string; subtitle?: string; lines?: string[]; items?: Thing[]; count?: number; footer?: string;
+  image?: string; images?: string[]; files?: { blob_id: string; name: string; mime: string }[]; open?: Place; service?: string;
 }
 
 // ── SignalR / Server Events ───────────────────────────────────────────────

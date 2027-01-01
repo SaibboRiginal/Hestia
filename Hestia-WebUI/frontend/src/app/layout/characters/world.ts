@@ -3,7 +3,7 @@ import type { Platform } from './path';
 export interface Box { left: number; right: number; top: number; bottom: number }
 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more. */
-const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-live-overlay, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
+const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-voice-stage, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
 /** Seen whatever their style says. */
 const SOLID = new Set(['IMG', 'VIDEO']);
 /** Without a box of their own the feet go on what is written or drawn in them, never on an edge nobody sees. */

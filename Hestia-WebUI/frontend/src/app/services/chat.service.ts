@@ -163,7 +163,7 @@ export class ChatService {
    * A voice message (voice dossier §7.2): the audio bubble appears at once, the voice module transcribes it
    * (recording kept with the message), then the text goes to Hestia exactly like a typed one.
    */
-  async sendVoice(audio: Blob, mime: string, seconds: number, sessionId: string, mode = 'auto'): Promise<string | null> {
+  async sendVoice(audio: Blob, mime: string, seconds: number, sessionId: string, mode = 'auto', context?: string): Promise<string | null> {
     if (this.isStreaming()) return null;
     const id = uid();
     this.messages.update(msgs => [...msgs, { id, role: 'user', content: '', timestamp: new Date(), transcribing: true,
@@ -178,27 +178,27 @@ export class ChatService {
         ? { ...m, transcribing: false, error: true, content: tr('I couldn\'t listen to it: try again or write it.') } : m));
       return null;
     }
-    await this.sendMessage(text, sessionId, mode, 'generic', undefined, id);
+    await this.sendMessage(text, sessionId, mode, 'generic', context, id);
     return text;
   }
 
   /** Several files: one at a time, each with its own answer; the words are for all. «Stop» or another conversation ends
    * it; a text waiting goes after the last one. */
-  async sendDocuments(files: File[], text: string, sessionId: string, mode = 'auto'): Promise<void> {
+  async sendDocuments(files: File[], text: string, sessionId: string, mode = 'auto', context?: string): Promise<void> {
     for (let i = 0; i < files.length; i++) {
       this.filesLeft = files.length - 1 - i;
-      if (!(await this.sendDocument(files[i], text, sessionId, mode))) break;
+      if (!(await this.sendDocument(files[i], text, sessionId, mode, context))) break;
     }
     this.filesLeft = 0;
   }
 
   /** Upload a file for analysis (false = interrupted): POST /api/webui/chat/document, NDJSON streamed back. */
-  async sendDocument(file: File, text: string, sessionId: string, mode = 'auto'): Promise<boolean> {
+  async sendDocument(file: File, text: string, sessionId: string, mode = 'auto', context?: string): Promise<boolean> {
     if (this.isStreaming()) return false;
     this.signalR.claim(this.channel);
     this.signalR.send({ type: 'detach' }).catch(() => {});   // late frames of the answer before are not this one's
     this.isStreaming.set(true);
-    this.running = { sessionId, mode, model: 'generic' };
+    this.running = { sessionId, mode, model: 'generic', context };
     this.stopped = false;
     this.uploading = true;
     this.thinkingBuffer = [];
@@ -207,13 +207,14 @@ export class ChatService {
     this.currentStreamingId.set(streamId);
     this.lastAssistantId = streamId;
     this.messages.update(msgs => [...msgs,
-      { id: uid(), role: 'user', icon: 'paperclip', content: `${file.name}${text ? ' — ' + text : ''}`, timestamp: new Date() },
+      { id: uid(), role: 'user', files: [{ name: file.name, ...(file.type.startsWith('image/') ? { url: URL.createObjectURL(file) } : {}) }], content: text, timestamp: new Date() },
       { id: streamId, role: 'assistant', content: '', timestamp: new Date(), isStreaming: true, thinkingSteps: [] }]);
 
     const form = new FormData();
     form.append('file', file, file.name);
     if (text) form.append('message', text);
     if (sessionId) form.append('sessionId', sessionId);
+    if (context) form.append('context', context);
     try {
       const resp = await fetch('/api/webui/chat/document', {
         method: 'POST',
@@ -314,7 +315,8 @@ export class ChatService {
   retry(sessionId = '', mode = 'auto'): void {
     if (this.isStreaming()) return;
     // The text on screen, not the server's last one: another conversation may be open.
-    const asked = [...this.messages()].reverse().find(m => m.role === 'user' && m.icon !== 'zap' && m.content.trim())?.content ?? '';
+    const last = [...this.messages()].reverse().find(m => m.role === 'user' && m.icon !== 'zap' && (m.content.trim() || m.files?.length));
+    const asked = last ? [...(last.files ?? []).map(f => f.name), last.content.trim()].filter(Boolean).join(' — ') : '';
     this.running = { sessionId, mode, model: 'generic' };
     this.stopped = false;
     this.uploading = false;
@@ -613,19 +615,23 @@ export class ChatService {
     // A step with nothing to show is not a step: no «Reasoning» block for an empty thought.
     const kind = event.action || 'reasoning';
     if (kind === 'reasoning' ? !(event.content || '').trim() : !event.tool) return;
-    this.stepCounter++;
+    // The end of a tool takes the place of its start: one line for each thing done.
+    const from = kind === 'tool_result'
+      ? this.thinkingBuffer.findIndex(x => x.type === 'tool_call' && x.tool === event.tool && x.turn === (event.turn || 0)) : -1;
+    if (from < 0) this.stepCounter++;
     const step: ThinkingStep = {
-      stepNumber: this.stepCounter,
+      stepNumber: from < 0 ? this.stepCounter : this.thinkingBuffer[from].stepNumber,
       type: (event.action as ThinkingStep['type']) || 'reasoning',
-      content: kind === 'reasoning' ? event.content || '' : '',      // a tool's raw answer stays out of the page
+      content: kind === 'reasoning' ? event.content || '' : '',      // a tool's answer is in its metadata
       tool: event.tool,
       title: event.title,
       turn: event.turn || 0,
-      metadata: event.metadata as any,
+      metadata: event.metadata,
       isExpanded: false
     };
 
-    this.thinkingBuffer.push(step);
+    if (from < 0) this.thinkingBuffer.push(step);
+    else this.thinkingBuffer[from] = step;
 
     const streamId = this.currentStreamingId();
     if (streamId) {
@@ -644,7 +650,7 @@ export class ChatService {
         content: tr('{0} at work: {1}', label, event.task || '') } as ServerEvent);
     } else if (event.event === 'tool' && event.tool) {
       this.handleThinking({ type: 'thinking', action: 'tool_result', tool: event.tool, title: event.title,
-        metadata: { ok: event.ok, duration_ms: event.ms } } as ServerEvent);
+        metadata: { ok: event.ok, duration_ms: event.ms, ...(event.metadata ?? {}) } } as ServerEvent);
     } else if (event.event === 'end') {
       this.handleThinking({ type: 'thinking', action: 'reasoning',
         content: event.ok ? tr('{0}: done', label) : tr('{0}: failed', label) } as ServerEvent);
@@ -658,9 +664,9 @@ export class ChatService {
 
   /** A file sent, as Oracle keeps it: «[File: name] words». */
   private static readonly FILE = /^\[File: ([^\]]*)\] ?/;
-  private static sent(text = ''): string {
+  private static sent(text = ''): Pick<ChatMessage, 'content' | 'files'> {
     const name = ChatService.FILE.exec(text)?.[1];
-    return name === undefined ? text : [name, text.replace(ChatService.FILE, '')].filter(Boolean).join(' — ');
+    return name === undefined ? { content: text } : { content: text.replace(ChatService.FILE, ''), files: [{ name }] };
   }
 
   /** Shows a past conversation (oldest first) instead of the current one; answers continue in it. */
@@ -668,8 +674,7 @@ export class ChatService {
     this.clearMessages();
     this.messages.set(items.filter(i => i.role === 'user' || i.role === 'assistant').map(i => ({
       id: uid(), role: i.role as 'user' | 'assistant', sessionId,
-      content: i.role === 'assistant' ? noLeadEmoji(ChatService.answerHtml(i.content)) : ChatService.sent(i.content),
-      ...(i.role === 'user' && ChatService.FILE.test(i.content || '') ? { icon: 'paperclip' } : {}),
+      ...(i.role === 'assistant' ? { content: noLeadEmoji(ChatService.answerHtml(i.content)) } : ChatService.sent(i.content)),
       timestamp: i.at ? new Date(i.at) : new Date(),
       ...(i.model ? { model: i.model } : {}),
       // the reasoning shown while it answered comes back with the answer

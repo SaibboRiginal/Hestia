@@ -5,13 +5,12 @@ import { SessionSettings } from '../models/chat.models';
 import { tr } from '../core/i18n';
 import { OwnerPrefsService } from '../core/prefs/owner-prefs.service';
 
-/** How the reasoning of an answer is shown: part of the owner's look, the same on every device. */
-export type ThinkingDisplay = 'hidden' | 'compact' | 'detailed' | 'live';
+/** How much an answer shows of what the assistant did (docs/work/2027-01-01-usable-chat): the same on every device. */
+export type ThinkingDisplay = 'simple' | 'steps' | 'full';
 export const THINKING_DISPLAY_OPTIONS: { value: ThinkingDisplay; label: string; title: string }[] = [
-  { value: 'hidden', label: tr('Hidden'), title: tr('Only the answer') },
-  { value: 'compact', label: tr('Compact'), title: tr('Closed box, one step per line') },
-  { value: 'detailed', label: tr('Detailed'), title: tr('Open box with full reasoning and results') },
-  { value: 'live', label: tr('Live'), title: tr('Open while it works, closes when it answers') },
+  { value: 'simple', label: tr('level::Simple'), title: tr('One line above the answer, to open when you want') },
+  { value: 'steps', label: tr('level::Steps'), title: tr('The list of what it did, each step to open') },
+  { value: 'full', label: tr('level::Everything'), title: tr('Every step open: what was asked, what came back, the reasoning') },
 ];
 
 @Injectable({ providedIn: 'root' })
@@ -22,7 +21,7 @@ export class SettingsService {
 
   /** Read at least once: until then the instructions shown are not the saved ones, and must not be written over them. */
   readonly loaded = signal(false);
-  private read = signal<SessionSettings>({ tone: 'warm', customPrompt: '', thinkingDisplay: 'compact' });
+  private read = signal<SessionSettings>({ tone: 'warm', customPrompt: '', thinkingDisplay: 'simple' });
   readonly settings = computed<SessionSettings>(() => {
     const v = this.prefs.get('thinking')['display'];
     return THINKING_DISPLAY_OPTIONS.some(o => o.value === v) ? { ...this.read(), thinkingDisplay: v as ThinkingDisplay } : this.read();
@@ -52,10 +51,10 @@ export class SettingsService {
   }
 
   async reset(): Promise<void> {
-    this.prefs.set('thinking', { display: 'compact' });
+    this.prefs.set('thinking', { display: 'simple' });
     const resp = await firstValueFrom(
       this.http.post<{ settings: SessionSettings | null }>(`${this.apiBase}/reset`, {})
     );
-    this.read.set(resp.settings ?? { tone: 'warm', customPrompt: '', thinkingDisplay: 'compact' });
+    this.read.set(resp.settings ?? { tone: 'warm', customPrompt: '', thinkingDisplay: 'simple' });
   }
 }

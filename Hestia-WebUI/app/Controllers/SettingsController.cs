@@ -17,7 +17,7 @@ public class SettingsController : ControllerBase
     private const string Tone = "oracle.chat.tone";
     private const string Instructions = "oracle.chat.instructions";
     private static readonly HashSet<string> ValidTones = new() { "warm", "neutral", "direct", "formal" };
-    private static readonly HashSet<string> ValidModes = new() { "hidden", "compact", "detailed", "live" };
+    private static readonly HashSet<string> ValidModes = new() { "simple", "steps", "full" };
 
     private readonly SessionManager _sessionManager;
     private readonly HubClient _hub;
@@ -45,7 +45,7 @@ public class SettingsController : ControllerBase
         return new SessionSettings(
             Tone: tone.Result.Length > 0 ? tone.Result : "warm",
             CustomPrompt: instructions.Result,
-            ThinkingDisplay: _sessionManager.GetSettings().GetValueOrDefault("thinking_display", "compact"));
+            ThinkingDisplay: _sessionManager.GetSettings().GetValueOrDefault("thinking_display", "simple"));
     }
 
     private ObjectResult NotNow() => StatusCode(503, new { detail = Texts.Tr("Not available right now") });

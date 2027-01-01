@@ -69,7 +69,7 @@ const DEFAULT_SUGGESTIONS: Record<string, string[]> = {
               <div class="msg user"><div class="bubble">@if (m.icon) { <hx-icon class="bi" [name]="m.icon" [size]="14" /> }{{ m.content }}</div></div>
             } @else {
               <div class="msg asst">
-                @if (m.thinkingSteps?.length && thinkingMode() !== 'hidden') {
+                @if (m.thinkingSteps?.length) {
                   <chat-thinking [steps]="m.thinkingSteps!" [live]="!!m.isStreaming && !m.content" [display]="thinkingMode()" />
                 }
                 @if (m.error) { <div class="err"><hx-icon name="alert" tone="danger" [size]="15" /><span>{{ m.content }}</span></div> }
@@ -176,7 +176,7 @@ export class AssistantDrawerComponent {
   readonly asking = computed(() => ['ask', 'explain'].includes(this.ctx()?.intent ?? ''));
   readonly heading = computed(() => this.asking() ? tr('Ask {assistant}') : tr('Create with {assistant}'));
   readonly packet = computed(() => AssistantService.serialize(this.ctx()));
-  readonly thinkingMode = computed(() => this.settings.settings().thinkingDisplay || 'compact');
+  readonly thinkingMode = computed(() => this.settings.settings().thinkingDisplay || 'simple');
   readonly suggestions = computed(() => {
     const c = this.ctx();
     return c?.suggestions?.length ? c.suggestions : DEFAULT_SUGGESTIONS[c?.page ?? ''] ?? [
