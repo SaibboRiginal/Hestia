@@ -42,6 +42,22 @@ def test_one_confirmation_opens_one_program_one_port_one_address(home, monkeypat
     assert asked[0].index("delete rule") < asked[0].index("add rule")       # linked again: one rule, not two
 
 
+def test_the_copy_of_python_can_still_make_an_environment():
+    top = link.sys.base_prefix
+    assert link.left_out(top, ["Lib", "Scripts", "Doc", "python.exe"]) == {"Scripts", "Doc"}
+    assert link.left_out(f"{top}/Lib/venv", ["scripts", "__pycache__"]) == {"__pycache__"}
+
+
+def test_the_file_of_the_page_brings_the_code_and_the_language(home, monkeypatch, capsys):
+    monkeypatch.setattr(host, "WINDOWS", False)
+    monkeypatch.setattr(host, "prepare", lambda _log: True)
+    monkeypatch.setenv("HESTIA_LANG", "it")
+    given = []
+    monkeypatch.setattr(link, "join", lambda central, code: given.append(code) or {"central": central, "address": "10.0.0.2", "token": "t"})
+    assert link.main(["c", "123456"]) == 0 and given == ["123456"]
+    assert "Collegato" in capsys.readouterr().out
+
+
 @pytest.mark.skipif(link.os.name != "nt", reason="Windows only")
 def test_it_is_among_the_start_up_apps_and_leaves_no_trace(home, monkeypatch):
     import winreg

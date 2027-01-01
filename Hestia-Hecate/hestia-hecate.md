@@ -173,7 +173,7 @@ Garmin tokens).
 | `outlook` | account | the Microsoft app (client ID, tenant default `common`, optional secret → `HECATE_KEY_OUTLOOK_CLIENT_ID/_TENANT/_CLIENT_SECRET`, short guide + link) → Microsoft's device code shown in the card, polled → connected (refresh token in `data/outlook_token.json`, kept on rotation); actions «Change the Microsoft app», «Unlink» |
 | `garmin` | device | email + password (used once, never stored) → the two-step code when Garmin asks → connected, first read in background; actions «Read now», «Unlink» |
 | `external_mcp` | home_service | third-party MCP servers, N of them: name + address (setting `hecate.mcp.servers`) + optional key (`HECATE_KEY_MCP_<NAME>`) → «Add and test» (MCP `initialize`); actions «Add a server», «Remove <name>»; «Test» tries each one. Old `HECATE_MCP_<NAME>_URL/_KEY` lines are adopted once (`ExternalMcpConnector.adopt`, `[🔄] event=external_mcp_adopted_from_env`); not in the setup |
-| `phone` | device | «Create the phone's key» → `HECATE_KEY_PHONE` (random, shown once in the card) + how to set Tasker/MacroDroid; connected once it has sent a signal; not in the setup |
+| `phone` | device | «Know when I am at home» (Android): «Prepare the links» makes `HECATE_KEY_PHONE` and shows one link for each thing to tell, to paste in MacroDroid (the only program named, with its Google Play page); waits for the first signal, «Show the links again» afterwards; not in the setup |
 
 The old endpoints (`auth/google*`, `auth/initiate|poll|complete/google|microsoft`, `garmin/*`) stay for Telegram,
 the assistant tools and the secret forms; the connectors call the same code.
@@ -307,7 +307,7 @@ Env holds only secrets, infrastructure and credential-bound deployment choices
 | `HECATE_KEY_GMAIL_PUBSUB_ACCOUNT` | — | Gmail instant notices: the service account JSON (base64), written by Hestia from Connections; topic and subscription are Themis settings |
 | `GARMIN_EMAIL` · `GARMIN_PASSWORD` | — | Not needed (Connections → Garmin). An old pair written by hand is used once, only when there are no tokens yet |
 | `HECATE_GARMIN_TOKENS` | `/code/data/garmin` | Garmin tokens (`garmin_tokens.json`, garminconnect ≥ 0.3), data volume |
-| `HECATE_KEY_PHONE` | — | The phone's key (sent in `X-Hestia-Phone-Token`), created in Connections → Android phone; empty = phone webhook off (503) |
+| `HECATE_KEY_PHONE` | — | The phone's key (sent in `X-Hestia-Phone-Token`), created in Connections → Know when I am at home; empty = phone webhook off (503) |
 | `LOG_LEVEL` | `INFO` | Boot log level only; runtime level = setting `hecate.log.level` |
 
 **Google setup without expiring values:** the client (`HECATE_KEY_GOOGLE_CLIENT_ID/SECRET`) is typed in
@@ -352,8 +352,9 @@ reads the Hub registry (an empty cache is never taken as fresh, regression test 
   changed its sign-in, so old `oauth1/oauth2_token.json` files count as not connected and are removed on the next
   link). A refused login answers 422 with the reason in words (`GarminService.explain`: wrong email/password,
   too many attempts, Garmin not answering) and logs `[🔄] event=garmin_login_failed error=<type>`.
-- **Phone** (Cindy 32): Tasker / MacroDroid POST `https://<tunnel>/api/gateway/phone/push` with header
-  `X-Hestia-Phone-Token: <the phone's key>` (Connections → Android phone → «Create the phone's key», kept as `HECATE_KEY_PHONE`). On Wi-Fi change: `{"type":"state","wifi":"%WIFII_SSID",
+- **Phone** (Cindy 32): since 2027-01-01 the phone opens `GET <site>/api/webui/phone/<key>?home=yes|no` (or `app`, `title`, `text`; `charging`, `battery`, `wifi`): the WebUI
+  hands it here as the POST below, because this port answers only on its own computer. «Out» arrives only through the tunnel. The POST `/api/gateway/phone/push` has the header
+  `X-Hestia-Phone-Token: <the phone's key>` (Connections → Know when I am at home, kept as `HECATE_KEY_PHONE`). On Wi-Fi change: `{"type":"state","wifi":"%WIFII_SSID",
   "charging":true,"battery":80}` → presence signals `phone.home`, `phone.charging` (overlay state «Outside home», no
   effect; it is on when `phone.home` **or** the house signal `home.present` from Lares is explicitly false — a source
   that never sent anything does not count, fixed in W5) + feed `phone.state`. On a notification of a chosen app: `{"type":"notification","app":"%an","title":"%ntitle",

@@ -14,7 +14,7 @@ using Hestia.WebUI.Services;
 public class SetupController : ControllerBase
 {
     private const string Svc = "hephaestus";
-    private static readonly HashSet<string> Gets = new() { "state", "brain/pulls", "machines", "tunnel", "update" };
+    private static readonly HashSet<string> Gets = new() { "state", "brain/pulls", "machines", "tunnel", "update", "arriving" };
     private static readonly HashSet<string> Posts = new()
     {
         "later", "complete", "brain/apply", "brain/hello", "voice/apply", "telegram/token", "telegram/code", "backup",

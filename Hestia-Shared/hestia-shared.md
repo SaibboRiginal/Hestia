@@ -847,6 +847,8 @@ alone («bench», «row», «curl», «rematore»), each on one exercise only.
 **2027-01-01** (dossier `docs/work/2027-01-01-everything-from-the-page`): Italian of the page `/secure` and of the file that makes a computer trust the
 safe address. That file is a Windows program: `SecureController.Say` takes the characters with a meaning there out of a translation.
 
+**2027-01-01** (same dossier): `locales/<lang>/installer.tsv` also holds the texts of the page of the installation (`installer/page.html`), which reads it
+before anything else exists; the cards of the phone that says when its owner is at home have their Italian in `messages.json`.
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): the note of the «Updates» page speaks of the other computers, without Docker and Ollama.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.

@@ -9,6 +9,9 @@ on:
     paths:
       - "install.sh"
       - "install.ps1"
+      - "installer/**"
+      - "Hestia-Atlas/link.py"
+      - "Hestia-Atlas/host.py"
       - "Install-Hestia.cmd"
       - "Hestia-Shared/hestia_common/locales/*/installer.tsv"
       - "up-all.sh"
@@ -91,6 +94,8 @@ jobs:
           grep -q 'at least 20 GB free' no.txt
           echo healthy > "$fake/state/hestia-install/state"
           run
+      - name: The page that asks and tells, with a stand-in for the installer
+        run: python3 tools/release/page_check.py
       - name: Images override in step with compose
         run: python3 tools/release/images_compose.py --check
       - name: Generated secrets (fresh install, then idempotent)
@@ -177,6 +182,43 @@ jobs:
           Set-Content .hestia-install\hardware.json '{"role": "satellite"}'
           Expect 'a satellite' "$release up -d --no-deps hub echo metis" @()
           Remove-Item -Recurse .hestia-install
+          exit 0
+      - name: The page that asks and tells, with a stand-in for the installer
+        run: python tools/release/page_check.py
+      - name: What the page is told by a run without doing anything
+        run: |
+          $env:HESTIA_PAGE_DIR = "$env:RUNNER_TEMP\page"; New-Item -ItemType Directory -Force $env:HESTIA_PAGE_DIR | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1 -DryRun -NoBrowser -Lang en -Models none -Dir "$env:RUNNER_TEMP\h"
+          $told = Get-Content "$env:HESTIA_PAGE_DIR\told"; $told
+          foreach ($step in 'check', 'tools', 'models', 'code', 'base', 'finish') { if ($told -notcontains "step`t$step") { Write-Error "no $step"; exit 1 } }
+          if (-not ($told -match '^done')) { Write-Error 'no end'; exit 1 }
+      - name: A computer linked with the file of the site, until it starts by itself (a stand-in for the home)
+        timeout-minutes: 8
+        run: |
+          Set-Content home.py @'
+          import http.server, json
+          class H(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  asked = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or "{}")
+                  good = self.path != "/api/nodes/join" or asked["code"] == "123456"
+                  self.send_response(200 if good else 403); self.send_header("Content-Type", "application/json"); self.end_headers()
+                  self.wfile.write(b'{"token": "t"}')
+              do_GET = do_PUT = do_POST
+              def log_message(self, *a): pass
+          http.server.ThreadingHTTPServer(("0.0.0.0", 19031), H).serve_forever()
+          '@
+          Start-Process python home.py -WindowStyle Hidden
+          # Already set up here with this copy of the code: the file uses it instead of downloading the one of main.
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          New-Item $run -Force | Out-Null; Set-ItemProperty $run 'Hestia - Atlas' ('"' + "$PWD\Hestia - Atlas.exe" + '"')
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw install.ps1))) -Join 999999 -Central 127.0.0.1 -Helper -Lang en"
+          if ($LASTEXITCODE -eq 0) { Write-Error 'a wrong code was accepted'; exit 1 }
+          $said = powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((Get-Content -Raw install.ps1))) -Join 123456 -Central 127.0.0.1 -Helper -Lang it"
+          $code = $LASTEXITCODE; $said; Get-Content Hestia-Atlas\data\atlas.log -Tail 20
+          if ($code -ne 0 -or ($said -join ' ') -notmatch 'Collegato') { exit 1 }
+          for ($i = 0; $i -lt 30; $i++) { try { Invoke-RestMethod http://127.0.0.1:19030/health -TimeoutSec 3; $on = $true; break } catch { Start-Sleep 2 } }
+          python Hestia-Atlas\link.py --remove
+          if (-not $on) { Write-Error 'linked, but it did not start'; exit 1 }
           exit 0
       - name: Launcher is CRLF
         shell: bash

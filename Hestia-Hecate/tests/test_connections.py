@@ -58,7 +58,7 @@ class FakeSettings:
 @pytest.fixture()
 def world(tmp_path, monkeypatch):
     hub = Connections("hecate", "/api/gateway/", env_file=tmp_path / ".env")
-    saved = {}
+    saved, phone = {}, {}
 
     def save_secrets(values):
         for name, value in values.items():
@@ -85,11 +85,11 @@ def world(tmp_path, monkeypatch):
     synced = []
     hub.register(connections.GarminConnector(svc, sync=lambda: synced.append(1) or {"status": "ok"},
                                              first_sync=lambda: synced.append("first")))
-    hub.register(connections.PhoneConnector(lambda: {"configured": bool(os.getenv("HECATE_KEY_PHONE")), "last": {}},
-                                            connections=hub))
+    hub.register(connections.PhoneConnector(lambda: {"configured": bool(os.getenv("HECATE_KEY_PHONE")), "last": phone},
+                                            lambda: {"home": "http://192.168.1.20:19015", "away": "https://x.example/"}, connections=hub))
     app = FastAPI()
     app.include_router(hub.router())
-    return {"c": TestClient(app), "g": g, "synced": synced, "hub": hub, "saved": saved, "app": app}
+    return {"phone": phone, "c": TestClient(app), "g": g, "synced": synced, "hub": hub, "saved": saved, "app": app}
 
 
 def test_one_list_same_shape_groups_and_setup_hides_the_phone(world):
@@ -133,13 +133,18 @@ def test_google_client_then_page_then_pasted_code(world):
     assert c.post("/api/gateway/connections/nothing/sync").status_code == 404
 
 
-def test_phone_key_is_created_here_shown_once_then_unlinked(world):
+def test_phone_links_ready_to_paste_then_the_first_signal_then_unlinked(world):
     c = world["c"]
     r = c.post("/api/gateway/connections/phone", json={"values": {}}).json()
     key = world["saved"]["HECATE_KEY_PHONE"]
-    assert len(key) >= 24 and r["item"]["state"] == "waiting" and r["item"]["step"]["code"] == key
-    r = c.post("/api/gateway/connections/phone/hide").json()
-    assert r["item"]["state"] == "connected" and key not in str(r["item"])
+    links = [x["value"] for x in r["item"]["step"]["copy"]]
+    assert len(key) >= 24 and r["item"]["state"] == "waiting"
+    assert links == [f"http://192.168.1.20:19015/api/webui/phone/{key}?home=yes", f"https://x.example/api/webui/phone/{key}?home=no"]
+    world["phone"].update(at="2027-01-01T10:00:00+00:00", home=True)          # the first signal: done by itself
+    item = c.get("/api/gateway/connections").json()["items"][2]
+    assert item["state"] == "connected" and key not in str(item)
+    assert key in str(c.post("/api/gateway/connections/phone/show").json()["item"])
+    assert key not in str(c.post("/api/gateway/connections/phone/hide").json()["item"])
     assert c.delete("/api/gateway/connections/phone").json()["item"]["state"] == "not_connected"
     assert world["saved"]["HECATE_KEY_PHONE"] == ""
 

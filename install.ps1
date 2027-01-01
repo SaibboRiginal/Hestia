@@ -1,8 +1,13 @@
 # Hestia installer for Windows 10/11 (PowerShell 5.1+). Double-click Install-Hestia.cmd, or in PowerShell:
 #   irm https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.ps1 | iex
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.ps1))) -Dir D:\Hestia
-#   ... -Join 123456 -Central 192.168.1.10     this PC becomes a satellite of the central one (code: System -> Machines)
+#   ... -Join 123456 -Central 192.168.1.10     this PC becomes a satellite of the central one (code: page <<Computers and phones>>)
+#   ... -Join 123456 -Central 192.168.1.10 -Helper   this PC only reads sites and listings for it: a few minutes, no Docker
 #   ... -Role all|central|satellite
+#
+# Launched by a person it opens a page (installer/page.html, served by installer/server.py) that asks everything and runs
+# this same script again with the answers. -Update, -NoBrowser, -NoPage or nobody in front: everything is told here
+# (SPEC docs/work/2027-01-01-everything-from-the-page 3.2).
 #
 # Every step checks before acting, retries (2/4/8 s), has a fallback, and records where it got to: running it again
 # resumes or repairs (also by itself after the WSL2 reboot). When it truly cannot go on it stops with one sentence
@@ -26,6 +31,10 @@ param(
     [string]$Role = '',                # all | central | satellite | empty = keep / all
     [string]$Join = '',
     [string]$Central = '',
+    [switch]$Helper,                   # with -Join -Central: only reads sites and listings for the central home (no Docker)
+    [string]$Models = '',              # none = no program for local models on this computer
+    [switch]$NoPage,                   # everything in this window, without the page that asks
+    [switch]$Prepare,                  # used by the page: what every answer needs, while the person answers
     [string]$Lang = ''                 # a language code (en, it...) | empty = the language of Windows
 )
 
@@ -108,6 +117,9 @@ $Project    = 'hestia'
 $StateDir   = Join-Path $env:LOCALAPPDATA 'Hestia\install'
 $LogFile    = Join-Path $StateDir 'install.log'
 $SavedScript = Join-Path $StateDir 'install.ps1'
+$PageDir    = [string]$env:HESTIA_PAGE_DIR    # set by the page for the run it launches
+$CoreServices = @('archive', 'hub', 'themis', 'oracle', 'hermes', 'hephaestus', 'mcp', 'webui', 'hecate', 'echo', 'telegram')   # enough to talk and to finish the setup
+$script:Arriving = $false
 $script:Notes = New-Object System.Collections.Generic.List[string]
 $script:VersionTag = ''
 $script:RamGb = 0
@@ -134,6 +146,7 @@ function Say([string]$Text)  { Write-Host (Expand-Text "[Hestia] $Text") -Foregr
 function Ok([string]$Text)   { Write-Host (Expand-Text "[Hestia] $Text") -ForegroundColor Green;  Write-Log "ok msg=`"$Text`"" }
 function Note([string]$Text) { $script:Notes.Add($Text) }
 function Stop-Install([string]$Reason) {
+    Tell 'problem' $Reason
     Write-Host ''
     Write-Host (Expand-Text ("[Hestia] " + (T 'I stopped: ') + $Reason)) -ForegroundColor Red
     Write-Host (T '         Run the same command again when done: I pick up from here.')
@@ -143,7 +156,19 @@ function Stop-Install([string]$Reason) {
     exit 1
 }
 
-function Test-Interactive { return ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected -and $Host.Name -eq 'ConsoleHost') }
+# One line for the page that launched this run: <what><TAB><value>. Without a page it does nothing.
+function Tell([string]$What, [string]$Value = '') {
+    if (-not $PageDir) { return }
+    $line = "$What`t" + (Expand-Text $Value).Replace("`t", ' ').Replace("`r", '').Replace("`n", ' ') + "`n"
+    try { [IO.File]::AppendAllText((Join-Path $PageDir 'told'), $line, (New-Object Text.UTF8Encoding $false)) } catch { }
+}
+function Stop-NoInternet { Tell 'fix' 'internet'; Stop-Install (T 'I cannot reach github.com: check the internet connection.') }
+function Test-Online {
+    $probe = "$($RepoUrl -replace '\.git$', '').git/info/refs?service=git-upload-pack"
+    try { return ((Invoke-WebRequest -ErrorAction Stop -Uri $probe -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200) } catch { return $false }
+}
+
+function Test-Interactive { return (-not $PageDir -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected -and $Host.Name -eq 'ConsoleHost') }
 
 # -- helpers ------------------------------------------------------------------------------------------------------
 function Test-Command([string]$Name) { return [bool](Get-Command $Name -ErrorAction SilentlyContinue) }
@@ -242,6 +267,8 @@ function Invoke-ComposePull {
     $env:HESTIA_VERSION = ([string]$script:VersionTag).TrimStart('v')
     $script:PullSeen = @{}; $script:PullDone = @{}; $script:PullBytes = @{}
     $clock = [Diagnostics.Stopwatch]::StartNew(); $script:PullTold = 0
+    $pullFile = Join-Path $StateDir 'pull'; $pullNews = New-Object System.Collections.Generic.List[string]; $pullTold = 0
+    Remove-Item $pullFile -Force -ErrorAction SilentlyContinue
     Push-Location $Dir
     try {
         Write-Log "compose args=`"pull $($args -join ' ')`""
@@ -249,6 +276,13 @@ function Invoke-ComposePull {
             $line = [string]$_
             # Layer progress (Downloading/Extracting ... many lines a second) stays out of the log: writing each one slowed
             # the download itself on Windows and buried what matters.
+            if ($PageDir -and $line -match '^\s*[0-9a-f]{12}\s+Downloading') { $pullNews.Add($line) }
+            if ($PageDir -and $clock.Elapsed.TotalSeconds - $pullTold -ge 1) {   # the numbers the page shows
+                $pullTold = $clock.Elapsed.TotalSeconds
+                $pullNews.Add("count $($script:PullDone.Count) $($script:PullSeen.Count) 0")
+                try { [IO.File]::AppendAllLines($pullFile, $pullNews) } catch { }
+                $pullNews.Clear()
+            }
             if ($line -match '^\s*([0-9a-f]{12})\s+Downloading\D*([0-9.]+)([kMG]?)B') {
                 $script:PullBytes[$Matches[1]] = [double]::Parse($Matches[2], [Globalization.CultureInfo]::InvariantCulture) * $(switch ($Matches[3]) { 'G' { 1000 } 'M' { 1 } 'k' { 0.001 } default { 0 } })
             }
@@ -268,11 +302,12 @@ function Invoke-ComposePull {
                     $script:PullDone[$name] = $true
                     $mark = if ($what -eq 'Pulled') { T 'ready' } else { T 'not downloaded' }
                     Write-Host ("         {0} {1} ({2}/{3})" -f $name, $mark, $script:PullDone.Count, $script:PullSeen.Count)
+                    Write-Arriving $script:PullDone.Count
                 }
             }
         }
         return ($LASTEXITCODE -eq 0)
-    } finally { Pop-Location }
+    } finally { Pop-Location; Remove-Item $pullFile -Force -ErrorAction SilentlyContinue }
 }
 
 # -- 0. preflight -------------------------------------------------------------------------------------------------
@@ -289,9 +324,7 @@ function Test-Preflight {
     if ($installed -and $freeGb -lt 8) { Stop-Install (T 'at least {0} GB free are needed on {1} to update, there are {2}. Free some space.' 8 "${drive}:" $freeGb) }
     if (-not $installed -and $freeGb -lt 20) { Stop-Install (T 'at least 20 GB free (better 30) are needed on drive {0}:, there are {1}. Free some space.' ${drive} $freeGb) }
     if ($freeGb -lt 30) { Note (T 'Free space: {0} GB. Enough for Hestia; it may not be enough for large local models.' $freeGb) }
-    $probe = "$($RepoUrl -replace '\.git$', '').git/info/refs?service=git-upload-pack"
-    $online = Invoke-Retry (T 'Internet connection') { (Invoke-WebRequest -ErrorAction Stop -Uri $probe -UseBasicParsing -TimeoutSec 15).StatusCode -eq 200 }
-    if (-not $online) { Stop-Install (T 'I cannot reach github.com: check the internet connection.') }
+    if (-not (Invoke-Retry (T 'Internet connection') { Test-Online })) { Stop-NoInternet }
     $cpu = Get-CimInstance -ErrorAction Stop Win32_Processor | Select-Object -First 1
     $hyperv = (Get-CimInstance -ErrorAction Stop Win32_ComputerSystem).HypervisorPresent
     if (-not $hyperv -and -not $cpu.VirtualizationFirmwareEnabled) {
@@ -346,7 +379,11 @@ function Test-Ports {
     $running = @(& docker ps --format '{{.Names}}' 2>$null | Where-Object { $_ -like 'hestia_*' })
     $place = if ($where.Trim()) { $where.Trim() } else { T 'another folder' }
     Say (T 'Another Hestia is already on ({0}) and holds the ports Hestia needs.' $place)
-    $answer = if (Test-Interactive) { Read-Host (T '[Hestia] Stop it and go on? [Y/n]') } else { 'n' }
+    if ($PageDir -and $env:HESTIA_STOP_OTHER -ne '1') {
+        Tell 'fix' 'stop_other'
+        Stop-Install (T 'Another Hestia is already on ({0}) and holds the ports Hestia needs.' $place)
+    }
+    $answer = if ($PageDir) { 'y' } elseif (Test-Interactive) { Read-Host (T '[Hestia] Stop it and go on? [Y/n]') } else { 'n' }
     if ($answer -match '^[nN]') { Stop-Install (T 'stop the other Hestia first (Docker Desktop, Containers, Stop), then run again.') }
     if (-not $DryRun) {
         & docker stop @running 2>&1 | ForEach-Object { Write-Log "  | $_" }
@@ -374,21 +411,31 @@ function Register-Resume {
     if ($PSCommandPath -and (Test-Path $PSCommandPath)) { Copy-Item -ErrorAction Stop $PSCommandPath $SavedScript -Force }
     else { try { Get-File $ScriptUrl $SavedScript | Out-Null } catch { Write-Log "$R resume_download_failed" } }
     $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$SavedScript`" -Resume -Dir `"$Dir`" -Channel $Channel -Lang $($script:Lang)"
-    if ($script:Role) { $cmd += " -Role $($script:Role)" }
-    if ($Join) { $cmd += " -Join $Join -Central $Central" }
+    if ($script:Role -and -not $PageDir) { $cmd += " -Role $($script:Role)" }
+    if ($Join -and -not $PageDir) { $cmd += " -Join $Join -Central $Central" }
     Set-ItemProperty -ErrorAction Stop -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\RunOnce' -Name 'HestiaInstall' -Value $cmd
     Write-Log 'resume_registered'
 }
 
+function Stop-ForRestart { Tell 'fix' 'restart'; Stop-Install (T 'WSL2 needs a restart to finish. After the restart the install resumes by itself.') }
+
 function Install-Wsl {
     $ready = $false
     try { & wsl.exe --status 2>&1 | Out-Null; $ready = ($LASTEXITCODE -eq 0) } catch { }
-    if ($ready -or (Test-StepDone 'wsl')) { return }
+    if ($ready) { return }
+    if (Test-StepDone 'wsl') {
+        # Turned on, and Windows not restarted since: Docker would not start.
+        $asked = (Get-Item "$StateDir\wsl" -ErrorAction SilentlyContinue).LastWriteTime
+        if ($PageDir -and $asked -and (Get-CimInstance Win32_OperatingSystem).LastBootUpTime -lt $asked) { Stop-ForRestart }
+        return
+    }
     Say (T 'Turning on WSL2 (Docker needs it). Windows asks for administrator confirmation.')
     $ok = Invoke-Retry (T 'Turning on WSL2') { Invoke-Step 'wsl.exe' @('--install', '--no-distribution') -Elevated }
     if (-not $ok) { Stop-Install (T 'WSL2 does not turn on. Open PowerShell as administrator, run <<wsl --install>> and run this again.') }
     Set-StepDone 'wsl'
+    if (-not $DryRun) { Set-Content "$StateDir\wsl" 'asked' }
     Register-Resume
+    if ($PageDir) { Stop-ForRestart }
     Say (T 'WSL2 needs a restart to finish. After the restart the install resumes by itself.')
     $answer = if (Test-Interactive) { Read-Host (T '[Hestia] Restart now? [Y/n]') } else { 'n' }
     if ($answer -notmatch '^[nN]') { if (-not $DryRun) { Restart-Computer -Force } }
@@ -445,6 +492,8 @@ $DockerLink = Join-Path ([Environment]::GetFolderPath('Startup')) 'Hestia - Dock
 function Test-Ollama { try { return ((Invoke-WebRequest -ErrorAction Stop 'http://127.0.0.1:11434/api/version' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) } catch { return $false } }
 
 function Install-OllamaIfMissing {
+    if (-not $Models) { try { $script:Models = [string](Get-Content (Join-Path $Dir '.hestia-install\hardware.json') -Raw -ErrorAction Stop | ConvertFrom-Json).models } catch { } }
+    if ($script:Models -eq 'none' -and $script:Role -ne 'satellite') { Write-Log 'ollama_skipped reason=only_online'; return }
     Update-PathFromRegistry
     if ((Test-Command 'ollama') -or (Test-Ollama)) {
         if (-not (Test-Ollama)) { Start-OllamaApp }
@@ -554,7 +603,7 @@ function Write-Hardware {
     $dirInfo = Join-Path $Dir '.hestia-install'
     New-Item -ItemType Directory -Force -Path $dirInfo | Out-Null
     $json = @{ os = 'windows'; ram_gb = $script:RamGb; free_gb = $script:FreeGb; gpu = $gpu; vram_gb = $vram
-               role = $script:Role; lan_ip = $script:LanIp } | ConvertTo-Json -Compress
+               role = $script:Role; lan_ip = $script:LanIp; models = $script:Models } | ConvertTo-Json -Compress
     Set-Content -Path (Join-Path $dirInfo 'hardware.json') -Value $json -Encoding ASCII
     Write-Log "hardware gpu=`"$gpu`" vram_gb=$vram role=$($script:Role) lan_ip=$($script:LanIp)"
 }
@@ -574,7 +623,7 @@ function Resolve-Role {
     $envFile = Join-Path $Dir '.env'
     $linked = (Test-Path $envFile) -and [bool](Select-String -Path $envFile -Pattern '^HUB_NODE_TOKEN=.+' -Quiet)
     if ($script:Role -eq 'satellite' -and -not $Join -and -not $linked) {
-        Stop-Install (T 'to link this PC you need the code: on the central home open System -> Machines -> Link a machine, then run again with -Join CODE -Central ADDRESS.')
+        Stop-Install (T 'to link this PC you need the code: on the central home open <<Computers and phones>>, <<Link a computer>>, then run again with -Join CODE -Central ADDRESS.')
     }
     try {
         $script:LanIp = [string](Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway } |
@@ -587,6 +636,13 @@ function Get-CentralUrl {   # 192.168.1.10 -> http://192.168.1.10:19031
     $url = $Central.Trim().TrimEnd('/')
     if ($url.EndsWith('/api')) { $url = $url.Substring(0, $url.Length - 4) }
     if ($url -notmatch '^https?://') { $url = "http://$url" }
+    if ($url -match '^(https?://)([^:/]+\.local)(.*)$') {   # Docker does not know the names of the home network: its number
+        $scheme = $Matches[1]; $name = $Matches[2]; $rest = $Matches[3]
+        try {
+            $ip = [string]([Net.Dns]::GetHostAddresses($name) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | Select-Object -First 1)
+            if ($ip) { $url = "$scheme$ip$rest" }
+        } catch { Write-Log "$R central_name_unresolved name=$name" }
+    }
     if (($url -replace '^https?://', '') -notmatch ':') { $url = "${url}:19031" }
     return $url
 }
@@ -627,7 +683,7 @@ function Connect-Machine {
     }
     Write-Log "machine_join status=$status"
     if ($status -eq 0) { Stop-Install (T 'I cannot reach the central home at {0}: check that it is on and on the same network.' ${url}) }
-    if ($status -eq 403) { Stop-Install (T 'the code is wrong or expired: ask the central home for a new one (System -> Machines).') }
+    if ($status -eq 403) { Stop-Install (T 'the code is wrong or expired: ask the central home for a new one (page <<Computers and phones>>).') }
     if ($status -ne 200) { Stop-Install (T 'the central home refused the link (error {0}).' $status) }
     if (-not $token) { Stop-Install (T 'the central home gave no link key: ask for a new code and run again.') }
     Set-RootEnv 'HUB_UPSTREAM_URL' "$url/api"
@@ -716,13 +772,47 @@ function Start-Modules([string[]]$UpArgs) {
     return $false
 }
 
+# How many of the modules are on the disk, for the site that is already on (Hephaestus /api/setup/arriving).
+function Write-Arriving([int]$Done) {
+    if (-not $script:Arriving) { return }
+    $now = [int][double]::Parse((Get-Date -UFormat %s), [Globalization.CultureInfo]::CurrentCulture)
+    try { [IO.File]::WriteAllText((Join-Path $Dir '.hestia-install\arriving.json'), "{`"done`": $Done, `"total`": $script:AllServices, `"at`": $now}") } catch { }
+}
+
+# A new home: first what is needed to talk and to finish the setup, switched on at once; the other modules arrive while
+# the owner is already using it. A failure here is not one: the normal way does everything again.
+function Start-Core {
+    if ($script:Role -eq 'satellite' -or $DryRun -or (Test-StepDone 'healthy')) { return }
+    Say (T 'Downloading the base: then you can already use it...')
+    $pull = $CoreServices + 'archive_db'
+    if (-not (Invoke-ComposePull @pull)) { if (-not (Test-Online)) { Stop-NoInternet }; return }
+    Set-SafeAddress
+    $telegram = Test-TelegramConfigured
+    $upArgs = @('up', '-d') + @($CoreServices | Where-Object { $telegram -or $_ -ne 'telegram' })
+    if (-not (Start-Modules $upArgs)) { Write-Log "$R core_first_failed"; return }
+    if (-not $telegram) { Invoke-Compose create telegram | Out-Null }
+    $waited = 0
+    while ($true) {
+        try {
+            if ((Invoke-WebRequest -ErrorAction Stop "$HubUrl/health" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 -and
+                (Invoke-WebRequest -ErrorAction Stop "$WebUiUrl/health" -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200) { break }
+        } catch { }
+        if ($waited -ge 180) { Write-Log "$R core_first_slow"; return }
+        Start-Sleep -Seconds 3; $waited += 3
+    }
+    Push-Location $Dir; $script:AllServices = @(& docker compose -f docker-compose.global.yml config --services).Count; Pop-Location
+    $script:Arriving = $true; Write-Arriving 0
+    Tell 'ready' $SetupUrl; Tell 'step' 'modules'
+}
+
 function Start-Stack {
     & docker network inspect hestia_net 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0 -and -not (Invoke-Step 'docker' @('network', 'create', 'hestia_net'))) { Stop-Install (T 'I cannot create the Docker network hestia_net.') }
     $roleServices = @(Get-RoleServices)
     if ($script:VersionTag) {
+        Start-Core
         Say (T 'Downloading the ready-made modules of version {0}...' ($script:VersionTag))
-        if (-not (Invoke-Retry (T 'Downloading the modules') { Invoke-ComposePull --ignore-pull-failures @roleServices })) { Note (T 'Some modules did not download: I build them here.') }
+        if (-not (Invoke-Retry (T 'Downloading the modules') { Invoke-ComposePull --ignore-pull-failures @roleServices })) { if (-not $DryRun -and -not (Test-Online)) { Stop-NoInternet }; Note (T 'Some modules did not download: I build them here.') }
     } else {
         Say (T 'Building the modules (the first time takes a while, then it is quick)...')
         if (-not (Invoke-Retry (T 'Building the modules') { Invoke-Compose build @roleServices })) {
@@ -834,6 +924,44 @@ function Start-Atlas {
     Write-Log 'atlas_started'
 }
 
+# Only the reading of sites and listings for a central home: Python and three folders of the code, no Docker. Where it
+# is already set up, it stays in the same folder; a folder kept with git is somebody's own copy and is used as it is.
+function Connect-Helper {
+    if (-not $Join -or -not $Central) { Stop-Install (T '-Helper also needs -Join and -Central.') }
+    $target = Join-Path $env:LOCALAPPDATA 'Hestia\helper'
+    $start = [string](Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).'Hestia - Atlas'
+    if ($start) {
+        $before = Split-Path $start.Trim('"')
+        if (Test-Path (Join-Path $before 'Hestia-Atlas\link.py')) { $target = $before }
+    }
+    Say (T 'I set up this computer: a few minutes, nothing to choose.')
+    if ($DryRun) { Write-Host "  [dry-run] helper: python, code in $target, link to $Central"; return }
+    if (-not (Test-Online)) { Stop-NoInternet }
+    $python = Find-Python
+    if (-not $python) {
+        Invoke-Retry (T 'Installing Python') { Install-Winget 'Python.Python.3.12' } | Out-Null
+        $python = Find-Python
+    }
+    if (-not $python) { Stop-Install (T 'Python did not install. Install Python 3.12 from https://python.org and open the file again.') }
+    $link = Join-Path $target 'Hestia-Atlas\link.py'
+    if (-not (Test-Path (Join-Path $target '.git'))) {
+        $zip = Join-Path $env:TEMP 'hestia-helper.zip'; $tmp = Join-Path $env:TEMP 'hestia-helper'
+        if (-not (Invoke-Retry (T 'Downloading Hestia') { Get-File $ZipUrl $zip })) { Stop-Install (T 'I cannot download Hestia from GitHub. Check the connection.') }
+        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Expand-Archive -ErrorAction Stop $zip $tmp -Force
+        if (Test-Path $link) { Invoke-Step $python @((Join-Path (Split-Path $link) 'host.py'), '--stop') | Out-Null }
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        $code = (Get-ChildItem $tmp | Select-Object -First 1).FullName
+        foreach ($part in @('Hestia-Atlas', 'Hestia-Hub', 'Hestia-Shared')) { Copy-Item (Join-Path $code $part) $target -Recurse -Force }   # over the old one: its data stays
+        Remove-Item $zip, $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+    $env:HESTIA_LANG = $script:Lang; $env:PYTHONUTF8 = '1'
+    $address = ($Central -replace '^https?://', '') -replace '[:/].*$', ''
+    & $python $link $address ($Join -replace '[^0-9]', '') | Out-Host
+    Write-Log "helper_linked code=$LASTEXITCODE"
+    if ($LASTEXITCODE -ne 0) { exit 1 }
+}
+
 function Stop-Atlas {
     if ($DryRun) { return }
     Remove-Item $AtlasLink -Force -ErrorAction SilentlyContinue
@@ -847,7 +975,7 @@ function Complete-Install {
     if ($script:Role -eq 'satellite') {
         Write-Host ''
         Ok (T 'This PC is a satellite of {0}: voice and training run here.' $(if ($Central) { Get-CentralUrl } else { T 'the central home' }))
-        Write-Host (Expand-Text (T '         You manage it from the central home: System -> Machines (also <<Use its graphics card>>).'))
+        Write-Host (Expand-Text (T '         You manage it from the central home: Settings -> Connections -> Computers and phones.'))
         foreach ($n in $script:Notes) { Write-Host (Expand-Text "         - $n") }
         Write-Log "install_done role=satellite notes=$($script:Notes.Count)"
         return
@@ -872,7 +1000,7 @@ function Remove-Hestia {
     if ($Purge) {
         Say (T 'WARNING: I delete Hestia AND ALL ITS DATA (memories, chats, settings). There is no way back.')
         $word = T 'DELETE'
-        $typed = if (Test-Interactive) { Read-Host (T '[Hestia] Type {0} to confirm' $word) } else { '' }
+        $typed = if ($PageDir -and $env:HESTIA_ERASE -eq '1') { $word } elseif (Test-Interactive) { Read-Host (T '[Hestia] Type {0} to confirm' $word) } else { '' }
         if ($typed -cne $word) { Stop-Install (T 'I deleted nothing (no confirmation).') }
         Stop-Atlas
         Remove-Item $DockerLink -ErrorAction SilentlyContinue
@@ -902,20 +1030,66 @@ function Remove-Hestia {
 # -- main ---------------------------------------------------------------------------------------------------------
 Write-Log "install_start uninstall=$([bool]$Uninstall) channel=$Channel dry_run=$([bool]$DryRun) resume=$([bool]$Resume)"
 if ($Uninstall) { Remove-Hestia; exit 0 }
+if ($Helper) { Connect-Helper; exit 0 }
 if ($Resume) { Say (T 'Resuming the install after the restart...') }
+# -- the page ------------------------------------------------------------------------------------------------------
+# A person in front of it: everything is asked and told in a page. $false = no page possible here: this window does it all.
+function Open-Page {
+    $page = Join-Path (Split-Path $StateDir) 'page'
+    New-Item -ItemType Directory -Force -Path $page | Out-Null
+    $raw = if ($env:HESTIA_RAW_URL) { $env:HESTIA_RAW_URL } else { 'https://raw.githubusercontent.com/SaibboRiginal/Hestia/main' }
+    foreach ($file in @('installer/server.py', 'installer/page.html', 'install.ps1')) {
+        $target = Join-Path $page (Split-Path $file -Leaf)
+        $near = if ($PSScriptRoot) { Join-Path $PSScriptRoot $file } else { '' }
+        if ($near -and (Test-Path $near)) { Copy-Item $near $target -Force; continue }
+        try { Get-File "$raw/$file" $target | Out-Null } catch { Write-Log "$R page_files_failed fallback=window"; return $false }
+    }
+    $python = Find-Python
+    if (-not $python) {     # Python's own small package: unpacked here, nothing installed
+        $python = Join-Path $page 'python\python.exe'
+        if (-not (Test-Path $python)) {
+            $zip = Join-Path $page 'python.zip'
+            try { Get-File 'https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip' $zip | Out-Null; Expand-Archive -ErrorAction Stop $zip (Join-Path $page 'python') -Force } catch { }
+            Remove-Item $zip -Force -ErrorAction SilentlyContinue
+        }
+        if (-not (Test-Path $python)) { Write-Log "$R page_python_failed fallback=window"; return $false }
+    }
+    $texts = Join-Path $page 'texts.tsv'
+    [IO.File]::WriteAllLines($texts, [string[]]@($script:Texts.GetEnumerator() | ForEach-Object { "$($_.Key)`t$($_.Value)" }))
+    $ram = [math]::Ceiling((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+    $gpu = if (@(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'NVIDIA|Radeon RX' }).Count) { 'yes' } else { 'no' }
+    # <<--name=value>>: an empty value would be lost on its way to the program.
+    & $python (Join-Path $page 'server.py') --port=19099 "--dir=$Dir" "--lang=$($script:Lang)" --os=windows --open=windows "--ram=$ram" "--gpu=$gpu" `
+        "--texts=$texts" "--channel=$Channel" "--state=$StateDir" "--role=$Role" "--central=$Central" "--code=$Join" | Out-Host
+    return ($LASTEXITCODE -ne 1)
+}
+
+if (-not ($PageDir -or $NoPage -or $NoBrowser -or $Update -or $Repair -or $DryRun) -and (Test-Interactive)) {
+    if (Open-Page) { exit 0 }
+}
 Say (T 'Installing Hestia in {0} (channel {1}).' $Dir ($Channel -replace 'news', 'latest'))
+Tell 'step' 'check'
 Test-Preflight
+if ($Prepare) { Tell 'step' 'tools'; Install-GitIfMissing; Install-DockerIfMissing; Tell 'prepared'; exit 0 }
 Resolve-Role
+Tell 'step' 'tools'
 Install-GitIfMissing;    Set-StepDone 'git'
 Install-DockerIfMissing; Set-StepDone 'docker'
 Test-Ports
+Tell 'step' 'models'
 Install-OllamaIfMissing; Set-StepDone 'ollama'
 Set-DockerAtStartup
+Tell 'step' 'code'
 Get-Code;                Set-StepDone 'code'
 Write-Hardware
 Initialize-Env;          Set-StepDone 'env'
 Connect-Machine
+Tell 'step' 'base'
 Start-Stack;             Set-StepDone 'started'
+Tell 'step' 'finish'
 Wait-Healthy;            Set-StepDone 'healthy'
 Start-Atlas;             Set-StepDone 'atlas'
+Remove-Item (Join-Path $Dir '.hestia-install\arriving.json') -Force -ErrorAction SilentlyContinue
 Complete-Install
+foreach ($n in $script:Notes) { Tell 'note' $n }
+Tell 'done' $SetupUrl

@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, inject, viewChild } from '@angular/core';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
 import { UI } from '../../ui';
@@ -13,15 +13,17 @@ import { ConnectionsComponent } from './connections.component';
  */
 @Component({
   selector: 'app-connections-page',
-  imports: [TrPipe, ...UI, ConnectionsComponent],
+  imports: [TrPipe, RouterLink, ...UI, ConnectionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hx-page-header [title]="'Connections' | tr" [subtitle]="'Accounts, devices and programs at home that {assistant} uses: link them and test them here' | tr" />
-    <div class="body"><div class="wrap"><hx-connections [open]="open()" [start]="start()" [back]="back()" (started)="begun()" /></div></div>`,
+    <div class="body"><div class="wrap">
+      <nav class="first"><a hx-btn variant="primary" icon="host" routerLink="/computers/link">{{ "Link a computer" | tr }}</a><a hx-btn variant="primary" icon="phone" routerLink="/connection">{{ "Put {assistant} on the phone" | tr }}</a></nav>
+      <hx-connections [open]="open()" [start]="start()" [back]="back()" (started)="begun()" /></div></div>`,
   styles: [`
     :host { display: flex; flex-direction: column; min-height: 0; flex: 1; }
     .body { padding: 6px var(--page-pad, 20px) var(--foot-inset, 24px); overflow: auto; }
-    .wrap { max-width: 760px; }
+    .wrap { max-width: 760px; } .first { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
   `],
 })
 export class ConnectionsPageComponent {

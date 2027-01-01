@@ -299,14 +299,15 @@ def _updates(p: dict) -> dict:
 @view("machines_list")
 def _machines(p: dict) -> dict:
     rows = p.get("nodes") or []
-    return display(tr("Machines"), items=[item(n.get("name") or n.get("address") or "", [tr("On") if n.get("online") else tr("Off")])
+    return display(tr("Computers"), items=[item(n.get("name") or n.get("address") or "", [tr("On") if n.get("online") else tr("Off")])
                                           for n in rows], lines=[] if rows else [tr("Everything runs on this computer.")],
                    actions=[action(tr("Link another one"), "machines_code", style="primary")])
 
 
 @view("machines_code")
 def _machine_code(p: dict) -> dict | None:
-    return display(tr("Code to link a machine"), lines=[str(p["code"]), tr("It is valid for {0}.", _time_left(p.get("expires_in")))]) \
+    return display(tr("Code to link a computer"), lines=[str(p["code"]), tr("On that computer open the page /link of the site and write it there."),
+                                                       tr("It is valid for {0}.", _time_left(p.get("expires_in")))]) \
         if p.get("code") else None
 
 

@@ -43,9 +43,11 @@ public class TokenAuthMiddleware
             || (path == "/api/webui/auth/access" && HttpMethods.IsGet(context.Request.Method))
             || ((path == "/api/webui/i18n" || path == "/api/webui/i18n.js" || path == "/api/webui/manifest.webmanifest"
                  || path == "/api/webui/secure" || path == "/api/webui/secure/file"      // the public half of the certificate of home
+                 || path == "/api/webui/link/file"      // holds only the code written in the page
                  || path == "/api/webui/app/about" || path == "/api/webui/app/files")
                 && HttpMethods.IsGet(context.Request.Method))
             // A device not recognised yet asks to enter and looks at its own request.
+            || (path.StartsWith("/api/webui/phone/") && HttpMethods.IsGet(context.Request.Method))       // its own key, checked by who keeps it
             || ((path == "/api/webui/devices/ask" || path.StartsWith("/api/webui/devices/ask/") || path == "/api/webui/devices/back") && HttpMethods.IsPost(context.Request.Method)))
         {
             await _next(context);
