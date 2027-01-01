@@ -193,8 +193,9 @@ def test_paypal_bank_link_counts_once(pl):
     today = pl.today()
     pp = pl.add_tx({"amount": -12.99, "merchant": "Netflix", "account": "paypal", "external_ref": "paypal:N1",
                     "date": today.isoformat()}, source="email")
+    day = max(today - timedelta(days=1), pl.month_range(today.isoformat())[0])   # same month, also on its first day
     bank = pl.add_tx({"amount": -12.99, "merchant": "PAYPAL *NETFLIX", "account": "hype",
-                      "date": (today - timedelta(days=1)).isoformat()}, source="statement")
+                      "date": day.isoformat()}, source="statement")
     bank = pl.get("tx", bank["id"])
     assert bank["linked_to"] == pp["id"]
     s = pl.summary()
