@@ -190,6 +190,24 @@ def test_a_model_that_repeats_itself_without_end_is_stopped(strata, call, field)
     assert len("".join(got)) < 3000
 
 
+def test_the_same_word_with_other_marks_is_stuck_too():
+    watch, sent = Watch(), 0
+    with pytest.raises(Endless):
+        for i in range(2000):
+            piece = "App" + ("..." if i % 3 else ". ") + ("\n" if i % 7 == 0 else "")
+            watch.add(piece)
+            sent += len(piece)
+    assert sent < 3000
+
+
+def test_data_and_tables_are_not_stuck():
+    for text in ("0, 0, 0, 0,\n" * 120, "| | | |\n" * 150,
+                 "".join(f"| {i} | crema | sì |\n" for i in range(300))):
+        watch = Watch()
+        for at in range(0, len(text), 7):
+            watch.add(text[at:at + 7])
+
+
 def test_an_answer_has_an_end_even_when_it_never_repeats(strata, monkeypatch):
     monkeypatch.setattr(openai_compat, "ANSWER_SEC", 0.2)
     strata.pieces = [p for i in range(60) for p in (_piece({"content": f"{i} "}), ": keep-alive")]

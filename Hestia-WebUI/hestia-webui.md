@@ -434,7 +434,7 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   An empty frame is not a step (docs/work/2026-11-11-empty-reasoning).
 - Every menu and panel (`hx-popover`, `hx-menu`) opens beside its button in the browser's top layer (`ui/beside.ts`): under it or
   above it, whole inside the window.
-- `<hx-chat-gauge>` in the header: ring with the % of the context window of the provider in use; `<hx-chat-context>` in the side panel with
+- `<hx-chat-gauge>` in the header: ring with the % of the context window of the provider in use (a dash while the window was not read yet); `<hx-chat-context>` in the side panel with
   provider/model and billing kind, a coloured bar of what the last prompt was made of (instructions, tools of the
   turn, history, your message, tool results, free space) with a legend whose rows add up to the total, where the
   window comes from (read from the local program, declared by the cloud service, or the service's usual value when
@@ -676,7 +676,7 @@ push `queued_answer` to every tab, which replaces the bubble. The Chat page show
 the presence effect `chat.reply` is `queued`; the badge popover lists the overlay. The «Create with Hestia» drawer does
 not queue (it answers «riprova appena torna»). A message Archive gives up on (`failed` after 5 drains) becomes one
 Hermes notice for the owner with its text (key `chat_queue.failed.webui.<id>`), never a silent loss (core review
-2026-11-27 §4.2).
+2026-11-27 §4.2). The strip goes away as soon as an answer arrives (`PresenceService.answered`): the presence follows minutes later.
 
 **Writing while the answer runs** (dossier `docs/work/2026-11-18-real-test-problems` B): Enter while an answer
 streams puts the text in a «waiting» list above the box (`ChatService.waiting`); when the stream ends
