@@ -192,13 +192,20 @@ def remove() -> int:
     return 0 if done else 1
 
 
+def left_out(folder: str, names: list[str]) -> set[str]:
+    """What the copy of Python does without."""
+    unused = {"site-packages", "test", "__pycache__"} | ({"doc", "tcl", "scripts"} if Path(folder) == Path(sys.base_prefix) else set())
+    return {n for n in names if n.lower() in unused}
+
+
 def own_python() -> Path | None:
     """Windows: Python copied beside Atlas, so an owner whose antivirus asks allows this folder only, never Python."""
     home = host.ROOT.parent / "python"
     if Path(sys.base_prefix) == home:
         return None
-    if not (home / "python.exe").exists():
-        shutil.copytree(sys.base_prefix, home, ignore=shutil.ignore_patterns("site-packages", "Doc", "tcl", "test", "__pycache__", "Scripts"))
+    # ``Lib/venv/scripts`` makes the module's environment: only the ``Scripts`` at the top is left out (Windows tells no capitals apart).
+    if not (home / "python.exe").exists() or not (home / "Lib/venv/scripts").exists():
+        shutil.copytree(sys.base_prefix, home, ignore=left_out, dirs_exist_ok=True)
     python = home / "python.exe"
     # Without the packages of this computer it has no pip, that ``program`` needs: Python brings its own, nothing is downloaded.
     clean = {**os.environ, "PYTHONNOUSERSITE": "1"}
