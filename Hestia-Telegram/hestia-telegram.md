@@ -366,3 +366,5 @@ The list of the assistant's planned things counts the repetitions of an entry (`
 **2026-12-25** (dossier `docs/work/2026-12-25-from-zero-and-power-cut`): Conversations and buttons state are written with `safe_file` (whole after a power cut).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute»: `ui.reason(answer)` gives the sentence of a failed call (from `problem` or from the module), `ui.error` no longer adds «try again» by itself.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): supplements are taken by group with one button («Taken» on the notice and in «Nutrition»); the guided questions of `food_supplement` ask the moments and the group, those of `food_diet` the target weight and the intolerances.
