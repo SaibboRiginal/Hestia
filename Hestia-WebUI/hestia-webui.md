@@ -630,6 +630,7 @@ Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `Devic
 - `GET /api/webui/secure` and `/secure/file` (open, only at home) + page `/secure` with the steps of each system. `core/secure-address.ts`:
   on http the site tries the safe address once per visit and moves there when this browser trusts it; every microphone goes
   through `microphone()`, which leads to `/secure` instead of failing in silence.
+- `GET /api/webui/phone/<key>?home=yes|no` (or `app`, `title`, `text`): what the phone tells, handed to Hecate with the key, which opens nothing else.
 
 ## Security
 
