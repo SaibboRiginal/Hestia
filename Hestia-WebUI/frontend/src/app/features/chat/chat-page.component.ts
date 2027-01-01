@@ -74,7 +74,7 @@ export function dayLabel(d: Date, now = new Date()): string {
             <div class="logo">◈</div>
             <h1>{{ greeting() }}</h1>
             <p>{{ "Ask something, plan in the agenda, have {assistant} developed." | tr }}</p>
-            <div class="chips">
+            <div class="chips" data-perch="off">
               @for (s of suggestions; track s) { <button (click)="use(s)">{{ s }}</button> }
             </div>
           </div>

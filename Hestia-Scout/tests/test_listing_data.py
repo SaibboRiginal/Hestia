@@ -193,6 +193,18 @@ def test_the_assistant_gets_every_house_and_knows_how_many_there_are(monkeypatch
     assert "12 di 45" in text and text.count("classe energetica C") == 12 and "80 €" in text
 
 
+def test_the_assistant_reads_back_the_favourites_and_the_visits():
+    from tools.retrieval import ScoutRetrievalService
+    from tools.schemas import RealEstateSearchRequest
+    service = ScoutRetrievalService("", "d", None)
+    rows = [service._compact_entity(e) for e in (
+        {"url": "https://x.test/1", "title": "A", "user_flag": "favorite", "visit_at": "2027-01-03T18:30:00"},
+        {"url": "https://x.test/2", "title": "B", "user_flag": "none", "visit_at": "none"})]
+    first, second = service.search_formatted(RealEstateSearchRequest(), rows).split("\n\n")[1:]
+    assert "tra le preferite" in first and "visita il 03/01 18:30" in first
+    assert "preferite" not in second and "visita" not in second
+
+
 # ── the emails already read are read again, once ─────────────────────────────
 @pytest.mark.parametrize("fresh", [False, True])      # True: a new email about the same houses waits too
 def test_an_old_email_gives_its_photo_and_new_houses_but_no_old_price_and_no_notice(monkeypatch, fresh):

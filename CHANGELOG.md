@@ -2,6 +2,11 @@
 
 One line per finished task (details in `docs/work/<task>/`).
 
+## 2027-01-01
+
+- Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
+- In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
+
 ## 2026-12-31
 
 - The work she does on her own no longer uses up the models: she thinks with a model only about something new, waits longer and longer when none answers, and no longer throws away answers that arrive after 20 seconds; the memory of the night had only 8 seconds → `docs/work/2026-12-31-automatic-work-and-models/` [ext-chat]

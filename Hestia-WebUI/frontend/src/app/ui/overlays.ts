@@ -6,6 +6,7 @@ import {
 import { IconComponent } from './icon.component';
 import { ButtonComponent, ButtonVariant } from './button.component';
 import { tr, TrPipe } from '../core/i18n';
+import { beside } from './beside';
 
 // ── Modal ──────────────────────────────────────────────────────────────────
 
@@ -82,10 +83,13 @@ export class ModalComponent {
 
 export type Anchor = DOMRect | { x: number; y: number; width?: number; height?: number } | null;
 
+/** Puts the box in the browser's top layer: no block around it can move it (a blurred one would) or cut it. */
+function onTop(el: HTMLElement | undefined): void { if (el && !el.matches(':popover-open')) el.showPopover(); }
+
 /**
- * Floating panel next to an anchor rect (e.g. an element's getBoundingClientRect()).
+ * Floating panel beside its button (an element's getBoundingClientRect()).
  * <hx-popover [open]="!!sel()" [anchor]="selRect()" (closed)="sel.set(null)" [width]="340">…</hx-popover>
- * Auto-flips to stay in the viewport; closes on ESC / outside click.
+ * Under the button or above it, never outside the window; closes on ESC / outside click / window resize.
  */
 @Component({
   selector: 'hx-popover',
@@ -93,14 +97,14 @@ export type Anchor = DOMRect | { x: number; y: number; width?: number; height?: 
   imports: [],
   template: `
     @if (open() && anchor()) {
-      <div class="pop hx-fade-in" #pop [style.left.px]="pos().x" [style.top.px]="pos().y" [style.width.px]="width()"
-           (mousedown)="$event.stopPropagation()">
+      <div class="pop hx-fade-in" #pop popover="manual" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.width.px]="wide()"
+           [style.max-height.px]="pos().maxHeight" (mousedown)="$event.stopPropagation()">
         <ng-content />
       </div>
     }`,
   styles: [`
-    .pop { position: fixed; z-index: 900; background: var(--surface-float, var(--surface)); border: 1px solid var(--border);
-           border-radius: var(--radius-lg); box-shadow: var(--shadow-3); max-height: calc(100vh - 24px); overflow: auto;
+    .pop { position: fixed; inset: auto; margin: 0; padding: 0; color: var(--text); background: var(--surface-float, var(--surface)); border: 1px solid var(--border);
+           border-radius: var(--radius-lg); box-shadow: var(--shadow-3); overflow: auto;
            backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
   `],
 })
@@ -112,32 +116,27 @@ export class PopoverComponent {
   private pop = viewChild<ElementRef<HTMLElement>>('pop');
   private measured = signal(240);
 
-  pos = computed(() => {
+  readonly wide = computed(() => { this.anchor(); return Math.min(this.width(), window.innerWidth - 16); });
+  readonly pos = computed(() => {
     const a = this.anchor();
-    if (!a) return { x: 0, y: 0 };
-    const w = this.width(), h = this.measured(), m = 8;
-    const ax = a.x, ay = a.y, aw = a.width ?? 0, ah = a.height ?? 0;
-    let x = ax + aw + m;                                  // right of anchor
-    if (x + w > window.innerWidth - m) x = ax - w - m;    // flip left
-    if (x < m) x = Math.min(Math.max(m, ax), window.innerWidth - w - m);
-    let y = ay;
-    if (y + h > window.innerHeight - m) y = Math.max(m, window.innerHeight - h - m);
-    if (x === ax && aw === 0) y = ay + ah + m;
-    return { x, y };
+    return a ? beside(a, this.wide(), this.measured()) : { x: 0, y: 0, maxHeight: 0 };
   });
 
   constructor() {
-    effect(() => {
-      if (this.open() && this.anchor()) {
-        requestAnimationFrame(() => {
-          const el = this.pop()?.nativeElement;
-          if (el) this.measured.set(el.offsetHeight);
-        });
-      }
+    effect(done => {
+      const el = this.pop()?.nativeElement;
+      if (!el) return;
+      onTop(el);
+      // What is inside may arrive later (a list being loaded): the place follows its real height.
+      const seen = new ResizeObserver(() => this.measured.set(el.scrollHeight + 2));
+      seen.observe(el);
+      for (const c of el.children) seen.observe(c);
+      done(() => seen.disconnect());
     });
   }
 
   @HostListener('document:mousedown')
+  @HostListener('window:resize')
   onOutside() { if (this.open()) this.closed.emit(); }
 
   @HostListener('document:keydown.escape')
@@ -160,11 +159,12 @@ export interface MenuItem { id: string; label: string; icon?: string; danger?: b
   template: `
     <span class="trg" (mousedown)="wasOpen = openState()" (click)="toggle($event)"><ng-content select="[trigger]" /></span>
     @if (openState()) {
-      <div class="menu hx-fade-in" [class.up]="up()" [class.left]="align() === 'left'" (mousedown)="$event.stopPropagation()">
+      <div class="menu hx-fade-in" #box popover="manual" role="menu" [style.left.px]="pos().x" [style.top.px]="pos().y" [style.max-height.px]="pos().maxHeight"
+           (mousedown)="$event.stopPropagation()">
         @for (it of items(); track it.id) {
           @if (it.divider) { <div class="div"></div> }
           @else {
-            <button type="button" [disabled]="it.disabled" [class.danger]="it.danger" (click)="pick(it)">
+            <button type="button" role="menuitem" [disabled]="it.disabled" [class.danger]="it.danger" (click)="pick(it)">
               @if (it.icon) { <hx-icon [name]="it.icon" [size]="16" /> }
               <span>{{ it.label }}</span>
             </button>
@@ -175,11 +175,9 @@ export interface MenuItem { id: string; label: string; icon?: string; danger?: b
   styles: [`
     :host { position: relative; display: inline-flex; }
     .trg { display: inline-flex; }
-    .menu { position: absolute; top: calc(100% + 4px); right: 0; min-width: 190px; z-index: 950; padding: 5px;
+    .menu { position: fixed; inset: auto; margin: 0; min-width: 190px; max-width: calc(100vw - 16px); overflow: auto; padding: 5px; color: var(--text);
             background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-md); box-shadow: var(--shadow-2);
             backdrop-filter: var(--glass, none); -webkit-backdrop-filter: var(--glass, none); }
-    .menu.left { right: auto; left: 0; }
-    .menu.up { top: auto; bottom: calc(100% + 4px); }
     button { width: 100%; display: flex; align-items: center; gap: 9px; padding: 7px 9px; border-radius: var(--radius-sm);
              font-size: 13.5px; color: var(--text); text-align: left; }
     button:hover:not(:disabled) { background: var(--surface-2); }
@@ -194,6 +192,18 @@ export class MenuComponent {
   up = input(false);
   select = output<string>();
   openState = signal(false);
+  private host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  private box = viewChild<ElementRef<HTMLElement>>('box');
+  readonly pos = signal({ x: 0, y: 0, maxHeight: 400 });
+
+  constructor() {
+    effect(() => {
+      const el = this.box()?.nativeElement;
+      if (!el) return;
+      onTop(el);
+      this.pos.set(beside(this.host.getBoundingClientRect(), el.offsetWidth, el.scrollHeight + 2, this.align(), this.up()));
+    });
+  }
 
   /** Open when the press started (the press itself closes every menu): a click on its own button closes it. */
   wasOpen = false;
@@ -201,6 +211,8 @@ export class MenuComponent {
   pick(it: MenuItem) { this.openState.set(false); this.select.emit(it.id); }
 
   @HostListener('document:mousedown')
+  @HostListener('window:resize')
+  @HostListener('document:keydown.escape')
   close() { this.openState.set(false); }
 }
 

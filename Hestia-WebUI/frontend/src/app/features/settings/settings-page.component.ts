@@ -171,7 +171,7 @@ const KEY_ROWS: Record<string, string> = { 'oracle.chat.tone': 'tone', 'oracle.c
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-    .body { flex: 1; overflow: auto; padding: 26px 28px 40px; }
+    .body { flex: 1; overflow: auto; padding: 26px 28px var(--foot-inset, 40px); }
     .wrap { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
     .hero { display: flex; align-items: center; gap: 18px; min-height: 96px; padding-left: var(--head-inset, 0px); }
     .seat { width: 74px; height: 104px; flex: none; }
@@ -201,7 +201,7 @@ const KEY_ROWS: Record<string, string> = { 'oracle.chat.tone': 'tone', 'oracle.c
     .center { display: grid; place-items: center; padding: 40px; }
     @media (max-width: 1080px) { .hero { flex-wrap: wrap; } .tools { flex: 1 0 100%; justify-content: flex-start; } .search { flex: 1; max-width: 420px; } .first { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 860px) {
-      .body { padding: 12px 12px 24px; } .wrap { gap: 14px; }
+      .body { padding: 12px 12px var(--foot-inset, 24px); } .wrap { gap: 14px; }
       .hero { gap: 10px 12px; min-height: 0; } .seat { width: 52px; height: 74px; } .say { flex-basis: 60%; }
       .tools { margin-left: calc(-1 * var(--head-inset, 0px)); flex-wrap: nowrap; } .search { flex: 1 1 70px; min-width: 0; max-width: none; } .tools .chip { padding: 0 11px; white-space: nowrap; font-size: 13px; }
       .card { padding: 15px 16px 12px; } .box { padding-left: 16px; }

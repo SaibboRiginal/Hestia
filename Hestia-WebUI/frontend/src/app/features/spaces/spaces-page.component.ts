@@ -32,7 +32,7 @@ import { TrPipe } from '../../core/i18n';
     </div>`,
   styles: [`
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
-    .body { padding: 8px 24px 32px; }
+    .body { padding: 8px 24px var(--foot-inset, 32px); }
     .center { display: grid; place-items: center; padding: 48px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
     .tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 16px; min-height: 112px;
@@ -45,7 +45,7 @@ import { TrPipe } from '../../core/i18n';
     b { font: 600 15px var(--font-sans); }
     .count { position: absolute; top: 12px; right: 12px; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full);
              background: var(--accent); color: var(--accent-contrast); font: 600 11.5px/20px var(--font-sans); text-align: center; }
-    @media (max-width: 860px) { .body { padding: 8px 12px 24px; } .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
+    @media (max-width: 860px) { .body { padding: 8px 12px var(--foot-inset, 24px); } .grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } }
   `],
 })
 export class SpacesPageComponent {
