@@ -833,3 +833,6 @@ And of `fitness_fix_set` (correct a set).
 
 **2027-01-01 (short names of the exercises)**: `locales/*/words.json`, `hercules.exercise.<slug>`, has the names people use
 alone («bench», «row», «curl», «rematore»), each on one exercise only.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-everything-from-the-page`): Italian of the page `/secure` and of the file that makes a computer trust the
+safe address. That file is a Windows program: `SecureController.Say` takes the characters with a meaning there out of a translation.

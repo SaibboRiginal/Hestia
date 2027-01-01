@@ -50,6 +50,10 @@ export class Recorder {
   mime = '';
 
   async start(): Promise<void> {
+    if (!navigator.mediaDevices) {            // the address is not safe: the site's own page solves it (core/secure-address.ts)
+      location.assign('/secure?back=' + encodeURIComponent(location.pathname + location.search));
+      return new Promise<never>(() => undefined);
+    }
     this.stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const types = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4'];
     const mime = types.find(t => (window as any).MediaRecorder?.isTypeSupported?.(t)) || '';
