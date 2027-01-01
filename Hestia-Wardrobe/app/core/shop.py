@@ -134,9 +134,12 @@ def care(text: str) -> dict:
     if wash and 20 <= int(wash.group(1)) <= 95:
         out["wash_c"] = int(wash.group(1))
     notes = []
-    if word_regex(r"\b(?:{0})\b", "wardrobe.care.hand").search(text):
+    def said(key: str) -> bool:                 # «non lavare a secco» forbids it
+        return any(not word_regex(r"\b(?:{0})\s+(?:\w+\s+)?$", "wardrobe.care.not").search(text[max(0, m.start() - 25): m.start()])
+                   for m in word_regex(r"\b(?:{0})\b", key).finditer(text))
+    if said("wardrobe.care.hand"):
         notes.append(tr("wash by hand"))
-    if word_regex(r"\b(?:{0})\b", "wardrobe.care.dry").search(text):
+    if said("wardrobe.care.dry"):
         out["dry_clean"] = True
         notes.append(tr("dry clean"))
     if word_regex(r"\b(?:{0})\b", "wardrobe.care.tumble").search(text):

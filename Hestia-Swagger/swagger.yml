@@ -11691,7 +11691,43 @@ paths:
         "200": {description: OK}
     post:
       tags: [Wardrobe]
-      summary: "Create a piece (only name and category required); optional photo {name, mime, data_b64} becomes the cover"
+      summary: "Create a piece (only name and category required; also brand, materials [{name, percent}], measures [{name, cm}], replaces, purchase {price, date, store, link, returned_at}); optional photo {name, mime, data_b64} becomes the cover"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/from-link:
+    post:
+      tags: [Wardrobe]
+      summary: "{link} of a shop page → {ok, link, fields, price, pictures, message, later?} for the form of a new item; saves nothing"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/links:
+    get:
+      tags: [Wardrobe]
+      summary: "State of «Read the shop pages» and how many pages wait (waiting)"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/links/read:
+    post:
+      tags: [Wardrobe]
+      summary: "Reads the shop pages not read yet, behind (agenda job wardrobe.links) → {started, waiting}"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/pieces/{id}/read-link:
+    post:
+      tags: [Wardrobe]
+      summary: "Reads the shop page of an item ({link?} = a new one) and fills only what is empty"
       servers:
         - url: http://localhost:19017
       responses:

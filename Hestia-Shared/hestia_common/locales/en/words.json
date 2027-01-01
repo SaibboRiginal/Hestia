@@ -2023,5 +2023,6 @@
  "scout.label.to_renovate": [
   "to renovate"
  ],
- "wardrobe.care.degrees": ["degrees"]
+ "wardrobe.care.degrees": ["degrees"],
+ "wardrobe.care.not": ["do not", "don't", "not", "never", "no"]
 }

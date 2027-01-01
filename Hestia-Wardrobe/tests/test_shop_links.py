@@ -5,8 +5,12 @@ Markers: unit
 import base64
 import io
 import json
+import sys
+from pathlib import Path
 
 import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # the fixture of test_wardrobe
 
 from hestia_common import product_page
 from app.core import domain, shop
@@ -189,3 +193,9 @@ def test_a_maker_that_sells_on_its_own_site_is_the_brand():
 def test_the_category_from_the_words_people_use(wd, name, key):
     facts = {"name": name, "title": "", "category": "", "color": "", "description": ""}
     assert shop.by_words(facts, wd.vocab("category", hidden=False)) == [key]
+
+
+@pytest.mark.unit
+def test_what_the_label_forbids_is_not_an_advice():
+    assert shop.care("Lavare a mano\nnon lavare a secco") == {"notes": shop.care("Lavare a mano")["notes"]}
+    assert shop.care("Do not dry clean") == {} and shop.care("Dry clean only")["dry_clean"] is True

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 2.0 |
 | **Source** | user via external chat (test of 1.2.0, points 26c, 62b-62f, wardrobe fields of 79; go of 2027-01-01) |
 | **Status** | In progress |
 
@@ -52,7 +52,10 @@ Outfit field `alternatives` `[{for, piece_id}]`: counted among the outfits of th
 with a touch before «I'll wear this». An item without outfits shows the outfits of the same model in another colour and can be
 added there with one touch.
 ### 3.6 Upright
-Version chosen by the owner among three pictures (A strip, B shelf, C showcase); A is built meanwhile.
+A tap on an item is for its outfits only, never for the item enlarged. Phone: grid of items, one sliding row of categories with a real
+picture each, and the outfits in a window that rises from below and covers the whole screen at once (pulled down to close); it is one
+shared piece of the kit, for the other pages too. Computer and tablet: no window; below the items two rows always in sight, the
+outfits of the chosen item and the other outfits by season. The page of an item stays behind a small link. Built after the owner's yes on the draft.
 ### 3.7 Words
 «Vocabularies» → «Categories, colours and more», reached from «All items», no longer in the side bar; «Suitcases and lists» says in
 one sentence what it does.

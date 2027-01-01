@@ -10,14 +10,15 @@
 ## Responsibility
 
 - Owns the wardrobe: pieces (kind garment | shoes | accessory, category/subcategory, colours, pattern, materials,
-  size, fit, seasons, styles, occasions, warmth/formality 1–5, rain, care, purchase, status, location, photos),
+  size, measures in cm, fit, seasons, styles, occasions, warmth/formality 1–5, rain, care, purchase with the link of the shop,
+  prices seen in the shop, the item it replaces, status, location, photos),
   outfits (pieces by slot base/top/mid/outer/bottom/onepiece/shoes/accessory, occasions, styles, seasons, rating,
   favourite, worn photos), «Worn» marks, collections (capsule, packing list, shopping list) and the user's own
   vocabularies (categories with default slot, styles, occasions, colours with hex, patterns, fits, places).
   Styles and occasions typed as labels («Office», «Formal», from chat or the UI) are stored as their vocabulary
   key (`office`, `formal`); unknown words stay free tags. Suggestions and packing map them the same way.
 - Status is the daily tool: Nell'armadio · In lavanderia · Prestato · Messo via · Da riparare · Da donare · Donato ·
-  Venduto · Desiderato · Archiviato. Only «In the wardrobe» pieces are suggested.
+  Venduto · Rimandato indietro · Desiderato · Archiviato. Only «In the wardrobe» pieces are suggested.
 - «Worn» is **occasional**, never assumed daily: usage numbers (most worn, cost per wear, forgotten) are hints.
   Optional goal `wardrobe.tracking.goal_times` per day/week/month; one mark per outfit per day.
 - «What should I wear» is deterministic (no LLM): saved outfits + combinations generated from available pieces, filtered by
@@ -109,7 +110,7 @@ week start (weekly goal) are the personal settings `themis.personal.*`.
 
 See `Hestia-Swagger/swagger.yml` tag *Wardrobe*. Groups: meta, vocabularies, pieces (+bulk, photos, cover),
 files/{photo_id} (`{mime, data_b64}`), outfits (+photos, worn), wears, suggest (+save), stats, summary,
-collections (+packing, check), describe-photo, attachments, export/import (JSON), quick (Home chips), reminder/check,
+collections (+packing, check), describe-photo, from-link, pieces/{id}/read-link, links (+read), attachments, export/import (JSON), quick (Home chips), reminder/check,
 reminder/skip, review/run, signals/run.
 
 ## Photo sent in chat («aggiungi al guardaroba»)
@@ -136,6 +137,18 @@ Reminder rows are never exported. Settings travel through Themis.
 ## Tests
 
 `python -m pytest -q -m "unit or api or format" Hestia-Wardrobe/tests` (fake Hub with Archive store and blobs in memory).
+
+## An item from the link of a shop (2027-01-01, dossier `docs/work/2027-01-01-wardrobe-items-and-links` §3.2)
+
+- «Add» → «Paste the link of the shop» (any shop), `wardrobe_add` with `link` from the chat and Telegram, «Read the shop page» on an item.
+- Atlas opens the page in the owner's browser (`/api/fetch/html` with `pictures`); `hestia_common/product_page.py` reads what the page
+  declares (JSON-LD, meta, title); `app/core/shop.py` finds materials with their percentages, degrees and what the label forbids; Oracle
+  (use case `wardrobe.link`) chooses category, colours and style among the owner's lists. What the page declares wins over the model.
+  Oracle away → words of the page (`wardrobe.also.<category>` in `words.json`: «maglietta», «pullover»…).
+- A maker that sells on its own site seldom writes the brand: it is taken from the title when it is also the name of the site.
+- Nothing filled by the owner is overwritten. The form saves nothing by itself; the price of the shop goes in `prices`, never in what was paid.
+- Page not read because the computer that opens pages is off: the link is kept and the agenda job `wardrobe.links` (daily 12:30) reads it.
+  A page gone or a shop that refuses is told as such and not tried again every day. Items «Wished for» get their price once a week.
 
 ## Telegram card (`display`)
 Tools `wardrobe_summary` and `wardrobe_suggest` return a `display` card: the summary lines with laundry and forgotten pieces; outfit ideas (pieces and the first reason) with one «Metto …» button per idea (`wardrobe_log_worn` with the outfit or its pieces) and «More ideas». Built with `hestia_common.display`; Hestia-MCP keeps it only for Telegram (docs/work/2026-10-23-telegram-from-scratch §6).
