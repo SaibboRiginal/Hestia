@@ -465,4 +465,6 @@ Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`):
 
 - **What is open, for the assistant** (2027-01-01): the pages tell the site the house open, or picked on the map (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
 
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page statistics sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».
+
 **2027-01-01** (dossier `docs/work/2027-01-01-mail-and-expenses`): links and photos are read from the mail as it was made (`html`), the text from the clean one; each mail is told to Iris as read or not, with the reason; a house keeps the email it was first seen in (`from_mail`, button on its page).

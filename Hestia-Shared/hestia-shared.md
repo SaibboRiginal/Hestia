@@ -854,3 +854,5 @@ before anything else exists; the cards of the phone that says when its owner is 
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): Italian text of the supplements page. No library change.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): a plugin page that has blocks side by side puts them in `<hx-board key="module/page" arrange>`, a tag the WebUI defines (children with `data-block` and `data-cells`); the kit has no grid of its own for them.

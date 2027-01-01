@@ -104,7 +104,7 @@ The area says what it is for (themes on and off, effects, characters), so the ch
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`).
 
 ### Holidays on the home (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
-`GET /now` also says `decor` (`garland` lights · balloons · flags · hearts · eggs · pumpkins, `topping` snow · petals · leaves: names, the client draws them) and
+`GET /now` also says `decor` (`garland` lights · balloons · flags · hearts · eggs · pumpkins, `topping` snow · petals · leaves: names, the client draws them; the topping falls too when the day has no effect of its own, as after the fireworks of the new year) and
 `greeting` («Merry Christmas»; empty = the client greets by the hour). A look made by the owner takes them from its effect.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`).

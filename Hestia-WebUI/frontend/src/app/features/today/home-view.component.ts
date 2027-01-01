@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { ButtonComponent, IconComponent } from '../../ui';
 import { AppearanceService } from '../../services/appearance.service';
@@ -9,7 +9,7 @@ import { PluginsService } from '../plugins/plugins.service';
 import { QuickActionsService } from '../plugins/quick-actions.service';
 import { QuickChipView } from '../plugins/plugins.types';
 import { SetupCardComponent } from '../setup/setup-card.component';
-import { ToppingComponent } from './decor.component';
+import { LedgeComponent } from '../../layout/effects/ledge.component';
 import { assistantName, locale, tr, TrPipe } from '../../core/i18n';
 
 interface Card {
@@ -29,13 +29,14 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
  */
 @Component({
   selector: 'hx-home-view',
-  imports: [TrPipe, RouterLink, ButtonComponent, IconComponent, SetupCardComponent, ToppingComponent],
+  imports: [TrPipe, RouterLink, ButtonComponent, IconComponent, SetupCardComponent, LedgeComponent],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="grid">
       <section class="stage" [class.alone]="!look.assistant()">
         <div class="say" data-perch="off">
-          <p aria-live="polite">{{ says() }}</p>
+          <hx-ledge /><p aria-live="polite">{{ says() }}</p>
           <div class="bs">
             <button hx-btn variant="primary" (click)="day.emit()">{{ "What do I do today?" | tr }}</button>
             @if (step(); as s) { <a hx-btn variant="secondary" [routerLink]="stepLink(s)">{{ s.label || s.title }}</a> }
@@ -49,12 +50,11 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
           <button type="button" class="wait" (click)="day.emit()"><hx-icon name="bell" [size]="18" /><span>{{ waiting() === 1 ? ('One thing waits for your answer.' | tr) : ('{0} things wait for your answer.' | tr: waiting()) }}</span><hx-icon name="chevron-right" [size]="16" /></button>
         }
 
-        <div class="cards" [class.edit]="arranging()">
-          @for (c of cards(); track c.id; let i = $index) {
-            <a class="c" [routerLink]="arranging() ? null : c.link" tabindex="0" [queryParams]="c.query" [attr.data-id]="c.id" [attr.data-size]="c.size || null" [class.off]="!c.online"
-               [style.--h]="c.color" [class.held]="held() === c.id" draggable="false" (contextmenu)="menu($event, c)"
-               (pointerdown)="take($event, c.id)" (pointermove)="drag($event)" (pointerup)="drop()" (pointercancel)="drop()" (keydown)="nudge($event, c.id)">
-              @if (topping() && i < 4) { <hx-topping [kind]="topping()" /> }
+        <hx-board key="home" class="cards" removable [class.edit]="arranging()" [editing]="arranging()" (board-done)="arranging.set(false)" (block-remove)="off($any($event).detail)">
+          @for (c of cards(); track c.id) {
+            <a class="c" [routerLink]="arranging() ? null : c.link" [attr.tabindex]="arranging() ? -1 : 0" [queryParams]="c.query" [attr.data-block]="c.id" [attr.data-name]="c.label" [attr.data-cells]="cells[c.size]" data-fixed="all"
+               [attr.data-size]="c.size || null" [class.off]="!c.online" [style.--h]="c.color" draggable="false" (contextmenu)="menu($event, c)">
+              <hx-ledge />
               @if (c.photo) {
                 <img [src]="c.photo" (error)="broken.set(broken().concat(c.photo))" alt="" draggable="false" decoding="async"><span class="cv"><b>{{ c.label }}</b><small>{{ c.tile?.text }}</small></span>
               } @else {
@@ -74,11 +74,10 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
                 }
               }
               @if (c.tile?.done && c.photo) { <span class="ok" [title]="'alt3::done' | tr"><hx-icon name="check" [size]="15" /></span> }
-              @if (arranging()) { <button type="button" class="x" (pointerdown)="$event.stopPropagation()" (click)="remove($event, c.id)" [attr.aria-label]="'Take off favourites' | tr"><hx-icon name="x" [size]="15" /></button> }
             </a>
           }
-        </div>
-        @if (arranging()) { <p class="tip">{{ "Drag a card to move it. Tap an icon below to make it a card." | tr }}</p> }
+        </hx-board>
+        @if (arranging()) { <p class="tip">{{ "Drag a card to move it, pull its border or its corner to resize it. Tap an icon below to make it a card." | tr }}</p> }
 
         <div class="small">
           @for (s of small(); track s.id) {
@@ -123,16 +122,21 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
     .wait { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 8px 14px; margin-bottom: 16px; border-radius: 16px; border: 1px solid var(--border); background: var(--accent-soft); color: var(--text); font: 500 14.5px var(--font-sans); text-align: left; cursor: pointer; }
     .wait span { flex: 1; } .wait hx-icon { color: var(--accent); }
 
-    .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 150px; grid-auto-flow: dense; gap: 14px; }
     .c { position: relative; display: flex; flex-direction: column; min-width: 0; padding: 16px 17px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-1);
-         transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
+         transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; overflow: visible; color: inherit; }
     .c:hover { box-shadow: var(--shadow-2); } .c:active { transform: scale(.975); } .c:focus-visible, .small > :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 2px; }
     .c.off, .small .off { opacity: .55; }
-    .c[data-size=tall] { grid-row: span 3; padding: 0; } .c[data-size=wide] { grid-column: span 2; }
+    .c[data-size=tall] { padding: 0; }
+    /* What is inside follows the size the owner gave to the card: a big one is read from afar, a low one keeps only what matters. */
+    .c { container: card / size; }
+    @container card (min-width: 250px) and (min-height: 190px) { .vv b { font-size: 40px; } .vv small { font-size: 16px; } .ring { width: 84px; height: 84px; } .dots i { width: 20px; height: 20px; } .rows b { font-size: 25px; } .rows small { font-size: 16px; -webkit-line-clamp: 4; } }
+    @container card (max-width: 215px) and (min-height: 190px) { .rows { flex-direction: column; } .rows > span { flex: none; } }
+    @container card (max-height: 100px) { .vv small, .rows small { -webkit-line-clamp: 1; } }
+    @container card (max-width: 130px) { .ring, .dots { display: none; } .rows > span:nth-child(n + 2) { display: none; } }
     .c > img { width: 100%; height: 100%; object-fit: cover; border-radius: 23px; min-height: 0; }
     .cv { position: absolute; inset: auto 0 0; padding: 46px 17px 15px; border-radius: 0 0 23px 23px; background: linear-gradient(transparent, rgba(8, 14, 22, .78)); color: #fff; display: flex; flex-direction: column; gap: 2px; }
     .cv b { font: 650 17px var(--font-sans); } .cv small { font-size: 13.5px; opacity: .92; }
-    .tt { position: relative; display: flex; align-items: center; gap: 10px; font: 600 15.5px/1.2 var(--font-sans); min-width: 0; } .tt > span:last-child { min-width: 0; overflow-wrap: break-word; hyphens: auto; } .edit .tt { padding-right: 24px; }
+    .tt { position: relative; display: flex; align-items: center; gap: 10px; font: 600 15.5px/1.2 var(--font-sans); min-width: 0; } .tt > span:last-child { min-width: 0; overflow-wrap: break-word; hyphens: auto; } .edit .tt { padding-right: 40px; }
     .ic { position: relative; display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 12px; color: var(--h, var(--accent)); background: color-mix(in srgb, var(--h, var(--accent)) 15%, transparent); }
     .ic.did { color: #fff; background: #22a06b; }
     .vv, .rows { position: relative; margin-top: auto; display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; min-width: 0; }
@@ -144,9 +148,7 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
     .fill { position: absolute; inset: 0; border-radius: 23px; transition: background-size .5s var(--ease);
       background: linear-gradient(color-mix(in srgb, var(--h) 20%, transparent) 0 0) bottom / 100% 0 no-repeat; }
     .ok { position: absolute; right: 12px; top: 12px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #22a06b; color: #fff; }
-    .edit .c { touch-action: none; cursor: grab; border-style: dashed; border-color: var(--accent); } .c.held { transform: scale(1.04); box-shadow: var(--shadow-3); z-index: 4; cursor: grabbing; }
     .edit .ok { display: none; }
-    .x { position: absolute; right: 8px; top: 8px; width: 34px; height: 34px; min-height: 0; padding: 0; border-radius: 50%; display: grid; place-items: center; border: 0; background: var(--text); color: var(--bg); cursor: pointer; z-index: 3; }
     .tip { margin: 12px 2px 0; color: var(--text-2); font-size: 14px; }
 
     .small { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 14px 8px; padding: 22px 0 26px; }
@@ -160,18 +162,20 @@ const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: 
     .sheet :is(a, button) { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; padding: 8px 14px; border: 0; border-radius: 14px; background: none; color: var(--text); font: 500 15.5px var(--font-sans); text-align: left; cursor: pointer; }
     .sheet :is(a, button):hover { background: var(--surface-2); } .sheet button > span, .sheet a > span { flex: 1; } .sheet small { display: block; color: var(--text-3); font-size: 13px; } .sheet hx-icon { color: var(--text-3); } .sheet .yes { color: #22a06b; }
 
-    @media (max-width: 1180px) and (min-width: 861px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .grid { grid-template-columns: 290px minmax(0, 1fr); gap: 22px; } .say { width: 236px; } }
+    /* She stands under her own words, as tall as the room that is left: never on a button. */
+    @media (min-width: 861px) { .stage:not(.alone) { display: flex; flex-direction: column; } .stage:not(.alone) .say { position: relative; flex: none; } .seat { position: relative; align-self: flex-end; flex: 1 1 0; height: 0; margin-top: 26px; } }
+    @media (max-width: 1180px) and (min-width: 861px) { .grid { grid-template-columns: 290px minmax(0, 1fr); gap: 22px; } .say { width: 236px; } }
     @media (max-width: 860px) {
       .grid { display: block; }
       .stage { height: 262px; min-height: 0; } .stage.alone { margin-bottom: 14px; }
       .say { width: calc(100% - 128px); max-width: 330px; padding: 13px 15px; } .say p { font-size: 15.5px; -webkit-line-clamp: 5; } .bs { margin-top: 10px; }
       .seat { width: 150px; height: 236px; right: -8px; }
-      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 108px; gap: 11px; } .c[data-size=tall] { grid-row: span 2; }
+      .cards { --board-gap: 12px; }
       .c { padding: 12px 13px; } .c[data-size=tall] { padding: 0; } .tt { font-size: 14.5px; letter-spacing: -.01em; gap: 7px; } .ic { width: 30px; height: 30px; border-radius: 11px; } .vv b { font-size: 21px; } .rows b { font-size: 16px; } .vv small, .rows small { font-size: 13px; }
       .ring { width: 40px; height: 40px; } .small { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 4px; padding: 18px 0 20px; }
       .sheet { margin: auto auto 0; width: 100%; max-width: 560px; border-radius: 26px 26px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
     }
-    @media (min-width: 600px) and (max-width: 860px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 128px; } .c[data-size=tall] { grid-row: span 3; } .small { grid-template-columns: repeat(8, minmax(0, 1fr)); } .say { max-width: 400px; } .stage { height: 290px; } .seat { right: 40px; height: 270px; } }
+    @media (min-width: 600px) and (max-width: 860px) { .small { grid-template-columns: repeat(8, minmax(0, 1fr)); } .say { max-width: 400px; } .stage { height: 290px; } .seat { right: 40px; height: 270px; } }
     @media (prefers-reduced-motion: reduce) { .c, .fill, .ring .on { transition: none; } }
   `],
 })
@@ -192,9 +196,9 @@ export class HomeViewComponent {
   private sheet = viewChild.required<ElementRef<HTMLDialogElement>>('sheet');
 
   readonly arranging = signal(false);
-  readonly held = signal('');
+  /** Cells of a card nobody has resized: computer, then phone (`<hx-board>`). */
+  readonly cells = { '': '4 3 2 2', wide: '8 3 4 2', tall: '4 9 2 4' };
   readonly chosen = signal<Card | Small | null>(null);
-  readonly topping = computed(() => this.look.now()?.decor?.topping ?? '');
   /** Pictures that did not arrive (no network): their card is a plain one. */
   readonly broken = signal<string[]>([]);
   readonly says = computed(() => this.today.view()?.headline.text || tr('{0} is here. What do you need?', assistantName()));
@@ -244,30 +248,8 @@ export class HomeViewComponent {
     if (await this.quick.run(q)) { void this.tiles.load(true); void this.today.load(); }
   }
 
-  // ── «Arrange»: drag, arrows on the keyboard, in and out of the favourites
-  take(e: PointerEvent, id: string): void {
-    if (!this.arranging()) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    this.held.set(id);
-  }
-  drag(e: PointerEvent): void {
-    const id = this.held();
-    if (!id) return;
-    const over = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest<HTMLElement>('.c')?.dataset['id']).find(x => x && x !== id);
-    if (over) this.move(id, this.tiles.favourites().indexOf(over));
-  }
-  drop(): void { this.held.set(''); }
-  nudge(e: KeyboardEvent, id: string): void {
-    const by = ({ ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 } as Record<string, number>)[e.key];
-    if (!this.arranging() || !by) return;
-    e.preventDefault();
-    this.move(id, this.tiles.favourites().indexOf(id) + by);
-  }
-  private move(id: string, to: number): void {
-    const list = this.tiles.favourites().filter(x => x !== id);
-    list.splice(Math.max(0, Math.min(list.length, to)), 0, id);
-    this.tiles.save(list);
-  }
+  // ── «Arrange»: the board moves and resizes; here only in and out of the favourites
   add(e: Event, id: string): void { e.preventDefault(); this.tiles.save([...this.tiles.favourites().filter(x => x !== id), id]); }
-  remove(e: Event, id: string): void { e.preventDefault(); e.stopPropagation(); this.tiles.save(this.tiles.favourites().filter(x => x !== id)); }
+  remove(e: Event, id: string): void { e.preventDefault(); e.stopPropagation(); this.off(id); }
+  off(id: string): void { this.tiles.save(this.tiles.favourites().filter(x => x !== id)); }
 }

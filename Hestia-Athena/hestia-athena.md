@@ -529,3 +529,5 @@ Telegram: «face done», «no gym today»). Agenda job `athena.today.prepare`, e
 **2026-12-25** (dossier `docs/work/2026-12-24-real-test-fixes`): in the diary a notice with a `connection` action opens that card in Connections and begins the sign-in, instead of only marking the notice.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute» in the day and in «What I learned».
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page «noticed» sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

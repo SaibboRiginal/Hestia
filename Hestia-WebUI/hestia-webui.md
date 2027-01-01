@@ -113,7 +113,10 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   always both there: a sideways swipe or the two buttons on top go from one to the other at once (`?view=day` opens the second).
   - *Home* (`features/today/home-view`): the assistant with her sentence and the big button «What do I do today?», then the living cards and
     the small icons of the other pages. A card = `page(tile={source, rank})` of a module (`hestia_common.tiles`), drawn by the site alone.
-    Favourites and their order are `webui.look.home`; a long press (or right click) opens the quick actions, «Rearrange» drags or moves with the arrows.
+    Favourites are `webui.look.home`, their place and size `webui.look.boards`; a long press (or right click) opens the quick actions, «Arrange» moves and resizes them on `<hx-board>`.
+- **`<hx-board key="…">`** (`ui/board.ts`, cells in `ui/board-layout.ts`, test `tests/board.test.mjs`): the one grid for blocks, 4 columns on a phone, 8 on a tablet, 12 on a computer, rows of 48 px. Children carry `data-block` (name), `data-cells="w h pw ph"`
+  (computer, phone), `data-fixed`, `data-name`; while `editing` a block is dragged (on touch after a short hold, so the page still scrolls), pulled by the right or lower border or by the corner, moved with the arrows and resized with Shift + arrows; «Undo», «As it was at first», «Done».
+  Saved by width in `webui.look.boards`. A plain custom element: plugin pages use the tag as it is, with `arrange` for a button of its own: progress (training), statistics (wardrobe, houses, expenses), expenses of the month, mood of today and trend, home devices, what was noticed, activity of the models. A block nobody gave a height is measured and takes the rows its content needs, again when the content changes.
   - The card «My day» of the home shows the first three things of the path, in its order; the next one with an hour is always among them.
   - Look of the path (2027-01-01): cards left and right, as wide as their words; the dots leave the side of a card and come down on the next one (`.dots`, pure CSS, no fixed heights); green = done.
   - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
@@ -124,7 +127,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - On a holiday `decor.component` hangs a garland and something on the cards (its glow is two strips faded by the graphics chip, never single pieces of a drawing), the greeting is the one of the day (Aphrodite `decor`, `greeting`).
 - **Widgets** (`/home`, listed under Home) = quick-action strip + dashboard grid; until edited it is composed from widgets
   marked `auto` of the domain modules. A ready-made *Sistema* dashboard (`/d/system`) takes the core modules' `auto`
-  widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, drag, size, configure,
+  widgets (hidden while there is none; deleting it leaves a `removed` marker in `webui.dashboards`). Other dashboards at `/d/:id` (listed in the Oggi panel). Edit mode: add, move and resize on `<hx-board>`, configure,
   remove; Oracle-created dashboards carry `created_by: oracle`. The Home header has no Talk / «Write here» button:
   the one door to the assistant is the bubble.
 - **Navigation** (2026-11-27, dossier `docs/work/2026-11-27-webui-rethink`): icon rail (Oggi, Chat, Agenda, Spazi, the
@@ -183,10 +186,13 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
   hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, **behind** the page (`z-index: -1`: the backdrop is painted on `html` alone, never over a card or a word), off with *riduci movimento*. What falls is
-  `<hx-falling>` (`layout/falling.component.ts`) over `layout/falling.ts`: shapes, own colours, three depths, one compositor
-  animation per piece; a new effect = one entry in its `EFFECTS` and in Aphrodite's. New Year is
-  `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks). After about 11 s an effect fades out and its
-  elements leave the page. Who lives on
+  `<hx-effects>` (`layout/effects/`, docs/work/2027-01-01-blocks-effects-speed), one engine for all of them: `engine.ts` (only positions: pieces, wind,
+  pointer and finger, what lies on the blocks), `painter.ts` (each piece painted once, then copied), `shapes.ts` (outlines and colours), `flora.ts` (seven leaves and seven petals, painted with veins and light, none symmetric). It falls for as
+  long as the home is open, about 26 steps a second, goes out while the owner writes and stops in a hidden tab. A block with `<hx-ledge />` inside lends its upper edge: snow piles up there,
+  leaves and petals lie down, a pointer or a finger clears it. With no effect of the day the season's `decor.topping` falls. `EffectsService.falling` is the door for who moves in it: the pet
+  leaves a trail, gets covered and shakes it off, jumps at a piece, the assistant pushes it aside and is glad when an edge is cleared. Every year changes amount, size and wind a little (`howOf`).
+  A new effect = one entry in `HOW`, one in `ART` and in Aphrodite's. New Year starts with
+  `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks), about 11 s, then the season falls. Who lives on
   the site is in «Characters» below. A click on the assistant opens the **mini chat** next to it
   (`layout/mascot-chat.component.ts`, with the page attached: see «The assistant's button» at the end; «Open in chat», Esc closes); on the Chat page a click only makes it wave.
   Holding it (550 ms) starts or stops «Parla». While it is on screen the bottom-right bubble is hidden (one door).

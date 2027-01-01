@@ -74,3 +74,5 @@ A device, a room or a quick action is found in the owner's words (`hestia_common
 **On the owner's devices** (2026-12-24): a phone or tablet may keep its answers; never a command to the house (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`). A refused token is told as «The token of Home Assistant is not valid».
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page home sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

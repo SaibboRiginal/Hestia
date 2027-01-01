@@ -1138,3 +1138,5 @@ The step «rereading the conversation» shown while the assistant works is in th
   the page they come from; «Model prices» (`oracle.pricing`) corrects them. `llm_usage.price` uses the same list.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page activity sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

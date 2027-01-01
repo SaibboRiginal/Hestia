@@ -71,33 +71,33 @@ export class HerculesProgress extends LocalPage {
         { label: tr('Total'), value: st.totals?.sessions ?? 0, hint: st.totals?.since ? tr('since {0}', dayLabel(st.totals.since, false)) : '' },
       ]}></hxk-stat>
 
-      ${this.goals?.length ? html`<div class="card col"><h3>${tr("Goals")}</h3>${this.goals.map(g => html`<div class="between">
+      <hx-board key="hercules/progress" arrange>
+      ${this.goals?.length ? html`<div class="card col" data-block="goals" data-name=${tr("Goals")} data-cells="12 1"><h3>${tr("Goals")}</h3>${this.goals.map(g => html`<div class="between">
           <div><div>${g.progress.label}</div><div class="small muted">${g.progress.hint}${g.progress.streak ? html` · <hxk-icon name="flame" size=${12} tone="warning"></hxk-icon> ${g.progress.streak} ${tr("in a row")}` : ''}</div></div>
           ${g.progress.met ? html`<hxk-badge tone="success">${tr("Done")}</hxk-badge>` : g.progress.behind ? html`<hxk-badge tone="warning">${tr("Behind")}</hxk-badge>` : html`<hxk-badge>${tr("In progress")}</hxk-badge>`}</div>
           <hxk-chart type="bar" height="90" .labels=${(g.progress.history || []).map((h: any) => periodLabel(h.start, g.per))} .series=${[{ name: tr('pl::Done'), values: (g.progress.history || []).map((h: any) => h.done) }]}></hxk-chart>`)}</div>` : nothing}
 
-      <div class="grid" style="--min:320px">
-        <div class="card col"><h3>${tr("Workouts")}</h3>
+        <div class="card col" data-block="workouts" data-name=${tr("Workouts")} data-cells="6 1"><h3>${tr("Workouts")}</h3>
           <hxk-chart type="bar" height="180" .labels=${periods.map(label)} .series=${[{ name: tr('Workouts'), values: periods.map((p: any) => p.sessions) }]}></hxk-chart></div>
-        <div class="card col"><h3>${tr("Volume")}</h3>
+        <div class="card col" data-block="volume" data-name=${tr("Volume")} data-cells="6 1"><h3>${tr("Volume")}</h3>
           <hxk-chart type="line" height="180" unit="kg" .labels=${periods.map(label)} .series=${[{ name: tr('Volume'), values: periods.map((p: any) => p.volume) }]}></hxk-chart></div>
-      </div>
 
-      <div class="card col"><div class="between"><h3>${tr("Sets per group ·")} ${this.per === 'week' ? tr('this week') : tr('this month')}</h3>
+      <div class="card col" data-block="groups" data-name=${tr("Sets per group ·")} data-cells="12 1"><div class="between"><h3>${tr("Sets per group ·")} ${this.per === 'week' ? tr('this week') : tr('this month')}</h3>
         <span class="small muted">${tr("working sets (secondary ½)")}</span></div>
         <div class="bars">${Object.entries(GROUP_LABEL).map(([g, l]) => {
           const v = Number(groups[g] || 0);
           return html`<div class="bar"><span>${l}</span><span class="t"><i class=${v < target / 2 ? 'low' : ''} style="width:${Math.min(100, (v / maxG) * 100)}%"></i></span><span class="tnum muted">${num(v, 1)}</span></div>`;
         })}</div></div>
 
-      <div class="card col"><h3>${tr("Last year")}</h3>
+      <div class="card col" data-block="year" data-name=${tr("Last year")} data-cells="6 1"><h3>${tr("Last year")}</h3>
         <div class="heat">${days.map(d => { const c = hm.get(d) || 0; return html`<i class=${c >= 2 ? 'l2' : c ? 'l1' : ''} title=${`${dayLabel(d, false)}${c ? ` · ${c}` : ''}`}></i>`; })}</div></div>
 
-      <div class="card col"><h3>${tr("Recent records")}</h3>
+      <div class="card col" data-block="records" data-name=${tr("Recent records")} data-cells="6 1"><h3>${tr("Recent records")}</h3>
         ${prs.length ? html`<div class="list">${prs.map(p => html`<div class="li" @click=${() => p.exercise_id && this.host.navigate('exercises/' + p.exercise_id)}>
           <hxk-badge tone="success">PR</hxk-badge><div class="grow"><div class="truncate">${p.exercise}</div><div class="small muted">${p.label} · ${dayLabel(p.date || '', false)}</div></div>
           <div class="tnum">${kg(p.value)}${p.previous ? html`<div class="small muted">${tr("before")} ${kg(p.previous)}</div>` : nothing}</div></div>`)}</div>`
           : html`<div class="empty">${tr("No record in the last 30 days. Keep going and they'll come.")}</div>`}</div>
+      </hx-board>
       <hxk-say placeholder=${tr("Am I improving on the bench…")} .hints=${{ page: 'training progress' }}></hxk-say>
     </div>`;
   }

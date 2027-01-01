@@ -40,14 +40,13 @@ export class PsycheTrend extends HestiaElement {
     if (d === null) return html`<div class="page"><hxk-state kind="offline" @retry=${() => this.load()}></hxk-state></div>`;
     const [heading, sub] = this.heading(), p = d.pattern, known = d.weekdays.some((w: any) => w.mood !== null);
     return html`<div class="page"><hxk-hero kicker=${tr('Mood')} heading=${heading} sub=${sub}></hxk-hero>
-      <div class="cols"><div class="card"><h2>${tr('The last five weeks')}</h2>${this.month()}</div>
-        <div class="colm">
-          ${p ? html`<div class="card"><p>${p.text}</p><span class="muted">${tr('It happened {0} times out of {1}, in two months.', p.times, p.of)}</span>
+      <hx-board key="psyche/trend" arrange><div class="card" data-block="month" data-name=${tr('The last five weeks')} data-cells="7 1"><h2>${tr('The last five weeks')}</h2>${this.month()}</div>
+          ${p ? html`<div class="card" data-block="pattern" data-name=${tr('Mood')} data-cells="5 1"><p>${p.text}</p><span class="muted">${tr('It happened {0} times out of {1}, in two months.', p.times, p.of)}</span>
             <div class="acts">${p.key === 'sleep.bad' ? html`<hxk-button variant="primary" @click=${() => this.host.say?.(tr('Remind me every evening to go to bed: ask me at what time.'), { page: 'mood' })}>${tr('Remind me to go to bed')}</hxk-button>`
               : html`<hxk-button variant="primary" @click=${() => this.host.say?.(p.kind === 'bad' ? tr('What could I do about this? {0}', p.text) : tr('How can I have more of these days? {0}', p.text), { page: 'mood' })}>${tr("Let's talk about it")}</hxk-button>`}
               <hxk-button @click=${() => this.refuse(p.key)}>${tr('It is not so')}</hxk-button></div></div>` : nothing}
-          ${known ? html`<div class="card"><h2>${tr('Your days')}</h2>${d.weekdays.map((w: any) => html`<div class="bar"><span>${cap(w.name)}</span>${w.mood === null ? html`<small>${tr('too few notes')}</small>` : html`<i class="m${level(w.mood).v}" style="width:${w.mood * 20}%" role="img" aria-label=${level(w.mood).label}></i>`}</div>`)}</div>` : nothing}
-          ${d.enough ? html`<div class="card"><h2>${tr('In short')}</h2>${d.sentences.map((s: string) => html`<p>${s}</p>`)}</div>` : nothing}</div></div>
+          ${known ? html`<div class="card" data-block="weekdays" data-name=${tr('Your days')} data-cells="5 1"><h2>${tr('Your days')}</h2>${d.weekdays.map((w: any) => html`<div class="bar"><span>${cap(w.name)}</span>${w.mood === null ? html`<small>${tr('too few notes')}</small>` : html`<i class="m${level(w.mood).v}" style="width:${w.mood * 20}%" role="img" aria-label=${level(w.mood).label}></i>`}</div>`)}</div>` : nothing}
+          ${d.enough ? html`<div class="card" data-block="short" data-name=${tr('In short')} data-cells="7 1"><h2>${tr('In short')}</h2>${d.sentences.map((s: string) => html`<p>${s}</p>`)}</div>` : nothing}</hx-board>
       <hxk-say placeholder=${d.worst ? tr('Why does {0} always go badly?', d.worst) : tr('How was I this week?')} .hints=${{ page: 'mood', view: 'trend' }}></hxk-say></div>`;
   }
 }

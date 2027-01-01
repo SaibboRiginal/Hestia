@@ -61,8 +61,11 @@ way back on a failed health check, local work refused); a real update needs a fi
 
 `tools/webui_bench/server.py` serves the built site (`npx ng build` in `Hestia-WebUI/frontend`) with made-up answers, on
 http://127.0.0.1:8123: enough for the home, the characters and the effects (`EFFECT=snow TOPPING=snow GARLAND=lights PET=0`).
-`node tools/webui_bench/speed.js [nobody|assistant|pet|both|falling|garland|snow]` measures it as a phone with a processor six times
+`node tools/webui_bench/speed.js [nobody|assistant|pet|both|falling|leaves|garland|snow]` measures it as a phone with a processor six times
 slower: how busy the page is at rest, scrolling and writing, and the late frames. About a minute; run nothing else meanwhile.
+
+`node tools/webui_bench/board.js [folder]` moves and resizes the blocks of the home and of the widgets page by mouse and by finger, reloads, and
+says «ok» or what is wrong (half a minute; with a folder it leaves the pictures there).
 
 ## Cloud test bench (whole stack, no local PC)
 

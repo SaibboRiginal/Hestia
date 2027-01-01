@@ -78,20 +78,20 @@ export class LaresHome extends HestiaElement {
     const shown = this.items.filter(e => e.domain === this.tab && (!q || e.name.toLowerCase().includes(q)));
     return html`<div class="page">
       <hxk-page-head heading=${tr("Home")} sub=${tr("Lights, climate and devices of the house")} ask=${tr("Home")}>${s.person ? html`<hxk-badge tone=${s.person === 'home' ? 'success' : 'neutral'}>${STATE[s.person] || s.person}</hxk-badge>` : nothing}</hxk-page-head>
-      <div class="grid" style="--min: 220px">
-        <div class="card col"><h3>${tr("Lights")}</h3><div class="small">${s.lights_on.length ? html`<span class="lit">${tr("On:")}</span> ${s.lights_on.join(', ')}` : tr('All off')}</div></div>
-        ${s.temperatures.length ? html`<div class="card col"><h3>${tr("Temperatures")}</h3>${s.temperatures.map((t: string) => html`<div class="small">${t}</div>`)}</div>` : nothing}
-        <div class="card col"><h3>${tr("Doors and windows")}</h3><div class="small">${s.open.length ? tr('Open: {0}', s.open.join(', ')) : tr('All closed')}</div></div>
-      </div>
-      ${s.favorites.length ? html`<div class="col"><h3>${tr("Quick actions")}</h3><div class="row wrap">${s.favorites.map((f: any) => html`<div class="fav" @click=${async () => { const r = await call(this.host, 'POST', `/favorites/${f.id}/run`); if (r.ok) { this.host.toast(tr("{0}: done", f.label), 'success'); this.load(); } }}>
+      <hx-board key="lares/home" arrange>
+        <div class="card col" data-block="lights" data-name=${tr("Lights")} data-cells="4 1"><h3>${tr("Lights")}</h3><div class="small">${s.lights_on.length ? html`<span class="lit">${tr("On:")}</span> ${s.lights_on.join(', ')}` : tr('All off')}</div></div>
+        ${s.temperatures.length ? html`<div class="card col" data-block="temperatures" data-name=${tr("Temperatures")} data-cells="4 1"><h3>${tr("Temperatures")}</h3>${s.temperatures.map((t: string) => html`<div class="small">${t}</div>`)}</div>` : nothing}
+        <div class="card col" data-block="doors" data-name=${tr("Doors and windows")} data-cells="4 1"><h3>${tr("Doors and windows")}</h3><div class="small">${s.open.length ? tr('Open: {0}', s.open.join(', ')) : tr('All closed')}</div></div>
+      ${s.favorites.length ? html`<div class="col" data-block="quick" data-name=${tr("Quick actions")} data-cells="12 1"><h3>${tr("Quick actions")}</h3><div class="row wrap">${s.favorites.map((f: any) => html`<div class="fav" @click=${async () => { const r = await call(this.host, 'POST', `/favorites/${f.id}/run`); if (r.ok) { this.host.toast(tr("{0}: done", f.label), 'success'); this.load(); } }}>
         <b>${f.label}</b><span class="small muted">${f.room || ''}</span>
         <span class="small muted click" @click=${async (ev: Event) => { ev.stopPropagation(); if (await this.host.confirm(tr('Remove the quick action?'), f.label, { label: tr('Remove'), danger: true })) { await call(this.host, 'DELETE', `/favorites/${f.id}`); this.load(); } }}>${tr("remove")}</span></div>`)}</div></div>` : nothing}
-      <div class="card col"><div class="between"><h3>${tr("Devices")}</h3><input placeholder=${tr("Search")} .value=${this.q} @input=${(e: any) => { this.q = e.target.value; }}></div>
+      <div class="card col" data-block="devices" data-name=${tr("Devices")} data-cells="12 1"><div class="between"><h3>${tr("Devices")}</h3><input placeholder=${tr("Search")} .value=${this.q} @input=${(e: any) => { this.q = e.target.value; }}></div>
         <div class="tabs">${tabs.map(d => html`<span class="tab ${this.tab === d ? 'on' : ''}" @click=${() => { this.tab = d; }}>${this.labels[d] || d}</span>`)}</div>
         ${shown.length ? shown.map(e => html`<div class="dev"><div class="grow"><div>${e.name}</div><div class="small muted">${say(e)}${e.temperature ? ` · ${e.temperature}°` : ''}</div></div>
           ${controls(this.host, e, () => this.load())}
           ${['sensor', 'binary_sensor'].includes(e.domain) ? nothing : html`<hxk-button size="sm" variant="ghost" icon="star" @click=${() => this.star(e)}></hxk-button>`}</div>`)
           : html`<div class="small muted">${tr("No devices.")}</div>`}</div>
+      </hx-board>
     </div>`;
   }
 }

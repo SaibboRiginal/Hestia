@@ -17,7 +17,6 @@ export class OracleBrain extends HestiaElement {
   static styles = [...HestiaElement.styles, css`
     .head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .sub { color: var(--text-3); font-size: 13px; }
-    .cols { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
     .turn { display: flex; flex-direction: column; gap: 4px; padding: 10px 0; border-top: 1px solid var(--border); }
     .turn:first-child { border-top: 0; padding-top: 0; }
     .line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -81,7 +80,7 @@ export class OracleBrain extends HestiaElement {
     if (!days.length) return nothing;
     const labels = days.map(d => dayLabel(d.day));
     const anyCost = days.some(d => d.cost_usd > 0);
-    return html`<hxk-card heading=${tr("Tokens per day")} subtitle=${tr("Last 14 days · since the start on {0}", when(this.stats.since))}>
+    return html`<hxk-card data-block="tokens" data-name=${tr("Tokens per day")} data-cells="6 1" heading=${tr("Tokens per day")} subtitle=${tr("Last 14 days · since the start on {0}", when(this.stats.since))}>
       <hxk-chart type="bar" unit=${tr("token")} .labels=${labels} .series=${[
         { name: tr('Incoming'), values: days.map(d => d.input_tokens) },
         { name: tr('Outgoing'), values: days.map(d => d.output_tokens) },
@@ -93,7 +92,7 @@ export class OracleBrain extends HestiaElement {
 
   private renderToday() {
     const rows: any[] = this.stats?.today_by_model || [];
-    return html`<hxk-card heading=${tr("Today by use case and model")}>
+    return html`<hxk-card data-block="today" data-name=${tr("Today by use case and model")} data-cells="6 1" heading=${tr("Today by use case and model")}>
       ${rows.length ? rows.map(r => html`<div class="row2"><div class="grow">
           <div class="truncate"><b>${r.label}</b></div>
           <div class="small muted truncate">${r.provider_label || r.provider} · ${r.model_label || r.model}</div></div>
@@ -106,7 +105,7 @@ export class OracleBrain extends HestiaElement {
   private renderUseCases() {
     const rows: any[] = this.stats?.use_cases || [];
     if (!rows.length) return nothing;
-    return html`<hxk-card heading=${tr("How the models answer")} subtitle=${tr("Average of the last calls per use case")}>
+    return html`<hxk-card data-block="speed" data-name=${tr("How the models answer")} data-cells="6 1" heading=${tr("How the models answer")} subtitle=${tr("Average of the last calls per use case")}>
       ${rows.map(r => html`<div class="row2"><div class="grow">
           <div class="truncate"><b>${r.label}</b> <span class="small muted">${r.calls} ${tr("calls")}</span></div>
           <div class="small muted truncate">${r.provider_label || r.provider} · ${r.model_label || r.model}</div></div>
@@ -132,9 +131,9 @@ export class OracleBrain extends HestiaElement {
 
   private renderActivity() {
     const a = this.activity;
-    if (!a) return html`<hxk-card heading=${tr("Latest requests")}><hxk-state kind="error" text=${tr("Activity not available")}></hxk-state></hxk-card>`;
+    if (!a) return html`<hxk-card data-block="requests" data-name=${tr("Latest requests")} data-cells="6 1" heading=${tr("Latest requests")}><hxk-state kind="error" text=${tr("Activity not available")}></hxk-state></hxk-card>`;
     const turns: any[] = a.turns || [];
-    return html`<hxk-card heading=${tr("Latest requests")} subtitle=${tr("Your last chat: {0}", ago(a.idle_seconds))}>
+    return html`<hxk-card data-block="requests" data-name=${tr("Latest requests")} data-cells="6 1" heading=${tr("Latest requests")} subtitle=${tr("Your last chat: {0}", ago(a.idle_seconds))}>
       ${turns.length ? turns.map(t => this.renderTurn(t))
         : html`<hxk-state kind="empty" text=${tr("No request since the last start.")}></hxk-state>`}
     </hxk-card>`;
@@ -142,9 +141,9 @@ export class OracleBrain extends HestiaElement {
 
   private renderCode() {
     const c = this.code;
-    if (!c) return html`<hxk-card heading=${tr("Claude Code")}><hxk-state kind="error" text=${tr("Status unavailable")}></hxk-state></hxk-card>`;
+    if (!c) return html`<hxk-card data-block="code" data-name=${tr("Claude Code")} data-cells="6 1" heading=${tr("Claude Code")}><hxk-state kind="error" text=${tr("Status unavailable")}></hxk-state></hxk-card>`;
     const runs: any[] = c.runs || [];
-    return html`<hxk-card heading=${tr("Claude Code")} subtitle=${tr("Development engine (Claude subscription)")}>
+    return html`<hxk-card data-block="code" data-name=${tr("Claude Code")} data-cells="6 1" heading=${tr("Claude Code")} subtitle=${tr("Development engine (Claude subscription)")}>
       <div class="line" style="margin-bottom:8px">
         <hxk-badge tone=${c.available ? 'success' : 'warning'}>${c.available ? tr('m::ready') : tr('not ready')}</hxk-badge>
         ${c.available && c.model ? html`<span class="chip">${tr("model")} ${c.model_label || c.model}</span>` : nothing}
@@ -169,10 +168,7 @@ export class OracleBrain extends HestiaElement {
     if (this.error) return html`<hxk-state kind="offline" text=${this.error} @retry=${() => this.load()}></hxk-state>`;
     if (!this.activity && !this.stats) return html`<hxk-state kind="loading"></hxk-state>`;
     return html`${this.stats ? this.kpis() : nothing}
-      <div class="cols">
-        <div class="col" style="gap:16px">${this.renderActivity()}</div>
-        <div class="col" style="gap:16px">${this.renderDays()}${this.stats ? this.renderToday() : nothing}${this.renderUseCases()}${this.renderCode()}</div>
-      </div>
+      <hx-board key="oracle/activity" arrange>${this.renderActivity()}${this.renderDays()}${this.stats ? this.renderToday() : nothing}${this.renderUseCases()}${this.renderCode()}</hx-board>
       <p class="note">${tr("The numbers of this tab reset at every restart. The Usage tab keeps them.")}</p>`;
   }
 

@@ -3,11 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
 /** The look of Hestia chosen by the owner: one setting each, all under `webui.look.` (SPEC 2026-12-24-day-in-one-tap §3.1). */
-export type LookKey = 'theme' | 'style' | 'characters' | 'thinking' | 'notices' | 'home';
+export type LookKey = 'theme' | 'style' | 'characters' | 'thinking' | 'notices' | 'home' | 'boards';
 type Value = Record<string, any>;
 
 export const LOOK_PREFIX = 'webui.look.';
-const KEYS: LookKey[] = ['theme', 'style', 'characters', 'thinking', 'notices', 'home'];
+const KEYS: LookKey[] = ['theme', 'style', 'characters', 'thinking', 'notices', 'home', 'boards'];
 const COPY = 'hestia_look_copy';
 
 interface Copy { values: Partial<Record<LookKey, Value>>; waiting: LookKey[]; read: boolean; }

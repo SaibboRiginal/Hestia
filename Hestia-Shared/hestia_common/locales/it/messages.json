@@ -12056,5 +12056,11 @@
   "The email I read it in": "L'email da cui lo so",
   "Shipped": "Spedito",
   "Who may show pictures": "Chi può mostrare le immagini",
-  "Addresses whose pictures appear by themselves when you open their email. A picture kept on the sender's site tells them that you opened it: for the others I ask.": "Indirizzi le cui immagini compaiono da sole quando apri la loro email. Un'immagine tenuta sul sito di chi scrive gli dice che l'hai aperta: per gli altri lo chiedo."
+  "Addresses whose pictures appear by themselves when you open their email. A picture kept on the sender's site tells them that you opened it: for the others I ask.": "Indirizzi le cui immagini compaiono da sole quando apri la loro email. Un'immagine tenuta sul sito di chi scrive gli dice che l'hai aperta: per gli altri lo chiedo.",
+  "Drag a card to move it, pull its border or its corner to resize it. Tap an icon below to make it a card.": "Trascina una scheda per spostarla, tira il bordo o l'angolo per ridimensionarla. Tocca un'icona qui sotto per farne una scheda.",
+  "Arrange the blocks": "Sistema i blocchi",
+  "{0}: arrows to move it, with Shift to resize it": "{0}: frecce per spostarlo, con Maiusc per ridimensionarlo",
+  "As it was at first": "Com'era all'inizio",
+  "Blocks of the pages": "Blocchi delle pagine",
+  "Place and size of the blocks of each page, for each width of the screen: page, then 4, 8 or 12 columns, then a list of block, width, height, own height.": "Posto e misura dei blocchi di ogni pagina, per ogni larghezza dello schermo: la pagina, poi 4, 8 o 12 colonne, poi un elenco di blocco, larghezza, altezza, altezza propria."
 }

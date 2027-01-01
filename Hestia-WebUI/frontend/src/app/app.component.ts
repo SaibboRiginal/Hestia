@@ -1,9 +1,11 @@
-import { Component, inject } from '@angular/core';
+import { Component, effect, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from './services/auth.service';
 import { ThemeService } from './core/theme/theme.service';
 import { DialogHostComponent, ToastHostComponent } from './ui/overlays';
 import { TooltipService } from './ui/tooltip';
+import { BoardElement, startBoards } from './ui/board';
+import { OwnerPrefsService } from './core/prefs/owner-prefs.service';
 
 @Component({
   selector: 'app-root',
@@ -17,7 +19,14 @@ export class AppComponent {
   // Instantiated at boot so the theme is applied before the first page renders.
   private theme = inject(ThemeService);
 
+  private prefs = inject(OwnerPrefsService);
+
   constructor() {
+    startBoards({
+      get: key => this.prefs.get('boards')[key] ?? {},
+      set: (key, value) => { const { [key]: _, ...rest } = this.prefs.get('boards'); this.prefs.set('boards', value ? { ...rest, [key]: value } : rest); },
+    });
+    effect(() => { this.prefs.get('boards'); for (const b of BoardElement.all) b.load(); });      // arranged on another device
     inject(TooltipService).init();   // one tooltip for every title on the site, plugins included
     const t = new URLSearchParams(window.location.search).get('token');
     if (t) {

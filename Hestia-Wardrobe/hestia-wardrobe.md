@@ -242,3 +242,5 @@ Page `today` (`ui/src/dress.ts`, `GET /dress`): the three ideas of today as big 
 **2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.
 
 - **What is open, for the assistant** (2027-01-01): the pages tell the site the item, the outfit or the list open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-blocks-effects-speed`): the blocks of the page statistics sit on the WebUI's shared grid (`<hx-board>`): the owner moves and resizes them with «Arrange the blocks».

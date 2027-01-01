@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ElementRef, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -10,27 +10,29 @@ import { PluginOutletComponent } from './plugin-outlet.component';
 import { QuickStripComponent } from './quick-strip.component';
 import { NowRowComponent } from './now-row.component';
 import { SetupCardComponent } from '../setup/setup-card.component';
-import { PluginsService, SIZE_SPAN } from './plugins.service';
+import { PluginsService } from './plugins.service';
 import { Dashboard, DashboardItem, PluginWidget, WidgetSize } from './plugins.types';
+import type { BoardElement } from '../../ui/board';
 import { tr, TrPipe } from '../../core/i18n';
 
 const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium'), l: tr('Large'), xl: tr('Whole') };
 
 /**
  * Home and dashboards (SPEC §4.6, §4.8): «Now» and quick actions on top (Home), widgets of every module in a grid.
- * Edit mode: add from the catalog, drag to reorder, size, per-widget params and title, remove.
+ * Edit mode: add from the catalog, move and resize on the shared board (`<hx-board>`), per-widget params and title, remove.
  * Saved as this client's setting `webui.dashboards` (Themis history/undo).
  */
 @Component({
   selector: 'app-dashboard-page',
   imports: [TrPipe, ...UI, FormsModule, RouterLink, PluginOutletComponent, QuickStripComponent, NowRowComponent, SetupCardComponent],
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <hx-page-header [title]="current()?.title || ('alt::Home' | tr)" [subtitle]="subtitle()">
       @if (editing()) {
         <button hx-btn variant="secondary" icon="plus" (click)="adding.set(true)">{{ "Add widget" | tr }}</button>
         <button hx-btn variant="ghost" (click)="cancelEdit()">{{ "Cancel" | tr }}</button>
-        <button hx-btn variant="primary" icon="check" [loading]="saving()" (click)="saveEdit()">{{ "Save" | tr }}</button>
+        @if (!items().length) { <button hx-btn variant="primary" icon="check" [loading]="saving()" (click)="saveEdit()">{{ "Save" | tr }}</button> }
       } @else {
         <button hx-btn variant="secondary" icon="edit" (click)="startEdit()">{{ "Edit" | tr }}</button>
         <hx-menu [items]="menuItems()" (select)="onMenu($event)">
@@ -50,29 +52,17 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
           <button hx-btn variant="primary" icon="plus" (click)="startEdit(); adding.set(true)">{{ "Add widget" | tr }}</button>
         </hx-empty>
       } @else {
-        <div class="grid" [class.editing]="editing()">
-          @for (it of items(); track it.widget + $index; let i = $index) {
+        <hx-board [attr.key]="'d:' + current()!.id" removable configurable [editing]="editing()" [class.editing]="editing()" (board-sizes)="sizes.set($any($event).detail)"
+                  (board-done)="saveEdit()" (block-remove)="remove(at($any($event).detail))" (block-configure)="configure(at($any($event).detail))">
+          @for (it of items(); track blockId(it, $index); let i = $index) {
             @let w = plugins.widget(it.widget);
-            <article class="cell" [style.grid-column]="'span ' + span(it).c" [style.grid-row]="'span ' + span(it).r"
-                     [attr.draggable]="editing()" (dragstart)="dragFrom = i" (dragover)="$event.preventDefault()" (drop)="dropOn(i)"
-                     [class.offline]="w && !w.online" [class.empty]="!editing() && empty().has(it.widget + i)"
-                     (hestia-widget-empty)="setEmpty(it.widget + i, $any($event).detail)">
+            <article class="cell" [attr.data-block]="blockId(it, i)" [attr.data-name]="it.title || w?.label" [attr.data-cells]="cells[it.size]" data-fixed="wide" [class.offline]="w && !w.online"
+                     [hidden]="!editing() && empty().has(blockId(it, i))" (hestia-widget-empty)="setEmpty(blockId(it, i), $any($event).detail)">
               <header>
-                @if (editing()) { <hx-icon name="arrows-v" [size]="15" class="grip"  [title]="'Drag to move' | tr" /> }
                 <span class="wt">{{ it.title || w?.label || it.widget }}</span>
                 @if (w && !w.online) { <hx-badge tone="warning">{{ "offline" | tr }}</hx-badge> }
                 @if (!editing() && w?.open_page) {
                   <a class="open" [routerLink]="plugins.link(w!.module, w!.open_page)"  [title]="'Open' | tr"><hx-icon name="chevron-right" [size]="15" /></a>
-                }
-                @if (editing()) {
-                  <select class="hx-select sz" [ngModel]="it.size" (ngModelChange)="setSize(i, $event)"  [attr.aria-label]="'Measure' | tr">
-                    @for (s of (w?.sizes ?? ['m']); track s) { <option [value]="s">{{ sizeLabel[s] }}</option> }
-                  </select>
-                  <!-- A finger can't drag and a keyboard neither: the same move, one place at a time. -->
-                  <button hx-btn variant="ghost" size="sm" icon="chevron-left" iconOnly [disabled]="i === 0" [attr.aria-label]="'Move earlier' | tr" [title]="'Move earlier' | tr" (click)="move(i, i - 1)"></button>
-                  <button hx-btn variant="ghost" size="sm" icon="chevron-right" iconOnly [disabled]="i === items().length - 1" [attr.aria-label]="'Move later' | tr" [title]="'Move later' | tr" (click)="move(i, i + 1)"></button>
-                  <button hx-btn variant="ghost" size="sm" icon="settings" iconOnly  [attr.aria-label]="'Widget settings' | tr" (click)="configure(i)"></button>
-                  <button hx-btn variant="ghost" size="sm" icon="trash" iconOnly  [attr.aria-label]="'alt::Remove' | tr" (click)="remove(i)"></button>
                 }
               </header>
               <div class="wb">
@@ -84,7 +74,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
               </div>
             </article>
           }
-        </div>
+        </hx-board>
       }
     </div>
 
@@ -144,19 +134,15 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     :host { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .body { flex: 1; overflow: auto; padding: 18px 24px var(--foot-inset, 32px); display: flex; flex-direction: column; gap: 18px; }
     .center { display: grid; place-items: center; padding: 40px; }
-    .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 170px; gap: 14px; grid-auto-flow: dense; }
     .cell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); display: flex; flex-direction: column;
-            min-height: 0; overflow: hidden; }
+            min-height: 150px; overflow: hidden !important; } .cell[data-own] { min-height: 0; }
     .cell.offline { opacity: .75; }
-    /* a widget with nothing to show (SDK markEmpty) takes one cell, its text muted */
-    .cell.empty { grid-column: span 1 !important; grid-row: span 1 !important; }
-    .cell.empty .wb { color: var(--text-3); }
-    .editing .cell { border-style: dashed; cursor: grab; }
+    /* a widget with nothing to show (SDK markEmpty) is not there until it has something, or the owner arranges the page */
+    .cell[hidden] { display: none; }
+    hx-board { --board-round: var(--radius-lg); } .editing .cell header { padding-right: 88px; }
     header { display: flex; align-items: center; gap: 6px; padding: 10px 12px 4px 14px; min-height: 38px; }
     .wt { flex: 1; min-width: 0; font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .open { color: var(--text-3); display: inline-flex; } .open:hover { color: var(--accent); }
-    .grip { color: var(--text-3); }
-    .sz { width: auto; padding: 3px 24px 3px 8px; font-size: 12.5px; }
     .wb { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; padding: 4px 12px 12px; }
     .gone { margin: auto; color: var(--text-3); font-size: 13px; }
     .gh { font-size: 13px; color: var(--text-2); margin: 14px 0 6px; font-weight: 600; }
@@ -166,15 +152,7 @@ const SIZE_LABEL: Record<WidgetSize, string> = { s: tr('Small'), m: tr('Medium')
     .ci:hover { border-color: var(--accent); background: var(--accent-soft); }
     .cl { font-weight: 500; } .ch { font-size: 12px; color: var(--text-3); } .cs { font-size: 11.5px; color: var(--text-3); }
     .form { display: flex; flex-direction: column; gap: 12px; }
-    @media (max-width: 1100px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 860px) {
-      /* a finger moves with the arrows: no grip, and the title keeps its own line; every widget is one column wide */
-      .editing header { flex-wrap: wrap; } .editing .wt { flex-basis: 100%; } .editing .grip, .editing .sz { display: none; }
-      .body { padding: 14px 12px var(--foot-inset, 28px); }
-      .grid { grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
-      .cell { grid-column: span 1 !important; grid-row: span 1 !important; min-height: 150px; }
-      .cell.empty { min-height: 0; }
-    }
+    @media (max-width: 860px) { .body { padding: 14px 12px var(--foot-inset, 28px); } }
   `],
 })
 export class DashboardPageComponent {
@@ -184,6 +162,7 @@ export class DashboardPageComponent {
   private dialogs = inject(DialogService);
   private assistant = inject(AssistantService);
   private toasts = inject(ToastService);
+  private host: HTMLElement = inject(ElementRef).nativeElement;
   readonly sizeLabel = SIZE_LABEL;
   private routeId = toSignal(this.route.paramMap.pipe(map(p => p.get('id') ?? 'home')), { initialValue: 'home' });
   readonly current = computed<Dashboard | undefined>(() =>
@@ -209,7 +188,6 @@ export class DashboardPageComponent {
   adding = signal(false);
   filter = signal('');
   nameDlg = signal<{ mode: 'new' | 'rename'; value: string } | null>(null);
-  dragFrom = -1;
   cfgIndex = signal<number | null>(null);
   cfgTitle = '';
   cfgValues: Record<string, unknown> = {};
@@ -229,9 +207,16 @@ export class DashboardPageComponent {
     return Object.entries(w?.params ?? {}).map(([name, spec]) => ({ name, spec }));
   });
 
-  span(it: DashboardItem) { return SIZE_SPAN[it.size] ?? SIZE_SPAN.m; }
+  /** Cells of a widget nobody has resized, by the size its module asks for. */
+  readonly cells: Record<WidgetSize, string> = { s: '3 3 2 3', m: '6 3 4 3', l: '6 6 4 3', xl: '12 6 4 3' };
+  /** How big each one is now: a widget draws more when it has room. */
+  readonly sizes = signal<Record<string, WidgetSize>>({});
+  private sizeOf(w: PluginWidget, it: DashboardItem, i: number): WidgetSize {
+    const all: WidgetSize[] = ['s', 'm', 'l', 'xl'], now = this.sizes()[this.blockId(it, i)] ?? it.size, can = w.sizes?.length ? w.sizes : all;
+    return [...can].sort((a, b) => Math.abs(all.indexOf(a) - all.indexOf(now)) - Math.abs(all.indexOf(b) - all.indexOf(now)))[0];
+  }
 
-  /** Cells whose widget said «nothing to show» (SDK `markEmpty`): one cell instead of their size. */
+  /** Blocks whose widget said «nothing to show» (SDK `markEmpty`). */
   readonly empty = signal<Set<string>>(new Set());
   setEmpty(key: string, isEmpty: boolean): void {
     const next = new Set(this.empty());
@@ -242,11 +227,11 @@ export class DashboardPageComponent {
   private ctxCache = new Map<string, { key: string; ctx: object }>();
   /** Stable ctx object per item (a new object would re-set el.ctx on every change detection). */
   ctxFor(w: PluginWidget, it: DashboardItem, i: number): object {
-    const key = JSON.stringify([it.size, it.params ?? {}, it.title ?? '', this.plugins.online()]);
+    const size = this.sizeOf(w, it, i), key = JSON.stringify([size, it.params ?? {}, it.title ?? '', this.plugins.online()]);
     const id = `${i}|${w.id}`;
     const hit = this.ctxCache.get(id);
     if (hit && hit.key === key) return hit.ctx;
-    const ctx = this.plugins.context(w.module, 'widget', w.local_id, { params: it.params ?? {}, size: it.size, title: it.title });
+    const ctx = this.plugins.context(w.module, 'widget', w.local_id, { params: it.params ?? {}, size, title: it.title });
     this.ctxCache.set(id, { key, ctx });
     return ctx;
   }
@@ -262,22 +247,16 @@ export class DashboardPageComponent {
 
   // ── edit mode ────────────────────────────────────────────────────────
   startEdit() { this.draft.set([...(this.current()?.items ?? [])]); this.editing.set(true); }
-  cancelEdit() { this.editing.set(false); this.adding.set(false); }
+  cancelEdit() { if (this.editing()) this.host.querySelector<BoardElement>('hx-board')?.restore(); this.editing.set(false); this.adding.set(false); }
 
   add(w: PluginWidget) {
     this.draft.update(list => [...list, { widget: w.id, size: w.size }]);
     this.adding.set(false);
   }
   remove(i: number) { this.draft.update(list => list.filter((_, j) => j !== i)); }
-  setSize(i: number, size: WidgetSize) { this.draft.update(list => list.map((it, j) => j === i ? { ...it, size } : it)); }
-  dropOn(i: number) {
-    const from = this.dragFrom;
-    this.dragFrom = -1;
-    if (from >= 0 && from !== i) this.move(from, i);
-  }
-  move(from: number, i: number) {
-    this.draft.update(list => { const next = [...list]; const [moved] = next.splice(from, 1); next.splice(i, 0, moved); return next; });
-  }
+  /** A block is a widget, and its turn when the same one is there twice. */
+  blockId(it: DashboardItem, i: number): string { const n = this.items().slice(0, i).filter(x => x.widget === it.widget).length; return n ? `${it.widget}#${n}` : it.widget; }
+  at(id: string): number { return this.items().findIndex((it, i) => this.blockId(it, i) === id); }
 
   configure(i: number) {
     const it = this.draft()[i];

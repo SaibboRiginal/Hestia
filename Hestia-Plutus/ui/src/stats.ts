@@ -35,17 +35,19 @@ export class PlutusStats extends HestiaElement {
       <hxk-hero kicker=${tr('Month by month')} heading=${s ? tr('You spend about {0} a month.', about(s.avg_spent, s.currency)) : tr('Month by month')} sub=${s ? this.compare(s) : ''}>
         <div class="seg" role="group" aria-label=${tr('How far back')}>${[3, 6, 12, 24].map(n => html`<button aria-pressed=${this.months === n} @click=${() => { this.months = n; void this.load(); }}>${tr('{0} months', n)}</button>`)}</div></hxk-hero>
       ${s === undefined ? html`<hxk-state kind="loading"></hxk-state>` : s === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
-        <div class="card col"><h2>${tr("Month by month")}</h2>
+        <hx-board key="plutus/stats" arrange>
+        <div class="card col" data-block="months" data-name=${tr("Month by month")} data-cells="12 1"><h2>${tr("Month by month")}</h2>
           <hxk-chart type="bar" height="180" unit=${unit} .labels=${s.months.map((m: any) => m.label.split(' ')[0].slice(0, 3))}
             .series=${[{ name: tr('Expenses'), values: s.months.map((m: any) => m.spent) }, { name: tr('f.pl::Income'), values: s.months.map((m: any) => m.income) }]}></hxk-chart></div>
-        ${s.categories.length ? html`<div class="card col"><h2>${tr("By category")}</h2>
+        ${s.categories.length ? html`<div class="card col" data-block="categories" data-name=${tr("By category")} data-cells="7 1"><h2>${tr("By category")}</h2>
           <hxk-chart type="line" height="180" unit=${unit} .labels=${s.months.map((m: any) => m.label.split(' ')[0].slice(0, 3))}
             .series=${s.categories.slice(0, 6).map((c: any) => ({ name: c.label, values: s.months.map((m: any) => m.by_category[c.id] || 0) }))}></hxk-chart>
           <div class="list">${s.categories.map((c: any) => html`<div class="li" @click=${() => this.host.navigate('transactions', { category: c.id })}>
             ${catIcon(c.icon, c.color)}<span class="grow truncate">${c.label}</span><span class="small muted tnum">${tr("average")} ${money(c.avg, s.currency)}</span>
             <span class="tnum amt">${money(c.total, s.currency)}</span></div>`)}</div></div>` : nothing}
-        ${s.merchants.length ? html`<div class="card col"><h2>${tr("Merchants")}</h2>${s.merchants.map((m: any) => html`<div class="between small" style="padding:4px 0">
+        ${s.merchants.length ? html`<div class="card col" data-block="merchants" data-name=${tr("Merchants")} data-cells="5 1"><h2>${tr("Merchants")}</h2>${s.merchants.map((m: any) => html`<div class="between small" style="padding:4px 0">
           <span class="truncate">${m.merchant} <span class="muted">×${m.count}</span></span><span class="tnum">${money(m.total, s.currency)}</span></div>`)}</div>` : nothing}
+        </hx-board>
         <div class="row wrap"><hxk-button variant="ghost" icon="link" @click=${() => this.exportData()}>${tr("Export everything (JSON)")}</hxk-button></div>`}
       <hxk-say placeholder=${tr('Where can I save something?')} .hints=${{ page: 'expenses month by month', months: this.months }}></hxk-say>
     </div>`;
@@ -88,15 +90,15 @@ export class PlutusCategories extends HestiaElement {
     const rules = this.rules.filter(r => !this.q || `${r.pattern} ${this.label(r.category)}`.toLowerCase().includes(this.q.toLowerCase()));
     return html`<div class="page">
       <hxk-hero kicker=${tr('What goes where')} heading=${this.rules.length ? tr('I know where to put {0} shops.', this.rules.length) : tr('Tell me where things go.')} sub=${tr('I learn them when you answer «What was it?». Here you can correct me.')}></hxk-hero>
-      ${cats === undefined ? html`<hxk-state kind="loading"></hxk-state>` : cats === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`
-        <div class="card col"><h2>${tr("Categories")}</h2>
+      ${cats === undefined ? html`<hxk-state kind="loading"></hxk-state>` : cats === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>` : html`<hx-board key="plutus/categories" arrange>
+        <div class="card col" data-block="categories" data-name=${tr("Categories")} data-cells="6 1"><h2>${tr("Categories")}</h2>
           <div class="list">${cats.map(c => html`<div class="li" style="cursor:default;${c.archived ? 'opacity:.55' : ''}">${catIcon(c.icon, c.color)}
             <input class="in grow" .value=${c.label} @change=${(e: any) => this.saveCat(c, { label: e.target.value })}>
             <span class="small muted">${c.kind === 'income' ? tr('income') : c.kind === 'transfer' ? tr('doesn\'t count') : tr('expense')}</span>
             <hxk-button size="sm" variant="ghost" @click=${() => this.saveCat(c, { archived: !c.archived })}>${c.archived ? tr('Turn back on') : tr('f::Archive')}</hxk-button></div>`)}</div>
           <div class="row"><input class="in grow" placeholder=${tr("New category")} .value=${this.newCat} @input=${(e: any) => (this.newCat = e.target.value)}
             @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && this.addCat()}><hxk-button icon="plus" @click=${() => this.addCat()}>${tr("Add")}</hxk-button></div></div>
-        <div class="card col"><h2>${tr("What I learned")}</h2>
+        <div class="card col" data-block="rules" data-name=${tr("What I learned")} data-cells="6 1"><h2>${tr("What I learned")}</h2>
           <div class="small muted">${tr("If the name of the shop holds these words, the expense goes in that category.")}</div>
           <div class="row wrap"><input class="in grow" placeholder=${tr("Text, e.g. gym")} .value=${this.newRule.pattern} @input=${(e: any) => (this.newRule = { ...this.newRule, pattern: e.target.value })}>
             <select class="in" @change=${(e: any) => (this.newRule = { ...this.newRule, category: e.target.value })}>
@@ -105,7 +107,7 @@ export class PlutusCategories extends HestiaElement {
           <input class="in" type="search" placeholder=${tr("Search among {0} rules", this.rules.length)} .value=${this.q} @input=${(e: any) => (this.q = e.target.value)}>
           <div class="list">${rules.map(r => html`<div class="li" style="cursor:default"><span class="grow truncate">«${r.pattern}»</span>
             <span class="small">${this.label(r.category)}</span>${r.source === 'user' ? html`<span class="pill good">${tr("f::yours")}</span>` : nothing}
-            <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.delRule(r)}></hxk-button></div>`)}</div></div>`}
+            <hxk-button size="sm" variant="ghost" icon="trash" @click=${() => this.delRule(r)}></hxk-button></div>`)}</div></div></hx-board>`}
       <hxk-say placeholder=${tr('Put everything from the pet shop in…')} .hints=${{ page: 'expense categories' }}></hxk-say>
     </div>`;
   }

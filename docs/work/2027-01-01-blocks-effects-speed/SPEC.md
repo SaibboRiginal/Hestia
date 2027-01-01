@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.2 |
 | **Source** | user via external chat (his real use of 1.2.0, go given on 2027-01-01) |
-| **Status** | Part 1 done · parts 2 and 3: drafts to try, his choice pending |
+| **Status** | Part 1 done · part 3: engine done, leaves and petals to be drawn better · part 2 to build |
 
 Versioning: minor = refinement, major = scope/design change. Every bump goes in `CHANGELOG.md` (this folder).
 
@@ -32,13 +32,15 @@ the phone stays fluid.
   page changes under them, also while the owner writes. Where there is no free place the assistant looks in from the side of the window.
 - `tools/webui_bench`: the built site with made-up answers, no Docker; `speed.js` measures, and compares before and after.
 
-### 3.2 Part 2: one grid (draft first)
+### 3.2 Part 2: one grid (his choice of 2027-01-01)
 One shared grid for the home, the widgets page and the module pages: sizes, drag, blocks that line up and fill the space, saved per
-owner, its own arrangement on the phone. How it looks and how it is used: his choice among drafts he can try with a finger.
+owner, its own arrangement on the phone. A block is resized by pulling its border or the handle at the bottom right, never by
+choosing among ready sizes; it snaps to the grid, so that everything stays aligned.
 
-### 3.3 Part 3: one engine for the effects (draft first)
+### 3.3 Part 3: one engine for the effects (his choice of 2027-01-01)
 One canvas: pieces fall, pile up on the edges of the blocks, move with pointer and finger, and the characters react. Constant and soft,
-behind the words, off with «reduce motion». How it looks: his choice among drafts he can try.
+behind the words, off with «reduce motion». Snow: the small flakes of «ice dust», which pile up like the
+«soft» one. Pet and assistant play with it: kept. Leaves and petals of the draft were ugly: to be drawn again.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: the phone answers at once, nothing covers what he reads.
