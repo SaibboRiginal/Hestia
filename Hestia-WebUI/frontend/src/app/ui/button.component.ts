@@ -60,7 +60,7 @@ export type ButtonSize = 'sm' | 'md' | 'lg';
     :host(.hx-btn--icon.hx-btn--lg) { width: 42px; }
     :host(.hx-btn--block) { width: 100%; }
     :host(.hx-btn--loading) { pointer-events: none; }
-    .hx-btn__spin { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
+    .hx-btn__spin { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent;
                     border-radius: 50%; animation: hx-spin .7s linear infinite; }
   `],
 })

@@ -35,7 +35,7 @@ export class BadgeComponent {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '[style.width.px]': 'size()', '[style.height.px]': 'size()', role: 'status', '[attr.aria-label]': 'loadingLabel' },
   template: ``,
-  styles: [`:host { display: inline-block; border: 2px solid var(--border-strong); border-top-color: var(--accent);
+  styles: [`:host { display: inline-block; flex: none; box-sizing: border-box; border: 2px solid var(--border-strong); border-top-color: var(--accent);
                     border-radius: 50%; animation: hx-spin .8s linear infinite; }`],
 })
 export class SpinnerComponent { size = input(18); readonly loadingLabel = tr('Loading'); }

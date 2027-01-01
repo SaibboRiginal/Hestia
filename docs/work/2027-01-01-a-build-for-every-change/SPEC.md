@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.2 |
+| **Version** | 1.3 |
 | **Source** | user via external chat |
 | **Status** | In progress |
 
@@ -54,3 +54,8 @@ No names of the programs underneath (Docker, Ollama) where the owner does not ne
 - [ ] The installer takes the same build.
 - [ ] Builds are deleted by an official version, official ones are not.
 - [ ] A build with new container settings is applied from the button.
+
+## Added in 1.3
+- A version is offered and started only when every image this home needs can be downloaded (only a registry 404 counts as
+  «not out»). Nothing is touched before that check.
+- The owner never reads a raw error: a sentence of ours on the page and in the notice, the raw one in the log.
