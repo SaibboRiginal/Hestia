@@ -261,11 +261,14 @@ export class CharactersComponent {
 
   private now(): number { return performance.now() / 1000; }
 
+  /** Always outside Angular: started from a tap or a drag the loop would draw the whole site again at every frame, for ever. */
   private wake(): void {
-    cancelAnimationFrame(this.frameId);
-    clearTimeout(this.timerId);
-    this.last = this.now();
-    this.frameId = requestAnimationFrame(() => this.frame());
+    this.zone.runOutsideAngular(() => {
+      cancelAnimationFrame(this.frameId);
+      clearTimeout(this.timerId);
+      this.last = this.now();
+      this.frameId = requestAnimationFrame(() => this.frame());
+    });
   }
 
   /** The owner does something: after a while away it is a return. */
@@ -346,7 +349,7 @@ export class CharactersComponent {
     if (now - this.pageAt > 2.5 && this.world.fresh.length && this.world.fresh.length <= 3) this.brain.notice(this.world.fresh[0], .6, now);
   }
 
-  /** Never on top of something to press: it waits right next to it and goes back home when the place is free. */
+  /** Never on top of something to press or to read: it waits right next to it and goes back home when the place is free. */
   private stepAside(): void {
     if (!this.herSprite.char || this.her.held) return;
     const { w, h } = PAGE.assistant.hit, u = this.unit, { x, y } = this.her.home;
@@ -354,7 +357,7 @@ export class CharactersComponent {
     const left = this.onSeat && !seat, taken = seat && !this.onSeat;
     this.onSeat = seat;
     if (seat) { this.her.aside = seat; this.homeFree = 0; if (taken) this.moveUnseen(); return; }
-    const spot = waitingSpot({ x, y }, left ? null : this.her.aside, w * u, h * u, this.world.controls, { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight }, this.homeFree, this.now());
+    const spot = waitingSpot({ x, y }, left ? null : this.her.aside, w * u, h * u, [...this.world.controls, ...this.world.texts], { left: 4, right: this.world.width - 4, top: 4, bottom: window.innerHeight }, this.homeFree, this.now());
     this.her.aside = spot.aside;
     this.homeFree = spot.freeAt;
     if (left) this.moveUnseen();
@@ -428,7 +431,7 @@ export class CharactersComponent {
     const pet = this.look.pet();
     const typing = deepActive();
     const senses = this.senses = {
-      now, platforms: this.world.platforms, controls: this.world.controls, cursor: this.cursor, assistant: this.look.assistant() ? this.her : null,
+      now, platforms: this.world.platforms, controls: this.world.controls, texts: this.world.texts, cursor: this.cursor, assistant: this.look.assistant() ? this.her : null,
       calm: !!typing && /^(TEXTAREA|INPUT)$/.test(typing.tagName) && now - this.inputAt < 20 || now - this.typedAt < 6, night: this.presence.tone() === 'sleep' && now - this.inputAt > 60,
     };
     if (pet) {

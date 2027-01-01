@@ -56,6 +56,13 @@ rewrite, satellite-first routing); a two-machine run (central + PC with `--join`
 way back on a failed health check, local work refused); a real update needs a first tag `v1.0.0`. Dossier:
 `docs/work/2026-10-30-one-click-setup/`.
 
+## The site alone, and how heavy it is (no Docker)
+
+`tools/webui_bench/server.py` serves the built site (`npx ng build` in `Hestia-WebUI/frontend`) with made-up answers, on
+http://127.0.0.1:8123: enough for the home, the characters and the effects (`EFFECT=snow TOPPING=snow GARLAND=lights PET=0`).
+`node tools/webui_bench/speed.js [nobody|assistant|pet|both|falling|garland|snow]` measures it as a phone with a processor six times
+slower: how busy the page is at rest, scrolling and writing, and the late frames. About a minute; run nothing else meanwhile.
+
 ## Cloud test bench (whole stack, no local PC)
 
 Runs every service for real (WebUI .NET + Angular included) in a **Claude cloud session** or a **GitHub Codespace**,

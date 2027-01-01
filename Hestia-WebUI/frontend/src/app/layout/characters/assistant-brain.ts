@@ -6,7 +6,7 @@ export type Doing = 'idle' | 'think' | 'talk' | 'listen' | 'sleep';
 export type AssistantAct = 'go' | 'wave' | 'point' | 'look' | 'judge' | 'cheer' | 'come' | 'sit' | 'sleep' | 'play' | 'chase';
 interface Pose { anim: string; until: number }
 interface Vec { x: number; y: number }
-interface Box { left: number; right: number; top: number; bottom: number }
+interface Box { left: number; right: number; top: number; bottom: number; text?: true }
 
 /** The free place closest to `at` for a body of w × h (its middle); `at` itself when it is free or nothing is near. */
 export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box, reach = 280): Vec {
@@ -20,13 +20,13 @@ export function freeSpot(at: Vec, w: number, h: number, taken: Box[], area: Box,
     }
   }
   // A wall of cards to press: over a card is better than over a button or a box to write in.
-  const small = taken.filter(b => b.right - b.left < 260 || b.bottom - b.top < 60);
+  const small = taken.filter(b => b.text || b.right - b.left < 260 || b.bottom - b.top < 60);
   return small.length < taken.length ? freeSpot(at, w, h, small, area, reach) : at;
 }
 
 const covers = (at: Vec, w: number, h: number, taken: Box[]) => taken.some(b => at.x + w / 2 > b.left && at.x - w / 2 < b.right && at.y + h / 2 > b.top && at.y - h / 2 < b.bottom);
 
-/** Where she waits when something to press is under her home (null = at home). She moves as little as she can: the place
+/** Where she waits when something to press or to read is under her home (null = at home). She moves as little as she can: the place
  *  she has is kept while it is free, and she goes back only when home has been free for a while: a page that scrolls or
  *  changes must not keep her flying. `freeAt` = since when home is free (0 = it is not). */
 export function waitingSpot(home: Vec, aside: Vec | null, w: number, h: number, taken: Box[], area: Box, freeAt: number, now: number): { aside: Vec | null; freeAt: number } {
@@ -36,6 +36,8 @@ export function waitingSpot(home: Vec, aside: Vec | null, w: number, h: number, 
   }
   if (aside && !covers(aside, w, h, taken) && Math.hypot(aside.x - home.x, aside.y - home.y) < 300) return { aside, freeAt: 0 };
   const spot = freeSpot(home, w, h, taken, area);
+  // Words and buttons everywhere (a phone): she looks in from the closest side, half out of the window.
+  if (covers(spot, w, h, taken.filter(b => b.text || b.right - b.left < 260 || b.bottom - b.top < 60))) return { aside: { x: home.x < (area.left + area.right) / 2 ? area.left : area.right, y: home.y }, freeAt: 0 };
   return { aside: spot.x === home.x && spot.y === home.y ? null : spot, freeAt: 0 };
 }
 
