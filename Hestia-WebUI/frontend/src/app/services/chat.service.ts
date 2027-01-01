@@ -37,6 +37,8 @@ export class ChatService {
   private injector = inject(Injector);
   private mascot = inject(MascotService);
   private presence = inject(PresenceService);
+  /** Answers to queued messages arrived here: they have no stream whose end can be seen. */
+  readonly lateAnswers = signal(0);
   /** Last assistant message: notices (e.g. memory saved) can arrive after `final`. */
   private lastAssistantId: string | null = null;
 
@@ -565,7 +567,8 @@ export class ChatService {
   }
 
   private handleQueuedAnswer(event: ServerEvent): void {
-    const reply = event.reply || '';
+    const reply = noLeadEmoji(ChatService.answerHtml(event.reply));
+    this.lateAnswers.update(n => n + 1);
     this.presence.answered(true);
     // Several queued messages answered together (v3 C): the reply goes under the last one.
     const ids = event.queue_ids?.length ? event.queue_ids : [event.queue_id];
