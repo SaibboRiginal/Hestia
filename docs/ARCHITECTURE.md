@@ -626,7 +626,8 @@ Work that nobody asked for must not use up the models of the owner (2026-12-31: 
   8 seconds. When the caller has given up, Oracle does not go on to the next model of the list;
 - what the owner asks for himself is always tried at once;
 - an answer always has an end: a model stuck on the same words is stopped within seconds and the next one answers;
-- what a refused tool call answers must be true of every case: «already saved» told of another thing makes the model say «done».
+- what a refused tool call answers must be true of every case: «already saved» told of another thing makes the model say «done»;
+- «Stop» closes the connection of a model at home while it writes (`live_turns.check_stop`), so the card is free at once.
 
 ## Autonomous Remediation Contract
 

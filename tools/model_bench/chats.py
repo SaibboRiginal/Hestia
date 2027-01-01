@@ -63,6 +63,9 @@ def seed() -> None:
         print("OK " if ok else "KO ", name, args.get("name") or args.get("title") or args.get("merchant"), "" if ok else str(out)[:400])
 
 
+LONGEST_SEC = 600
+
+
 def ask(message: str, session: str, client: str) -> dict:
     body = {"message": message, "session_id": session, "client": client, "mode": "auto"}
     req = urllib.request.Request(f"{ORACLE}/api/chat", json.dumps(body).encode(),
@@ -73,8 +76,15 @@ def ask(message: str, session: str, client: str) -> dict:
             for line in resp:
                 if line.strip():
                     frames.append(json.loads(line))
+                if time.monotonic() - start > LONGEST_SEC:        # a person presses «Stop» long before
+                    http("POST", f"{ORACLE}/api/chat/stop", {"session_id": session})
+                    error = f"stopped after {LONGEST_SEC} s"
+                    break
     except (OSError, ValueError) as exc:
         error = str(exc)[:300]
+    for f in frames:                             # the card «Shall I go ahead?»: the person asked for it, so yes
+        if f.get("type") == "question" and str(f.get("question_id")).startswith("confirm:"):
+            http("POST", f"{ORACLE}/api/chat/question-answer", {"session_id": session, "question_id": f["question_id"], "answer": "yes"})
     final = next((f for f in reversed(frames) if f.get("type") == "final"), {})
     calls = [{"tool": f.get("tool"), "ok": (f.get("metadata") or {}).get("ok"), "result": str(f.get("content"))[:1500]}
              for f in frames if f.get("type") == "thinking" and f.get("action") == "tool_result"]

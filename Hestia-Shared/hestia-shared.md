@@ -818,6 +818,7 @@ written in plain English in the module and translated where it is shown.
 
 **2027-01-01** (dossier `docs/work/2026-12-31-strata`): Italian texts of favourites and visits in the list of houses told in chat.
 Also the sentence for a model stopped because it was stuck on the same words.
+And of `fitness_fix_set` (correct a set).
 
 **2027-01-01** (dossier `docs/work/2027-01-01-new-year-fireworks`): Italian name of the effect «Fireworks». No library change.
 

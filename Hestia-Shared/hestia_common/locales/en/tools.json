@@ -504,6 +504,9 @@
  "fitness_finish_session": {
   "summary": "Ends the current workout: summary and new records."
  },
+ "fitness_fix_set": {
+  "summary": "Correct or take away a set already logged."
+ },
  "fitness_history": {
   "summary": "Past workouts."
  },

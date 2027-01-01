@@ -501,6 +501,9 @@
  "fitness_finish_session": {
   "summary": "Concludi l'allenamento in corso: riepilogo e nuovi record."
  },
+ "fitness_fix_set": {
+  "summary": "Correggi o togli una serie già registrata."
+ },
  "fitness_history": {
   "summary": "Allenamenti passati."
  },

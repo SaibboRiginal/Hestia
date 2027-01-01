@@ -13,7 +13,7 @@ import requests
 from agents.providers import openai_compat
 from agents.providers.endless import Endless, Watch
 from agents.providers.openai_compat import OpenAICompatProvider
-from core.services import llm_chains, llm_providers, llm_setup, local_window, model_choice, oracle_settings
+from core.services import live_turns, llm_chains, llm_providers, llm_setup, local_window, model_choice, oracle_settings
 
 pytestmark = pytest.mark.unit
 MODEL = "test-model-iq3_s"
@@ -211,3 +211,34 @@ def test_the_owner_is_told_that_it_got_stuck():
     told = llm_chains.ChainAgent._why([{"provider": "strata", "model": MODEL}],
                                       [f"strata/{MODEL}: {Endless('stuck repeating itself: crema')}"])
     assert llm_chains.tr("{0} got stuck on the same words, so I stopped it.", "strata") in told
+
+
+@pytest.mark.parametrize("call", ["ask", "ask_stream", "ask_with_tools"])
+def test_stop_reaches_the_model_that_is_writing(strata, call):
+    """«Stop» told the page «stopped» and the graphics card went on writing for ten minutes (2027-01-01)."""
+    strata.pieces = [p for i in range(2000) for p in (_piece({"content": f"{i} "}), ": keep-alive")]
+    provider = OpenAICompatProvider({"name": "strata", "base_url": strata.base, "timeout_sec": 180})
+    asked = []
+
+    def turn():
+        yield "{}"
+        asked.append(1)
+        try:
+            out = getattr(provider, call)(MODEL, "", "hello", *([[]] if call == "ask_with_tools" else []))
+            "".join(out)
+        except Exception:      # noqa: BLE001 - whoever catches a fault must not take «Stop» for one
+            asked.append("another model")
+        yield "after"
+
+    running = live_turns.start("stop-me", turn())
+    for _ in range(100):
+        if asked:
+            break
+        time.sleep(0.01)
+    time.sleep(0.2)
+    assert live_turns.stop("stop-me") == 1
+    started = time.monotonic()
+    while not running.done and time.monotonic() - started < 5:
+        time.sleep(0.01)
+    assert running.done and time.monotonic() - started < 1
+    assert asked == [1] and "after" not in running.events and not any("error" in e for e in running.events)
