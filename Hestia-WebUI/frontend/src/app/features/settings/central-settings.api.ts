@@ -126,17 +126,18 @@ export class CentralSettingsApi {
     return (await this.get<{ proposals: Proposal[] }>('proposals'))?.proposals ?? [];
   }
 
-  /** `scope` for personal settings: profile (default) · client · session (this conversation). */
-  async set(key: string, value: unknown, scope?: 'profile' | 'client' | 'session') {
+  /** `scope` for personal settings: profile (default) · client · session (this conversation, or the
+   *  one of a page with `sessionId`). */
+  async set(key: string, value: unknown, scope?: 'profile' | 'client' | 'session', sessionId?: string) {
     const out = await firstValueFrom(this.http.put<{ value: unknown; revision: string }>(`${this.base}/${this.k(key)}`,
-      scope ? { value, scope } : { value }));
+      scope ? { value, scope, ...(sessionId ? { session_id: sessionId } : {}) } : { value }));
     if (key === LANGUAGE_KEY) followLanguage(out?.value ?? value);
     followIdentity(key, out?.value ?? value);
     return out;
   }
-  async reset(key: string, scope?: 'profile' | 'client' | 'session') {
+  async reset(key: string, scope?: 'profile' | 'client' | 'session', sessionId?: string) {
     const out = await firstValueFrom(this.http.delete<{ value: unknown; revision: string }>(`${this.base}/${this.k(key)}`,
-      scope ? { params: { scope } } : {}));
+      scope ? { params: { scope, ...(sessionId ? { session_id: sessionId } : {}) } } : {}));
     if (key === LANGUAGE_KEY) followLanguage(out?.value);
     followIdentity(key, out?.value);
     return out;

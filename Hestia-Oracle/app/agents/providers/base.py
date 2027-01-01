@@ -32,6 +32,12 @@ def think_level(thinking: Any) -> str:
     return "normal"
 
 
+def picked_level() -> str:
+    """The level of reasoning picked for the conversation of this call, as this model has it ("" = the chat mode decides)."""
+    from core.services import thinking_levels
+    return thinking_levels.wanted()
+
+
 def split_static(prompt: str) -> tuple[str, str]:
     """Split a composed prompt at the static/dynamic boundary (cache-friendly prefix, rest)."""
     from core.services import prompt_config

@@ -3,7 +3,7 @@ import type { Platform } from './path';
 export interface Box { left: number; right: number; top: number; bottom: number }
 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more. */
-const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-live-overlay, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
+const OFF = 'hx-characters, hx-mascot-chat, hx-toast-host, hx-dialog-host, hx-voice-stage, hx-command-palette, [role=dialog], [role=menu], [data-perch=off], .hx-ctx, .hx-ctx-scrim';
 /** Seen whatever their style says. */
 const SOLID = new Set(['IMG', 'VIDEO']);
 /** Without a box of their own the feet go on what is written or drawn in them, never on an edge nobody sees. */
@@ -59,6 +59,7 @@ export class World {
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
+      if (el.tagName === 'HX-CHAT-SIDE') { if (inView && r.width > 0) { zones.push(r); controls.push(r); } return; }   // read there, nobody in front
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
       if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14

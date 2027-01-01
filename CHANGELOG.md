@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The chat is new: one writing bar on every page with model and level in one button, dictation that writes while you speak and is then put in order, attach with previews, steps that open (three levels, also at the side), what she finds as a button under the answer, and «Talk» on the whole page with a light that follows the voice → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - Two things asked in one message about the same person, list or card are both kept: the second one could wipe the first, and both were told as saved; asked where to approve a new phone, Hestia knows the answer → `docs/work/2026-12-31-strata/` [ext-chat]
 - «Stop» really stops a model at home while it writes, and the graphics card is free at once; a set of a workout logged wrong can be corrected or taken away from the chat → `docs/work/2026-12-31-strata/` [ext-chat]
 - What Hestia does by herself can be seen: a page «What I'm doing» with the day drawn by subject and model, the list of the jobs and, for each, what was asked to the model and what it answered; in the Diary what she is doing now and the same jobs, open in place; the words stay 7 days (setting) → `docs/work/2027-01-01-what-i-am-doing/` [ext-chat]
@@ -12,7 +13,7 @@ One line per finished task (details in `docs/work/<task>/`).
 - A model that gets stuck repeating the same words is stopped within seconds and the next one answers (a local one went on for 55 minutes); no answer lasts over ten minutes → `docs/work/2026-12-31-strata/` [ext-chat]
 - Menus and panels open beside their button and never leave the window, on every page; the empty band at the bottom of the pages is gone, and in the chat on a phone the characters no longer cover words and buttons → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - In chat Hestia says which houses are among the favourites and when they are visited (it could mark them, not read them back); the tests of a model have twelve whole jobs over many messages, judged by what is really there at the end → `docs/work/2026-12-31-strata/` [ext-chat]
-- House search: a real Immobiliare.it listing opened by the owner is read whole and a «No» is shown as no; «Hide» has its word and a list to see them again; closed sections show the main facts; a chat inside each listing keeps what the owner thinks of it; shops, pins and houses open in Google Maps; the page is the same for both sites with fewer buttons on top; hidden houses are deleted after 30 days, and so are the listings the site says are gone → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
+- House search: a real Immobiliare.it listing opened by the owner is read whole and a «No» is shown as no; «Hide» has its word and a list to see them again; closed sections show the main facts; a chat inside each listing keeps what the owner thinks of it; shops, pins and houses open in Google Maps; a house touched on the map shows its pins and the nearest places; the page is the same for both sites with fewer buttons on top; hidden houses are deleted after 30 days, and so are the listings the site says are gone → `docs/work/2026-12-31-all-listing-data/` [ext-chat]
 
 ## 2026-12-31
 

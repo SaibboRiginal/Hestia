@@ -20,7 +20,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import job_rule, tells
-from hestia_common.display import action, display, item, number
+from hestia_common.display import action, display, item, number, page as place
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
 from hestia_common.plugin_client import on_device, page, quick_action, widget
@@ -204,7 +204,7 @@ def _history(days: int = 30) -> dict:
     sub = (tr("average {0}/5 · good days: {1} · bad days: {2}", number(st['mood_avg']), st['good_days'], st['bad_days'])
            if st["mood_avg"] is not None else "")
     return {"days": h["days"], "stats": st,
-            "display": display(tr("Mood, last {0} days", days), subtitle=sub,
+            "display": display(tr("Mood, last {0} days", days), subtitle=sub, open=place("trend"),
                                items=[item(f"{d['date'][8:10]}/{d['date'][5:7]}", [f"{d['mood']}/5 {d['mood_word']}",
                                                                                  ", ".join(label_text(l) for l in d["labels"][:3])],
                                            tone=_tone(d["mood"])) for d in reversed(h["days"][-20:])],
@@ -213,7 +213,7 @@ def _history(days: int = 30) -> dict:
 
 def _insights() -> dict:
     out = psyche.insights()
-    return {**out, "display": display(tr("Mood trend"), lines=out["sentences"],
+    return {**out, "display": display(tr("Mood trend"), open=place("trend"), lines=out["sentences"],
                                       actions=[action(tr("It is not so"), "mood_not_so", {"key": p["key"]}) for p in psyche.patterns()[:1]])}
 
 

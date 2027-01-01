@@ -39,7 +39,7 @@ export class ScoutMap extends LitElement {
     .tiles { filter: saturate(.6) brightness(1.04); } :host([dark]) .tiles { filter: saturate(.6) invert(1) hue-rotate(180deg) brightness(.92) contrast(.9); }
     .m { position: absolute; transform: translate(-50%, calc(-100% - 7px)); border: 0; font: 600 13.5px/1 var(--font-sans); padding: 9px 12px; border-radius: 12px; white-space: nowrap; }
     .m::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
-    .m.under { transform: translate(-50%, 7px); } .m.under::after { bottom: auto; top: -5px; }
+    .m.under { transform: translate(-50%, 7px); } .m.under::after { bottom: auto; top: -5px; } .m.behind { z-index: 1; }
     .h { background: #fff; color: #13212b; box-shadow: 0 3px 12px rgba(20, 40, 60, .3); cursor: pointer; } .h:hover { z-index: 3; } .h:focus-visible { outline: 3px solid var(--focus-ring); }
     .h[aria-pressed=true] { background: var(--accent); color: var(--accent-contrast); z-index: 4; }
     .p { background: #13212b; color: #fff; z-index: 2; cursor: pointer; text-decoration: none; } .p:hover { z-index: 4; background: #2a3d4b; } .p:focus-visible { outline: 3px solid var(--focus-ring); }
@@ -91,7 +91,8 @@ export class ScoutMap extends LitElement {
     const taken: Box[] = groups.map(g => box(middle(g), g.length > 1 ? 74 : wide(g[0].label), false));
     return this.places.map(place => {
       const named = wide(place.name) + 22, ways: [number, boolean][] = [[named, false], [named, true], [44, false], [44, true]];
-      const free = ways.find(([w, under]) => { const b = box(place, w, under); return !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]); }) ?? ways[3];
+      const free = ways.find(([w, under]) => { const b = box(place, w, under); return !taken.some(t => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]); });
+      if (!free) return { place, cls: 'under behind', named: false };            // no room: its picture, behind the others
       taken.push(box(place, ...free));
       return { place, cls: free[1] ? 'under' : '', named: free[0] === named };
     });

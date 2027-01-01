@@ -22,7 +22,7 @@ except ModuleNotFoundError:
 from hestia_common import recap
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.day_steps import capabilities as day_capabilities, day_router
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, page as place
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.plugin_client import on_device, page, widget
 from hestia_common.module_kit import Invalid, ModuleKit, NotFound
@@ -304,12 +304,12 @@ def _diet(kcal: int | None = None, protein: int | None = None, rules: str = "", 
     else:
         d = {**food.diet(), "unchanged": True}   # read only: no «Done» in the chat
     lines = [tr("Goal: {0} kcal · {1} g protein", d['kcal'] or '—', d['protein'] or '—')] + d["rules"][:10]
-    return {**d, "display": display(tr("Diet"), lines=lines, actions=[action(tr("Edit"), "food_diet")])}
+    return {**d, "display": display(tr("Diet"), open=place("diet"), lines=lines, actions=[action(tr("Edit"), "food_diet")])}
 
 
 def _supplements() -> dict:
     items = food.supplements(True)
-    return {"items": items, "display": display(tr("Supplements"), items=[
+    return {"items": items, "display": display(tr("Supplements"), open=place("supplements"), items=[
         item(s["name"], [s.get("dose") or "", tr(TIMES[s["time_of_day"]]), tr("paused") if s["status"] == "paused" else ""])
         for s in items], lines=[] if items else [tr("No supplements.")],
         actions=[action(tr("Add"), "food_supplement", style="primary")])}
@@ -351,7 +351,7 @@ def _week(date: str = "") -> dict:
     if w["holes"]:
         actions.append(action(tr("Other ideas") if w["ideas"] else tr("Ideas for the empty meals"), "food_week_ideas", {"date": w["from"]}))
     actions.append(action(tr("Shopping list"), "food_shopping"))
-    return {**w, "display": display(tr("The week at the table"), items=items, lines=[] if items else [tr("Nothing planned yet.")], actions=actions)}
+    return {**w, "display": display(tr("The week at the table"), open=place("week"), items=items, lines=[] if items else [tr("Nothing planned yet.")], actions=actions)}
 
 
 def _plan(date: str = "", slot: str = "", text: str = "", out: bool = False, people: int | None = None, remove: bool = False) -> dict:
@@ -365,7 +365,7 @@ def _plan(date: str = "", slot: str = "", text: str = "", out: bool = False, peo
 def _ideas(date: str = "", slot: str = "", wish: str = "", again: bool = False) -> dict:
     got = table.ideas(date, slot, wish=wish, again=again)
     lines = [] if got["options"] else [tr("No idea came this time: ask me again, maybe with a wish (fish, quick, something light).")]
-    return {**got, "display": display(IDEAS_FOR[got["slot"]](), lines=lines, items=[
+    return {**got, "display": display(IDEAS_FOR[got["slot"]](), open=place("week"), lines=lines, items=[
         item(o["text"], [f"{o['kcal']} kcal" if o["kcal"] else "", tr("{0} g protein", o["protein"]) if o["protein"] else ""]) for o in got["options"]],
         actions=[action(o["text"], "food_plan", {"date": got["date"], "slot": got["slot"], "text": o["text"]}) for o in got["options"]])}
 
@@ -378,7 +378,7 @@ def _week_ideas(date: str = "", wish: str = "") -> dict:
 def _shopping() -> dict:
     s = table.shopping()
     todo = [x for x in s["items"] if not x["done"]]
-    return {**s, "display": display(tr("Shopping list"), items=[item(x["text"], [", ".join(x["for"][:2])]) for x in todo],
+    return {**s, "display": display(tr("Shopping list"), open=place("week"), items=[item(x["text"], [", ".join(x["for"][:2])]) for x in todo],
                                     lines=[] if todo else [tr("Nothing to buy.")],
                                     actions=[action(tr("Add"), "food_shopping_add", style="primary")] +
                                             [action(tr("Bought: {0}", x["text"]), "food_bought", {"item": x["id"]}) for x in todo[:5]])}

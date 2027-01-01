@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.8 |
+| **Version** | 3.9 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -182,3 +182,15 @@ His comments on the pictures (2027-01-01).
   back»; it is deleted when the same answer comes again a day or more later, or with the other hidden ones. The block is not got round.
 - **Deleted** = Archive replaces the whole record (`replace` of `POST /api/entities`) with the address and the date, status `forgotten`: without the
   address the next email would bring the house back. The database backups keep the old data until they expire.
+
+## 13. What is around a house, on the map (3.9)
+
+His answer on the pictures (2027-01-01): «per il resto è perfetto adesso», with two points.
+
+- **No row for two small buttons**: «Let's talk» and «Open everything» are at the top of the listing, in the row of «All houses».
+- **A touch on a house**, on the map or in the list beside it, shows what is around: the map closes in on the house and its nearest
+  places, and the row lists the owner's pins and those places with the real time (the same ways as in the listing, never a straight
+  line). «Open the house», or a second touch, opens it; «See all the houses» goes back. Passing the mouse only lights the house.
+  Among the houses to complete a touch still opens the listing.
+- On a phone the house touched comes right under the map.
+- **Names on the map** do not cover each other: a place writes above or below its point, or shows only its picture.

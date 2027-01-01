@@ -656,3 +656,54 @@ def test_a_google_voice_never_reads_another_language(monkeypatch):
     g.speak({"key": "k"}, "", "it-IT-Neural2-A", "Hello", "en", {})
     g.speak({"key": "k"}, "", "it-IT-Neural2-A", "Ciao", "it", {})
     assert sent == [{"languageCode": "en-US"}, {"languageCode": "it-IT", "name": "it-IT-Neural2-A"}]
+
+
+def _speaking(world, pieces, slow=0.0):
+    """The WAVs the engine got and the text shown, for a stream whose audio grows as in *pieces* (seconds, pause after)."""
+    echo, heard = world["echo"], []
+    sid = echo.listen_open({"use_case": "x.y", "mime_type": "audio/wav"})["stream_id"]
+    st = echo._streams[sid]
+
+    def transcribe(provider, model, data, *rest):
+        time.sleep(slow)
+        heard.append(audio.wav_duration(data))
+        return {"text": f"p{len(heard)}"}
+    world["home"](transcribe)
+    frames, shown = b"", []
+    for seconds, pause in pieces:
+        frames += audio.wav_frames(tone(seconds, silence_tail=pause))[0]
+        wav = audio.wav_bytes(frames, 16000)
+        echo._write_while_speaking(sid, st, wav, audio.wav_duration(wav), audio.trailing_silence_ms(wav))
+        shown.append(st["partial"])
+    return heard, shown, st
+
+
+@pytest.fixture
+def at_home(world, monkeypatch):
+    def home(transcribe):
+        std = STANDARDS["fake"]
+        monkeypatch.setattr(std, "transcribe", transcribe)
+        monkeypatch.setattr(world["blocks"], "home_step", lambda uc: ({"name": "uno", "type": "fake", "options": {}}, {"model": "m"}))
+    return {**world, "home": home}
+
+
+def test_after_a_pause_the_piece_is_not_listened_to_again(at_home):
+    heard, shown, _ = _speaking(at_home, [(1, 0), (2, 0.6), (1, 0), (1, 0)])
+    assert heard == [1.0, 3.6, 1.0, 2.0]
+    assert shown == ["p1", "p2", "p2 p3", "p2 p4"]
+
+
+def test_a_slow_engine_never_holds_the_microphone(at_home):
+    started = time.monotonic()
+    heard, shown, st = _speaking(at_home, [(1, 0), (1, 0), (1, 0)], slow=1.5)
+    assert time.monotonic() - started < 1.4 and shown == ["", "", ""]
+    st["job"].join()
+    assert heard == [1.0] and st["partial"] == "p1"
+
+
+def test_without_an_engine_at_home_the_cloud_is_asked_now_and_then(world, monkeypatch):
+    calls = []
+    monkeypatch.setattr(world["echo"], "_heard", lambda *a, **k: calls.append(1) or ({"text": "x"}, {}, b""))
+    world["home"] = lambda fn: None
+    _speaking(world, [(1, 0), (1, 0), (1, 0)])
+    assert len(calls) == 1

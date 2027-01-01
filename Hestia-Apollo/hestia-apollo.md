@@ -78,3 +78,5 @@ The plugin pages use the shared page header (`hxk-page-head`: title, one line, o
 **2026-12-24** (dossier `docs/work/2026-12-23-three-review-rounds`): a job interrupted because ComfyUI went away goes back in the queue (3 tries); a line that falls is «does not answer», never a raw error; width, height, seed and strength are checked when asked.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): an unknown error of the page says its cause (the sentence of `host.api`).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): what the module answers in chat says the page of the site where it lives (`display` `open`), opened by the button under the answer.

@@ -227,7 +227,7 @@ class HubBackedMCP:
         return tools
 
     def call(self, name, arguments=None, *, session_id="", notify_target="", trace_id="", service="",
-             origin_client="", origin="", timeout=None):
+             origin_client="", origin="", timeout=None, with_display=False):
         from hestia_common.tool_call import build_request
         cmd = next((c for c in self._hub.get_commands() or []
                     if c.get("command") == name and (not service or c.get("service") == service)), None)

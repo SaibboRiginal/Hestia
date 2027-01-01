@@ -269,9 +269,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   «Cancel» = the inverse tool through Hestia-MCP `POST /api/mcp/ui/tools/call`; undone rows are struck through.
 - **Origin** (Cindy 6; `final.origin`, .NET `OracleEvent.origin`): a small label above an answer started by a
   routine, a module or an external AI.
-- **Parla everywhere** (`layout/live-overlay.component.ts`): from the sidebar, the Home header or Ctrl+Shift+Space;
-  live goes on when you leave the chat, a pill at the bottom shows its state with the pet as face (happy while
-  talking), *Interrompi*, *Apri la chat*, close. The Chat page keeps its own panel.
+- **Talk everywhere** (`layout/voice-stage.component.ts`): from the writing bar, the sidebar, the Home or Ctrl+Shift+Space the
+  whole page becomes the conversation by voice; details under «One writing bar» below.
   A question of the assistant is read with its options («Puoi dire: A, B o C», `spokenOptions`); the spoken answer is
   the next message, which closes the question in Oracle (dossier `docs/work/2026-10-30-questions-in-notifications`). A Hermes notification with
   `question` counts as pending in the shell toast («Reply»); the card is in the Hermes *Notifiche* page.
@@ -429,20 +428,13 @@ Codex / Claude Code style page for Forge, Hestia's self-development engine:
   id chosen by the backend); *Come predefinito* drops the override. Oracle applies them (`client: "webui"`).
 
 ### Mode, reasoning display, context gauge (2026-10-11, `docs/work/2026-10-11-chat-mode-context/`)
-- Composer `<hx-chat-mode>`: Auto · Rapida · Pensata · CoT (Oracle `oracle.chat.mode`). Loads the value of this
-  conversation from Themis, a pick is saved with scope session and sent with every message; ChatHub passes
-  `auto|quick|thinking|cot`, anything else as "" (= Oracle uses the setting; retry uses it too). Default in
-  Personali → Assistente (generic Themis row). The drawer keeps `auto`.
-- Reasoning display (WebUI presentation, `webui.look.thinking`): hidden · **compact** ·
-  detailed · live — default compact (was hidden, so nothing showed). `<chat-thinking [display]>`: compact closed,
-  detailed open with full reasoning, live open while working and closed when the answer comes;
-  a click wins. A tool shows its name as people call it and how it went, never its raw answer. Editable from the chat ⚙ popover and Personali; the drawer follows it too.
-  The title says what is inside: «Ragionamento · N passi · M strumenti» only when the model really reasoned (N =
-  reasoning steps), «Strumenti usati · M» when the trace holds tool calls alone; an empty frame is not a step
-  (docs/work/2026-11-11-empty-reasoning).
+- Mode, model and level are one button of the writing bar, `<hx-chat-brain>`; the mode (`oracle.chat.mode`) is saved with
+  scope session and sent with every message; ChatHub passes `auto|quick|thinking|cot`, anything else as "".
+- Steps of an answer (`webui.look.thinking`): `simple` (default) · `steps` · `full`, see «One writing bar» below.
+  An empty frame is not a step (docs/work/2026-11-11-empty-reasoning).
 - Every menu and panel (`hx-popover`, `hx-menu`) opens beside its button in the browser's top layer (`ui/beside.ts`): under it or
   above it, whole inside the window.
-- Header `<hx-chat-context>`: ring with the % of the context window of the provider in use; popover with
+- `<hx-chat-gauge>` in the header: ring with the % of the context window of the provider in use; `<hx-chat-context>` in the side panel with
   provider/model and billing kind, a coloured bar of what the last prompt was made of (instructions, tools of the
   turn, history, your message, tool results, free space) with a legend whose rows add up to the total, where the
   window comes from (read from the local program, declared by the cloud service, or the service's usual value when
@@ -977,4 +969,24 @@ browser had saved is taken once.
 - **Downloads**: one line everywhere (`core/progress.ts`: size in kB, MB or GB, percent, speed, time left, «Stopped» with its reason) and «Try again» beside it.
 - **Secrets**: `<hx-secret>` (`ui/secret.component.ts`) for every token, key and password: login, guided setup, backup, Telegram.
 - **The chat in a module's page**: `features/chat/page-chat.component.ts` (`hx-page-chat`) is the same chat and write box with a
-  conversation of its own; a module asks for it with `host.chat` (`features/plugins/plugins.service.ts`). Its microphone dictates in the box.
+  conversation of its own; a module asks for it with `host.chat` (`features/plugins/plugins.service.ts`). It writes with the one writing bar below.
+
+### One writing bar, steps to open, things under the answer, voice on the whole page (2027-01-01, dossier `docs/work/2027-01-01-usable-chat`)
+- **`<hx-write-bar [hint] [session] [context] [(text)] [(mode)] (sent)>`** (`features/chat/write-bar.component.ts`): the ONE place to write
+  on every page (Chat, Home and day box, mini chat, the chat inside a page). Attach (computer: photos, files, drag, paste;
+  phone: camera, photos, files; chips with preview, `attach.ts`, at most 50 MB each), model and level, dictation, voice message, «Talk», send.
+- **Model and level** `<hx-chat-brain>`: `GET /api/webui/chat/models?session_id=` (→ Oracle). The pick goes first in the list of that
+  conversation (`PUT /api/webui/central-settings/oracle.chat.model|thinking`, scope session; `session_id` in the body for the conversation of a page).
+- **Dictation** (`services/dictation.ts`): inside the bar, the text while he speaks above, wave and time in place of the buttons, X,
+  ✓ and Send. Then `POST /api/webui/chat/dictation` puts it in order; «Give me my words back» undoes it.
+- **Steps** (`thinking-steps.component.ts`, `hx-step-list`): three levels. *Simple* one line to open; *With the steps* the list, each one
+  opens; *Everything* all open, with what was asked, what came back and the reasoning. The small button opens the same at the
+  **side** (`chat-side.component.ts`; a sheet from below on the phone) with what was found, the context and the options of the conversation.
+- **Things found or made** (`things.component.ts`): a button with preview under the answer; it opens them at the side, and from there the
+  page where they live (`display` `open`, resolved by `plugins.matchPage`).
+- **Talk** (`layout/voice-stage.component.ts`, `layout/voice-light.ts`): WebGL2 light that follows who is speaking, and the assistant's figure
+  (`public/voice/assistant*.webp`) when that character is on the site; another character or none = the light alone. Words big
+  while they are said, «Write», «Show» (a photo), microphone, close; «Keep it small» leaves a pill and the pages stay usable.
+  Without WebGL a plain background; with reduced motion nothing moves by itself.
+- The figure is the drawing of `tools/mascot_art/drawings/woman.webp` at twice the size, enlarged once with Real-ESRGAN (anime 6B);
+  the site holds only the result, nothing is installed.

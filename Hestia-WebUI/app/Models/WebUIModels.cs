@@ -32,7 +32,7 @@ public record SessionCleared(string Status, string NewSessionId);
 public record SessionSettings(
     string Tone = "warm",
     string CustomPrompt = "",
-    string ThinkingDisplay = "compact"
+    string ThinkingDisplay = "simple"
 );
 
 public record SettingsUpdateRequest(

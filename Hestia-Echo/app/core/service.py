@@ -28,7 +28,10 @@ from hestia_common.i18n import current, identity_now, t as tr  # fixed texts in 
 logger = logging.getLogger("hestia_echo.service")
 
 STREAM_IDLE_SECONDS = 60
-PARTIAL_MAX_SECONDS = 90
+# Text shown while he speaks. Only the part after the last pause is listened to again, so a long dictation costs the same.
+PARTIAL_WAIT_SECONDS = 0.35      # a quick engine answers inside the same request, a slow one at the next
+PARTIAL_CLOUD_EVERY = 5.0        # no engine at home: a cloud one has a few requests a day
+PARTIAL_PAUSE_MS, PARTIAL_MIN_PIECE, PARTIAL_MAX_PIECE = 450, 2.5, 20.0
 MUTE_PEAK = 0.003          # under this the loudest sample is silence: a mute voice is an error, not a «played»
 
 
@@ -345,7 +348,7 @@ class Echo:
         return self._open("listen", use_case=str(body.get("use_case") or "echo.test.listening"),
                           mime=str(body.get("mime_type") or "audio/webm").split(";")[0].strip().lower(),
                           language=self.language(body.get("language")), buf=bytearray(), partial="", seq=-1,
-                          keep=body.get("keep"), vcache={})
+                          keep=body.get("keep"), vcache={}, done="", done_s=0.0, asked=0.0, tried_s=0.0, job=None)
 
     def listen_chunk(self, sid: str, body: dict) -> dict:
         st = self._stream(sid, "listen")
@@ -361,14 +364,46 @@ class Echo:
         pcm, _ = self._filtered(pcm, st["use_case"], st["vcache"])   # other voices do not keep the turn open
         seconds = audio.wav_duration(pcm)
         silence = audio.trailing_silence_ms(pcm)
-        if body.get("partial", True) and seconds <= PARTIAL_MAX_SECONDS and silence < seconds * 1000:
-            try:
-                result, _, _ = self._heard(bytes(st["buf"]), st["mime"], st["use_case"], st["language"], record=False,
-                                           vcache=st["vcache"])
-                st["partial"] = result["text"]
-            except (Invalid, ChainExhausted) as exc:
-                logger.debug("event=voice_partial_failed stream=%s error=%s", sid, exc)
+        if body.get("partial", True) and silence < (seconds - st["done_s"]) * 1000:
+            self._write_while_speaking(sid, st, pcm, seconds, silence)
         return {"partial": st["partial"], "silence_ms": silence, "duration_s": seconds}
+
+    def _write_while_speaking(self, sid: str, st: dict, pcm: bytes, seconds: float, silence: int) -> None:
+        """The text of what is being said, one listening at a time and beside the request: a slow computer writes later,
+        it never holds the microphone. At a pause the piece is closed and not listened to again."""
+        job = st["job"]
+        if (job is not None and job.is_alive()) or seconds - st["tried_s"] < 0.4:
+            return
+        home = self.blocks.home_step(st["use_case"])
+        if home is None and time.monotonic() - st["asked"] < PARTIAL_CLOUD_EVERY:
+            return
+        piece = audio.cut_from(pcm, st["done_s"])
+        length = seconds - st["done_s"]
+        closes = (silence >= PARTIAL_PAUSE_MS and length >= PARTIAL_MIN_PIECE) or length >= PARTIAL_MAX_PIECE
+        st["asked"], st["tried_s"] = time.monotonic(), seconds
+
+        def work() -> None:
+            try:
+                if home is not None:
+                    std, hint = STANDARDS[home[0]["type"]], self._hint()
+                    opts = _opts(std, *home, "listen")
+                    if hint:
+                        opts["initial_prompt"] = f"{opts.get('initial_prompt') or ''} {hint}".strip()
+                    text = std.transcribe(home[0], home[1].get("model") or "", piece, "audio/wav", st["language"], opts)["text"]
+                else:
+                    text = self._heard(piece, "audio/wav", st["use_case"], st["language"], record=False)[0]["text"]
+            except Exception as exc:  # noqa: BLE001 — the text while speaking is a help, the recording is all there
+                logger.debug("event=voice_partial_failed stream=%s error=%s", sid, exc)
+                return
+            text = str(text or "").strip()
+            whole = " ".join(t for t in (st["done"], text) if t)
+            if closes:
+                st["done"], st["done_s"] = whole, seconds
+            st["partial"] = whole
+
+        st["job"] = threading.Thread(target=work, daemon=True, name="voice-partial")
+        st["job"].start()
+        st["job"].join(PARTIAL_WAIT_SECONDS)
 
     def listen_end(self, sid: str, body: dict | None = None) -> dict:
         st = self._stream(sid, "listen")

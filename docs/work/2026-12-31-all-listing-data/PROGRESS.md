@@ -29,3 +29,4 @@
 - [x] One page for both sites, fewer buttons, map and list of the same height, hidden and vanished listings deleted; tests, docs, new pictures
 - [ ] After the release: how a removed listing really looks on Idealista (the 404 and 410 are tried with made-up pages only)
 - [x] Review of the deletion: only the site's own answer deletes, visits and notes stay, hidden before deleted; tests with pages answered one by one
+- [x] What is around the house touched on the map; buttons in the row of the title; main's new writing bar tried inside the listing, also at phone width

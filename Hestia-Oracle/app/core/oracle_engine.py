@@ -1242,10 +1242,9 @@ class OracleEngine:
         _gated(domain_tools)
 
         # ── Module agents: module tools go to their agents, the main brain keeps Oracle's own + one per agent ──
-        _live_q: "queue.Queue[str] | None" = None
+        _live_q: "queue.Queue[str]" = queue.Queue()     # what it is doing reaches the client while it works
         _agent_log: list[dict] = []
         if agents_mode:
-            _live_q = queue.Queue()
             domain_tools = self._agent_manifest(
                 domain_tools, live=_live_q, nested_log=_agent_log, user_message=user_message,
                 history_text=history_text, session_id=session_id, origin=origin, mode=mode,
@@ -1296,14 +1295,7 @@ class OracleEngine:
             agent_loop_turn_notes_parts.append(str(client_instructions).strip())
         agent_loop_turn_notes = "\n\n".join(agent_loop_turn_notes_parts)
 
-        # ── Collect thinking events emitted during the agent loop ─────────────
-        thinking_ndjson_lines: list[str] = []
-
-        def _on_thinking(ndjson_line: str) -> None:
-            if _live_q is not None:
-                _live_q.put(ndjson_line)     # agents mode: live
-            else:
-                thinking_ndjson_lines.append(ndjson_line)
+        thinking_ndjson_lines: list[str] = []      # frames born after the loop (goal rounds)
 
         # Streaming callback for the final answer turn
         def _stream_final(prompt: str) -> Iterator[str]:
@@ -1362,11 +1354,13 @@ class OracleEngine:
         if external:
             yield stream_emitter.emit_status(tr("🤖 External agent at work..."))
             try:
-                answer, tool_log = external_agent.run_turn(
+                _turn_out: list = []
+                yield from self._live_call(lambda: external_agent.run_turn(
                     session_id=session_id, user_message=user_message,
                     system_prompt=external_agent_system_prompt(preference_facts, agent_loop_client_instructions),
                     primer=history_text, tools=domain_tools, inbox=opened, use_case=chat_use_case,
-                    turn_notes=agent_loop_turn_notes)
+                    turn_notes=agent_loop_turn_notes, on_step=_live_q.put), _live_q, _turn_out)
+                answer, tool_log = _turn_out[0]
                 tokens = [answer]
             except external_agent.AgentError as exc:
                 # Writes the agent already did must not run twice (Cindy 2): the internal loop continues from them.
@@ -1394,7 +1388,7 @@ class OracleEngine:
                 client_instructions=agent_loop_client_instructions,
                 turn_notes=agent_loop_turn_notes,
                 max_turns=resolved_max_turns,
-                on_thinking=_on_thinking,
+                on_thinking=_live_q.put,
                 action_intent=intent.action_intent,
                 compact_fn=_auto_compact,
                 guard_checker=loop_guard.llm_checker,
@@ -1402,17 +1396,12 @@ class OracleEngine:
                 trace_out=_loop_trace,
                 context_window=self._chat_window(agent),
             )
-            if _live_q is not None:
-                # Agents mode: the loop runs in a worker thread and its frames reach the client while it works.
-                _loop_out: list = []
-                yield from self._live_call(lambda: run_agent_loop(**_loop_kwargs), _live_q, _loop_out)
-                answer, tokens, tool_log = _loop_out[0]
-            else:
-                answer, tokens, tool_log = run_agent_loop(**_loop_kwargs)
+            # The loop runs in a worker thread and its frames reach the client while it works.
+            _loop_out: list = []
+            yield from self._live_call(lambda: run_agent_loop(**_loop_kwargs), _live_q, _loop_out)
+            answer, tokens, tool_log = _loop_out[0]
             tool_log = list(_prior_actions) + list(tool_log)
         if agents_mode:
-            while _live_q is not None and not _live_q.empty():
-                thinking_ndjson_lines.append(_live_q.get_nowait())   # external brain: frames after its turn
             # Everything the agents did joins the turn: changes + Undo, notices, confirm cards, traces.
             tool_log = list(tool_log) + list(_agent_log)
 
@@ -2452,7 +2441,7 @@ class OracleEngine:
                         trace_id=str(trace_id or ""), service=str(command_def.get("service", "")),
                         origin_client=self._session_clients.get(session_id) or "",
                         origin=self._origin_header(session_id),
-                        timeout=self._policy_timeout("action_service_route")))
+                        timeout=self._policy_timeout("action_service_route"), with_display=True))
 
                 return _hub_command_handler
 
@@ -2692,14 +2681,17 @@ class OracleEngine:
                 box["error"] = exc
             finally:
                 done.set()
+                live.put("")      # wakes the reader: the end is told at once
 
         ctx = contextvars.copy_context()
-        threading.Thread(target=ctx.run, args=(_work,), daemon=True, name="agents-turn").start()
+        threading.Thread(target=ctx.run, args=(_work,), daemon=True, name="chat-turn").start()
         while not done.is_set() or not live.empty():
             try:
-                yield live.get(timeout=0.2)
+                line = live.get(timeout=0.2)
             except queue.Empty:
                 continue
+            if line:
+                yield line
         if "error" in box:
             raise box["error"]
         out.append(box["result"])

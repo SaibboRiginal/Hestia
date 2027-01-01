@@ -33,7 +33,28 @@ public class ChatController : ControllerBase
     public async Task<IActionResult> Context()
     {
         var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/context", HttpMethod.Get,
-            query: new Dictionary<string, string> { ["session_id"] = _sessionManager.GetSession() }, timeoutSeconds: 15);
+            query: new Dictionary<string, string> { ["session_id"] = _sessionManager.GetSession(), ["client"] = "webui" }, timeoutSeconds: 15);
+        return StatusCode(status, payload);
+    }
+
+    /// <summary>The button "model and level": who answers now, the models already set up and the levels each one has,
+    /// with what was picked for the conversation (the current one, or the one of a page: <c>session_id</c>).</summary>
+    [HttpGet("models")]
+    public async Task<IActionResult> Models([FromQuery(Name = "session_id")] string? sessionId = null)
+    {
+        var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/models", HttpMethod.Get,
+            query: new Dictionary<string, string> { ["session_id"] = string.IsNullOrWhiteSpace(sessionId) ? _sessionManager.GetSession() : sessionId, ["client"] = "webui" }, timeoutSeconds: 40);
+        return StatusCode(status, payload);
+    }
+
+    /// <summary>A dictated message put in order with the current conversation beside it.</summary>
+    [HttpPost("dictation")]
+    public async Task<IActionResult> Dictation([FromBody] JsonElement body)
+    {
+        string Field(string name) => body.ValueKind == JsonValueKind.Object && body.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+        var (text, sid) = (Field("text"), Field("session_id"));
+        var (status, payload) = await _hub.RouteRawAsync("oracle", "/api/chat/dictation", HttpMethod.Post,
+            new { text, session_id = string.IsNullOrWhiteSpace(sid) ? _sessionManager.GetSession() : sid }, timeoutSeconds: 25);
         return StatusCode(status, payload);
     }
 
@@ -100,7 +121,8 @@ public class ChatController : ControllerBase
     public async Task<IActionResult> UploadDocument(
         IFormFile file,
         [FromForm] string message = "",
-        [FromForm] string? sessionId = null)
+        [FromForm] string? sessionId = null,
+        [FromForm] string? context = null)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { detail = "No file provided" });
@@ -126,6 +148,8 @@ public class ChatController : ControllerBase
         var bytes = ms.ToArray();
 
         var clientInstructions = _sessionManager.BuildClientInstructions();
+        if (!string.IsNullOrWhiteSpace(context))
+            clientInstructions += "\nSent from a page. Page context: " + (context.Length > 2000 ? context[..2000] : context);
 
         Response.ContentType = "application/x-ndjson";
         Response.Headers["Cache-Control"] = "no-cache";

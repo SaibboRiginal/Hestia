@@ -18,7 +18,7 @@ except ModuleNotFoundError:
 
 from hestia_common import recap
 from hestia_common.agenda_client import job_rule, tells
-from hestia_common.display import action, display, item
+from hestia_common.display import action, display, item, page as place
 from hestia_common.mcp_helpers import MCPTool, undo
 from hestia_common.module_kit import ModuleKit
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
@@ -153,14 +153,16 @@ def _card(p: dict) -> dict:
                    actions=[action(tr("Think of a gift"), "people_gift_suggest", {"person": p["id"]}),
                             action(tr("Remember"), "people_remember", {"person": p["id"]}),
                             action(tr("Gift idea"), "people_gift_idea", {"person": p["id"]}),
-                            action(tr("I talked to them"), "people_contact", {"person": p["id"]}, style="primary")])
+                            action(tr("I talked to them"), "people_contact", {"person": p["id"]}, style="primary")],
+                   open=place(f"person/{p['id']}"))
 
 
 def _list(query: str = "") -> dict:
     items = people.list(query)
     return {"count": len(items), "items": [{"id": p["id"], "name": p["name"], "relation": p.get("relation")}
                                            for p in items],
-            "display": display(tr("People"), items=[item(p["name"], [p.get("detail") or _relation(p.get("relation"))]) for p in items[:30]],
+            "display": display(tr("People"), items=[item(p["name"], [p.get("detail") or _relation(p.get("relation"))],
+                                                                  open=place(f"person/{p['id']}")) for p in items[:30]],
                                lines=[] if items else [tr("No person saved.")],
                                actions=[action(tr("Add"), "people_add", style="primary")])}
 
@@ -194,7 +196,7 @@ def _suggest(person: str, again: bool = False) -> dict:
     s = p.get("suggestion")
     if not s or p.get("failed"):
         return {"idea": None, "display": display(p["name"], lines=[tr("Nothing comes to mind right now.")])}
-    return {"idea": s["idea"], "why": s["why"], "display": display(tr("A gift for {0}", p["name"]), subtitle=s["idea"], lines=[s["why"]] if s["why"] else [],
+    return {"idea": s["idea"], "why": s["why"], "display": display(tr("A gift for {0}", p["name"]), subtitle=s["idea"], lines=[s["why"]] if s["why"] else [], open=place("gifts"),
             actions=[action(tr("Keep the idea"), "people_gift_idea", {"person": p["id"], "idea": s["idea"]}, style="primary"),
                      action(tr("Another idea"), "people_gift_suggest", {"person": p["id"], "again": True})])}
 
@@ -262,7 +264,7 @@ kit.tools([
     MCPTool(name="people_upcoming", description="Birthdays and important dates of the next days (days, default 30) with gift ideas.",
             parameters={"type": "object", "properties": {"days": I}},
             handler=lambda days=30: {"items": people.upcoming(days),
-                                     "display": display(tr("Upcoming dates"), items=[
+                                     "display": display(tr("Upcoming dates"), open=place("dates"), items=[
                                          item(tr("{0} of {1}", u['label'], u['person']), [u["next"][8:10] + "/" + u["next"][5:7],
                                                                                 _when(u['in_days'])])
                                          for u in people.upcoming(days)[:20]])},

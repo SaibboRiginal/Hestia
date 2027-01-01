@@ -52,7 +52,7 @@ export class ScoutListings extends HestiaElement {
     .split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; --tall: max(440px, calc(100dvh - 380px)); } scout-map, .list { height: var(--tall); } .list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 1px 6px 1px 1px; }
     .rows { display: grid; gap: 11px; } .row1 { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto; gap: 13px; align-items: center; padding: 10px; } .row1 .ph { aspect-ratio: 4 / 3; border-radius: 13px; } .row1 .price { font-size: 17px; } .row1 .tt { margin-top: 2px; font-weight: 500; font-size: 14px; } .row1 .no { margin-top: 4px; }
     .row1 .bt { align-self: start; padding: 4px 4px 0 0; } .out { min-width: 0; font-size: 13.5px; font-weight: 600; color: var(--accent); }
-    .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .ar { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; padding: 2px 4px 4px; } .bits { display: flex; flex-wrap: wrap; gap: 6px; } .bits > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-size: 13.5px; } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
+    .row1[data-on=true] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); } .ar { grid-column: 1 / -1; display: grid; gap: 10px; justify-items: start; padding: 2px 4px 4px; } .bits { display: flex; flex-wrap: wrap; gap: 6px; } .bits > span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 99px; background: var(--surface-2); font-size: 13.5px; } .bits b { white-space: nowrap; } .lost { color: var(--text-3); font-size: 13.5px; margin: 10px 4px 0; } .more { align-self: center; }
     @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); gap: 12px; } scout-map { height: 46dvh; } .list { height: auto; overflow: visible; padding: 0; } .row1[data-on=true] { order: -1; } }
     @media (max-width: 480px) { .seg button { flex: 1; } .want { line-height: 1.95; } .row1 { grid-template-columns: 104px minmax(0, 1fr) auto; } .bar input { flex: 1; } }
   `];
@@ -176,12 +176,13 @@ export class ScoutListings extends HestiaElement {
   /** A house touched on the map or in the list beside it: its pins and the nearest places come out. */
   private async pick(id: string) {
     this.picked = id;
-    await this.updateComplete;
     const small = matchMedia('(max-width: 1000px)').matches;                 // there the house comes first, right under the map
-    this.renderRoot.querySelector(small ? 'scout-map' : `#h-${id}`)?.scrollIntoView({ block: small ? 'start' : 'nearest', behavior: 'smooth' });
+    const show = async () => { await this.updateComplete; if (this.picked === id) this.renderRoot.querySelector(small ? 'scout-map' : `#h-${id}`)?.scrollIntoView({ block: small ? 'start' : 'nearest', behavior: 'smooth' }); };
+    await show();
     if (this.ways[id]?.complete) return;
     const r = await this.host.api<Roads>('GET', `/api/ui/listings/${encodeURIComponent(id)}/roads`);
     this.ways = { ...this.ways, [id]: r.ok ? r.data : { state: 'error' } };
+    if (!small) await show();                                                // the row has grown with what is around
   }
   /** On the map the first touch shows what is around, the second opens the house. */
   private touch(l: Listing) { if (this.picked === l.id || this.flag === 'to_complete') this.open(l); else void this.pick(l.id); }

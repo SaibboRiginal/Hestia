@@ -19,7 +19,7 @@ import tempfile
 import time
 from typing import Any
 
-from agents.providers.base import LLMProvider, think_level, tool_result
+from agents.providers.base import LLMProvider, picked_level, think_level, tool_result
 
 logger = logging.getLogger("hestia_oracle.providers.claude_cli")
 
@@ -87,7 +87,7 @@ class ClaudeCliProvider(LLMProvider):
         ok, detail = self.available()
         if not ok:
             raise RuntimeError(f"claude_cli provider unavailable: {detail}")
-        effort = (self.config.get("effort_by_mode") or {}).get(think_level(thinking), "low")
+        effort = picked_level() or (self.config.get("effort_by_mode") or {}).get(think_level(thinking), "low")
         blocks = isinstance(prompt, list)
         formats = (["--input-format", "stream-json", "--output-format", "stream-json", "--verbose"] if blocks
                    else ["--output-format", "json", "--verbose"])

@@ -17,3 +17,4 @@
 - v3.6 — 2027-01-01 — garage and terrace told only in the rows of a listing count as there or not there everywhere — review of the pull request — ai
 - v3.7 — 2027-01-01 — one page for both sites, fewer buttons on top, map as tall as the list, hidden and vanished listings deleted — his comments on the pictures — user via external chat
 - v3.8 — 2027-01-01 — only 404 and 410 delete, words only hide; visits and notes keep a house on the page; a listing the owner finds gone is hidden first — review of the code: a live house could be deleted — user via external chat
+- v3.9 — 2027-01-01 — pins and nearest places of the house touched on the map or in the list; the two small buttons no longer take a row — his answer on the pictures — user via external chat

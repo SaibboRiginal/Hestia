@@ -21,7 +21,7 @@ except ModuleNotFoundError:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Hestia-Shared"))
 
 from hestia_common.connections import AddressConnector, Connections
-from hestia_common.display import display, file, item
+from hestia_common.display import display, file, item, page as place
 from hestia_common.mcp_helpers import MCPTool
 from hestia_common.module_kit import ModuleKit, NotFound
 from hestia_common.plugin_client import page
@@ -141,7 +141,7 @@ def _job_display(j: dict) -> dict:
     files = [file(b, f"image-{n + 1}.png", "image/png") for n, b in enumerate(j.get("blob_ids") or [])]
     if j["status"] == "done":
         return display(tr("Image ready"), subtitle=PURPOSES.get(j["purpose"], ""), lines=[j["prompt"][:200]],
-                       files=files)
+                       files=files, open=place(f"job/{j['id']}"))
     if j["status"] == "failed":
         why = {"no_model": tr("ComfyUI has no model: put one in its «checkpoints» folder."),
                "not_configured": tr("the image generator is not connected yet.")}.get(j["error"], j["error"])
@@ -182,7 +182,7 @@ kit.tools([
             handler=lambda: (lambda rows: {"items": [{"id": j["id"], "status": j["status"], "purpose": j["purpose"],
                                                       "prompt": j["prompt"][:80]} for j in rows],
                                            "display": display(tr("Images"), items=[
-                                               item(j["prompt"][:60], [PURPOSES.get(j["purpose"], ""), j["status"]])
+                                               item(j["prompt"][:60], [PURPOSES.get(j["purpose"], ""), j["status"]], open=place(f"job/{j['id']}"))
                                                for j in rows[:20]], lines=[] if rows else [tr("No images.")])})(
                 images.jobs(20)),
             title="Recent images", clients=["telegram", "ui"], telegram_group=G,

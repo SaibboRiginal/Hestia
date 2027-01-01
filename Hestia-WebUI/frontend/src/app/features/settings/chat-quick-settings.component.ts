@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { ButtonComponent, PopoverComponent, SegmentedComponent, SettingLinkComponent, SpinnerComponent, ToastService } from '../../ui';
-import { SettingsService, THINKING_DISPLAY_OPTIONS } from '../../services/settings.service';
+import { SettingLinkComponent, SpinnerComponent, ToastService } from '../../ui';
 import { CentralSettingsApi, SettingItem, apiError } from './central-settings.api';
 import { SettingControlComponent } from './setting-control.component';
 import { tr, TrPipe } from '../../core/i18n';
@@ -9,21 +8,16 @@ import { tr, TrPipe } from '../../core/i18n';
 const KEYS = ['oracle.chat.tone', 'oracle.chat.instructions'];
 
 /**
- * <hx-chat-quick-settings /> — chat header button: personal settings for THIS conversation
+ * <hx-chat-quick-settings /> — in the side panel of the chat: personal settings for THIS conversation
  * (Themis scope session). Defaults stay in Settings → Personal; "As default" drops
- * the override so the conversation follows the defaults again. "Reasoning" is how this browser
- * shows the reasoning (WebUI presentation, same value as Personal).
+ * the override so the conversation follows the defaults again.
  */
 @Component({
   selector: 'hx-chat-quick-settings',
-  imports: [TrPipe, RouterLink, ButtonComponent, PopoverComponent, SegmentedComponent, SettingLinkComponent, SpinnerComponent, SettingControlComponent],
+  imports: [TrPipe, RouterLink, SettingLinkComponent, SpinnerComponent, SettingControlComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button hx-btn variant="ghost" size="sm" icon="settings" iconOnly  [attr.aria-label]="'Settings of this chat' | tr"
-             [title]="'Settings of this chat' | tr" (click)="toggle($event)"></button>
-    <hx-popover [open]="open()" [anchor]="anchor()" [width]="370" (closed)="open.set(false)">
       <div class="pop">
-        <div class="ph">{{ "This conversation" | tr }}</div>
         @if (loading()) { <div class="c"><hx-spinner [size]="16" /></div> }
         @for (it of items(); track it.key) {
           <div class="row">
@@ -31,23 +25,16 @@ const KEYS = ['oracle.chat.tone', 'oracle.chat.instructions'];
               <span>{{ it.label }}</span>
               @if (it.source === 'session') {
                 <button class="def" (click)="followDefault(it)">{{ "As default" | tr }}</button>
-              } @else { <hx-setting-link [key]="it.key"  [label]="'default' | tr"  [title]="'Change the default' | tr" (go)="open.set(false)" /> }
+              } @else { <hx-setting-link [key]="it.key"  [label]="'default' | tr"  [title]="'Change the default' | tr" (go)="left.emit()" /> }
             </div>
             <hx-setting-control [item]="it" (commit)="set(it, $event)" />
           </div>
         }
-        <div class="row">
-          <div class="lbl"><span>{{ "Reasoning" | tr }}</span>
-            <hx-setting-link section="assistant" row="thinking"  [label]="'on every device' | tr"  [title]="'Open in Settings' | tr" (go)="open.set(false)" /></div>
-          <hx-segmented [options]="thinking" [value]="prefs.settings().thinkingDisplay" (changed)="setThinking($event)" />
-        </div>
-        <a class="more" routerLink="/settings" (click)="open.set(false)">{{ "Defaults and other settings…" | tr }}</a>
+        <a class="more" routerLink="/settings" (click)="left.emit()">{{ "Defaults and other settings…" | tr }}</a>
       </div>
-    </hx-popover>`,
+`,
   styles: [`
-    :host { display: inline-flex; }
-    .pop { padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
-    .ph { font-weight: 600; font-size: 14px; }
+    .pop { display: flex; flex-direction: column; gap: 12px; }
     .c { display: flex; justify-content: center; }
     .row { display: flex; flex-direction: column; gap: 6px; }
     .lbl { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-2); }
@@ -59,21 +46,12 @@ const KEYS = ['oracle.chat.tone', 'oracle.chat.instructions'];
 export class ChatQuickSettingsComponent {
   private api = inject(CentralSettingsApi);
   private toast = inject(ToastService);
-  readonly prefs = inject(SettingsService);
-  readonly thinking = THINKING_DISPLAY_OPTIONS;
-  readonly open = signal(false);
-  readonly anchor = signal<{ x: number; y: number; width: number; height: number } | null>(null);
+  /** Gone to another page (the settings). */
+  readonly left = output<void>();
   readonly items = signal<SettingItem[]>([]);
   readonly loading = signal(false);
 
-  async toggle(e: MouseEvent) {
-    e.stopPropagation();
-    if (this.open()) { this.open.set(false); return; }
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-    this.anchor.set({ x: r.left, y: r.top, width: r.width, height: r.height });
-    this.open.set(true);
-    await this.load();
-  }
+  constructor() { void this.load(); }
 
   private async load() {
     this.loading.set(true);
@@ -93,11 +71,6 @@ export class ChatQuickSettingsComponent {
       await this.load();
       this.toast.success(tr("{0}: applies to this conversation", it.label));
     } catch (e) { this.toast.error(apiError(e, tr('Saving failed'))); }
-  }
-
-  async setThinking(v: string) {
-    try { await this.prefs.update({ thinkingDisplay: v }); }
-    catch (e) { this.toast.error(apiError(e, tr('Saving failed'))); }
   }
 
   async followDefault(it: SettingItem) {

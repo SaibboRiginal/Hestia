@@ -453,9 +453,12 @@ answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), th
 
 **In the page (2027-01-01)**: «Hide» on every card, row and listing, «Hidden» to see them again; closed sections show their main facts;
 «Let's talk about this house» is the site's chat (`host.chat`) with one conversation for each house; on the map a touch on a shop or a pin
-opens Google Maps, and the chosen house has its own button.
+opens Google Maps, and the chosen house has its own button. A touch on a house of the map (or of the list beside it) asks `/api/ui/listings/{key}/roads` and shows its pins and
+nearest places; the second touch opens it.
 Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`): specs, rows and text together; «No» is an answer, silence is a question.
 
 **Houses that are deleted (2027-01-01)**: hidden ones after `scout.discarded.keep_days`; the ones whose listing answers 404/410 (`gone_at`,
 `_unavailable_http_status`) twice, a day apart (`_forget_gone`); words on the page only hide. When the owner opens one and the site answers so, it is hidden first
 (`gone_opened`). Favourites, visits and notes (`keeps`) stay on the page, marked as gone. The record becomes `forgotten`: address and date only.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-usable-chat`): the houses told in chat carry `open` (the page of that house) and their picture, for the button under the answer.
