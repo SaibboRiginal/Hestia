@@ -12,7 +12,7 @@
 - **Profiles**: built-in (standard, birthday, special day, new year, christmas, valentines, easter,
   halloween, the four seasons) plus the owner's own dated ones (`when: {from: MM-GG, to: MM-GG}`). A profile is an
   accent palette over the client's light/dark theme, an effect (`snow, leaves, petals, sun, hearts, confetti,
-  pumpkins, stars`) and an optional background picture.
+  pumpkins, stars, fireworks`; New Year has the fireworks, a birthday the confetti) and an optional background picture.
 - **Which one is on** is decided here: today's special moment of the owner (pushed by the calendar,
   `special_moment_endpoint` = `/api/appearance/moment`; other people's dates do not decorate) > dated profiles >
   holidays (Easter computed) > season.
