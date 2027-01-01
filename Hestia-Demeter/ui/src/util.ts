@@ -38,16 +38,17 @@ export const dayShort = (iso: string) => noon(iso).toLocaleDateString(locale(), 
 export const hhmm = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 export const num = (n: number) => Math.round(n).toLocaleString(locale());
 
-export const slotIcon = (slot: string) => html`<span class="k" style="--c:var(--cal-${LOOK[slot]?.[1] ?? 8})"><hxk-icon name=${LOOK[slot]?.[0] ?? 'leaf'} size="20"></hxk-icon></span>`;
+/** The dish has its own picture; without one, the meal's. */
+export const slotIcon = (slot: string, icon = '') => html`<span class="k" style="--c:var(--cal-${LOOK[slot]?.[1] ?? 8})"><hxk-icon name=${icon || (LOOK[slot]?.[0] ?? 'leaf')} size="20"></hxk-icon></span>`;
 /** «690 calories and 46 grams of protein», with what is known. */
 export const amounts = (d: any) => d.kcal && d.protein ? tr('{0} calories and {1} grams of protein.', num(d.kcal), num(d.protein)) : d.kcal ? tr('{0} calories.', num(d.kcal)) : '';
 
 /** What is left of a goal: the level goes down as the day goes on. */
-export function envelope(name: string, eaten: number, target: number | null, unit: string, colour: number) {
+export function envelope(name: string, eaten: number, target: number | null, unit: string, colour: number, choose?: () => void) {
   const left = target === null ? 0 : target - eaten, u = unit ? ` ${unit}` : '';
   return html`<div class="card eb" style="--c:var(--cal-${colour})">${target && left > 0 ? html`<span class="fill" style="height:${Math.min(100, Math.round(100 * left / target))}%"></span>` : nothing}
     <span class="t">${name}</span><span class="n">${num(target === null ? eaten : Math.abs(left))}${u} <small>${target === null ? tr('eaten') : left < 0 ? tr('over') : tr('left::remain')}</small></span>
-    <span class="m">${target === null ? tr('no goal set') : tr('goal::{0} of {1}', num(eaten), num(target) + u)}</span></div>`;
+    <span class="m">${target === null ? choose ? html`<button class="link" @click=${choose}>${tr('Set a goal')}</button>` : tr('no goal set') : tr('goal::{0} of {1}', num(eaten), num(target) + u)}</span></div>`;
 }
 
 let toTake: number | undefined;

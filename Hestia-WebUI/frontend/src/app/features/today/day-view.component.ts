@@ -10,10 +10,8 @@ import { toneOf } from '../../layout/nav.service';
 import { PluginsService } from '../plugins/plugins.service';
 import { locale, tr, TrPipe } from '../../core/i18n';
 
-interface Node { it: TodayItem; key: string; right: boolean; top: number; h: number; mid: number; open: boolean; }
-const ROW = 96, OPEN = 158, SHOWN = 4;
-/** Where the line passes, in hundredths of the width. */
-const LEFT = 24, RIGHT = 76;
+interface Node { it: TodayItem; key: string; right: boolean; open: boolean; way: '' | 'on' | 'to'; }
+const SHOWN = 4;
 
 /**
  * «My day» (docs/work/2026-12-24-day-in-one-tap §3.3): the path. What is done is green and stays where it really happened;
@@ -29,28 +27,28 @@ const LEFT = 24, RIGHT = 76;
     <div class="cols">
       <section class="way" [attr.aria-label]="'My day' | tr">
         @if (nodes().length) {
-          <ol [style.height.px]="height()">
-            <svg [attr.viewBox]="'0 0 100 ' + height()" preserveAspectRatio="none" aria-hidden="true">
-              @for (s of line(); track $index) { <path [attr.d]="s.d" [class.on]="s.on" /> }
-            </svg>
+          <ol>
             @for (n of nodes(); track n.key) {
-              <li [class.r]="n.right" [style.top.px]="n.top" [attr.data-state]="n.it.state" [class.open]="n.open" [style.--h]="color(n.it.module)">
-                <a class="n" [routerLink]="n.it.kind === 'step' ? null : path(n.it)" tabindex="0" [attr.role]="n.it.kind === 'step' ? 'button' : null" (click)="tap($event, n)" (keydown.enter)="tap($event, n)" [attr.aria-expanded]="n.it.kind === 'step' ? n.open : null">
-                  <span class="ic"><hx-icon [name]="n.it.state === 'done' ? 'check' : icon(n.it)" [size]="n.open ? 25 : 21" /></span>
-                  <span class="tx"><b>{{ n.it.title }}</b><small>{{ words(n.it) }}</small></span>
-                </a>
-                @if (n.open) {
-                  <span class="acts">
-                    @if (n.it.state === 'done') {
-                      <button hx-btn size="sm" variant="secondary" [disabled]="!!today.busy()" (click)="act('undo', n)">{{ "Undo" | tr }}</button>
-                    } @else {
-                      @if (n.it.do) { <button hx-btn size="sm" variant="primary" [disabled]="!!today.busy()" (click)="act('do', n)">{{ n.it.label || ('Done' | tr) }}</button>
-                        <a hx-btn size="sm" variant="secondary" [routerLink]="path(n.it)">{{ "Open" | tr }}</a> }
-                      @else { <a hx-btn size="sm" variant="primary" [routerLink]="path(n.it)">{{ n.it.label || ('Open' | tr) }}</a> }
-                      <button hx-btn size="sm" variant="ghost" [disabled]="!!today.busy()" (click)="act('skip', n)">{{ "Not today" | tr }}</button>
-                    }
-                  </span>
-                }
+              <li [class.r]="n.right" [attr.data-state]="n.it.state" [class.open]="n.open" [style.--h]="color(n.it.module)">
+                <div class="box">
+                  <a class="n" [routerLink]="n.it.kind === 'step' ? null : path(n.it)" tabindex="0" [attr.role]="n.it.kind === 'step' ? 'button' : null" (click)="tap($event, n)" (keydown.enter)="tap($event, n)" [attr.aria-expanded]="n.it.kind === 'step' ? n.open : null">
+                    <span class="ic"><hx-icon [name]="icon(n.it)" [size]="n.open ? 30 : 25" />@if (n.it.state === 'done') { <i class="yes" [title]="'alt3::done' | tr"><hx-icon name="check" [size]="13" /></i> }</span>
+                    <span class="tx"><b>{{ n.it.title }}</b><small>{{ words(n.it) }}</small></span>
+                  </a>
+                  @if (n.open) {
+                    <span class="acts">
+                      @if (n.it.state === 'done') {
+                        <button hx-btn size="sm" variant="secondary" [disabled]="!!today.busy()" (click)="act('undo', n)">{{ "Undo" | tr }}</button>
+                      } @else {
+                        @if (n.it.do) { <button hx-btn size="sm" variant="primary" [disabled]="!!today.busy()" (click)="act('do', n)">{{ n.it.label || ('Done' | tr) }}</button>
+                          <a hx-btn size="sm" variant="secondary" [routerLink]="path(n.it)">{{ "Open" | tr }}</a> }
+                        @else { <a hx-btn size="sm" variant="primary" [routerLink]="path(n.it)">{{ n.it.label || ('Open' | tr) }}</a> }
+                        <button hx-btn size="sm" variant="ghost" [disabled]="!!today.busy()" (click)="act('skip', n)">{{ "Not today" | tr }}</button>
+                      }
+                    </span>
+                  }
+                </div>
+                @if (n.way) { <span class="dots" aria-hidden="true" [class.on]="n.way === 'on'"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M6 0C48 2 74 26 78 96" /></svg></span> }
               </li>
             }
           </ol>
@@ -58,7 +56,7 @@ const LEFT = 24, RIGHT = 76;
         @else if (today.failed()) {
           <p class="none">{{ "Your day is not available right now." | tr }} <button hx-btn variant="ghost" size="sm" (click)="reload()">{{ "Try again" | tr }}</button></p>
         } @else { <div class="center"><hx-spinner /></div> }
-        @if (look.assistant()) { <div class="seat" [attr.data-assistant-seat]="active() ? '' : null" data-zoom="1.6" aria-hidden="true"></div> }
+        @if (look.assistant()) { <div class="seat" [class.l]="!!nodes().length && nodes().at(-1)!.right" [attr.data-assistant-seat]="active() ? '' : null" data-zoom="1.6" aria-hidden="true"></div> }
       </section>
 
       <div class="side">
@@ -109,19 +107,25 @@ const LEFT = 24, RIGHT = 76;
     .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; align-items: start; }
     .cols:not(:has(.card)) { grid-template-columns: minmax(0, 720px); justify-content: center; }
     .way { position: relative; padding-bottom: 8px; }
-    ol { position: relative; list-style: none; margin: 0; padding: 0; }
-    svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-    path { fill: none; stroke: var(--border-strong); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1 15; vector-effect: non-scaling-stroke; } .on { stroke: #22a06b; }
-    li { position: absolute; left: 0; width: min(68%, 380px); padding: 8px; border-radius: 22px; border: 1.500px dashed var(--border-strong); background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
-    li.r { left: auto; right: 0; } li[data-state=done], li[data-state=past] { border: 1px solid var(--border); }
-    li.open { border: 1px solid var(--accent); box-shadow: var(--shadow-2); z-index: 2; } li[data-state=done].open { border-color: #22a06b; }
-    .n { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 2px 6px 2px 2px; border-radius: 16px; } .n:focus-visible { outline: 3px solid var(--focus-ring); }
-    .ic { width: 48px; height: 48px; flex: none; border-radius: 16px; display: grid; place-items: center; color: var(--h); background: color-mix(in srgb, var(--h) 14%, transparent); }
-    li[data-state=next] .ic { background: var(--h); color: #fff; } li[data-state=done] .ic { background: #22a06b; color: #fff; } .open .ic { width: 54px; height: 54px; }
+    ol { list-style: none; margin: 0 auto; padding: 0; max-width: 600px; display: flex; flex-direction: column; gap: var(--gap); --gap: 26px; }
+    /* Left, right, left: the dots leave the side of a card and come down on the next one. */
+    ol > li { position: relative; display: flex; }
+    ol > li.r { flex-direction: row-reverse; }
+    .box { width: fit-content; max-width: min(76%, 380px); min-width: 46%; padding: 9px 16px 9px 9px; border-radius: 24px; border: 1.500px dashed var(--border-strong); background: linear-gradient(var(--surface), var(--surface)), var(--bg); }
+    .r .box { padding: 9px 9px 9px 16px; }
+    li:is([data-state=done], [data-state=past]) .box { border: 1px solid var(--border); }
+    li.open .box, li[data-state=next] .box { border: 1px solid var(--border); box-shadow: var(--shadow-2); } li.open .box { padding: 13px; border-radius: 28px; max-width: min(86%, 400px); }
+    .dots { position: relative; flex: 1 1 0; min-width: 0; pointer-events: none; } .r .dots { transform: scaleX(-1); }
+    svg { position: absolute; left: 0; top: 50%; width: 100%; height: calc(50% + var(--gap)); overflow: visible; }
+    path { fill: none; stroke: var(--border-strong); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1 19; vector-effect: non-scaling-stroke; } .on path { stroke: #22a06b; }
+    .n { display: flex; align-items: center; gap: 13px; min-height: 54px; border-radius: 18px; } .r .n { flex-direction: row-reverse; text-align: right; } .r .acts { justify-content: flex-end; } .n:focus-visible { outline: 3px solid var(--focus-ring); }
+    .ic { position: relative; width: 54px; height: 54px; flex: none; border-radius: 18px; display: grid; place-items: center; color: #fff; background: color-mix(in srgb, var(--h) 52%, var(--bg)); }
+    li:is([data-state=next], [data-state=done], .open) .ic { background: var(--h); } .open .ic { width: 64px; height: 64px; border-radius: 21px; }
+    .yes { position: absolute; top: -7px; right: -7px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #22a06b; color: #fff; border: 2.500px solid var(--bg); } .r .yes { right: auto; left: -7px; }
     .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15.5px; line-height: 1.25; } .tx b, .tx small { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; } .n small { font-size: 13.5px; -webkit-line-clamp: 1; }
     .open .n small { -webkit-line-clamp: 2; } li[data-state=past] :is(b, small) { color: var(--text-3); }
-    .acts { display: flex; gap: 6px; padding: 8px 2px 2px; } .acts > * { min-height: 40px; }
-    .seat { position: relative; height: 150px; width: 120px; margin: 6px 6% 0 auto; pointer-events: none; }
+    .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 11px 0 0; } .acts > * { min-height: 40px; }
+    .way:has(.seat) { padding-bottom: 84px; } .seat { position: absolute; bottom: 0; right: max(2%, 50% - 290px); height: 158px; width: 110px; pointer-events: none; } .seat.l { right: auto; left: max(2%, 50% - 290px); }
     .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
     .card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 18px 20px; min-width: 0; }
     h2 { margin: 0 0 10px; font: 650 16px/1.3 var(--font-sans); } ul + h2 { margin-top: 18px; } .num { color: var(--accent); }
@@ -133,7 +137,7 @@ const LEFT = 24, RIGHT = 76;
     .nb { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 16px; } .all { display: inline-block; margin-top: 8px; font-size: 14px; color: var(--accent); }
     .offers { display: flex; flex-wrap: wrap; gap: 8px; } ul + .offers { padding-top: 14px; } .none { color: var(--text-3); font-size: 15px; } .center { display: grid; place-items: center; padding: 40px; }
     @media (max-width: 1080px) { .cols, .cols:not(:has(.card)) { grid-template-columns: minmax(0, 720px); justify-content: center; } }
-    @media (max-width: 860px) { .head { margin-bottom: 14px; font-size: 15.5px; } .cols { gap: 16px; } li.open { width: min(84%, 380px); } .side { padding-bottom: 14px; } }
+    @media (max-width: 860px) { .head { margin-bottom: 14px; font-size: 15.5px; } .cols { gap: 16px; } .side { padding-bottom: 14px; } }
   `],
 })
 export class DayViewComponent {
@@ -152,21 +156,12 @@ export class DayViewComponent {
   /** The node that shows its buttons: the next step by itself, any other with a tap ('-' = none). */
   private readonly opened = linkedSignal({ source: () => this.items().find(i => i.state === 'next')?.ref ?? '', computation: ref => ref });
   readonly nodes = computed<Node[]>(() => {
-    let top = 0;
-    return this.items().map((it, i) => {
-      const open = it.kind === 'step' && this.opened() === it.ref, h = open ? OPEN : ROW;
-      const n = { it, key: it.ref + '|' + (it.kind === 'step' ? '' : it.at), right: i % 2 === 1, top, h, mid: top + (open ? 36 : 38), open };
-      top += h;
-      return n;
-    });
-  });
-  readonly height = computed(() => { const n = this.nodes().at(-1); return n ? n.top + n.h : 0; });
-  /** An S from one node to the next; between two things already done, and up to what comes now, it is green. */
-  readonly line = computed(() => {
-    const ns = this.nodes(), x = (n: Node) => n.right ? RIGHT : LEFT, over = (n: Node) => n.it.state === 'done' || n.it.state === 'past';
-    return ns.slice(1).map((n, i) => {
-      const p = ns[i], m = (p.mid + n.mid) / 2;
-      return { d: `M${x(p)} ${p.mid}C${x(p)} ${m} ${x(n)} ${m} ${x(n)} ${n.mid}`, on: over(p) && (over(n) || n.it.state === 'next') };
+    const all = this.items(), over = (it: TodayItem) => it.state === 'done' || it.state === 'past';
+    return all.map((it, i) => {
+      const next = all[i + 1];
+      // Green between two things already done, and up to what comes now.
+      return { it, key: it.ref + '|' + (it.kind === 'step' ? '' : it.at), right: i % 2 === 1, open: it.kind === 'step' && this.opened() === it.ref,
+               way: !next ? '' : over(it) && (over(next) || next.state === 'next') ? 'on' : 'to' };
     });
   });
 
@@ -206,7 +201,8 @@ export class DayViewComponent {
   private topPage(module: string): string { return this.plugins.navPages().find(p => p.module === module && !p.parent)?.local_id ?? ''; }
   icon(it: TodayItem): string { return it.icon || (it.kind === 'reminder' ? 'bell' : it.kind === 'special' ? 'star' : it.kind === 'plan' ? this.plugins.modules().get(it.module)?.icon || 'calendar' : 'calendar'); }
   words(it: TodayItem): string {
-    const at = it.all_day ? tr('all day') : it.at ? new Date(it.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
+    const clock = it.all_day ? tr('all day') : it.at ? new Date(it.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : '';
+    const at = clock && it.state === 'done' && it.kind === 'step' ? tr('m::done at {0}', clock) : clock;
     return [at, it.detail].filter(Boolean).join(' · ');
   }
 

@@ -779,6 +779,7 @@ Source folders named like a generic `.gitignore` rule (`downloads/`, `build/`, `
    `GET /api/module/day?day=` → `{steps[]}` with capability `day_endpoint`; a step carries the module's own calls to do it, take it back or skip it.
    Athena puts the steps and the calendar on one line (`core/path.py`), prepares it every morning (`athena.today.prepare`) and passes the taps on.
    **Living cards** (`hestia_common.tiles`): `page(tile={source, rank})` + a fast `GET .../tile`, facts only; the client draws it. `keep=False` for money.
+   `rank` = minutes after the start of the part of the day (morning 7:00, midday 12:30, afternoon 16:00, evening 18:00): it decides the place of a step without an hour.
 
 ## Governance Automation (Mandatory)
 

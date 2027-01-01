@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from . import adapt as adapt_engine
+from . import advice, adapt as adapt_engine
 from . import catalog, domain, goals as goals_engine, importer, progression, records
 from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
@@ -301,8 +301,9 @@ class Hercules:
         return sorted([p for p in self.store.items("plan") if start.isoformat() <= p.get("date", "") < end.isoformat()],
                       key=lambda p: p["date"])
 
-    def next_workout(self, day: date | None = None) -> dict:
-        """What to do next: a day override, else the program, else the least recently done favourite."""
+    def next_workout(self, day: date | None = None, wish: str = "") -> dict:
+        """What to do next: a day override, else the program, else the advice from his last days (``advice.py``: he trains when he likes).
+        ``wish`` = the muscles he wants today: the advice alone answers."""
         self.store.refresh()
         day = day or self.today()
         data = self.data()
@@ -311,6 +312,8 @@ class Hercules:
         plans = {p["date"]: p for p in self.store.items("plan")}
         out: dict[str, Any] = {"date": day.isoformat(), "done_today": [records.session_summary(data, s) for s in done_today],
                                "template": None, "reason": "", "program": None, "rest_day": False}
+        if wish:
+            return self._advised(out, templates, data, day, wish)
         override = plans.get(day.isoformat())
         if override and override.get("status") == "skipped":
             out.update(reason=tr("Skipped today."), skipped=True)
@@ -349,11 +352,15 @@ class Hercules:
                     t = templates[order[(idx + skips) % len(order)]]
                     out.update(template=t, reason=tr("Next in the rotation."))
                     return self._with_minutes(out)
-        favs = [t for t in templates.values() if t.get("favorite")] or list(templates.values())
-        if favs:
-            last_done = {s.get("template_id"): s.get("started_at") for s in data.sessions}
-            favs.sort(key=lambda t: last_done.get(t["id"]) or "")
-            out.update(template=favs[0], reason=tr("The plan you haven't done for the longest time."))
+        return self._advised(out, templates, data, day)
+
+    def _advised(self, out: dict, templates: dict[str, dict], data: records.Data, day: date, wish: str = "") -> dict:
+        limits = [x for x in self.limits(day) if x["level"] == "avoid"]
+        runs = [a for a in self.store.items("activity") if a.get("status", "done") == "done" and a.get("date")]
+        a = advice.advise(list(templates.values()), data, day, self.tz, exercises=data.exercises, runs=runs, wish=wish,
+                          avoid=lambda ex: adapt_engine.limit_on(ex, limits))
+        if a:
+            out.update(template=a["template"], reason=a["reason"], rest_day=a["rest"], advised=True, choices=a["choices"])
         return self._with_minutes(out)
 
     @staticmethod
@@ -405,10 +412,11 @@ class Hercules:
                     row["at"] = at[key].get("start_at")
             days.append(row)
         goal = next((g for g in self.goals() if (g.get("scope") or "any") == "any"), None)
+        advised = {k: nxt.get(k) for k in ("reason", "rest_day", "choices")} if nxt.get("advised") and first <= today < first + timedelta(days=7) else None
         return {"from": first.isoformat(), "today": today.isoformat(), "days": days, "fixed": bool(prog and prog.get("mode") == "weekly"),
                 "done": sum(1 for r in days if r["status"] == "done"), "left": sum(1 for r in days if r["status"] == "planned"),
                 "goal": {k: goal["progress"].get(k) for k in ("label", "hint", "done", "times", "met", "behind", "streak", "per")} if goal else None,
-                "next": {"date": nxt.get("planned_date"), "name": (nxt.get("template") or {}).get("name")}, "loads": self.loads(data)}
+                "next": {"date": nxt.get("planned_date"), "name": (nxt.get("template") or {}).get("name")}, "advice": advised, "loads": self.loads(data)}
 
     def loads(self, data: records.Data, weeks: int = 8, limit: int = 3) -> list[dict]:
         """The exercises trained most in the last weeks: the heaviest set of each session, first to last."""

@@ -14,8 +14,8 @@ from datetime import date, datetime, timedelta
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
-from hestia_common import occurred
-from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number
+from hestia_common import i18n, identity, occurred
+from hestia_common.module_kit import Invalid, NotFound, new_id, now_iso, number, parse_dt
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 from .supplements import Supplements
@@ -30,6 +30,31 @@ ESTIMATE_USE = "demeter.estimate"
 def guess_slot(at: datetime) -> str:
     h = at.hour
     return "breakfast" if h < 11 else "lunch" if h < 15 else "snack" if h < 18 else "dinner"
+
+
+# what a dish looks like: the icons the model may choose from
+ICONS = {"bowl": "soup, pasta, rice, other dishes in a bowl", "pizza": "pizza, flatbread", "meat": "meat, chicken", "fish": "fish, seafood", "egg": "eggs",
+         "leaf": "salad, vegetables", "sandwich": "sandwich, toast, burger", "apple": "fruit, nuts", "cake": "sweets, biscuits, cereals", "cup": "coffee, milk, yogurt",
+         "glass": "drinks"}
+LATE_SNACK_HOUR = 22
+FAR = 2.0                                          # his number against a normal portion: more than this is worth a word
+_DISH = """What a person ate, as they wrote it: «{text}». Part of the day: {slot}. Reply ONLY JSON:
+{{"name":"","portion":"","kcal":0,"protein":0,"icon":""}}
+name = the usual name of the dish in {language}, spelled right, at most 6 words, capital first letter; several things: «Pizza and beer»; nothing that was not said.
+portion = how much, in everyday words of {language} («1 plate», «2 slices»), what they said or a normal portion; never grams.
+kcal and protein (g) of that portion, realistic. icon = one of: {icons}."""
+
+
+def parse_dish(text: str | None) -> dict | None:
+    """The standard entry from the model's answer; None when unusable."""
+    out = parse_estimate(text)
+    if not out:
+        return None
+    raw = json.loads(re.search(r"\{.*?\}", text or "", re.S).group(0))
+    said = lambda k, top: " ".join(str(raw.get(k) or "").split())[:top] if isinstance(raw.get(k), str) else ""   # noqa: E731
+    portion = said("portion", 40)
+    return {**out, "name": said("name", 60).strip(" .«»\""), "icon": raw.get("icon") if raw.get("icon") in ICONS else "",
+            "portion": "" if re.search(r"\d\s*(g|gr|grams?|ml)\b", portion, re.I) else portion}
 
 
 def parse_estimate(text: str | None) -> dict | None:
@@ -107,7 +132,7 @@ class Nutrition(Supplements):
             d = date.fromisoformat(day[:10]) if day else now.date()
         except ValueError:
             raise Invalid(tr("date YYYY-MM-DD")) from None
-        slot = slot if slot in SLOTS else guess_slot(now)
+        slot = slot if slot in SLOTS else self._slot_now(now, d)
         kcal, protein = _amount(kcal, "kcal", 10_000), _amount(protein, tr("protein"), 1_000)
         place = str(place or "").strip()[:60]
         known = self.dishes.known(text, place) if self.dishes and kcal is None else None      # told once, it keeps its numbers
@@ -116,6 +141,9 @@ class Nutrition(Supplements):
                 "estimated": False, "source": source, "at": now_iso()}
         if known and known.get("kcal") is not None:
             meal.update(kcal=known["kcal"], protein=known.get("protein") if protein is None else protein, estimated=bool(known.get("estimated")))
+            if known.get("checked"):
+                meal.update(text=known["name"], checked=True, **{k: known[k] for k in ("icon", "portion") if known.get(k)},
+                            **({"said": text} if known["name"] != text else {}))
         if place:
             meal["place"] = place
         if d == now.date():
@@ -127,30 +155,59 @@ class Nutrition(Supplements):
         return {**meal, "id": mid}
 
     def estimate(self, mid: str) -> dict:
-        """Oracle writes kcal/protein of a meal without numbers (marked ``estimated``); the owner's numbers win."""
+        """Oracle turns what he wrote into a standard entry: usual name, portion in words, rough kcal and protein (``estimated``), an icon.
+        The owner's numbers win; far from a normal portion they get a ``hint`` he can accept."""
         meal = self.store.data("meal", mid)
         if not meal:
             raise NotFound(tr("meal not found"))
-        if meal.get("kcal") is not None or not self.hub:
+        if meal.get("checked") or not self.hub:
             return {**meal, "id": mid}
-        out = parse_estimate(self.hub.llm(
-            f"Meal: {meal['text']}. Estimate normal portions. Answer ONLY JSON {{\"kcal\": n, \"protein\": g}}.",
-            use_case=ESTIMATE_USE, max_tokens=60, temperature=0))
-        now = self.store.data("meal", mid)                       # the model takes a while: deleted, or the owner wrote the numbers
-        if not out or not now or now.get("kcal") is not None or now["text"] != meal["text"]:
+        out = parse_dish(self.hub.llm(_DISH.format(text=meal["text"], slot=meal["slot"], language=identity.LANGUAGES.get(i18n.current()[:2], "English"),
+                                                   icons="; ".join(f"{k} ({v})" for k, v in ICONS.items())), use_case=ESTIMATE_USE, max_tokens=140, temperature=0))
+        now = self.store.data("meal", mid)                       # the model takes a while: deleted, or the owner changed it
+        if not out or not now or now["text"] != meal["text"]:
             return {**(now or meal), "id": mid}
-        meal = {**now, **out, "estimated": True}
-        self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
-        self._remember(meal, 0)
-        return {**meal, "id": mid}
+        before, now = dict(now), {k: v for k, v in now.items() if k != "id"}
+        new = {**now, "checked": True, **{k: out[k] for k in ("icon", "portion") if out[k]}}
+        if out["name"] and out["name"] != now["text"]:
+            new.update(text=out["name"], said=now["text"])
+        if now.get("kcal") is None:
+            new.update(kcal=out["kcal"], protein=out["protein"], estimated=True)
+        elif not now.get("estimated") and not now["kcal"] / FAR <= out["kcal"] <= now["kcal"] * FAR:
+            new["hint"] = {"kcal": out["kcal"], "protein": out["protein"]}
+        self.store.upsert("meal", mid, new, at=f"{meal['date']}T12:00:00+00:00")
+        if new["text"] != before["text"]:
+            self._remember(before, -1)
+            self._remember(new)
+        else:
+            self._remember(new, 0)
+        return {**new, "id": mid}
+
+    def _slot_now(self, now: datetime, day: date) -> str:
+        """Which meal it is by the hour; something eaten late, or well after that meal, is a snack."""
+        slot = guess_slot(now)
+        if day != now.date():
+            return slot
+        if now.hour >= LATE_SNACK_HOUR or now.hour < 4:
+            return "snack"
+        last = max((str(m.get("eaten_at") or "") for m in self.meals(day.isoformat()) if m["slot"] == slot), default="")
+        at = parse_dt(last) if last else None
+        return "snack" if at and (now - at).total_seconds() > 90 * 60 else slot
+
+    def set_right(self, mid: str) -> dict:
+        """«Use the normal value»: his numbers were far from a normal portion and he agrees."""
+        meal = self.store.data("meal", mid)
+        if not meal or not meal.get("hint"):
+            raise NotFound(tr("meal not found"))
+        return self.update_meal(mid, {"kcal": meal["hint"]["kcal"], "protein": meal["hint"].get("protein")})
 
     def _remember(self, meal: dict, n: int = 1) -> None:
         if self.dishes:
             self.dishes.remember(meal, n)
 
-    def mark_estimated(self, mid: str) -> dict:
+    def mark_estimated(self, mid: str, **also) -> dict:
         """The numbers come from the assistant (a planned dish), not from the owner."""
-        meal = {k: v for k, v in (self.store.data("meal", mid) or {}).items() if k != "id"} | {"estimated": True}
+        meal = {k: v for k, v in (self.store.data("meal", mid) or {}).items() if k != "id"} | {"estimated": True} | also
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
         return {**meal, "id": mid}
 
@@ -166,10 +223,13 @@ class Nutrition(Supplements):
             if meal.get("estimated"):                            # the numbers were of the other dish
                 meal.update(kcal=None, protein=None, estimated=False)
             meal["text"] = text
+            for k in ("icon", "portion", "said", "checked", "hint"):
+                meal.pop(k, None)
         for k in ("kcal", "protein"):
             if k in body:
                 meal[k] = _amount(body[k], tr("protein") if k == "protein" else k, 10_000)
                 meal["estimated"] = False
+                meal.pop("hint", None)
         self.store.upsert("meal", mid, meal, at=f"{meal['date']}T12:00:00+00:00")
         if (before["text"], before["slot"]) != (meal["text"], meal["slot"]):
             self._remember(before, -1)

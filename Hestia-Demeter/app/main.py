@@ -59,7 +59,8 @@ dishes = Dishes(food, table, API)
 
 
 def _estimate_async(meal: dict) -> None:
-    if meal.get("kcal") is None:
+    """Name, portion, numbers and icon arrive a moment later."""
+    if not meal.get("checked"):
         threading.Thread(target=lambda: _safe_estimate(meal["id"]), daemon=True, name="demeter-estimate").start()
 
 
@@ -110,7 +111,7 @@ def week_answer(body: dict = Body(default={})):
 
 @app.put(f"{API}/plan")
 def put_plan(body: dict = Body(...)):
-    dish = {k: body.get(k) for k in ("kcal", "protein", "buy")} if body.get("buy") else None
+    dish = {k: body.get(k) for k in ("kcal", "protein", "buy", "icon")} if body.get("buy") else None
     return _describe_async(table.put(body.get("date", ""), body.get("slot", ""), text=body.get("text", ""), out=body.get("out") is True,
                                      people=body.get("people"), dish=dish))
 
@@ -209,9 +210,14 @@ def add_meal(body: dict = Body(...)):
 @app.put(f"{API}/meals/{{mid}}")
 def update_meal(mid: str, body: dict = Body(...)):
     meal = food.update_meal(mid, body)
-    if body.get("text") and "kcal" not in body:
-        _estimate_async(meal)
+    _estimate_async(meal)
     return meal
+
+
+@app.post(f"{API}/meals/{{mid}}/normal")
+def normal_meal(mid: str):
+    """His numbers were far from a normal portion: take the normal ones."""
+    return food.set_right(mid)
 
 
 @app.delete(f"{API}/meals/{{mid}}")
@@ -550,7 +556,7 @@ app.include_router(transfer.router())
 kit.caps.update({**recap.capabilities(), **day_capabilities(), **llm_capabilities([
     usecase(PHOTO_USE, "Nutrition · a dish from its photo", chain="vision", help="Name and rough kcal of what is on the plate."),
     usecase(ESTIMATE_USE, "Nutrition · kcal estimate", chain="fast",
-            help="Estimates kcal and protein of a meal described in words."),
+            help="Gives a meal told in words its usual name, portion, kcal and protein."),
     usecase(MENU_USE, "Nutrition · ideas for meals", chain="fast",
             help="Finds dishes for the next meal and for the empty meals of the week, and what to buy for them.")])})
 kit.capabilities(transfer.capabilities)
@@ -564,7 +570,7 @@ kit.webui(offline=on_device(ready=[
         f"{API}/diet",
         f"{API}/history?days=30"], each=[
             each_of(f"{API}/supplements?all=true", pictures=[f"{API}/supplements/{{id}}/photo?size={size}&v={{photo}}" for size in ("thumb", "medium")])], hide=["price"], writes=[
-            f"POST {API}/meals", f"POST {API}/eat", f"PUT {API}/dishes/*", f"DELETE {API}/dishes/*", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
+            f"POST {API}/meals", f"POST {API}/eat", f"PUT {API}/dishes/*", f"DELETE {API}/dishes/*", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten", f"POST {API}/meals/*/normal",
             f"PUT {API}/plan", f"DELETE {API}/plan", f"POST {API}/shopping", f"PUT {API}/shopping/*",
             f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"POST {API}/supplements/groups/take", f"DELETE {API}/supplements/groups/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
           pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today", tile={"source": f"{API}/tile", "rank": 40},
