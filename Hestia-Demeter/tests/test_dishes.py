@@ -1,5 +1,5 @@
 """A dish told once stays that dish, also per restaurant (docs/work/2026-12-24-day-in-one-tap)."""
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import pytest
 from hestia_common.module_kit import NotFound
@@ -76,3 +76,43 @@ def test_tile_fills_up_to_the_target(env):
     food.add_meal("Pasta", slot="lunch", kcal=500)
     card = dishes.tile()
     assert card["value"] == "500" and card["figure"] == {"kind": "fill", "at": 500, "of": 2000}
+
+
+def test_a_dish_in_two_words_becomes_a_standard_entry(env):
+    """docs/work/2027-01-01-day-food-training §3.6: the usual name, a portion in words, sensible numbers, an icon."""
+    food, dishes, hub = env
+    hub.answer = '{"name": "Pasta al pomodoro", "portion": "1 piatto", "kcal": 520, "protein": 16, "icon": "bowl"}'
+    m = food.estimate(food.add_meal("pasta pomodor", slot="lunch")["id"])
+    assert (m["text"], m["said"], m["portion"], m["icon"], m["kcal"], m["estimated"]) == ("Pasta al pomodoro", "pasta pomodor", "1 piatto", "bowl", 520, True)
+    assert dishes.known("Pasta al pomodoro")["uses"] == 1 and food.store.data("dish", dish_id("pasta pomodor")) is None
+    again = food.add_meal("Pasta Pomodor", slot="dinner")                    # told the same way: known, no model
+    assert again["text"] == "Pasta al pomodoro" and again["kcal"] == 520 and again["checked"]
+    hub.answer = '{"name": "Mela", "portion": "150 g", "kcal": 80, "protein": 0, "icon": "rocket"}'
+    odd = food.estimate(food.add_meal("mela", slot="snack", kcal=900)["id"])
+    assert odd["kcal"] == 900 and odd["hint"] == {"kcal": 80, "protein": 0} and "portion" not in odd and "icon" not in odd      # his number stays, with a word
+    assert food.set_right(odd["id"])["kcal"] == 80 and "hint" not in food.store.data("meal", odd["id"])
+    assert dishes.known("mela")["kcal"] == 80
+
+
+def test_breakfast_is_always_there_with_the_usual_one(env, monkeypatch):
+    food, dishes, _ = env
+    at = lambda h: monkeypatch.setattr(food, "now", lambda: datetime(2026, 12, 24, h, 30, tzinfo=food.tz))   # noqa: E731
+    at(8)
+    first = lambda: next(s for s in dishes.steps(food.today()) if s["id"] == "meal:breakfast")   # noqa: E731
+    assert "do" not in first() and dishes.table.today()["usual"] is None
+    for _ in range(2):
+        food.add_meal("Yogurt e cereali", slot="breakfast", day=(food.today() - timedelta(days=1)).isoformat(), kcal=300)
+    assert first()["do"]["body"]["dish"] == dish_id("Yogurt e cereali") and dishes.table.today()["usual"]["name"] == "Yogurt e cereali"
+    week = dishes.table.week()
+    assert week["slots"][:1] == ["breakfast"] and all("breakfast" in d["cells"] for d in week["days"]) and all(h["slot"] != "breakfast" for h in week["holes"])
+    at(23)
+    assert food.add_meal("Cioccolato", kcal=100)["slot"] == "snack"          # late in the evening it is not dinner
+    assert not any(s["id"] == "meal:breakfast" for s in dishes.steps(food.today()))
+
+
+def test_what_was_trained_reaches_the_table(env, monkeypatch):
+    food, dishes, hub = env
+    real = hub.ok
+    monkeypatch.setattr(hub, "ok", lambda s, m, p, **k: {"steps": [{"id": "done:1"}]} if s == "hercules" else real(s, m, p, **k), raising=False)
+    t = dishes.table.today()
+    assert t["training"] is True and t["trained"] is True

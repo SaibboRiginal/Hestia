@@ -29,8 +29,9 @@ html, body {
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
-/* The page backdrop: plain --bg, or a soft shading when the style has transparency (ThemeService, looks.ts). */
-body { background: var(--backdrop, var(--bg)); }
+/* The page backdrop: plain --bg, or a soft shading when the style has transparency (ThemeService, looks.ts). On html alone: what
+   falls on special days passes between it and the page (appearance-layer, z-index -1). */
+html { background: var(--backdrop, var(--bg)); } body { background: none; }
 
 /* Floating panels with transparency on (sidebar, dialogs, drawers, composer): the blur sits on ::before, so
    the panel never becomes the containing block of the popovers (position: fixed) it holds. */

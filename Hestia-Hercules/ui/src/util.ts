@@ -130,7 +130,7 @@ export function setLabel(s: any, kind?: string): string {
 }
 
 export function plannedLabel(p: any, kind?: string): string {
-  if (usesTime(kind)) return `${usesWeight(kind) && p.weight_kg ? `${kg(p.weight_kg)} kg × ` : ''}${p.duration_s ? dur(p.duration_s) : '–'}`;
+  if (usesTime(kind)) return `${usesWeight(kind) && p.weight_kg ? `${kg(p.weight_kg)} kg × ` : ''}${p.duration_s || p.hold_s ? dur(p.duration_s || p.hold_s) : '–'}`;
   const reps = p.reps ?? p.reps_target ?? (p.reps_min && p.reps_max && p.reps_min !== p.reps_max ? `${p.reps_min}–${p.reps_max}` : p.reps_max ?? p.reps_min ?? '–');
   if (!usesWeight(kind)) return `${reps} ${tr('abbr::reps')}`;
   return `${p.weight_kg ? kg(p.weight_kg) + ' kg × ' : ''}${reps}`;
@@ -140,7 +140,7 @@ export function plannedLabel(p: any, kind?: string): string {
 export function amount(count: number, p: any, kind?: string): string {
   const n = plural(count, 'n::set', 'n::sets');
   const kilos = usesWeight(kind) && p.weight_kg ? `, ${kg(p.weight_kg)} kg` : '';
-  if (usesTime(kind)) return tr('sets::{0} of {1}', n, p.duration_s ? dur(p.duration_s) : '–') + kilos;
+  if (usesTime(kind)) return tr('sets::{0} of {1}', n, p.duration_s || p.hold_s ? dur(p.duration_s || p.hold_s) : '–') + kilos;
   const reps = p.reps ?? p.reps_target ?? p.reps_max ?? p.reps_min ?? '–';
   return tr('sets::{0} of {1}', n, reps) + kilos;
 }

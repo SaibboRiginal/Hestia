@@ -13,14 +13,14 @@ export class DemeterWeek extends HestiaElement {
     .wk { display: grid; grid-template-columns: 64px repeat(7, minmax(0, 1fr)); grid-template-rows: auto repeat(var(--n), minmax(86px, auto)); grid-auto-flow: column; gap: 8px; margin-bottom: 18px; } .wk > section { display: contents; }
     .h { text-align: center; font-weight: 600; font-size: 14px; color: var(--text-2); padding-bottom: 3px; } .now .h { color: var(--accent); } .s { align-self: center; color: var(--text-2); font-size: 14px; }
     .c { border-radius: var(--radius-lg); border: 1.5px solid transparent; background: var(--surface-2); padding: 10px 11px; color: var(--text); font: inherit; font-size: 14px; line-height: 1.3; text-align: left; vertical-align: top; cursor: pointer; display: flex; flex-direction: column; gap: 3px; overflow-wrap: anywhere; hyphens: auto; }
-    .c small { color: var(--text-2); } .c:hover { border-color: var(--border-strong); } .now .c { border-color: var(--accent); background: var(--surface); } .c.ate { color: var(--text-2); } .past .c { opacity: .75; }
+    .c .tx { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; } .c small { color: var(--text-2); } .c:hover { border-color: var(--border-strong); } .now .c { border-color: var(--accent); background: var(--surface); } .c.ate { color: var(--text-2); } .past .c { opacity: .75; }
     .c.none, .now .c.none { border: 1.5px dashed var(--border-strong); background: none; color: var(--text-3); align-items: center; justify-content: center; } .c.none:hover { border-color: var(--accent); color: var(--accent); } .past .c.none { border-color: transparent; }
     .c.idea, .now .c.idea { border: 1.5px dashed var(--accent); background: var(--accent-soft); }
     .ask { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; background: var(--accent-soft); border-radius: var(--radius-lg); padding: 12px 15px; margin-bottom: 16px; } .ask span { flex: 1; min-width: 180px; }
     .buy { columns: 2; column-gap: 28px; } .b { display: flex; align-items: center; break-inside: avoid; } .b .tick { padding: 6px 0; } .b .o { width: 22px; height: 22px; border-radius: 7px; } .b [aria-checked=true] { color: var(--text-3); }
     .it::first-letter { text-transform: uppercase; } form { display: flex; gap: 8px; margin-top: 12px; } form input { flex: 1; min-width: 0; }
     @media (max-width: 760px) { .wk { display: block; margin-bottom: 14px; } .wk > .s, .wk > .corner { display: none; } .wk > section { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--border); } .wk > section:last-child { border: 0; }
-      .wk.cur > .past { display: none; } .h { grid-row: 1 / span var(--n); text-align: left; } .c { grid-column: 2; flex-direction: row; align-items: baseline; gap: 8px; padding: 8px 12px; min-height: 40px; } .c::before { content: attr(data-slot); color: var(--text-3); font-size: 13px; flex: none; width: 58px; } .c.none { justify-content: flex-start; } .buy { columns: 1; } }`];
+      .wk.cur > .past { display: none; } .h { grid-row: 1 / span var(--n); text-align: left; } .c { grid-column: 2; flex-direction: row; align-items: center; gap: 8px; padding: 8px 12px; min-height: 40px; } .c::before { content: attr(data-slot); color: var(--text-3); font-size: 13px; flex: none; width: 68px; hyphens: none; overflow-wrap: normal; } .c.none, .now .c.none { justify-content: flex-start; } .buy { columns: 1; } }`];
   constructor() { super(); this.w = undefined; this.shop = null; this.now = null; this.dish = null; this.thinking = false; this.add = ''; }
   connectedCallback() { super.connectedCallback(); foodSide(this.host, 'week'); this.start = this.ctx?.query?.week ?? ''; void this.load(); this.onHost('refresh', () => this.load()); }
   disconnectedCallback() { super.disconnectedCallback(); clearTimeout(this.later); }
@@ -68,7 +68,7 @@ export class DemeterWeek extends HestiaElement {
     const text = ate ? c.eaten.join(', ') : p ? p.out ? tr('Out') : p.text : x ? x.text : '';
     const old = d.date < localDay();
     return html`<button class="c ${ate ? 'ate' : p ? '' : x ? 'idea' : 'none'}" data-slot=${SLOTS[slot]} aria-label=${`${SLOTS[slot]}, ${dayName(d.date)}: ${text || tr('empty')}`}
-      @click=${() => ate || old ? this.host.navigate('today', { day: d.date }) : (this.dish = { date: d.date, slot, plan: p, text: x?.text })}>${text || (old ? '' : html`<hxk-icon name="plus" size="18"></hxk-icon>`)}${!ate && p?.people > 1 ? html`<small>${tr('{0} people', p.people)}</small>` : nothing}</button>`;
+      title=${text} @click=${() => ate || old ? this.host.navigate('today', { day: d.date }) : (this.dish = { date: d.date, slot, plan: p, text: x?.text })}>${text && c.icon ? html`<hxk-icon name=${c.icon} size="18" tone="muted"></hxk-icon>` : nothing}${text ? html`<span class="tx">${text}</span>` : (old ? '' : html`<hxk-icon name="plus" size="18"></hxk-icon>`)}${!ate && p?.people > 1 ? html`<small>${tr('{0} people', p.people)}</small>` : nothing}</button>`;
   }
   private shopping() {
     const s = this.shop;

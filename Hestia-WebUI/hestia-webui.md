@@ -114,6 +114,8 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   - *Home* (`features/today/home-view`): the assistant with her sentence and the big button «What do I do today?», then the living cards and
     the small icons of the other pages. A card = `page(tile={source, rank})` of a module (`hestia_common.tiles`), drawn by the site alone.
     Favourites and their order are `webui.look.home`; a long press (or right click) opens the quick actions, «Rearrange» drags or moves with the arrows.
+  - The card «My day» of the home shows the first three things of the path, in its order; the next one with an hour is always among them.
+  - Look of the path (2027-01-01): cards left and right, as wide as their words; the dots leave the side of a card and come down on the next one (`.dots`, pure CSS, no fixed heights); green = done.
   - *My day* (`day-view`): the path. Every step of the modules (`/api/module/day`) and the calendar on one line of time, one tap to do it,
     take it back or say «Not today»; a step that needs a choice opens its page. The past shows only what was really done.
     Without network a tap goes to the module's own call, which waits on the device (`TodayService.act`).
@@ -180,7 +182,7 @@ Oracle and streams the NDJSON response back with proper line delimiters (Hub add
   through the Aphrodite plugin door at start, when the catalog shows the module and when the tab comes back after
   30 min. The profile accents (`accent`, `accent2`) go over the user's own theme (`ThemeService.setPalette`:
   `--accent`, `--accent-hover`, `--accent-soft`, `--accent-2`); the light effect (snow, leaves, petals, confetti,
-  hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, off with *riduci movimento*. What falls is
+  hearts, stars, pumpkins, fireworks, sun) is a fixed layer with no pointer events, **behind** the page (`z-index: -1`: the backdrop is painted on `html` alone, never over a card or a word), off with *riduci movimento*. What falls is
   `<hx-falling>` (`layout/falling.component.ts`) over `layout/falling.ts`: shapes, own colours, three depths, one compositor
   animation per piece; a new effect = one entry in its `EFFECTS` and in Aphrodite's. New Year is
   `<hx-fireworks>` (`layout/fireworks.component.ts`, one canvas) over `layout/fireworks.ts` (the programme and the way of the sparks). After about 11 s an effect fades out and its

@@ -11005,9 +11005,11 @@ paths:
   /api/hercules/next:
     get:
       tags: [Hercules]
-      summary: "Next workout (plan override → program → least recent favourite) with estimated minutes"
+      summary: "Next workout (plan override → program → advice from the last days: reason, rest_day, choices[{id,name,why,ok}]) with estimated minutes"
       servers:
         - url: http://localhost:19019
+      parameters:
+        - {name: wish, in: query, schema: {type: string}, description: "Muscles he wants today («legs»): the advice alone answers"}
       responses:
         "200": {description: OK}
 
@@ -17191,6 +17193,18 @@ paths:
             schema: {type: object}
       responses:
         "200": {description: OK}
+
+  /api/food/meals/{mid}/normal:
+    post:
+      tags: [Demeter]
+      summary: "Accept the usual values of a meal whose written calories look odd (its hint)"
+      servers:
+        - url: http://localhost:19026
+      parameters:
+        - {name: mid, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "The meal"}
+        "404": {description: Unknown meal}
 
   /api/food/meals/{mid}:
     put:

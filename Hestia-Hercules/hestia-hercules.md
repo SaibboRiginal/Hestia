@@ -267,3 +267,8 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 - **How a set is done**: `per_side`, `tempo` (seconds down-pause-up-pause) and `hold_s`, in the plan, in the live workout and in what was done.
 - An exercise **replaced** keeps what it was (`replaced_from`) and why (`replaced_reason`: pain, limit, equipment, choice or his words).
 - An activity keeps `hr_avg` and `hr_max` (his words or the watch); the pace per km is computed.
+
+**2027-01-01, what do I train today** (dossier `docs/work/2027-01-01-day-food-training` §3.7, `app/core/advice.py`). Without a programme and without a day chosen by him, `next_workout` is advice from the last 14 days:
+a muscle group with at least 3 hard sets today or yesterday rests, a workout that is mostly on one of his limits (`avoid`) waits, then comes the one whose muscles have been still the longest. Four days in a row,
+or already trained today: rest. Pure rules, each answer has its `reason`, `rest_day` and `choices[{id, name, why, ok}]`; `GET /next?wish=legs` (tool `fitness_next_workout`, `wish`) starts from the muscles he wants.
+The week page shows the reason and the other workouts, one tap to start; the step of the day says «if you like», and is not there on a rest day. A programme or a day he chose always wins.
