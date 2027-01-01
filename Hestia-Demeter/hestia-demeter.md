@@ -101,3 +101,5 @@ icons in `service.ICONS`; his own words stay in `said` and are an alias of the d
 get a `hint` (`POST /api/food/meals/{mid}/normal` takes the usual ones). Grams are never asked. Breakfast is always in the day and in the week («The usual» = the one he has most often,
 `dishes.habit`), the snack only when it is planned or eaten, between lunch and dinner. A snack written late in the evening stays a snack. «Set a goal» opens on the page of today.
 The day knows from Hercules (`api/module/day`) whether he trained: the words of the page and the supplements «only when I train» follow it.
+
+**2027-01-01, the groups as he chose them** (dossier `docs/work/2027-01-01-day-food-training` §3.1, picture A with the single ticks of C). One tap for the whole group, or a tap on the picture of each supplement: it is written at once. `done` = at least one of the group taken: he does not always take everything, so the rest is not asked again (path, notices, «still to take») and can still be ticked. A moment without supplements is not shown.
