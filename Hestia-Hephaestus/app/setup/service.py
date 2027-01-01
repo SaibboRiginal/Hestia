@@ -55,6 +55,16 @@ class SetupService:
     def _save(self, data: dict[str, Any]) -> None:
         safe_file.write_json(self.state_path, data, indent=2)
 
+    def arriving(self) -> dict[str, Any]:
+        """What ``install.sh`` writes while it downloads; quiet for half an hour = interrupted, nothing is arriving."""
+        try:
+            d = json.loads((self.repo / ".hestia-install" / "arriving.json").read_text(encoding="utf-8"))
+            if time.time() - float(d["at"]) < 1800:
+                return {"arriving": True, "done": int(d["done"]), "total": int(d["total"])}
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return {"arriving": False}
+
     def hardware(self) -> dict[str, Any]:
         data = {**self.hardware_raw(), **self._hardware_now()}
         return {k: data.get(k) for k in ("os", "ram_gb", "gpu", "vram_gb", "free_gb", "lan_ip") if k in data}

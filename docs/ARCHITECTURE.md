@@ -1016,11 +1016,17 @@ Pictures of the modules that declare it are kept too (300 MB, the oldest leave f
 The app of phone and tablet takes its pages from the installed Hestia and follows only addresses signed by her
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»). It tries home by name and by number, and gets the new address of the tunnel by
 itself after a restart; the link to give for a phone is the site's `/connect` (2026-12-31).
+**Page of the installation (2027-01-01)**: `install.sh` / `install.ps1`, launched by a person, serve `installer/page.html` with `installer/server.py`
+(Python's own library, port 19099, before Docker exists; on Windows without Python its small package is unpacked aside). The server runs the same
+script again with the answers and `HESTIA_PAGE_DIR`; that run tells it what happens (`tell` / `Tell`: `step`, `fix`, `problem`, `ready`, `note`, `done`). A new
+question or a new remedy = one entry in the page plus one `tell`. Who enters: this computer, or the code of the terminal. Test: `tools/release/page_check.py`.
+Dossier `docs/work/2027-01-01-everything-from-the-page`.
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
 Hub's door for linked machines (`19031`). The site is also on https, served by the WebUI itself with the certificate of home
-(443, or `19443` when taken; never a proxy in front). A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
+(443, or `19443` when taken; never a proxy in front). A program outside that must tell something (the phone: `/api/webui/phone/<key>`) enters
+by the site with a key of its own, checked by the module that keeps it. A new service follows the same rule (test in `Hestia-Hub/tests`). Dossier `docs/work/2026-12-24-app-on-phone-and-tablet`.
 
-**Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Dossier `docs/work/2026-12-31-all-listing-data`.
+**Atlas alone linked (2026-12-31)**: `Hestia-Atlas/link.py` runs the Hub relay beside Atlas without Docker (`19041` local, `19042` on the home network with the key), next to a whole Hestia or without one. Linked from the site with a file to open (`/computers/link`, `install.ps1 -Helper`): dossier `docs/work/2027-01-01-everything-from-the-page`. Dossier `docs/work/2026-12-31-all-listing-data`.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, v3.0): Hecate also owns the free map services (`/api/gateway/maps/around`, `/api/gateway/maps/find`: ways and nearest services from OpenStreetMap); Scout asks it through Hub, only when the owner agreed. An answer of a model that takes minutes is prepared beside the page: the module answers `thinking` and the page asks again.
 

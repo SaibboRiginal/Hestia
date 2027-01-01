@@ -40,33 +40,19 @@ public class SecureController : ControllerBase
         };
     }
 
-    /// <summary>A text inside a .cmd: nothing in a translation can become a command.</summary>
-    private static string Say(string english) => string.Concat(Texts.Tr(english).Where(c => !"&|<>^%\"!()\r\n".Contains(c)));
-
-    private string Windows()
-    {
-        var lines = new List<string> { "@echo off", "chcp 65001 >nul", "title Hestia", "setlocal", "set \"CERT=%TEMP%\\hestia-home.crt\"", "(" };
-        lines.AddRange(new[] { "-----BEGIN CERTIFICATE-----" }
-            .Concat(Convert.ToBase64String(_home.Root, Base64FormattingOptions.InsertLineBreaks).Split("\r\n"))
-            .Append("-----END CERTIFICATE-----").Select(l => $"echo {l}"));
-        lines.AddRange(new[]
+    private string Windows() => WindowsFile.Of(new[] { "title Hestia" }
+        .Concat(WindowsFile.Trust(_home))
+        .Concat(new[]
         {
-            ") > \"%CERT%\"",
-            $"echo {Say("Windows now asks whether to trust the address of Hestia: press Yes.")}",
-            "certutil -user -f -addstore Root \"%CERT%\" >nul",
-            "set \"RESULT=%ERRORLEVEL%\"",
-            "del \"%CERT%\" >nul 2>&1",
             "if not \"%RESULT%\"==\"0\" (",
-            $"  echo {Say("Nothing has changed: open this file again and press Yes.")}",
+            $"  echo {WindowsFile.Say("Nothing has changed: open this file again and press Yes.")}",
             "  pause",
             "  exit /b 1",
             ")",
-            $"echo {Say("Done: go back to the page of Hestia.")}",
+            $"echo {WindowsFile.Say("Done: go back to the page of Hestia.")}",
             $"start \"\" \"{Address}secure\"",
             "timeout /t 5 >nul",
-        });
-        return string.Join("\r\n", lines) + "\r\n";
-    }
+        }));
 
     private string Apple()
     {

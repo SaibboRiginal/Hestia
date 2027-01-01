@@ -49,7 +49,5 @@ export const moodStyles = css`
   .face[aria-pressed=true] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); font-weight: 650; }
   .day { display: flex; gap: 14px; align-items: center; width: 100%; min-height: 56px; padding: 6px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; } button.day { cursor: pointer; } button.day:hover b { color: var(--accent); }
   .day > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; } .day b, .day small { display: block; } .day small { color: var(--text-2); font-size: 13.5px; }
-  .cols { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); gap: 18px; align-items: start; } .colm { display: grid; gap: 16px; min-width: 0; }
-  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 480px) { .faces { gap: 6px; } .face { font-size: 11.5px; min-height: 84px; padding: 10px 0; } }
 `;

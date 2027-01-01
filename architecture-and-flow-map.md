@@ -457,7 +457,7 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
   discovers `capabilities.feeds["wearable.daily"]` on the Hub → Hub → Hercules `/api/hercules/wearable` (activities,
   check-in) and Hygieia `/api/selfcare/wearable` (sleep); presence signal `wearable.woke_at` → Chronos.
   «Link Garmin» → Hermes secret form → Hecate `/api/gateway/garmin/login` (password never stored).
-- Phone: Tasker → tunnel → Hecate `/api/gateway/phone/push` (token) → presence signals `phone.home`/`phone.charging`
+- Phone: MacroDroid → WebUI `GET /api/webui/phone/<key>` → Hub → Hecate `/api/gateway/phone/push` (token) → presence signals `phone.home`/`phone.charging`
   → Chronos; app notification → feed `phone.notification` → Plutus `/api/finance/phone` (transaction to review).
 
 ### Real-estate extraction flow
@@ -615,3 +615,7 @@ No flow changes: the texts from mail, pages, chat and notices pass through the s
 2. Work on its own with nobody free → waits for the card up to its caller's deadline; the owner's message → Oracle answers `/api/chat` with a question → `question-answer` → the client sends the same message again (`force`), or it goes in the usual queue (`wait`).
 3. Counts: Claude's own percent and Groq's headers at every answer; the others from the rows Oracle sends to Archive, read again after a restart (`llm-usage-store/summary?since=`).
 4. Listening and voice → Echo `Blocks.run` → `limits.reached` of each service (`echo.service_limits`): Groq's headers, ElevenLabs `/user/subscription`, else Echo's own usage rows in Archive → at the limit the next step.
+
+## Installation from the page (2027-01-01)
+1. `install.sh` / `install.ps1` → `installer/server.py` (port 19099) → page: questions → the same script again with the answers → it tells the page (`told`) → the page shows it.
+2. Base modules on → the guided setup opens; the others download → `.hestia-install/arriving.json` → Hephaestus `GET /api/setup/arriving` → WebUI `/api/webui/setup/arriving` → the strip on the site.

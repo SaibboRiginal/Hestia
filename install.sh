@@ -8,6 +8,10 @@
 #   bash install.sh --join CODE --central IP        this machine becomes a satellite of the central one
 #   bash install.sh --role all|central|satellite
 #
+# Launched by a person it opens a page (installer/page.html, served by installer/server.py) that asks everything and runs
+# this same script again with the answers; the terminal asks only the password. Options, --no-browser, or no terminal:
+# the questions are not asked and everything is told here (SPEC docs/work/2027-01-01-everything-from-the-page 3.2).
+#
 # Every step checks before acting, retries (2/4/8 s), has a fallback, and records where it got to: running the same
 # command again resumes or repairs. When it truly cannot go on it stops with one sentence saying what to do.
 # It never prints or logs secrets, never overwrites an existing .env value (only the machine link keys HUB_UPSTREAM_URL,
@@ -52,6 +56,11 @@ DOCKER=(docker)
 OS=""
 PKG=""
 VERSION_TAG=""
+PAGE=auto          # the page that asks and tells; no = everything in the terminal
+PAGE_DIR="${HESTIA_PAGE_DIR:-}"   # set by the page for the run it launches: what happens is written there (tell)
+PAGE_PORT="${HESTIA_PAGE_PORT:-19099}"
+MODELS=""          # none = no program for local models on this computer
+CORE_SERVICES="archive hub themis oracle hermes hephaestus mcp webui hecate echo telegram"   # enough to talk and to finish the setup
 GPU=auto           # --gpu yes|no: decides instead of looking for a graphics card
 TEST_REF=""         # --test: the branch of a version still being tried; its images are <service>-test
 NOTES=()
@@ -151,7 +160,16 @@ how_far() {  # how_far <step>: the numbers of the download that is running, or t
   fi
 }
 
+# tell <what> <value>: one line for the page that launched this run. Without a page it does nothing.
+tell() { [ -z "$PAGE_DIR" ] || printf '%s\t%s\n' "$1" "$(printf '%s' "${2:-}" | tr '\t\n' '  ')" >> "$PAGE_DIR/told"; }
+step() { tell step "$1"; }
+
+# no_internet: the page tries again by itself.
+no_internet() { tell fix internet; fail "$(t "I cannot reach github.com: check the internet connection.")"; }
+online() { curl -fsS --max-time 15 -o /dev/null "${HESTIA_REPO_URL%.git}.git/info/refs?service=git-upload-pack"; }
+
 fail() {
+  tell problem "$1"
   printf '\n\033[1;31m[Hestia] %s\033[0m %s\n' "$(t "I stopped:")" "$1"
   printf '         %s\n' "$(t "Run the same command again when done: I pick up from here.")"
   printf '         %s %s\n' "$(t "Details:")" "$LOG_FILE"
@@ -177,6 +195,8 @@ Hestia installer (Linux, macOS)
   --role all            everything on this machine (default)
   --role central        always-on home, e.g. Raspberry Pi: everything but training
   --role satellite      voice and training here, near the graphics card; the rest stays on the central one
+  --models none         no program for local models on this computer: only online services
+  --no-page             everything in this terminal, without the page that asks
   --gpu yes|no          use the graphics card for the models, or not (default: found by itself; Linux)
   --join CODE --central IP   link this machine as a satellite (code from System -> Machines on the central one)
 TXT
@@ -306,7 +326,7 @@ preflight() {
   # Once Hestia runs here its modules are already on the disk: an update or a repair needs at most the new ones.
   # An always-on small home has no training module: about 9 GB in all, and a 32 GB microSD is enough.
   local need=20
-  [ "$ROLE" = central ] && need=14
+  { [ "$ROLE" = central ] || [ "$ACTION" = prepare ]; } && need=14
   grep -qx healthy "$STATE_FILE" 2>/dev/null && [ -f "$HESTIA_DIR/docker-compose.global.yml" ] && need=8
   # The modules of a Hestia removed earlier are still on the disk: they are used again.
   if [ "$need" != 8 ] && has docker && docker_ready && [ "$(hestia_images | grep -c .)" -ge 20 ]; then need=8; fi
@@ -315,8 +335,7 @@ preflight() {
     fail "$(t "at least {0} GB free (better 30) are needed on {1}, there are {2}. Free some space." "$need" "$parent" "${FREE_GB}")"
   fi
   has curl || pkg_install curl || fail "$(t "'curl' is missing and I cannot install it.")"
-  retry "$(t "Internet connection")" curl -fsS --max-time 15 -o /dev/null "${HESTIA_REPO_URL%.git}.git/info/refs?service=git-upload-pack" \
-    || fail "$(t "I cannot reach github.com: check the internet connection.")"
+  retry "$(t "Internet connection")" online || no_internet
   if [ "$OS" = linux ] && [ "$(uname -m)" = x86_64 ] && ! grep -Eq 'vmx|svm|hypervisor' /proc/cpuinfo; then
     note "$(t "Virtualization does not look on in the BIOS: Docker usually does not need it on Linux, but if something does not start, turn it on.")"
   fi
@@ -374,9 +393,14 @@ ports_check() {
   place="${where:-$(t "another folder")}"
   running="$(dk ps --format '{{.Names}}' 2>/dev/null | grep '^hestia_' | tr '\n' ' ')"
   say "$(t "Another Hestia is already on ({0}) and holds the ports Hestia needs." "$place")"
+  if [ -n "$PAGE_DIR" ] && [ "${HESTIA_STOP_OTHER:-}" != 1 ]; then
+    tell fix stop_other
+    fail "$(t "Another Hestia is already on ({0}) and holds the ports Hestia needs." "$place")"
+  fi
   now ""
-  has_tty && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
+  [ -z "$PAGE_DIR" ] && has_tty && read -r -p "[Hestia] $(t "Stop it and go on? [Y/n]") " answer < /dev/tty || true
   has_tty || answer="n"
+  [ -z "$PAGE_DIR" ] || answer="y"
   case "$answer" in [nN]*) fail "$(t "stop the other Hestia first (docker stop on its containers), then run again.")" ;; esac
   # shellcheck disable=SC2086
   [ "$DRY_RUN" = 1 ] || dk stop $running >/dev/null 2>&1 || true
@@ -598,6 +622,8 @@ ollama_models_folder() {
 }
 
 ensure_ollama() {
+  [ -n "$MODELS" ] || MODELS="$(sed -n 's/.*"models": *"\([a-z]*\)".*/\1/p' "$HESTIA_DIR/.hestia-install/hardware.json" 2>/dev/null || true)"
+  [ "$MODELS" = none ] && [ "$ROLE" != satellite ] && { log "ollama_skipped reason=only_online"; return 0; }
   local grow=0
   # The light one is here and now there is a card (added later, or said with --gpu yes): the full one takes its place.
   if [ "$OS" = linux ] && [ -e "$OLLAMA_SMALL_MARK" ] && has_gpu; then grow=1; fi
@@ -757,9 +783,11 @@ write_hardware() {
   elif [ "$OS" = mac ] && [ "$(uname -m)" = arm64 ]; then
     gpu="Apple"; vram=$(( RAM_GB * 2 / 3 ))   # unified memory: Ollama may use about two thirds
   fi
+  local model=""      # «Raspberry Pi 4 Model B»: the page calls this computer by its name
+  [ ! -r /proc/device-tree/model ] || model="$(tr -d '\000"\\' < /proc/device-tree/model)"
   mkdir -p "$HESTIA_DIR/.hestia-install"
-  printf '{"os": "%s", "ram_gb": %s, "free_gb": %s, "gpu": "%s", "vram_gb": %s, "role": "%s", "lan_ip": "%s"}\n' \
-    "$OS" "$RAM_GB" "$FREE_GB" "$gpu" "${vram:-0}" "$ROLE" "$LAN_IP" > "$HESTIA_DIR/.hestia-install/hardware.json"
+  printf '{"os": "%s", "ram_gb": %s, "free_gb": %s, "gpu": "%s", "vram_gb": %s, "role": "%s", "lan_ip": "%s", "models": "%s", "model": "%s"}\n' \
+    "$OS" "$RAM_GB" "$FREE_GB" "$gpu" "${vram:-0}" "$ROLE" "$LAN_IP" "$MODELS" "$model" > "$HESTIA_DIR/.hestia-install/hardware.json"
   log "hardware gpu=\"$gpu\" vram_gb=${vram:-0} role=$ROLE lan_ip=$LAN_IP"
 }
 
@@ -778,7 +806,7 @@ resolve_role() {
     [ -n "$ROLE" ] || ROLE=all
   fi
   if [ "$ROLE" = satellite ] && [ -z "$JOIN_CODE" ] && ! grep -Eq '^HUB_NODE_TOKEN=.+' "$HESTIA_DIR/.env" 2>/dev/null; then
-    fail "$(t "to link this machine you need the code: on the central home open System → Machines → Link a machine, then run again with --join CODE --central ADDRESS.")"
+    fail "$(t "to link this machine you need the code: on the central home open «Computers and phones», «Link a computer», then run again with --join CODE --central ADDRESS.")"
   fi
   LAN_IP="$(detect_lan_ip)"
   log "role role=$ROLE lan_ip=$LAN_IP"
@@ -830,7 +858,7 @@ link_machine() {
   case "$code" in
     200) ;;
     000) fail "$(t "I cannot reach the central home at {0}: check that it is on and on the same network." "$CENTRAL_URL")" ;;
-    403) fail "$(t "the code is wrong or expired: ask the central home for a new one (System → Machines).")" ;;
+    403) fail "$(t "the code is wrong or expired: ask the central home for a new one (page «Computers and phones»).")" ;;
     *) fail "$(t "the central home refused the link (error {0})." "$code")" ;;
   esac
   [ -n "$token" ] || fail "$(t "the central home gave no link key: ask for a new code and run again.")"
@@ -980,9 +1008,10 @@ start_stack() {
   local services=() svc
   while IFS= read -r svc; do [ -n "$svc" ] && services+=("$svc"); done < <(role_services)
   if [ -n "$VERSION_TAG" ]; then
+    core_first
     say "$(t "Downloading the ready-made modules of version {0}: those already on the disk are not downloaded again…" "${VERSION_TAG}")"
     retry "$(t "Downloading the modules")" pull_with_progress --ignore-pull-failures ${services[@]+"${services[@]}"} \
-      || note "$(t "Some modules did not download: I build them here.")"
+      || { [ "$DRY_RUN" = 1 ] || online || no_internet; note "$(t "Some modules did not download: I build them here.")"; }
   else
     say "$(t "Building the modules (the first time takes a while, then it is quick)…")"
     build_all ${services[@]+"${services[@]}"}
@@ -1011,6 +1040,35 @@ start_stack() {
   retry "$(t "Starting the modules")" start_modules up -d --remove-orphans ${services[@]+"${services[@]}"} \
     || fail "$(t "the modules do not start. See {0} (last lines) or run again." "$LOG_FILE")"
   if ! telegram_configured; then run_quiet_compose create telegram || true; fi
+}
+
+# A new home: first what is needed to talk and to finish the setup, switched on at once; the other modules arrive while
+# the owner is already using it. A failure here is not one: the normal way below does everything again.
+core_first() {
+  { [ "$ROLE" != satellite ] && [ "$DRY_RUN" = 0 ] && ! state_done healthy; } || return 0
+  local core=" $CORE_SERVICES " svc up=()
+  say "$(t "Downloading the base: then you can already use it…")"
+  # shellcheck disable=SC2086
+  pull_with_progress $CORE_SERVICES archive_db || { online || no_internet; return 0; }
+  safe_address
+  for svc in $core; do { [ "$svc" = telegram ] && ! telegram_configured; } || up+=("$svc"); done
+  start_modules up -d "${up[@]}" || { log "[🔄] core_first_failed"; return 0; }
+  telegram_configured || run_quiet_compose create telegram || true
+  local waited=0
+  until curl -fsS --max-time 3 "$HUB_URL/health" >/dev/null 2>&1 && curl -fsS --max-time 3 "$WEBUI_URL/health" >/dev/null 2>&1; do
+    [ "$waited" -ge 180 ] && { log "[🔄] core_first_slow"; return 0; }
+    sleep 3; waited=$((waited + 3))
+  done
+  ARRIVING=1; arriving 0
+  tell ready "$SETUP_URL"; step modules
+}
+
+# How many of the modules are on the disk, for the site that is already on (Hephaestus /api/setup/arriving).
+ARRIVING=0
+arriving() {
+  [ "$ARRIVING" = 1 ] || return 0
+  local total; total="$(compose config --services 2>/dev/null | grep -c . || true)"
+  printf '{"done": %s, "total": %s, "at": %s}\n' "$1" "$total" "$(date +%s)" > "$HESTIA_DIR/.hestia-install/arriving.json" 2>/dev/null || true
 }
 
 telegram_configured() {  # the value is never read into a variable or printed
@@ -1045,6 +1103,7 @@ pull_with_progress() {
     got="$got$name "; ndone=$((ndone + 1)); printf 'count %s %s %s\n' "$ndone" "$nseen" "$free" >> "$PULL_FILE"
     if [ "$what" = Pulled ]; then mark="$(t "ready")"; else mark="$(t "not downloaded")"; fi
     printf '         %s %s (%s/%s)\n' "$name" "$mark" "$ndone" "$nseen"
+    arriving "$ndone"
   done
   rm -f "$PULL_FILE"
   local rc; rc="$(cat "$rc_file" 2>/dev/null)"; rm -f "$rc_file"
@@ -1101,7 +1160,7 @@ finish() {
   if [ "$ROLE" = satellite ]; then
     echo
     ok "$(t "This machine is a satellite of {0}: voice and training run here." "${CENTRAL_URL:-$(t "the central home")}")"
-    printf '         %s\n' "$(t "You manage it from the central home: System → Machines (also «Use its graphics card»).")"
+    printf '         %s\n' "$(t "You manage it from the central home: Settings → Connections → Computers and phones.")"
     local n
     for n in ${NOTES[@]+"${NOTES[@]}"}; do printf '         · %s\n' "$n"; done
     log "install_done role=satellite version=${VERSION_TAG:-dev} notes=${#NOTES[@]}"
@@ -1143,7 +1202,8 @@ uninstall() {
     local typed=""
     word="$(t "DELETE")"
     now ""
-    has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
+    [ -z "$PAGE_DIR" ] && has_tty && read -r -p "[Hestia] $(t "Type {0} to confirm" "$word"): " typed < /dev/tty || true
+    [ -n "$PAGE_DIR" ] && [ "${HESTIA_ERASE:-}" = 1 ] && typed="$word"      # written in the page
     [ "$typed" = "$word" ] || fail "$(t "I deleted nothing (no confirmation).")"
     if [ -e "$HESTIA_DIR" ]; then run_quiet_compose down --remove-orphans || true; fi
     if [ "$DRY_RUN" = 0 ]; then
@@ -1188,15 +1248,18 @@ parse_args() {
       --channel) CHANNEL="$2"; shift ;;
       --test) TEST_REF="$2"; HESTIA_RAW_URL="https://raw.githubusercontent.com/SaibboRiginal/Hestia/$2"; shift ;;
       --channel=*) CHANNEL="${1#*=}" ;;
-      --update|--repair) ACTION=install ;;
+      --update|--repair) ACTION=install; PAGE=no ;;      # no question: what is here is brought up to date
       --uninstall) ACTION=uninstall ;;
       --purge) PURGE=1 ;;
       --downloads) WIPE_DOWNLOADS=1 ;;
       --dry-run) DRY_RUN=1 ;;
-      --no-browser) OPEN_BROWSER=0 ;;
+      --no-browser) OPEN_BROWSER=0; PAGE=no ;;
       --lang) UI_LANG="$(lang_code "$2")"; shift ;;
       --lang=*) UI_LANG="$(lang_code "${1#*=}")" ;;
       --role) ROLE="$2"; shift ;;
+      --models) case "${2:-}" in none|local) MODELS="$2" ;; *) fail "$(t "--models wants none or local")" ;; esac; shift ;;
+      --no-page) PAGE=no ;;
+      --prepare) ACTION=prepare ;;      # used by the page: what every answer needs, while the person answers
       --gpu) case "${2:-}" in yes|no|auto) GPU="$2" ;; *) fail "$(t "--gpu wants yes, no or auto")" ;; esac; shift ;;
       --role=*) ROLE="${1#*=}" ;;
       --join) JOIN_CODE="$2"; shift ;;
@@ -1224,38 +1287,103 @@ parse_args() {
   if [ -n "$CENTRAL_URL" ]; then   # 192.168.1.10 → http://192.168.1.10:19031
     CENTRAL_URL="${CENTRAL_URL%/}"; CENTRAL_URL="${CENTRAL_URL%/api}"
     case "$CENTRAL_URL" in http://*|https://*) ;; *) CENTRAL_URL="http://$CENTRAL_URL" ;; esac
+    case "$CENTRAL_URL" in *.local|*.local:*)   # Docker does not know the names of the home network: its number
+      name="${CENTRAL_URL#*://}"; name="${name%%:*}"
+      ip="$(python3 -c 'import socket,sys; print(socket.gethostbyname(sys.argv[1]))' "$name" 2>/dev/null || true)"
+      [ -z "$ip" ] || CENTRAL_URL="$(printf '%s' "$CENTRAL_URL" | sed "s/$name/$ip/")" ;;
+    esac
     case "${CENTRAL_URL#*://}" in *:*) ;; *) CENTRAL_URL="$CENTRAL_URL:19031" ;; esac
   fi
   return 0
 }
 
+# ── the page ────────────────────────────────────────────────────────────────────────────────────────────────────
+# A person in front of a terminal: everything is asked and told in a page. The terminal asks the password, once.
+page_wanted() {
+  [ "$PAGE" != no ] && [ "$ACTION" = install ] && [ "$DRY_RUN" = 0 ] && [ -z "$PAGE_DIR" ] && has_tty
+}
+
+page_files() {   # next to this script, or from the same repository; prints the folder
+  local here file dir="$STATE_DIR-page"
+  here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+  mkdir -p "$dir"
+  for file in server.py page.html; do
+    if [ -n "$here" ] && [ -f "$here/installer/$file" ]; then cp "$here/installer/$file" "$dir/$file"
+    else curl -fsSL --max-time 20 -o "$dir/$file" "$HESTIA_RAW_URL/installer/$file" || return 1; fi
+  done
+  # The run it launches is this script: piped from curl there is no file, so it is taken again.
+  if [ -n "$here" ] && [ -f "$here/install.sh" ]; then cp "$here/install.sh" "$dir/install.sh"
+  else curl -fsSL --max-time 20 -o "$dir/install.sh" "$HESTIA_RAW_URL/install.sh" || return 1; fi
+  printf '%s' "$dir"
+}
+
+open_page() {   # 1 = no page possible here: the terminal does it all
+  local dir python
+  python="$(command -v python3 || true)"
+  # On a Mac without Apple's tools «python3» only asks to install them.
+  [ "$OS" = mac ] && ! xcode-select -p >/dev/null 2>&1 && python=""
+  [ -n "$python" ] || { [ "$OS" = linux ] && pkg_install python3 && python="$(command -v python3)"; } || return 1
+  has curl || pkg_install curl || return 1
+  dir="$(page_files)" || { log "[🔄] page_files_failed fallback=terminal"; return 1; }
+  if [ -n "$SUDO" ] && ! sudo -n true 2>/dev/null; then
+    say "$(t "The password of this computer, only once: the rest is in the page.")"
+    sudo -v < /dev/tty || return 1
+  fi
+  local open=""
+  if [ -z "${SSH_CONNECTION:-}" ]; then
+    if [ "$OS" = mac ]; then open=open; elif has xdg-open && [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then open=xdg-open; fi
+  fi
+  now ""
+  trap '' HUP      # the terminal may close: the page goes on
+  HESTIA_RAW_URL="$HESTIA_RAW_URL" HESTIA_REPO_URL="$HESTIA_REPO_URL" "$python" "$dir/server.py" \
+    --port "$PAGE_PORT" --dir "$HESTIA_DIR" --lang "$UI_LANG" --os "$OS" --lan "$(detect_lan_ip)" --open "$open" \
+    --gpu "$(has_gpu && echo yes || echo no)" --texts "${TR_FILE:-}" --channel "$CHANNEL" --test "$TEST_REF" \
+    --state "$STATE_DIR" --role "$ROLE" --central "$CENTRAL_URL" --code "$JOIN_CODE"
+}
+
 main() {
   parse_args "$@"
   mkdir -p "$STATE_DIR"
-  log "install_start action=$ACTION channel=$CHANNEL dry_run=$DRY_RUN"
+  log "install_start action=$ACTION channel=$CHANNEL dry_run=$DRY_RUN page=${PAGE_DIR:+yes}"
   detect_os
   rm -f "$PULL_FILE" "$NOW_FILE.ollama"
   still_there
   if [ "$ACTION" = uninstall ]; then uninstall; return 0; fi
+  if page_wanted; then
+    keep_sudo
+    local rc=0; open_page || rc=$?
+    [ "$rc" = 0 ] && return 0
+    [ "$rc" = 1 ] || return "$rc"
+    log "[🔄] page_not_possible fallback=terminal"
+  fi
   say "$(t "Installing Hestia in {0} (channel {1}). I will ask for the computer password at most once." "$HESTIA_DIR" "${CHANNEL/news/latest}")"
   keep_sudo
-  preflight
+  step check; preflight
+  if [ "$ACTION" = prepare ]; then step tools; ensure_git; ensure_docker; tell prepared; return 0; fi
   resolve_role
+  step tools
   ensure_git;    state_mark git
   ensure_docker; state_mark docker
   ports_check
+  step models
   ensure_ollama; state_mark ollama
   start_with_computer
   own_files
+  step code
   ensure_code;   state_mark code
   write_hardware
   ensure_env;    state_mark env
   downloads_folder
   link_machine
+  step base
   start_stack;   state_mark started
+  step finish
   wait_healthy;  state_mark healthy
+  rm -f "$HESTIA_DIR/.hestia-install/arriving.json"
   old_copies
   finish
+  local n; for n in ${NOTES[@]+"${NOTES[@]}"}; do tell note "$n"; done
+  tell "done" "$SETUP_URL"
 }
 
 # Everything runs from here: a download cut halfway through (curl | bash) never executes half a script.

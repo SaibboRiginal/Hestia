@@ -348,60 +348,76 @@ class GoogleConnector(Connector):
 
 
 class PhoneConnector(Connector):
-    id, label, icon, order, in_setup, group = "phone", "Android phone", "map-pin", 30, False, "device"
-    what = "It tells by itself whether you are at home and charging; notifications of the chosen apps become expenses to review."
-    keywords = ("tasker", "macrodroid", "android", "presence")
+    """Not Hestia's app: a browser app cannot see in the background the Wi-Fi nor the notifications of the phone. One free
+    program does it (MacroDroid), and it has only to open a link: one for each thing to tell, the key already inside."""
+    id, label, icon, order, in_setup, group = "phone", "Know when I am at home", "map-pin", 30, False, "device"
+    what = "An Android phone says by itself when you come home and when you go out; the notices of the bank can become expenses to review."
+    keywords = ("tasker", "macrodroid", "android", "presence", "phone")
+    STORE = "https://play.google.com/store/apps/details?id=com.arlosoft.macrodroid"
 
-    def __init__(self, status: Callable[[], dict], connections: Connections | None = None):
+    def __init__(self, status: Callable[[], dict], addresses: Callable[[], dict] | None = None,
+                 connections: Connections | None = None):
         self.status = status
+        self.addresses = addresses or (lambda: {})      # {home, away}: where the phone reaches the site
         self.connections = connections or hub
-        self.shown = ""          # the key just created: shown once, then only «saved»
+        self.showing = False
 
-    def _guide(self, key: str) -> list[str]:
-        return [tr("In Tasker or MacroDroid create an HTTP POST action to /api/gateway/phone/push, with the header "
-                   "X-Hestia-Phone-Token and this key as its value: when Wi-Fi or charging changes, and on the "
-                   "notifications of the apps you want.") + (f" {key}" if key else ""),
-                tr("Come back here: you'll see the last signal.")]
+    def _links(self) -> dict:
+        """What to copy on the phone. Away from home only the way from outside is reached."""
+        where = self.addresses() or {}
+        home, away = str(where.get("home") or "").rstrip("/"), str(where.get("away") or "").rstrip("/")
+        key = self.connections.secret("phone")
+        home = home or "http://hestia.local:19015"
+        copies = [{"label": tr("When you come home"), "value": f"{home}/api/webui/phone/{key}?home=yes"},
+                  {"label": tr("When you go out"), "value": f"{away or home}/api/webui/phone/{key}?home=no",
+                   "why": tr("If the address from outside changes, copy this one again.") if away else
+                   tr("Out of home the phone reaches me only through the address from outside, which is off now: turn it on and copy this link again.")}]
+        return {"kind": "form", "fields": [], "submit": "",
+                "text": tr("On the phone, in MacroDroid, make one macro for each link. This is not my app: to open me on the phone use the page «Connection»."),
+                "guide": [tr("Install MacroDroid (free) from Google Play."),
+                          tr("New macro. Trigger: «Wi-Fi state change», «Connected to network», and choose yours."),
+                          tr("Action: «HTTP Request», GET, and paste the first link."),
+                          tr("A second macro with «Disconnected from network» and the second link."),
+                          tr("Come back here: you'll see the last signal.")],
+                "link": {"label": tr("MacroDroid on Google Play"), "url": self.STORE}, "copy": copies,
+                "help": {"label": tr("Expenses from the notices of the bank"),
+                         "text": tr("A third macro. Trigger: «Notification received» of the bank's app. Action: the link below, with the title and the text of the notice put in place of TITLE and TEXT (the button with the dots lists them) and the name of the bank in place of BANK."),
+                         "copy": [{"label": tr("Link of the notices"), "value": f"{away or home}/api/webui/phone/{key}?app=BANK&title=TITLE&text=TEXT"}]}}
 
     def state(self) -> dict:
         p = self.status() or {}
         last = p.get("last") or {}
-        if p.get("configured") and self.shown:
-            return {"state": "waiting", "detail": tr("Key created: copy it on the phone now, it won't be shown again."),
-                    "actions": [{"id": "hide", "label": tr("Done"), "icon": "check"}],
-                    "step": {"kind": "form", "fields": [], "submit": "", "code": self.shown,
-                             "text": tr("The phone's key:"), "guide": self._guide("")}}
-        if p.get("configured"):
-            bits = []
-            if last.get("home") is not None:
-                bits.append(tr("at home") if last["home"] else tr("away from home"))
-            if last.get("battery") is not None:
-                bits.append(tr("battery {0}%", last['battery']))
-            when = _clock(last.get("at"))
-            return {"state": "connected", "step": None,
-                    "actions": [{"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}],
-                    "detail": (tr("Last signal {0}", when) + (f" · {', '.join(bits)}" if bits else "")) if when
-                    else tr("Configured, no signal yet.")}
-        return {"state": "not_connected", "detail": "", "actions": [],
-                "step": {"kind": "form", "fields": [], "submit": tr("Create the phone's key"),
-                         "text": tr("It links from the phone: create its key here, then put it in the phone's app."),
-                         "guide": self._guide("")}}
+        if not p.get("configured"):
+            return {"state": "not_connected", "detail": "", "actions": [],
+                    "step": {"kind": "form", "fields": [], "submit": tr("Prepare the links for the phone"),
+                             "text": tr("Android only. It uses MacroDroid, a free program for the phone: I prepare the links to paste there.")}}
+        unlink = {"id": "forget", "label": tr("Unlink"), "icon": "trash", "danger": True}
+        when = _clock(last.get("at"))
+        if not when or self.showing:
+            return {"state": "connected" if when else "waiting", "step": self._links(),
+                    "detail": "" if when else tr("Your turn: paste the links in MacroDroid. I am waiting for the first signal."),
+                    "actions": [*([{"id": "hide", "label": tr("Done"), "icon": "check"}] if when else []), unlink]}
+        bits = []
+        if last.get("home") is not None:
+            bits.append(tr("at home") if last["home"] else tr("away from home"))
+        if last.get("battery") is not None:
+            bits.append(tr("battery {0}%", last['battery']))
+        return {"state": "connected", "step": None, "detail": tr("Last signal {0}", when) + (f" · {', '.join(bits)}" if bits else ""),
+                "actions": [{"id": "show", "label": tr("Show the links again"), "icon": "link"}, unlink]}
 
     def submit(self, values: dict) -> dict:
-        key = _secrets.token_urlsafe(24)
-        self.connections.save_secret("phone", key)
-        self.shown = key
-        return {"message": tr("Key created.")}
+        self.connections.save_secret("phone", _secrets.token_urlsafe(24))
+        return {"message": tr("Links ready.")}
 
     def action(self, name: str) -> dict:
-        if name == "hide":
-            self.shown = ""
+        if name in ("hide", "show"):
+            self.showing = name == "show"
             return {}
         raise ConnectError(tr("Unknown action."))
 
     def forget(self) -> dict:
         self.connections.save_secret("phone", "")
-        self.shown = ""
+        self.showing = False
         return {"message": tr("Phone unlinked.")}
 
 

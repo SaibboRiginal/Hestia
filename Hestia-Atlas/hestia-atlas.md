@@ -111,7 +111,7 @@ Other services reach Atlas via Hub routing: `/api/route/atlas/api/fetch/html`.
 - On a satellite (Hestia on a Raspberry, Edge on this PC) it starts too, and the PC's small Hub hands it the calls of the
   central home (`/host/atlas`, see `Hestia-Hub/hestia-hub.md` «Machines»).
 - Atlas alone for a central home, without Docker and without stopping the Hestia of this PC: `python link.py hestia.local`
-  asks for the pairing code (System → Machines) and Windows asks once to confirm the firewall rule (the older shortcut goes away in the same step); then Atlas starts by itself, now and with Windows (`link.bat` = the same with a double click); on Linux `python host.py` starts
+  asks for the code (page «Computers and phones», whose file does it all: `install.ps1 -Helper`) and Windows asks once to confirm the firewall rule (the older shortcut goes away in the same step); then Atlas starts by itself, now and with Windows (`link.bat` = the same with a double click); on Linux `python host.py` starts
   Atlas and a small Hub of its own (`19041` inside the PC, `19042` on the home network, key needed). The link is kept in
   `data/link.json` (a secret); delete it, and unlink the machine on the central home, to go back. A new address of the PC
   needs a new link. While it is linked, this Atlas works for the central home: a Hestia on this PC does not have it.
