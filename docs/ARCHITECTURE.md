@@ -219,6 +219,7 @@ Host-side shared web fetch gateway.
   (`/api/web/search`, `/api/web/read`) in the owner's Edge. The Windows installer starts it with the computer.
 - Its Edge window stays minimised: one tab does all the work (a new one brings the window in front of the owner's work).
 - Registers into Hub as `atlas` so callers can route through Hub (`/api/route/atlas/...`).
+- `/api/fetch/html` can bring the pictures a page declares (`pictures`, only public addresses): a module that reads a product page (Wardrobe, `hestia_common.product_page`) never downloads from the internet by itself.
 
 ### Hestia-Telegram 💬
 Telegram client: chat with Oracle and **every assistant function** (SPEC `docs/work/2026-10-23-telegram-from-scratch`).
