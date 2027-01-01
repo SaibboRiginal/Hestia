@@ -22,7 +22,7 @@
 - [ ] Real run from the Raspberry: a chat answer, a tool, the PC off, a memory found
 - [x] Whole conversations: `tools/model_bench/test_copy.py` (a second Hestia with made-up data) and `chats.py` (56
       conversations, 68 requests, 23 areas), tried in the cloud with the fake model
-- [ ] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC
+- [x] The same with Qwen3.8-Flash-Next and Muse-Glimmer on the PC
 - [x] A Strata that is ready but silent (video memory taken by another program, seen on the PC: 184 s without an answer) is
       given up in time and rests two minutes
 - [x] The same with the real Strata: answers and tool calls in pieces
@@ -30,7 +30,7 @@
 - [x] Whole jobs over many messages (`chats.py run --set long`, `chats_long_it.json`): second thoughts, corrections, and at
       the end what must be really there; every end state reached by hand with the tools on a test copy
 - [x] In chat the favourites and the visits could be written but not read back: `scout_search` says them
-- [ ] The long jobs with Muse and Qwen on the PC; what a larger context costs; the busy card tried for real
+- [x] The long jobs with Muse and Qwen on the PC; what a larger context costs; the busy card tried for real
 - [x] A model stuck on the same words is stopped and the next one answers (Muse on the PC, twice, 55 minutes each)
 - [x] «I added the bread» without adding it, «yesterday» written on today: the two notes and the missing date that led the model there
 - [x] «Stop» left the graphics card writing (22,886 to 23,871 tokens after it); a set could only be added, never corrected
@@ -39,3 +39,4 @@
 - [x] Faults seen there: «4x8 60kg» saved as 4 kg, products used not readable, gauge at 100 % with the window not read, «Unavailable» left after the answer, stuck word seen late
 - [x] Qwen, run by a script on the PC without anybody following it: 72 of 77 short, 11 of 12 long, never stuck; 256k loads (tried up to 106k tokens); «Stop» in 1.5 s; comparison given to the owner
 - [x] Faults seen there: a queued message never answered when the card was busy only briefly, «do not disturb» told in UTC, «bench» saved as the bench dip
+- [x] Last round on the PC with the code of PR 264: card busy 40 s and 3 minutes, the answer arrives by itself (47 and 51 s after the card is free); phone, do not disturb and bench right. The queued answer was drawn as raw text: fixed
