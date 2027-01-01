@@ -14,7 +14,7 @@ from fastapi import FastAPI
 
 from . import models, database, schema, schemas
 from .database import engine, SessionLocal
-from .routers import archive, blobs, chat, chat_queue, calendar, documents, entities, hercules_store, llm_usage_store, mcp_access_store, memory, module_store, presence, selfcare_store, settings, wardrobe_store
+from .routers import archive, background_store, blobs, chat, chat_queue, calendar, documents, entities, hercules_store, llm_usage_store, mcp_access_store, memory, module_store, presence, selfcare_store, settings, wardrobe_store
 
 try:
     from hestia_common.logging_utils import create_log_control_router, log_event, setup_service_logging
@@ -73,6 +73,7 @@ app.include_router(selfcare_store.router)
 app.include_router(wardrobe_store.router)
 app.include_router(blobs.router)
 app.include_router(mcp_access_store.router)
+app.include_router(background_store.router)  # Oracle (what the assistant does in the background)
 app.include_router(llm_usage_store.router)  # Oracle (model usage: Usage tab; it was imported but never mounted)
 app.include_router(module_store.finance_router)   # Plutus (expenses)
 app.include_router(module_store.iris_router)      # Iris (mail subscriptions)

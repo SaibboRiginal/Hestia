@@ -28,6 +28,7 @@ def _at(h, day=22):
 class _Hub:
     def __init__(self):
         self.calls: list[tuple] = []
+        self.jobs: list[dict] = []
         self.rows = [{"id": "l1", "kind": "learning", "ref_id": "1", "at": _at(3), "data": {
             "id": "l1", "action": "add", "memory_id": 1, "fact": "No mushrooms", "quote": "I never eat mushrooms", "at": _at(3)}}]
         self.notices = [
@@ -52,6 +53,10 @@ class _Hub:
             return 200, {"overlays": []}
         if path == "api/ui/memory" and method == "GET":
             return 200, {"memories": [{"id": 1, "fact": "No mushrooms", "domains": ["food"]}, {"id": 2, "fact": "Short answers", "domains": ["general"]}]}
+        if path == "api/ui/doing":
+            return 200, {"jobs": self.jobs if query["day"] == "2026-12-22" else []}
+        if path.startswith("api/ui/doing/"):
+            return 200, {"running": [], "rev": 1, "asked": query}
         return 200, {"status": "ok"}
 
 
@@ -149,3 +154,31 @@ def test_a_day_that_could_not_be_read_says_so(diary, monkeypatch):
     day = diary.day()
     assert day["missing"] is True and day["entries"]                  # the rest of the day is still there
     assert telegram_card({**day, "entries": []})["lines"]
+
+
+def _job(id, hour, name="I sort the mail", status="done", ended=True):
+    at = datetime(2026, 12, 22, hour, 0).astimezone().timestamp()
+    return {"id": id, "subject": "Email", "name": name, "icon": "mail", "model_label": "Gemini Flash", "status": status, "at": at,
+            "ended_at": at + 9 if ended else None, "detail": "No model was free" if status == "failed" else ""}
+
+
+@pytest.mark.unit
+def test_the_jobs_of_a_kind_are_one_line_with_their_times(diary):
+    d, hub = diary
+    hub.jobs = [_job("now", 17, ended=False), _job("b", 16, status="failed"), _job("a", 9), _job("c", 8, name="I read listings")]
+    jobs = [e for e in d.day()["entries"] if e["kind"] == "job"]
+    assert [(j["text"], [r["id"] for r in j["runs"]], j["tone"]) for j in jobs] == [("I sort the mail", ["b", "a"], "error"), ("I read listings", ["c"], "")]
+    assert all("I sort the mail" not in i["title"] for i in telegram_card(d.day())["items"])
+
+
+@pytest.mark.api
+def test_what_she_does_now_comes_from_who_runs_the_models(diary):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    d, hub = diary
+    app = FastAPI()
+    app.include_router(build_router(d))
+    client = TestClient(app)
+    assert client.get("/api/athena/doing/now", params={"job": "x"}).json()["asked"] == {"job": "x"}
+    assert client.get("/api/athena/doing/x").status_code == 200
+    assert ("oracle", "GET", "api/ui/doing/x", None) in hub.calls

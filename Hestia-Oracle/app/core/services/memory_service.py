@@ -228,7 +228,9 @@ class MemoryService:
 
     def ask_scribe(self, prompt: str) -> str:
         """Query the scribe (its chain already falls back); raises when every step failed."""
-        return self.scribe.ask(prompt).strip()
+        from core.services import background_jobs
+        with background_jobs.about("memory"):
+            return self.scribe.ask(prompt).strip()
 
     def _ask(self, prompt: str) -> str:
         """``ask_scribe``, "NONE" when every step failed."""

@@ -277,9 +277,12 @@ def _step_failed(use_case: str, cfg: dict, exc: Exception) -> None:
 
 
 def _timed(adapter, use_case: str, cfg: dict, system: str, prompt: str, resume: str, token: str) -> dict:
-    from core.services import llm_stats, llm_usage
+    from core.services import background_jobs, llm_stats, llm_usage
     model = cfg["model"] or adapter.DEFAULT_MODEL
-    with llm_usage.step(use_case, f"agent:{cfg['agent']}", 0, cfg["agent"], model) as usage:
+    with background_jobs.begin(use_case, prompt) as job, \
+            llm_usage.step(use_case, f"agent:{cfg['agent']}", 0, cfg["agent"], model) as usage:
+        job.trying(cfg["agent"], model)
+        job.piece()
         t0 = time.perf_counter()
         try:
             result = adapter.run(model=cfg["model"], system=system, prompt=prompt, resume=resume,
@@ -296,6 +299,7 @@ def _timed(adapter, use_case: str, cfg: dict, system: str, prompt: str, resume: 
                          cached_tokens=int(u.get("cached", 0)), output_tokens=int(u.get("output", 0)),
                          cost_usd=float(u.get("cost_usd", 0) or 0))
         llm_usage.finish(usage)
+        job.answered(result.get("text"))
     logger.info("event=external_agent_turn agent=%s model=%s resumed=%s ms=%d tools=%s", cfg["agent"], model,
                 bool(resume), int((time.perf_counter() - t0) * 1000), bool(token))
     return result
