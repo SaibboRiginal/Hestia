@@ -12,14 +12,16 @@ import math
 import os
 import re
 import logging
+import time
 from typing import Optional
 from urllib.parse import parse_qs, unquote, urlparse
 
 from bs4 import BeautifulSoup
 
-from core.atlas_client import AtlasClient
+from core.atlas_client import AtlasClient, FetchResult
 from domain.listing_url import normalize_listing_url  # noqa: F401  (also imported from here by the pipeline)
 from evaluators.oracle_evaluator import OracleEvaluator
+from domain.places import city_of
 from tools.geocoding import GeocodingService
 from worker.sites.registry import SiteHandlerRegistry
 from hestia_common.typed_numbers import typed_number
@@ -219,6 +221,12 @@ def _build_geocoding_candidates(payload: dict) -> list[str]:
     address = _said(payload.get("address"))
     title = _said(payload.get("title"))
 
+    # First the street and the town alone, and without the initials («Via A. Name»): the map does not know the lake
+    # districts the sites write after the town, nor the short names.
+    town, parts = city_of(payload), [p.strip() for p in address.split(",")]
+    if town in parts[1:]:
+        near = ", ".join([*parts[:1], *[p for p in parts[1:parts.index(town, 1)] if p[:1].isdigit()], town])
+        candidates += list(dict.fromkeys([near, re.sub(r"\b[^\W\d_]\.\s*", "", near)]))
     if address:
         candidates.append(address)
     if title and title not in candidates:
@@ -344,15 +352,32 @@ def _get_site_registry() -> SiteHandlerRegistry:
     return _site_registry
 
 
+# How well the pages are read. Raise it when a change finds more in them: the houses already read are read again once.
+PAGE_READER = 2
+
+
+def page_to_read(payload: dict) -> bool:
+    """The page of this house was never opened, or an older reader took less out of it (and the house is still there)."""
+    if (payload.get("pending_steps") or {}).get("listing_content_enrichment") is True or payload.get("atlas_enriched") is False:
+        return True
+    return payload.get("page_reader") != PAGE_READER and payload.get("listing_status") != "sold" and bool(_said(payload.get("url")))
+
+
 def _enrich_from_page(handler, soup: BeautifulSoup, payload: dict) -> dict:
     """The site handler on what is really missing. A field the model left ``null`` counts as missing (the handlers
     test «key not in specs», so the page never filled it), and the price is read from the page every time: the stored
     one used to win, so a price drop was never seen."""
     known = to_price(payload.get("price"))
     draft = copy.deepcopy(payload)      # the handlers write inside its blocks: the stored house must stay to compare with
-    draft["specs"] = {k: v for k, v in (payload.get("specs") or {}).items() if v is not None}
-    draft["price"] = None
+    # «No» was the entity's word for «not written»: the page may say yes. The heating and the address it says are right.
+    draft["specs"] = {k: v for k, v in (payload.get("specs") or {}).items() if v not in (None, False) and k not in ("heating", "bedrooms")}
+    draft["energy"] = {k: v for k, v in (payload.get("energy") or {}).items() if k != "heating"}
+    draft["price"], draft["address"], draft["summary"] = None, "", ""
     result = handler.enrich(soup, draft)
+    for field in ("address", "summary"):
+        result[field] = _said(result.get(field)) or _said(payload.get(field))
+    if result["address"] != _said(payload.get("address")) and (payload.get("location") or {}).get("source") == "nominatim" and result.get("location") == payload["location"]:
+        result.pop("location")          # it was searched with the old address
     page = to_price(result.get("price"))
     # Another amount of the page (service charge, a suggested house) is not this house's price.
     if known and (not page or not PRICE_RANGE[0] <= page / known <= PRICE_RANGE[1]):
@@ -360,8 +385,22 @@ def _enrich_from_page(handler, soup: BeautifulSoup, payload: dict) -> dict:
     return with_price(result, page, known)
 
 
-def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dict:
-    """Fetch the listing page via Atlas and enrich using a site-specific handler."""
+# A site that answered with its check is left alone for some hours: knocking every half hour gets nothing, and could make
+# it refuse the owner's own browser too. The houses stay planned.
+REFUSED_SECONDS = 6 * 3600
+_refused: dict[str, float] = {}
+
+
+def site_refuses(url: str) -> bool:
+    handler = _get_site_registry().get_handler(_said(url))
+    return bool(handler) and time.monotonic() < _refused.get(handler.site_name, 0)
+
+
+GONE_HTTP = (404, 410)         # the site says: this page is not there
+
+
+def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30, page: FetchResult | None = None) -> dict:
+    """Enrich using a site-specific handler, from the listing page: fetched via Atlas, or the ``page`` the owner opened."""
     if not isinstance(payload, dict):
         return payload
 
@@ -382,9 +421,10 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
     enriched["url"] = normalized_url
     enriched["source_site"] = handler.site_name
 
-    logger.info("event=fetching_listing_atlas_url_site Fetching listing via Atlas | url=%s site=%s",
-                normalized_url, handler.site_name)
-    result = _get_atlas().fetch_html(normalized_url, timeout_seconds=timeout_seconds)
+    if page is None and time.monotonic() < _refused.get(handler.site_name, 0):
+        return _set_pending_step(enriched, "listing_content_enrichment", True)
+    logger.info("event=%s url=%s site=%s", "listing_opened_by_owner" if page else "fetching_listing_atlas", normalized_url, handler.site_name)
+    result = page or _get_atlas().fetch_html(normalized_url, timeout_seconds=timeout_seconds)
     if result is None or not result.html:
         logger.warning("event=html_from_atlas_url No HTML from Atlas | url=%s", normalized_url)
         return _set_pending_step(enriched, "listing_content_enrichment", True)
@@ -394,11 +434,13 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
 
     # ── Availability check from HTTP status ──────────────────────────
     _http = result.http_status
-    if _http in (404, 410, 451):
+    if _http in GONE_HTTP and not result.blocked:
         logger.info("event=listing_unavailable_http_status Listing HTTP %s — marking inactive | url=%s",
                     _http, normalized_url)
         enriched["listing_status"] = "sold"
-        enriched["_unavailable_http_status"] = _http
+        before, enriched["_unavailable_http_status"] = enriched.get("_unavailable_http_status"), _http
+        if before not in GONE_HTTP or not enriched.get("gone_at"):       # the first time the site answers so
+            enriched["gone_at"] = time.time()
         return _set_pending_step(enriched, "listing_content_enrichment", False)
     if _http >= 500:
         logger.warning("event=listing_server_error HTTP %s — will retry later | url=%s",
@@ -407,7 +449,12 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
 
     if result.blocked or _http in (401, 403, 429):
         # A bot check page instead of the listing: nothing to read (and no sign of a sale), try again later.
-        logger.warning("[🔄] event=listing_fetch_blocked url=%s", normalized_url)
+        _refused[handler.site_name] = time.monotonic() + REFUSED_SECONDS
+        logger.warning("[🔄] event=listing_fetch_blocked url=%s next_try_hours=%d", normalized_url, REFUSED_SECONDS // 3600)
+        return _set_pending_step(enriched, "listing_content_enrichment", True)
+
+    if _http != 200:
+        logger.warning("[🔄] event=listing_no_page http_status=%s url=%s", _http, normalized_url)
         return _set_pending_step(enriched, "listing_content_enrichment", True)
 
     soup = BeautifulSoup(result.html, "html.parser")
@@ -419,15 +466,23 @@ def enrich_payload_from_listing(payload: dict, timeout_seconds: int = 30) -> dic
     for tag in soup(["script", "style", "noscript", "head", "nav", "footer"]):
         tag.decompose()
     _text_lower = soup.get_text(" ", strip=True).lower()
-    _sold_signals = [s.lower() for s in words("scout.page.sold")]
-    if any(s in _text_lower for s in _sold_signals):
-        logger.info("event=listing_sold_detected_in_content Marking as sold from page content | url=%s",
-                    normalized_url)
-        result_payload["listing_status"] = "sold"
+    # Is there a house on this page, without what was known before? A page it cannot read says nothing, neither gone nor alive.
+    alone = handler.enrich(BeautifulSoup(result.html, "html.parser"), {"url": normalized_url})
+    read = bool(alone.get("price") and alone.get("specs"))        # a price alone may be of a «similar homes» box
+    result_payload["_unavailable_http_status"] = 0
+    if read:
+        result_payload["house_read_at"] = time.time()
+        result_payload["gone_at"] = 0
+    if any(re.search(s, _text_lower) for s in words("scout.page.sold")):
+        logger.info("event=listing_sold_detected_in_content Marking as sold from page content | url=%s", normalized_url)
+        result_payload["listing_status"] = "sold"       # it leaves the page; only GONE_HTTP deletes a house, never words
+        if not read:        # no house on it: looked at again later
+            result_payload["gone_at"] = enriched.get("gone_at") or time.time()
 
     result_payload = _set_pending_step(
         result_payload, "listing_content_enrichment", False)
     # Backward-compatible cleanup of legacy marker when present.
     if "atlas_enriched" in result_payload:
         result_payload.pop("atlas_enriched", None)
+    result_payload["page_reader"] = PAGE_READER
     return result_payload

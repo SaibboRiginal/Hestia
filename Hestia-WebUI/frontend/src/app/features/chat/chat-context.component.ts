@@ -61,6 +61,8 @@ export class ChatContextService {
   readonly stats = signal<ContextStats | null>(null);
   readonly error = signal('');
   readonly pct = computed(() => Math.round(Math.min(100, this.stats()?.context_used_pct ?? 0)));
+  /** The size of the window was really read: before that there is no percentage to show. */
+  readonly known = computed(() => !!this.stats() && this.stats()!.window_source !== 'default');
   readonly dash = computed(() => { const c = 2 * Math.PI * 8; return `${(c * this.pct()) / 100} ${c}`; });
   readonly cachePct = computed(() => {
     const u = this.stats()?.session_usage;
@@ -111,13 +113,13 @@ export class ChatContextService {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button class="gauge" [class.warn]="ctx.pct() >= 70" [class.full]="ctx.pct() >= 90" (click)="press.emit()"
-            [title]="ctx.stats() ? ('Context: ' | tr) + ctx.pct() + ('% of ' | tr) + fmt(ctx.stats()!.context_window) + (' tokens' | tr) : ('Context' | tr)"
+            [title]="ctx.known() ? ('Context: ' | tr) + ctx.pct() + ('% of ' | tr) + fmt(ctx.stats()!.context_window) + (' tokens' | tr) : ('Context' | tr)"
             [attr.aria-label]="'Context and usage' | tr">
       <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
         <circle cx="10" cy="10" r="8" class="bg" />
         <circle cx="10" cy="10" r="8" class="fg" [attr.stroke-dasharray]="ctx.dash()" transform="rotate(-90 10 10)" />
       </svg>
-      <span>{{ ctx.stats() ? ctx.pct() + '%' : '—' }}</span>
+      <span>{{ ctx.known() ? ctx.pct() + '%' : '—' }}</span>
     </button>`,
   styles: [`
     :host { display: inline-flex; }
@@ -152,7 +154,7 @@ export class ChatGaugeComponent {
             </div>
           }
           <div class="sec">
-            <div class="row"><span>{{ "Context" | tr }}</span><b>{{ fmt(s.context_used_tokens) }} / {{ fmt(s.context_window) }} · {{ ctx.pct() }}%</b></div>
+            <div class="row"><span>{{ "Context" | tr }}</span><b>{{ fmt(s.context_used_tokens) }}@if (ctx.known()) { / {{ fmt(s.context_window) }} · {{ ctx.pct() }}% }</b></div>
             <div class="bar" role="img" [attr.aria-label]="('Context used: ' | tr) + ctx.pct() + '%'">
               @for (p of ctx.parts(); track p.id) { <i [attr.data-part]="p.id" [style.width.%]="p.share" [title]="p.label + ': ' + fmt(p.tokens)"></i> }
             </div>

@@ -4,7 +4,7 @@ import { tr } from '../i18n';
 
 /**
  * The one window over a page: modal on the computer, the whole screen on the phone. Event `close` (✕, Esc, a click
- * outside); the page sets `open`. Buttons go in the slot «footer».
+ * outside); the page sets `open`; `size` = lg, or photo for one picture as large as the screen. Buttons go in the slot «footer».
  *
  *   <hxk-dialog ?open=${this.asking} heading=${tr('What I look for')} @close=${() => (this.asking = false)}>
  *     … <hxk-button slot="footer" variant="primary" …>${tr('Save')}</hxk-button>
@@ -21,6 +21,7 @@ export class HxkDialog extends LitElement {
     .dlg { background: var(--surface-float, var(--surface)); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-3);
       width: min(560px, 100%); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; }
     :host([size=lg]) .dlg { width: min(720px, 100%); }
+    :host([size=photo]) .dlg { width: min(1280px, 100%); }
     header { display: flex; align-items: center; gap: 8px; padding: 14px 16px 10px 20px; }
     header h2 { flex: 1; font-size: 18px; }
     .x { background: none; border: 0; color: var(--text-3); cursor: pointer; border-radius: var(--radius-sm); padding: 4px; line-height: 0; }

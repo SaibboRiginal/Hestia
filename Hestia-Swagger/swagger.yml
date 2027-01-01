@@ -296,6 +296,7 @@ components:
         status:
           type: string
           default: active
+        replace: {type: boolean, default: false, description: "The payload takes the place of the stored one instead of being merged"}
         payload:
           type: object
           additionalProperties: true
@@ -3639,6 +3640,30 @@ paths:
       responses:
         "200": {description: "OK"}
 
+  /api/gateway/maps/around:
+    post:
+      tags: [Hecate]
+      summary: "The real way (car, foot) from a point to the given places and to the nearest supermarket, pharmacy, station, gym, hospital (OpenStreetMap, kept)"
+      servers:
+        - url: http://localhost:19003
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [lat, lon], properties: {lat: {type: number}, lon: {type: number}, places: {type: array, items: {type: object, required: [lat, lon], properties: {id: {type: string}, lat: {type: number}, lon: {type: number}}}}}}
+      responses:
+        "200": {description: "{complete, places[], services[]}"}
+
+  /api/gateway/maps/find:
+    get:
+      tags: [Hecate]
+      summary: "The position of an address, to the street number"
+      servers:
+        - url: http://localhost:19003
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string}}
+      responses:
+        "200": {description: "{status: ok|not_found, lat, lon, label}"}
+
   /api/gateway/garmin/status:
     get:
       tags: [Hecate]
@@ -4066,6 +4091,7 @@ paths:
               properties:
                 id: {type: string, description: Mail id}
                 text: {type: string}
+                why: {type: string, description: "Why it is written, in one line: shown to the owner on the card, never sent"}
       responses:
         "200": {description: "{status: waiting_confirmation, sent: false, message}"}
         "503": {description: No answer prepared}
@@ -4108,6 +4134,9 @@ paths:
                 reply_to:
                   type: string
                   description: Id of the mail answered (address, subject and conversation come from it)
+                why:
+                  type: string
+                  description: "Why it is written, in one line: shown to the owner on the card, never sent"
       responses:
         "200":
           description: "{status: waiting_confirmation, sent: false, message}"
@@ -7929,6 +7958,19 @@ paths:
       responses:
         "200": {description: "{status: started, trigger: user}"}
 
+  /api/scout/house:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_house: everything known of one house (facts, text, what the owner said of it, the assistant's opinion)"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [house], properties: {house: {type: string, description: link of the listing}}}
+      responses:
+        "200": {description: "{status, house, link, mark, visit_at, facts, what_you_think} or {status: error, message}"}
+
   /api/scout/mark:
     post:
       tags: [Scout]
@@ -7945,8 +7987,144 @@ paths:
                 house: {type: string, description: link of the listing}
                 mark: {type: string, enum: [favorite, discarded, none]}
                 visit_at: {type: string, description: "ISO 8601, or none"}
+                note: {type: string, description: what the owner says of this house; empty takes it away}
       responses:
         "200": {description: "{status, house, mark, visit_at}"}
+
+  /api/scout/unread-pages:
+    post:
+      tags: [Scout]
+      summary: "Agenda (every half hour): the listings whose page nobody could open are read when Atlas answers again"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{status: started|busy|nothing|atlas_away|off, waiting}"}
+
+  /api/scout/opened-page:
+    post:
+      tags: [Scout]
+      summary: "A listing the owner opened in their own browser, handed over by Atlas: its house is completed or joins the list"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [url], properties: {url: {type: string}, html: {type: string}, status: {type: integer, description: "What the site answered; 404 and 410 = the listing is gone, no html needed"}}}
+      responses:
+        "200": {description: "{status: started, house} or {status: left_out, why: rental | nothing | gone, message}"}
+        "503": {description: Archive not reachable}
+        "422": {description: Not a listing of a known site}
+
+  /api/scout/pins:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_pin_set: put or change a pin of the owner on the map of the houses"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}, address: {type: string}, icon: {type: string, description: One emoji}, new_name: {type: string}}}
+      responses:
+        "200": {description: "{status, pin, icon, address, new} or {status: error, message}"}
+
+  /api/scout/pins/remove:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_pin_remove: take a pin off the map"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [name], properties: {name: {type: string}}}
+      responses:
+        "200": {description: "{status, removed} or {status: error, message, pins}"}
+
+  /api/ui/pins:
+    post:
+      tags: [Scout]
+      summary: "Put or change a pin (empty id = a new one). The pins are the owner's saved places"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {id: {type: string}, name: {type: string}, icon: {type: string}, address: {type: string}, kind: {type: string, enum: [home, work, other]}, lat: {type: number}, lon: {type: number}}}
+      responses:
+        "200": {description: "The pins"}
+
+  /api/ui/pins/{pin_id}:
+    parameters:
+      - {name: pin_id, in: path, required: true, schema: {type: string}}
+    delete:
+      tags: [Scout]
+      summary: "Take a pin away"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "The pins"}
+
+  /api/ui/roads:
+    put:
+      tags: [Scout]
+      summary: "Real distances on or off (setting scout.roads.enabled): positions go to free OpenStreetMap services"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [on], properties: {on: {type: boolean}}}
+      responses:
+        "200": {description: "{on}"}
+
+  /api/ui/listings/{key}/roads:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Scout]
+      summary: "The real way from the house to the pins and to the nearest important services"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{state: ok|off|no_position|error, complete, places[{name, icon, lat, lon, car{km, min}, foot{km, min}}], services[]}"}
+
+  /api/scout/tastes:
+    post:
+      tags: [Scout]
+      summary: "MCP tool scout_taste: what counts for the owner in a house; without side it only reads"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {about: {type: string}, side: {type: string, enum: [plus, minus, neutral, forget]}}}
+      responses:
+        "200": {description: "{status, tastes{plus[], minus[], neutral[]}} or {status: error, message}"}
+
+  /api/ui/tastes:
+    put:
+      tags: [Scout]
+      summary: "What counts for the owner in a house, for the opinion on every house (empty side = forget it)"
+      servers:
+        - url: http://localhost:19006
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [about], properties: {about: {type: string, maxLength: 40}, side: {type: string, enum: [plus, minus, neutral, ""]}}}
+      responses:
+        "200": {description: "{plus[], minus[], neutral[]}"}
+
+  /api/ui/listings/{key}/opinion:
+    parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+    get:
+      tags: [Scout]
+      summary: "What the assistant thinks of the house, kept while its facts stay; thinking = ask again in some seconds"
+      servers:
+        - url: http://localhost:19006
+      responses:
+        "200": {description: "{state: ok|thinking|error, short, for[{text, about}], against[{text, about}], doubts[], ask[], opinion, message}; thinking can carry the opinion of before"}
 
   /api/ui/overview:
     get:
@@ -7955,7 +8133,7 @@ paths:
       servers:
         - url: http://localhost:19006
       responses:
-        "200": {description: "{todo, just_right, favorite, visit, outside, discarded, today, today_kept, wish, places}"}
+        "200": {description: "{todo, just_right, favorite, visit, outside, discarded, today, today_kept, wish, places, pin_icons, roads}"}
 
   /api/ui/wish:
     put:
@@ -8055,6 +8233,7 @@ paths:
               type: object
               properties:
                 flag: {type: string, enum: ["", favorite, discarded]}
+                note: {type: string, maxLength: 1500, description: "what the owner says of this house; empty takes it away"}
                 status: {type: string, enum: [available, in_negotiation, investment_occupied, sold, unknown]}
       responses:
         "200": {description: updated listing}
@@ -10870,7 +11049,7 @@ paths:
     post:
       tags: [Hercules]
       summary: "Log sets from text: \"bench 80x8, 80x8; pull-ups 8, 7\""
-      description: "A weight can have the comma: `squat 82,5x8, 80x8`; `8,7,6` is three sets of repetitions. Body `{text, session_id?, date?}`: with `date` the sets become a finished workout of that day, never the one in progress."
+      description: "A weight can have the comma: `squat 82,5x8, 80x8`; `8,7,6` is three sets of repetitions; `4x8 60kg` and `60 kg 4x8` are read as `60x8x4`; a sentence with bare numbers comes back in `unknown`. Body `{text, session_id?, date?}`: with `date` the sets become a finished workout of that day, never the one in progress."
       servers:
         - url: http://localhost:19019
       responses:
@@ -12705,6 +12884,23 @@ paths:
       responses:
         "200": {description: "{reused, access_id, client_id, redirect_uri, code_challenge, scope, tools, name, expires_days, resource, expires_at}"}
         "404": {description: Unknown code}
+
+  /api/fetch/opened:
+    post:
+      tags: [Atlas]
+      summary: "A page the owner opened in their own browser, handed over by the extension of this computer"
+      servers:
+        - url: http://localhost:19030
+          description: Atlas (on the host PC)
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, required: [url], properties: {url: {type: string}, html: {type: string}, status: {type: integer, description: "What the site answered; 404 and 410 need no html"}}}
+      responses:
+        "200": {description: "{status: started | left_out | check, message}"}
+        "403": {description: Only the extension of this computer}
+        "422": {description: Not a site Hestia reads}
+        "502": {description: Hestia did not take the page}
 
   /api/web/search:
     get:

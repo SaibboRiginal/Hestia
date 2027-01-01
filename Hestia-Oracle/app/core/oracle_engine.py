@@ -1787,7 +1787,9 @@ class OracleEngine:
         usage = llm_stats.session_usage(session_id)
         measured = int(usage.get("last_prompt_tokens") or 0)
         used_tokens = measured or total_tokens
-        pct = min(100.0, 100.0 * used_tokens / _window) if _window else 0.0
+        # A window not read yet is only a starting value: it must not tell the owner that the chat is full.
+        unread = active.get("window_source") == "default"
+        pct = min(100.0, 100.0 * used_tokens / _window) if _window and not unread else 0.0
 
         # What the prompt is made of. Measured parts are scaled so they add up to the reported size.
         parts = {k: int(v or 0) for k, v in (usage.get("breakdown") or {}).items()}
@@ -1811,7 +1813,7 @@ class OracleEngine:
         return {
             "context_window": _window,
             "window_source": active.get("window_source", ""),
-            "over_window": bool(_window and used_tokens > _window),
+            "over_window": bool(_window and not unread and used_tokens > _window),
             "breakdown": breakdown,
             "breakdown_measured": part_sum > 0,
             "history_messages": len(history_data) if isinstance(history_data, list) else 0,
