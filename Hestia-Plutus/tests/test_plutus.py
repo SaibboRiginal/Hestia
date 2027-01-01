@@ -297,6 +297,13 @@ def test_process_mail_idempotent(pl):
     assert pl.process_mail(_mail("mail:finance:g2", "Novità", "Scopri le offerte"))["status"] == "ignored"
 
 
+def test_mail_that_needs_a_model_waits_without_asking(pl):
+    asked = []
+    pl.llm = lambda prompt: asked.append(prompt)
+    mail = _mail("mail:finance:g9", "Il tuo pagamento", "Formato che il parser non conosce")
+    assert pl.process_mail(mail, ask=False)["status"] == "later" and asked == []
+
+
 def test_process_mail_oracle_fallback(pl):
     pl.llm = lambda prompt: '{"kind": "payment", "amount": 7.5, "currency": "EUR", "merchant": "Bar Esempio", "txn_id": ""}'
     out = pl.process_mail(_mail("mail:finance:g3", "Il tuo pagamento", "Formato che il parser non conosce"))

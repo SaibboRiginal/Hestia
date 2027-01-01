@@ -20,6 +20,7 @@ from uuid import uuid4
 
 import requests
 
+from .situation import Situation, facts as situation_facts
 from .consolidator import CONSOLIDATION_WINDOW_DEFAULT, MemoryConsolidator
 from .observer import Observer
 from .reflection import LifeReflection, local_day
@@ -43,6 +44,7 @@ from .strategist import Strategist
 from .recap import EVENING_AT, EVENING_FLEX, JOB_EVENING, RecapComposer
 from .today import TodayView
 from hestia_common.errors import why
+from hestia_common.model_pause import ModelPause
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 TaskLifecycleStore = import_shared_symbol(
@@ -183,6 +185,12 @@ class AthenaRuntime:
         self._forge_titles: set[str] = set()
         self._setting_day = ""
         self._setting_keys: set[str] = set()
+        self._situation = Situation()
+        # Nobody asked for these: when no model answers they come back later and later, never at every round.
+        self._thinking_pause = ModelPause("athena.thinking")
+        self._memory_pause = ModelPause("athena.consolidation", most=3600)       # these two live in a window of two hours
+        self._reflection_pause = ModelPause("athena.reflection", most=3600)
+        self._model_answered = False
         self._day_state = DayState(self.hub_api_url, self._day_fields, self._take_day_fields)
 
     def _day_fields(self) -> dict[str, Any]:
@@ -190,7 +198,7 @@ class AthenaRuntime:
             return {"forge_day": self._forge_day, "forge_titles": sorted(self._forge_titles),
                     "setting_day": self._setting_day, "setting_keys": sorted(self._setting_keys),
                     "consolidation": self._consolidation_ran_today, "consolidated": dict(self._consolidated),
-                    "skills": self._skill_curation_ran_today, "reflection": self._reflection_ran_today, "path": self.today.kept()}
+                    "skills": self._skill_curation_ran_today, "reflection": self._reflection_ran_today, "thoughts": self._situation.kept(), "path": self.today.kept()}
 
     def _take_day_fields(self, kept: dict[str, Any]) -> None:
         with self._lock:
@@ -200,6 +208,7 @@ class AthenaRuntime:
             self._consolidated = dict(kept.get("consolidated") or {})
             self._skill_curation_ran_today = str(kept.get("skills") or "")
             self._reflection_ran_today = str(kept.get("reflection") or "")
+            self._situation.take_kept(kept.get("thoughts") or {})
             self.today.take_kept(kept.get("path") or {})
 
     # ── Central settings (Themis): read at use time, so changes apply live ──
@@ -651,6 +660,8 @@ class AthenaRuntime:
             return []
 
         candidates = self.strategist.reason(observation)
+        self._model_answered = candidates is not None
+        (self._thinking_pause.answered if self._model_answered else self._thinking_pause.failed)()
         if not candidates:
             logger.info(
                 "event=strategist_no_candidates "
@@ -953,7 +964,7 @@ class AthenaRuntime:
         # ── Daily memory consolidation (runs once per day during window) ───
         today = datetime.now().strftime("%Y-%m-%d")
         heavy_ok = self._heavy_allowed()
-        if (self._consolidation_ran_today != today and heavy_ok and
+        if (self._consolidation_ran_today != today and heavy_ok and not self._memory_pause.waiting() and
                 self._window_open(WINDOW_CONSOLIDATION, self.consolidator.should_run)):
             try:
                 sessions = self.consolidator.get_active_sessions()
@@ -975,8 +986,10 @@ class AthenaRuntime:
                         result.get("conflicts_detected", 0),
                     )
                 if missed:            # model or storage away: tried again while the window is open
-                    logger.warning("[🔄] event=consolidation_incomplete sessions=%d fallback=retry_next_cycle", missed)
+                    self._memory_pause.failed()
+                    logger.warning("[🔄] event=consolidation_incomplete sessions=%d fallback=retry_after_pause", missed)
                 else:
+                    self._memory_pause.answered()
                     self._consolidation_ran_today = today
                     self._consolidated = {}
             except Exception as exc:
@@ -1003,12 +1016,15 @@ class AthenaRuntime:
                 logger.warning("event=skill_curation_failed error=%s", exc)
 
         # ── Life reflection: once a day inside its window (before the evening recap) ──
-        if self._reflection_ran_today != local_day() and self._window_open(
+        if self._reflection_ran_today != local_day() and not self._reflection_pause.waiting() and self._window_open(
                 WINDOW_REFLECTION, lambda: REFLECTION_WINDOW_DEFAULT[0] <= datetime.now().hour < REFLECTION_WINDOW_DEFAULT[1]):
             if self._cycle_lock.acquire(blocking=False):
                 try:
-                    if not self._life_cycle("periodic", f"athena-life-{uuid4().hex[:10]}").get("error"):
-                        self._reflection_ran_today = local_day()      # model away = again while the window is open
+                    if self._life_cycle("periodic", f"athena-life-{uuid4().hex[:10]}").get("error"):
+                        self._reflection_pause.failed()               # model away = again while the window is open
+                    else:
+                        self._reflection_pause.answered()
+                        self._reflection_ran_today = local_day()
                 finally:
                     self._cycle_lock.release()
 
@@ -1019,6 +1035,8 @@ class AthenaRuntime:
                 self._thinking_paused_logged = True
             return
         self._thinking_paused_logged = False
+        if self._thinking_pause.waiting():
+            return
 
         if not self._cycle_lock.acquire(blocking=False):
             logger.info("event=thinking_cycle_skipped reason=cycle_running trigger=periodic")
@@ -1077,18 +1095,26 @@ class AthenaRuntime:
 
     def _thinking_cycle(self, trigger: str, run_trace_id: str) -> dict[str, Any]:
         """observe → think → gate → act → archive. Every candidate is kept in the record (accepted or discarded,
-        with the gate's reason and what happened to it)."""
+        with the gate's reason and what happened to it). On its own, a round that finds nothing new today ends after
+        looking: no model is asked and nothing is written (``situation``)."""
         t0 = time.perf_counter()
         retrospective = self._retrospective_snapshot()
 
         # Phase 1: Observe
         observation = self._observe()
+        now, day = situation_facts(observation), local_day()
+        if trigger == "periodic" and self.strategist.enabled and not self._situation.news(now, day):
+            logger.info("event=thinking_cycle_skipped reason=nothing_new facts=%d", len(now))
+            return {}
         observation.presence = self.presence.context_line()
 
         # Phase 2: Think (LLM via Oracle) — reported as a light activity of the assistant
         with self.presence.activity("athena.thinking", label=tr("{assistant} thinks"), load="light", resource="gpu",
                                     ttl_seconds=900):
+            self._model_answered = False
             scored = self._think_all(observation, retrospective)
+        if self._model_answered:
+            self._situation.thought(now, day)
         candidates = [c for c in scored if c.accepted]
 
         # Track the cycle
@@ -1467,7 +1493,7 @@ class AthenaRuntime:
         score = self.score(request.signals)
         accepted = score >= self.emit_threshold
 
-        candidates = self.strategist.reason(observation) if request.summary else []
+        candidates = (self.strategist.reason(observation) or []) if request.summary else []
         scored_candidates: list[ActionCandidate] = []
         for c in candidates:
             scored_candidates.append(self._gate(c))

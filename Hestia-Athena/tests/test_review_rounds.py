@@ -51,6 +51,9 @@ def test_memory_of_the_night_is_tried_again_for_the_chats_the_model_missed():
             patch.object(rt, "_window_open", side_effect=lambda key, _f: key == "athena.consolidation"):
         rt._run_once()
         assert rt._consolidation_ran_today == ""
+        rt._run_once()                      # no model a moment ago: not asked again at once
+        assert rt.consolidator.consolidate.call_count == 2
+        rt._memory_pause._until = 0
         rt._run_once()
     assert rt._consolidation_ran_today and [c[0][0] for c in rt.consolidator.consolidate.call_args_list] == ["a", "b", "b"]
 

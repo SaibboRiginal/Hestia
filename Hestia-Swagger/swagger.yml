@@ -4725,7 +4725,7 @@ paths:
     post:
       tags: [Oracle]
       summary: Plain generation for services along a use case's chain (no classifier, no tools)
-      description: "A local chain step waits in Oracle's LLM bus (oracle.bus.local_workers workers). Priority from X-Hestia-Origin: level utente = chat, else background; promoted to chat while an owner turn waits for its tools. Cloud steps never wait."
+      description: "A local chain step waits in Oracle's LLM bus (oracle.bus.local_workers workers). Priority from X-Hestia-Origin: level utente = chat, else background; promoted to chat while an owner turn waits for its tools. Cloud steps never wait. 504 = the caller's wait (timeout_seconds of the Hub envelope) ended in line or between two models: the next one is not asked."
       servers:
         - url: http://localhost:19004
       requestBody:
@@ -14145,7 +14145,8 @@ paths:
       description: >
         Returns a time-ordered list of thinking cycles. Each record shows what
         Athena observed, what action candidates it considered, and what it
-        actually emitted. This is the audit trail for proactive cognition.
+        actually emitted. This is the audit trail for proactive cognition. A round on its own that finds nothing new
+        today leaves no record.
       servers:
         - url: http://localhost:19009
       parameters:

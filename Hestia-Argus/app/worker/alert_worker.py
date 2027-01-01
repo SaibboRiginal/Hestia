@@ -19,13 +19,16 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from core import argus_settings as cfg
 from core import hermes_client, oracle_client
 from schemas.reports import ServiceAlert
 from services import oracle_watch
+from hestia_common import i18n
 from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger(f"hestia_argus.{__name__}")
@@ -33,6 +36,11 @@ logger = logging.getLogger(f"hestia_argus.{__name__}")
 # fingerprint → last dispatched time
 _cooldown: dict[str, datetime] = {}
 _cooldown_lock = threading.Lock()
+
+# What was already told, in the same words: the same trouble an hour later costs no model call.
+_told: dict[str, tuple[float, str]] = {}
+TOLD_SECONDS = 24 * 3600
+_EVENT = re.compile(r"event=([a-z0-9_]+)")
 
 # Pending batch
 _pending: list[ServiceAlert] = []
@@ -133,6 +141,27 @@ def _area(service: str) -> str:
     return tr(module_label(service))
 
 
+def _trouble(a: ServiceAlert) -> str:
+    """The same trouble whatever its numbers, times and ids."""
+    event = _EVENT.search(a.message)
+    return f"{a.service}:{a.kind}:{a.level}:{event.group(1) if event else re.sub(r'[0-9]+', '#', a.message)[:200]}"
+
+
+def _tell(what: str, prompt: str) -> str:
+    """The text for the owner, written once a day per trouble and language. «» = no model now."""
+    key, now = f"{i18n.current()}:{what}", time.monotonic()
+    with _cooldown_lock:
+        for old in [k for k, (at, _) in _told.items() if now - at > TOLD_SECONDS]:
+            del _told[old]
+        if key in _told:
+            return _told[key][1]
+    text = "" if oracle_watch.is_offline() else (oracle_client.analyze(prompt, voice=True) or "").strip()
+    if text:
+        with _cooldown_lock:
+            _told[key] = (now, text)
+    return text
+
+
 def _narrate_batch(alerts: list[ServiceAlert]) -> str:
     """Ask Oracle for a plain summary in the owner's language; fall back to one line per area (no module names,
     no raw log lines: the owner reads it)."""
@@ -155,9 +184,9 @@ def _narrate_batch(alerts: list[ServiceAlert]) -> str:
         f"PROBLEMS:\n{raw}"
     )
 
-    narrated = "" if oracle_watch.is_offline() else oracle_client.analyze(prompt, voice=True)
-    if narrated and narrated.strip():
-        return narrated.strip()
+    narrated = _tell(" | ".join(sorted({_trouble(a) for a in alerts})), prompt)
+    if narrated:
+        return narrated
 
     # Fallback: one line per area (still a single message, not one per alert)
     by_area: dict[str, list[ServiceAlert]] = {}
@@ -220,8 +249,7 @@ def send_recovery(service: str) -> None:
     area = _area(service)
     prompt = (f"The part «{area}» of your own system works again. Tell the owner in one short line, plain words, "
               "no module or code names.")
-    narrated = "" if oracle_watch.is_offline() else oracle_client.analyze(prompt, voice=True)
-    text = narrated.strip() if narrated and narrated.strip() else tr("«{0}» works again.", area)
+    text = _tell(f"recovered:{service}", prompt) or tr("«{0}» works again.", area)
 
     hermes_client.publish_event(
         domain="system",

@@ -9,6 +9,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2026-12-31
 
+- The work she does on her own no longer uses up the models: she thinks with a model only about something new, waits longer and longer when none answers, and no longer throws away answers that arrive after 20 seconds; the memory of the night had only 8 seconds → `docs/work/2026-12-31-automatic-work-and-models/` [ext-chat]
 - A model downloaded from a page is told as downloaded: the check after it broke, so for every user of 1.2.0 each download ended as «failed» though the model was there → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
 - Google links again by itself from the site with an access of type «Web application» (it failed for every user of 1.2.0): the card tells the address to register and what to do if Google refuses it, then tries mail, calendar and Drive one by one and gives the button that switches on the one that is off; the page «Email» says it too instead of «not linked» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]
 - A key, token or password never leaves its field, neither when it is accepted nor when it is refused: one shared field with dots and eye, the result beside it, the last four characters once saved, emptied only by «Remove» → `docs/work/2026-12-31-faults-of-1-2-0/` [ext-chat]

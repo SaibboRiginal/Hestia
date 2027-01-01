@@ -224,11 +224,14 @@ class MemoryConsolidator:
             "- If nothing new, return empty arrays\n"
         ).format(history=history_text, existing=existing_text)
 
+        timeout = get_int(S.MEMORY_ORACLE_TIMEOUT)
         try:
             resp = requests.post(
                 f"{self._oracle_route}/api/llm/generate",
-                json={"prompt": prompt, "use_case": "athena.strategy"},  # chain chosen in Oracle → Models
-                timeout=get_int(S.MEMORY_ORACLE_TIMEOUT),
+                # the envelope carries the wait: a bare body gets the Hub's 8 seconds, whatever the setting says
+                json={"method": "POST", "headers": {}, "query": {}, "timeout_seconds": timeout,
+                      "body": {"prompt": prompt, "use_case": "athena.strategy"}},  # chain chosen in Oracle → Models
+                timeout=timeout + 4,
             )
             if resp.status_code == 200:
                 payload = resp.json()

@@ -323,7 +323,7 @@ Guarded remediation and coding executor.
 
 ### Hestia-Athena 🧭
 Proactive cognition and advisory strategy engine.
-- Runs periodic observe→think→score→act→archive loop.
+- Runs periodic observe→think→score→act→archive loop; the model is asked only for something new of today.
 - **Observer**: gathers system state via Hub routing (service health, entity domains, self-state).
 - **Strategist**: calls Oracle LLM for reasoning, generates structured action candidates (advisory, remediation, notification, maintenance).
 - **Relevance gate**: scores each candidate on urgency, usefulness, novelty, interruption_cost, confidence with retrospective boosting.
@@ -614,6 +614,17 @@ Although Hephaestus has core safety responsibilities, it operates as an executio
    only **propose** a deadline. Ports: Apollo 19022, Aphrodite 19023, Lares 19024, Hera 19025, Demeter 19026,
    Calliope 19027, Kairos 19028. Their WebUI plugin is declared with `kit.webui(...)` (bundle `ui/` built in the image,
    manifest + Hub capabilities, W7).
+
+### Automatic work and models
+
+Work that nobody asked for must not use up the models of the owner (2026-12-31: one loop, 369 useless attempts in three days):
+
+- it asks a model only when what it looks at has changed since its last answer;
+- when no model answers it comes back later and later (`hestia_common.model_pause.ModelPause`), never at its usual pace, and
+  in a list of things to read it stops at the first one nobody could read;
+- it gives the model at least a minute or two and sends its wait in the Hub envelope (`timeout_seconds`): a bare body gets
+  8 seconds. When the caller has given up, Oracle does not go on to the next model of the list;
+- what the owner asks for himself is always tried at once.
 
 ## Autonomous Remediation Contract
 

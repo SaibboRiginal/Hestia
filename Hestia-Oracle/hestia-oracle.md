@@ -67,6 +67,7 @@ Three object settings (Themis, live; edited on the page **Models**, below):
   `event=llm_bus_wait priority=… use_case=… waited_ms=…` when a call waited ≥ 0.5 s.
   Since `docs/work/2026-11-18-real-test-problems` (A): a call still in line when its caller gave up never runs
   (Hub header `X-Hestia-Deadline` → `llm_bus.Expired`, `/api/llm/generate` answers 504, log `[🔄] event=llm_bus_expired`);
+  the same when a model failed slowly and the caller is gone meanwhile: the next one is not asked (`llm_chain_stopped`);
   an owner turn that finds every worker busy with background work asks the newest one to stop (`[🔄]
   event=llm_bus_preempt`): an Ollama call made by a background thread is read as a stream (`universal_agent.ollama_post`)
   and its connection is closed, then the chain puts it back in line (`[🔄] event=llm_call_requeued`); other providers
