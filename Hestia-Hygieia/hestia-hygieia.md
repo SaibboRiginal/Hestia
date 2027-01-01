@@ -237,3 +237,5 @@ The recap no longer says what was not done or skipped.
 taken before the main one) and the state `returned`, which like `finished` stays in the history.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): the evening face step has a rank of +200 minutes in its part of the day, so it comes after dinner on the path.
+
+**2027-01-01, same shape as the supplements** (dossier `docs/work/2027-01-01-day-food-training`): a routine is a card with its products as pictures (`product.photo` in the steps of the plan), each one ticked with a tap, or «All done». The reason of a step that is not for today stays under it.

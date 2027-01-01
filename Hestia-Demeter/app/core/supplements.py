@@ -248,9 +248,9 @@ class Supplements:
                 "photo": s.get("photo_thumb") or s.get("photo")}
 
     def supplement_groups(self, day: date | None = None, rows: list[dict] | None = None) -> list[dict]:
-        """The groups of the day in order. ``done`` = the group was told (one tap), or every one of it is taken."""
+        """The groups of the day in order. ``done`` = something of it was taken: he often takes only one, and
+        what he left out is not asked again (it can still be ticked). A moment with nothing in it is not there at all."""
         day = day or self.today()
-        told = {r["id"] for r in self.store.all("intake_group") if r["data"].get("date") == day.isoformat()}
         groups: dict[str, dict] = {}
         for x in self.supplements_today(day) if rows is None else rows:
             if x.get("extra"):
@@ -262,7 +262,7 @@ class Supplements:
         out = []
         for g in groups.values():
             took = [x for x in g["items"] if x["taken"]]
-            out.append({**g, "taken": len(took), "done": len(took) == len(g["items"]) or bool(took) and f"{day}-{g['key']}" in told,
+            out.append({**g, "taken": len(took), "done": bool(took),
                         "at": max((x["at"] or "" for x in took), default="") or None})
         same = [g["title"] for g in out]
         for g in out:                                          # «Magnesium» in the morning and in the evening: say which one
