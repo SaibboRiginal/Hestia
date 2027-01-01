@@ -1,12 +1,13 @@
 """The owner's mail end to end (area ``mail`` of ``cloud_test.py flows``): an invented mailbox (``fake_gmail.py``) read by the real Hecate,
 sorted and joined by Iris, written by Expenses, then the page used like the owner does on computer, tablet and phone.
 
-Needs Hecate on the stand-in: start the stack with ``GOOGLE_API_URL=http://<docker gateway>:18082/`` in the environment. With a real model the
-sentences change, so only what does not depend on them is checked; the fake one answers with ``mail_samples.brain``.
+Needs Hecate on the stand-in: start the stack with ``GOOGLE_API_URL=http://<docker gateway>:18082/`` in the environment. The
+models are the fake one for the time of the flow (``mail_samples.brain``), then put back; ``MAIL_MODEL=real`` keeps those of the stack.
 """
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import threading
 import time
@@ -34,7 +35,25 @@ def _link_google(scopes: list[str]) -> None:
     subprocess.run(["docker", "restart", "hestia_hecate"], capture_output=True, timeout=90)
 
 
+CHAINS = "http://localhost:19016/api/settings/key/oracle.chains"
+
+
 def flow_mail(ctx: dict) -> None:
+    from flows import http
+    saved = http("GET", CHAINS)[1]
+    chains = saved.get("value") or saved.get("default") or {}
+    fake = {n: {**c, "steps": [{"provider": "ollama", "model": "nomic-embed-text" if n == "embedding" else "fake:latest"}]} for n, c in chains.items()}
+    real = os.environ.get("MAIL_MODEL") == "real"
+    if not real:
+        http("PUT", CHAINS, {"value": fake, "actor": "cloud-test"})
+    try:
+        _flow(ctx)
+    finally:
+        if not real:
+            http("PUT", CHAINS, {"value": chains, "actor": "cloud-test"})
+
+
+def _flow(ctx: dict) -> None:
     import sys
     from flows import SHOTS, WEBUI, Fail, _errors_on, api, browser, http, hub, need, step
     sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent))

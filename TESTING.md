@@ -81,7 +81,7 @@ python tools/cloud_test.py flows [area…]   # real user flows end to end (after
   by hand, read back, put back). What they find: `.cloud-test/flows/buttons.json`, `knobs.json`.
   `telegram` needs the bot on the stand-in: `python tools/cloud_test/fake_telegram.py &` (port 18081), then the telegram
   service started with `TELEGRAM_BOT_TOKEN=123456:FAKE ALLOWED_USER_ID=4242 TELEGRAM_API_URL=http://<docker gateway>:18081`. `TELEGRAM_ONLY="words of the button"` presses only those actions. `KNOBS_UNSEEN=1 … flows knobs` changes only the settings the last run did not reach.
-- `flows mail` (`fake_gmail.py`, `mail_samples.py`) needs Hecate started with `GOOGLE_API_URL=http://<docker gateway>:18082/`; the area starts the invented Gmail itself. The fake model answers as a good one: it tells nothing about the judgement of a real one.
+- `flows mail` (`fake_gmail.py`, `mail_samples.py`) needs Hecate started with `GOOGLE_API_URL=http://<docker gateway>:18082/`; the area starts the invented Gmail itself. The models are the fake one for the time of the flow, which answers as a good one: it tells nothing about the judgement of a real one (`MAIL_MODEL=real` keeps the stack's own).
   Chat steps use the fake LLM's scripted tools: a message with `#tool <name> {json}` makes it call that tool once.
 - Brain: `GEMINI_API_KEY` (or `ORACLE_KEY_GEMINI`) in the environment (cloud environment variable / Codespaces secret,
   never in the repo) → every Oracle chain except `embedding` becomes a Gemini chain of four models (Flash-Lite

@@ -183,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
         mark = re.search(r'boundary="?([^";]+)', self.headers["Content-Type"])[1]
         out = []
         for part in raw.decode().split(f"--{mark}")[1:-1]:
-            cid = re.search(r"Content-ID:\s*<(.+?)>", part, re.I)[1]
+            cid = next(line for line in part.splitlines() if line.lower().startswith("content-id:")).partition("<")[2].rstrip().removesuffix(">")
             method, url = re.search(r"^(GET|POST) (\S+)", part, re.M).groups()
             u = urllib.parse.urlsplit(url)
             status, body = self.box.answer(method, u.path, urllib.parse.parse_qs(u.query), {})

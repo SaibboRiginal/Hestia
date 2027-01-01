@@ -14,7 +14,6 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import re
 import threading
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -61,8 +60,10 @@ def fingerprint(rule: dict) -> str:
 
 def split_sender(header_from: str) -> tuple[str, str]:
     """(name, address). «service@shop.it <service@shop.it>» without quotes is read too: the standard reader refuses it."""
-    m = re.fullmatch(r"\s*(.*?)\s*<([^<>\s]+@[^<>\s]+)>\s*", header_from or "")
-    return (m[1].strip().strip('"'), m[2]) if m and "@" in m[1] else parseaddr(header_from or "")
+    raw = (header_from or "").strip()                        # by hand, not with a pattern: a stranger wrote it, however long
+    name, _, address = raw[:-1].rpartition("<") if raw.endswith(">") else ("", "", "")
+    plain = "@" in name and "@" in address and ">" not in address and len(address.split()) == 1 and address == address.strip()
+    return (name.strip().strip('"'), address) if plain else parseaddr(raw)
 
 
 def sender_address(header_from: str) -> str:
