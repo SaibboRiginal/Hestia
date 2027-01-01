@@ -28,6 +28,8 @@ export class HxkMail extends LitElement {
     .p { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13.5px; color: var(--text-2); margin-bottom: 10px; } .p span { flex: 1 1 200px; }
   `];
   constructor() { super(); this.mail = null; }
+  /** The characters of the site keep off what is being read. */
+  connectedCallback() { super.connectedCallback(); this.dataset.perch = 'read'; }
   disconnectedCallback() { super.disconnectedCallback(); this.sizer?.disconnect(); }
   private ask(always: boolean) { this.dispatchEvent(new CustomEvent('pictures', { detail: always })); }
   /** A mail drawn for a larger screen is made smaller, never cut; then the frame takes its height. */

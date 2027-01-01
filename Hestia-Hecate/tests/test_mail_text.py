@@ -45,6 +45,11 @@ def test_plain_mail_stays_and_code_sent_as_plain_is_read():
     assert mail_text.read("<p>Buongiorno a tutti voi quanti</p>", "") == "Buongiorno a tutti voi quanti"
 
 
+def test_a_link_that_hides_its_address_is_told():
+    page = mail_text.to_page('<p><a href="https://login.bad.example/x">www.mybank.example</a> <a href="https://www.shop.example/o">shop.example</a></p>')[0]
+    assert page.count("→") == 1 and "→ bad.example" in page
+
+
 class _Call:
     def __init__(self, log, name): self.log, self.name = log, name
     def __call__(self, **kw): self.log.append((self.name, kw)); return self
@@ -80,5 +85,6 @@ def test_read_archive_and_bin(box):
     for what in ("read", "archive", "trash", "untrash"):
         gateway.change(["a", "b"], what)
     names = [n for n, _ in gmail._service.log]
-    assert names == ["batchModify", "batchModify", "trash", "trash", "untrash", "untrash"] and "delete" not in names
+    assert names == ["batchModify", "batchModify", "trash", "trash", "untrash", "untrash", "batchModify"] and "delete" not in names
     assert gmail._service.log[0][1]["body"] == {"ids": ["a", "b"], "addLabelIds": [], "removeLabelIds": ["UNREAD"]}
+    assert gmail._service.log[-1][1]["body"]["addLabelIds"] == ["INBOX"]          # out of the bin it is seen again

@@ -82,6 +82,13 @@ def test_the_owner_sees_the_mail_drawn_and_it_becomes_read(letters, hub):
     assert "https://shop.example/x.png" in letters.open("a", look=True)["page"]
 
 
+def test_a_parcel_out_for_delivery_is_a_step_of_its_path():
+    t = {"id": "t", "mails": [{"id": "a", "stage": "shipped", "day": "2026-12-20"}, {"id": "b", "stage": "arriving", "day": "2026-12-22"}], "shipped_on": "2026-12-20", "expected": "2026-12-23"}
+    seen = Things.view(t)
+    assert seen["state"] == "arriving" and seen["path"][-1] == {"stage": "arriving", "on": "2026-12-23"}
+    assert [p["stage"] for p in Things.view({**t, "delivered_on": "2026-12-23"})["path"]] == ["shipped", "delivered"]
+
+
 # ── one purchase, many mails ─────────────────────────────────────────────────
 BODIES = {"o": "Order 4471-208 confirmed. Wool jumper, blue, M. Total 64,90 EUR", "p": "You paid 64,90 EUR to Nordia Payments GmbH", "s": "Order 4471-208 left. Parcel AB12345678",
           "d": "Parcel AB12345678 was delivered", "x": "You paid 64,90 EUR to Other Shop"}

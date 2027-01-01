@@ -40,7 +40,7 @@ export class IrisPurchases extends HestiaElement {
   render() {
     const all = this.items ?? [], here = all.filter(t => !this.space || t.space === this.space), coming = all.filter(t => ['ordered', 'shipped', 'arriving'].includes(t.state)).length;
     const title = coming ? coming === 1 ? tr('One parcel is on its way.') : tr('{0} parcels are on their way.', coming) : tr('Purchases and parcels');
-    return html`<div class="wrapper"><div class="top"><h1>${title}<small>${this.reading ? tr('I am still reading your emails…') : tr('I put together the emails that speak of the same purchase.')}</small></h1></div>
+    return html`<div class="wrapper"><div class="top" data-perch="off"><h1>${title}<small>${this.reading ? tr('I am still reading your emails…') : tr('I put together the emails that speak of the same purchase.')}</small></h1></div>
       ${all.length ? html`<div class="chips" role="group" aria-label=${tr('Which space')}><button aria-pressed=${!this.space} @click=${() => (this.space = '')}>${tr('pl.m::All')} <i>${all.length}</i></button>${Object.keys(SPACE).map(s => { const n = all.filter(t => t.space === s).length; return n ? html`<button aria-pressed=${this.space === s} @click=${() => (this.space = this.space === s ? '' : s)}>${tr(SPACE[s][0])} <i>${n}</i></button>` : nothing; })}</div>` : nothing}
       ${this.items === undefined ? html`<hxk-state kind="loading"></hxk-state>` : this.items === null ? html`<hxk-state kind="offline" @retry=${() => this.load()}></hxk-state>`
         : here.length ? html`<div class="scr">${here.map(t => this.card(t))}</div>` : html`<hxk-empty icon="bag" heading=${tr('No purchases in your emails.')}>${tr('When a shop or a courier writes to you, the order and its parcel appear here.')}</hxk-empty>`}</div>`;

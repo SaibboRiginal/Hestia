@@ -78,7 +78,11 @@ Adding a new data source = implementing this interface and registering the conne
 | `DELETE` | `/api/gateway/calendar/events/{id}` | Delete event on target provider |
 | `GET` | `/api/gateway/mail/status` | Gmail state (authorized, can_send, error) |
 | `GET` | `/api/gateway/email/messages` (alias `/api/gateway/mail/messages`) | Mail search: `q` = Gmail syntax, raw IMAP criteria (`FROM "x"`, translated for Gmail) or free text; `since` = ISO date; `limit`; `light=true` = headers and first words only. Gmail API (OAuth). Auth failure → `status=error`, `action_required=reauth_google` + Telegram notification |
-| `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID) |
+| `GET` | `/api/gateway/email/messages/{id}` | Single message (Gmail id or Message-ID): `body` = clean text; `html=true` adds the mail as it was made and its `files` |
+| `GET` | `/api/gateway/email/messages/{id}/files/{file}` | A file or picture of the mail `{data_b64, …}` |
+| `GET` | `/api/gateway/email/ids` | Every mail a search finds, however many, ids only, newest first (`q`, `since`) |
+| `POST` | `/api/gateway/email/headers` | `{ids}` (200 at most) → headers and first words |
+| `POST` | `/api/gateway/email/change` | `{ids, what: read\|unread\|archive\|inbox\|trash\|untrash}`; 409 when `gmail.modify` was not granted. Never a deletion for ever |
 | `POST` | `/api/gateway/email/send` (alias `/api/gateway/mail/send`) | Send via Gmail API (`gmail.send`) an email the owner approved: `{id, code}` of Iris' outbox, never a text (403 when not approved, 503 when Google is not linked) |
 | `POST` | `/api/gateway/mail/watch/run` | One mail check (history API) → new headers pushed to Iris; body `{trigger}` (agenda job `hecate.mail_watch`) |
 | `GET` | `/api/gateway/mail/watch` | Watcher state: agenda job, interval, cursor/last check/last error/pending, Pub/Sub push status |
@@ -293,7 +297,7 @@ Env holds only secrets, infrastructure and credential-bound deployment choices
 | `GOOGLE_REFRESH_TOKEN` · `GOOGLE_TOKEN_JSON` | — | Not needed (Connections → Google). Old lines written by hand are moved into the token file once, then emptied |
 | `GOOGLE_TOKEN_FILE` | `/code/data/google_token.json` | Persistent token cache (volume-mounted `data/` dir) |
 | `GOOGLE_OAUTH_REDIRECT_URI` | `http://localhost:19003/api/gateway/auth/callback/google` | Loopback redirect used by the OAuth flow |
-| `GOOGLE_OAUTH_SCOPES` | `calendar gmail.readonly gmail.send drive.file` (full URLs) | Space/comma separated scopes |
+| `GOOGLE_OAUTH_SCOPES` | `calendar gmail.readonly gmail.send gmail.modify drive.file` (full URLs) | Space/comma separated scopes |
 | `HECATE_KEY_GOOGLE_SERVICE_ACCOUNT` | — | A Google service account (base64 JSON), only when one was used before: an old `GOOGLE_CREDENTIALS_JSON` / `GOOGLE_SERVICE_ACCOUNT_JSON` line is moved here once, then emptied |
 | `HECATE_KEY_OUTLOOK_CLIENT_ID` · `_TENANT` · `_CLIENT_SECRET` | — | The Microsoft app, written by Hestia from Connections → Outlook (never by hand); sign-in token in `data/outlook_token.json` |
 | `GOOGLE_OAUTH_FLOW_MODE` | `redirect` | `redirect` (PKCE; any device with the Cloudflare tunnel, paste-URL fallback otherwise) or `device_code` (Desktop/TV clients only) |
@@ -362,7 +366,10 @@ reads the Hub registry (an empty cache is never taken as fresh, regression test 
 ### Mail (`providers/mail.py`)
 
 Gmail only, via the Google OAuth token (no IMAP, no app passwords): read with `gmail.readonly`, send with
-`gmail.send` (both in the default scopes — re-authorize Google once if the token predates them).
+`gmail.send`, read/unread, archive and bin with `gmail.modify` (all in the default scopes). A token from before 2027-01-01 has no
+`gmail.modify`: everything is read as before, `can_modify` is false and the Google card asks to link again once.
+The text given to models and modules is clean (`hestia_common.mail_text`): no code, no styles, no hidden characters.
+`GOOGLE_API_URL` (environment, empty = Google) points Hecate at the invented mailbox of the test bench.
 IMAP-style criteria (`FROM "x"`, `SUBJECT "y"`, `SINCE 01-Jan-2026`, `UNSEEN`) are translated to
 Gmail search. Auth failure → `status=error`, `action_required=reauth_google` + Telegram re-auth button.
 
@@ -376,7 +383,7 @@ The **only** place in Hestia that looks for new mail; no module polls mail (rule
   Concurrent triggers collapse (the running check runs once more).
 - Light check: Gmail **history API** from the stored `historyId` (`messageAdded`); nothing new = one tiny call, no
   search, no body, no LLM. Cursor + state in `HECATE_MAIL_WATCH_STATE` (`data/mail_watch.json`).
-- First run (no cursor) only initialises the cursor: old mail is not pushed (modules use Iris backfill for that).
+- First run (no cursor) initialises the cursor and rings Iris with no mails (`source: first`): she reads the last month on her own.
 - New messages → **headers only** (`id, message_id, thread_id, subject, from, to, date, snippet, labels`) →
   `POST route/iris/api/email/incoming {messages, source}`. Iris decides who gets what.
 - Iris unreachable → cursor **kept**, ids saved as `pending` and offered again at the next check (nothing lost).

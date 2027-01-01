@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from dispatch import Dispatcher, fingerprint, gmail_query, header_match, sender_matches
+from dispatch import Dispatcher, fingerprint, gmail_query, header_match, sender_matches, split_sender
 
 
 class FakeHub:
@@ -32,13 +32,15 @@ class FakeHub:
         if service == "hecate" and path.startswith("api/gateway/email/messages/"):
             gid = path.rsplit("/", 1)[1]
             return (200, {"message": self.mails[gid]}) if gid in self.mails else (404, {})
-        if service == "hecate" and path == "api/gateway/email/messages":
+        if service == "hecate" and path == "api/gateway/email/headers":
+            return 200, {"messages": [self.mails[i] for i in body["ids"] if i in self.mails]}
+        if service == "hecate" and path in ("api/gateway/email/messages", "api/gateway/email/ids"):
             self.searches.append(query["q"])
             q = query["q"].lower()
             hits = [m for m in self.mails.values() if any(tok in m["from"].lower() for tok in
                                                           q.replace("from:(", "").replace(")", "").split(" or "))
                     or "paypal" in q and "paypal" in m["from"]]
-            return 200, {"status": "ok", "messages": hits}
+            return 200, {"status": "ok", "messages": hits, "ids": [m["id"] for m in reversed(hits)]}
         self.rings.append((service, path, body))
         return 200, {"status": "ok"}
 
@@ -69,6 +71,12 @@ def d(hub):
 
 @pytest.mark.unit
 class TestMatching:
+    def test_an_address_as_name_without_quotes_is_read(self):
+        """PayPal writes so, and its mails reached nobody."""
+        raw = "service@paypal.it <service@paypal.it>"
+        assert split_sender(raw) == ("service@paypal.it", "service@paypal.it") and header_match(PLUTUS, {"from": raw, "subject": "x"})
+        assert split_sender('"Anna B." <anna@example.it>') == ("Anna B.", "anna@example.it")
+
     def test_sender_address_and_domain(self):
         assert sender_matches("a@idealista.it", ["idealista.it"])
         assert sender_matches("x@mail.idealista.it", ["@idealista.it"])
@@ -168,9 +176,26 @@ class TestSubscriptions:
         started = []
         monkeypatch.setattr("dispatch.threading.Thread",
                             lambda target, args, **kw: type("T", (), {"start": lambda self: started.append(args)})())
-        assert disp.register("plutus", [PLUTUS])["backfill"] == ["paypal"]
-        assert disp.register("plutus", [{**PLUTUS, "title": "renamed"}])["backfill"] == []
+        rule = {**PLUTUS, "backfill_days": 7}
+        assert disp.register("plutus", [rule])["backfill"] == ["paypal"]
         assert started == [("plutus:paypal",)]
+        disp.backfill("plutus:paypal")
+        assert disp.register("plutus", [{**rule, "title": "renamed"}])["backfill"] == []
+        assert disp.register("plutus", [{**rule, "backfill_days": 31}])["backfill"] == ["paypal"]      # further back than before
+
+    def test_past_mails_stay_owed_until_the_mailbox_was_read(self, hub, monkeypatch):
+        """Google linked after the rule was told: the first month was lost for ever."""
+        monkeypatch.setattr("dispatch.threading.Thread", lambda target, args, **kw: type("T", (), {"start": lambda self: target(*args)})())
+        hub.mails = {str(i): mail(str(i), "PayPal <service@paypal.it>", "Receipt") for i in range(120)}
+        hub.down = {"hecate"}
+        disp = Dispatcher(hub)
+        disp.register("plutus", [{**PLUTUS, "backfill_days": 31}])
+        assert not hub.raw and hub.store["plutus:paypal"]["data"]["owed"] == 31
+        hub.down = set()
+        again = Dispatcher(hub)                                   # restarted meanwhile
+        assert again.catch_up() == 1 and len(hub.raw) == 120      # all of them, not only the first page
+        assert list(hub.raw)[0] == "mail:finance:0"               # oldest first
+        assert again.catch_up() == 0 and hub.store["plutus:paypal"]["data"]["owed"] == 0
 
 
 @pytest.mark.api

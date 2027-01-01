@@ -833,3 +833,13 @@ And of `fitness_fix_set` (correct a set).
 
 **2027-01-01 (short names of the exercises)**: `locales/*/words.json`, `hercules.exercise.<slug>`, has the names people use
 alone («bench», «row», «curl», «rematore»), each on one exercise only.
+
+## Mails: text, drawing, shops (2027-01-01, dossier `docs/work/2027-01-01-mail-and-expenses`)
+
+- `hestia_common.mail_text`: `read(plain, html)` = the clean text a person reads (for models and modules); `to_page(html, pictures, inline)` =
+  `(document, remote pictures left out)`, the mail as it was made without scripts, forms, frames or anything asked outside; a link that shows
+  one address and opens another says where it goes.
+- `hestia_common.shops`: `shop_name`, `same_shop`, `norm_merchant`, one way to recognise a shop.
+- `mail_client`: `mail_rule(html=…, things=…)`; `MailClient.read([read_result(record, ok, why)])` tells Iris which mails were read well.
+- SDK: `hxk-mail` (a mail, in a frame without scripts), `hxk-path` (steps of a purchase), `fromMail(host, ref)` («the email I read it in»),
+  `hxk-dialog size="screen"`.

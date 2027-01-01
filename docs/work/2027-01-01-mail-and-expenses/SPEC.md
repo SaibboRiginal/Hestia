@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 1.0 |
+| **Version** | 1.1 |
 | **Source** | user via external chat (2026-12-25, 2026-12-31, go on 2027-01-01) |
 | **Status** | In progress |
 
@@ -62,9 +62,16 @@ delivered, with what was inside, counted once on the day it was bought.
 ### 3.5 The first month, and after an absence
 - First time: the last 30 days. Afterwards from the last mail read, however many they are, in one go.
 
-### 3.6 The page
-Drawings first, more versions, the owner picks. List and mail scroll on their own, the mail closes, groups close, nothing covers
-the text.
+### 3.6 The page (owner's pick of the drawings, 2027-01-01)
+- **B is the normal state**: one long list; the mail opens over it. **A is the pin**: pinned, it stays beside the list until it is let go.
+- **Phone**: the mail covers the whole screen at once, from below (`hxk-dialog size="screen"`, the window of the whole site, no second one).
+- **C is a place of its own**, «Purchases and parcels»: the mails gathered by purchase, with the space they concern.
+- List and mail scroll on their own; the ✕ closes; several are chosen at once; nothing covers the mail; the characters keep off
+  (`data-perch="read"`).
+
+### 3.7 Trying it without a real mailbox
+`tools/cloud_test.py flows mail`: an invented Gmail (`fake_gmail.py`) read by the real Hecate through `GOOGLE_API_URL`; the fake model
+answers what a good one would (`mail_samples.brain`). The judgement of a real model is not measured by it.
 
 ## 4. New feature checklist (`docs/MARKO-RULES.md`)
 1. Real job for the owner: understand his mail and his money without deciphering.

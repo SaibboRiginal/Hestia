@@ -127,6 +127,15 @@ def test_a_house_the_model_forgot_is_stored_from_the_email():
     assert out["address"] == "Via Lecco 9, Monza"
 
 
+def test_a_house_keeps_the_first_email_it_was_seen_in(monkeypatch):
+    monkeypatch.setattr("worker.runner.enrich_payload_geolocation", lambda payload, _g: payload)
+    w = _worker()
+    w.enable_listing_enrichment, w.new_houses = False, 0
+    assert w._store_house(A, {"url": A, "price": 1}, None, tell=False, mail="m1")
+    assert w._store_house(A, {"url": A, "price": 1}, {"payload": {"from_mail": "m1"}}, tell=False, mail="m2")
+    assert w.vault.saved[0]["payload"]["from_mail"] == "m1" and w.vault.saved[1]["payload"].get("from_mail") != "m2"
+
+
 # ── an email that arrives during a cycle is read at its end ──────────────────
 def test_a_call_during_a_cycle_runs_it_again(monkeypatch):
     import main
