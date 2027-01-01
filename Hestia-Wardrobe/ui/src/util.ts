@@ -8,7 +8,7 @@ export interface Vocab { key: string; label: string; hidden?: boolean; order?: n
 export interface Meta {
   kinds: Record<string, string>; seasons: Record<string, string>; statuses: Record<string, string>;
   conditions: Record<string, string>; slots: Record<string, string>; look: Record<string, string>; collection_types: Record<string, string>;
-  vocabularies: Record<string, Vocab[]>; today: string; season: string; currency: string; goal: any;
+  vocabularies: Record<string, Vocab[]>; today: string; season: string; currency: string; goal: any; wash_times?: Record<string, number>;
 }
 
 let _meta: Promise<Meta | null> | null = null;

@@ -153,7 +153,7 @@ class Wardrobe:
         return {"kinds": domain.KINDS, "seasons": domain.SEASONS, "statuses": domain.STATUSES, "conditions": domain.CONDITIONS,
                 "slots": domain.SLOTS, "look": domain.LOOK, "collection_types": domain.COLLECTION_TYPES, "vocabularies": self.vocabularies(),
                 "today": self.today().isoformat(), "season": season_of(self.today()),
-                "currency": self.currency(), "goal": self.goal_progress()}
+                "currency": self.currency(), "goal": self.goal_progress(), "wash_times": wash.TIMES}
 
     # ── shared lookups ─────────────────────────────────────────────────────
     def _pieces_raw(self) -> list[dict]:

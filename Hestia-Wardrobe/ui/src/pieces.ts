@@ -274,7 +274,7 @@ export class WardrobePiece extends WardrobeElement {
           ${washing(p) || p.status === 'laundry' ? html`<div class="card dirty"><hxk-icon name="refresh" size="17" tone="info"></hxk-icon><span class="grow">${washing(p) || tr('In the laundry')}</span>
             <hxk-button size="sm" variant=${p.wash?.state === 'worn' ? 'default' : 'primary'} icon="check" @click=${() => washed(this.host, [p.id], () => this.load())}>${tr("Washed")}</hxk-button></div>` : nothing}
           <hxk-stat .items=${[
-            { label: tr('Marked worn'), value: p.wear_count || 0, unit: tr('times'), hint: p.last_worn ? relDays(p.last_worn) : tr('optional') },
+            { label: tr('Marked worn'), value: p.wear_count || 0, unit: p.wear_count === 1 ? tr('alt::time') : tr('times'), hint: p.last_worn ? relDays(p.last_worn) : tr('optional') },
             ...(p.cost_per_wear ? [{ label: tr('Cost per use'), value: money(p.cost_per_wear, cur) }] : []),
             { label: tr('Outfit'), value: p.outfits?.length || 0 },
           ]}></hxk-stat>
@@ -291,7 +291,7 @@ export class WardrobePiece extends WardrobeElement {
           ${p.outfits?.length ? html`<div class="card col"><h3>${tr("In the outfits")}</h3><div class="tiles" style="--tile:140px">${p.outfits.map((o: any) =>
               this.outfitTile(o, o.instead_of ? html`<span class="small muted">${tr('instead of {0}', o.instead_of)}</span>` : nothing))}</div></div>` : nothing}
           ${(p.twins || []).filter((t: any) => t.outfits.length).map((t: any) => html`<div class="card col"><h3>${tr('The same model in another colour')}</h3>
-            <span class="small">${tr('{0} is in these outfits. This one can go there too.', named(t))}</span>
+            <span class="small">${tr('«{0}» is in these outfits. This one can go there too.', named(t))}</span>
             <div class="tiles" style="--tile:140px">${t.outfits.map((o: any) => html`<div class="col" style="gap:6px">${this.outfitTile(o)}
               <hxk-button size="sm" icon="plus" @click=${() => this.join(o, t)}>${tr('Put it here too')}</hxk-button></div>`)}</div></div>`)}
           ${p.wears?.length ? html`<div class="card col"><h3>${tr("Marked worn")}</h3><div class="chips">${p.wears.map((w: any) => html`<span class="pill">${dayLabel(w.date)}</span>`)}</div></div>` : nothing}

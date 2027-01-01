@@ -159,7 +159,7 @@ export class WardrobeOutfits extends WardrobeElement {
 export class WardrobeOutfit extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, o: { state: true }, editing: { state: true }, day: { state: true }, busy: { state: true },
                         swap: { state: true }, or: { state: true }, all: { state: true } };
-  /** `swap`: what is worn today in the place of an item; `or`: the item whose alternatives are being chosen. */
+  /** `swap`: what is worn today in the place of an item; `or`: the item whose alternatives are being chosen (`*` = still to say which). */
   declare swap: Record<string, string>; declare or: string; declare all: any[] | undefined;
   declare o: any; declare editing: boolean; declare day: string; declare busy: string;
   static styles = [...WardrobeElement.styles, wardrobeStyles, talkStyles, css`
@@ -238,10 +238,11 @@ export class WardrobeOutfit extends WardrobeElement {
     return html`<div><a class="need1" href=${this.host.link('items/' + on.id)} @click=${open(this.host, 'items/' + on.id)}><span class="ph">${img(this.host, on.photo, '')}</span>${branded(on)}<small>${state}</small></a>
       <div class="ors">${p.alternatives?.length ? html`${[p, ...p.alternatives].map((a: any) => html`<button aria-pressed=${a.id === on.id} title=${named(a)} aria-label=${tr('Wear {0}', named(a))}
           @click=${() => (this.swap = { ...this.swap, [p.id]: a.id === p.id ? '' : a.id })}>${img(this.host, a.photo, '')}</button>`)}` : nothing}
-        <button title=${tr('What else goes here')} aria-label=${tr('What else goes here')} aria-pressed=${this.or === p.id} @click=${() => this.openOr(p.id)}><hxk-icon name="plus" size="15"></hxk-icon></button></div></div>`;
+        ${this.or ? html`<button title=${tr('What else goes here')} aria-label=${tr('What else goes here')} aria-pressed=${this.or === p.id} @click=${() => this.openOr(p.id)}><hxk-icon name="plus" size="15"></hxk-icon></button>` : nothing}</div></div>`;
   }
   private orList() {
     const p = this.o.pieces.find((x: any) => x.id === this.or);
+    if (this.or === '*') return html`<span class="small muted">${tr('Press + under an item and choose what can take its place.')}</span>`;
     if (!p) return nothing;
     const mine = new Set(this.o.pieces.map((x: any) => x.id)), chosen = new Set((p.alternatives || []).map((a: any) => a.id));
     const like = this.all?.find(x => x.id === p.id);
@@ -265,7 +266,7 @@ export class WardrobeOutfit extends WardrobeElement {
     if (o === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
     if (o === null) return html`<div class="page"><hxk-state kind="empty" text=${tr("Outfit not found.")}></hxk-state></div>`;
     const wornToday = o.last_worn === localDay(), w = o.weather || {}, look = o.look || {};
-    const worn = o.wear_count ? tr("recorded {0} times · last {1}", o.wear_count, relDays(o.last_worn)) : '';
+    const worn = o.wear_count ? `${plural(o.wear_count, 'time worn', 'times worn')} · ${tr('last {0}', relDays(o.last_worn))}` : '';
     return html`<div class="page">
       <hxk-hero kicker=${[tr('Wardrobe'), ...(o.seasons?.length < 4 ? o.seasons.map((k: string) => m?.seasons[k]) : [])].join(' · ')} heading=${o.name}
         sub=${!o.complete ? tr("Some items are no longer there or were given away: edit the items of the outfit.") : worn}>
@@ -286,7 +287,8 @@ export class WardrobeOutfit extends WardrobeElement {
             <div class="card"><h2>${tr('What you need')}</h2>
               <div class="need">${o.pieces.map((p: any) => this.need(p))}</div>${this.orList()}
               <div class="row wrap"><hxk-button variant=${wornToday ? 'default' : 'primary'} icon="check" @click=${() => markWorn(this.host, o, '', () => this.load(), this.worn)}>${wornToday ? tr('Worn today') : tr("I'll wear this")}</hxk-button>
-                <hxk-button @click=${() => (this.editing = true)}>${tr('Change an item')}</hxk-button></div></div>`}
+                <hxk-button @click=${() => (this.editing = true)}>${tr('Change an item')}</hxk-button>
+                <hxk-button variant="ghost" icon="plus" @click=${() => (this.or ? (this.or = '') : void this.openOr('*'))}>${tr('Add an alternative')}</hxk-button></div></div>`}
           <div class="card"><h2>${tr('When to wear it')}</h2><div class="chips">${vocabOptions(m, 'occasion').map(v => html`<button class="chip" aria-pressed=${(o.occasions || []).includes(v.key)} @click=${() => this.toggle('occasions', v.key)}>${v.label}</button>`)}</div></div>
           ${(o.near || []).map((n: any) => html`<button class="card near" @click=${() => this.host.navigate('outfit/' + n.id)}>
             <span class="thumb">${n.cover ? html`<img src=${photo(this.host, n.cover)} alt="">` : html`<hxk-icon name="shirt"></hxk-icon>`}</span>

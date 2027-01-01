@@ -11728,7 +11728,7 @@ paths:
   /api/wardrobe/pieces:
     get:
       tags: [Wardrobe]
-      summary: "Pieces with filters kind (comma list), category, status, season, style, occasion, color, q, favorite, not_worn_days, sort recent|name|worn|least_worn|last_worn"
+      summary: "Pieces with filters kind (comma list), category, status (also `to_wash`), season, style, occasion, color, q, favorite, not_worn_days, sort recent|name|worn|least_worn|last_worn"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11777,6 +11777,15 @@ paths:
       responses:
         "200": {description: OK}
 
+  /api/wardrobe/pieces/washed:
+    post:
+      tags: [Wardrobe]
+      summary: "{ids} are clean again, from now (out of the laundry too); the answer carries `undo`, and {undo} sent back takes it back"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
   /api/wardrobe/pieces/bulk:
     post:
       tags: [Wardrobe]
@@ -11789,7 +11798,7 @@ paths:
   /api/wardrobe/pieces/{id}:
     get:
       tags: [Wardrobe]
-      summary: "Piece with usage (wear_count, last_worn, cost_per_wear), outfits and marks"
+      summary: "Piece with usage (wear_count, last_worn, cost_per_wear), wash {state, uses, limit}, outfits (`instead_of` = it goes there in the place of another), twins (same model in another colour, with outfits) and marks"
       servers:
         - url: http://localhost:19017
       responses:
@@ -11891,6 +11900,15 @@ paths:
     delete:
       tags: [Wardrobe]
       summary: "Archive (default) or delete with hard=true"
+      servers:
+        - url: http://localhost:19017
+      responses:
+        "200": {description: OK}
+
+  /api/wardrobe/outfits/{id}/alternatives:
+    post:
+      tags: [Wardrobe]
+      summary: "{for, piece_id, remove?}: an item that can take the place of item `for` in this outfit"
       servers:
         - url: http://localhost:19017
       responses:

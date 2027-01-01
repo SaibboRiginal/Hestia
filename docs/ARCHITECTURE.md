@@ -453,7 +453,7 @@ with goals, what to do today, diary per body area, stats, shopping list (`selfca
 Wardrobe domain module (port 19017): pieces, accessories, outfits, deterministic «What should I wear» with reasons,
 status (laundry, lent…), occasional «Worn» marks with an optional goal, packing lists, stats. Rows in Archive
 `wardrobe-store`, photo bytes in Archive `blobs`; photo recognition only through Oracle; reminders through the agenda
-and Hermes (off by default). Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
+and Hermes (off by default). Items are clean, worn or to wash by their «Worn» marks; an outfit can hold items in the place of others. Details: `Hestia-Wardrobe/hestia-wardrobe.md`.
 
 ### Hestia-Plutus 💶
 Expenses module «Expenses» (port 19020, domain `finance`, `finance_*` tools): transactions, categories and learned rules,
