@@ -835,6 +835,9 @@ Dossier `docs/work/2026-10-10-oracle-local-context/`. Settings group **Contesto*
   With no video memory left (a game, a video program) it says «ready», keeps the line open and never answers: its answers
   are read in pieces, and no first piece in 20 s plus the time to read the question (`_first_piece_sec`) = `Silent`: the
   next model answers and Strata rests two minutes (`llm_chains.rest`), like a computer that is off.
+  A model that gets stuck on the same words (Muse did it for 55 minutes) is stopped after about 2,000 characters
+  (`agents/providers/endless.py`, every provider read in pieces) and no answer lasts more than ten minutes from its first
+  piece (`ANSWER_SEC`): the next model answers and the stuck one rests two minutes.
 - **Type `llamacpp`** (brainstorm D17, `agents/providers/llamacpp.py`) — llama-server with **slots and saved
   context**: default provider `llamacpp` = `http://hestia_llamacpp:8080/v1` (compose service `llamacpp`, profile
   `llamacpp`, off by default). Each chat session gets its own slot (`id_slot`, LRU over
