@@ -22,10 +22,11 @@ export class HygieiaToday extends HestiaElement {
   private live = true;
   static styles = [...HestiaElement.styles, talkStyles, hygieiaStyles, careStyles, css`
     .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 18px; align-items: start; } .colm { display: grid; gap: 16px; min-width: 0; }
-    .rh { display: flex; gap: 13px; align-items: center; margin-bottom: 8px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rh b { display: block; font-size: 17px; line-height: 1.25; overflow-wrap: anywhere; } .rh small { color: var(--text-2); } .rh.shut { margin: 0; } .rh span:last-child { min-width: 0; }
-    .st { display: flex; align-items: center; gap: 4px; } .tick { display: flex; align-items: center; gap: 12px; padding: 8px 0; flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-    .tick small { display: block; color: var(--text-2); font-size: 13.5px; } .tick > span:last-child { min-width: 0; overflow-wrap: anywhere; } .no { opacity: .6; }
-    .o { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--border-strong); flex: none; color: transparent; } [aria-checked=true] .o { background: var(--success); border-color: var(--success); color: #fff; }
+    .rh { display: flex; gap: 13px; align-items: center; min-height: 48px; margin-bottom: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .rh b { display: block; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; } .rh small { color: var(--text-2); } .rh.shut { margin: 0; } .rh .w { flex: 1; min-width: 0; }
+    .k { position: relative; width: 48px; height: 48px; border-radius: 15px; color: #fff; background: var(--c); } .ok { position: absolute; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; color: #fff; background: var(--success); } .k .ok { right: -6px; top: -6px; border: 2px solid var(--surface); }
+    .who { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 12px; } .st { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+    .sy { position: relative; flex: 1; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 10px 5px; border: 1.5px solid var(--border); border-radius: 17px; background: none; color: inherit; font: 500 13.5px/1.2 var(--font-sans); text-align: center; cursor: pointer; overflow-wrap: anywhere; } .sy[aria-checked=true] { border-color: var(--success); background: color-mix(in srgb, var(--success) 9%, transparent); } .sy:focus-visible { outline: 3px solid var(--focus-ring); }
+    .sy .pic { width: 46px; border-radius: 14px; color: var(--c); background: color-mix(in srgb, var(--c) 14%, var(--surface)); } .sy .pic img { object-fit: contain; background: #fff; } .sy .ok { right: 6px; top: 6px; } .sy small { display: block; color: var(--text-2); font-weight: 400; font-size: 12.5px; margin-top: 2px; } .no { opacity: .55; border-style: dashed; }
     .end + .end { margin-top: 16px; } .end b { display: block; }
     @media (max-width: 860px) { .now { order: -1; } }`];
   constructor() { super(); this.plan = undefined; this.alerts = []; this.open = ''; this.busy = ''; this.date = today(); this.adhoc = false; this.products = null; this.q = ''; this.beat = 0; }
@@ -151,8 +152,10 @@ export class HygieiaToday extends HestiaElement {
   private step(r: any, s: any) {
     const key = `${r.routine_id}:${s.step_id}`, left = timers[key] ? (timers[key] - Date.now()) / 1000 : 0, off = !s.include && !s.done;
     const why = [s.reason || (s.include ? '' : STEP_STATE[s.state] || ''), s.include && s.cadence ? s.hint : '', s.amount, s.optional ? tr('optional') : '', s.note, ...(s.include ? s.warnings || [] : [])].filter(Boolean).join(' · ');
-    return html`<div class="st"><button class="tick ${off ? 'no' : ''}" role="checkbox" aria-checked=${!!s.done} ?disabled=${this.busy === r.routine_id} @click=${() => this.tick(r, s.step_id, !s.done)}>
-        <span class="o"><hxk-icon name="check" size="14"></hxk-icon></span><span>${s.label}${why ? html`<small>${why}</small>` : nothing}</span></button>
+    const p = s.product;
+    return html`<div class="st"><button class="sy ${off ? 'no' : ''}" role="checkbox" aria-checked=${!!s.done} ?disabled=${this.busy === r.routine_id} @click=${() => this.tick(r, s.step_id, !s.done)}>
+        <span class="pic">${p?.photo ? html`<img alt="" loading="lazy" src=${this.host.image(`${API}/products/${p.id}/photo?size=thumb&v=${p.photo}`)}>` : html`<hxk-icon name="drop" size="20"></hxk-icon>`}</span>${s.done ? html`<span class="ok"><hxk-icon name="check" size="12"></hxk-icon></span>` : nothing}
+        <span>${s.label}${why ? html`<small>${why}</small>` : nothing}</span></button>
       ${s.wait_seconds && this.now && !off ? (left > 0 ? html`<hxk-button size="sm" variant="ghost" icon="timer" @click=${() => { delete timers[key]; this.beat = Date.now(); }}>${secs(left)}</hxk-button>`
         : html`<hxk-button size="sm" variant="ghost" icon="timer" title=${tr('Start the wait before the next step')} @click=${() => this.wait(key, s.wait_seconds)}>${secs(s.wait_seconds)}</hxk-button>`) : nothing}</div>`;
   }
@@ -160,9 +163,10 @@ export class HygieiaToday extends HestiaElement {
     const [name, colour] = LOOK[r.slot] ?? LOOK.anytime, shown = (this.active(r) && !r.skipped_id) || this.open === r.routine_id;
     const at = r.complete && r.done_at ? new Date(r.done_at).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) : '';
     const sub = r.complete ? (this.now && at ? tr('done at {0}', at) : tr('all done')) : r.skipped_id ? tr('skipped today') : this.active(r) ? (r.minutes ? r.minutes === 1 ? tr('one minute') : tr('about {0} minutes', r.minutes) : r.hint) : r.reason || r.hint || tr('when you want');
-    return html`<div class="card"><button class="rh ${shown ? '' : 'shut'}" aria-expanded=${shown} @click=${() => shown && this.open !== r.routine_id ? this.host.navigate('routine/' + r.routine_id) : (this.open = shown ? '' : r.routine_id)}>
-        <span class="k" style="--c:var(--cal-${colour})"><hxk-icon name=${name} size="20"></hxk-icon></span><span><b>${r.name}</b><small>${sub}</small></span></button>
-      ${shown ? html`${r.steps.map((s: any) => this.step(r, s))}
+    return html`<div class="card" style="--c:var(--cal-${colour})"><button class="rh ${shown ? '' : 'shut'}" aria-expanded=${shown} @click=${() => shown && this.open !== r.routine_id ? this.host.navigate('routine/' + r.routine_id) : (this.open = shown ? '' : r.routine_id)}>
+        <span class="k"><hxk-icon name=${name} size="23"></hxk-icon>${r.complete ? html`<span class="ok"><hxk-icon name="check" size="12"></hxk-icon></span>` : nothing}</span><span class="w"><b>${r.name}</b><small>${sub}</small></span>
+        <hxk-icon name=${shown && this.open !== r.routine_id ? 'chevron-right' : shown ? 'chevron-up' : 'chevron-down'} size="18" tone="muted"></hxk-icon></button>
+      ${shown ? html`${r.steps.length ? html`<div class="who">${r.steps.map((s: any) => this.step(r, s))}</div>` : nothing}
         ${r.complete && r.steps.length ? nothing : html`<div class="acts">${r.steps.length ? html`<hxk-button variant="primary" ?loading=${this.busy === r.routine_id} @click=${() => this.tick(r, '*', true)}>${tr('All done')}</hxk-button>`
           : html`<hxk-button variant=${r.log_id ? 'default' : 'primary'} @click=${() => this.whole(r)}>${r.log_id ? tr('Undo') : tr('f::Done')}</hxk-button><hxk-button @click=${() => this.host.navigate('routine/' + r.routine_id)}>${tr('Add the steps')}</hxk-button>`}
           ${r.log_id ? nothing : r.skipped_id === WAITS ? nothing : r.skipped_id ? html`<hxk-button @click=${() => this.unskip(r.skipped_id)}>${tr("I'm not skipping it")}</hxk-button>` : html`<hxk-button @click=${() => this.skip(r)}>${r.slot === 'evening' && this.now ? tr("Not tonight") : tr('Not today')}</hxk-button>`}</div>`}` : nothing}</div>`;

@@ -537,7 +537,7 @@ def pull(model: str, provider: str = "ollama", url: str = "", use: str = "") -> 
     provider = provider or "ollama"
     base = _own_base(provider, url)
     if not base:
-        return {"ok": False, "detail": tr("No Ollama to download it with.")}
+        return {"ok": False, "detail": tr("The program that downloads the models is missing.")}
     job_id = f"ollama:{model}" if provider == "ollama" else f"ollama@{provider}:{model}"
     try:
         rows = requests.get(f"{base}/api/tags", timeout=5).json().get("models") or []
@@ -579,7 +579,7 @@ def _unsuited(base: str, model: str, use: str) -> str:
             return ""
         if resp.status_code >= 400:
             logger.warning("event=llm_setup_model_does_not_start model=%s error=%s", model, resp.text[:200])
-            return tr("{0} is downloaded, but Ollama cannot start it: choose another one.", model)
+            return tr("{0} is downloaded, but it does not start on this computer: choose another one.", model)
     return ""
 
 
@@ -607,11 +607,11 @@ def _run_pull(job) -> None:
                 if "space" in low:
                     raise DownloadError(tr("The disk is full: free some space or choose a smaller model."), final=True)
                 if "newer version" in low:
-                    raise DownloadError(tr("{0} needs a newer Ollama: update it, then try again.", model), final=True)
+                    raise DownloadError(tr("{0} needs a newer version of the program that runs the models: update it, then try again.", model), final=True)
                 if "location header" in low:           # Hugging Face answers without the address of the file
                     raise DownloadError(tr("Hugging Face does not say where the file of {0} is: choose another version of it.", model), final=True)
                 if any(w in low for w in ("not found", "manifest", "not exist", "not available")):
-                    raise DownloadError(tr("{0} is not in the Ollama library: if you created it (Modelfile) or it comes from elsewhere, load it into Ollama and choose that.", model), final=True)
+                    raise DownloadError(tr("{0} cannot be downloaded from here: if you created it or it comes from elsewhere, load it into the program that runs the models and choose it there.", model), final=True)
                 logger.warning("event=llm_setup_pull_refused model=%s error=%s", model, text[:200])
                 raise DownloadError(failures.why(text, "Hugging Face" if model.startswith("hf.co/") else "ollama.com").text)
             if data.get("total") and data.get("digest"):
@@ -627,7 +627,7 @@ def _run_pull(job) -> None:
                 if why:
                     raise DownloadError(why, final=True)
                 return
-    raise DownloadError(tr("Ollama stopped half way: what has arrived is kept."))
+    raise DownloadError(tr("The download stopped half way: what has arrived is kept."))
 
 
 def _remove_model(job) -> None:

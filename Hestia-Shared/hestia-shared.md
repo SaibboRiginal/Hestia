@@ -603,6 +603,7 @@ modules by it). A failure, or a finished download over 200 MB, goes to Notifiche
 ## Wave 1 helpers (dossier `docs/work/2026-10-24-whole-cindy-brainstorm`)
 - `hestia_common.file_kinds`: `mime_of(name, declared)` = the type to treat a file as (the extension decides when the declared one says too little), `readable(mime)` = the assistant can read it. One list for chat, Documents page and Telegram.
 - `hestia_common.product_page`: `read(html, url)` = what the page of a shop declares (name, brand, colour, material, price, pictures, visible text), `is_public(url)` = an address of the internet, never of the home network. Used by Atlas and Wardrobe.
+- `hxk-dialog` (webui-sdk) is the one window of the site: on the phone it covers the whole screen and closes with a pull down. The wardrobe's first page shows the outfits of an item in it.
 - `hestia_common.prices`: what a thing cost over time (`clean_prices`, `add_price`: it grows only when price or shop change) and where it is sold (`clean_links`,
   `is_link`), the same rows in every module that keeps things bought; the pages draw them with `bought()` of the SDK.
 - `hestia_common.typed_numbers.typed_number(text)`: a number as a person writes it («82,5», «350.000 €», «1.250,50») → float, `None`
@@ -836,3 +837,9 @@ alone («bench», «row», «curl», «rematore»), each on one exercise only.
 
 **2027-01-01** (dossier `docs/work/2027-01-01-everything-from-the-page`): Italian of the page `/secure` and of the file that makes a computer trust the
 safe address. That file is a Windows program: `SecureController.Say` takes the characters with a meaning there out of a translation.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): the note of the «Updates» page speaks of the other computers, without Docker and Ollama.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): messages say what happened without naming Docker or Ollama; the name of the program stays only where the owner chooses it.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): Italian text of the supplements page. No library change.

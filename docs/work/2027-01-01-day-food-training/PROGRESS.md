@@ -17,4 +17,4 @@
 - [x] Docs, tests, real run, PR
 
 ## C — after his choice among the three pictures
-- [ ] The look he picks for the supplements page, and the self care routine in the same shape
+- [x] The look he picked (A: groups, with each product ticked on its own as in C; nothing shown for an empty moment) for the supplements page, and the self care routine in the same shape
