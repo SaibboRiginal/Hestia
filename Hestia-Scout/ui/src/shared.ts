@@ -40,8 +40,8 @@ export interface ListingDetail extends Listing {
   availability: string | null; usable_surface_m2: number | null; land_m2: number | null; price_max: number | null; heating_expenses: string | null;
   plans: string[]; videos: string[]; surfaces: { name: string; surface_m2: number | null; floor: string | null }[];
   lift: boolean | null; points: Check[]; ask: string[]; message: string;
-  contract: string | null; ownership: string | null; occupancy: string | null; garage: string | true | null; balconies: string | true | null;
-  terrace: string | true | null; garden: string | true | null; cellar: string | true | null; windows?: string; works_done?: string;
+  contract: string | null; ownership: string | null; occupancy: string | null; garage: string | boolean | null; balconies: string | boolean | null;
+  terrace: string | boolean | null; garden: string | boolean | null; cellar: string | boolean | null; windows?: string; works_done?: string;
   /** What comes from the text of the listing, not from its data: field → the words it was read from. */
   read: Record<string, string>; missing: string[]; text_read: boolean; tastes: Tastes;
   /** What the owner said of this house, written down by the assistant. */

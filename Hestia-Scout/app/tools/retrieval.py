@@ -3,6 +3,7 @@ from typing import Any, Optional
 
 import requests
 
+from domain.house_facts import specs_of
 from domain.places import in_place
 from core.archive_client import ArchiveDown
 from domain.wish import has_all, has_words, money
@@ -30,8 +31,7 @@ class ScoutRetrievalService:
         return str(value or "").strip().lower()
 
     def _compact_entity(self, entity: dict) -> dict:
-        specs = entity.get("specs") if isinstance(
-            entity.get("specs"), dict) else {}
+        specs = specs_of(entity)
         location = entity.get("location") if isinstance(
             entity.get("location"), dict) else {}
         energy = entity.get("energy") if isinstance(entity.get("energy"), dict) else {}
@@ -287,7 +287,7 @@ class ScoutRetrievalService:
                     and str(e.get("listing_status") or "").strip().lower() != "sold"]
 
         if req.must:
-            entities = [e for e in entities if has_all(e.get("specs") if isinstance(e.get("specs"), dict) else {}, req.must)]
+            entities = [e for e in entities if has_all(specs_of(e), req.must)]
 
         center_geo = None
         if req.city:

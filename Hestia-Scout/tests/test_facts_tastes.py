@@ -275,6 +275,25 @@ def test_a_no_in_the_rows_is_an_answer_and_nothing_is_told_twice():
             + "".join(f"<div><dt>{k}</dt><dd>{v}</dd></div>" for k, v in rows.items()) + "</dl>")
     got = _house(ImmobiliareSiteHandler(), html, IMM).model_dump(mode="json")
     view = detail_view({"entity_id": IMM, "payload": {**got, "characteristics": rows}})
-    assert view["lift"] is False and view["terrace"] == "No" and view["balconies"] and not {"lift", "terrace", "balconies"} & set(view["missing"])
+    assert view["lift"] is False and view["terrace"] is False and view["balconies"] and not {"lift", "terrace", "balconies"} & set(view["missing"])
     assert view["characteristics"] == {"Portiere": "Mezza giornata", "Riscaldamento": "Gas naturale"}       # it says more than the field
     assert view["property_type"] == "Trilocale" and view["agent"] == "" and view["features"] == ["Mansarda", "Fibra ottica", "Classe immobile media"]
+
+
+@pytest.mark.parametrize("rows, balcony, parking, without", [
+    ({"Box, posti auto": "No", "Terrazzo": "No", "Balcone": "No"}, False, False, ["balcony", "parking"]),
+    ({"Box, posti auto": "1 in garage", "Terrazzo": "Sì"}, True, True, []),
+    ({"Terrazzo": "No"}, False, False, []),                                  # nothing on the balcony or the garage: to be asked
+])
+def test_garage_and_terrace_told_only_in_the_rows(rows, balcony, parking, without):
+    from domain.house_facts import specs_of
+    from domain.wish import Wish, facts_of, has_all, judge
+    from ui_api import detail_view
+    payload = {"url": IMM, "title": "Trilocale", "characteristics": rows}
+    view = detail_view({"entity_id": IMM, "payload": payload})
+    assert (view["balcony"], view["parking"], view["without"]) == (balcony, parking, without)
+    assert view["garage"] == (False if without else rows.get("Box, posti auto"))
+    states = ["yes" if there else "no" if name in without else "ask" for name, there in (("balcony", balcony), ("parking", parking))]
+    wish = Wish(must=["balcony", "parking"])
+    assert [c["state"] for c in judge(view, payload, wish)["checks"]] == [c["state"] for c in judge(facts_of(payload), payload, wish)["checks"]] == states
+    assert has_all(specs_of(payload), ["balcony", "parking"]) is (balcony and parking)

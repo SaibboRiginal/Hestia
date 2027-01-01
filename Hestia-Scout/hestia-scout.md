@@ -454,3 +454,4 @@ answers Atlas with its check is left alone for six hours (`REFUSED_SECONDS`), th
 **In the page (2027-01-01)**: «Hide» on every card, row and listing, «Hidden» to see them again; closed sections show their main facts;
 «Let's talk about this house» is the site's chat (`host.chat`) with one conversation for each house; on the map a touch on a shop or a pin
 opens Google Maps, and the chosen house has its own button.
+Balcony and parking come from `domain/house_facts.py` (`things_of`, `specs_of`): specs, rows and text together; «No» is an answer, silence is a question.

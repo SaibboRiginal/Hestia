@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.5 |
+| **Version** | 3.6 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -149,7 +149,8 @@ The owner tried the real site and the page (2026-12-31 and 2027-01-01).
 - **Immobiliare.it for real**: a real listing opened in the owner's own Edge arrived through the extension and was read whole:
   price, rooms, floor, energy, costs, agency, photos, plans, text. Nothing about the browser is disguised.
 - **A «No» is an answer**: «Lift: No», «Terrace: No» are shown as no, not as «not stated» and not asked to the agency. A row that
-  a field of the page says already is not repeated; a row that says more stays.
+  a field of the page says already is not repeated; a row that says more stays. Balcony and parking are read in one place
+  (`house_facts.things_of`) for the page, the comparison with what the owner looks for and the assistant's search: there, not there, or not said.
 - **Hide** is a button with its word on every card, map row and listing; «Hidden» in the side bar and in the list shows them, with
   «Put it back». The page never deletes them.
 - **Closed sections speak**: two columns of tiles with a coloured icon and what matters (facts, energy class, minutes, for and

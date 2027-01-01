@@ -35,6 +35,34 @@ def rows_of(payload: dict) -> dict[str, str]:
     return {str(k): str(v) for k, v in rows.items()} if isinstance(rows, dict) else {}
 
 
+def _no(value) -> bool:
+    return value is False or isinstance(value, str) and none_value(value)
+
+
+# what the owner can ask for → (field of the stored specs, fields of the page that say it)
+THINGS = {"balcony": ("balcony_or_terrace", ("balconies", "terrace")), "parking": ("garage_or_parking", ("garage",))}
+
+
+def things_of(payload: dict) -> dict[str, bool | None]:
+    """{balcony, parking}: True = some part of the listing says it is there, False = it says there is none, None = nobody says."""
+    specs, extras = (payload.get(k) if isinstance(payload.get(k), dict) else {} for k in ("specs", "extras"))
+    rows, text, out = rows_of(payload), from_text(payload), {}
+    for thing, (flag, fields) in THINGS.items():
+        said = {name: [v for k, v in rows.items() if has(LINES[name], k.lower())] + ([text[name]["value"]] if name in text else []) for name in fields}
+        if thing == "parking" and extras.get("parking_details"):
+            said["garage"].append(extras["parking_details"])
+        there = bool(specs.get(flag)) or any(not _no(v) for values in said.values() for v in values)
+        out[thing] = True if there else False if all(said.values()) else None
+    return out
+
+
+def specs_of(payload: dict) -> dict:
+    """The stored specs, with what only the rows or the text of the listing say: search, comparison and page read the same."""
+    specs = payload.get("specs") if isinstance(payload.get("specs"), dict) else {}
+    found = {THINGS[name][0]: True for name, there in things_of(payload).items() if there}
+    return {**specs, **found}
+
+
 def says_no(payload: dict, label: str) -> bool:
     return any(has(label, k.lower()) and none_value(v) for k, v in rows_of(payload).items())
 
@@ -75,6 +103,9 @@ def complete(view: dict, payload: dict) -> dict:
         if name and _empty(out.get(name)):
             out[name] = True if yes_value(value) else value
 
+    for name in ("balconies", "terrace", "garden", "garage", "cellar"):
+        out[name] = False if _no(out.get(name)) else out.get(name)          # a word for «no» is not a thing it has
+
     out["read"] = dict(view.get("read") or {})
     for name, found in from_text(payload).items():
         if _empty(out.get(name)):
@@ -91,4 +122,4 @@ def complete(view: dict, payload: dict) -> dict:
     return out
 
 
-__all__ = ["complete", "from_text", "rows_left", "says_no"]
+__all__ = ["complete", "from_text", "rows_left", "says_no", "specs_of", "things_of"]

@@ -34,7 +34,7 @@ from domain.listing_status import ListingStatus
 from domain.places import city_of
 from domain import opinion as opinions
 from domain.kinds import alike, at_auction, kind_of, not_shown_yet
-from domain.house_facts import complete, from_text, rows_left, says_no
+from domain.house_facts import complete, from_text, rows_left, says_no, things_of
 from domain.wish import MUSTS, Wish, ground_floor, judge, money, no_lift
 from worker.sites.labels import has
 from worker.text_facts import text_to_read
@@ -167,7 +167,7 @@ def to_view(record: dict) -> dict:
     lines = [str(f) for f in (p.get("additional_features") or [])]
     energy = p.get("energy") if isinstance(p.get("energy"), dict) else {}
     title = str(p.get("title") or "")
-    text = from_text(p)
+    text, things = from_text(p), things_of(p)
     lift = True if specs.get("elevator") else False if no_lift(specs.get("floor")) or any(no_lift(f) for f in lines) or says_no(p, "elevator") else None
     read = {"lift": text["lift"]["quote"]} if lift is None and "lift" in text else {}
     lift = text["lift"]["value"] if read else lift
@@ -187,8 +187,8 @@ def to_view(record: dict) -> dict:
         "elevator": lift is True,
         "lift": lift, "read": read,
         "kind": kind_of(title, specs.get("property_type")),
-        "balcony": bool(specs.get("balcony_or_terrace") or text.get("balconies") or text.get("terrace")),
-        "parking": bool(specs.get("garage_or_parking") or text.get("garage")),
+        "balcony": things["balcony"] is True, "parking": things["parking"] is True,
+        "without": [name for name, there in things.items() if there is False],       # the listing says there is none
         "image": image,
         "status": status,
         "status_label": tr(STATUS_LABELS[status]),     # shown as is on the badge: owner's language
@@ -340,7 +340,7 @@ def advice(v: dict) -> dict:
         (house, tr("the state of the roof and of the structure")), (house, tr("water, electricity, gas and drains connected")),
         (house, tr("building papers in order and what can be built")), (house and v.get("land_m2"), tr("the exact land included")),
         (not house and not v.get("condo_fees"), tr("condominium fees")), (not house, tr("works already decided")),
-        (not v.get("heating"), tr("heating")), (not v["parking"], tr("parking space")),
+        (not v.get("heating"), tr("heating")), (not v["parking"] and "parking" not in v["without"], tr("parking space")),
         (not house and v["lift"] is None and ground_floor(v["floor"]) is not True, tr("lift")), (not v.get("year_built"), tr("year of the building")),
     ) if missing]
     return {"points": points, "ask": questions[:4],

@@ -14,3 +14,4 @@
 - v3.3 — 2026-12-31 — only the listing's parts leave the browser, rentals left out, Atlas's window no longer comes forward for a check — review of the pull request — ai
 - v3.4 — 2026-12-31 — the contract decides what is a rental (a home for sale with a tenant stays); a listing left out no longer shows the tick, but why — second review of the pull request — ai
 - v3.5 — 2027-01-01 — hide with its word, closed sections that show the facts, chat in the listing with his note, places and houses open in Google Maps, a «No» is shown as no; a real Immobiliare.it listing read — his comments on the page and his trial on the real site — user via external chat
+- v3.6 — 2027-01-01 — garage and terrace told only in the rows of a listing count as there or not there everywhere — review of the pull request — ai
