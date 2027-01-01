@@ -18,3 +18,4 @@
 - v3.7 — 2027-01-01 — one page for both sites, fewer buttons on top, map as tall as the list, hidden and vanished listings deleted — his comments on the pictures — user via external chat
 - v3.8 — 2027-01-01 — only 404 and 410 delete, words only hide; visits and notes keep a house on the page; a listing the owner finds gone is hidden first — review of the code: a live house could be deleted — user via external chat
 - v3.9 — 2027-01-01 — pins and nearest places of the house touched on the map or in the list; the two small buttons no longer take a row — his answer on the pictures — user via external chat
+- v3.10 — 2027-01-01 — «Open everything» and «Let's talk» removed; the page tells the assistant's button which house is open — the first was not clear, the second belongs to the button — user via external chat

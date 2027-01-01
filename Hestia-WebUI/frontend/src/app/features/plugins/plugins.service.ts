@@ -622,20 +622,23 @@ export class PluginsService {
       say: (text: string, hints?: Record<string, string | number>) =>
         svc.mascot.say(text, AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(hints ?? {}) } })),
       chat: (el: HTMLElement, o: { session: string; hints?: Record<string, string | number>; placeholder?: string; answered?: () => void }) => {
-        let end = () => { end = () => {}; gone = true; }, gone = false;
+        const here = { page: `plugin:${module}`, intent: 'ask', label: String(o.hints?.['title'] ?? ''), hints: { module, ...(o.hints ?? {}) }, session: `${module}-${o.session}` };
+        svc.assistant.here.set(here);
+        const leave = () => { if (svc.assistant.here() === here) svc.assistant.here.set(null); if (svc.assistant.context() === here) svc.assistant.context.set(null); };
+        let end = () => { end = () => {}; gone = true; leave(); }, gone = false;
         // Loaded when a page asks for it: the chat needs this service.
         void import('../chat/page-chat.component').then(({ PageChatComponent }) => {
           if (gone) return;
           const c = createComponent(PageChatComponent, { environmentInjector: svc.injector });
-          c.setInput('session', `${module}-${o.session}`);
-          c.setInput('context', AssistantService.serialize({ page: `plugin:${module}`, intent: 'ask', hints: { module, ...(o.hints ?? {}) } }));
+          c.setInput('session', here.session);
+          c.setInput('context', AssistantService.serialize(here));
           c.setInput('placeholder', o.placeholder ?? '');
           if (o.answered) c.instance.answered.subscribe(o.answered);
           const place = c.location.nativeElement as HTMLElement;
           place.slot = 'chat';                     // in the light of the page's element: the site's styles reach it
           svc.app.attachView(c.hostView);
           el.appendChild(place);
-          end = () => { end = () => {}; c.destroy(); };
+          end = () => { end = () => {}; c.destroy(); leave(); };
         });
         return () => end();
       },

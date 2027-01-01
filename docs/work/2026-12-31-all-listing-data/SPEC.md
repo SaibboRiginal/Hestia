@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Version** | 3.9 |
+| **Version** | 3.10 |
 | **Source** | user via external chat |
 | **Status** | Built; the owner looks at the real pictures of the house page before the release |
 
@@ -126,7 +126,7 @@ Accepted when: tests pass and he says yes to the real pictures.
 
 ## 10. The listings he opens himself (3.2)
 
-His answer to the offer of §9: «Do everything you need to make it work». It does not cover getting round the site's refusal.
+He accepted the offer of §9. His yes does not cover getting round the site's refusal.
 
 - An extension for Edge and Chrome (`Hestia-Atlas/extension`) hands over the listing he opens, on the two sites only, to Atlas on
   the same computer, and Atlas to his Hestia. No button, nothing opened by itself, nothing sent elsewhere.
@@ -185,12 +185,20 @@ His comments on the pictures (2027-01-01).
 
 ## 13. What is around a house, on the map (3.9)
 
-His answer on the pictures (2027-01-01): «per il resto è perfetto adesso», with two points.
+He accepted the pages on 2027-01-01 and asked for two last changes.
 
-- **No row for two small buttons**: «Let's talk» and «Open everything» are at the top of the listing, in the row of «All houses».
+- **No row for two small buttons**: «Let's talk» and «Open everything» are at the top of the listing, in the row of «All houses» (then removed, §14).
 - **A touch on a house**, on the map or in the list beside it, shows what is around: the map closes in on the house and its nearest
   places, and the row lists the owner's pins and those places with the real time (the same ways as in the listing, never a straight
   line). «Open the house», or a second touch, opens it; «See all the houses» goes back. Passing the mouse only lights the house.
   Among the houses to complete a touch still opens the listing.
 - On a phone the house touched comes right under the map.
 - **Names on the map** do not cover each other: a place writes above or below its point, or shows only its picture.
+
+## 14. No «Open everything», no «Let's talk» (3.10)
+
+The two buttons were not clear, and talking about the page belongs to the assistant's button (2027-01-01).
+
+- Both buttons are gone. Each section opens and closes by itself and stays as he left it. The conversation stays at the end of the page.
+- The page of a house tells the site what it is about (`AssistantService.here()`: title, link, price, town, size and the
+  conversation of that house). The button itself is changed for the whole site in its own work.

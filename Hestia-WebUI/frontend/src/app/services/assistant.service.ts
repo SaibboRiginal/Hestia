@@ -29,6 +29,9 @@ export class AssistantService {
   private signalR = inject(SignalRService);
   readonly isOpen = signal(false);
   readonly context = signal<AssistantContext | null>(null);
+  /** The one thing the page on screen is about (a house, a case), told by `host.chat`; null elsewhere. `session` = its own
+   *  conversation, the same the page shows. The assistant's button reads it to start from here. */
+  readonly here = signal<(AssistantContext & { session: string }) | null>(null);
   /** Bumped on every open(): the drawer applies a new prompt/context even if already open. */
   readonly openSeq = signal(0);
 
@@ -50,7 +53,7 @@ export class AssistantService {
   }
 
   close() { this.isOpen.set(false); }
-  toggle(ctx: AssistantContext | null = null) { this.isOpen() ? this.close() : this.open(ctx ?? this.context() ?? this.guessContext()); }
+  toggle(ctx: AssistantContext | null = null) { this.isOpen() ? this.close() : this.open(ctx ?? this.here() ?? this.context() ?? this.guessContext()); }
 
   /** Opened without an explicit packet (sidebar, Ctrl+J): the current page is still useful context. */
   guessContext(): AssistantContext {

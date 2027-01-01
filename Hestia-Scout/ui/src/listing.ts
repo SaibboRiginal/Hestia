@@ -170,7 +170,6 @@ export class ScoutListing extends HestiaElement {
   private start(text: string) { const cut = text.slice(0, 260), end = cut.lastIndexOf('. '); return text.length <= 260 ? text : end > 80 ? cut.slice(0, end + 1) : `${cut.trim()}…`; }
 
   // ── sections that fold: each stays as the owner left it, for every house ─
-  private static ALL = ['short', 'facts', 'ways', 'opinion', 'price', 'ask'];
   private fold(shut: string[]) { this.shut = shut; void this.host.config.set('shut', shut); }
   private section(id: string, title: string, icon: string, colour: string, glance: unknown, body: unknown) {
     const open = !this.shut.includes(id);
@@ -297,7 +296,7 @@ export class ScoutListing extends HestiaElement {
     const rest = l.address.split(', ').filter(p => p && p !== l.city && !l.title.includes(p)).join(', ');
     const map = l.lat != null && l.lon != null ? `${MAPS}${l.lat},${l.lon}` : l.address ? `${MAPS}${encodeURIComponent(l.address)}` : '';
     return html`<div class="page">
-      <hxk-hero kicker=${tr('House hunting')} heading=${this.heading(l)} sub=${this.under(l)}>${this.host.chat ? html`<hxk-button size="sm" icon="chat" @click=${() => this.renderRoot.querySelector('.talk')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>${tr('house::Talk about it')}</hxk-button>` : nothing}<hxk-button size="sm" @click=${() => this.fold(this.shut.length ? [] : ScoutListing.ALL)}>${this.shut.length ? tr('Open everything') : tr('Close everything')}</hxk-button>${back}</hxk-hero>
+      <hxk-hero kicker=${tr('House hunting')} heading=${this.heading(l)} sub=${this.under(l)}>${back}</hxk-hero>
       <section class="card main"><div class="shots"><div class="mind"><button class="love" aria-pressed=${l.flag === 'favorite'} @click=${() => this.mark('favorite')}><hxk-icon name="heart" size="17"></hxk-icon>${l.flag === 'favorite' ? tr('You like it') : tr('I like it')}</button><button @click=${() => this.mark('discarded')}><hxk-icon name=${l.flag === 'discarded' ? 'undo' : 'eye-off'} size="17"></hxk-icon>${l.flag === 'discarded' ? tr('house::Put it back') : tr('Hide')}</button></div><button class="big" ?disabled=${!imgs.length} aria-label=${tr('Open the photos large')} @click=${() => (this.large = true)}>${photo(imgs[this.shot] ?? '')}${imgs.length > 1 ? html`<span>${tr('{0} photos', imgs.length)}</span>` : nothing}</button>
           ${imgs.length > 1 ? html`<div class="th">${imgs.map((src, i) => html`<button aria-pressed=${i === this.shot} aria-label=${tr('Photo {0}', i + 1)} @click=${() => (this.shot = i)}>${photo(src, '')}</button>`)}</div>` : nothing}</div>
         <div class="tx"><div class="price">${l.price ? money(l.price) : tr('Price on request')}${l.was && l.was.price > (l.price ?? 0) ? html`<s>${money(l.was.price)}</s>` : nothing}${l.price_per_m2 ? html`<small>${num(l.price_per_m2)} €/m²</small>` : nothing}</div>

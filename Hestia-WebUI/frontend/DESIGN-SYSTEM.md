@@ -216,7 +216,8 @@ Module UI is **not** written in this Angular app. A module ships Web Components 
   page-head, empty, list, chart, field, image-picker, quicklog). It reads the same CSS tokens, so plugins follow the theme. `hx-*` stays
   the Angular kit.
 - A chat about the thing on the page: `host.chat?.(element, { session, hints, placeholder, answered })` mounts the site's chat in
-  the slot `chat` and returns how to close it; never write a second chat or write box.
+  the slot `chat` and returns how to close it; never write a second chat or write box. While it is open, `AssistantService.here()` says what the page
+  is about (label, hints, its conversation): the assistant's button starts from there. `hints.title` is the name shown.
 - Call only your module: `this.host.api('GET', '/api/ui/...')`. Navigate with `host.navigate(page, params)`;
   feedback with `host.toast`, `host.confirm`; keep offline data in `host.store(name)`; react to `host.on('refresh'|'online'|…)`.
 - Widgets get a padded body (12 px) and `ctx.size` (`s|m|l|xl` = 1×1, 2×1, 2×2, 4×2 cells of 170 px); content must
