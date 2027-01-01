@@ -205,3 +205,5 @@ The map says how long ago in the owner's language and shows the names of the mod
 **2026-12-31** (dossier `docs/work/2026-12-31-all-listing-data`, step 4): a relay can run outside Docker beside Atlas (`Hestia-Atlas/link.py`). Env only for that: `HUB_PORT` (19001), `HUB_LAN_PORT` (19031), `HUB_LOCAL_ADDRESS` (empty = every address; there `127.0.0.1`, so the open door stays inside the computer), `HUB_DATA_DIR` (`/code/data`).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): the Hub's own refusals carry `problem`: `off` (not registered, no instance answers) or `slow` (it took too long). `hestia_common.failures` and the site turn it into words.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-a-build-for-every-change`): `/api/route/hub/health` answers 200 like every module; an update asks it there.

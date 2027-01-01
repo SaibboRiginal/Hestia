@@ -132,6 +132,8 @@ def local_route(path: str, method: str, query: dict[str, Any],
     method = (method or "GET").upper()
     if method != "GET":
         return 405, {"detail": "method not allowed"}
+    if path == "/health":   # an update restarts the Hub too and asks it like the others: 404 here undid every update
+        return 200, {"status": "ok", "service": "hestia_hub"}
     if path == f"{API}/manifest":
         return 200, ui.manifest()
     if path == f"{API}/map":
