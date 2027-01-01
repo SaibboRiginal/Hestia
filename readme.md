@@ -181,8 +181,8 @@ $env:HESTIA_LANG='en'; irm https://raw.githubusercontent.com/SaibboRiginal/Hesti
 curl -fsSL https://raw.githubusercontent.com/SaibboRiginal/Hestia/main/install.sh | HESTIA_LANG=en bash
 ```
 
-<img src="docs/assets/icons/step-2.svg" width="26" height="26" align="top" alt="2">&nbsp; **Answer a few questions**: at the
-end the browser opens a guided setup, like a new phone. Choose where Hestia thinks (your computer, the cloud, or both;
+<img src="docs/assets/icons/step-2.svg" width="26" height="26" align="top" alt="2">&nbsp; **Answer a few questions**: a
+page opens, asks what it needs and installs; while the last parts arrive the guided setup begins, like a new phone. Choose where Hestia thinks (your computer, the cloud, or both;
 in the cloud Gemini, your Claude subscription or another key; the right model for your graphics card downloads by itself), paste your Telegram bot token
 from [@BotFather](https://t.me/BotFather) and write to the bot the code it shows, pick a backup passphrase, and turn
 on access from outside home if you want it. Anything can wait: it stays as a «To finish» card in Home.

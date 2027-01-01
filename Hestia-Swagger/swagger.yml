@@ -14708,6 +14708,15 @@ paths:
         "401": {description: Not the key of the phone}
         "503": {description: Phone not linked}
 
+  /api/webui/setup/arriving:
+    get:
+      tags: [WebUI]
+      summary: How many modules are here while the installer downloads the others (Hephaestus /api/setup/arriving)
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{arriving, done, total}"}
+
   /api/webui/secure:
     get:
       tags: [WebUI]

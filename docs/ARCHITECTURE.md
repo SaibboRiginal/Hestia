@@ -1010,6 +1010,11 @@ Pictures of the modules that declare it are kept too (300 MB, the oldest leave f
 The app of phone and tablet takes its pages from the installed Hestia and follows only addresses signed by her
 (`Hestia-WebUI/hestia-webui.md`, «Phone app»). It tries home by name and by number, and gets the new address of the tunnel by
 itself after a restart; the link to give for a phone is the site's `/connect` (2026-12-31).
+**Page of the installation (2027-01-01)**: `install.sh` / `install.ps1`, launched by a person, serve `installer/page.html` with `installer/server.py`
+(Python's own library, port 19099, before Docker exists; on Windows without Python its small package is unpacked aside). The server runs the same
+script again with the answers and `HESTIA_PAGE_DIR`; that run tells it what happens (`tell` / `Tell`: `step`, `fix`, `problem`, `ready`, `note`, `done`). A new
+question or a new remedy = one entry in the page plus one `tell`. Who enters: this computer, or the code of the terminal. Test: `tools/release/page_check.py`.
+Dossier `docs/work/2027-01-01-everything-from-the-page`.
 **Ports**: a module's port is published on `127.0.0.1` only, always; the home network sees the site (`19015`) and the
 Hub's door for linked machines (`19031`). The site is also on https, served by the WebUI itself with the certificate of home
 (443, or `19443` when taken; never a proxy in front). A program outside that must tell something (the phone: `/api/webui/phone/<key>`) enters

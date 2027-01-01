@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- The installation is a page: one command, the password once, then one question at a time with the answer already chosen, how far it is, and a button for each problem; you can talk while the other spaces arrive; closed or switched off halfway it goes on from there → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]
 - «Know when I am at home» takes the place of «Android phone» in the connections: what it is for, one free program to install, ready links to paste; it can now really reach Hestia → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]
 - The microphone works from every computer of the home: Hestia has a safe address (https) made by herself, switched on by the installer, trusted once with a file to open; an https set up by hand is taken over and who trusted it has nothing to do → `docs/work/2027-01-01-everything-from-the-page/` [ext-chat]
 - Models, memory and voice are one page, in the settings and in the guided setup: a window that succeeds says so and closes, a model is changed with one tap, Ollama removed comes back, a service without a key is skipped and says so, voices have readable names with the advised ones first, each key explains how to create it, a level per model, and «What it would have cost elsewhere» compares the pay-per-use services → `docs/work/2027-01-01-models-and-voice/` [ext-chat]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import time
 from pathlib import Path
 
 import pytest
@@ -190,6 +191,18 @@ def test_hardware_from_installer_file(tmp_path):
     (repo / ".hestia-install").mkdir()
     (repo / ".hestia-install/hardware.json").write_text('{"os": "windows", "ram_gb": 64, "gpu": "RTX", "vram_gb": 16}')
     assert SetupService(repo, tmp_path / "data").hardware()["vram_gb"] == 16
+
+
+def test_what_is_still_arriving(tmp_path):
+    repo = _repo(tmp_path)
+    service = SetupService(repo, tmp_path / "data")
+    assert service.arriving() == {"arriving": False}
+    (repo / ".hestia-install").mkdir()
+    file = repo / ".hestia-install/arriving.json"
+    file.write_text('{"done": 12, "total": 32, "at": %d}' % time.time())
+    assert service.arriving() == {"arriving": True, "done": 12, "total": 32}
+    file.write_text('{"done": 12, "total": 32, "at": %d}' % (time.time() - 3600))       # interrupted long ago
+    assert service.arriving() == {"arriving": False}
 
 
 def test_free_disk_and_exact_memory_are_read_now(tmp_path):

@@ -202,3 +202,100 @@ Hestia is ready: open {0} in the browser of your computer or phone (same home ne
 What was downloaded stays, so a new install is quick: the modules in Docker, models and voices. To delete that too: -Uninstall -Purge -Downloads.	Quello che è stato scaricato resta, così una nuova installazione è veloce: i moduli in Docker, i modelli e le voci. Per cancellare anche quello: -Uninstall -Purge -Downloads.
 The web search does not start with Windows yet: run the installer again. If your antivirus stops it, allow only this folder: {0}	La ricerca sul web non parte ancora con Windows: rilancia l'installazione. Se il tuo antivirus la ferma, autorizza solo questa cartella: {0}
 House hunting: to let Hestia read the listings you open yourself, add its extension to Edge once: double click {0}	Ricerca casa: perché Hestia legga gli annunci che apri tu, aggiungi una volta la sua estensione a Edge: doppio clic su {0}
+Everything goes on in the page that has just opened: {0}	Tutto continua nella pagina che si è appena aperta: {0}
+Everything goes on in a page. Open it in the browser of this computer: {0}	Tutto continua in una pagina. Aprila nel browser di questo computer: {0}
+From another device at home: {0} and the code {1}	Da un altro dispositivo di casa: {0} e il codice {1}
+Hestia is ready: {0}	Hestia è pronta: {0}
+The password of this computer, only once: the rest is in the page.	La password di questo computer, una volta sola: il resto è nella pagina.
+Downloading the base: then you can already use it…	Scarico la base: poi puoi già usarla…
+--models wants none or local	--models vuole none o local
+{0} GB of memory	{0} GB di memoria
+{0} GB free	{0} GB liberi
+Which language do we speak?	In che lingua parliamo?
+I am already on this computer	Su questo computer ci sono già
+Update or repair	Aggiorna o ripara
+Your data and your settings stay.	I tuoi dati e le tue impostazioni restano.
+Start from nothing	Ricomincia da zero
+Memories, chats, settings and accounts are deleted. There is no way back.	Ricordi, chat, impostazioni e account vengono cancellati. Non si torna indietro.
+Yes, delete everything	Sì, cancella tutto
+Where do I live?	Dove vivo?
+A place that stays on, where I keep your data.	Un posto sempre acceso, dove tengo i tuoi dati.
+On this computer	Su questo computer
+I already live elsewhere: this computer helps me	Vivo già da un'altra parte: questo computer mi aiuta
+I ask you for the code you see there.	Ti chiedo il codice che vedi lì.
+Link to the other Hestia	Collega l'altra Hestia
+Open the other one, «Link a computer»: you see the address and the code.	Apri l'altra, «Collega un computer»: vedi l'indirizzo e il codice.
+Address	Indirizzo
+Code	Codice
+Where do my models come from?	Da dove prendo i modelli?
+They are what lets me understand and answer. You choose which ones afterwards.	Sono quelli che mi fanno capire e rispondere. Quali, lo scegli dopo.
+Only from online services	Solo da servizi online
+Some are free. Nothing to download here.	Alcuni sono gratuiti. Qui non si scarica niente.
+Advised here: no graphics card, and some are free.	Consigliato qui: non c'è una scheda grafica, e alcuni sono gratuiti.
+Also from this computer	Anche da questo computer
+Advised here: there is a graphics card.	Consigliato qui: c'è una scheda grafica.
+It works, but the answers are slow.	Funziona, ma le risposte sono lente.
+Where do I keep your data?	Dove tengo i tuoi dati?
+{0} GB are needed, {1} are free.	Servono {0} GB, ne hai {1} liberi.
+Folder	Cartella
+There is already something else in this folder: choose another one.	In questa cartella c'è già altro: scegline un'altra.
+I cannot write in this folder: choose another one.	Non posso scrivere in questa cartella: scegline un'altra.
+There is not enough space here: free some or choose another folder.	Qui non c'è abbastanza spazio: liberane un po' o scegli un'altra cartella.
+All ready	Tutto pronto
+From here on I do everything by myself. You can close this page: I go on.	Da qui in poi faccio tutto da sola. Puoi chiudere la pagina: io continuo.
+This computer helps the other Hestia	Questo computer aiuta l'altra Hestia
+Models	Modelli
+Back	Indietro
+Next	Avanti
+Install	Installa
+Go on	Continua
+The address is not right: copy it from the other Hestia.	L'indirizzo non è giusto: copialo dall'altra Hestia.
+Something is missing: go back and check the answers.	Manca qualcosa: torna indietro e controlla le risposte.
+I check the computer	Controllo il computer
+I prepare the programs I need	Preparo i programmi che mi servono
+I prepare the models	Preparo i modelli
+I prepare your home	Preparo la tua casa
+I download the base	Scarico la base
+I download your spaces	Scarico i tuoi spazi
+Last touches	Ultimi ritocchi
+less than two minutes	meno di due minuti
+about {0} minutes	circa {0} minuti
+{0} of {1}	{0} di {1}
+it starts again from here	riprende da qui
+Everything is on	È tutto acceso
+Paused	In pausa
+Internet is not answering	Internet non risponde
+What has already arrived stays. I try again by myself in {0} seconds.	Quello che è già arrivato resta. Riprovo da sola tra {0} secondi.
+Try now	Riprova ora
+Another Hestia is already on here	Qui c'è già un'altra Hestia accesa
+It uses the places I need. If I switch it off, its data stays where it is.	Occupa i posti che servono a me. Se la spengo, i suoi dati restano dove sono.
+Switch it off and go on	Spegnila e continua
+I stopped here	Mi sono fermata qui
+Something did not go as it should.	Qualcosa non è andato come doveva.
+Try again	Riprova
+One thing is waiting for you	Una cosa aspetta te
+What has already arrived stays.	Quello che è già arrivato resta.
+Change the answers	Cambia le risposte
+For who wants to look inside	Per chi vuole guardare dentro
+Linked	Collegato
+From now on this computer helps the other Hestia. You can close this page.	Da adesso questo computer aiuta l'altra Hestia. Puoi chiudere la pagina.
+I am ready to talk	Sono pronta a parlare
+Everything is on.	È tutto acceso.
+The other spaces switch on by themselves, one at a time.	Gli altri spazi si accendono da soli, uno alla volta.
+Go on with the setup	Continua la configurazione
+Write to me	Scrivimi
+I am preparing everything	Sto preparando tutto
+You can close this page: I go on. Do not switch off the computer.	Puoi chiudere la pagina: io continuo. Non spegnere il computer.
+To know:	Da sapere:
+Write the code	Scrivi il codice
+You find it in the window where you launched the installation.	Lo trovi nella finestra dove hai lanciato l'installazione.
+Too many wrong codes: launch the installation again.	Troppi codici sbagliati: lancia di nuovo l'installazione.
+The installation is not running	L'installazione non è in corso
+Launch it again with the same command: it starts again from here, with the same answers.	Lanciala di nuovo con lo stesso comando: riprende da qui, con le stesse risposte.
+done	fatto
+now	adesso
+then	dopo
+Windows has to restart	Windows deve riavviarsi
+It finishes preparing what I need. Save your open work: after the restart I open again by myself and go on from here.	Finisce di preparare quello che mi serve. Salva quello che hai aperto: dopo il riavvio mi riapro da sola e continuo da qui.
+Restart now	Riavvia ora
+Downloading the base: then you can already use it...	Scarico la base: poi puoi già usarla...

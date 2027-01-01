@@ -7,6 +7,15 @@
 
 ## Installer
 
+**One command, then a page.** The terminal asks only the password of the computer (Linux, Mac), once, and prints the address of a
+page: `http://localhost:19099`, or from another device of the home the same port and the code written there (a Raspberry
+without a screen). The page asks one thing at a time, with the answer already chosen for that computer: language, a new home or one that
+helps another (address and code), where the models come from, folder; where Hestia already is, update or start from
+nothing. Docker arrives while you answer. Then it shows how far it is; the base comes first, so you can talk and go on
+with the setup while the other modules arrive. A problem is shown there with its button (internet missing: it tries again
+by itself; another Hestia on; Windows to restart). Closed or switched off halfway: the same command goes on with the same answers.
+`--update`, `--no-page` / `-NoPage`, `--no-browser` or no terminal (a script) = no page, everything told in the terminal.
+
 `install.ps1` (Windows; `Install-Hestia.cmd` is its double-click launcher) and `install.sh` (Linux; macOS only on the
 simple path, Homebrew + Docker Desktop) do, in order: check the PC (RAM, disk ≥ 20 GB, 14 for an always-on home, 8 where Hestia already runs, internet, virtualization,
 free ports: a busy one is named with what holds it, and another Hestia already on is offered to be stopped) → git → WSL2 + Docker Desktop (Windows) / Docker Engine + compose (Linux) → Ollama on the host (no model: the
@@ -23,6 +32,7 @@ inside a throwaway `python:3.12-slim` container: random `HESTIA_DB_PASSWORD` on 
 | `--lang en\|it` / `-Lang en\|it` | language of the messages; default the computer's (Italian when it is in Italian, otherwise English); `HESTIA_LANG` does the same for `irm \| iex` |
 | `--uninstall` / `-Uninstall` | stop and remove the containers, data kept; add `--purge` / `-Purge` (type DELETE, or the word in your language) to delete data too. What was downloaded (modules, models, voices) stays, and a new install uses it again; `--downloads` / `-Downloads` deletes that as well |
 | `--dry-run` / `-DryRun`, `--no-browser` / `-NoBrowser` | print the steps only · do not open the browser |
+| `--models none` / `-Models none` | no program for local models on this computer: only online services (a re-run keeps it) |
 | `--role all\|central\|satellite` / `-Role` | everything here (default) · always-on home without training (its voice uses cloud services or light local ones) · only voice and training, near a video card (a re-run keeps the role) |
 | `--join CODE --central IP` / `-Join CODE -Central IP` | link this machine as a satellite (code from Sistema → Macchine on the central one) |
 

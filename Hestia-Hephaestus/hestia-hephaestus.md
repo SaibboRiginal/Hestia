@@ -476,6 +476,8 @@ telegram/token|code|claim, backup) are called by the WebUI through the Hub (`/ap
   minutes, 5 tries, compared in constant time); the bot, while `ALLOWED_USER_ID` is empty, forwards a 6-digit
   message to `telegram/claim` and the sender becomes the owner (the bot is re-created 3 s later, after its reply).
   The models themselves are Oracle's (page Models).
+- **Arriving** (2027-01-01): `GET /api/setup/arriving` → `{arriving, done, total}` from `.hestia-install/arriving.json`, written by the installer while the home is already on and the other
+  modules are still downloading; nothing for half an hour = `arriving: false`.
 - **Macchine** (§4.0, 2026-10-31): `GET /api/setup/machines` → `{this: {role, hardware}, nodes, brain_on}` (role
   from `hardware.json`, written by the installer: `all` · `centrale` · `satellite`; `hardware.lan_ip`; `brain_on` =
   the address whose Ollama the brain uses, empty = this machine). `POST /api/setup/machines/pair` → Hub

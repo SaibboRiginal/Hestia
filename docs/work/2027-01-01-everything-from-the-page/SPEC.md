@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| **Version** | 1.1 |
+| **Version** | 1.2 |
 | **Source** | user via external chat |
-| **Status** | In progress: §3.1 and §3.4 built; §3.2-3.3 to build, their look waits for the owner's choice |
+| **Status** | In progress: §3.1, §3.2 and §3.4 built; §3.3 to build, their look waits for the owner's choice |
 
 ## 1. Today (verified in code)
 - The installer asks nothing and prints in a console for up to an hour; a wrong guess means «run it again with…».
@@ -41,6 +41,11 @@ first, the rest after, while the owner already chats. A problem is shown there w
 page or a power cut. The console asks only the password, once. Same questions on Windows, Mac and Linux; the options of
 the command stay for unattended use.
 
+Built as version A of the drawings (one question at a time, the advised one), until the owner picks; the page is one file, so another
+look does not touch the rest. Port 19099 and not the one of the site: the page stays open and alive while the site starts.
+One server for every system (Python), the scripts stay the only ones that install. «Advise, then ask»: local models are
+advised only with a graphics card.
+
 ### 3.3 Linking a computer
 One file to open, with address and code inside; it also trusts the safe address and prepares the web search that starts
 with the computer. At the end the page says «linked». Plain names («this is the home of Hestia», «you are here»).
@@ -70,4 +75,7 @@ The line that explains the github.io address in the Google step was already ther
 - [x] 443 taken by another program, or refused by the system: the site starts with https on 19443.
 - [ ] `Hestia.cmd` opened on a real Windows; the profile on a real Mac.
 - [ ] §3.4 tried with a real phone.
-- [ ] §3.2-3.3.
+- [x] From nothing on Linux through the page alone, with the published images: talking after 45 s on a fast line, the rest after.
+- [x] Internet missing, another Hestia on, wrong folder, start from nothing: solved in the page.
+- [ ] The same on a real Windows (CI: the page with a stand-in, the script without doing anything), on the Raspberry.
+- [ ] §3.3.

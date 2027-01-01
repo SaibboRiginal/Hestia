@@ -631,6 +631,7 @@ Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `Devic
   on http the site tries the safe address once per visit and moves there when this browser trusts it; every microphone goes
   through `microphone()`, which leads to `/secure` instead of failing in silence.
 - `GET /api/webui/phone/<key>?home=yes|no` (or `app`, `title`, `text`): what the phone tells, handed to Hecate with the key, which opens nothing else.
+- While the installer still downloads modules, `layout/arriving.component.ts` (site and guided setup) says how many are here (`GET /api/webui/setup/arriving`).
 
 ## Security
 

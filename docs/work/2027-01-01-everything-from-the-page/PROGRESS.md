@@ -8,8 +8,10 @@
 - [ ] Not tried: real Windows (`Hestia.cmd`, `install.ps1` takeover), real Mac
 
 ## 3.2 Installation in the page
-- [x] Drawings, three versions: waiting for the owner's choice
-- [ ] Engine: page server before Docker, answers, progress, problems with buttons, resume
+- [x] Drawings, three versions: waiting for the owner's choice (built: A)
+- [x] Page, server, answers, progress, problems with buttons, resume; base first, the rest after; strip on the site
+- [x] Linux from nothing with the published images; `tools/release/page_check.py` in CI on the three systems
+- [ ] Real Windows with the restart of WSL2, Raspberry from another device with the code
 
 ## 3.3 Linking a computer
 - [x] Drawings, three versions: waiting for the owner's choice
