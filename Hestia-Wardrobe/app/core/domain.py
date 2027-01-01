@@ -24,10 +24,11 @@ def new_id() -> str:
 KINDS = {"garment": "Item", "shoes": "Shoes", "accessory": "Accessory"}
 SEASONS = {"spring": "Spring", "summer": "Summer", "autumn": "Autumn", "winter": "Winter"}
 STATUSES = {"active": "In the wardrobe", "laundry": "In the laundry", "lent": "Lent", "stored": "Put away",
-            "to_repair": "To repair", "to_donate": "To donate", "donated": "Donated", "sold": "Sold",
+            "to_repair": "To repair", "to_donate": "To donate", "donated": "Donated", "sold": "Sold", "returned": "Sent back",
             "wishlist": "Wished for", "archived": "Archived"}
 WEARABLE = {"active"}                         # what suggestions may use
-OWNED = set(STATUSES) - {"wishlist", "donated", "sold", "archived"}
+GONE = {"archived", "donated", "sold", "returned"}       # no longer in the house: only the history keeps them
+OWNED = set(STATUSES) - GONE - {"wishlist"}
 CONDITIONS = {"new": "New", "good": "alt::Good", "worn": "Worn out", "to_repair": "To repair"}
 SLOTS = {"base": "Base layer", "top": "Top", "mid": "Mid layer", "outer": "Outerwear",
          "bottom": "Bottom", "onepiece": "One piece", "shoes": "Shoes", "accessory": "Accessories"}
@@ -185,6 +186,14 @@ def _weather(value: Any) -> dict:
     return out
 
 
+def web_link(value: Any) -> str:
+    """The address of a page, only http and https (it becomes a link to press)."""
+    url = _text(value, 2000)
+    if url and not re.match(r"(?i)^https?://[^\s]+$", url):
+        raise Invalid(tr("this is not the link of a web page: {0}", url[:80]))
+    return url
+
+
 def _look(value: Any) -> dict:
     v = value if isinstance(value, dict) else {}
     return {k: _int(v[k], 1, 5) for k in LOOK if v.get(k) not in (None, "", 0)}
@@ -213,6 +222,41 @@ def colors(value: Any, vocab: dict[str, dict] | None = None) -> list[dict]:
         out.append({"key": key, "name": (vocab.get(key) or {}).get("label") or _text(name, 40),
                     **({"hex": hexv} if hexv else {}), **({"share": _int(share, 0, 100)} if share not in (None, "") else {})})
     return out
+
+
+def _materials(value: Any) -> list[dict]:
+    """``["cotton 95%", {name, percent}]`` or «cotton 95%, elastane 5%» → ``[{name, percent}]``."""
+    out: list[dict] = []
+    for m in (re.split(r"[,;]", value) if isinstance(value, str) else value or [])[:6]:
+        if isinstance(m, dict):
+            name, percent = _text(m.get("name"), 40), m.get("percent")
+        else:
+            found = re.search(r"(\d{1,3})\s*%", str(m))
+            name, percent = _text(re.sub(r"\d{1,3}\s*%", " ", str(m)), 40), found.group(1) if found else None
+        if name:
+            out.append({"name": re.sub(r"\s+", " ", name.lower()),
+                        **({"percent": _int(percent, 0, 100)} if percent not in (None, "") else {})})
+    return out
+
+
+def _measures(value: Any) -> list[dict]:
+    """Measures of the item itself in centimetres: ``[{name: "Chest", cm: 54}]``."""
+    out: list[dict] = []
+    for m in (value if isinstance(value, list) else [])[:12]:
+        name, cm = (_text(m.get("name"), 40), _float(m.get("cm"))) if isinstance(m, dict) else ("", None)
+        if name and cm and 0 < cm < 1000:
+            out.append({"name": name, "cm": cm})
+    return out
+
+
+def _prices(value: Any) -> list[dict]:
+    """The prices seen on the shop page, oldest first."""
+    out = []
+    for x in (value if isinstance(value, list) else []):
+        price = _float(x.get("price")) if isinstance(x, dict) else None
+        if price:
+            out.append({"date": iso_date(x.get("date"), required=True), "price": price, "currency": _text(x.get("currency"), 3).upper()})
+    return sorted(out, key=lambda x: x["date"])[-60:]
 
 
 # ── pieces ──────────────────────────────────────────────────────────────────
@@ -246,18 +290,11 @@ def piece(data: dict, categories: dict[str, dict], color_vocab: dict[str, dict] 
         condition = "good"
     purchase = data.get("purchase") if isinstance(data.get("purchase"), dict) else {}
     care = data.get("care") if isinstance(data.get("care"), dict) else {}
-    materials = []
-    for m in (data.get("materials") or [])[:6]:
-        if isinstance(m, dict) and _text(m.get("name"), 40):
-            materials.append({"name": _text(m["name"], 40).lower(), **({"percent": _int(m.get("percent"), 0, 100)}
-                                                                      if m.get("percent") not in (None, "") else {})})
-        elif isinstance(m, str) and m.strip():
-            materials.append({"name": m.strip().lower()[:40]})
     return {
         "kind": kind, "name": name, "category": cat["key"], "subcategory": sub["key"] if sub else "",
         "brand": _text(data.get("brand"), 60), "model": _text(data.get("model"), 80),
         "colors": colors(data.get("colors"), color_vocab), "pattern": slug(data.get("pattern")) or "",
-        "materials": materials, "size": _text(data.get("size"), 20), "fit": slug(data.get("fit")) or "",
+        "materials": _materials(data.get("materials")), "measures": _measures(data.get("measures")), "size": _text(data.get("size"), 20), "fit": slug(data.get("fit")) or "",
         "seasons": _keys(data.get("seasons"), SEASONS) or list(SEASONS),
         "styles": _keys(data.get("styles")), "occasions": _keys(data.get("occasions")),
         "warmth": _int(data.get("warmth"), 1, 5, hint.get("warmth") or 3),
@@ -267,7 +304,10 @@ def piece(data: dict, categories: dict[str, dict], color_vocab: dict[str, dict] 
         "care": {k: care[k] for k in ("wash_c", "machine", "dry_clean", "iron", "notes") if k in care},
         "purchase": {"date": iso_date(purchase.get("date")), "price": _float(purchase.get("price")),
                      "currency": _text(purchase.get("currency"), 3).upper() or None, "store": _text(purchase.get("store"), 60),
-                     "gift": bool(purchase.get("gift"))},
+                     "gift": bool(purchase.get("gift")), "link": web_link(purchase.get("link")),
+                     "returned_at": iso_date(purchase.get("returned_at")) if status == "returned" else None},
+        "prices": _prices(data.get("prices")), "link_read": _text(data.get("link_read"), 40),
+        "replaces": _text(data.get("replaces"), 40),
         "photos": [str(p) for p in (data.get("photos") or []) if p][:12],
         "favorite": bool(data.get("favorite")), "tags": _keys(data.get("tags")),
         "notes": _text(data.get("notes"), 2000),

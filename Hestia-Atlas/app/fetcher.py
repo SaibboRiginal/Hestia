@@ -1,9 +1,13 @@
 import asyncio
+import base64
 import logging
 import os
 import re
 import threading
 from typing import Any, Awaitable, Callable, Optional
+from urllib.parse import urljoin
+
+from hestia_common import product_page
 
 try:
     from playwright.async_api import async_playwright
@@ -115,7 +119,38 @@ def run_in_edge(work: Callable[[Any], Awaitable[Any]], timeout_seconds: int, pro
             loop.close()
 
 
-def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_override: Optional[str] = None) -> Optional[dict]:
+MAX_PICTURE_BYTES = 8_000_000
+
+
+async def _pictures(page: Any, html: str, limit: int) -> list[dict]:
+    """The pictures the page declares as its own, downloaded by the same browser (its cookies, its referer). Only from
+    the internet: a page cannot make this computer read an address of the home, not even through a redirect."""
+    out: list[dict] = []
+    for src in product_page.read(html, page.url)["pictures"][: limit * 2] if limit else []:
+        if len(out) >= limit:
+            break
+        try:
+            target = src
+            for _ in range(4):
+                if not product_page.is_public(target):
+                    raise ValueError("not a public address")
+                answer = await page.context.request.get(target, headers={"Referer": page.url, "Accept": "image/*"},
+                                                        timeout=8000, max_redirects=0)
+                if not 300 <= answer.status < 400:
+                    break
+                target = urljoin(target, answer.headers.get("location") or "")
+            mime = (answer.headers.get("content-type") or "").split(";")[0].strip().lower()
+            body = await answer.body()
+            if answer.status != 200 or not mime.startswith("image/") or not 0 < len(body) <= MAX_PICTURE_BYTES:
+                raise ValueError(f"status {answer.status}, {mime or 'no type'}, {len(body)} bytes")
+            out.append({"url": target, "mime": mime, "data_b64": base64.b64encode(body).decode()})
+        except Exception as exc:  # noqa: BLE001 — the page is good without its picture
+            logger.info("event=atlas_picture_not_read error=%s", str(exc).splitlines()[:1])
+    return out
+
+
+def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_override: Optional[str] = None,
+                  pictures: int = 0) -> Optional[dict]:
     async def work(page) -> dict:
         # The page counts as open when its document is there. «networkidle» never comes on portals with adverts
         # and live chats: every fetch ended in a timeout and nothing was read.
@@ -135,19 +170,21 @@ def fetch_via_cdp(url: str, timeout_seconds: int, wait_ms: int, endpoint_overrid
             "blocked": _is_blocked(html),
             "content_length": len(html),
             "html": html,
+            "pictures": await _pictures(page, html, pictures),
             "cdp_endpoint": None,
         }
 
     return run_in_edge(work, timeout_seconds)
 
 
-def fetch_html(url: str, timeout_seconds: int, wait_ms: int, strategy: str, cdp_endpoint: Optional[str]) -> dict:
+def fetch_html(url: str, timeout_seconds: int, wait_ms: int, strategy: str, cdp_endpoint: Optional[str],
+               pictures: int = 0) -> dict:
     if strategy not in {"cdp", "edge_cdp"}:
         raise ValueError(
             "Unsupported strategy: Fetch service is restricted to Edge CDP only (use 'edge_cdp').")
 
     result = fetch_via_cdp(
-        url, timeout_seconds, wait_ms, endpoint_override=cdp_endpoint)
+        url, timeout_seconds, wait_ms, endpoint_override=cdp_endpoint, pictures=pictures)
     if not result:
         raise RuntimeError(
             "Edge did not open: Playwright or Microsoft Edge is missing on this computer.")

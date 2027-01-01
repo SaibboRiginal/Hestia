@@ -62,6 +62,25 @@ export const money = (v: number | null | undefined, cur = 'EUR') =>
 
 export const norm = (s: string) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+/** «Felix Hardy Polo nero»: the brand is how the owner knows his clothes, so it always comes first. */
+export function named(p: any): string {
+  const brand = (p?.brand || '').trim(), name = p?.name || '';
+  return brand && !norm(name).startsWith(norm(brand)) ? `${brand} ${name}` : name;
+}
+/** The same for a card: the brand on its line, then what it is. */
+export function branded(p: any) {
+  const brand = (p?.brand || '').trim(), name = p?.name || '';
+  return html`${brand ? html`<b class="br">${brand}</b>` : nothing}<span class="nm">${brand && norm(name).startsWith(norm(brand)) ? name.slice(brand.length).replace(/^[\s·-]+/, '') || name : name}</span>`;
+}
+
+/** The click of a real link (`href=${host.link(page)}`): here a touch moves inside the site, while a long press, the middle button or
+ *  Ctrl keep what the browser does with a link (another tab). */
+export const open = (host: HestiaHost, page: string, params?: Record<string, string>) => (e: MouseEvent) => {
+  if (e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  host.navigate(page, params);
+};
+
 /** Colour dots of a piece (primary first). */
 export function dots(colors: any[] | undefined, size = 12) {
   if (!colors?.length) return nothing;

@@ -3,8 +3,9 @@
  * <wardrobe-accessories> — the same page limited to accessories.
  * <wardrobe-piece>       — one piece: photos, details, status in one tap, outfits, «Worn», edit, archive/delete.
  */
-import { css, html, nothing, tr } from '@hestia/webui-sdk';
-import { API, STATUS_TONE, seasonIcon, WardrobeElement, call, dayLabel, dots, img, label, money, photo, relDays, vocabOptions, wardrobeStyles } from './util';
+import { css, html, nothing, plural, tr } from '@hestia/webui-sdk';
+import { API, STATUS_TONE, seasonIcon, WardrobeElement, call, dayLabel, dots, img, label, money, named, open, photo, relDays, vocabOptions, wardrobeStyles } from './util';
+import { fabric } from './form';
 import { listed } from './lists';
 
 const SORTS: Record<string, string> = { recent: tr('Recently added'), name: tr('Name'), least_worn: tr('Least used'), last_worn: tr('Recently used'), worn: tr('Most used') };
@@ -12,16 +13,17 @@ const QUICK_STATUS = ['active', 'laundry', 'lent', 'to_repair', 'stored', 'to_do
 
 export class WardrobePieces extends WardrobeElement {
   static properties = { ...WardrobeElement.properties, items: { state: true }, total: { state: true }, q: { state: true }, f: { state: true },
-                        adding: { state: true }, sel: { state: true }, selecting: { state: true } };
+                        adding: { state: true }, links: { state: true }, sel: { state: true }, selecting: { state: true } };
   declare items: any[] | undefined; declare total: number; declare q: string; declare f: Record<string, string>;
-  declare adding: boolean; declare sel: string[]; declare selecting: boolean;
+  declare adding: boolean; declare sel: string[]; declare selecting: boolean; declare links: any;
   protected fixedKind = '';
   private _t: any = null;
+  private asked = false;
   static styles = [...WardrobeElement.styles, wardrobeStyles, css`
     .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .filters select.in { padding: 5px 8px; }
   `];
-  constructor() { super(); this.items = undefined; this.total = 0; this.q = ''; this.f = { sort: 'recent' }; this.adding = false; this.sel = []; this.selecting = false; }
+  constructor() { super(); this.items = undefined; this.total = 0; this.q = ''; this.f = { sort: 'recent' }; this.adding = false; this.sel = []; this.selecting = false; this.links = null; }
 
   connectedCallback() {
     if (this.ctx?.query?.new !== undefined) this.adding = true;
@@ -36,6 +38,16 @@ export class WardrobePieces extends WardrobeElement {
     if (query.favorite === '') delete query.favorite;
     const r = await listed(this.host, 'pieces', query);
     if (r.ok || !this.items) { this.items = r.ok ? r.data.items : []; this.total = this.items!.length && r.ok ? r.data.total : 0; }
+    const l = await this.host.api('GET', `${API}/links`, { optional: true });
+    if (l.ok) this.links = l.data;
+  }
+  private async readLinks() {
+    const r = await call(this.host, 'POST', '/links/read', {});
+    if (!r.ok) return;
+    this.asked = true;
+    this.links = { ...this.links, running: true };
+    await this.updateComplete;
+    void this.renderRoot.querySelector<any>('hxk-job')?.again();
   }
   private filter(k: string, v: string) { this.f = { ...this.f, [k]: this.f[k] === v ? '' : v }; this.load(); }
   private search(v: string) { this.q = v; clearTimeout(this._t); this._t = setTimeout(() => this.load(), 220); }
@@ -74,6 +86,9 @@ export class WardrobePieces extends WardrobeElement {
         <hxk-button variant="primary" icon="plus" @click=${() => (this.adding = !this.adding)}>${tr("Add")}</hxk-button></hxk-page-head>
       ${this.adding ? html`<div class="card"><wardrobe-piece-form .host=${this.host} .ctx=${this.ctx} .meta=${m} kind=${this.fixedKind || 'garment'}
           @save=${this.onSave} @cancel=${() => (this.adding = false)}></wardrobe-piece-form></div>` : nothing}
+      ${this.links?.waiting && !this.links.running ? html`<div class="row wrap small">${plural(this.links.waiting, 'shop page to read', 'shop pages to read')}
+        <hxk-button size="sm" icon="link" @click=${() => this.readLinks()}>${tr("Read the shop pages")}</hxk-button></div>` : nothing}
+      ${this.links?.waiting || this.links?.running || this.asked ? html`<hxk-job path="${API}/links" @finished=${() => this.load()}></hxk-job>` : nothing}
       <input class="in" placeholder=${tr("Search: «light blue shirt», «linen», «Uniqlo»…")} .value=${this.q} @input=${(e: any) => this.search(e.target.value)}>
       <div class="filters">
         ${this.fixedKind ? nothing : html`<button class="chip soft" aria-pressed=${!this.f.kind} @click=${() => { this.f = { ...this.f, kind: '' }; this.load(); }}>${tr("Everything")}</button>
@@ -171,6 +186,14 @@ export class WardrobePiece extends WardrobeElement {
       this.load();
     }
   }
+  private other(x: any) { return html`<a class="link" href=${this.host.link('items/' + x.id)} @click=${open(this.host, 'items/' + x.id)}>${named(x)}</a> `; }
+  /** Its shop page: fills only what is missing. */
+  private async readLink() {
+    this.busy = 'link';
+    const r = await call(this.host, 'POST', `/pieces/${this.p.id}/read-link`, {});
+    this.busy = '';
+    if (r.ok) { this.p = r.data.item; this.cover ||= this.p.photos?.[0] || ''; this.host.toast(r.data.message, 'success'); }
+  }
   private async onSave(e: CustomEvent) {
     if (await this.patch(e.detail.data, tr('Saved'))) this.editing = false;
   }
@@ -190,10 +213,11 @@ export class WardrobePiece extends WardrobeElement {
     const back = p.kind === 'accessory' ? 'accessories' : 'pieces';
     const cur = m?.currency || 'EUR';
     const info: Array<[string, any]> = [
-      [tr('Category'), p.subcategory_label || p.category_label], [tr('Brand'), [p.brand, p.model].filter(Boolean).join(' ')], [tr('Size'), p.size],
+      [tr('Category'), p.subcategory_label || p.category_label], [tr('Brand'), p.brand], [tr('Model'), p.model], [tr('Size'), p.size],
       [tr('Colours'), p.colors?.length ? html`${dots(p.colors)} ${p.colors.map((c: any) => c.name).join(', ')}` : ''],
       [tr('Pattern'), p.pattern && p.pattern !== 'plain' ? label(m, 'pattern', p.pattern) : ''],
-      [tr('Materials'), (p.materials || []).map((x: any) => x.percent ? `${x.name} ${x.percent}%` : x.name).join(', ')],
+      [tr('Materials'), fabric(p.materials)],
+      [tr('Measurements'), (p.measures || []).map((x: any) => `${x.name} ${x.cm} cm`).join(' · ')],
       [tr('Fit'), p.fit ? label(m, 'fit', p.fit) : ''],
       [tr('Seasons'), (p.seasons || []).length === 4 ? tr('f::all') : html`${(p.seasons || []).map((s: string) => html`${seasonIcon(s, 13)} ${m?.seasons[s] || s} `)}`],
       [tr('Style'), (p.styles || []).map((s: string) => label(m, 'style', s)).join(', ')],
@@ -202,6 +226,11 @@ export class WardrobePiece extends WardrobeElement {
       [tr('Where it is'), p.location ? label(m, 'location', p.location) : ''], [tr('Condition'), m?.conditions?.[p.condition] || ''],
       [tr('Purchase'), [p.purchase?.price != null ? money(p.purchase.price, p.purchase.currency || cur) : '', p.purchase?.date ? dayLabel(p.purchase.date) : '', p.purchase?.store, p.purchase?.gift ? tr('gift') : ''].filter(Boolean).join(' · ')],
       [tr('Care'), [p.care?.wash_c ? `${p.care.wash_c}°` : '', p.care?.notes].filter(Boolean).join(' · ')],
+      [tr('Shop page'), p.purchase?.link ? html`<a class="link" href=${p.purchase.link} target="_blank" rel="noopener noreferrer">${p.purchase.store || new URL(p.purchase.link).hostname.replace(/^www\./, '')} ›</a>` : ''],
+      [tr('Price in the shop'), (p.prices || []).slice(-4).map((x: any) => `${money(x.price, x.currency || cur)} (${dayLabel(x.date)})`).join(' → ')],
+      [tr('Sent back'), p.purchase?.returned_at ? dayLabel(p.purchase.returned_at) : ''],
+      [tr('It takes the place of'), p.replaces_piece ? this.other(p.replaces_piece) : ''],
+      [tr('Replaced by'), p.replaced_by?.length ? p.replaced_by.map((x: any) => this.other(x)) : ''],
       [tr('Notes'), p.notes],
     ];
     return html`<div class="page">
@@ -232,7 +261,8 @@ export class WardrobePiece extends WardrobeElement {
           </div>
           ${this.editing ? html`<div class="card"><wardrobe-piece-form .host=${this.host} .ctx=${this.ctx} .meta=${m} .value=${p} editing kind=${p.kind}
               @save=${this.onSave} @cancel=${() => (this.editing = false)}></wardrobe-piece-form></div>` : html`
-            <div class="card col"><div class="between"><h3>${tr("Details")}</h3><hxk-button size="sm" variant="ghost" icon="edit" @click=${() => (this.editing = true)}>${tr("Edit")}</hxk-button></div>
+            <div class="card col"><div class="between"><h3>${tr("Details")}</h3><span class="grow"></span>
+                ${p.purchase?.link ? html`<hxk-button size="sm" variant="ghost" icon="link" ?loading=${this.busy === 'link'} title=${tr("Opens the page of the shop and fills only what is missing")} @click=${() => this.readLink()}>${tr("Read the shop page")}</hxk-button>` : nothing}<hxk-button size="sm" variant="ghost" icon="edit" @click=${() => (this.editing = true)}>${tr("Edit")}</hxk-button></div>
               <dl>${info.filter(([, v]) => v).map(([k, v]) => html`<dt>${k}</dt><dd>${v}</dd>`)}</dl></div>`}
           ${p.outfits?.length ? html`<div class="card col"><h3>${tr("In the outfits")}</h3><div class="tiles" style="--tile:120px">${p.outfits.map((o: any) => html`
               <div class="tile" @click=${() => this.host.navigate('outfit/' + o.id)}><div class="ph">${img(this.host, o.photo, o.name)}</div>

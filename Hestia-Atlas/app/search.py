@@ -9,13 +9,14 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import ipaddress
 import logging
 import re
 import time
 import unicodedata
 from typing import Any, Callable
 from urllib.parse import parse_qs, urlsplit
+
+from hestia_common.product_page import is_public
 
 from . import recipes as site_recipes
 
@@ -81,21 +82,6 @@ def real_url(href: str | None) -> str:
     if _belongs((urlsplit(url).hostname or "").lower(), "duckduckgo.com") and urlsplit(url).path == "/y.js":
         return ""       # an advert
     return url if is_public(url) else ""
-
-
-def is_public(url: str) -> bool:
-    """A page of the internet, never one of the owner's home network."""
-    try:
-        parts = urlsplit(url)
-        host = (parts.hostname or "").lower()
-    except ValueError:
-        return False
-    if parts.scheme not in ("http", "https") or "." not in host or host.endswith((".local", ".lan", ".internal", ".home")):
-        return False
-    try:
-        return ipaddress.ip_address(host).is_global
-    except ValueError:
-        return True
 
 
 def _words(text: str) -> set[str]:

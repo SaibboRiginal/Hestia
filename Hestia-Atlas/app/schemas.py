@@ -9,6 +9,8 @@ class FetchHtmlRequest(BaseModel):
     wait_ms: int = Field(default=3000, ge=0, le=20000)
     strategy: Literal["edge_cdp", "cdp"] = "edge_cdp"
     cdp_endpoint: Optional[str] = None
+    # How many of the pictures the page declares as its own (product, article) come with it, as bytes.
+    pictures: int = Field(default=0, ge=0, le=4)
 
     @field_validator("url")
     @classmethod
@@ -29,6 +31,7 @@ class FetchHtmlResponse(BaseModel):
     blocked: bool = False
     content_length: int = 0
     html: str = ""
+    pictures: list[dict] = Field(default_factory=list)
     error: Optional[str] = None
 
 

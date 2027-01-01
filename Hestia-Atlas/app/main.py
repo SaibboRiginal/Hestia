@@ -139,6 +139,7 @@ def fetch_html_endpoint(request: Request, req: FetchHtmlRequest):
             wait_ms=req.wait_ms,
             strategy=req.strategy,
             cdp_endpoint=req.cdp_endpoint,
+            pictures=req.pictures,
         )
         
         is_blocked = result.get("blocked", False)
