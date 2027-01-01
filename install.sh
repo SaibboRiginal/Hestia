@@ -921,6 +921,59 @@ old_copies() {
 }
 
 # ── 8–9. images, start, health ─────────────────────────────────────────────────────────────────────────────────
+# -- the safe address (https): the browser gives the microphone only there -----------------------------------------
+# The WebUI serves it by itself (docs/work/2027-01-01-everything-from-the-page 3.1). Here only the doors of this
+# computer: 443 and 80 when nobody uses them, so the address has no number; otherwise https stays on 19443.
+door_free() {   # nobody listens there, or it is Hestia itself
+  case "$(port_holder "$1")" in container:hestia_webui|container:hestia_https) return 0 ;; ?*) return 1 ;; esac
+  ! (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null
+}
+
+safe_address() {
+  [ "$ROLE" = satellite ] && return 0
+  local https=19443 door="127.0.0.1:19080"
+  if take_over_https; then
+    door_free 443 && https=443
+    door_free 80 && door=80
+  fi
+  set_root_env HESTIA_HTTPS_PORT "$https"
+  set_root_env HESTIA_HTTP_DOOR "$door"
+  log "safe_address https=$https door=$door"
+}
+
+# A home that made its own https by hand has a container «hestia_https» (Caddy). Its authority becomes Hestia's, so the
+# computers that already trust it have nothing to do; then only the container goes, its folder and its volume stay.
+# 1 = it could not be read: it keeps its door and Hestia uses the other one.
+take_over_https() {
+  dk inspect hestia_https >/dev/null 2>&1 || return 0
+  if [ "$DRY_RUN" = 1 ]; then printf '  [dry-run] hestia_https → hestia_webui\n'; return 0; fi
+  local tmp rc=1 from=hestia_https:/data/caddy/pki/authorities/local
+  tmp="$(mktemp -d)"; mkdir -m 700 "$tmp/https"
+  if dk cp "$from/root.crt" "$tmp/https/root.pem" >/dev/null 2>&1 && dk cp "$from/root.key" "$tmp/https/root.key" >/dev/null 2>&1 \
+     && run_quiet_compose up --no-start --no-deps webui; then
+    [ "$(id -u)" = 0 ] || sudo chown -R "$(id -u)" "$tmp/https" 2>/dev/null || true   # docker with sudo writes as root
+    chmod 600 "$tmp/https/"* 2>/dev/null || true
+    if dk cp "$tmp/https" hestia_webui:/app/data/ >/dev/null 2>&1; then
+      dk stop hestia_https >/dev/null 2>&1 || true
+      dk rm hestia_https >/dev/null 2>&1 && rc=0
+    fi
+  fi
+  rm -rf "$tmp"
+  [ "$rc" = 0 ] && log "https_taken_over" || log "[🔄] https_taken_over ok=false"
+  return "$rc"
+}
+
+# Some computers keep 443 and 80 for themselves without showing it: the site must start anyway.
+start_modules() {
+  run_quiet_compose "$@" && return 0
+  case "$(dk inspect -f '{{.State.Error}}' hestia_webui 2>/dev/null)" in *port*)
+    log "[🔄] safe_address reason=door_refused"
+    set_root_env HESTIA_HTTPS_PORT 19443
+    set_root_env HESTIA_HTTP_DOOR 127.0.0.1:19080 ;;
+  esac
+  return 1
+}
+
 start_stack() {
   dk network inspect hestia_net >/dev/null 2>&1 || run "${DOCKER[@]}" network create hestia_net \
     || fail "$(t "I cannot create the Docker network hestia_net.")"
@@ -945,6 +998,7 @@ start_stack() {
     return 0
   fi
   [ "$ROLE" = central ] && { run_quiet_compose stop $HEAVY_SERVICES || true; }
+  safe_address
   if ! telegram_configured; then
     # No bot token yet: Telegram would only crash-loop. Its container is created, not started: the guided setup
     # writes the token and starts it.
@@ -954,7 +1008,7 @@ start_stack() {
     services=(${kept[@]+"${kept[@]}"})
     note "$(t "Telegram is linked in the guided setup that opens in the browser.")"
   fi
-  retry "$(t "Starting the modules")" run_quiet_compose up -d --remove-orphans ${services[@]+"${services[@]}"} \
+  retry "$(t "Starting the modules")" start_modules up -d --remove-orphans ${services[@]+"${services[@]}"} \
     || fail "$(t "the modules do not start. See {0} (last lines) or run again." "$LOG_FILE")"
   if ! telegram_configured; then run_quiet_compose create telegram || true; fi
 }

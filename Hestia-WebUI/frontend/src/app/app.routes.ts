@@ -13,6 +13,8 @@ export const routes: Routes = [
   { path: 'setup', canActivate: [authGuard], title: tr('Setup · {assistant}'),
     loadComponent: () => import('./features/setup/setup-page.component').then(m => m.SetupPageComponent) },
   { path: 'welcome', redirectTo: 'setup' },
+  // No guard: the microphone is missing also on a device that is still asking to enter.
+  { path: 'secure', loadComponent: () => import('./features/connection/secure-page.component').then(m => m.SecurePageComponent), title: tr('Safe address · {assistant}') },
   {
     path: '',
     component: ShellComponent,

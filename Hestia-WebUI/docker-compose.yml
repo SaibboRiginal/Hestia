@@ -7,6 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "19015:19015"
+      - "${HESTIA_HTTPS_PORT:-19443}:19443"
     environment:
       # Core Hestia
       - Hestia__HubApiUrl=http://hestia_hub:19001/api
@@ -18,6 +19,7 @@ services:
       - Hestia__ServiceTopologyTags=layer:client,domain:ui,status:stable
       # WebUI specific
       - WebUI__Port=19015
+      - WEBUI_HTTPS_PORT=${HESTIA_HTTPS_PORT:-19443}
       - WebUI__SecretKey=${WEBUI_SECRET_KEY:-}
       - WebUI__TokenLifetimeHours=72
       - WebUI__RateLimitPerMinute=60

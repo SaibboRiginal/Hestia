@@ -4,6 +4,9 @@ import { appConfig } from './app/app.config';
 import { AppComponent } from './app/app.component';
 import { loadI18n } from './app/core/i18n';
 import { phoneApp } from './app/core/phone-app';
+import { goSafeOnce } from './app/core/secure-address';
+
+goSafeOnce();
 
 // Fixed texts in the owner's language: index.html already loaded the catalog; the JSON is the fallback.
 Promise.allSettled([loadI18n(), phoneApp?.ready]).finally(() => bootstrapApplication(AppComponent, appConfig)

@@ -2,6 +2,7 @@ import { Injectable, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { tr } from '../core/i18n';
+import { microphone } from '../core/secure-address';
 import { htmlText } from '../core/clipboard';
 
 /**
@@ -83,7 +84,7 @@ export class MicRecorder {
   readonly level = (): number => Math.min(1, Math.sqrt(this.loud.read() * 5));
 
   async start(onPiece?: (piece: Blob) => void, everyMs = 700): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    this.stream = await microphone();
     try { this.loud.open(this.stream); } catch { /* no wave, the recording is the same */ }
     const mime = recorderMime();
     this.rec = new MediaRecorder(this.stream, mime ? { mimeType: mime } : undefined);

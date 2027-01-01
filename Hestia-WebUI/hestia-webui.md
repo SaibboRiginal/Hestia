@@ -563,6 +563,7 @@ All documented in `docker-compose.yml`. Key vars:
 - `WEBUI_ADMIN_SECRET` — optional shared secret for the admin API (set the same value for `telegram`; the tunnel
   script reads it from the environment)
 - `WEBUI_PUBLIC_HOST_SUFFIXES` — hosts accepted for public-URL auto-detection (default `.trycloudflare.com`)
+- `WEBUI_HTTPS_PORT` — number of the https address as the home sees it (from `HESTIA_HTTPS_PORT`, written by the installer)
 - `WebUI__TokenLifetimeHours` — Token expiry (default 72h)
 - `WEBUI_ICS_KEY` — optional (≥16 chars): key of the read-only agenda ICS feed for phone calendars
   (`/api/webui/agenda/feed.ics?key=`); empty = feed only with the login token
@@ -617,6 +618,18 @@ Page `/devices` (`features/devices`), `DeviceRegistry` + `DeviceAccess` + `Devic
 - **Authenticator**: TOTP of six digits, checked here, no service; 8 recovery codes shown once. A code works once; five
   wrong ones stop the check for five minutes. The QR code is drawn by `core/qr.ts`.
 - **Lost device**: blocked at once; with it, if asked, Telegram stops (`/api/access`) and the way from outside closes.
+
+## Safe address (2027-01-01, dossier `docs/work/2027-01-01-everything-from-the-page` §3.1)
+- A browser gives the microphone only to https or `localhost`. The same Kestrel serves the site on http (19015) and https
+  (19443 in the container; outside `HESTIA_HTTPS_PORT`, 443 when the installer found it free). Never a proxy in front at home:
+  `LocalAccess` and `DeviceAccess` need the real address of the connection.
+- `Services/HomeCertificate.cs`: Hestia's own authority in `/app/data/https` (`root.pem`, `root.key`, made once, limited to
+  home names and private networks), one certificate per name; addresses by number are learnt from the http visits
+  (`addresses.json`). An authority already there, put by the installer from a hand-made `hestia_https`, is used as it is.
+  Any failure = http only.
+- `GET /api/webui/secure` and `/secure/file` (open, only at home) + page `/secure` with the steps of each system. `core/secure-address.ts`:
+  on http the site tries the safe address once per visit and moves there when this browser trusts it; every microphone goes
+  through `microphone()`, which leads to `/secure` instead of failing in silence.
 
 ## Security
 

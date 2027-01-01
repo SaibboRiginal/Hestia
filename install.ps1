@@ -662,6 +662,60 @@ function Test-TelegramConfigured {  # the value is never read into a variable or
     return ((Test-Path $file) -and [bool](Select-String -Path $file -Pattern '^TELEGRAM_BOT_TOKEN=.+' -Quiet))
 }
 
+# The safe address (https): the browser gives the microphone only there. The WebUI serves it by itself; here only the
+# doors of this PC: 443 and 80 when nobody uses them, so the address has no number; otherwise https stays on 19443.
+function Test-DoorFree([int]$Port) {   # nobody listens there, or it is Hestia itself
+    $holder = Get-PortHolder $Port
+    if ($holder.container) { return (@('hestia_webui', 'hestia_https') -contains $holder.container) }
+    return (-not (Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue))
+}
+
+function Set-SafeAddress {
+    if ($script:Role -eq 'satellite') { return }
+    $https = '19443'; $door = '127.0.0.1:19080'
+    if (Move-HttpsIn) {
+        if (Test-DoorFree 443) { $https = '443' }
+        if (Test-DoorFree 80) { $door = '80' }
+    }
+    Set-RootEnv 'HESTIA_HTTPS_PORT' $https
+    Set-RootEnv 'HESTIA_HTTP_DOOR' $door
+    Write-Log "safe_address https=$https door=$door"
+}
+
+# A home that made its own https by hand has a container <<hestia_https>> (Caddy). Its authority becomes Hestia's, so the
+# computers that already trust it have nothing to do; then only the container goes, its folder and its volume stay.
+# $false = it could not be read: it keeps its door and Hestia uses the other one.
+function Move-HttpsIn {
+    & docker inspect hestia_https 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { return $true }
+    if ($DryRun) { Write-Host '  [dry-run] hestia_https -> hestia_webui'; return $true }
+    $tmp = Join-Path $env:TEMP ('hestia-' + [Guid]::NewGuid().ToString('N'))
+    $files = Join-Path $tmp 'https'
+    $from = 'hestia_https:/data/caddy/pki/authorities/local'
+    $done = $false
+    New-Item -ItemType Directory -Force -Path $files | Out-Null
+    try {
+        if ((Invoke-Docker cp "$from/root.crt" (Join-Path $files 'root.pem')) -and (Invoke-Docker cp "$from/root.key" (Join-Path $files 'root.key')) -and
+            (Invoke-Compose up --no-start --no-deps webui) -and (Invoke-Docker cp $files 'hestia_webui:/app/data/')) {
+            Invoke-Docker stop hestia_https | Out-Null
+            $done = Invoke-Docker rm hestia_https
+        }
+    } finally { Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue }
+    Write-Log "https_taken_over ok=$done"
+    return $done
+}
+
+# Windows keeps some ports for itself without showing it: the site must start anyway.
+function Start-Modules([string[]]$UpArgs) {
+    if (Invoke-Compose @UpArgs) { return $true }
+    if ([string](& docker inspect -f '{{.State.Error}}' hestia_webui 2>$null) -match 'port') {
+        Write-Log "$R safe_address reason=door_refused"
+        Set-RootEnv 'HESTIA_HTTPS_PORT' '19443'
+        Set-RootEnv 'HESTIA_HTTP_DOOR' '127.0.0.1:19080'
+    }
+    return $false
+}
+
 function Start-Stack {
     & docker network inspect hestia_net 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0 -and -not (Invoke-Step 'docker' @('network', 'create', 'hestia_net'))) { Stop-Install (T 'I cannot create the Docker network hestia_net.') }
@@ -696,6 +750,7 @@ function Start-Stack {
         return
     }
     if ($script:Role -eq 'central') { Invoke-Compose stop @HeavyServices | Out-Null }
+    Set-SafeAddress
     $upArgs = @('up', '-d', '--remove-orphans') + $roleServices
     if (-not $DryRun -and -not (Test-TelegramConfigured)) {
         # No bot token yet: Telegram would only crash-loop. Its container is created, not started: the guided
@@ -705,7 +760,7 @@ function Start-Stack {
         $upArgs = @('up', '-d', '--remove-orphans') + @($services | Where-Object { $_ -ne 'telegram' })
         Note (T 'Telegram is linked in the guided setup that opens in the browser.')
     }
-    if (-not (Invoke-Retry (T 'Starting the modules') { Invoke-Compose @upArgs })) { Stop-Install (T 'the modules do not start. See {0} or run again.' $LogFile) }
+    if (-not (Invoke-Retry (T 'Starting the modules') { Start-Modules $upArgs })) { Stop-Install (T 'the modules do not start. See {0} or run again.' $LogFile) }
     if (-not $DryRun -and -not (Test-TelegramConfigured)) { Invoke-Compose create telegram | Out-Null }
 }
 

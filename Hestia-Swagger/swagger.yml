@@ -14846,6 +14846,28 @@ paths:
       responses:
         "200": {description: "{local, tokenRequired, deviceNeeded} (deviceNeeded: every device must be recognised, this one asks through /api/webui/devices/ask)"}
 
+  /api/webui/secure:
+    get:
+      tags: [WebUI]
+      summary: The safe address (https) of this home (no token required to call it)
+      description: ready=false outside home, through a tunnel, or when the certificate could not be made (http only).
+      servers:
+        - url: http://localhost:19015
+      responses:
+        "200": {description: "{ready, port}"}
+
+  /api/webui/secure/file:
+    get:
+      tags: [WebUI]
+      summary: The file that makes this computer trust the safe address (only at home, no token required)
+      servers:
+        - url: http://localhost:19015
+      parameters:
+        - {name: system, in: query, schema: {type: string, enum: [windows, apple, other]}}
+      responses:
+        "200": {description: "Hestia.cmd (windows), Hestia.mobileconfig (apple) or Hestia.crt"}
+        "404": {description: Not at home, or https is not available}
+
   /api/webui/i18n:
     get:
       tags: [WebUI]
