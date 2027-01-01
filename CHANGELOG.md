@@ -4,6 +4,7 @@ One line per finished task (details in `docs/work/<task>/`).
 
 ## 2027-01-01
 
+- A message put aside because the graphics card was busy is always answered when it is free; «do not disturb for two hours» says the right hour; «bench 60x8» is the bench press and not the dip → `docs/work/2026-12-31-strata/` [ext-chat]
 - Sets told as «4x8 60 kg» are saved with the right weight; the assistant can say which self-care products were used today; the chat no longer says it is full or unavailable when it is not; a stuck model is recognised sooner → `docs/work/2026-12-31-strata/` [ext-chat]
 - The chat is new: one writing bar on every page with model and level in one button, dictation that writes while you speak and is then put in order, attach with previews, steps that open (three levels, also at the side), what she finds as a button under the answer, and «Talk» on the whole page with a light that follows the voice → `docs/work/2027-01-01-usable-chat/` [ext-chat]
 - Two things asked in one message about the same person, list or card are both kept: the second one could wipe the first, and both were told as saved; asked where to approve a new phone, Hestia knows the answer → `docs/work/2026-12-31-strata/` [ext-chat]

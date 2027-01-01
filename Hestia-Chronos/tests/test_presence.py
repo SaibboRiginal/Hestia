@@ -157,3 +157,37 @@ def test_the_owners_last_choice_wins(engine):
     assert engine.set_dnd(minutes=5)["base"] == "dnd"
     assert engine.set_manual("awake", minutes=60)["base"] == "awake"
     assert engine.clear_manual()["base"] != "dnd"
+
+
+@pytest.mark.unit
+def test_a_message_left_in_the_queue_is_answered_without_a_change_of_state(engine):
+    """The card was busy for less than a round of Argus: no «Unavailable», and the message stayed there (2027-01-01)."""
+    waiting, can = {"items": [{"id": 1}]}, {"now": False}
+    engine._store = lambda *a, **kw: waiting if a[1] == "api/chat-queue" else {}
+    engine._can_answer = lambda: can["now"]
+    engine.ping("webui")
+    engine.answer_waiting()
+    assert engine.calls["drain"] == []                   # nobody can answer yet
+    can["now"] = True
+    engine.answer_waiting()
+    engine.answer_waiting()                              # the clients are at work: not called again at once
+    assert engine.calls["drain"] == [True]
+    engine._waiting_next = 0
+    waiting["items"] = []
+    engine.answer_waiting()
+    assert engine.calls["drain"] == [True] and engine._waiting_tries == 0
+
+
+@pytest.mark.unit
+def test_do_not_disturb_says_its_end_on_the_owners_clock(engine):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from services import presence as P
+    engine._tz = "Europe/Rome"
+    state = engine.set_dnd(minutes=120)
+    end = datetime.fromisoformat(state["dnd_until"])
+    assert next(iter(state)) == "dnd_until" and end.utcoffset() == end.astimezone(ZoneInfo("Europe/Rome")).utcoffset()
+    assert abs((end - P._now()).total_seconds() - 7200) < 5
+    bare = (datetime.now(ZoneInfo("Europe/Rome")) + timedelta(hours=3)).replace(tzinfo=None, microsecond=0)
+    said = datetime.fromisoformat(engine.set_dnd(until=bare.isoformat())["dnd_until"])
+    assert said.replace(tzinfo=None) == bare             # a time without its zone is the owner's
