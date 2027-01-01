@@ -197,3 +197,7 @@ The recap piece says when, why and where for the payments written down by itself
 `GET /tile`: what was spent this month. `keep` is false: never kept on a device.
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». «Go over the last 30 days» is a `LongJob`: `GET /api/finance/mail/check` tells the step, how many emails out of how many, how the last one ended; the page draws it with `<hxk-job>`.
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): the recap line of today says «Spent today», because «My day» shows it during the day too; the one of a past day has no day in it, the recap says which.
+
+- **What is open, for the assistant** (2027-01-01): the pages tell the site the expense open (`hxk-say about`, `host.here`), so the chat opened by the assistant's button has it attached.

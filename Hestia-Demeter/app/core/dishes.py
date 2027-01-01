@@ -19,12 +19,14 @@ from hestia_common.day_steps import call, step
 from hestia_common.i18n import t as tr
 from hestia_common.module_kit import Invalid, NotFound, now_iso, parse_dt
 
-from .service import SLOTS, TIMES, Nutrition, _amount
+from .service import SLOTS, Nutrition, _amount
 from .table import MAIN, UNTIL, Table
 
 PHOTO_USE = "demeter.dish_photo"
 SEED_DAYS = 120
-HABIT_DAYS, HABIT_TIMES = 14, 3          # breakfast is on the path only for who writes it down
+RANK = {"breakfast": 30, "lunch": 30, "snack": 30, "dinner": 120}        # minutes after the beginning of its part of the day
+SUPPLEMENT_RANK = {"morning": 35, "midday": 40, "evening": 200}
+PARTS = ("morning", "midday", "afternoon", "evening", "any")
 PART = {"breakfast": "morning", "lunch": "midday", "snack": "afternoon", "dinner": "evening"}
 HOURS = {"breakfast": (5, 12), "lunch": (11, 17), "snack": (0, 24), "dinner": (17, 24)}     # a meal written down later has no hour
 STEP_TITLES = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"}
@@ -54,9 +56,10 @@ class Dishes:
         """The dish with this name: at this place, otherwise the one of the same name eaten most."""
         self.store.refresh()
         here = self.store.data("dish", dish_id(text, place))
-        if here or place:
+        if here:
             return here
-        same = [d for d in self.store.items("dish") if _key(d["name"]) == _key(text)]
+        same = [d for d in self.store.items("dish") if _key(text) in (_key(d["name"]), *(d.get("said") or []))]
+        same = [d for d in same if _key(d.get("place") or "") == _key(place)] if place else same
         return max(same, key=lambda d: d.get("uses") or 0) if same else None
 
     def _write(self, d: dict) -> dict:
@@ -83,6 +86,9 @@ class Dishes:
         if n >= 0:
             if meal.get("kcal") is not None and (d.get("kcal") is None or d.get("estimated") or not meal.get("estimated")):
                 d.update(kcal=meal["kcal"], protein=meal.get("protein"), estimated=bool(meal.get("estimated")))
+            d.update({k: meal[k] for k in ("icon", "portion", "checked") if meal.get(k)})
+            if meal.get("said"):                   # told the same way again, it is this dish
+                d["said"] = list(dict.fromkeys([*(d.get("said") or []), _key(meal["said"])]))[-12:]
             d["last_at"] = max(str(d.get("last_at") or ""), f"{meal['date']}T12:00:00+00:00")
         self._write(d)
 
@@ -118,6 +124,12 @@ class Dishes:
                 "places": [p for p, _ in places.most_common(8)], "dishes": shown[:max(1, min(60, limit))],
                 "planned": planned if planned and planned.get("text") and slot not in {m["slot"] for m in s["meals"]} else None,
                 "today": {k: s[k] for k in ("meals", "kcal", "kcal_target", "unknown")}, "updated_at": now_iso()}
+
+    def habit(self, slot: str) -> dict | None:
+        """What he usually has at that meal: eaten there twice at least, most often in the last two months."""
+        recent = (self.food.today() - timedelta(days=60)).isoformat()
+        rows = [d for d in self.store.items("dish") if (d.get("slots") or {}).get(slot, 0) >= 2 and str(d.get("last_at") or "") > recent]
+        return max(rows, key=lambda d: d["slots"][slot], default=None)
 
     def eat(self, body: dict) -> dict:
         """One meal from the phone: ``id`` (made there, sent twice = saved once), ``dish`` or ``text``, ``place``, ``slot``, ``at``."""
@@ -199,29 +211,37 @@ class Dishes:
             ate = [m for m in meals if m["slot"] == slot]
             if ate:
                 kcal = sum(m["kcal"] or 0 for m in ate)
-                out.append(step(f"meal:{slot}", ", ".join(dict.fromkeys(m["text"] for m in ate))[:120], detail=tr("about {0} kcal", kcal) if kcal else "", icon="bowl",
-                                page="eat", at=self._hour(ate[-1], slot), slot=PART[slot], rank=50, state="done"))
+                out.append(step(f"meal:{slot}", ", ".join(dict.fromkeys(m["text"] for m in ate))[:120], detail=tr("about {0} kcal", kcal) if kcal else "", icon=ate[0].get("icon") or "bowl",
+                                page="eat", at=self._hour(ate[-1], slot), slot=PART[slot], rank=RANK[slot], state="done"))
         if day < self.food.today():
-            return out
+            took = [{**x, "extra": x["moment"] not in PARTS} for x in self.food.supplements_today(day) if x["taken"]]       # only what was done
+            return out + self._supplement_steps(day, took)
         eaten = {m["slot"] for m in meals}
-        habit = Counter(m["date"] for m in self.food.meals("", HABIT_DAYS) if m["slot"] == "breakfast")
         plans = self.table.plans(day, day)
         late = {s for s in SLOTS if day == self.food.today() and self.food.now().hour >= UNTIL.get(s, 24)}
-        for slot in (*(["breakfast"] if len(habit) >= HABIT_TIMES else []), *MAIN):
+        for slot in ("breakfast", *MAIN, "snack"):
             p = plans.get((day.isoformat(), slot)) or {}
-            if slot in eaten or slot in late:
+            if slot in eaten or slot in late or slot == "snack" and not p:
                 continue
-            planned = p.get("text") or (tr("eating out") if p.get("out") else "")
-            out.append(step(f"meal:{slot}", tr(STEP_TITLES[slot]), detail=planned or tr("what you like, or an idea of mine"), icon="bowl", page="eat",
-                            slot=PART[slot], rank=50, label=tr("I ate it") if p.get("text") else tr("Write it down"),
-                            do=call("POST", f"{self.api}/plan/eaten", {"date": day.isoformat(), "slot": slot}) if p.get("text") else None))
-        for s in self.food.supplements_today(day):
-            base = f"{self.api}/supplements/{s['id']}/take"
-            if s["taken"] or not self._training_only(s["id"]) or self.table.training(day) is not False:
-                out.append(step(f"supplement:{s['id']}", s["name"], detail=s.get("dose") or "", icon="droplet", page="today",
-                                slot=s["time_of_day"] if s["time_of_day"] in TIMES else "any", rank=60, state="done" if s["taken"] else "open",
-                                need=f"supplement.{s['id']}", do=call("POST", base, {"date": day.isoformat()}), undo=call("DELETE", f"{base}?date={day.isoformat()}")))
-        return out
+            usual = self.habit(slot) if slot == "breakfast" and not p else None
+            planned = p.get("text") or (tr("eating out") if p.get("out") else tr("{0}, as usual", usual["name"]) if usual else "")
+            out.append(step(f"meal:{slot}", tr(STEP_TITLES[slot]), detail=planned or ("" if slot == "breakfast" else tr("what you like, or an idea of mine")),
+                            icon=p.get("icon") or (usual or {}).get("icon") or ("cup" if slot == "breakfast" else "bowl"), page="eat",
+                            slot=PART[slot], rank=RANK[slot], label=tr("I ate it") if p.get("text") or usual else tr("Write it down"),
+                            do=call("POST", f"{self.api}/plan/eaten", {"date": day.isoformat(), "slot": slot}) if p.get("text")
+                            else call("POST", f"{self.api}/eat", {"dish": usual["id"], "text": usual["name"], "slot": slot, "date": day.isoformat()}) if usual else None))
+        rows = self.food.supplements_today(day)
+        if any(x["training_days_only"] and not x["taken"] for x in rows) and self.table.training(day) is False:
+            rows = [x for x in rows if x["taken"] or not x["training_days_only"]]
+        return out + self._supplement_steps(day, rows)
 
-    def _training_only(self, sid: str) -> bool:
-        return bool((self.store.data("supplement", sid) or {}).get("training_days_only"))
+    def _supplement_steps(self, day: date, rows: list[dict]) -> list[dict]:
+        """One step per group (one tap), and what was taken because it was needed."""
+        base, today = f"{self.api}/supplements/groups", day == self.food.today()
+        out = [step(f"supplements:{g['key']}", g["title"], detail=", ".join(x["name"] for x in g["items"] if x["taken"] or not g["done"])[:160], icon="pill",
+                    page="supplements", slot=g["moment"], rank=SUPPLEMENT_RANK.get(g["moment"], 60), state="done" if g["done"] else "open", label=tr("Taken"),
+                    at=g["at"] or "" if g["done"] and today else "", need=f"supplements.{g['key']}",
+                    do=call("POST", f"{base}/take", {"group": g["key"], "date": day.isoformat()}),
+                    undo=call("DELETE", f"{base}/take?group={g['key']}&date={day.isoformat()}")) for g in self.food.supplement_groups(day, rows)]
+        return out + [step(f"supplement:{x['id']}", x["name"], detail=x["dose"], icon="pill", page="supplements", rank=60, state="done", at=x["at"] if today else "")
+                      for x in rows if x["moment"] not in PARTS]

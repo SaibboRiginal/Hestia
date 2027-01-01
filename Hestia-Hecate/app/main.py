@@ -101,7 +101,7 @@ try:
                 telegram={"section": "Linked accounts"}),
         MCPTool(
             name="connections_status",
-            description="Every external thing linked to the assistant (accounts, devices, programs at home such as ComfyUI or Home Assistant), of every module, with its state. Linking is done in the WebUI page Connections.",
+            description="Every external thing linked to the assistant (accounts, devices, programs at home such as ComfyUI or Home Assistant), of every module, with its state. Linking is done in the WebUI page Connections. Not for the owner's own phone or tablet, which opens the assistant with the link of away_status.",
             parameters={"type": "object", "properties": {}},
             handler=lambda **kw: {"status": "ok", "tool": "connections_status", "params": kw},
             title="Connections", method="GET", path="/api/gateway/connections-overview",

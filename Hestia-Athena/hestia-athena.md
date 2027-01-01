@@ -519,6 +519,8 @@ learned, the memory review, the docs check) reached no client. Its area in the c
 **On the owner's devices** (2026-12-24): a phone or tablet may keep only the day (`/api/athena/today`), without the headline (`on_device` in the manifest, dossier `docs/work/2026-12-24-app-on-phone-and-tablet`). The app takes what the pages read by itself (`ready`).
 
 ### The path of the day (2026-12-24, dossier `docs/work/2026-12-24-day-in-one-tap`)
+Order (2027-01-01, dossier `docs/work/2027-01-01-day-food-training`): an open step without an hour stands at the start of its part of the day (`START`) plus its `rank` in minutes, never before now:
+what can be done now comes before what has a later hour. An hour of the weekly plan that went by is dropped, the step stays open.
 `app/core/path.py`: the steps of every module with `capabilities.day_endpoint` (`hestia_common.day_steps`) and the calendar on one line of time. The weekly plan
 only gives a step its hour; a step without one stands in its part of the day (face, clothes, …). What was not done and is over leaves without a trace.
 `POST /api/athena/day/do|undo|skip` passes a tap to the module; «not today» of a step without its own call is kept here until midnight. Tool `day_step` (chat and

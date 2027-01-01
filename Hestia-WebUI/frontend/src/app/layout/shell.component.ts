@@ -618,7 +618,7 @@ export class ShellComponent {
     void this.live.start().then(() => { if (this.live.error()) this.toasts.error(this.live.error()); });
   }
 
-  /** Ctrl+J = «Write here» from anywhere; Ctrl+Shift+Space = «Talk»; Ctrl+B = open/close the panel. */
+  /** Ctrl+J = the small chat, with this page attached, from anywhere; Ctrl+Shift+Space = «Talk»; Ctrl+B = open/close the panel. */
   @HostListener('document:keydown', ['$event'])
   onKey(e: KeyboardEvent) {
     if (e.key === 'Escape' && this.chatMenu()) { this.chatMenu.set(null); return; }
@@ -627,7 +627,8 @@ export class ShellComponent {
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === 'Space') { e.preventDefault(); this.toggleLive(); return; }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'j') {
       e.preventDefault();
-      this.assistant.toggle();
+      if (this.assistant.isOpen()) this.assistant.close();
+      else if (!this.router.url.startsWith('/chat')) this.mascot.chatOpen.update(v => !v);
     }
   }
 

@@ -9,7 +9,7 @@ import { FireworksComponent } from './fireworks.component';
 import { AppearanceService } from '../services/appearance.service';
 
 /**
- * Never in the way (pointer-events off): the light effect of the active graphic profile (snow, leaves, petals,
+ * Never in the way (pointer-events off, behind the cards and the words): the light effect of the active graphic profile (snow, leaves, petals,
  * confetti, hearts, stars, pumpkins, fireworks, a warm sun) — only on Home, and all but the sun fade out after about ten
  * seconds so reading is never disturbed (dossier 2026-10-29-frontend-review-and-tests §6.4) — and the characters on every
  * page (`<hx-characters>`, dossier 2026-12-22-mascot-game).
@@ -34,7 +34,8 @@ const first = (url: string) => url === '/' || url.startsWith('/today') || url.st
     }
     @if (!crowded()) { @defer (on idle) { <hx-characters /> } }`,
   styles: [`
-    .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+    /* Behind the cards and the words, never over them (2026-12-25); the page's own backdrop stays under it (styles.scss). */
+    .fx, .sun { position: fixed; inset: 0; pointer-events: none; z-index: -1; overflow: hidden; }
     .fx { animation: hx-fx-life 11s var(--ease) forwards; }
     @keyframes hx-fx-life { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
     /* Fireworks go out by themselves: the last ones are not dimmed while they open. */

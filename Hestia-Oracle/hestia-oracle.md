@@ -1135,4 +1135,4 @@ The step «rereading the conversation» shown while the assistant works is in th
 - **Keys**: `model_choice.key_steps` says what to choose when the key of each service is created.
 - **Cost elsewhere** (`core/services/price_list.py`, `GET /api/ui/usage/elsewhere?days=`): the tokens of the period, conversations and own work
   apart, at the price of each pay-per-use service, cached tokens counted, per day and month. Prices carry the day they were read (`READ_ON`) and
-  the page they come from; «Model prices» (`oracle.llm.pricing`) corrects them. `llm_usage.price` uses the same list.
+  the page they come from; «Model prices» (`oracle.pricing`) corrects them. `llm_usage.price` uses the same list.

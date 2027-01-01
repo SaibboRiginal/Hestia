@@ -21,7 +21,7 @@ from hestia_common.i18n import t as tr
 from hestia_common.search import named
 from hestia_common.module_kit import Invalid, NotFound, now_iso
 
-from .service import SLOTS, TIMES, Nutrition
+from .service import ICONS, SLOTS, Nutrition
 
 logger = logging.getLogger("hestia_demeter.table")
 
@@ -39,7 +39,8 @@ Meals to fill (n | day | part of the day | about how many kcal):
 {how}{wish}Reply ONLY JSON: {{"meals":[{{"n":1,"text":"name of the dish","kcal":600,"protein":35,"buy":["food to buy"]}}]}}
 text and buy in {language}. buy = the main foods, 2-5, one or two words each, no amounts, no salt, oil, spices or water."""
 
-_DISH = """Dish: {text}. Normal portion for one person. Reply ONLY JSON: {{"kcal":600,"protein":35,"buy":["food to buy"]}}
+_DISH = """Dish, as a person wrote it: «{text}». Normal portion for one person. Reply ONLY JSON: {{"text":"","kcal":600,"protein":35,"icon":"","buy":["food to buy"]}}
+text = the usual name of the dish in {language}, spelled right, at most 6 words, nothing that was not said. icon = one of: {icons}.
 buy = the main foods to make it, 2-5, one or two words each, in {language}, no amounts, no salt, oil, spices or water."""
 
 
@@ -65,7 +66,7 @@ def _dish(raw: Any) -> dict:
     raw = raw if isinstance(raw, dict) else {}
     buy = raw.get("buy") if isinstance(raw.get("buy"), list) else []
     return {"text": str(raw.get("text") or "").strip()[:120], "kcal": _number(raw.get("kcal"), 4999), "protein": _number(raw.get("protein"), 400),
-            "buy": list(dict.fromkeys(str(b).strip().lower()[:40] for b in buy if isinstance(b, str) and b.strip()))[:8]}
+            "icon": raw.get("icon") if raw.get("icon") in ICONS else "", "buy": list(dict.fromkeys(str(b).strip().lower()[:40] for b in buy if isinstance(b, str) and b.strip()))[:8]}
 
 
 def item_id(text: str) -> str:
@@ -111,9 +112,13 @@ class Table:
         hour, order = self.food.now().hour, list(UNTIL)
         return next((s for i, s in enumerate(order) if hour < UNTIL[s] and not eaten & set(order[i:])), None)
 
-    def training(self, day: date) -> bool | None:
-        """Is there a workout that day in the weekly plan? None = nobody knows."""
-        if not self.food.hub or day != self.food.today():
+    def training(self, day: date, trained: bool | None = None) -> bool | None:
+        """Did he train that day, or is there a workout in the weekly plan? None = nobody knows."""
+        if not self.food.hub:
+            return None
+        if self.trained(day) if trained is None else trained:
+            return True
+        if day != self.food.today():
             return None
         try:
             got = self.food.hub.ok("chronos", "GET", "api/agenda/coach/today", timeout=4) or {}
@@ -122,21 +127,36 @@ class Table:
             logger.warning("[🔄] event=training_day_unknown error=%s fallback=every_day", exc)
             return None
 
+    def trained(self, day: date) -> bool:
+        """Something was really done that day: a workout, a run."""
+        if not self.food.hub:
+            return False
+        try:
+            got = self.food.hub.ok("hercules", "GET", "api/module/day", query={"day": day.isoformat()}, timeout=4) or {}
+            return any(str(s.get("id", "")).startswith("done:") for s in got.get("steps") or [])
+        except Exception as exc:
+            logger.warning("[🔄] event=trained_unknown error=%s fallback=weekly_plan", exc)
+            return False
+
     # ── today ───────────────────────────────────────────────────────────────
     def today(self, day: str | date = "") -> dict:
         """The page: what was eaten, what is left, the meal that comes with its dish or an idea already prepared."""
         d = self._day(day)
         s = self.food.day_summary(d)
-        slot, training = self.next_slot(d, s["meals"]), self.training(d)
+        slot, trained = self.next_slot(d, s["meals"]), self.trained(d)
+        training = True if trained else self.training(d, trained)
         eaten = {m["slot"] for m in s["meals"]}
-        if training is False:
-            rest = {x["id"] for x in self.food.supplements() if x.get("training_days_only")}
-            s["supplements"] = [x for x in s["supplements"] if x["taken"] or x["id"] not in rest]
-        s["supplements"].sort(key=lambda x: list(TIMES).index(x["time_of_day"]))
+        only = [x for x in s["supplements"] if training is False and x["training_days_only"] and not x["taken"]]
+        if only:                                              # he may still train: they wait with the ones taken when needed
+            s["supplements"] = [x for x in s["supplements"] if x["taken"] or not x["training_days_only"]]
+            s["groups"] = self.food.supplement_groups(d, s["supplements"])
         idea = self.store.data("idea", f"{d}-{slot}") if slot else None
-        return {**s, "slot": slot, "training": training,
+        return {**s, "slot": slot, "training": training, "trained": trained,
                 "left": None if s["kcal_target"] is None else s["kcal_target"] - s["kcal"],
                 "protein_left": None if s["protein_target"] is None else s["protein_target"] - s["protein"],
+                "as_needed": [{k: x[k] for k in ("id", "name", "dose", "left", "days_left", "photo")} for x in self.food.as_needed()]
+                + [{**{k: x[k] for k in ("id", "name", "dose", "left", "days_left", "photo", "moment")}, "training": True} for x in only],
+                "usual": self.food.dishes.habit("breakfast") if slot == "breakfast" and self.food.dishes else None,
                 "planned": [p for (_, k), p in sorted(self.plans(d, d).items(), key=lambda x: list(SLOTS).index(x[0][1])) if k not in eaten],
                 "idea": self._idea_view(idea)}
 
@@ -154,13 +174,13 @@ class Table:
             for s in SLOTS:
                 ate = [m for m in meals if m["date"] == d.isoformat() and m["slot"] == s]
                 p = plans.get((d.isoformat(), s))
-                if ate or p or s in MAIN:
-                    cells[s] = {"eaten": [m["text"] for m in ate], "plan": p, "idea": None if ate or p else proposal.get((d.isoformat(), s))}
+                if ate or p or s != "snack":
+                    cells[s] = {"eaten": [m["text"] for m in ate], "icon": next((m["icon"] for m in ate if m.get("icon")), "") or (p or {}).get("icon") or "", "plan": p, "idea": None if ate or p else proposal.get((d.isoformat(), s))}
             days.append({"date": d.isoformat(), "cells": cells})
         holes = [(x["date"], s) for x in days if x["date"] >= now.isoformat() for s in MAIN
                  if not x["cells"][s]["eaten"] and not x["cells"][s]["plan"] and not (x["date"] == now.isoformat() and self.food.now().hour >= UNTIL[s])]
         return {"from": first.isoformat(), "today": now.isoformat(), "days": days, "holes": [{"date": d, "slot": s} for d, s in holes],
-                "ideas": len(proposal), "slots": [s for s in SLOTS if s in MAIN or any((x["cells"].get(s) or {}).get("plan") for x in days)]}
+                "ideas": len(proposal), "slots": [s for s in ("breakfast", "lunch", "snack", "dinner") if s != "snack" or any(x["cells"].get(s) for x in days)]}
 
     def put(self, day: Any, slot: str, *, text: str = "", out: bool = False, people: Any = None, dish: dict | None = None, by: str = "owner") -> dict:
         d = self._day(day)
@@ -171,9 +191,9 @@ class Table:
         pid = f"{d.isoformat()}-{slot}"
         old = self.store.data("plan", pid) or {}
         same = not out and old.get("text", "").casefold() == text.casefold()
-        known = dish or ({k: old.get(k) for k in ("kcal", "protein", "buy")} if same else {})
+        known = dish or ({k: old.get(k) for k in ("kcal", "protein", "buy", "icon")} if same else {})
         data = {"date": d.isoformat(), "slot": slot, "text": text, "out": bool(out), "people": _number(people, 30) if people is not None else old.get("people"),
-                "kcal": known.get("kcal"), "protein": known.get("protein"), "buy": [] if out else known.get("buy") or [], "by": by, "at": now_iso()}
+                "kcal": known.get("kcal"), "protein": known.get("protein"), "buy": [] if out else known.get("buy") or [], "icon": known.get("icon") or "", "by": by, "at": now_iso()}
         self.store.upsert("plan", pid, data, at=f"{d.isoformat()}T12:00:00+00:00")
         return {**data, "id": pid}
 
@@ -182,11 +202,11 @@ class Table:
         p = self.store.data("plan", pid)
         if not p or p.get("out") or p.get("buy") or not self.food.hub:
             return p
-        got = _dish(_json(self.food.hub.llm(_DISH.format(text=p["text"], language=self._language()), use_case=MENU_USE, max_tokens=160, temperature=0)))
+        got = _dish(_json(self.food.hub.llm(_DISH.format(text=p["text"], language=self._language(), icons=", ".join(ICONS)), use_case=MENU_USE, max_tokens=160, temperature=0)))
         now = self.store.data("plan", pid)
         if not now or now["text"] != p["text"] or not (got["buy"] or got["kcal"]):
             return now
-        data = {**{k: v for k, v in now.items() if k != "id"}, "kcal": now.get("kcal") or got["kcal"], "protein": now.get("protein") or got["protein"], "buy": got["buy"]}
+        data = {**{k: v for k, v in now.items() if k != "id"}, "kcal": now.get("kcal") or got["kcal"], "protein": now.get("protein") or got["protein"], "buy": got["buy"], "icon": got["icon"], "text": got["text"] or now["text"]}
         self.store.upsert("plan", pid, data, at=f"{now['date']}T12:00:00+00:00")
         return {**data, "id": pid}
 
@@ -204,7 +224,9 @@ class Table:
         if not p or p.get("out"):
             raise NotFound(tr("Nothing planned for that meal."))
         meal = self.food.add_meal(p["text"], slot=p["slot"], day=p["date"], kcal=p.get("kcal"), protein=p.get("protein"), source="plan")
-        return self.food.mark_estimated(meal["id"]) if meal["kcal"] is not None else meal
+        if meal["kcal"] is None:
+            return meal
+        return self.food.mark_estimated(meal["id"], **({"icon": p["icon"], "checked": True} if p.get("icon") else {}))
 
     # ── ideas ───────────────────────────────────────────────────────────────
     @staticmethod
@@ -214,13 +236,18 @@ class Table:
     def _facts(self, day: date) -> str:
         diet, now = self.food.diet(), self.food.today()
         rows = [f"Per day: {diet['kcal']} kcal" + (f", {diet['protein']} g protein" if diet["protein"] else "") if diet["kcal"] else "",
-                "Rules, always respected: " + "; ".join(diet["rules"]) if diet["rules"] else "", f"Notes: {diet['notes'][:400]}" if diet["notes"] else ""]
+                "Rules, always respected: " + "; ".join(diet["rules"]) if diet["rules"] else "",
+                "Intolerances, never in any dish: " + ", ".join(diet["intolerances"]) if diet["intolerances"] else "",
+                "Never use: " + ", ".join(diet["foods"]["no"]) if diet["foods"]["no"] else "",
+                "Rarely and little: " + ", ".join(diet["foods"]["careful"]) if diet["foods"]["careful"] else "",
+                "Good choices: " + ", ".join(diet["foods"]["yes"][:30]) if diet["foods"]["yes"] else "",
+                f"Goal weight: {diet['target_weight']:g} kg" if diet["target_weight"] else "", f"Notes: {diet['notes'][:400]}" if diet["notes"] else ""]
         near = [m["text"] for m in self.food.meals(now.isoformat(), 6) if m["slot"] in MAIN][-10:]
         near += [p["text"] for p in self.plans(now, now + timedelta(days=9)).values() if p["text"]]
         if near:
             rows.append("Eaten lately or already planned, do not repeat: " + "; ".join(dict.fromkeys(near)))
         if day == now and self.training(now):
-            rows.append("Today there is a workout: more protein.")
+            rows.append("Today there is a workout or it was just done: more protein, and carbohydrates after it.")
         return "\n".join(r for r in rows if r)
 
     def _kcal(self, day: date, slot: str) -> int:

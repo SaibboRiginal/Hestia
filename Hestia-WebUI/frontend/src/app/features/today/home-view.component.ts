@@ -18,6 +18,10 @@ interface Card {
 }
 interface Small { id: string; module: string; label: string; icon: string; color: string; link: string; online: boolean; }
 
+/** When a step without an hour is for, in one word. */
+const PARTS: Record<string, string> = { morning: 'Morning', midday: 'Lunch', afternoon: 'Afternoon', evening: 'Evening' };
+const clock = (at: string) => new Date(at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+
 /**
  * The home (docs/work/2026-12-24-day-in-one-tap §3.2): she says what counts now, with the two buttons that matter; the
  * owner's favourites are living cards, the rest small icons. One tap opens, a long press (or the right button) has the
@@ -206,8 +210,11 @@ export class HomeViewComponent {
              tile, photo, size: photo ? 'tall' : tile?.rows?.length ? 'wide' : '' } as Card;
   }));
   private dayCard(): Card {
-    const open = (this.today.view()?.timeline ?? []).filter(i => i.state === 'next' || i.state === 'later').sort((a, b) => Number(!a.at) - Number(!b.at)).slice(0, 3);
-    const rows = open.map(i => ({ value: i.at && !i.all_day ? new Date(i.at).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : tr('Today'), text: i.title }));
+    // What comes next, in the order of the path; the next thing with an hour is always among them, whatever can be done before it.
+    const open = (this.today.view()?.timeline ?? []).filter(i => i.state === 'next' || i.state === 'later');
+    const shown = open.slice(0, 3), hour = open.find(i => i.at && !i.all_day);
+    if (hour && !shown.includes(hour)) shown[2] = hour;
+    const rows = shown.map(i => ({ value: i.at && !i.all_day ? clock(i.at) : i.kind === 'step' ? (i === open[0] ? tr('Now') : tr(PARTS[i.slot ?? ''] ?? 'Today')) : tr('Today'), text: i.title }));
     return { id: DAY_CARD, module: 'athena', label: tr('My day'), icon: 'sun', color: 'var(--accent)', link: '/today', query: { view: 'day' }, online: true, photo: '', size: 'wide',
              tile: { value: '', text: rows.length ? '' : tr('Nothing with a time today.'), done: false, keep: true, updated_at: '', rows } };
   }

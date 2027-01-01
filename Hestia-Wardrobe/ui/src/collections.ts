@@ -106,6 +106,7 @@ export class WardrobeCollection extends WardrobeElement {
     const r = await call(this.host, 'DELETE', `/collections/${this.c.id}`);
     if (r.ok) this.host.navigate('lists');
   }
+  updated() { if (this.c?.name) this.host.here?.(this.c.name, { list: this.c.name }); }
   render() {
     const c = this.c;
     if (c === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;

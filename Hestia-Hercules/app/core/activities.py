@@ -27,6 +27,7 @@ from hestia_common.i18n import t as tr, weekday_name, word_set  # owner language
 logger = logging.getLogger("hestia_hercules.activities")
 
 KINDS = {"run": "Running", "bike": "Cycling", "walk": "Walking", "swim": "Swimming", "stretch": "Stretching", "other": "Activity"}
+HEART = ("hr_avg", "hr_max")                     # beats per minute
 SLOT_STATUS = ("proposed", "planned", "done", "missed", "moved", "cancelled")
 CALENDAR_NAME = "Workouts"
 EARLIEST, LATEST = 6, 21          # hours a slot may start
@@ -85,7 +86,15 @@ def norm_activity(d: dict) -> dict:
     return {**d, "kind": kind_of(d.get("kind")), "date": domain.day(d["date"]),
             "minutes": domain._num(d.get("minutes"), lo=1, hi=1440, integer=True),
             "km": domain._num(d.get("km"), lo=0, hi=1000), "note": domain._str(d.get("note"), 300),
-            "status": d.get("status") or "done"}
+            **{k: domain._num(d.get(k), lo=30, hi=250, integer=True) for k in HEART}, "status": d.get("status") or "done"}
+
+
+def pace(a: dict) -> str:
+    """Minutes per kilometre («5:30»): computed, never written; only for what is done on foot."""
+    if a.get("kind") not in ("run", "walk") or not a.get("minutes") or not a.get("km"):
+        return ""
+    s = round(a["minutes"] * 60 / a["km"])
+    return f"{s // 60}:{s % 60:02d}" if 60 <= s < 3600 else ""
 
 
 # ── slot picker (pure) ──────────────────────────────────────────────────────
@@ -406,11 +415,11 @@ class Activities:
         return self.h.save("activity_plan", plan, id=plan["id"])
 
     def slot_done(self, plan_id: str, slot_id: str, minutes: int | None = None, km: float | None = None,
-                  ext: str = "") -> dict:
+                  ext: str = "", hr_avg: int | None = None, hr_max: int | None = None) -> dict:
         plan, slot = self._slot(plan_id, slot_id)
         if slot.get("status") != "done":
             self.h.save("activity", {"kind": plan["kind"], "date": slot["start"][:10], "at": slot["start"],
-                                     "minutes": minutes or plan.get("minutes"), "km": km, "plan_id": plan_id,
+                                     "minutes": minutes or plan.get("minutes"), "km": km, "hr_avg": hr_avg, "hr_max": hr_max, "plan_id": plan_id,
                                      "slot_id": slot_id, "source": "slot", **({"ext": ext} if ext else {})})
         plan = self._set_slot(plan, slot_id, status="done")
         self._event_title(plan, slot, done=True)
@@ -450,7 +459,7 @@ class Activities:
         return {"moved": True, **self.add_slot(plan_id, best["start"])}
 
     def log(self, kind: str = "run", day: str = "", minutes: int | None = None, km: float | None = None,
-            note: str = "", ext: str = "", at: str = "") -> dict:
+            note: str = "", ext: str = "", at: str = "", hr_avg: int | None = None, hr_max: int | None = None) -> dict:
         """«I ran 5 km»: one done activity; a planned slot of the same kind that day becomes done.
         ``ext``: id of the same activity on a device (``garmin:<id>``), so a device sync never logs it twice."""
         d = domain.day(day) if day else self.h.today().isoformat()
@@ -458,9 +467,9 @@ class Activities:
         for plan in self.plans():
             for s in plan.get("slots") or []:
                 if s.get("status") == "planned" and s["start"][:10] == d and plan.get("kind") == k:
-                    return {**self.slot_done(plan["id"], s["id"], minutes=minutes, km=km, ext=ext),
+                    return {**self.slot_done(plan["id"], s["id"], minutes=minutes, km=km, ext=ext, hr_avg=hr_avg, hr_max=hr_max),
                             "slot": slot_text(s)}
-        a = self.h.save("activity", {"kind": k, "date": d, "at": at or now_iso(), "minutes": minutes, "km": km,
+        a = self.h.save("activity", {"kind": k, "date": d, "at": at or now_iso(), "minutes": minutes, "km": km, "hr_avg": hr_avg, "hr_max": hr_max,
                                      "note": note, "source": "device" if ext else "log",
                                      **({"ext": ext} if ext else {})})
         self._history_event_for_log(a, at)
@@ -468,7 +477,7 @@ class Activities:
                           and p["week_from"] <= d <= p["week_to"]), None)
         if open_plan:
             self._emit("done", open_plan["id"], a["at"])
-        return {"logged": True, "id": a["id"], "kind": label(k), "date": d,
+        return {"logged": True, "id": a["id"], "kind": label(k), "date": d, **({"pace": pace(a)} if pace(a) else {}),
                 **(self.progress(open_plan) if open_plan else {})}
 
     def from_wearable(self, item: dict) -> list[dict]:
@@ -482,7 +491,8 @@ class Activities:
                 continue
             day = str(act.get("start") or item.get("date") or "")[:10]
             out.append(self.log(act["kind"], day, act.get("minutes"), act.get("km"), str(act.get("name") or ""),
-                                ext=ext, at=str(act.get("start") or "") if len(str(act.get("start") or "")) > 10 else ""))
+                                ext=ext, at=str(act.get("start") or "") if len(str(act.get("start") or "")) > 10 else "",
+                                hr_avg=act.get("avg_hr"), hr_max=act.get("max_hr")))
             seen.add(ext)
         if out:
             logger.info("event=activities_from_wearable count=%d", len(out))

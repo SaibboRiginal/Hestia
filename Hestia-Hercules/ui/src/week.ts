@@ -35,6 +35,7 @@ export class HerculesWeek extends LocalPage {
     .out { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; } .out b { flex: 1; min-width: 120px; } .out + .x, .x + .out { border-top: 1px solid var(--border); }
     .ld { display: grid; grid-template-columns: minmax(0, 1fr) 120px 92px; gap: 12px; align-items: center; padding: 11px 0; border: 0; background: none; width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; } .ld:hover span:first-child { color: var(--accent); } .ld .v { text-align: right; } .ld .v b { display: block; }
     svg { width: 120px; height: 30px; overflow: visible; } polyline { fill: none; stroke: var(--success); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; } circle { fill: var(--success); } .flat polyline { stroke: var(--text-3); } .flat circle { fill: var(--text-3); }
+    .why { margin: -4px 0 10px; color: var(--text-2); } .tpl small.tired { color: var(--warning); }
     .tpl { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 4px; border: 0; border-bottom: 1px solid var(--border); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .tpl:last-child { border: 0; } .tpl span:first-child { flex: 1; min-width: 0; } .tpl small { display: block; color: var(--text-3); }
     @media (max-width: 1000px) { .split { grid-template-columns: minmax(0, 1fr); } }
     @media (max-width: 700px) { .days { gap: 5px; margin-bottom: 14px; } .d { min-height: 74px; padding: 8px 2px; align-items: center; justify-content: flex-start; border-radius: 15px; } .d .t { flex-direction: column; font-size: 12.5px; gap: 7px; } .d .t .wd { text-align: center; } .d .t .wd span { display: block; line-height: 1.25; } .d .n { display: none; } .ld { grid-template-columns: minmax(0, 1fr) 84px 84px; } .ld svg { width: 84px; } }`];
@@ -58,17 +59,23 @@ export class HerculesWeek extends LocalPage {
     });
   }
 
+  /** No fixed plan: what the last days advise for today, until something is done (null = nothing to say). */
+  private get advice(): any { return this.w?.advice?.choices?.length && !this.L.activeSession() && this.days.find(d => d.date === today())?.status !== 'done' ? this.w.advice : null; }
+
   // ── words ───────────────────────────────────────────────────────────
   private heading(now: any, act: any): string {
     if (act) return tr('{0} is in progress.', act.name);
     if (!now) return tr('Training');
     if (now.status === 'done') return tr('Today you did {0}.', now.name);
+    const went = now.activities.find((a: any) => a.status === 'done');
+    if (went) return tr('Today you did {0}.', went.name);
+    if (this.advice && now.status === 'planned') return tr('If you train today: {0}.', now.name);
     if (now.status === 'planned') return now.minutes ? tr('Today {0}, {1}.', now.name, minutes(now.minutes)) : tr('Today {0}.', now.name);
     const out = now.activities.find((a: any) => a.status === 'planned');
     return out ? tr('Today {0}, at {1}.', out.name, timeLabel(out.at)) : now.status === 'skipped' ? tr('No workout today.') : tr('Today you rest.');
   }
   private under(days: any[], now: any): string {
-    const done = days.filter(d => d.status === 'done').length, left = days.filter(d => d.status === 'planned').length, g = this.w?.goal;
+    const done = days.filter(d => d.status === 'done').length, left = days.filter(d => d.status === 'planned' && !(this.advice && d.date === today())).length, g = this.w?.goal;
     const next = now?.status !== 'planned' && days.find(d => d.date > today() && d.status === 'planned');
     const score = !this.w?.fixed && g ? `${g.hint}.` : left && done ? tr('This week: {0} done, {1} to do.', done, left) : left ? tr('This week: {0} to do.', left) : done ? tr('This week: {0} done.', done) : '';
     return [next ? tr('Next: {0} {1}.', weekday(next.date), next.name) : '', score].filter(Boolean).join(' ');
@@ -105,9 +112,9 @@ export class HerculesWeek extends LocalPage {
     const move = html`<hxk-button @click=${() => (this.moving = this.moving ? '' : d.date)}>${tr('Move')}</hxk-button>`;
     if (act && now) return html`<hxk-button variant="primary" @click=${() => this.host.navigate('live')}>${tr('alt::Resume')}</hxk-button>`;
     if (d.status === 'planned' && now) return html`<hxk-button variant="primary" ?disabled=${!t?.items?.length} @click=${() => start(this.host, this.L, t)}>${tr('f::Start')}</hxk-button>
-      <hxk-button @click=${() => (this.adapting = { time: 30 })}>${tr('I have little time')}</hxk-button><hxk-button @click=${() => (this.adapting = {})}>${tr("I'm not in shape")}</hxk-button>${move}
+      <hxk-button @click=${() => (this.adapting = { time: 30 })}>${tr('I have little time')}</hxk-button><hxk-button @click=${() => (this.adapting = {})}>${tr("I'm not in shape")}</hxk-button>${this.advice ? nothing : move}
       <hxk-button variant="ghost" @click=${() => this.did(d)}>${tr('I already did it')}</hxk-button>
-      <hxk-button variant="ghost" @click=${() => this.call('POST', '/days/skip', {}, tr('Skipped today'), () => this.host.api('DELETE', `${API}/days/skip`))}>${tr('Skip')}</hxk-button>`;
+      ${this.advice ? nothing : html`<hxk-button variant="ghost" @click=${() => this.call('POST', '/days/skip', {}, tr('Skipped today'), () => this.host.api('DELETE', `${API}/days/skip`))}>${tr('Skip')}</hxk-button>`}`;
     if (d.status === 'planned') return html`${act ? nothing : html`<hxk-button @click=${() => this.move(d.date, today())}>${tr('Do it today')}</hxk-button>`}${move}`;
     if (d.status === 'skipped') return html`<hxk-button @click=${() => this.call('DELETE', `/days/skip?date=${d.date}`, null, tr('Back in the week'))}>${tr('Put it back')}</hxk-button>`;
     if (d.status === 'done') return d.sessions.map((s: any) => html`<hxk-button @click=${() => this.host.navigate('history/' + s.id)}>${d.sessions.length > 1 ? s.name : tr('See how it went')}</hxk-button>`);
@@ -131,13 +138,16 @@ export class HerculesWeek extends LocalPage {
   }
   private outdoors(d: any) {
     return d.activities.map((a: any) => html`<div class="out"><hxk-icon name=${a.kind === 'run' ? 'run' : 'sun'} size="20"></hxk-icon>
-      <b>${a.name}${a.at ? ` ${timeLabel(a.at)}` : ''}${a.km ? ` · ${kg(a.km)} km` : ''}${a.minutes ? ` · ${minutes(a.minutes)}` : ''}</b>
+      <b>${a.name}${a.at ? ` ${timeLabel(a.at)}` : ''}${a.km ? ` · ${kg(a.km)} km` : ''}${a.minutes ? ` · ${minutes(a.minutes)}` : ''}${a.pace ? ` · ${tr('{0} per km', a.pace)}` : ''}${a.hr_avg ? ` · ${tr('{0} beats', a.hr_avg)}` : ''}</b>
       ${a.status === 'planned' && d.date <= today() ? html`<hxk-button size="sm" @click=${() => this.call('POST', `/activities/${a.plan_id}/slots/${a.slot_id}/done`, {}, tr('Well done!'))}>${tr('alt::I did it')}</hxk-button>` : nothing}
       ${a.status === 'planned' ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.call('POST', `/activities/${a.plan_id}/slots/${a.slot_id}/moved`, {}, '')}>${tr('Move')}</hxk-button>` : a.status === 'done' ? html`<hxk-icon name="check" size="18" tone="success"></hxk-icon>` : nothing}</div>`);
   }
 
   // ── drawing ─────────────────────────────────────────────────────────
-  private box(d: any) {
+  private box(day: any) {
+    // Only advice, and he already went out: the day shows what he did.
+    const ran = this.advice && day.date === today() && day.status === 'planned' && day.activities.some((a: any) => a.status === 'done');
+    const d = ran ? { ...day, status: 'rest', name: '', activities: day.activities.filter((a: any) => a.status === 'done') } : day;
     const now = d.date === today(), to = this.moving && d.date !== this.moving && d.date >= today() && d.status !== 'done', out = d.activities[0];
     const name = d.name || out?.name || (d.status === 'skipped' ? tr('m::Skipped') : tr('Rest'));
     const quiet = d.status === 'rest' && !out;
@@ -150,11 +160,20 @@ export class HerculesWeek extends LocalPage {
   }
   private chosen(d: any) {
     const when = d.date === today() ? tr('Today') : first(weekday(d.date));
-    const title = d.name ? `${when}: ${d.name}` : d.status === 'skipped' ? tr('{0}: skipped', when) : d.activities.length ? when : tr('{0}: rest', when);
-    return html`<div class="card"><h2>${title}</h2>${this.outdoors(d)}${this.exercises(d)}
+    const title = this.advice && d.date === today() && d.status === 'planned' ? tr('I would do {0}', d.name) : d.name ? `${when}: ${d.name}` : d.status === 'skipped' ? tr('{0}: skipped', when) : d.activities.length ? when : tr('{0}: rest', when);
+    return html`<div class="card"><h2>${title}</h2>${d.date === today() && this.advice ? html`<p class="why">${this.advice.reason}</p>` : nothing}${this.outdoors(d)}${this.exercises(d)}
       ${!d.name && !d.activities.length ? html`<p class="muted" style="margin:0">${d.date < today() ? tr('Nothing written on this day.') : tr('Nothing planned: resting counts too.')}</p>` : nothing}
-      <div class="acts">${this.actions(d)}${d.date === today() && !this.L.activeSession() ? html`<hxk-button variant="ghost" @click=${() => (this.other = true)}>${tr('Another workout')}</hxk-button>` : nothing}</div>
+      <div class="acts">${this.actions(d)}${d.date === today() && !this.L.activeSession() && !this.advice ? html`<hxk-button variant="ghost" @click=${() => (this.other = true)}>${tr('Another workout')}</hxk-button>` : nothing}</div>
       ${this.moving === d.date ? html`<div class="pick"><span>${tr('Touch the day above where you want it.')}</span><hxk-button size="sm" variant="ghost" @click=${() => (this.moving = '')}>${tr('Leave it here')}</hxk-button></div>` : nothing}</div>`;
+  }
+  /** The workouts he can pick from today, the best first, each with its reason. One tap starts it. */
+  private choices(d: any) {
+    const a = this.advice;
+    if (!a || d?.date !== today()) return nothing;
+    const rest = a.choices.filter((c: any) => a.rest_day || c.id !== d.template_id);
+    return html`<div class="card"><h2>${a.rest_day ? tr('If you feel like it anyway') : tr('Or you can do')}</h2>${rest.map((c: any) => html`<button class="tpl" @click=${() => start(this.host, this.L, this.L.get('template', c.id))}>
+        <span>${c.name}<small class=${c.ok ? '' : 'tired'}>${c.why}</small></span><hxk-icon name="play"></hxk-icon></button>`)}
+      <button class="tpl" @click=${() => start(this.host, this.L, null)}><span>${tr('Free workout')}<small>${tr('You add the exercises as you go')}</small></span><hxk-icon name="play"></hxk-icon></button></div>`;
   }
   private loads() {
     const rows = this.w?.loads || [], exs = this.L.exercises();
@@ -174,7 +193,7 @@ export class HerculesWeek extends LocalPage {
     return html`<div class="page">
       <hxk-hero kicker=${tr('Training')} heading=${this.heading(now, act)} sub=${this.under(days, now)}>${act ? html`<hxk-button variant="primary" @click=${() => this.host.navigate('live')}>${tr('alt::Resume')}</hxk-button>` : nothing}</hxk-hero>
       <div class="days">${days.map(x => this.box(x))}</div>
-      <div class="split">${d ? this.chosen(d) : nothing}<div class="r">${this.loads()}</div></div>
+      <div class="split">${d ? this.chosen(d) : nothing}<div class="r">${this.choices(d)}${this.loads()}</div></div>
       <hxk-say placeholder=${tr('Move the run to Sunday…')} .hints=${{ page: 'training', day: this.day, template_id: d?.template_id || '' }}></hxk-say>
       ${this.adapting ? html`<hercules-adapt .host=${this.host} .template=${now?.template_id || ''} .preset=${this.adapting} @done=${(e: CustomEvent) => { this.adapting = null; if (e.detail) this.host.navigate('live'); }}></hercules-adapt>` : nothing}
       ${this.other ? html`<hxk-dialog open heading=${tr('Another workout')} @close=${() => (this.other = false)}>

@@ -5,15 +5,15 @@
  */
 import { HestiaElement, css, html, nothing, talkStyles, tapStyles, tr } from '@hestia/webui-sdk';
 import { API, uuid } from './data';
-import { dayLabel, dur, herculesStyles, kg, localDay, today, trainSide } from './util';
+import { dayLabel, dur, herculesStyles, kg, localDay, pace, today, trainSide } from './util';
 
 const EFFORT: [string, string, string][] = [['easy', tr('Easy'), 'smile'], ['right', tr('effort::Right'), 'check-circle'], ['hard', tr('Hard'), 'flame']];
 const ICON: Record<string, string> = { run: 'run', bike: 'refresh', walk: 'map-pin', swim: 'droplet', stretch: 'smile' };
 const FAR = ['run', 'bike', 'walk', 'swim'];
 
 export class HerculesDone extends HestiaElement {
-  static properties = { ...HestiaElement.properties, d: { state: true }, kind: { state: true }, date: { state: true }, step: { state: true }, out: { state: true }, busy: { state: true }, plan: { state: true }, min: { state: true }, km: { state: true } };
-  declare d: any; declare kind: string; declare date: string; declare step: 'look' | 'change' | 'effort' | 'saved'; declare out: any; declare busy: string; declare plan: any; declare min: number; declare km: number;
+  static properties = { ...HestiaElement.properties, d: { state: true }, kind: { state: true }, date: { state: true }, step: { state: true }, out: { state: true }, busy: { state: true }, plan: { state: true }, min: { state: true }, km: { state: true }, hr: { state: true } };
+  declare d: any; declare kind: string; declare date: string; declare step: 'look' | 'change' | 'effort' | 'saved'; declare out: any; declare busy: string; declare plan: any; declare min: number; declare km: number; declare hr: number;
   private sending = uuid();
   static styles = [...HestiaElement.styles, talkStyles, herculesStyles, tapStyles, css`
     .ex { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); min-height: 58px; flex-wrap: wrap; } .ex:first-child { border-top: 0; } .ex .n { flex: 1 1 150px; min-width: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.25; }
@@ -26,7 +26,7 @@ export class HerculesDone extends HestiaElement {
     .was { display: flex; align-items: center; gap: 10px; font-size: 15px; } .was span { flex: 1; min-width: 0; } .was hxk-icon { color: var(--success); }
     .rec { display: flex; align-items: center; gap: 8px; justify-content: center; margin-top: 10px; font-weight: 600; } .rec hxk-icon { color: var(--warning); }
     .oth { position: relative; } .oth[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-contrast); } .oth input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; } .pl input { flex: 1; min-width: 0; min-height: 44px; } .pl input.s { flex: 0 0 62px; text-align: center; }`];
-  constructor() { super(); this.d = undefined; this.kind = ''; this.date = today(); this.step = 'look'; this.out = null; this.busy = ''; this.plan = null; this.min = 30; this.km = 0; }
+  constructor() { super(); this.d = undefined; this.kind = ''; this.date = today(); this.step = 'look'; this.out = null; this.busy = ''; this.plan = null; this.min = 30; this.km = 0; this.hr = 0; }
   connectedCallback() {
     super.connectedCallback();
     trainSide(this.host, 'done');
@@ -63,7 +63,7 @@ export class HerculesDone extends HestiaElement {
     }
     return out;
   }
-  private act(k: string) { this.kind = k; this.step = 'look'; this.km = 0; this.min = k === 'stretch' ? 10 : 30; }
+  private act(k: string) { this.kind = k; this.step = 'look'; this.km = this.hr = 0; this.min = k === 'stretch' ? 10 : 30; }
 
   // ── what changed ────────────────────────────────────────────────────
   private change(i: number, f: (sets: any[]) => any[]) { this.d = { ...this.d, exercises: this.d.exercises.map((e: any, k: number) => k === i ? { ...e, sets: f(e.sets.length ? e.sets : [{ weight_kg: null, reps: 8, duration_s: null }]) } : e) }; }
@@ -129,8 +129,8 @@ export class HerculesDone extends HestiaElement {
   }
   private activity() {
     return html`<p class="q">${tr('How long?')}</p><div class="picks">${(this.kind === 'stretch' ? [5, 10, 15, 20, 30] : [20, 30, 40, 50, 60, 90]).map(n => html`<button class="pickb" aria-pressed=${this.min === n} @click=${() => (this.min = n)}>${tr('{0} minutes', n)}</button>`)}</div>
-      ${FAR.includes(this.kind) ? html`<div class="steps">${this.stepper(this.km ? kg(this.km) : '–', 'km', () => (this.km = Math.max(0, this.km - .5)), () => (this.km += .5))}</div>` : nothing}
-      <div class="big"><button class="tap main" ?disabled=${!!this.busy} @click=${() => this.save({ kind: this.kind, minutes: this.min, km: this.km || null })}>${tr('f::Done')}</button></div>`;
+      ${FAR.includes(this.kind) ? html`<div class="steps">${this.stepper(this.km ? kg(this.km) : '–', 'km', () => (this.km = Math.max(0, this.km - .5)), () => (this.km += .5))}${this.stepper(this.hr || '–', tr('average beats'), () => (this.hr = this.hr ? Math.max(40, this.hr - 5) : 0), () => (this.hr = this.hr ? Math.min(230, this.hr + 5) : 140))}</div>${this.km && this.min ? html`<p class="q">${tr('{0} per km', pace(this.min, this.km))}</p>` : nothing}` : nothing}
+      <div class="big"><button class="tap main" ?disabled=${!!this.busy} @click=${() => this.save({ kind: this.kind, minutes: this.min, km: this.km || null, hr_avg: this.hr || null })}>${tr('f::Done')}</button></div>`;
   }
   private workoutCard() {
     const d = this.d;
@@ -163,6 +163,6 @@ export class HerculesDone extends HestiaElement {
           ${d.activities.map((a: any) => html`<button class="pickb" aria-pressed=${this.kind === a.id} @click=${() => this.act(a.id)}><hxk-icon name=${ICON[a.id] ?? 'pulse'} size="17"></hxk-icon>${a.name}</button>`)}</div>
         ${this.days()}${this.kind ? this.activity() : this.workoutCard()}
         ${!this.kind && d.chosen ? html`<div><hxk-button variant="ghost" icon="camera" ?disabled=${!!this.busy} @click=${() => this.photo()}>${this.busy === 'photo' ? tr('I am reading it…') : tr('Another plan, from a screenshot')}</hxk-button></div>` : nothing}`}
-      <hxk-say placeholder=${tr('Bench 62.5, the rest the same, it was hard…')} .hints=${{ page: 'how did it go', date: this.date, ...(d.name ? { workout: d.name } : {}) }}></hxk-say>${this.plan ? this.reading() : nothing}</div>`;
+      <hxk-say about=${d.name || ''} placeholder=${tr('Bench 62.5, the rest the same, it was hard…')} .hints=${{ page: 'how did it go', date: this.date, ...(d.name ? { workout: d.name } : {}) }}></hxk-say>${this.plan ? this.reading() : nothing}</div>`;
   }
 }

@@ -229,16 +229,16 @@
   "summary": "Rimette in ordine l'agenda."
  },
  "food_diet": {
-  "summary": "La dieta: senza argomenti la mostra; kcal, protein, rules e notes la modificano."
+  "summary": "La dieta: senza argomenti la mostra; kcal, proteine, peso da raggiungere, intolleranze, un cibo e come ti sta, regole e note la modificano."
  },
  "food_supplement": {
-  "summary": "Aggiungi o modifica un integratore: dose, momento della giornata, giorni."
+  "summary": "Aggiungi o modifica un integratore: marca, dose, momenti, un tuo gruppo, al bisogno, giorni, confezione e quanto ne resta, scadenza, prezzo e link, stato."
  },
  "food_supplement_delete": {
   "summary": "Elimina un integratore."
  },
  "food_supplements": {
-  "summary": "Gli integratori che l'utente prende."
+  "summary": "Gli integratori che prendi, di scorta o passati, e i gruppi di oggi."
  },
  "food_today": {
   "summary": "Riepilogo di oggi: pasti, kcal e proteine rispetto alla dieta, integratori."
@@ -253,7 +253,7 @@
   "summary": "Elimina un pasto registrato."
  },
  "food_taken": {
-  "summary": "Segna preso un integratore."
+  "summary": "Segna presi gli integratori di un gruppo, o uno solo."
  },
  "food_week": {
   "summary": "La settimana a tavola: piatti previsti, mangiati e proposti, giorno per giorno.",
@@ -490,7 +490,7 @@
   "summary": "Conferma l'intenzione proposta: slots = numeri dei momenti da tenere o orari iso scelti dall'utente."
  },
  "fitness_edit_template": {
-  "summary": "Modifica una scheda: togli/aggiungi esercizio, serie e ripetizioni."
+  "summary": "Modifica una scheda: togli/aggiungi esercizio, serie e ripetizioni, per lato, ritmo, tenuta."
  },
  "fitness_exercise_stats": {
   "summary": "Record e andamento di un esercizio."
@@ -508,7 +508,7 @@
   "summary": "Allenamenti passati."
  },
  "fitness_log_activity": {
-  "summary": "Registra un'attività fatta: tipo, durata, chilometri."
+  "summary": "Registra un'attività fatta: tipo, durata, chilometri, battiti."
  },
  "fitness_log_measurement": {
   "summary": "Registra peso corporeo o una misura."
@@ -517,7 +517,7 @@
   "summary": "Registra serie nell'allenamento in corso dal testo: 'panca 80x8, 80x8, 77.5x7; trazioni 8, 7, 6'."
  },
  "fitness_next_workout": {
-  "summary": "Il prossimo allenamento con esercizi e pesi suggeriti e il motivo."
+  "summary": "Cosa allenare: la scheda prevista, oppure un consiglio dagli ultimi giorni, con il motivo."
  },
  "fitness_plan_activity": {
   "summary": "Programma un'attività all'aperto: trovo i momenti migliori della settimana."
@@ -1319,5 +1319,8 @@
    "start": "Quando, data e ora",
    "note": "Dettagli, facoltativo"
   }
+ },
+ "fitness_limits": {
+  "summary": "I tuoi limiti fisici: cosa evitare o fare con cautela."
  }
 }

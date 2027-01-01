@@ -120,14 +120,16 @@ export class HxkHero extends LitElement {
 
 /**
  * The box at the bottom of a page: what the owner writes goes to the assistant with the page as context and the
- * answer opens next to it, without leaving the page. `hints` = what is on screen (ids, filters), compact.
+ * answer opens next to it, without leaving the page. `hints` = what is on screen (ids, filters), compact; `about` = the
+ * name of the one thing open, as the owner reads it: the chat opened from this page has both attached.
  *
  *   <hxk-say placeholder=${tr('Tonight I eat out and it is 6 degrees…')} .hints=${{ piece: this.piece }}></hxk-say>
  */
 export class HxkSay extends LitElement {
-  static properties = { placeholder: {}, hints: { attribute: false }, text: { state: true } };
+  static properties = { placeholder: {}, hints: { attribute: false }, about: {}, text: { state: true } };
   declare placeholder: string;
   declare hints: Record<string, string | number>;
+  declare about: string;
   declare text: string;
   static styles = [tokens, kitStyles, css`
     :host { display: block; position: sticky; bottom: 12px; z-index: 3; margin: auto var(--say-inset, 0px) 0 0; }   /* its send button clear of the shell's round button */
@@ -139,8 +141,11 @@ export class HxkSay extends LitElement {
     button { width: 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer; flex: none;
       background: var(--accent); color: var(--accent-contrast); } button:disabled { opacity: .4; cursor: default; }
   `];
-  constructor() { super(); this.placeholder = ''; this.hints = {}; this.text = ''; }
+  constructor() { super(); this.placeholder = ''; this.hints = {}; this.about = ''; this.text = ''; }
   firstUpdated() { this.dispatchEvent(new CustomEvent('hxk-box', { bubbles: true, composed: true })); }
+  updated(changed: Map<string, unknown>) {
+    if (changed.has('hints') || changed.has('about')) this.dispatchEvent(new CustomEvent('hxk-here', { detail: { about: this.about || this.hints['title'] || '', hints: this.hints }, bubbles: true, composed: true }));
+  }
   private send(e: Event) {
     e.preventDefault();
     const text = this.text.trim();

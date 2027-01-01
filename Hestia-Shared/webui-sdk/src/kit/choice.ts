@@ -44,7 +44,7 @@ type Found = { name: string; label: string; url: string; host: string; type: str
 /** What the window shows: a service's own settings, or the ways to connect a new one. */
 type Window = { kind: 'service'; name: string } | { kind: 'connect' } | null;
 type Form = { key: string; label: string; url: string; host: string; kind: string; options: Record<string, unknown> };
-const EMPTY: Form = { key: '', label: '', url: '', host: '', kind: '', options: {} };
+const EMPTY: Form = { key: '', label: '', url: '', host: '', kind: '', options: {} };      // empties: how a new window starts
 const FEW = 6;
 
 export abstract class ModelChoice extends HestiaElement {

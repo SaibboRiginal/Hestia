@@ -46,7 +46,7 @@ from hestia_common.feeds import capabilities as feed_capabilities
 from .core import catalog, domain
 from .core.adapt import muscle_key
 from .core.after import PLAN_PHOTO_USE, After
-from .core.activities import Activities, kind_of, label as activity_label
+from .core.activities import Activities, kind_of, label as activity_label, pace as activity_pace
 from .core.coach import HerculesCoach
 from .core.hub import Hub, HubError
 from .core.service import Conflict, Hercules, NotFound
@@ -331,9 +331,9 @@ def _save_program(body: dict) -> dict:
     return saved
 
 
-def _next_with_plan(slim: bool = False) -> dict:
+def _next_with_plan(slim: bool = False, wish: str = "") -> dict:
     """Next workout with exercises and suggested weights (REST, MCP tool and its Telegram display)."""
-    n = hercules.next_workout()
+    n = hercules.next_workout(wish=wish)
     t = n.get("template")
     if t:
         detail = hercules.template_detail(t["id"])
@@ -347,8 +347,8 @@ def _next_with_plan(slim: bool = False) -> dict:
 
 
 @app.get(f"{API}/next")
-def next_workout():
-    return _next_with_plan()
+def next_workout(wish: str = ""):
+    return _next_with_plan(wish=wish)
 
 
 # ── sessions ─────────────────────────────────────────────────────────────────
@@ -438,7 +438,7 @@ def session_discard(id: str):
 @app.post(f"{API}/sessions/{{id}}/exercises")
 def session_add_exercise(id: str, body: dict = Body(...)):
     return hercules.add_exercise(id, str(body.get("exercise_id") or ""), replace=body.get("replace"),
-                                 sets=int(body.get("sets") or 3))
+                                 sets=int(body.get("sets") or 3), reason=str(body.get("reason") or ""))
 
 
 @app.post(f"{API}/sessions/{{id}}/sets")
@@ -459,6 +459,28 @@ def plans(days: int = 21):
     return {"items": hercules.plans(days=days)}
 
 
+# ── what his body cannot do (docs/work/2027-01-01-day-food-training §3.5) ─────────
+@app.get(f"{API}/limits")
+def limits():
+    return {"items": hercules.limits(all=True), "areas": [{"value": k, "label": tr(v)} for k, v in catalog.JOINTS.items()] +
+            [{"value": k, "label": tr(v)} for k, v in catalog.MUSCLES.items()], "levels": {k: tr(v) for k, v in domain.LIMIT_LEVELS.items()}}
+
+
+@app.post(f"{API}/limits")
+def limit_add(body: dict = Body(...)):
+    return hercules.save_limit(body)
+
+
+@app.put(f"{API}/limits/{{id}}")
+def limit_edit(id: str, body: dict = Body(...)):
+    return hercules.save_limit(body, id)
+
+
+@app.delete(f"{API}/limits/{{id}}")
+def limit_delete(id: str):
+    return hercules.delete("limit", id)
+
+
 @app.get(f"{API}/week")
 def week(start: str = ""):
     """The «Training» page: seven days with workouts and outdoor activities, the loads of the main exercises."""
@@ -471,7 +493,8 @@ def week(start: str = ""):
                                                                   "status": s["status"], "plan_id": p["id"], "slot_id": s["id"]})
     for a in activities.logs():
         acts.setdefault(str(a.get("date"))[:10], []).append({"kind": a["kind"], "name": activity_label(a["kind"]), "status": "done", "id": a["id"],
-                                                             "km": a.get("km"), "minutes": a.get("minutes")})
+                                                             "km": a.get("km"), "minutes": a.get("minutes"), "pace": activity_pace(a),
+                                                             "hr_avg": a.get("hr_avg"), "hr_max": a.get("hr_max")})
     return hercules.week_view(first, coach.placed.get("items"), acts)
 
 
@@ -822,7 +845,7 @@ def activities_propose(body: dict = Body(default={})):
 @app.post(f"{API}/activities/log")
 def activities_log(body: dict = Body(default={})):
     return activities.log(body.get("kind") or "run", str(body.get("date") or ""), domain._num(body.get("minutes"), integer=True),
-                          domain._num(body.get("km")), str(body.get("note") or ""))
+                          domain._num(body.get("km")), str(body.get("note") or ""), hr_avg=body.get("hr_avg"), hr_max=body.get("hr_max"))
 
 
 @app.post(f"{API}/activities/quick-run")
@@ -1020,6 +1043,7 @@ transfer = Transfer("hercules", hub, sections=[
     StoreSection("goals", "Goals and plans", store, ["goal", "plan"], icon="target",
                  title=lambda r: r["data"].get("label") or r["data"].get("note") or r["data"].get("date") or r["id"],
                  depends_on=["exercises", "plans"]),
+    StoreSection("limits", "My limits", store, ["limit"], icon="alert", title=lambda r: tr(catalog.JOINTS.get(r["data"].get("area")) or catalog.MUSCLES.get(r["data"].get("area")) or "Limit")),
     StoreSection("feedback", "Check-ins and notes", store, ["checkin", "feedback"], icon="note",
                  title=lambda r: r["data"].get("text") or r["data"].get("free_text") or "Check-in",
                  depends_on=["exercises", "sessions"]),
@@ -1076,7 +1100,7 @@ def _t(fn):
 
 
 try:
-    from hestia_common.mcp_helpers import MCPTool, create_mcp_router, mount_missing_rest_routes
+    from hestia_common.mcp_helpers import MCPTool, create_mcp_router, mount_missing_rest_routes, undo
 
     def _summary() -> dict:
         s = _summary_with_plan()
@@ -1084,8 +1108,8 @@ try:
                 "recent_prs": s["recent_prs"], "active_session": s["active_session"],
                 "display": _summary_display(s)}
 
-    def _next() -> dict:
-        return _next_with_plan(slim=True)
+    def _next(wish: str = "") -> dict:
+        return _next_with_plan(slim=True, wish=wish)
 
     def _history(days: int = 30, exercise: str = "", limit: int = 20) -> dict:
         ex_id = ""
@@ -1186,7 +1210,7 @@ try:
 
     def _edit_template(template: str = "", changes: dict | None = None, remove_exercise: str = "",
                        add_exercise: str = "", sets: int | None = None, reps_min: int | None = None,
-                       reps_max: int | None = None) -> dict:
+                       reps_max: int | None = None, per_side: bool | None = None, tempo: str = "", hold_s: int | None = None) -> dict:
         match = hercules.find_template(template)
         if not match:
             return {"error": tr("plan '{0}' not found", template)}
@@ -1203,7 +1227,8 @@ try:
             if not ex:
                 return {"error": tr("exercise '{0}' not found", add_exercise)}
             n = sets or 3
-            new = {"exercise_id": ex["id"], "sets": [{"reps_min": reps_min or 8, "reps_max": reps_max or 12} for _ in range(n)]}
+            new = {"exercise_id": ex["id"], "sets": [{"reps_min": reps_min or 8, "reps_max": reps_max or 12, "per_side": per_side, "tempo": tempo, "hold_s": hold_s}
+                                                     for _ in range(n)]}
             old = next((i for i in items if i["exercise_id"] == ex["id"]), None)
             if old:                             # already in the plan: it gets the new sets, never a second copy
                 items[items.index(old)] = {**old, **new}
@@ -1245,8 +1270,23 @@ try:
         return activities.confirm(plan_id, slots or None)
 
     def _log_activity(kind: str = "run", date: str = "", minutes: int | None = None, km: float | None = None,
-                      note: str = "") -> dict:
-        return activities.log(kind, date, minutes, km, note)
+                      note: str = "", hr_avg: int | None = None, hr_max: int | None = None) -> dict:
+        return activities.log(kind, date, minutes, km, note, hr_avg=hr_avg, hr_max=hr_max)
+
+    def _limits(area: str = "", level: str = "", note: str = "", until: str = "", remove: bool = False) -> dict:
+        """What he cannot do: with no words it shows them, with a part of the body it writes or takes away that one."""
+        undone = None
+        if area and remove:
+            old = hercules.find_limit(area)
+            hercules.delete("limit", old["id"])
+            undone = undo("fitness_limits", area=old["area"], level=old["level"], note=old["note"], until=old.get("until") or "")
+        elif area:
+            new = hercules.save_limit({k: v for k, v in {"area": area, "level": level, "note": note, "until": until}.items() if v})
+            undone = undo("fitness_limits", area=new["area"], remove=True)
+        rows = hercules.limits()
+        return {"items": rows, **({"saved": True, "undo": undone} if undone else {}), "display": display(tr("My limits"), items=[
+            item(x["name"], [x["level_name"], x["note"]]) for x in rows], lines=[] if rows else [tr("None: tell me what hurts or what you must not do.")],
+            actions=[action(tr("Add"), "fitness_limits", style="primary")])}
 
     def _activities_week() -> dict:
         return activities.week()
@@ -1286,7 +1326,9 @@ try:
                 handler=_t(_summary), title="Workout summary", path=f"{API}/summary", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today", "summary": True}),
-        MCPTool(name="fitness_next_workout", description="The next workout with exercises and suggested weights (automatic progression) and the reason.", parameters={"type": "object", "properties": {}},
+        MCPTool(name="fitness_next_workout", description=("What to train today («what do I train?»): the workout with exercises, suggested weights and the reason. Without a fixed programme it is "
+                "advice from the last days: what rested, what is still tired, his limits; rest_day = better to rest; choices = his other workouts and why. "
+                "wish = the muscles he wants today («legs»)."), parameters={"type": "object", "properties": {"wish": S}},
                 handler=_t(_next), title="Today's workout", path=f"{API}/next", clients=["telegram", "ui"],
                 telegram_group="training",
                 telegram={"section": "Today", "primary": 2}),
@@ -1381,10 +1423,10 @@ try:
                 title="How the workout went", method="POST", path=f"{API}/feedback", clients=["ui"],
                 telegram_visible=False, telegram_group="training",
                 telegram={"section": "Today", "label": "Feedback"}),
-        MCPTool(name="fitness_edit_template", description=("Edit a workout template: remove/add an exercise, sets and reps (add_exercise with one already there changes its sets and reps). Only after the user said yes in "
+        MCPTool(name="fitness_edit_template", description=("Edit a workout template: remove/add an exercise, sets and reps (add_exercise with one already there changes its sets and reps; per_side, tempo like 3-1-1-0, hold_s = seconds held). Only after the user said yes in "
                                                            "chat. Undoable with fitness_undo_template."),
                 parameters={"type": "object", "properties": {"template": S, "remove_exercise": S, "add_exercise": S,
-                                                             "sets": I, "reps_min": I, "reps_max": I,
+                                                             "sets": I, "reps_min": I, "reps_max": I, "per_side": {"type": "boolean"}, "tempo": S, "hold_s": I,
                                                              "changes": {"type": "object"}}, "required": ["template"]},
                 handler=_t(_edit_template), title="Edit plan", method="PUT", path=f"{API}/templates/{{id}}",
                 clients=["ui"], telegram_visible=False, telegram_group="training",
@@ -1394,6 +1436,13 @@ try:
                 handler=_t(_undo_template), title="Undo plan change", method="POST",
                 path=f"{API}/templates/{{id}}/undo", clients=["ui"], telegram_visible=False, telegram_group="training",
                 telegram={"section": "Workout plans"}),
+        MCPTool(name="fitness_limits", description=("The user's physical limits (what hurts or must not be done), respected by every suggestion. No arguments = show "
+                                                    "them. area = joint or muscle (shoulder, lower_back, knee…), level avoid|careful, note, until = last day if it "
+                                                    "is only for a while; remove=true takes it away. For a pain of today only: fitness_checkin."),
+                parameters={"type": "object", "properties": {"area": S, "level": {"type": "string", "enum": ["careful", "avoid"]}, "note": S, "until": S,
+                                                             "remove": {"type": "boolean"}}},
+                handler=_t(_limits), title="My limits", method="POST", path=f"{API}/limits", clients=["telegram", "ui"], telegram_group="training",
+                telegram={"section": "Goals and body"}),
         MCPTool(name="fitness_log_measurement", description="Log body weight (kg) or a measurement (kind: waist, chest, arm, thigh, body_fat…).", parameters={"type": "object", "properties": {
                     "value": {"type": "number"}, "kind": S}, "required": ["value"]},
                 handler=_t(_measure), title="Log weight", method="POST", path=f"{API}/measurements",
@@ -1422,9 +1471,9 @@ try:
                 path=f"{API}/activities/{{plan_id}}/confirm", clients=["ui"], telegram_visible=False,
                 telegram_group="training",
                 telegram={"section": "Activity"}),
-        MCPTool(name="fitness_log_activity", description=("Log an activity done («I ran 5 km»): kind, date (empty = today), minutes, km, note. Closes the planned moment of that day if there is one."),
+        MCPTool(name="fitness_log_activity", description=("Log an activity done («I ran 5 km»): kind, date (empty = today), minutes, km, note, hr_avg and hr_max (beats per minute). The pace is computed. Closes the planned moment of that day if there is one."),
                 parameters={"type": "object", "properties": {"kind": S, "date": S, "minutes": I,
-                                                             "km": {"type": "number"}, "note": S}},
+                                                             "km": {"type": "number"}, "note": S, "hr_avg": I, "hr_max": I}},
                 handler=_t(_log_activity), title="Log activity", method="POST", path=f"{API}/activities/log",
                 clients=["telegram", "ui"], telegram_group="training",
                 telegram={"section": "Activity", "primary": 4}),

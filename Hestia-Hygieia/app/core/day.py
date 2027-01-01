@@ -44,7 +44,7 @@ class SelfcareDay:
             rid = p["routine_id"]
             slot = {"morning": "morning", "evening": "evening"}.get(p["slot"], "any")
             out.append(step(f"routine:{rid}", p["name"], detail=detail, icon="droplet" if FACE in p["areas"] else p["icon"] or "sparkle",
-                            page="today", slot=slot, rank=10 if FACE in p["areas"] else 30, state="done" if done else "open",
+                            page="today", slot=slot, rank=(10 if FACE in p["areas"] else 30) + (200 if slot == "evening" else 0), state="done" if done else "open",
                             at=str(p["done_at"] or "") if done else "", need=f"routine.{rid}",
                             do=call("POST", f"{self.api}/quick/routine/{rid}"), undo=call("DELETE", f"{self.api}/quick/routine/{rid}"),
                             skip=call("POST", f"{self.api}/routines/{rid}/skip")))

@@ -2,7 +2,8 @@
 (``hestia_common.day_steps``) and the calendar on one line of time.
 
 A plan is only a suggestion. What is still possible is open; what was done stays where it really happened; what was not done and
-is not possible any more leaves the path without a trace. A step without an hour stands in its part of the day.
+is not possible any more leaves the path without a trace. A step without an hour stands in its part of the day, and never before
+now: what can still be done comes before what has a later hour.
 """
 from __future__ import annotations
 
@@ -16,7 +17,7 @@ from hestia_common.i18n import t as tr  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_athena")
 
-START = {"morning": 7 * 60, "midday": 13 * 60, "afternoon": 16 * 60, "evening": 21 * 60, "any": 17 * 60}    # minute of the day where the part stands
+START = {"morning": 7 * 60, "midday": 12 * 60 + 30, "afternoon": 16 * 60, "evening": 18 * 60, "any": 9 * 60}    # minute where the part stands; the rank adds its minutes
 OVER = {"morning": 14, "midday": 16, "afternoon": 21, "evening": 24, "any": 24}                          # hour when an open step of it is over
 WORDS = {"morning": "in the morning", "midday": "at lunch", "afternoon": "in the afternoon", "evening": "in the evening", "any": "when you like"}
 TIMEOUT = 6.0
@@ -30,9 +31,12 @@ def when(item: dict) -> str:
 
 
 def _minute(item: dict) -> int:
+    """Where it stands on the line: its hour, else the place :func:`lay` gave it, else its part of the day."""
     at = str(item.get("at") or "")
     if len(at) >= 16:
         return int(at[11:13]) * 60 + int(at[14:16])
+    if item.get("stands") is not None:
+        return int(item["stands"])
     return START.get(str(item.get("slot") or ""), START["any"]) + int(item.get("rank") or 50)
 
 
@@ -66,11 +70,12 @@ def lay(day_items: list[dict], answers: list[dict], *, now: datetime, skipped: s
             slot = s.get("slot") or "any"
             if not done and (sid in skipped or now.hour >= OVER.get(slot, 24)):
                 continue
-            if len(at) < 16:
+            if len(at) < 16 or (meant and not s.get("at") and at[:16] < now.isoformat()[:16]):    # the plan said 8:00 and it is 10: any moment is good
                 at = ""
             out.append({"ref": sid, "at": at or None, "end": None, "all_day": False, "title": s["title"], "detail": s.get("detail") or "",
                         "kind": "step", "module": a["module"], "page": s.get("page") or "", "state": "done" if done else "later",
-                        "slot": slot, "rank": s.get("rank") or 50, "icon": s.get("icon") or "",
+                        "slot": slot, "rank": s.get("rank") or 50,
+                        **({} if done or at else {"stands": max(START[slot if slot in START else "any"] + int(s.get("rank") or 50), now.hour * 60 + now.minute)}), "icon": s.get("icon") or "",
                         **{k: s[k] for k in ("do", "undo", "label") if s.get(k)}, **({"own_skip": s["skip"]} if s.get("skip") else {})})
     return ordered(out)
 
