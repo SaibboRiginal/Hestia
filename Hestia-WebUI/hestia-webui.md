@@ -692,7 +692,7 @@ push `queued_answer` to every tab, which replaces the bubble. The Chat page show
 the presence effect `chat.reply` is `queued`; the badge popover lists the overlay. The «Create with Hestia» drawer does
 not queue (it answers «riprova appena torna»). A message Archive gives up on (`failed` after 5 drains) becomes one
 Hermes notice for the owner with its text (key `chat_queue.failed.webui.<id>`), never a silent loss (core review
-2026-11-27 §4.2). The strip goes away as soon as an answer arrives (`PresenceService.answered`): the presence follows minutes later.
+2026-11-27 §4.2). The strip goes away as soon as an answer arrives (`PresenceService.answered`): the presence follows minutes later. A queued answer becomes HTML like one read back (`answerHtml`) and the gauge is read again (`lateAnswers`).
 
 **Writing while the answer runs** (dossier `docs/work/2026-11-18-real-test-problems` B): Enter while an answer
 streams puts the text in a «waiting» list above the box (`ChatService.waiting`); when the stream ends
