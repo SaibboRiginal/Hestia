@@ -18,7 +18,7 @@ SLEEP = {"dailySleepDTO": {"sleepTimeSeconds": 26100, "deepSleepSeconds": 5400, 
                            "sleepScores": {"overall": {"value": 82}}}}
 RUN = {"activityId": 991, "activityName": "Corsa mattutina", "activityType": {"typeKey": "running"},
        "startTimeLocal": "2026-10-29 07:10:00", "duration": 1830.0, "distance": 5120.0, "calories": 410,
-       "averageHR": 151, "activityTrainingLoad": 88.4}
+       "averageHR": 151.0, "maxHR": 178, "activityTrainingLoad": 88.4}
 
 
 class FakeGarmin:
@@ -58,7 +58,7 @@ def test_normalisers():
     assert s["minutes"] == 435 and s["deep_minutes"] == 90 and s["score"] == 82 and s["end"].startswith("2025-10-29T07:15")
     a = normalise_activity(RUN)
     assert a == {"id": "991", "kind": "run", "type": "running", "name": "Corsa mattutina",
-                 "start": "2026-10-29 07:10:00", "minutes": 30, "km": 5.12, "calories": 410, "avg_hr": 151,
+                 "start": "2026-10-29 07:10:00", "minutes": 30, "km": 5.12, "calories": 410, "avg_hr": 151, "max_hr": 178,
                  "training_load": 88.4}
     assert normalise_sleep({}) is None
 
