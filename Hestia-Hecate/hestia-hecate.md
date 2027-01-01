@@ -355,7 +355,7 @@ reads the Hub registry (an empty cache is never taken as fresh, regression test 
   that never sent anything does not count, fixed in W5) + feed `phone.state`. On a notification of a chosen app: `{"type":"notification","app":"%an","title":"%ntitle",
   "text":"%ntext"}` → feed `phone.notification` when the app is in `hecate.phone.app`.
 - Tools (Telegram + WebUI, section «Devices»): `garmin_status`, `garmin_link`, `garmin_sync`,
-  `garmin_day`, `garmin_unlink`, `phone_status`. Tests: `tests/test_devices.py`.
+  `garmin_day`, `garmin_unlink`, `phone_status`. Tests: `tests/test_devices.py`. `phone_status` and `connections_status` say in their description that the app on the phone is linked with `away_status`.
 - WebUI: the cards of Garmin and the phone are on the **Connections** page (shared contract above); the old
   Devices page and its bundle are gone.
 
@@ -515,3 +515,5 @@ answer. Only positions leave the home, never a name; the caller asks only when t
   Google Cloud project has its button to the page that switches it on (`services_off`, read again by the card until it works).
 - Every refusal of the mail carries `problem` (`not_linked` · `scope` · `api_off` · `offline`) and `fix_url`.
 - Errors say their cause in words (`hestia_common.failures`), never «try again in a minute» (weather, Garmin).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`): an activity of the watch also carries its highest heart rate (`max_hr`).

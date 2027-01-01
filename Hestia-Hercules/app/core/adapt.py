@@ -61,6 +61,15 @@ def resolve_areas(areas: list[str] | None) -> tuple[set[str], set[str]]:
     return joints, muscles
 
 
+def limit_on(ex: dict, limits: list[dict]) -> dict | None:
+    """The limit of his this exercise meets, the ones to avoid first."""
+    for x in sorted(limits, key=lambda x: x.get("level") != "avoid"):
+        joints, muscles = resolve_areas([x["area"]])
+        if set(ex.get("stress_joints") or []) & joints or set(ex.get("primary_muscles") or []) & muscles:
+            return x
+    return None
+
+
 def estimate_minutes(plan: list[dict], cfg: dict | None = None) -> int:
     cfg = {**DEFAULTS, **(cfg or {})}
     total = 0.0
@@ -123,7 +132,8 @@ def _drop_sets(ex: dict, n: int, keep_min: int = 1) -> int:
 
 
 def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent: str = "", cfg: dict | None = None,
-          increments: dict | None = None, equipment_missing: list[str] | None = None) -> dict:
+          increments: dict | None = None, equipment_missing: list[str] | None = None,
+          limits: list[dict] | None = None) -> dict:
     cfg = {**DEFAULTS, **(cfg or {})}
     out = copy.deepcopy(plan)
     trace: list[str] = []
@@ -149,32 +159,44 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
 
     missing = resolve_equipment(equipment_missing or readiness.get("equipment_missing"))
 
-    # 1. pain → never push through: replace or remove what loads it
+    # 1. pain and his own limits → never push through: replace or remove what loads it
     pain_j, pain_m = resolve_areas(readiness.get("pain_areas"))
+    never_j, never_m = resolve_areas([x["area"] for x in limits or [] if x.get("level") == "avoid"])
     lost = unknown_areas(readiness.get("pain_areas"))
     if lost:                                    # never let a pain that was not understood pass in silence
         warnings.append(tr("I don't know which exercises load «{0}»: tell me the joint or the muscle.", ", ".join(lost)))
-    if pain_j or pain_m:
+    no_j, no_m = pain_j | never_j, pain_m | never_m
+    if no_j or no_m:
         for ex in out:
             m = meta(ex)
-            hits = (set(m.get("stress_joints") or []) & pain_j) or (set(m.get("primary_muscles") or []) & pain_m)
+            loads, works = set(m.get("stress_joints") or []), set(m.get("primary_muscles") or [])
+            hits = (loads & no_j) or (works & no_m)
             if not hits or ex.get("skipped"):
                 continue
-            alt = _alternative(m, catalog, avoid_joints=pain_j, avoid_equipment=missing,
-                               avoid_muscles=pain_m, used=used)
-            name = m.get("name", "exercise")
-            if alt and not (set(alt.get("primary_muscles") or []) & pain_m):
-                ex.update(replaced_from=ex["exercise_id"], exercise_id=alt["id"])
+            hurts = bool(loads & pain_j or works & pain_m)
+            alt = _alternative(m, catalog, avoid_joints=no_j, avoid_equipment=missing, avoid_muscles=no_m, used=used)
+            name, where = m.get("name", "exercise"), ', '.join(tr(JOINTS.get(h, MUSCLES.get(h, h))) for h in sorted(hits))
+            if alt:
+                ex.update(replaced_from=ex["exercise_id"], exercise_id=alt["id"], replaced_reason="pain" if hurts else "limit")
                 used.add(alt["id"])
-                _scale(ex, cfg["weight_cut_pct"], inc(ex))
+                if hurts:
+                    _scale(ex, cfg["weight_cut_pct"], inc(ex))
                 for s in ex.get("planned") or []:
-                    if alt.get("kind") != m.get("kind"):
+                    if alt.get("kind") != m.get("kind") or not hurts:
                         s["weight_kg"] = None
-                trace.append(tr("Pain ({0}): {1} → {2}, lighter load.", ', '.join(tr(JOINTS.get(h, MUSCLES.get(h, h))) for h in hits), name, alt['name']))
+                trace.append(tr("Pain ({0}): {1} → {2}, lighter load.", where, name, alt['name']) if hurts else
+                             tr("Your limit ({0}): {1} → {2} (you choose the weight).", where, name, alt['name']))
             else:
                 ex["skipped"] = True
-                trace.append(tr("Pain: I remove {0}, no alternative that doesn't load it.", name))
-        warnings.append(tr("If the pain comes back often, better see a physiotherapist or a doctor."))
+                trace.append(tr("Pain: I remove {0}, no alternative that doesn't load it.", name) if hurts else
+                             tr("Your limit ({0}): I remove {1}, no alternative that doesn't load it.", where, name))
+        if pain_j or pain_m:
+            warnings.append(tr("If the pain comes back often, better see a physiotherapist or a doctor."))
+    careful = [x for x in limits or [] if x.get("level") == "careful"]
+    for ex in out if careful else ():
+        found = None if ex.get("skipped") else limit_on(meta(ex), careful)
+        if found:
+            trace.append(tr("With care: {0} loads your {1}.", meta(ex).get("name"), tr(JOINTS.get(found["area"], MUSCLES.get(found["area"], found["area"])))))
 
     # 2. equipment missing → same muscle, other equipment
     if missing:
@@ -182,9 +204,9 @@ def adapt(plan: list[dict], catalog: dict[str, dict], readiness: dict, *, intent
             m = meta(ex)
             if ex.get("skipped") or m.get("equipment") not in missing:
                 continue
-            alt = _alternative(m, catalog, avoid_joints=pain_j, avoid_equipment=missing, avoid_muscles=pain_m, used=used)
+            alt = _alternative(m, catalog, avoid_joints=no_j, avoid_equipment=missing, avoid_muscles=no_m, used=used)
             if alt:
-                ex.update(replaced_from=ex.get("replaced_from") or ex["exercise_id"], exercise_id=alt["id"])
+                ex.update(replaced_from=ex.get("replaced_from") or ex["exercise_id"], exercise_id=alt["id"], replaced_reason="equipment")
                 used.add(alt["id"])
                 for s in ex.get("planned") or []:
                     s["weight_kg"] = None

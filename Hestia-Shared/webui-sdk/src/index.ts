@@ -28,6 +28,8 @@ export { HxkJob, bytes, canRetry, downloadLine } from './kit/progress';
 export type { DownloadState } from './kit/progress';
 export { HxkDoing, DoingNow, clockTime, lasted } from './kit/doing';
 export type { DoingJob } from './kit/doing';
+export { bought } from './kit/bought';
+export type { Bought } from './kit/bought';
 export { HxkQuicklog } from './kit/quicklog';
 export { HxkChain } from './kit/chain';
 export { HxkLimits, atTime } from './kit/limits';

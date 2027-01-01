@@ -202,6 +202,7 @@ class PresenceEngine:
         self._loaded = False
         self._last_ping_persist = 0.0
         self._last_snapshot_persist = 0.0
+        self._waiting_tries, self._waiting_next = 0, 0.0          # messages left in a queue: when to ask again
         self._queued_since: datetime | None = None   # when chat.reply became «queued» (catch-up window)
 
     # ── persistence ─────────────────────────────────────────────────────────
@@ -284,12 +285,31 @@ class PresenceEngine:
         return self.clear_signal(f"activity.{key}", reason=f"activity_stop:{key}")
 
     def set_dnd(self, minutes: float | None = None, until: str | None = None) -> dict:
-        end = _parse(until) if until else None
+        end = self._said(until) if until else None
         if end is None:
             end = _now() + timedelta(minutes=float(minutes or PS.settings.get(PS.DND_DEFAULT) or 120))
         ttl = max(60.0, (end - _now()).total_seconds())
         self._forget("manual.state")
-        return self.set_signal("manual.dnd", _iso(end), meta={"by": "user"}, ttl=ttl, reason="presence_dnd_on")
+        # The end goes first: the assistant reads only the beginning of a long answer, and told «until 14:51» at 13:51.
+        state = self.set_signal("manual.dnd", _iso(end), meta={"by": "user"}, ttl=ttl, reason="presence_dnd_on")
+        return {"dnd_until": state.get("dnd_until"), **state}
+
+    def _zone(self):
+        try:
+            return ZoneInfo(self._tz or "Europe/Rome")
+        except Exception:
+            return timezone.utc
+
+    def _said(self, text: str) -> datetime | None:
+        """A time without its zone is the owner's clock, not Greenwich."""
+        when = _parse(text)
+        bare = when and datetime.fromisoformat(str(text).replace("Z", "+00:00")).tzinfo is None
+        return when.replace(tzinfo=self._zone()) if bare else when
+
+    def _clock(self, value: Any) -> Any:
+        """The same moment on the owner's clock: who reads it aloud must not count the hours."""
+        when = _parse(value)
+        return when.astimezone(self._zone()).isoformat(timespec="seconds") if when else value
 
     def _forget(self, key: str) -> None:
         """The owner's last choice wins: «Do not disturb» after a state picked by hand (and the other way round) had no
@@ -372,11 +392,7 @@ class PresenceEngine:
             a.get("resource") == "gpu" and a.get("load") == "heavy" for a in activities)
         dnd_until = _parse(values.get("manual.dnd"))
         values["manual.dnd"] = bool(dnd_until and dnd_until > now)
-        tz = self._tz or "Europe/Rome"
-        try:
-            local = now.astimezone(ZoneInfo(tz))
-        except Exception:
-            local = now
+        local = now.astimezone(self._zone())
         values["clock.hour"] = local.hour
         values["clock.minutes"] = local.hour * 60 + local.minute
         for state in states.values():
@@ -415,11 +431,11 @@ class PresenceEngine:
                 "since": now_iso if prev.get("base") != decision["base"] else (prev.get("since") or now_iso),
                 "changed_at": now_iso if changed else (prev.get("changed_at") or now_iso),
                 "reason": reason if changed else prev.get("reason", reason),
-                "last_interaction_at": values.get("user.last_interaction"),
+                "last_interaction_at": self._clock(values.get("user.last_interaction")),
                 "last_interaction_client": last_meta.get("client"),
                 "last_interaction_kind": last_meta.get("kind"),
                 "idle_minutes": None if idle >= NEVER_MINUTES else round(idle, 1),
-                "dnd_until": (dnd or {}).get("value") if values.get("manual.dnd") else None,
+                "dnd_until": self._clock((dnd or {}).get("value")) if values.get("manual.dnd") else None,
                 "dnd_minutes": PS.settings.get(PS.DND_DEFAULT),
                 "activities": sorted(activities, key=lambda a: str(a.get("since") or "")),
                 "evaluated_at": now_iso,
@@ -477,6 +493,33 @@ class PresenceEngine:
             catchup.run(since)
         except Exception as exc:
             logger.warning("[🔄] event=presence_catchup_failed error=%s", exc)
+
+    def answer_waiting(self) -> None:
+        """At every tick: a message can wait in a queue while the state never said «Unavailable» (the graphics card was
+        taken for less than a round of Argus), and then nobody called the clients. Asked only when something waits and
+        a model can answer; each new try waits longer, so that Archive does not give the message up at once."""
+        if ((self._snapshot or {}).get("effects") or {}).get("chat.reply", "live") != "live" or time.time() < self._waiting_next:
+            return
+        got = self._store("GET", "api/chat-queue", query={"state": "queued", "limit": 1}, timeout=6)
+        if not (got or {}).get("items"):
+            self._waiting_tries, self._waiting_next = 0, 0.0
+            return
+        if not self._can_answer():
+            return
+        self._waiting_tries += 1
+        self._waiting_next = time.time() + 60 * min(30, 2 ** self._waiting_tries)
+        logger.info("[🔄] event=presence_messages_left_waiting try=%d", self._waiting_tries)
+        self._drain_chat_queues()
+
+    def _can_answer(self) -> bool:
+        try:
+            got = requests.post(f"{_HUB}/route/oracle/health", json={"method": "GET", "headers": {}, "query": {}, "body": None,
+                                                                      "timeout_seconds": 5}, timeout=8).json()
+        except Exception as exc:
+            logger.info("[🔄] event=presence_oracle_unread error=%s", type(exc).__name__)
+            return False
+        said = got.get("payload") if isinstance(got, dict) and "payload" in got else got
+        return isinstance(said, dict) and said.get("models") in ("ok", "limited")
 
     def _drain_chat_queues(self) -> None:
         """Oracle back: every Hub service declaring ``capabilities.chat_queue_drain`` (its path) answers the

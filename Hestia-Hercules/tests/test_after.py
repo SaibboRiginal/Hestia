@@ -151,3 +151,12 @@ def test_what_was_right_is_read_as_before(env):
     assert read("60 kg x 8, 65 kg x 6") == ([(60, 8), (65, 6)], [])
     # a sentence: its numbers are not repetitions, and nothing is invented
     assert read("4 serie da 8 con 60 kg")[0] == []
+
+
+@pytest.mark.parametrize("name,slug", [("bench", "bench_press"), ("panca", "bench_press"), ("row", "barbell_row"), ("rematore", "barbell_row"),
+                                       ("curl", "barbell_curl"), ("dip", "dip"), ("pull ups", "pull_up"), ("bench dip", "bench_dip")])
+def test_short_names_are_the_exercise_people_mean(env, name, slug):
+    """«bench 60x8» was the bench dip, without a weight: volume 0 (2027-01-01)."""
+    hc, _, _ = env
+    exs = [{**e, "aliases": []} for e in hc.store.items("exercise")]          # a store seeded before these words
+    assert hc._find_exercise(name, exs)["slug"] == slug

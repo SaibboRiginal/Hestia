@@ -235,7 +235,7 @@ ASK: dict[str, tuple[str, ...]] = {
     "fitness_adapt_today": ("energy", "time_minutes", "intent"), "fitness_feedback": ("tags", "text"),
     "fitness_edit_template": ("remove_exercise", "add_exercise"), "fitness_activity_outcome": ("outcome",),
     "fitness_log_measurement": ("kind",), "fitness_finish_session": ("effort",),
-    "food_supplement": ("name", "dose", "time_of_day"), "food_diet": ("kcal", "protein"),
+    "food_supplement": ("name", "dose", "moments", "group"), "food_diet": ("kcal", "protein", "target_weight"),
     "mood_log": ("note",), "mood_delete": ("last",), "finance_add": ("merchant", "category"),
     "finance_update": ("category", "amount"), "finance_set_budget": ("category",),
     "routine_create": ("recurrence", "start_at"), "chat_tag": ("tags",), "home_command": ("command",), "home_favorite": ("command",),

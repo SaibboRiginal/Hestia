@@ -7,6 +7,7 @@
  */
 import type { HestiaHost, KeyValueStore } from '@hestia/webui-sdk';
 import { tr } from '@hestia/webui-sdk';
+import { GROUPS, today } from './util';
 
 export const API = '/api/hercules';
 
@@ -103,6 +104,11 @@ export class Local {
     return out;
   }
   exercises(): Map<string, any> { return new Map(this.list('exercise').map(e => [e.id, e])); }
+  /** One of his limits that counts today on this exercise, the ones to avoid first. */
+  limitOn(ex: any): any | null {
+    const day = today(), on = (x: any) => (ex?.stress_joints || []).includes(x.area) || (ex?.primary_muscles || []).some((m: string) => m === x.area || GROUPS[x.area]?.includes(m));
+    return this.list('limit').filter(x => (!x.from || x.from <= day) && (!x.until || day <= x.until) && on(x)).sort((a, b) => Number(b.level === 'avoid') - Number(a.level === 'avoid'))[0] ?? null;
+  }
   templates(): any[] { return this.list('template').filter(t => !t.archived).sort((a, b) => (a.position || 0) - (b.position || 0) || a.name.localeCompare(b.name)); }
   activeSession(): any | null {
     const act = this.list('session').filter(s => s.status === 'active').sort((a, b) => (a.started_at || '').localeCompare(b.started_at || ''));

@@ -232,16 +232,16 @@
   }
  },
  "food_diet": {
-  "summary": "The diet: with no arguments it shows it; kcal, protein, rules and notes change it."
+  "summary": "The diet: with no arguments it shows it; kcal, protein, target_weight, intolerances, a food with how it suits (yes, careful, no), rules and notes change it."
  },
  "food_supplement": {
-  "summary": "Add or change a supplement: name, dose, time_of_day morning|midday|afternoon|evening|any, days, training_days_only, with_food, status active|paused."
+  "summary": "Add or change a supplement: name, brand, dose, moments, your own group, as needed, days, pack and what is left, expiry, price and links, state, periods, what it starts after."
  },
  "food_supplement_delete": {
   "summary": "Deletes a supplement."
  },
  "food_supplements": {
-  "summary": "The supplements the user takes."
+  "summary": "The supplements the user takes, has in the cabinet or had, and today's groups."
  },
  "food_today": {
   "summary": "Today's summary: meals, kcal and protein against the diet, supplements."
@@ -256,7 +256,7 @@
   "summary": "Deletes a logged meal."
  },
  "food_taken": {
-  "summary": "Marks a supplement as taken."
+  "summary": "Marks a whole group of supplements as taken, or one of them."
  },
  "food_week": {
   "summary": "The week at the table: dishes planned, eaten and proposed, day by day.",
@@ -493,7 +493,7 @@
   "summary": "Confirms the proposed intention: slots = numbers of the moments to keep or iso times chosen by the user."
  },
  "fitness_edit_template": {
-  "summary": "Changes a workout plan: remove/add exercise, sets and reps."
+  "summary": "Changes a workout plan: remove/add exercise, sets and reps, each side, tempo, hold."
  },
  "fitness_exercise_stats": {
   "summary": "Records and trend of an exercise."
@@ -511,7 +511,7 @@
   "summary": "Past workouts."
  },
  "fitness_log_activity": {
-  "summary": "Logs an activity done: kind, date, minutes, km, note."
+  "summary": "Logs an activity done: kind, date, minutes, km, heart rate, note."
  },
  "fitness_log_measurement": {
   "summary": "Logs body weight or a measurement."
@@ -1319,5 +1319,8 @@
    "start": "When, date and time",
    "note": "Details, optional"
   }
+ },
+ "fitness_limits": {
+  "summary": "The user's physical limits: what to avoid or do with care; shows, adds, changes, removes."
  }
 }

@@ -18,7 +18,7 @@ from .activities import label as activity_label
 from .store import Store, StoreUnavailable, now_iso, parse_dt
 from hestia_common.display import number
 from hestia_common.errors import why
-from hestia_common.i18n import t as tr, weekday_name  # fixed texts in the owner's language
+from hestia_common.i18n import t as tr, weekday_name, words  # fixed texts in the owner's language
 
 logger = logging.getLogger("hestia_hercules.service")
 
@@ -250,10 +250,10 @@ class Hercules:
         data = self.data()
         exs = {e["id"]: e for e in self.store.items("exercise")}
         fb = self.store.items("feedback")
-        items = []
+        items, limits = [], self.limits()
         for it in t.get("items") or []:
             ex = exs.get(it["exercise_id"]) or {"id": it["exercise_id"], "name": "?"}
-            items.append({**it, "exercise": ex, "suggestion": progression.suggest(
+            items.append({**it, "exercise": ex, "limit": adapt_engine.limit_on(ex, limits), "suggestion": progression.suggest(
                 data, it, ex, formula=self.formula(), increments=self.increments(), feedback=fb)})
         return {**t, "items": items}
 
@@ -521,14 +521,14 @@ class Hercules:
             rows.append({"kind": "set", "id": sid, "data": st, **domain.index_columns("set", st)})
         self.store.write(rows)
 
-    def add_exercise(self, session_id: str, exercise_id: str, *, replace: str | None = None, sets: int = 3) -> dict:
+    def add_exercise(self, session_id: str, exercise_id: str, *, replace: str | None = None, sets: int = 3, reason: str = "") -> dict:
         sess = self.get("session", session_id)
         self.get("exercise", exercise_id)
         exercises = list(sess.get("exercises") or [])
         if replace:
             for se in exercises:
                 if se["id"] == replace:
-                    se.update(replaced_from=se["exercise_id"], exercise_id=exercise_id)
+                    se.update(replaced_from=se["exercise_id"], exercise_id=exercise_id, replaced_reason=reason)
                     for s in se.get("planned") or []:
                         s["weight_kg"] = None
         else:
@@ -655,9 +655,11 @@ class Hercules:
         by_id = next((e for e in exs if e["id"] == name.strip()), None)      # chosen from a list, not written
         if by_id:
             return by_id
-        exact = importer.match_exercise(name, exs)
+        # The words of the built-in ones are read from the languages too: the copy in the store keeps those of its first day.
+        exact = importer.match_exercise(name, [{**e, "aliases": [*(e.get("aliases") or []), *words(f"hercules.exercise.{e['slug']}")]}
+                                               if e.get("slug") else e for e in exs])
         if exact:
-            return exact
+            return next(e for e in exs if e["id"] == exact["id"])
         cands = [e for e in exs if not e.get("archived") and (n in e["name"].lower() or
                                                                any(n in a.lower() for a in e.get("aliases") or []))]
         if not cands:
@@ -824,7 +826,7 @@ class Hercules:
         cfg = {"low_energy": int(self.cfg("adapt.low_energy", 2)), "weight_cut_pct": float(self.cfg("adapt.weight_cut_pct", 10)),
                "default_rest": int(self.cfg("rest.default_seconds", 90))}
         result = adapt_engine.adapt(plan, catalog_map, readiness, intent=intent, cfg=cfg, increments=self.increments(),
-                                    equipment_missing=equipment_missing)
+                                    equipment_missing=equipment_missing, limits=self.limits())
         pain_count = self._recent_pain(readiness)
         if pain_count >= 3:
             result["warnings"].append(tr("You reported pain on {0} days in the last two weeks: get checked.", pain_count))
@@ -877,6 +879,29 @@ class Hercules:
         kept = [e for e in sess.get("exercises") or [] if e["id"] in logged]
         rest = [e for e in sess["original_plan"] if e["id"] not in logged]
         return self.update_session(sess["id"], {"exercises": kept + rest, "adaptation_id": None, "original_plan": None})
+
+    # ── what his body cannot do ─────────────────────────────────────────────
+    def limits(self, day: date | None = None, *, all: bool = False) -> list[dict]:
+        """The ones that count on ``day`` (``all`` = also the ones that are over), in his words."""
+        d = (day or self.today()).isoformat()
+        rows = [x for x in self.store.items("limit") if all or (not x.get("from") or x["from"] <= d) and (not x.get("until") or d <= x["until"])]
+        return sorted([{**x, "name": tr(catalog.JOINTS.get(x["area"]) or catalog.MUSCLES.get(x["area"]) or x["area"].capitalize()), "level_name": tr(domain.LIMIT_LEVELS[x["level"]])}
+                       for x in rows], key=lambda x: (x["level"] != "avoid", x["name"]))
+
+    def save_limit(self, body: dict, id: str | None = None) -> dict:
+        """One per part of the body: said again it changes the one there is."""
+        old = self.get("limit", id) if id else None
+        new = domain.limit({**(old or {}), **body})
+        same = next((x for x in self.store.items("limit") if x["area"] == new["area"] and x["id"] != id), None) if not old else None
+        saved = self.save("limit", {**(same or {}), **{k: v for k, v in new.items() if v not in (None, "") or k in body}}, id=(old or same or {}).get("id"))
+        return next(x for x in self.limits(all=True) if x["id"] == saved["id"])
+
+    def find_limit(self, ref: str) -> dict:
+        joints, muscles = adapt_engine.resolve_areas([ref])
+        hit = next((x for x in self.limits(all=True) if x["id"] == ref or x["area"] in joints | muscles or x["area"] == adapt_engine.muscle_key(ref)), None)
+        if not hit:
+            raise NotFound(tr("no limit «{0}»", ref))
+        return hit
 
     # ── body ────────────────────────────────────────────────────────────────
     def measurements(self, kind: str = "", days: int = 365) -> list[dict]:
@@ -1055,7 +1080,7 @@ class Hercules:
         return signals_engine.detail(self, topic)
 
     # ── sync (offline UI) ───────────────────────────────────────────────────
-    BOOT_KINDS = ("exercise", "template", "program", "goal", "plan", "measurement", "checkin", "feedback")
+    BOOT_KINDS = ("exercise", "template", "program", "goal", "plan", "measurement", "checkin", "feedback", "limit")
 
     def bootstrap(self, days: int = 120) -> dict:
         """Everything the UI needs offline: catalog, templates, program, goals, plans, recent sessions and sets."""

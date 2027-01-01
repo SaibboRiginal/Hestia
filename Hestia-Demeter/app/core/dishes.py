@@ -19,12 +19,13 @@ from hestia_common.day_steps import call, step
 from hestia_common.i18n import t as tr
 from hestia_common.module_kit import Invalid, NotFound, now_iso, parse_dt
 
-from .service import SLOTS, TIMES, Nutrition, _amount
+from .service import SLOTS, Nutrition, _amount
 from .table import MAIN, UNTIL, Table
 
 PHOTO_USE = "demeter.dish_photo"
 SEED_DAYS = 120
 HABIT_DAYS, HABIT_TIMES = 14, 3          # breakfast is on the path only for who writes it down
+PARTS = ("morning", "midday", "afternoon", "evening", "any")
 PART = {"breakfast": "morning", "lunch": "midday", "snack": "afternoon", "dinner": "evening"}
 HOURS = {"breakfast": (5, 12), "lunch": (11, 17), "snack": (0, 24), "dinner": (17, 24)}     # a meal written down later has no hour
 STEP_TITLES = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snack": "Snack"}
@@ -202,7 +203,8 @@ class Dishes:
                 out.append(step(f"meal:{slot}", ", ".join(dict.fromkeys(m["text"] for m in ate))[:120], detail=tr("about {0} kcal", kcal) if kcal else "", icon="bowl",
                                 page="eat", at=self._hour(ate[-1], slot), slot=PART[slot], rank=50, state="done"))
         if day < self.food.today():
-            return out
+            took = [{**x, "extra": x["moment"] not in PARTS} for x in self.food.supplements_today(day) if x["taken"]]       # only what was done
+            return out + self._supplement_steps(day, took)
         eaten = {m["slot"] for m in meals}
         habit = Counter(m["date"] for m in self.food.meals("", HABIT_DAYS) if m["slot"] == "breakfast")
         plans = self.table.plans(day, day)
@@ -215,13 +217,18 @@ class Dishes:
             out.append(step(f"meal:{slot}", tr(STEP_TITLES[slot]), detail=planned or tr("what you like, or an idea of mine"), icon="bowl", page="eat",
                             slot=PART[slot], rank=50, label=tr("I ate it") if p.get("text") else tr("Write it down"),
                             do=call("POST", f"{self.api}/plan/eaten", {"date": day.isoformat(), "slot": slot}) if p.get("text") else None))
-        for s in self.food.supplements_today(day):
-            base = f"{self.api}/supplements/{s['id']}/take"
-            if s["taken"] or not self._training_only(s["id"]) or self.table.training(day) is not False:
-                out.append(step(f"supplement:{s['id']}", s["name"], detail=s.get("dose") or "", icon="droplet", page="today",
-                                slot=s["time_of_day"] if s["time_of_day"] in TIMES else "any", rank=60, state="done" if s["taken"] else "open",
-                                need=f"supplement.{s['id']}", do=call("POST", base, {"date": day.isoformat()}), undo=call("DELETE", f"{base}?date={day.isoformat()}")))
-        return out
+        rows = self.food.supplements_today(day)
+        if any(x["training_days_only"] and not x["taken"] for x in rows) and self.table.training(day) is False:
+            rows = [x for x in rows if x["taken"] or not x["training_days_only"]]
+        return out + self._supplement_steps(day, rows)
 
-    def _training_only(self, sid: str) -> bool:
-        return bool((self.store.data("supplement", sid) or {}).get("training_days_only"))
+    def _supplement_steps(self, day: date, rows: list[dict]) -> list[dict]:
+        """One step per group (one tap), and what was taken because it was needed."""
+        base, today = f"{self.api}/supplements/groups", day == self.food.today()
+        out = [step(f"supplements:{g['key']}", g["title"], detail=", ".join(x["name"] for x in g["items"] if x["taken"] or not g["done"])[:160], icon="pill",
+                    page="supplements", slot=g["moment"], rank=60, state="done" if g["done"] else "open", label=tr("Taken"),
+                    at=g["at"] or "" if g["done"] and today else "", need=f"supplements.{g['key']}",
+                    do=call("POST", f"{base}/take", {"group": g["key"], "date": day.isoformat()}),
+                    undo=call("DELETE", f"{base}/take?group={g['key']}&date={day.isoformat()}")) for g in self.food.supplement_groups(day, rows)]
+        return out + [step(f"supplement:{x['id']}", x["name"], detail=x["dose"], icon="pill", page="supplements", rank=60, state="done", at=x["at"] if today else "")
+                      for x in rows if x["moment"] not in PARTS]

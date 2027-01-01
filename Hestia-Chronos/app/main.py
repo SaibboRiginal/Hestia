@@ -694,6 +694,7 @@ def on_startup() -> None:
     presence_settings.settings.start()
     threading.Thread(target=_presence_boot, daemon=True, name="presence-boot").start()
     agenda_assistant.on_tick(lambda: assistant_presence.get_engine().evaluate("tick"))
+    agenda_assistant.on_tick(lambda: assistant_presence.get_engine().answer_waiting())
 
 
 def _life_boot() -> None:

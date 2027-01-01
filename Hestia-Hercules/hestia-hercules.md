@@ -252,6 +252,8 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
   save a finished workout of that day (`After.sets_done`); told in more messages they end in the same one.
 - Sets written the other way round («4x8 60kg», «60 kg 4x8», «4x8x60») are read as weight x reps x sets (`weight_first`); a
   sentence with bare numbers («4 sets of 8 with 60») is given back as not understood, never saved as repetitions.
+- Short names mean the common exercise («bench», «row», «curl», «rematore»: `hercules.exercise.<slug>` in `words.json`, read at
+  every search, also for a store seeded before); only then the closest name.
 - A set logged wrong: `fitness_fix_set` / `POST /sessions/fix-set` (`exercise`, `number` from 1 or empty = the last, `weight`, `reps`,
   `remove`), in the workout in progress or in the last one done. Both answers carry `sets_now`, every set as it stands.
 - Chat and Telegram: tool `fitness_log_done`, the assistant asks the few questions by herself.
@@ -260,3 +262,10 @@ For who trains with the gym's own app and types nothing there. `app/core/after.p
 - Week page, summary, recap and signals no longer say what was not done (`missed_streak` is gone).
 
 **2026-12-31** (dossier `docs/work/2026-12-31-faults-of-1-2-0`): errors say their cause in words (`hestia_common.failures`), never «try again in a minute». Every template, exercise and past session of the lists is taken for use without network (`on_device(each=…)`).
+
+**2027-01-01** (dossier `docs/work/2027-01-01-day-food-training`):
+- **Physical limits** (`limit`: area of the body, `avoid` or `careful`, note, until; page «My body», tool `fitness_limits`, `/limits`): every adaptation replaces what
+  loads an area to avoid (reason `limit`) and says with what to take care; the plan shows it under the exercise.
+- **How a set is done**: `per_side`, `tempo` (seconds down-pause-up-pause) and `hold_s`, in the plan, in the live workout and in what was done.
+- An exercise **replaced** keeps what it was (`replaced_from`) and why (`replaced_reason`: pain, limit, equipment, choice or his words).
+- An activity keeps `hr_avg` and `hr_max` (his words or the watch); the pace per km is computed.
