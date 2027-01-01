@@ -56,17 +56,29 @@ class ChoiceError(ValueError):
 
 def _step(step: dict) -> dict:
     from datetime import datetime
-    from core.services import llm_chains, service_rules
+    from core.services import llm_chains, service_rules, thinking_levels
     from core.services.model_names import model_label, provider_label
     provider, model = step["provider"], step["model"]
     ok, detail = state(provider, model)
     own = service_rules.block(provider, model, uses_card=False).get("until", 0.0)      # the limit he set himself
     until = max(llm_chains.exhausted_until(provider, model), own)
-    return {"provider": provider, "model": model, "thinking": str(step.get("thinking") or ""),
+    offered = thinking_levels.levels(provider, model) if ok else []
+    return {"provider": provider, "model": model, "thinking": _level(step, offered), "levels": offered,
             "model_label": model_label(provider, model), "provider_label": provider_label(provider),
             "available": ok, "detail": "" if ok else why_not(provider, detail),
             "exhausted_until": datetime.fromtimestamp(until).isoformat(timespec="minutes") if until else "",
             "own_limit": bool(own), "busy": service_rules.taken_by(provider) if ok else ""}
+
+
+def _level(step: dict, offered: list[str]) -> str:
+    """The thinking level a model of a list has, as the page shows it: lists written before the levels said only yes or no."""
+    from core.services import thinking_levels
+    raw = str(step.get("thinking") or "")
+    if raw == "false":
+        return "none"
+    if raw == "true":
+        return thinking_levels.nearest("high", offered)
+    return raw
 
 
 def state(provider: str, model: str = "") -> tuple[bool, str]:
@@ -76,6 +88,8 @@ def state(provider: str, model: str = "") -> tuple[bool, str]:
     if ok and llm_providers.type_of(provider) in ("ollama", "openai") and llm_providers.is_local(provider):
         if not llm_providers.awake(provider):
             return False, tr("The program is off.")
+    if ok and llm_providers.silent(provider):
+        return False, tr("It does not answer now: I try it again by myself.")
     if ok and llm_providers.refused(provider):
         subscription = llm_providers.type_of(provider) == "claude_cli"
         return False, tr("The key is not valid.") if subscription or llm_providers.api_key(provider) else tr("The key is missing.")
@@ -127,6 +141,7 @@ def rows() -> list[dict]:
         own = name.startswith(OWN)
         if name not in JOBS and not served:
             continue          # a list nobody uses says nothing to the owner
+        steps = [_step(s) for s in llm_chains.steps_of(name)]
         if name in JOBS:
             label, help_, icon, _ = JOBS[name]
             label, help_ = tr(label), tr(help_)
@@ -136,8 +151,23 @@ def rows() -> list[dict]:
             label, help_, icon = tr(chain["label"]), ", ".join(u["label"] for u in served), "settings"
         out.append({"id": name, "label": label, "help": help_, "icon": icon, "own": own, "job": name in JOBS,
                     "use": "embedding" if name == llm_chains.EMBEDDING_CHAIN else "chat", "uses": served,
-                    "steps": [_step(s) for s in llm_chains.steps_of(name)]})
+                    "steps": steps, **({} if steps else {"advice": _advice(name)})})
     return out
+
+
+def level_names() -> dict[str, str]:
+    from core.services import thinking_levels
+    return {v: tr(f"level::{thinking_levels.LABELS[v]}") for v in thinking_levels.ORDER}
+
+
+def _advice(name: str) -> dict | None:
+    """What would fill an empty list now: a model of a connected service (``here``: it only has to be added; else it is
+    downloaded first). None = nothing connected can do this job."""
+    from core.services import model_start
+    from core.services.model_names import model_label, provider_label
+    step = next(iter(model_start.advice(name)), None)
+    return step and {**step, "model_label": model_label(step["provider"], step["model"]),
+                     "provider_label": provider_label(step["provider"]), "here": state(step["provider"], step["model"])[0]}
 
 
 def services() -> list[dict]:
@@ -157,6 +187,8 @@ def services() -> list[dict]:
         ptype = (prov or PRESETS[name])["type"]
         ok, detail = state(name) if prov else (False, "")
         local = llm_providers.is_local(name) if prov else False
+        if ptype == "llamacpp" and not ok and name not in in_lists:
+            continue          # the program of who compiles Hestia with it: where it is not there, nothing can install it
         cloud = not local
         key_set = bool(prov) and (llm_providers.claude_token_set() if ptype == "claude_cli" else bool(llm_providers.api_key(name)))
         hint = "" if not key_set else SAVED if ptype == "claude_cli" else saved_hint(llm_providers.api_key(name))
@@ -173,13 +205,13 @@ def services() -> list[dict]:
 
 
 def view() -> dict:
-    return {"rows": rows(), "services": services()}
+    return {"rows": rows(), "services": services(), "level_labels": level_names()}
 
 
 # ── writing ──────────────────────────────────────────────────────────────────
 
 def _clean(steps: Any) -> list[dict]:
-    from core.services import llm_providers
+    from core.services import llm_providers, thinking_levels
     out: list[dict] = []
     for s in steps if isinstance(steps, list) else []:
         provider, model = str((s or {}).get("provider") or "").strip().lower(), str((s or {}).get("model") or "").strip()
@@ -188,7 +220,7 @@ def _clean(steps: Any) -> list[dict]:
         if not llm_providers.get(provider):
             raise ChoiceError(tr("This service is no longer connected."))
         step = {"provider": provider, "model": model}
-        if str(s.get("thinking") or "") in ("true", "false"):
+        if str(s.get("thinking") or "") in (*thinking_levels.ORDER, "true", "false"):
             step["thinking"] = str(s["thinking"])
         out.append(step)
     if not out:
@@ -249,17 +281,21 @@ def drop_own(row: str) -> None:
     _put(oracle_settings.CHAINS_KEY, {k: v for k, v in llm_chains.chains().items() if k != row})
 
 
-def save_service(name: str, label: str = "", url: str = "") -> str:
-    """Add a service (a preset, or an address that speaks the usual standard) or change its name and address."""
+def save_service(name: str, label: str = "", url: str = "", kind: str = "") -> str:
+    """Add a service (a preset, a program found at home with its *kind*, or an address that speaks the usual standard) or
+    change its name and address."""
     from core.services import llm_providers, oracle_settings
     name = re.sub(r"[^a-z0-9_-]+", "-", str(name or label or "").strip().lower()).strip("-")[:40]
     if not name:
         raise ChoiceError(tr("Give it a name."))
     provs = {n: {k: p[k] for k in ("type", "label", "url")} for n, p in llm_providers.providers().items()}
-    entry = dict(provs.get(name) or PRESETS.get(name) or {"type": "openai", "label": label or name, "url": ""})
+    born = provs.get(name) or PRESETS.get(name) or (llm_providers.DEFAULT_PROVIDERS.get(name) if name == kind else None)
+    entry = dict(born or {"type": kind if kind in ("ollama", "openai") else "openai", "label": label or name, "url": ""})
     if label.strip():
         entry["label"] = label.strip()[:60]
     url = url.strip()
+    if url and entry["type"] == "ollama" and url.rstrip("/") == llm_providers.ollama_host():
+        url = ""              # the one of this computer: its address is the infrastructure's, never written down
     if url and not re.fullmatch(r"https?://[^\s]+", url):
         raise ChoiceError(tr("The address starts with http:// or https://"))
     if url or name in provs:

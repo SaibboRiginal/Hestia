@@ -1,7 +1,7 @@
 /**
  * <echo-voice> — page «Voice» (dossier docs/work/2026-10-20-voice-module §8): how Hestia listens and speaks.
  * Tabs: «Try» (record the mic → text, text → voice, with the chain and provider that answered), «Engines»
- * (<echo-blocks>: providers, chains, uses), «Usage» (calls, minutes, characters, cost, errors by use and engine),
+ * (<echo-models>: who listens, who speaks, the connected services), «Usage» (calls, minutes, characters, cost, errors by use and engine),
  * «Kept audio» (space by class, recordings to listen/download/delete), «Your voice» (<echo-your-voice>:
  * voiceprint + personal dictionary). In «Test» a wrong transcript can be corrected: the words go to the dictionary.
  */
@@ -260,7 +260,7 @@ export class EchoVoice extends HestiaElement {
       <hxk-page-head heading=${tr("Voice")} sub=${tr("How I listen and how I speak")}></hxk-page-head>
       <div class="tabs" role="tablist">${TABS.map(t => html`<button role="tab" aria-selected=${this.tab === t.id}
         @click=${() => this.select(t.id)}>${t.label}</button>`)}</div>
-      ${this.tab === 'test' ? this.testTab() : this.tab === 'yours' ? html`<echo-your-voice .host=${this.host}></echo-your-voice>` : this.tab === 'engines' ? html`<echo-blocks .host=${this.host}></echo-blocks>`
+      ${this.tab === 'test' ? this.testTab() : this.tab === 'yours' ? html`<echo-your-voice .host=${this.host}></echo-your-voice>` : this.tab === 'engines' ? html`<echo-models .host=${this.host}></echo-models>`
         : this.tab === 'usage' ? this.usageTab() : this.audio()}</div>`;
   }
 }

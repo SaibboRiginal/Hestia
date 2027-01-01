@@ -54,7 +54,8 @@ def test_saving_a_list_changes_who_answers_and_nothing_else():
     before = _pairs(_row("fast")["steps"])
     model_choice.save("chat", [OPUS, {**GEMINI, "thinking": "true"}, GEMINI, {"provider": "", "model": "x"}])
     row = _row("chat")
-    assert _pairs(row["steps"]) == _pairs([OPUS, GEMINI]) and row["steps"][1]["thinking"] == "true"
+    assert _pairs(row["steps"]) == _pairs([OPUS, GEMINI]) and row["steps"][1]["thinking"] == "high"      # «always», written before the levels
+    assert row["steps"][1]["levels"] == ["low", "medium", "high"]
     assert _pairs(_row("fast")["steps"]) == before
 
 

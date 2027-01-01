@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, WritableSignal, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { marked } from 'marked';
 import { Router, RouterLink } from '@angular/router';
@@ -6,33 +6,16 @@ import { UI } from '../../ui';
 import { ConnectionsComponent } from '../connections/connections.component';
 import { PluginOutletComponent } from '../plugins/plugin-outlet.component';
 import { PluginsService } from '../plugins/plugins.service';
-import { ModelTarget } from './models.component';
-import { ServiceCheck, ServiceRow, SetupChainComponent, chosenKeys, keyStep, ranked } from './setup-chain.component';
-import { PickItem, family } from './setup-pick.component';
 import { AssistantTextComponent } from '../chat/assistant-text.component';
-import { MicRecorder, VoiceService, b64ToBlob, blobToB64 } from '../../services/voice.service';
 import { DEFAULT_ASSISTANT, IdentityService } from '../../services/identity.service';
-import { Download, SetupApi, SetupState, TunnelState, VoiceCatalog, VoiceOption, VoiceProvider, VoiceStep, setupError } from './setup.api';
+import { Download, SetupApi, SetupState, TunnelState, setupError } from './setup.api';
 import { tr, TrPipe } from '../../core/i18n';
 import { copyText } from '../../core/clipboard';
 import { canRetry, downloadLine } from '../../core/progress';
 import { whyNot } from '../../core/why';
 
 type Screen = 'welcome' | 'who' | 'models' | 'brain' | 'listen' | 'voice' | 'telegram' | 'backup' | 'external_ais' | 'away' | 'ready';
-type VoiceDir = 'listen' | 'voice';
-/** Where to get a key, by provider type or name. */
-const KEY_LINKS: Record<string, string> = {
-  gemini: 'https://aistudio.google.com/apikey',
-  deepseek: 'https://platform.deepseek.com/api_keys',
-  anthropic: 'https://console.anthropic.com/settings/keys',
-  openai: 'https://platform.openai.com/api-keys',
-  groq: 'https://console.groq.com/keys',
-  elevenlabs: 'https://elevenlabs.io/app/settings/api-keys',
-  google: 'https://console.cloud.google.com/apis/credentials',
-};
 const SCREEN_KEY = 'hestia_setup_screen';
-/** Other computers of the house to look on for models and speech programs. */
-const HOSTS_KEY = 'hestia_setup_hosts';
 /** The steps list (from the bar on top): one line per screen. */
 const TITLES: Record<Screen, string> = {
   welcome: tr('Start'), who: tr('You and me'), models: tr('Models'), brain: tr('Models ready'), listen: tr('Listening'),
@@ -58,7 +41,7 @@ function store(key: string, value: string): void {
  */
 @Component({
   selector: 'app-setup-page',
-  imports: [TrPipe, ...UI, FormsModule, RouterLink, SetupChainComponent, ConnectionsComponent, PluginOutletComponent, AssistantTextComponent],
+  imports: [TrPipe, ...UI, FormsModule, RouterLink, ConnectionsComponent, PluginOutletComponent, AssistantTextComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="bar">
@@ -273,32 +256,11 @@ function store(key: string, value: string): void {
             }
           }
 
-          @if (voiceDir(); as dir) {
-            <h1>{{ dir.question }}</h1>
-            <p class="lead">{{ dir.lead }}</p>
-            @if (!voiceCat()) {
-              @if (voiceError()) { <p class="fact warn"><hx-icon name="alert" [size]="15" tone="warning" /> {{ voiceError() }}</p> } @else { <div class="center"><hx-spinner /></div> }
-            } @else {
-              <app-setup-chain [homeItems]="voiceLocalItems(dir.id)" [home]="voiceLocalPick()[dir.id]" (homeChange)="setVoice(voiceLocalPick, dir.id, $event)"
-                               [programs]="voiceCat()?.[dir.id]?.programs || []"
-                               [homeEmpty]="'No program for the voice found.' | tr"
-                               [hosts]="hosts()" [searching]="searching()" (addHost)="addHost($event)" (removeHost)="removeHost($event)" (again)="searchAgain()"
-                               [services]="voiceCloudRows(dir.id)" [tester]="voiceTester(dir.id)"
-                               [order]="voiceOrder()[dir.id]" (orderChange)="setVoice(voiceOrder, dir.id, $event)"
-                               [picks]="voicePicks()[dir.id]" (picksChange)="setVoice(voicePicks, dir.id, $event)"
-                               [ready]="voiceReadyMap()[dir.id]" (readyChange)="setVoice(voiceReadyMap, dir.id, $event)"
-                               [rank]="voiceRank()[dir.id]" (rankChange)="setVoice(voiceRank, dir.id, $event)"
-                               [library]="dir.id" [targets]="voiceTargets(dir.id)"
-                               [trial]="dir.id" [trialState]="trialState()" (tryRow)="tryVoice(dir.id, $event)">
-                <div home-extra>
-                  @if (voiceLocal(dir.id).length > 1) {
-                    <ul class="engines">
-                      @for (p of voiceLocal(dir.id); track p.name) { @if (p.note) { <li><b>{{ engineName(p) }}</b> {{ p.note }}</li> } }
-                    </ul>
-                  }
-                </div>
-              </app-setup-chain>
-            }
+          @if (screen() === 'listen' || screen() === 'voice') {
+            <h1>{{ (screen() === 'listen' ? 'How does it listen to you?' : 'With which voice does it answer you?') | tr }}</h1>
+            <p class="lead">{{ (screen() === 'listen' ? 'To understand what you say by voice.' : 'It speaks in the language you write in: if you write in English, it answers with an English voice.') | tr }}</p>
+            @if (screen() === 'listen') { <hx-plugin-outlet module="echo" element="echo-models" [ctx]="listenCtx" /> }
+            @else { <hx-plugin-outlet module="echo" element="echo-models" [ctx]="voiceCtx" /> }
           }
         }
       </div>
@@ -375,8 +337,6 @@ function store(key: string, value: string): void {
     .rrow small { font-size: 12px; color: var(--text-3); line-height: 1.4; overflow-wrap: anywhere; }
     .outlets { display: flex; flex-direction: column; gap: 12px; }
     .outlets hx-connections { flex: none; }
-    .engines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-3); line-height: 1.45; }
-    .engines b { color: var(--text-2); font-weight: 600; }
     .urlrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .urlrow .code { flex: 1 1 220px; min-width: 0; text-align: left; }
     .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
@@ -407,9 +367,6 @@ function store(key: string, value: string): void {
 })
 export class SetupPageComponent {
   private api = inject(SetupApi);
-  /** The site's one player: a voice tried stops the one playing (in the setup or in the chat), never two at once. */
-  private player = inject(VoiceService);
-  private trialTicket = 0;
   private router = inject(Router);
   /** The list of the steps + the downloads, opened from the step on the bar at the top. */
   panel = signal(false);
@@ -422,7 +379,6 @@ export class SetupPageComponent {
   /** A phrase made here is shown: its owner has to copy it. */
   made = signal(false);
   code = signal('');
-  searching = signal(false);
 
   /** What was typed stays in its field, saved or not (never emptied by the page): beside it, the last one saved. */
   botToken = '';
@@ -444,8 +400,10 @@ export class SetupPageComponent {
   screen = signal<Screen>('welcome');
   /** The furthest screen reached in this run: the summary jumps back freely, forward only up to here. */
   reached = signal(0);
-  /** «Models» is the page Models itself; Listening and Voice are the same step (app-setup-chain). */
+  /** Models, Listening and Voice are one page, the one of the settings (kit ModelChoice): saved there at every change. */
   readonly modelsCtx = { surface: 'page', id: 'models', params: { place: 'setup' } };
+  readonly listenCtx = { surface: 'page', id: 'voice', params: { place: 'setup', only: 'listen' } };
+  readonly voiceCtx = { surface: 'page', id: 'voice', params: { place: 'setup', only: 'voice' } };
   private static readonly ALL: Screen[] = ['welcome', 'who', 'models', 'brain', 'listen', 'voice', 'telegram', 'backup', 'external_ais', 'away', 'ready'];
   /** Where Hestia is installed without the voice (Raspberry, 2026-12-24) its two steps are not there. */
   private withoutVoice = computed(() => this.state()?.voice_available === false);
@@ -453,7 +411,8 @@ export class SetupPageComponent {
   index = computed(() => Math.max(0, this.screens().indexOf(this.screen())));
   optional = computed(() => (['listen', 'voice'].includes(this.screen()) && !this.voiceQueued())
     || (['telegram', 'backup'].includes(this.screen()) && !this.stepDone(this.screen())));
-  voiceQueued = signal(false);
+  /** Listening and voice confirmed, in this run or in one before. */
+  voiceQueued = computed(() => !!Object.keys(this.state()?.voice || {}).length);
   tunnel = signal<TunnelState | null>(null);
   private tunnelSince = signal(0);
   private now = signal(Date.now());
@@ -468,179 +427,6 @@ export class SetupPageComponent {
     const ph = this.tunnel()?.phase || (this.busy() ? 'start' : '');
     return ph === 'download' ? 0 : ph === 'start' ? 1 : ph === 'address' ? 2 : ph === 'ready' ? 3 : 1;
   });
-
-  // ── Voice (Echo's blocks, the same cards as the cloud services) ──
-  readonly voiceDirs = [
-    { id: 'listen' as const, question: tr('How does it listen to you?'), lead: tr('To understand what you say by voice.') },
-    { id: 'voice' as const, question: tr('With which voice does it answer you?'), lead: tr('It speaks in the language you write in: if you write in English, it answers with an English voice.') },
-  ];
-  /** The voice screen open now (Listening or Voice): the same step, one direction each. */
-  voiceDir = computed(() => this.voiceDirs.find(d => d.id === this.screen()) || null);
-  voiceCat = signal<VoiceCatalog | null>(null);
-  voiceError = signal('');
-  /** Per direction: the local engine and its model/voice as «provider|id» (one), then cloud services in order. */
-  voiceLocalPick = signal<Record<VoiceDir, string>>({ listen: '', voice: '' });
-  voiceOrder = signal<Record<VoiceDir, string[]>>({ listen: [], voice: [] });
-  voicePicks = signal<Record<VoiceDir, Record<string, string[]>>>({ listen: {}, voice: {} });
-  voiceReadyMap = signal<Record<VoiceDir, Record<string, boolean>>>({ listen: {}, voice: {} });
-  voiceRank = signal<Record<VoiceDir, string[]>>({ listen: [], voice: [] });
-
-  async loadVoice() {
-    this.voiceError.set('');
-    try {
-      const cat = await this.api.voiceCatalog(this.hosts());
-      this.voiceCat.set(cat);
-      const saved = this.state()?.voice || {};
-      const local: Record<VoiceDir, string> = { listen: '', voice: '' };
-      const order: Record<VoiceDir, string[]> = { listen: [], voice: [] };
-      const picks: Record<VoiceDir, Record<string, string[]>> = { listen: {}, voice: {} };
-      const rank: Record<VoiceDir, string[]> = { listen: [], voice: [] };
-      for (const d of this.voiceDirs) {
-        const own = d.id === 'listen' ? saved.listen : saved.speak;
-        // what the user chose in the setup, else the chain in use; never Hestia's defaults for services without a key
-        const steps: VoiceStep[] = (Array.isArray(own) ? own : own?.provider ? [own] : null) || cat[d.id].steps || (cat[d.id].current?.provider ? [cat[d.id].current] : []);
-        const byName = (n: string) => cat[d.id].providers.find(p => p.name === n);
-        for (const st of steps) {
-          const p = byName(st.provider);
-          if (!p) continue;
-          const id = d.id === 'listen' ? st.model : st.voice;
-          if (p.local) { if (!local[d.id]) { local[d.id] = `${p.name}|${id || this.optionsOf(p, d.id)[0]?.id || ''}`; rank[d.id].push('h'); } }
-          else if (p.key || !p.needs_key) {   // a cloud service is preselected only when its key is saved
-            if (!order[d.id].includes(p.name)) order[d.id].push(p.name);
-            if (id) picks[d.id][p.name] = [...(picks[d.id][p.name] || []), id];
-            rank[d.id].push(id ? `m:${p.name}:${id}` : `s:${p.name}`);   // the saved order, local and cloud mixed
-          }
-        }
-        if (!local[d.id]) local[d.id] = this.voiceLocalItems(d.id, cat)[0]?.id || '';
-        if (local[d.id] && !rank[d.id].includes('h')) rank[d.id].unshift('h');
-      }
-      this.voiceLocalPick.set(local);
-      this.voiceOrder.set(order);
-      this.voicePicks.set(picks);
-      this.voiceRank.set(rank);
-    } catch (e) {
-      this.voiceError.set(tr("The voice doesn't answer right now: I'm trying again by myself. To go on without it press «Later»."));
-      setTimeout(() => { if (this.voiceDir() && !this.voiceCat()) void this.loadVoice(); }, 5000);   // read again by itself while its step is open
-    }
-  }
-  // «Try» on a voice (hear it) or listening engine (speak, see what it understood), chosen or still in the lists:
-  // nothing saved.
-  trialState = signal<{ key: string; busy?: boolean; recording?: boolean; playing?: boolean; text?: string } | null>(null);
-  private mic: MicRecorder | null = null;
-  async tryVoice(dir: VoiceDir, row: { key: string; provider: string; model: string }) {
-    const cur = this.trialState();
-    if (dir === 'voice') {
-      const ticket = ++this.trialTicket;              // a later tap wins: an older answer never plays over it
-      this.player.stop();
-      if (cur?.key === row.key && (cur.playing || cur.busy)) { this.trialState.set(null); return; }   // tap again = stop
-      this.trialState.set({ key: row.key, busy: true });
-      try {
-        const r = await this.api.voicePreview(row.provider, row.model);
-        if (ticket !== this.trialTicket) return;
-        if (r.ok && r.audio_b64) {
-          this.trialState.set({ key: row.key, playing: true });
-          this.player.play('setup:' + row.key, b64ToBlob(r.audio_b64, r.mime_type || 'audio/mpeg'),
-            err => { if (ticket === this.trialTicket)      // never a silent «played»: say why it did not play
-              this.trialState.set({ key: row.key, text: tr("The browser didn't play it ({0}): try again.", (err as Error)?.name || tr('error')) }); },
-            () => { if (ticket === this.trialTicket) this.trialState.set(null); });
-        } else this.trialState.set({ key: row.key, text: r.detail || tr('It didn\'t answer.') });
-      } catch (e) { if (ticket === this.trialTicket) this.trialState.set({ key: row.key, text: setupError(e) }); }
-      return;
-    }
-    if (cur?.recording && cur.key === row.key && this.mic) {   // second tap: stop and hear it
-      const got = await this.mic.stop();
-      const mime = this.mic.mime;
-      this.mic = null;
-      if (!got) { this.trialState.set({ key: row.key, text: tr('Too short: tap, speak for a few seconds, tap again.') }); return; }
-      this.trialState.set({ key: row.key, busy: true });
-      try {
-        const r = await this.api.voiceHear(row.provider, row.model, await blobToB64(got.blob), mime);
-        this.trialState.set({ key: row.key, text: r.ok ? tr("I understood: «{0}»", r.text) : (r.detail || tr('It didn\'t answer.')) });
-      } catch (e) { this.trialState.set({ key: row.key, text: setupError(e) }); }
-      return;
-    }
-    if (this.mic) { await this.mic.stop(true); this.mic = null; }
-    try {
-      this.mic = new MicRecorder();
-      await this.mic.start();
-      this.trialState.set({ key: row.key, recording: true, text: tr('I\'m listening: speak, then tap again.') });
-    } catch {
-      this.mic = null;
-      this.trialState.set({ key: row.key, text: tr('The browser doesn\'t give me the microphone (permission or an https address is needed).') });
-    }
-  }
-  setVoice<T>(sig: WritableSignal<Record<VoiceDir, T>>, dir: VoiceDir, value: T) { sig.set({ ...sig(), [dir]: value }); }
-  private optionsOf(p: VoiceProvider, dir: VoiceDir) { return dir === 'listen' ? p.models : p.voices; }
-  voiceLocal(dir: VoiceDir): VoiceProvider[] { return (this.voiceCat()?.[dir].providers || []).filter(p => p.local); }
-  /** Echo's own engine that any searched model (listening) or voice (speaking) runs on. */
-  private voiceTargetsOf = computed<Record<VoiceDir, ModelTarget[]>>(() => {
-    const of = (dir: VoiceDir, type: string) => (this.voiceCat()?.[dir].providers || []).filter(p => p.type === type && p.state !== 'not_installed')
-      .slice(0, 1).map(p => ({ provider: p.name, label: this.engineName(p) }));
-    return { listen: of('listen', 'whisper_local'), voice: of('voice', 'piper') };
-  });
-  voiceTargets(dir: VoiceDir): ModelTarget[] { return this.voiceTargetsOf()[dir]; }
-  engineName(p: VoiceProvider): string { return p.label.replace(/\s*\(.*\)\s*$/, ''); }
-  /** Every local engine's models (listening) or voices (speaking) in one list: one is chosen. */
-  voiceLocalItems(dir: VoiceDir, cat = this.voiceCat()): PickItem[] {
-    const out: PickItem[] = [];
-    for (const p of (cat?.[dir].providers || []).filter(x => x.local)) {
-      const many = (cat?.[dir].providers || []).filter(x => x.local).length > 1;
-      this.optionsOf(p, dir).forEach(o => out.push({
-        id: `${p.name}|${o.id}`, title: many ? `${this.engineName(p)} · ${o.label}` : o.label, group: many ? this.engineName(p) : '',
-        lang: o.lang, langLabel: o.lang_label,
-        note: o.note || (p.state === 'ready' ? '' : tr('I download it when you confirm.')),
-        tag: o.recommended ? tr('Recommended') : '' }));
-    }
-    return out;
-  }
-  voiceCloudRows(dir: VoiceDir): ServiceRow[] {
-    return (this.voiceCat()?.[dir].providers || []).filter(p => !p.local).map(p => ({
-      name: p.name, label: p.label, tag: p.free ? tr('alt::Free') : '', kind: p.needs_key ? 'key' as const : 'none' as const, keySet: p.key, keyHint: p.key_hint, note: p.note || '', keyLink: KEY_LINKS[p.name] || '' }));
-  }
-  private voiceTesters: Partial<Record<VoiceDir, (name: string, key: string) => Promise<ServiceCheck>>> = {};
-  /** «Try» of a voice service (a typed key is saved first, then its list is read: nothing spent). */
-  voiceTester(dir: VoiceDir) {
-    return this.voiceTesters[dir] ||= async (name: string, key: string): Promise<ServiceCheck> => {
-      const toCheck = (r: { ok: boolean; detail?: string; models?: VoiceOption[]; voices?: VoiceOption[]; recommended?: Record<string, string[]> }): ServiceCheck => {
-        const rows = (dir === 'listen' ? r.models : r.voices) || [];
-        return { ok: r.ok, detail: r.detail, recommended: r.recommended?.[dir] || [],
-                 options: rows.map(o => ({ id: o.id, title: o.label, note: o.note || '', icon: 'zap', group: family(o.id) })) };
-      };
-      try {
-        const r = await this.api.voiceTest(name, key);
-        if (key) this.markVoiceKey(name);
-        return toCheck(r);
-      } catch (e) {
-        // A slow restart can drop the answer while the key was saved: if it is there, read the list again.
-        const saved = key ? await this.api.voiceCatalog().then(c => [...c.listen.providers, ...c.voice.providers].some(p => p.name === name && p.key)).catch(() => false) : false;
-        if (saved) { this.markVoiceKey(name); return toCheck(await this.api.voiceTest(name, '')); }
-        throw new Error(setupError(e));
-      }
-    };
-  }
-  private markVoiceKey(name: string) {
-    const c = this.voiceCat();
-    if (!c) return;
-    const mark = (list: VoiceProvider[]) => list.map(p => p.name === name ? { ...p, key: true } : p);
-    this.voiceCat.set({ listen: { ...c.listen, providers: mark(c.listen.providers) }, voice: { ...c.voice, providers: mark(c.voice.providers) } });
-  }
-  /** The chain of one direction: the local choice, then each cloud service with its models/voices in order. */
-  private voiceSteps(dir: VoiceDir): VoiceStep[] {
-    const home = this.voiceLocalPick()[dir] || '';
-    const keys = ranked(chosenKeys(home, this.voiceOrder()[dir], this.voicePicks()[dir]), this.voiceRank()[dir]);
-    return keys.map(k => {
-      const { provider, model: id } = keyStep(k, home);
-      const step: VoiceStep = { provider, model: dir === 'listen' ? id : '', voice: dir === 'voice' ? id : '' };
-      const p = k === 'h' ? this.voiceLocal(dir).find(x => x.name === provider) : undefined;
-      return p?.found && p.url ? { ...step, url: p.url, type: p.type, label: p.label } : step;
-    });
-  }
-  /** One direction can go on: something chosen at home or in the cloud, and every cloud service chosen usable. */
-  voiceOk(dir: VoiceDir): boolean {
-    if (!this.voiceCat()) return false;
-    const order = this.voiceOrder()[dir];
-    return (!!this.voiceLocalPick()[dir] || order.length > 0) && order.every(n => this.voiceReadyMap()[dir][n]);
-  }
 
   constructor() {
     inject(PluginsService).start();   // the «Google» and «Garmin» cards of the external AIs screen are Hecate's plugin elements
@@ -658,7 +444,6 @@ export class SetupPageComponent {
       const asked = this.router.parseUrl(this.router.url).queryParams['step'] as Screen;   // a link to one step (Backup → passphrase)
       this.screen.set(this.screens().includes(asked) ? asked : this.screens().includes(saved) ? saved : this.firstOpen(state));
       this.reached.set(this.modelsDone(state) ? this.screens().length - 1 : this.index());
-      if (this.screen() === 'listen' || this.screen() === 'voice') void this.loadVoice();
       if (this.screen() === 'brain') void this.sayHello();
       this.api.tunnel().then(t => this.tunnel.set(t)).catch(() => undefined);
       void this.refreshDownloads();
@@ -692,10 +477,7 @@ export class SetupPageComponent {
   private go(screen: Screen) {
     this.formError.set('');
     if (screen === 'away') this.api.tunnel().then(t => this.tunnel.set(t)).catch(() => undefined);
-    if ((screen === 'listen' || screen === 'voice') && !this.voiceCat()) void this.loadVoice();
     if (screen === 'brain' && !this.hello()?.ok) { this.hello.set(null); void this.sayHello(); }
-    if (this.mic) { void this.mic.stop(true); this.mic = null; }
-    this.trialState.set(null);
     this.screen.set(screen);
     this.reached.set(Math.max(this.reached(), this.screens().indexOf(screen)));
     store(SCREEN_KEY, screen);
@@ -787,7 +569,6 @@ export class SetupPageComponent {
   canNext(): boolean {
     switch (this.screen()) {
       case 'who': return !!this.ownerName.trim();
-      case 'listen': case 'voice': return this.voiceQueued() || this.voiceOk(this.screen() as VoiceDir);
       case 'telegram': return this.state()!.telegram.linked || this.newToken();
       case 'backup': return this.state()!.backup.passphrase ? !this.passphrase || this.passphrase.length >= 12 : this.newPhrase();
       default: return true;
@@ -819,9 +600,9 @@ export class SetupPageComponent {
       }
       if (following === 'brain') { await this.applyBrain(); return; }
       if (screen === 'voice' && !this.voiceQueued()) {
-        const out = await this.api.voiceApply(this.voiceSteps('listen'), this.voiceSteps('voice'));
+        const out = await this.api.voiceApply();
         if (!out.ok) { this.formError.set(out.detail || tr('I couldn\'t save the choice.')); return; }
-        this.voiceQueued.set(true);
+        await this.refresh();
         void this.refreshDownloads();
         this.forward();   // the downloads go on by themselves, shown at the side
         return;
@@ -854,28 +635,6 @@ export class SetupPageComponent {
     const step = this.screen() === 'listen' ? 'voice' : this.screen();   // the voice is one step on the server
     try { this.state.set(await this.api.later(step)); } catch { /* the step stays open: nothing lost */ }
     this.forward();
-  }
-
-  /** «Search again» / another computer added: the speech programs are looked for again. */
-  async searchAgain() {
-    this.searching.set(true);
-    try {   // already open: only the lists are read again, what was chosen stays
-      if (this.voiceCat()) await this.api.voiceCatalog(this.hosts()).then(c => this.voiceCat.set(c)).catch(() => undefined); else await this.loadVoice();
-    } finally { this.searching.set(false); }
-  }
-  // ── Other computers of the house (Hestia on a Raspberry, the models on the PC): remembered in this browser ──
-  hosts = signal<string[]>(stored(HOSTS_KEY).split(',').map(h => h.trim()).filter(Boolean));
-  async addHost(raw: string) {
-    const h = raw.trim().replace(/^https?:\/\//, '').split(/[/:]/)[0];
-    if (!h) return;
-    this.hosts.set([...this.hosts().filter(x => x !== h), h].slice(-4));
-    store(HOSTS_KEY, this.hosts().join(','));
-    await this.searchAgain();
-  }
-  async removeHost(h: string) {
-    this.hosts.set(this.hosts().filter(x => x !== h));
-    store(HOSTS_KEY, this.hosts().join(','));
-    await this.searchAgain();
   }
 
   private async applyBrain() {

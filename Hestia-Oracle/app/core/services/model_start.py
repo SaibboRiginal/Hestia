@@ -77,6 +77,27 @@ def _memory(ready: list[dict], hw: dict) -> list[dict]:
     return []
 
 
+def _suited(name: str, ready: list[dict], hw: dict) -> list[dict]:
+    """The steps the connected services give to the list *name*."""
+    from core.services import llm_chains, model_choice
+    if name == llm_chains.EMBEDDING_CHAIN:
+        return _memory(ready, hw)
+    home, cloud = [s for s in ready if s["local"]], [s for s in ready if not s["local"]]
+    job = "strong" if name == "cloud" else name if name in model_choice.JOBS else "fast"
+    far = [{"provider": s["name"], "model": m} for s in cloud for m in _cloud_chat(s, job)]
+    if job == "fast":                                     # it runs all day: the services with a free part first
+        far.sort(key=lambda s: s["provider"] not in model_choice.FREE)
+    near = [] if name == "cloud" else [{"provider": s["name"], "model": m} for s in home for m in _local_chat(s, job, bool(far))]
+    return near + far if job == "fast" and (hw.get("vram_gb") or 0) >= LOCAL_FIRST_VRAM else far + near
+
+
+def advice(name: str) -> list[dict]:
+    """What would answer for a list left empty, among the services that are ready now."""
+    from core.services import model_choice, model_library
+    ready = [s for s in model_choice.services() if s["ready"]]
+    return _suited(name, ready, model_library.hardware()) if ready else []
+
+
 def fill() -> bool:
     """Write the untouched lists from the services that answer now. True when something changed."""
     from core.services import llm_chains, model_choice, model_library, oracle_settings
@@ -86,22 +107,13 @@ def fill() -> bool:
     if not ready:
         return False
     hw = model_library.hardware()
-    home, cloud = [s for s in ready if s["local"]], [s for s in ready if not s["local"]]
     new = {}
     for name in names:
         chain = chains[name]
-        if name == llm_chains.EMBEDDING_CHAIN:
-            if chain["steps"] and model_choice.state(chain["steps"][0]["provider"], chain["steps"][0]["model"])[0]:
-                continue                                  # it works: another model would read every memory again
-            steps = _memory(ready, hw)
-        else:
-            job = "strong" if name == "cloud" else name
-            far = [{"provider": s["name"], "model": m} for s in cloud for m in _cloud_chat(s, job)]
-            if job == "fast":                                 # it runs all day: the services with a free part first
-                far.sort(key=lambda s: s["provider"] not in model_choice.FREE)
-            near = [] if name == "cloud" else [{"provider": s["name"], "model": m} for s in home
-                                                for m in _local_chat(s, job, bool(far))]
-            steps = near + far if job == "fast" and (hw.get("vram_gb") or 0) >= LOCAL_FIRST_VRAM else far + near
+        if name == llm_chains.EMBEDDING_CHAIN and chain["steps"] \
+                and model_choice.state(chain["steps"][0]["provider"], chain["steps"][0]["model"])[0]:
+            continue                                      # it works: another model would read every memory again
+        steps = _suited(name, ready, hw)
         # A job nothing here can do stays without a model: the list Hestia is born with would download gigabytes that a
         # small computer cannot run.
         if (steps or name in model_choice.JOBS and name != llm_chains.EMBEDDING_CHAIN) and steps != chain["steps"]:

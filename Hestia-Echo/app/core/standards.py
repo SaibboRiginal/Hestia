@@ -194,6 +194,7 @@ class Standard:
         return []
 
     def voices(self, provider: dict, language: str = "it") -> list[dict]:
+        """``{id, label, lang, langs?, gender? (female|male), character?, kind?}``: what is not known is left out."""
         return []
 
     def transcribe(self, provider: dict, model: str, data: bytes, mime: str, language: str, opts: dict) -> dict:
@@ -343,8 +344,9 @@ class Piper(Standard):
         if d.is_dir():
             names |= {p.stem for p in d.glob("*.onnx")}
         speakers = [n.rsplit("-", 1)[0] for n in names]
-        rows = [{"id": n, "label": self.label_of(n, speakers.count(n.rsplit("-", 1)[0]) > 1), "lang": self.voice_language(n)}
-                for n in names]
+        kinds = {v: kind for pair in PIPER_BY_LANG.values() for v, kind in zip(pair, ("female", "male"))}
+        rows = [{"id": n, "label": self.label_of(n, speakers.count(n.rsplit("-", 1)[0]) > 1), "lang": self.voice_language(n),
+                 "gender": kinds.get(n, "")} for n in names]
         rows += [{"id": n, "label": speech_library.voice_label(n), "lang": self.voice_language(n)}
                  for n in speech_library.on_disk(MODELS_DIR, "voice")]
         return sorted(rows, key=lambda v: (v["lang"] != lang, v["lang"], v["id"]))
@@ -481,7 +483,8 @@ class Kokoro(Standard):
         lang = spoken(language)
         first = [v for v, _ in KOKORO_VOICES.get(lang, []) + KOKORO_VOICES["en"]]   # the usual ones on top
         order = first + [v for v in KOKORO_ALL if v not in first]
-        return [{"id": v, "label": v[3:].replace("_", " ").capitalize(), "lang": self.voice_language(v)}
+        return [{"id": v, "label": v[3:].replace("_", " ").capitalize(), "lang": self.voice_language(v),
+                 "gender": {"f": "female", "m": "male"}.get(v[1:2], "")}
                 for v in dict.fromkeys(order)]
 
     def voice_language(self, voice: str) -> str:
@@ -558,8 +561,11 @@ class OpenAICompatible(Standard):
                                                  "tts-1", "gpt-4o-mini-tts")]
 
     def voices(self, provider, language="it"):
-        return [{"id": v, "label": v} for v in ("alloy", "ash", "coral", "echo", "fable", "nova", "onyx", "sage",
-                                                 "shimmer")]
+        from . import voice_catalog, voice_setup
+        if voice_setup.is_home(self.url(provider)):              # a program of the house has its own
+            return [{"id": v["id"], "label": v["label"], "lang": "", "gender": ""}
+                    for v in voice_setup.home_voices(self.url(provider))] or [{"id": "", "label": voice_catalog.label(None, "voice", "")}]
+        return [{"id": v, "label": v.capitalize(), "lang": "", "gender": kind} for v, kind in voice_catalog.OPENAI_GENDERS.items()]
 
     def transcribe(self, provider, model, data, mime, language, opts):
         ext = {"audio/x-m4a": "m4a", "audio/m4a": "m4a", "audio/aac": "m4a", "audio/flac": "flac", "video/webm": "webm",
@@ -621,11 +627,13 @@ class Google(Standard):
                 resp = requests.get("https://texttospeech.googleapis.com/v1/voices",
                                     params={"languageCode": _lang_region(language), "key": provider["key"]}, timeout=8)
                 if resp.status_code == 200:
-                    return [{"id": v["name"], "label": v["name"]} for v in resp.json().get("voices") or []]
+                    from . import voice_catalog
+                    return [{"id": v["name"], "label": voice_catalog.google_name(v["name"]), "lang": self.voice_language(v["name"]),
+                             "gender": str(v.get("ssmlGender") or "").lower(), "rank": 0 if "Chirp" in v["name"] else 2 if "Standard" in v["name"] else 1}
+                            for v in resp.json().get("voices") or []]
             except Exception as exc:
                 logger.debug("event=voice_google_voices_failed error=%s", exc)
-        return [{"id": v, "label": v} for v in ("it-IT-Neural2-A", "it-IT-Neural2-C", "it-IT-Wavenet-A",
-                                                 "it-IT-Standard-A")]
+        return []
 
     def transcribe(self, provider, model, data, mime, language, opts):
         body = {"config": {"encoding": "LINEAR16", "sampleRateHertz": 16000,
@@ -670,18 +678,28 @@ class ElevenLabs(Standard):
     ]
 
     def models(self, provider):
-        return [{"id": m, "label": m} for m in ("scribe_v1", "eleven_multilingual_v2", "eleven_flash_v2_5")]
+        return [{"id": "scribe_v1", "label": "Scribe"}]
 
     def voices(self, provider, language="it"):
         if provider.get("key"):
             try:
                 resp = requests.get(f"{self.url(provider)}/voices", headers={"xi-api-key": provider["key"]}, timeout=8)
                 if resp.status_code == 200:
-                    return [{"id": v["voice_id"], "label": v.get("name") or v["voice_id"]}
-                            for v in resp.json().get("voices") or []]
+                    return [self._voice(v) for v in resp.json().get("voices") or [] if v.get("voice_id")]
             except Exception as exc:
                 logger.debug("event=voice_elevenlabs_voices_failed error=%s", exc)
         return []
+
+    @staticmethod
+    def _voice(v: dict) -> dict:
+        """«Sarah - Mature, Reassuring, Confident» + its labels → what is known of a voice."""
+        from . import voice_catalog
+        said = v.get("labels") if isinstance(v.get("labels"), dict) else {}
+        name, _, about = str(v.get("name") or "").partition(" - ")
+        words = " ".join(str(x or "") for x in (said.get("descriptive") or said.get("description"), about, said.get("use_case")))
+        return {"id": v["voice_id"], "label": name.strip(), "lang": str(said.get("language") or "")[:2].lower(),
+                "langs": [str(x.get("language") or "")[:2].lower() for x in v.get("verified_languages") or [] if isinstance(x, dict)],
+                "gender": str(said.get("gender") or "").lower(), "character": voice_catalog.character(words)}
 
     def transcribe(self, provider, model, data, mime, language, opts):
         form = {"model_id": model or "scribe_v1"}

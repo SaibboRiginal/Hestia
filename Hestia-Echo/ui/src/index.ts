@@ -3,8 +3,8 @@
  * Page declared in Hestia-Echo/app/main.py (PluginClient.webui); every element is `echo-*`.
  */
 import { definePlugin } from '@hestia/webui-sdk';
-import { EchoBlocks } from './blocks';
+import { EchoModels } from './models';
 import { EchoVoice } from './voice';
 import { EchoYourVoice } from './yourvoice';
 
-definePlugin({ 'echo-voice': EchoVoice, 'echo-blocks': EchoBlocks, 'echo-your-voice': EchoYourVoice });
+definePlugin({ 'echo-voice': EchoVoice, 'echo-models': EchoModels, 'echo-your-voice': EchoYourVoice });

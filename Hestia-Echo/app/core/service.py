@@ -19,9 +19,11 @@ from typing import Any, Callable
 
 from . import audio
 from . import lang
+from . import voice_catalog
 from .blocks import Blocks, ChainExhausted
 from .keep import Keep
 from .standards import STANDARDS
+from hestia_common import failures
 from hestia_common.typed_numbers import typed_number
 from hestia_common.i18n import current, identity_now, t as tr  # fixed texts in the owner's language
 
@@ -229,7 +231,9 @@ class Echo:
         if p is None:
             return {"ok": False, "detail": why}
         std = STANDARDS[p["type"]]
-        step = {"provider": p["name"], "model": str(body.get("model") or ""), "voice": str(body.get("voice") or "")}
+        voice = str(body.get("voice") or "")
+        step = {"provider": p["name"], "model": str(body.get("model") or "") or voice_catalog.speech_model(p),
+                "voice": "" if voice == voice_catalog.USUAL else voice}
         own = std.voice_language(step["voice"] or step["model"])     # a voice tried speaks its own language
         speech = own or self.speak_language(str(body.get("text") or ""))
         text = str(body.get("text") or lang.sample(speech, identity_now()))[:200]
@@ -239,7 +243,7 @@ class Echo:
             out, out_mime = audio.encode(data, str(body.get("format") or "mp3"))
         except Exception as exc:  # noqa: BLE001 — a failed try is an answer, not an error page
             logger.warning("[🔄] event=voice_setup_preview_failed provider=%s error=%s", p["name"], str(exc)[:200])
-            return {"ok": False, "detail": tr("It did not answer: {0}", str(exc)[:160])}
+            return {"ok": False, "detail": failures.why(exc, p["label"]).text}
         seconds = audio.wav_duration(pcm)
         if seconds <= 0.2 or audio.peak(pcm) < MUTE_PEAK:
             logger.warning("[🔄] event=voice_setup_preview_mute provider=%s bytes=%s seconds=%s", p["name"], len(data), seconds)
@@ -260,12 +264,13 @@ class Echo:
         if not pcm or audio.wav_duration(pcm) <= 0.3:
             return {"ok": False, "detail": tr("I heard nothing: try again speaking a bit longer.")}
         std = STANDARDS[p["type"]]
-        step = {"provider": p["name"], "model": str(body.get("model") or ""), "voice": ""}
+        model = str(body.get("model") or "")
+        step = {"provider": p["name"], "model": "" if model == voice_catalog.USUAL else model, "voice": ""}
         try:
             result = std.transcribe(p, step["model"], pcm, "audio/wav", self.language(), _opts(std, p, step, "listen"))
         except Exception as exc:  # noqa: BLE001
             logger.warning("[🔄] event=voice_setup_hear_failed provider=%s error=%s", p["name"], str(exc)[:200])
-            return {"ok": False, "detail": tr("It did not answer: {0}", str(exc)[:160])}
+            return {"ok": False, "detail": failures.why(exc, p["label"]).text}
         text = str((result or {}).get("text") or "").strip()
         return {"ok": bool(text), "text": text, "detail": "" if text else tr("I understood nothing: try again.")}
 
