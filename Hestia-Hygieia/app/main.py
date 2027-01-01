@@ -775,7 +775,7 @@ def _t(fn):
 
 def _product_short(p: dict) -> dict:
     out = {k: p.get(k) for k in ("id", "name", "brand", "category", "status", "level", "opened_at", "expiry", "expires_in",
-                                 "uses", "last_used", "rating", "verdict", "price") if p.get(k) not in (None, "", [])}
+                                 "uses", "last_used", "rating", "verdict", "price", "role") if p.get(k) not in (None, "", [])}
     if p.get("actives"):
         out["actives"] = [a["name"] for a in p["actives"]]
     return out
@@ -839,16 +839,18 @@ try:
 
     def _product_add(name: str = "", brand: str = "", category: str = "", areas: list | None = None,
                      actives: list | None = None, size: float | None = None, unit: str = "", price: float | None = None,
-                     status: str = "in_use", pao_months: int | None = None, notes: str = "", favorite: bool = False) -> dict:
+                     status: str = "in_use", pao_months: int | None = None, notes: str = "", favorite: bool = False, role: str = "",
+                     shop: str = "", url: str = "") -> dict:
         body = {"name": name, "brand": brand, "category": category, "areas": areas or [],
                 "actives": actives or [], "size": size, "unit": unit or "ml", "price": price, "status": status or "in_use",
-                "pao_months": pao_months, "notes": notes, "favorite": favorite}
+                "pao_months": pao_months, "notes": notes, "favorite": favorite, "role": role or "main", "shop": shop, "url": url}
         out = hygieia.save_product(body, source="assistant")
         return {"saved": True, **_product_short(out)}
 
     def _product_update(product: str = "", status: str = "", level: str = "", rating: int | None = None,
                         verdict: str = "", favorite: bool | None = None, notes: str = "", price: float | None = None,
-                        opened_at: str = "", expires_at: str = "", repurchased: bool = False) -> dict:
+                        opened_at: str = "", expires_at: str = "", repurchased: bool = False, role: str = "", shop: str = "", url: str = "",
+                        other_link: str = "") -> dict:
         p = _need_product(product)
         if repurchased:
             out = hygieia.repurchase(p["id"], source="assistant")
@@ -856,7 +858,8 @@ try:
         if status:
             hygieia.set_status(p["id"], status, source="assistant")
         body = {k: v for k, v in {"level": level, "rating": rating, "verdict": verdict, "notes": notes, "price": price,
-                                  "opened_at": opened_at, "expires_at": expires_at}.items() if v not in (None, "")}
+                                  "opened_at": opened_at, "expires_at": expires_at, "role": role, "shop": shop, "url": url,
+                                  "links": [*(p.get("links") or []), other_link] if other_link else None}.items() if v not in (None, "")}
         if favorite is not None:
             body["favorite"] = favorite
         out = hygieia.save_product(body, id=p["id"], source="assistant") if body else hygieia.product_detail(p["id"])
@@ -1042,19 +1045,20 @@ try:
                 handler=_t(_product_get), title="Product detail", path=f"{API}/products/{{id}}", clients=["ui"],
                 telegram_visible=False, telegram_group="selfcare",
                 telegram={"section": "Products"}),
-        MCPTool(name="selfcare_product_add", description=("Add a product (e.g. 'I bought serum X 30ml'). status in_use (open, default) | stock (closed) | wishlist. actives = slugs (retinol, niacinamide, aha_glycolic, bha_salicylic, vitamin_c…). category e.g. cleanser, serum, cream, spf, shampoo."),
+        MCPTool(name="selfcare_product_add", description=("Add a product (e.g. 'I bought serum X 30ml'). status in_use (open, default) | stock (closed) | wishlist. role main | spare (the one used when the main one is missing). actives = slugs (retinol, niacinamide, aha_glycolic, bha_salicylic, vitamin_c…). category e.g. cleanser, serum, cream, spf, shampoo."),
                 parameters={"type": "object", "properties": {"name": S, "brand": S, "category": S, "areas": L, "actives": L,
                                                              "size": N, "unit": E(*catalog.UNITS), "price": N, "status": PSTATUS, "pao_months": I,
-                                                             "notes": S, "favorite": B}, "required": ["name"]},
+                                                             "notes": S, "favorite": B, "role": E(*catalog.ROLES), "shop": S, "url": S}, "required": ["name"]},
                 handler=_t(_product_add), title="Add product", method="POST", path=f"{API}/products",
                 clients=["telegram", "ui"], telegram_group="selfcare",
                 telegram={"section": "Products"}),
-        MCPTool(name="selfcare_product_update", description=("Update a product: status in_use (open) | finished | discarded | paused | stock, level "
+        MCPTool(name="selfcare_product_update", description=("Update a product: status in_use (open) | finished | discarded | returned (to the shop) | paused | stock, level "
                                                              "full|3/4|half|1/4|almost_empty, rating 1-5, verdict repurchase|maybe|never, repurchased=true if "
-                                                             "bought again (new pack)."),
+                                                             "bought again (new pack); price (the old ones are kept), role main | spare, other_link = another shop."),
                 parameters={"type": "object", "properties": {"product": S, "status": PSTATUS, "level": E(*catalog.LEVELS), "rating": I, "verdict": E(*catalog.VERDICTS),
                                                              "favorite": B, "notes": S, "price": N, "opened_at": S,
-                                                             "expires_at": S, "repurchased": B}, "required": ["product"]},
+                                                             "expires_at": S, "repurchased": B, "role": E(*catalog.ROLES), "shop": S, "url": S, "other_link": S},
+                            "required": ["product"]},
                 handler=_t(_product_update), title="Update product", method="PUT", path=f"{API}/products/{{id}}",
                 clients=["telegram", "ui"], telegram_group="selfcare",
                 telegram={"section": "Products"}),

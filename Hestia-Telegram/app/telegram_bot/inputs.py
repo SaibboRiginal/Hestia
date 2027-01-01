@@ -44,7 +44,7 @@ LABELS = {
     "due": "Due date", "day": "Day", "deadline": "Which deadline", "person": "Which person", "supplement": "Which supplement",
     "meal": "Which meal", "device": "Which device", "scene": "Which scene", "document": "Which document",
     "document_id": "Which document", "subscription_id": "Which notice", "state": "State", "area": "Area", "slot": "When",
-    "dose": "Dose", "time_of_day": "When", "idea": "Gift idea", "gift": "Gift idea", "dislike": "They don't like it", "relation": "Relationship",
+    "dose": "Dose", "moments": "When", "group": "Group", "left": "How many are left", "target_weight": "Goal weight (kg)", "intolerances": "Intolerances", "idea": "Gift idea", "gift": "Gift idea", "dislike": "They don't like it", "relation": "Relationship",
     "birthday": "Birthday", "likes": "What they like", "contact_every_days": "Remind me every (days)",
     "date_label": "Another date to remember", "date_day": "Which day", "lead_days": "Notice days before",
     "causes": "What caused it", "stress": "Stress", "labels": "How you feel", "tags": "Tags", "tag": "With this tag",

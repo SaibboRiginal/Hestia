@@ -1146,7 +1146,7 @@ def flow_life(ctx: dict) -> None:
         today = api("demeter", "GET", "api/food/today")
         need(f"Banco pasta al pomodoro {RUN}" in json.dumps(today, ensure_ascii=False), f"the meal is not in «Today»: {str(today)[:300]}")
         s = api("demeter", "POST", "api/food/supplements", {"name": f"Banco vitamina D {RUN}", "dose": "1000 UI",
-                                                            "time_of_day": "morning"})
+                                                            "moments": ["morning"]})
         sid = s.get("id") or (s.get("supplement") or {}).get("id")
         need(sid, f"supplement without id: {str(s)[:200]}")
         api("demeter", "POST", f"api/food/supplements/{sid}/take")

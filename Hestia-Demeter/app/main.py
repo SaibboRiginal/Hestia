@@ -23,22 +23,23 @@ from hestia_common import recap
 from hestia_common.coach import CoachClient, CoachRouter
 from hestia_common.day_steps import capabilities as day_capabilities, day_router
 from hestia_common.display import action, display, item, page as place
-from hestia_common.mcp_helpers import MCPTool, undo
-from hestia_common.plugin_client import on_device, page, widget
+from hestia_common.mcp_helpers import MCPTool, undo as mcp_undo
+from hestia_common.plugin_client import each_of, on_device, page, widget
 from hestia_common.module_kit import Invalid, ModuleKit, NotFound
 from hestia_common.oracle_usecases import capabilities as llm_capabilities, usecase
 from hestia_common.photos import PhotoError
 from hestia_common.transfer import StoreSection, Transfer
 
 from .core.dishes import PHOTO_USE, Dishes
-from .core.service import ESTIMATE_USE, SLOTS, TIMES, Nutrition
+from .core.service import ESTIMATE_USE, FOODS, SLOTS, Nutrition
+from .core.supplements import MOMENTS, STATUSES
 from .core.table import MENU_USE, Table
 
 API = "/api/food"
 kit = ModuleKit("demeter", port=19026, api=API, domain="food", title="Nutrition", store="food-store",
                 tags=("coach",),
                 when_to_use="nutrition: diet, meals eaten, calories, supplements to take",
-                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was EATEN; if no kcal given the assistant estimates them), day summary (food_today), the dishes he usually eats, also per restaurant (food_usual), what he is GOING to eat (food_plan, food_week; ideas for one meal food_ideas, for the empty meals of a week food_week_ideas, then food_week_accept only after his yes), shopping list (food_shopping, made by the planned dishes; food_shopping_add, food_bought), supplements with time of day (food_supplements, food_taken).")
+                manual="Diet (food_diet: daily kcal and protein, rules), meals (food_meal logs what was EATEN; if no kcal given the assistant estimates them), day summary (food_today), the dishes he usually eats, also per restaurant (food_usual), what he is GOING to eat (food_plan, food_week; ideas for one meal food_ideas, for the empty meals of a week food_week_ideas, then food_week_accept only after his yes), shopping list (food_shopping, made by the planned dishes; food_shopping_add, food_bought), supplements in groups by moment or by the user's own name (food_supplements, food_supplement to add or change, food_taken = one call for the whole group).")
 app = kit.app
 coach = CoachClient("demeter", kit.hub_url)
 
@@ -230,7 +231,24 @@ def put_diet(body: dict = Body(...)):
 
 @app.get(f"{API}/supplements")
 def supplements(all: bool = False):
-    return {"items": food.supplements(all), "today": food.supplements_today()}
+    return {"items": food.supplements(all), "today": food.supplements_today(), "groups": food.supplement_groups()}
+
+
+# one tap for a whole group (before «{sid}», which would take «groups» as a name)
+@app.get(f"{API}/supplements/groups")
+def supplement_groups(day: str = ""):
+    d = food._parse(day)
+    return {"date": d.isoformat(), "groups": food.supplement_groups(d)}
+
+
+@app.post(f"{API}/supplements/groups/take")
+def take_group(body: dict = Body(default={})):
+    return food.take_group(str(body.get("group") or ""), str(body.get("date") or ""), str(body.get("at") or ""), body.get("skip"))
+
+
+@app.delete(f"{API}/supplements/groups/take")
+def untake_group(group: str, date: str = ""):
+    return food.untake_group(group, date)
 
 
 @app.post(f"{API}/supplements")
@@ -250,12 +268,31 @@ def delete_supplement(sid: str):
 
 @app.post(f"{API}/supplements/{{sid}}/take")
 def take(sid: str, body: dict = Body(default={})):
-    return food.take(sid, str(body.get("date") or ""))
+    return food.take(sid, str(body.get("date") or ""), str(body.get("moment") or ""), str(body.get("at") or ""))
 
 
 @app.delete(f"{API}/supplements/{{sid}}/take")
-def untake(sid: str, date: str = ""):
-    return food.untake(sid, date)
+def untake(sid: str, date: str = "", moment: str = ""):
+    return food.untake(sid, date, moment)
+
+
+@app.post(f"{API}/supplements/{{sid}}/photo")
+def supplement_photo_add(sid: str, body: dict = Body(...)):
+    try:
+        return food.supplement_photo_add(sid, body.get("photo") or body)
+    except PhotoError as exc:
+        raise Invalid(str(exc))
+
+
+@app.delete(f"{API}/supplements/{{sid}}/photo")
+def supplement_photo_remove(sid: str):
+    return food.supplement_photo_remove(sid)
+
+
+@app.get(f"{API}/supplements/{{sid}}/photo")
+def supplement_photo(sid: str, size: str = "thumb"):
+    """``size`` thumb | medium | original; base64 (the page shows it as a data address)."""
+    return food.supplement_photo(sid, size)
 
 
 app.include_router(CoachRouter("demeter", "food", "Nutrition", needs=lambda s, e: food.needs(s, e),
@@ -274,19 +311,21 @@ def _today_display(t: dict) -> dict:
     items = [item(f"{tr(SLOTS.get(m['slot'], m['slot']))}: {m['text']}",
                   [f"{'~' if m.get('estimated') else ''}{m['kcal']} kcal" if m["kcal"] is not None else "—"])
              for m in t["meals"]]
-    items += [item((tr("Taken: ") if s["taken"] else tr("To take: ")) + s["name"], [tr(TIMES[s["time_of_day"]])])
-              for s in t["supplements"]]
+    items += [item((tr("Taken: ") if g["done"] else tr("To take: ")) + g["title"],
+                   [", ".join(x["name"] for x in g["items"] if x["taken"] or not g["done"])]) for g in t["groups"]]
     return display(tr("At the table today"), lines=lines, items=items,
-                   actions=[action(tr("Log meal"), "food_meal", style="primary")] +
-                           [action(tr("Taken {0}", s['name']), "food_taken", {"supplement": s["id"]})
-                            for s in t["supplements"] if not s["taken"]][:3])
+                   actions=[action(tr("Log meal"), "food_meal", style="primary")] + _group_buttons(t["groups"]))
+
+
+def _group_buttons(groups: list[dict]) -> list[dict]:
+    return [action(tr("Taken: {0}", g["title"]), "food_taken", {"group": g["key"]}) for g in groups if not g["done"]][:5]
 
 
 def _meal(text: str, slot: str = "", kcal: int | None = None, protein: int | None = None, date: str = "", place: str = "") -> dict:
     meal = food.add_meal(text, slot=slot, day=date, kcal=kcal, protein=protein, place=place)
     _estimate_async(meal)
     return {"saved": True, "id": meal["id"], "slot": meal["slot"], "kcal": meal["kcal"], "estimating": meal["kcal"] is None,
-            "undo": undo("food_meal_delete", meal=meal["id"])}
+            "undo": mcp_undo("food_meal_delete", meal=meal["id"])}
 
 
 def _usual(slot: str = "", place: str = "") -> dict:
@@ -297,22 +336,29 @@ def _usual(slot: str = "", place: str = "") -> dict:
         actions=[action(d["name"], "food_meal", {"text": d["name"], "slot": u["slot"], "place": d.get("place") or ""}) for d in rows[:8]])}
 
 
-def _diet(kcal: int | None = None, protein: int | None = None, rules: str = "", notes: str = "") -> dict:
-    if any(v not in (None, "") for v in (kcal, protein, rules, notes)):
-        d = food.set_diet({k: v for k, v in {"kcal": kcal, "protein": protein, "rules": rules or None,
-                                              "notes": notes or None}.items() if v not in (None, "")})
-    else:
-        d = {**food.diet(), "unchanged": True}   # read only: no «Done» in the chat
-    lines = [tr("Goal: {0} kcal · {1} g protein", d['kcal'] or '—', d['protein'] or '—')] + d["rules"][:10]
+def _diet(kcal: int | None = None, protein: int | None = None, rules: str = "", notes: str = "", target_weight: float | None = None,
+          intolerances: str = "", food_item: str = "", suits: str = "") -> dict:
+    said = {"kcal": kcal, "protein": protein, "rules": rules, "notes": notes, "target_weight": target_weight, "intolerances": intolerances}
+    body = {k: v for k, v in said.items() if v not in (None, "")}
+    if food_item:
+        lists = food.diet()["foods"]
+        body["foods"] = {suits if suits in FOODS else "careful": [*lists.get(suits if suits in FOODS else "careful", []), food_item]}
+    d = food.set_diet(body) if body else {**food.diet(), "unchanged": True}   # read only: no «Done» in the chat
+    lines = [tr("Goal: {0} kcal · {1} g protein", d['kcal'] or '—', d['protein'] or '—')]
+    lines += [tr("Goal weight: {0} kg", f"{d['target_weight']:g}")] if d["target_weight"] else []
+    lines += [tr("Intolerances: {0}", ", ".join(d["intolerances"]))] if d["intolerances"] else []
+    lines += [f"{tr(FOODS[k])}: {', '.join(rows)}" for k, rows in d["foods"].items() if rows] + d["rules"][:10]
     return {**d, "display": display(tr("Diet"), open=place("diet"), lines=lines, actions=[action(tr("Edit"), "food_diet")])}
 
 
 def _supplements() -> dict:
-    items = food.supplements(True)
-    return {"items": items, "display": display(tr("Supplements"), open=place("supplements"), items=[
-        item(s["name"], [s.get("dose") or "", tr(TIMES[s["time_of_day"]]), tr("paused") if s["status"] == "paused" else ""])
+    items, groups = food.supplements(True), food.supplement_groups()
+    return {"items": items, "groups": groups, "display": display(tr("Supplements"), open=place("supplements"), items=[
+        item(s["name"], [s["brand"], s["dose"], tr("as needed") if s["as_needed"] else ", ".join(tr(MOMENTS[m]) for m in s["moments"]), s["group"],
+                         tr(STATUSES[s["status"]]) if s["status"] != "active" else "",
+                         tr("about {0} days left", s["days_left"]) if s["days_left"] is not None and s["status"] == "active" else ""])
         for s in items], lines=[] if items else [tr("No supplements.")],
-        actions=[action(tr("Add"), "food_supplement", style="primary")])}
+        actions=_group_buttons(groups) + [action(tr("Add"), "food_supplement", style="primary")])}
 
 
 def _supplement(supplement: str = "", **kw) -> dict:
@@ -320,10 +366,23 @@ def _supplement(supplement: str = "", **kw) -> dict:
     try:
         sid = food.find_supplement(supplement)["id"] if supplement else None
     except NotFound:
-        if kw.get("status") == "paused":        # pausing what is not there is a mistake, not a new supplement
+        if kw.get("status") in ("paused", "finished", "removed"):        # stopping what is not there is a mistake, not a new supplement
             raise
         sid, kw["name"] = None, kw.get("name") or supplement
     return food.save_supplement(kw, sid)
+
+
+def _taken(supplement: str = "", group: str = "", moment: str = "", date: str = "", undo: bool = False) -> dict:
+    """One supplement, or a whole group: without either, the group that comes now."""
+    if supplement:
+        return food.untake(supplement, date, moment) if undo else food.take(supplement, date, moment)
+    ref = group or moment
+    if undo:
+        g = food.untake_group(ref, date)
+        return {"taken": False, "title": g["title"], "group": g["key"]}
+    g = food.take_group(ref, date)
+    return {"taken": True, "title": g["title"], "group": g["key"], "names": [x["name"] for x in g["items"] if x["taken"]],
+            "undo": mcp_undo("food_taken", group=g["key"], date=g["date"], undo=True)}
 
 
 IDEAS_FOR = {"breakfast": lambda: tr("Ideas for breakfast"), "lunch": lambda: tr("Ideas for lunch"), "dinner": lambda: tr("Ideas for dinner"),
@@ -357,9 +416,9 @@ def _week(date: str = "") -> dict:
 def _plan(date: str = "", slot: str = "", text: str = "", out: bool = False, people: int | None = None, remove: bool = False) -> dict:
     if remove:
         old = table.remove(date, slot)
-        return {"removed": True, "undo": undo("food_plan", date=old["date"], slot=old["slot"], text=old["text"], out=old["out"])}
+        return {"removed": True, "undo": mcp_undo("food_plan", date=old["date"], slot=old["slot"], text=old["text"], out=old["out"])}
     p = _describe_async(table.put(date, slot, text=text, out=out, people=people))
-    return {"saved": True, **p, "undo": undo("food_plan", date=p["date"], slot=p["slot"], remove=True)}
+    return {"saved": True, **p, "undo": mcp_undo("food_plan", date=p["date"], slot=p["slot"], remove=True)}
 
 
 def _ideas(date: str = "", slot: str = "", wish: str = "", again: bool = False) -> dict:
@@ -389,7 +448,7 @@ def _bought(item: str, remove: bool = False) -> dict:
     return {"saved": True, "item": x["text"], "left": table.shopping()["left"]}
 
 
-S, I, B = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}
+S, I, N, B = {"type": "string"}, {"type": "integer"}, {"type": "number"}, {"type": "boolean"}
 SUP = {"type": "string", "description": "supplement id or name"}
 G = "nutrition"
 kit.tools([
@@ -446,26 +505,33 @@ kit.tools([
     MCPTool(name="food_bought", description="Something of the shopping list was bought or is already at home (remove=true: take it off).",
             parameters={"type": "object", "properties": {"item": S, "remove": B}, "required": ["item"]},
             handler=_bought, title="Bought", method="POST", clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Shopping"}),
-    MCPTool(name="food_diet", description=("The diet: with no arguments it shows it; kcal, protein (g), rules (one per line) and notes "
-                                            "change it."),
-            parameters={"type": "object", "properties": {"kcal": I, "protein": I, "rules": S, "notes": S}},
+    MCPTool(name="food_diet", description=("The diet: with no arguments it shows it; kcal, protein (g), rules (one per line), notes, "
+                                            "target_weight (kg) and intolerances (separated by commas, the whole list) change it. food_item + suits = one food "
+                                            "and whether it is good for the user: yes | careful | no."),
+            parameters={"type": "object", "properties": {"kcal": I, "protein": I, "rules": S, "notes": S, "target_weight": {"type": "number"},
+                                                         "intolerances": S, "food_item": S, "suits": {"type": "string", "enum": list(FOODS)}}},
             handler=_diet, title="Diet", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Diet", "primary": 3}),
-    MCPTool(name="food_supplements", description="The supplements the user takes.",
+    MCPTool(name="food_supplements", description="The supplements the user takes, has and had (states, what is left), and today's groups.",
             parameters={"type": "object", "properties": {}}, handler=_supplements, title="Supplements",
             clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Supplements", "primary": 4}),
-    MCPTool(name="food_supplement", description=("Add or edit a supplement: name, dose, time_of_day morning|midday|afternoon|evening|any, days "
-                                                  "(0=Mon..6=Sun, empty = every day), training_days_only, with_food, status active|paused."),
+    MCPTool(name="food_supplement", description=("Add or edit a supplement: name, brand, dose, moments (one or more of morning|midday|afternoon|evening|any), "
+                                                  "group (a name of the user's for what is taken together), as_needed, days (0=Mon..6=Sun, empty = every day), "
+                                                  "training_days_only, with_food, size (units in the pack), unit, per_dose (units each time), left (units left), "
+                                                  "expires_at, price, shop, url, started_on, ended_on, start_after (another supplement: it starts when that one is "
+                                                  "finished), status active|paused|spare|finished|removed."),
             parameters={"type": "object", "properties": {
-                "supplement": SUP, "name": S, "dose": S, "time_of_day": {"type": "string", "enum": list(TIMES)},
-                "days": {"type": "array", "items": I}, "training_days_only": B, "with_food": B,
-                "status": {"type": "string", "enum": ["active", "paused"]}}},
+                "supplement": SUP, "name": S, "brand": S, "dose": S, "moments": {"type": "array", "items": {"type": "string", "enum": list(MOMENTS)}},
+                "group": S, "as_needed": B, "days": {"type": "array", "items": I}, "training_days_only": B, "with_food": B,
+                "size": N, "unit": S, "per_dose": N, "left": N, "expires_at": S, "price": N, "shop": S, "url": S,
+                "started_on": S, "ended_on": S, "start_after": S, "notes": S, "status": {"type": "string", "enum": list(STATUSES)}}},
             handler=_supplement,
             title="Supplement", method="POST", clients=["telegram", "ui"], telegram_group=G,
             telegram={"section": "Supplements"}),
-    MCPTool(name="food_taken", description="Mark a supplement as taken (today or date).",
-            parameters={"type": "object", "properties": {"supplement": SUP, "date": S}, "required": ["supplement"]},
-            handler=lambda supplement, date="": food.take(supplement, date), title="Taken", method="POST",
+    MCPTool(name="food_taken", description=("The user took their supplements: a whole group (group = its name, or moment morning|midday|afternoon|evening|any; "
+                                            "neither = the group that comes now), or only one (supplement). date = another day; undo=true takes it back."),
+            parameters={"type": "object", "properties": {"supplement": SUP, "group": S, "moment": {"type": "string", "enum": list(MOMENTS)}, "date": S, "undo": B}},
+            handler=_taken, title="Taken", method="POST",
             clients=["telegram", "ui"], telegram_group=G, telegram={"section": "Supplements", "primary": 5}),
     MCPTool(name="food_supplement_delete", description="Delete a supplement.",
             parameters={"type": "object", "properties": {"supplement": SUP}, "required": ["supplement"]},
@@ -476,7 +542,8 @@ kit.tools([
 transfer = Transfer("demeter", kit.hub, sections=[
     StoreSection("diet", "Diet", kit.store, ["diet"], icon="leaf"),
     StoreSection("meals", "Meals", kit.store, ["meal", "plan", "shop", "dish", "dish_seed"], icon="list", title=lambda r: r["data"].get("text", "")),
-    StoreSection("supplements", "Supplements", kit.store, ["supplement", "intake"], icon="droplet",
+    StoreSection("supplements", "Supplements", kit.store, ["supplement", "intake", "intake_group"], item_kinds=["supplement"], icon="pill",
+                 file_fields=["photo", "photo_medium", "photo_thumb"], optional_files=True,
                  title=lambda r: r["data"].get("name", "")),
 ])
 app.include_router(transfer.router())
@@ -495,17 +562,18 @@ kit.webui(offline=on_device(ready=[
         f"{API}/shopping",
         f"{API}/supplements?all=true",
         f"{API}/diet",
-        f"{API}/history?days=30"], writes=[
+        f"{API}/history?days=30"], each=[
+            each_of(f"{API}/supplements?all=true", pictures=[f"{API}/supplements/{{id}}/photo?size={size}&v={{photo}}" for size in ("thumb", "medium")])], hide=["price"], writes=[
             f"POST {API}/meals", f"POST {API}/eat", f"PUT {API}/dishes/*", f"DELETE {API}/dishes/*", f"PUT {API}/meals/*", f"DELETE {API}/meals/*", f"POST {API}/plan/eaten",
             f"PUT {API}/plan", f"DELETE {API}/plan", f"POST {API}/shopping", f"PUT {API}/shopping/*",
-            f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
+            f"DELETE {API}/shopping/*", f"POST {API}/supplements/*/take", f"POST {API}/supplements/groups/take", f"DELETE {API}/supplements/groups/take", f"DELETE {API}/supplements/*/take"]), icon="leaf", color="green", description="Diet, meals with estimated calories, supplements in the week plan.",
           pages=[page("today", "Nutrition", element="demeter-today", icon="leaf", order=80, inside="Today", tile={"source": f"{API}/tile", "rank": 40},
                       help="What you ate today and what is left, an idea for the next meal, the supplements to take."),
                  page("eat", "What did you eat?", element="demeter-eat", icon="bowl", order=80, parent="today", detail=True,
                       help="Your usual dishes, one tap each, also per restaurant."),
                  page("week", "The week at the table", element="demeter-week", icon="calendar", order=81, parent="today", detail=True,
                       help="What you are going to eat day by day, and the shopping list that comes out of it."),
-                 page("supplements", "Supplements", element="demeter-supplements", icon="droplet", order=82, parent="today", detail=True),
+                 page("supplements", "Supplements", element="demeter-supplements", icon="pill", order=82, parent="today", detail=True),
                  page("diet", "My diet", element="demeter-diet", icon="target", order=83, parent="today", detail=True),
                  page("history", "How I'm eating", element="demeter-history", icon="chart", order=84, parent="today", detail=True)],
           widgets=[widget("today", "Today's nutrition", element="demeter-widget", sizes=["s", "m"], size="m",

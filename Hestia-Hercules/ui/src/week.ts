@@ -131,7 +131,7 @@ export class HerculesWeek extends LocalPage {
   }
   private outdoors(d: any) {
     return d.activities.map((a: any) => html`<div class="out"><hxk-icon name=${a.kind === 'run' ? 'run' : 'sun'} size="20"></hxk-icon>
-      <b>${a.name}${a.at ? ` ${timeLabel(a.at)}` : ''}${a.km ? ` · ${kg(a.km)} km` : ''}${a.minutes ? ` · ${minutes(a.minutes)}` : ''}</b>
+      <b>${a.name}${a.at ? ` ${timeLabel(a.at)}` : ''}${a.km ? ` · ${kg(a.km)} km` : ''}${a.minutes ? ` · ${minutes(a.minutes)}` : ''}${a.pace ? ` · ${tr('{0} per km', a.pace)}` : ''}${a.hr_avg ? ` · ${tr('{0} beats', a.hr_avg)}` : ''}</b>
       ${a.status === 'planned' && d.date <= today() ? html`<hxk-button size="sm" @click=${() => this.call('POST', `/activities/${a.plan_id}/slots/${a.slot_id}/done`, {}, tr('Well done!'))}>${tr('alt::I did it')}</hxk-button>` : nothing}
       ${a.status === 'planned' ? html`<hxk-button size="sm" variant="ghost" @click=${() => this.call('POST', `/activities/${a.plan_id}/slots/${a.slot_id}/moved`, {}, '')}>${tr('Move')}</hxk-button>` : a.status === 'done' ? html`<hxk-icon name="check" size="18" tone="success"></hxk-icon>` : nothing}</div>`);
   }
