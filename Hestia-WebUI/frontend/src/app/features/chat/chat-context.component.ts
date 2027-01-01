@@ -89,6 +89,7 @@ export class ChatContextService {
 
   constructor() {
     effect(() => { this.session.sessionId(); untracked(() => void this.load()); });
+    effect(() => { if (this.chat.lateAnswers()) untracked(() => void this.load()); });
     effect(() => {   // an answer just ended → new numbers
       const streaming = this.chat.isStreaming();
       if (this.wasStreaming && !streaming) untracked(() => void this.load());

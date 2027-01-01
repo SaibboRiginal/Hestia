@@ -335,3 +335,19 @@ test('a block against the side of the window: the pet never walks on the spot', 
     assert.equal(b.goal, null);
   } finally { REACH.x1 = -Infinity; REACH.x2 = Infinity; }
 });
+
+test('the page changes and a word is now behind the pet: it moves a few steps and stays where it covers nothing, also while the owner writes', () => {
+  const word = { left: 330, right: 470, top: 265, bottom: 290 }, b = standing(page, 13, 400), brain = new PetBrain(b);
+  Object.assign(brain, { bounds });
+  brain.hand.size = { w: 50, h: 50 };
+  live(brain, senses({ assistant: null }), 3);
+  live(brain, senses({ now: 10, texts: [word], assistant: null, calm: true }), 10);
+  assert.ok(!b.goal && (b.on.id !== 13 || b.x > 480), `block ${b.on.id}, x ${b.x}`);
+});
+
+test('words everywhere on a phone: she looks in from the side of the window instead of standing on them', () => {
+  const area = { left: 4, right: 386, top: 4, bottom: 800 }, lines = Array.from({ length: 40 }, (_, i) => ({ left: 14, right: 376, top: i * 20, bottom: i * 20 + 16, text: true }));
+  assert.equal(waitingSpot({ x: 342, y: 690 }, null, 44, 77, lines, area, 0, 1).aside.x, 386);
+  const half = lines.map(l => ({ ...l, right: 200 }));
+  assert.ok(waitingSpot({ x: 150, y: 400 }, null, 44, 77, half, area, 0, 1).aside.x > 220);
+});

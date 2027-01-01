@@ -1,7 +1,7 @@
 import type { Platform } from './path';
 
-/** `read` = a text being read. */
-export interface Box { left: number; right: number; top: number; bottom: number; read?: boolean }
+/** `text` = written words; `read` = a whole text being read (`data-perch="read"`). */
+export interface Box { left: number; right: number; top: number; bottom: number; text?: true; read?: true }
 
 /** Never a place to stand: the characters themselves, menus and dialogs, the mini chat. `data-perch="off"` adds more;
  *  `data-perch="read"` is a text being read: nobody stands, walks or waits in front of it. */
@@ -31,6 +31,8 @@ export class World {
   zones: Box[] = [];
   /** What can be pressed or written in: the assistant's figure never stays on top of it. */
   controls: Box[] = [];
+  /** What can be read: nobody stops in front of it. */
+  texts: Box[] = [];
   floor = 0;
   width = 0;
   /** The smallest block worth standing on (px); the component sets it from the size of the pet. */
@@ -53,7 +55,7 @@ export class World {
     const bar = document.querySelector('.tabbar');                     // phone: the bottom bar is the ground
     const barBox = bar?.getBoundingClientRect();
     this.floor = barBox && barBox.height > 0 ? barBox.top : vh - 2;
-    const zones: Box[] = [], controls: Box[] = [], fresh: Element[] = [], head = Math.max(HEAD, height + 6);
+    const zones: Box[] = [], controls: Box[] = [], texts: Box[] = [], fresh: Element[] = [], head = Math.max(HEAD, height + 6);
     const raw: { el: Element; r: Box; edge: Box }[] = [];
     let left = MAX_ELEMENTS;
     const visit = (el: Element, next: Element[]): void => {
@@ -61,9 +63,10 @@ export class World {
       const r = el.getBoundingClientRect();
       const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < this.width;
       if (!inView && r.height > 0 && r.width > 0) return;              // its children are out as well (clipped lists)
-      if (el.tagName === 'HX-CHAT-SIDE' || el.getAttribute('data-perch') === 'read') { if (inView && r.width > 0) { zones.push(r); controls.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, read: el.tagName !== 'HX-CHAT-SIDE' }); } return; }   // nobody in front
+      if (el.tagName === 'HX-CHAT-SIDE' || el.getAttribute('data-perch') === 'read') { if (inView && r.width > 0) { zones.push(r); controls.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, ...(el.tagName !== 'HX-CHAT-SIDE' && { read: true as const }) }); } return; }   // nobody in front
       if (el.tagName === 'TEXTAREA' || (el as HTMLElement).isContentEditable) { const z = this.writingBox(el, r); zones.push(z); controls.push(z); return; }
       if (inView && r.width > 0 && CONTROL.has(el.tagName)) controls.push(r);
+      if (inView && r.width > 0 && !CONTROL.has(el.tagName)) for (const n of el.childNodes) if (n.nodeType === 3 && n.nodeValue!.trim()) { const t = written(n); if (t.width > 2 && t.height > 2) texts.push({ left: t.left, right: t.right, top: t.top, bottom: t.bottom, text: true }); }
       if (inView && r.width >= this.narrowest && r.height >= 14 && r.top > head && r.top < this.floor - 14
           && !(r.width > this.width * .9 && r.height > vh * .8)) {
         const edge = this.solid(el, r) ? r : WRITTEN.has(el.tagName) ? this.inside(el) : null;
@@ -106,6 +109,7 @@ export class World {
     if (!out.length) { const z = zones.sort((a, b) => a.top - b.top)[0]; out.push({ id: 2, x1: Math.max(0, z?.left ?? 0), x2: Math.min(this.width, z?.right ?? this.width), y: z?.top ?? this.floor, el: null }); }
     this.kept = kept;
     this.controls = controls;
+    this.texts = texts;
     this.fresh = fresh;
     this.platforms = out;
     this.first = false;
@@ -231,6 +235,8 @@ const alpha = (c: string): number => {
   if (!c.startsWith('rgba') && !c.includes('/')) return 1;
   return m?.[1] !== undefined ? +m[1] : 1;
 };
+/** Where the letters are, not the whole line of their block. */
+const written = (n: Node): DOMRect => { const r = document.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); };
 const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
 const says = (el: Element, text: string) => !!text && norm(`${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''} ${el.getAttribute('heading') ?? ''} ${el.textContent ?? ''}`).includes(text);
 const visible = (els: Iterable<Element>): Element | null => {

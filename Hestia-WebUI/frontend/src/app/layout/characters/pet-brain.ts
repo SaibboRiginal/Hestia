@@ -24,6 +24,8 @@ export interface Senses {
   calm: boolean;
   /** Buttons, links and fields: on its walks it does not stop in front of them. */
   controls?: { left: number; right: number; top: number; bottom: number }[];
+  /** What can be read: it may pass in front of it, it never stays there. */
+  texts?: { left: number; right: number; top: number; bottom: number }[];
   /** The assistant sleeps (its presence): the pet too. */
   night: boolean;
 }
@@ -69,6 +71,7 @@ export class PetBrain {
   private pawUntil = 0;
   private pawAt = -99;
   private strokedAt = -99;
+  private movedAt = -99;
 
   constructor(readonly body: Body) {}
 
@@ -200,6 +203,7 @@ export class PetBrain {
   private over(t: Task, s: Senses): boolean {
     if (s.now >= t.until) return true;
     if (t.order) return false;
+    if (RESTS.has(t.act) && !this.body.goal && s.now - this.movedAt > 4 && this.covering(s)) return true;      // the page changed under it
     if (t.act === 'sleep') return !s.night && this.energy > .95;
     if (t.act === 'chase' && t.why === INVITED) {                       // a short run together, and a caress when the pointer waits for it
       if (!s.calm && this.hand.idle(s.now) < 1.2) return false;
@@ -254,6 +258,7 @@ export class PetBrain {
     const curious = this.bestInterest() > .85 || (w > .4 && this.since('look', s.now) > again * 2);
     const options: [number, () => Task | null][] = [
       [s.night ? 2 : (1 - e) ** 2 * 1.3, () => ({ act: 'sleep', until: s.now + 120, anim: 'sleep', why: s.night ? 'the assistant sleeps' : 'tired' })],
+      [s.now - this.movedAt > 4 && this.covering(s) ? 5 : 0, () => this.stepAside(s)],
       [this.leaving ? 4 * free : 0, () => { this.leaving = false; return this.explore(s); }],
       [this.invited(s) ? 3.5 : 0, () => { this.invitedUntil = 0; return { act: 'chase', until: s.now + 6, anim: 'run', run: true, why: INVITED }; }],
       [this.wantsToy(s) ? 3 : 0, () => ({ act: 'chase', until: s.now + 7, anim: 'run', run: true, why: 'the pointer teases it' })],
@@ -310,7 +315,30 @@ export class PetBrain {
   /** Would it stand in front of something to press? */
   private inTheWay(x: number, y: number, s: Senses, cards = true): boolean {
     const { w, h } = this.hand.size;
-    return !!s.controls?.some(c => (cards || c.right - c.left < 130 || c.bottom - c.top < 48) && x + w * .35 > c.left && x - w * .35 < c.right && y - 3 > c.top && y - h * .9 < c.bottom);
+    const over = (c: { left: number; right: number; top: number; bottom: number }) => x + w * .35 > c.left && x - w * .35 < c.right && y - 3 > c.top && y - h * .9 < c.bottom;
+    return !!s.controls?.some(c => (cards || c.right - c.left < 130 || c.bottom - c.top < 48) && over(c)) || !!s.texts?.some(over);
+  }
+
+  /** It is resting in front of a word or of a small button. */
+  private covering(s: Senses): boolean { return !!this.body.on && this.inTheWay(this.body.x, this.body.y, s, false); }
+
+  /** A few steps to the closest place where it covers nothing; the owner writing does not stop it: it is in the way. */
+  private stepAside(s: Senses): Task | null {
+    const here = this.body.on!, { w } = this.hand.size;
+    this.movedAt = s.now;
+    for (const cards of [true, false]) {
+      const free: { spot: Spot; far: number }[] = [];
+      for (const p of s.platforms) {
+        const [a, b] = inner(p);
+        for (let x = a; ; x = Math.min(b, x + w / 2)) {
+          if (!this.inTheWay(x, p.y, s, cards)) free.push({ spot: { platform: p.id, x }, far: Math.hypot(x - this.body.x, (p.y - this.body.y) * 1.5) });
+          if (x >= b) break;
+        }
+      }
+      const spot = free.sort((a, b) => a.far - b.far).slice(0, 12).find(f => firstStep(s.platforms, { platform: here.id, x: this.body.x }, f.spot))?.spot;
+      if (spot) return { act: 'sit', goal: spot, until: s.now + 12, anim: 'sit', why: 'it was covering something' };
+    }
+    return null;
   }
 
   /** The block it has not seen for longest, the closer the better, where it is not in the way. */
@@ -385,5 +413,6 @@ export class PetBrain {
   }
 }
 
+const RESTS = new Set<PetAct>(['sit', 'go', 'groom', 'sleep']);
 const INVITED = 'a click invited it';
 const ANIM: Record<PetAct, string> = { go: 'sit', sit: 'sit', sleep: 'sleep', play: 'play', chase: 'run', groom: 'groom', look: 'look', cheer: 'happy' };
