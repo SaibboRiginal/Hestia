@@ -104,7 +104,7 @@ def _flow(ctx: dict) -> None:
         t = wait(lambda: (x := thing("sport-order")) and x["state"] == "delivered" and x, "the four mails of one purchase together")
         need([m["id"] for m in t["mails"]] == ["sport-order", "sport-paid", "sport-shipped", "sport-delivered"], f"mails joined: {[m['id'] for m in t['mails']]}")
         need([p["stage"] for p in t["path"]] == ["ordered", "paid", "shipped", "delivered"] and t["space"] == "gym", f"path {t['path']} space {t['space']}")
-        m = thing("moda-order")
+        m = wait(lambda: (x := thing("moda-order")) and len(x["mails"]) == 2 and x, "the parcel without a number joined to its order")
         need([x["id"] for x in m["mails"]] == ["moda-order", "moda-shipped"], f"joined by meaning: {[x['id'] for x in m['mails']]}")
         return "order, payment, shipping and delivery are one thing; a parcel without any number joined to its order by meaning"
     step(A, "Mails about the same purchase")(one_purchase)
