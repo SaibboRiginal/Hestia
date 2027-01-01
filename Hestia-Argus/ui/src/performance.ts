@@ -112,7 +112,7 @@ export class ArgusPerformance extends HestiaElement {
           <td class=${t.response_ms && m.ms > t.response_ms ? 'over' : ''}>${num(m.ms)} ms</td>
           <td>${uptime(m.uptime_s)}</td><td>${num(m.restarts)}</td></tr>`)}</tbody></table>
         <div class="small muted" style="margin-top:6px">${tr("Limits: memory")} ${num(t.memory_mb)} ${tr("MB, processor")} ${num(t.cpu_percent)}%, ${tr("response")} ${num(t.response_ms)} ${tr("ms. Beyond the limit a notice arrives.")}</div>
-      </div>` : html`<hxk-state kind="empty" text=${tr("No data: memory and processor need read access to Docker.")}></hxk-state>`}
+      </div>` : html`<hxk-state kind="empty" text=${tr("No data: memory and processor cannot be read on this computer.")}></hxk-state>`}
       ${this.pick ? html`<div class="card col">
         <div class="row wrap"><b>${moduleLabel(this.pick)}</b><span class="small muted">${tr("last 24 hours")}</span><span class="grow"></span>
           <div class="chips">${METRICS.map(m => html`<button class="chip" aria-pressed=${this.metric === m.id} @click=${() => (this.metric = m.id)}>${m.label}</button>`)}</div></div>

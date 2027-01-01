@@ -428,6 +428,8 @@ SPEC `docs/work/2026-10-20-layered-reflection`.
 2. «Yes» (notification, page `/updates` → WebUI → Hub, or Telegram tool) → `/api/setup/update/apply` → git
    checkout → per changed service: restart, or new image (GHCR pull / SDK build) + re-create → Hub health → on
    failure checkout back + previous images → Hermes notice.
+0. A merge on main passes «Hestia Tests» → GitHub `images.yml` → images of every module → tag and pre-release `vX.Y.N`, last (an official `vX.Y.0` deletes the builds before it).
+   Apply, on ready-made images: new container settings, a new module or a new Hephaestus → a throwaway `docker:28-cli` container → `docker compose up -d --no-deps` of those modules.
 
 ### Google OAuth flow
 1. "collega Google Calendar" → Oracle → Hecate `POST /api/gateway/auth/initiate/google` → link (loopback + PKCE).

@@ -90,7 +90,7 @@ export interface UpdateStatus {
             <div class="row"><button hx-btn size="sm" variant="ghost" icon="undo" [loading]="busy() === 'back'" (click)="back()">{{ "Back to the previous version" | tr }}</button></div>
           }
         }
-        <p class="hint">{{ "The parts on the computer (Docker, Ollama) update by running the installer again. The satellites update by running the installer on them too." | tr }}</p>
+        <p class="hint">{{ "The other computers linked to Hestia update by running the installer on them." | tr }}</p>
       }
     </div>`,
   styles: [`

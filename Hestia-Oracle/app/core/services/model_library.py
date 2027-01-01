@@ -322,7 +322,7 @@ def _ollama_versions(base: str, tag: str) -> tuple[list[dict[str, Any]], str]:
         one = _manifest(base, "latest")
         rows = [one] if one else []
     if not rows and listed:
-        raise LibraryError(tr("{0} runs only on Ollama's own servers: there is nothing to download.", base))
+        raise LibraryError(tr("{0} runs only on its maker's servers: there is nothing to download.", base))
     return rows, use
 
 
@@ -363,7 +363,7 @@ def _hf_versions(base: str) -> tuple[list[dict[str, Any]], str]:
         extra = sum(int(x.get("size") or 0) for x in layers if "projector" in str(x.get("mediaType") or "")) / 1e9
         rows = [{**r, "size_gb": round(r["size_gb"] + extra, 2)} for r in rows]
     if not rows:
-        raise LibraryError(tr("«{0}» has no file that Ollama can use: look for its GGUF version.", base))
+        raise LibraryError(tr("«{0}» has no file that can run here: look for its GGUF version.", base))
     return rows, ""
 
 
