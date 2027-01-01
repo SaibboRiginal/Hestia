@@ -200,5 +200,5 @@ He accepted the pages on 2027-01-01 and asked for two last changes.
 The two buttons were not clear, and talking about the page belongs to the assistant's button (2027-01-01).
 
 - Both buttons are gone. Each section opens and closes by itself and stays as he left it. The conversation stays at the end of the page.
-- The page of a house tells the site what it is about (`AssistantService.here()`: title, link, price, town, size and the
+- The page of a house tells the site what it is about (`host.here`, set by `host.chat`: title, link, price, town, size and the
   conversation of that house). The button itself is changed for the whole site in its own work.

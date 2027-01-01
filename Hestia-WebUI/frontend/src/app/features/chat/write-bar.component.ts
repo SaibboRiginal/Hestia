@@ -5,6 +5,7 @@ import {
 import { ChatService } from '../../services/chat.service';
 import { Dictated, Dictation } from '../../services/dictation';
 import { LiveVoiceService } from '../../services/live-voice.service';
+import { ChatDoorService } from '../../services/chat-door.service';
 import { SessionService } from '../../services/session.service';
 import { MicRecorder, VoiceService } from '../../services/voice.service';
 import { ButtonComponent, IconComponent, PopoverComponent } from '../../ui';
@@ -12,6 +13,7 @@ import { tr, TrPipe } from '../../core/i18n';
 import { Waiting, filesOf, hasFiles, prepare } from './attach';
 import { ChatBrainComponent } from './chat-brain.component';
 import { ChatCommandsComponent } from './chat-commands.component';
+import { PageChipComponent } from './page-chip.component';
 import { VoiceWaveComponent } from './voice-wave.component';
 
 /**
@@ -22,7 +24,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
  */
 @Component({
   selector: 'hx-write-bar',
-  imports: [TrPipe, ButtonComponent, IconComponent, PopoverComponent, ChatBrainComponent, ChatCommandsComponent, VoiceWaveComponent],
+  imports: [TrPipe, ButtonComponent, IconComponent, PopoverComponent, ChatBrainComponent, ChatCommandsComponent, PageChipComponent, VoiceWaveComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { '(dragover)': 'over($event)', '(drop)': 'drop($event)' },
   template: `
@@ -44,6 +46,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
         </ul>
         @if (chat.isStreaming()) { <div class="hint">{{ "It goes as soon as the answer ends." | tr }}</div> }
       }
+      @if (page() && door.attached(); as p) { <hx-page-chip class="pg" /> }
       @if (files().length) {
         <ul class="files" [attr.aria-label]="'Attached' | tr">
           @for (f of files(); track f.id) {
@@ -107,6 +110,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
     </div>
     <hx-popover [open]="!!menu()" [anchor]="menu()" [width]="touch ? 320 : 250" (closed)="menu.set(null)">
       <div class="menu" [class.tiles]="touch" role="menu" [attr.aria-label]="'Attach' | tr">
+        @if (page() && door.canAttach()) { <button type="button" role="menuitem" (click)="menu.set(null); door.attach()"><hx-icon name="pin" [size]="touch ? 24 : 18" /><span>{{ "This page" | tr }}</span></button> }
         @if (touch) { <button type="button" role="menuitem" (click)="choose(camera)"><hx-icon name="camera" [size]="touch ? 24 : 18" /><span>{{ "Camera" | tr }}</span></button> }
         <button type="button" role="menuitem" (click)="choose(photo)"><hx-icon name="image" [size]="touch ? 24 : 18" /><span>{{ "Photos" | tr }}</span></button>
         <button type="button" role="menuitem" (click)="choose(any)"><hx-icon name="file" [size]="touch ? 24 : 18" /><span>{{ "File" | tr }}@if (!touch) { <small>{{ "PDF, documents, audio" | tr }}</small> }</span></button>
@@ -135,6 +139,7 @@ import { VoiceWaveComponent } from './voice-wave.component';
     .time { font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
     .tidied { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 7px; font-size: 13px; color: var(--text-3); } .tidied hx-icon { color: var(--accent); }
     .tidied button { color: var(--text-2); text-decoration: underline; text-underline-offset: 2px; min-height: 28px; }
+    .pg { margin: 0 0 10px -6px; }
     .files { list-style: none; margin: 0 0 10px; padding: 0; display: flex; gap: 8px; overflow-x: auto; }
     .files li { position: relative; flex: none; display: flex; align-items: center; gap: 9px; height: 60px; padding: 0 34px 0 11px; border-radius: var(--radius-lg); background: var(--surface-2); font-size: 13px; max-width: 220px; }
     .files li.pic { padding: 0; } .files img { height: 60px; min-width: 60px; max-width: 110px; object-fit: cover; border-radius: inherit; display: block; }
@@ -161,6 +166,8 @@ export class WriteBarComponent implements OnDestroy {
   /** The conversation of a page and what the assistant is told about it; empty = the conversation of the chat. */
   readonly session = input('');
   readonly context = input('');
+  /** What he is looking at goes along, attached, until he takes it off (the chat opened by the assistant's button). */
+  readonly page = input(false);
   /** No connection: what is written waits. */
   readonly off = input(false);
   readonly text = model('');
@@ -170,7 +177,9 @@ export class WriteBarComponent implements OnDestroy {
 
   readonly chat = inject(ChatService);
   readonly live = inject(LiveVoiceService);
+  readonly door = inject(ChatDoorService);
   private mine = inject(SessionService);
+  private about(): string | undefined { return this.context() || (this.page() ? this.door.packet() : '') || undefined; }
   private voice = inject(VoiceService);
   private ta = viewChild<ElementRef<HTMLTextAreaElement>>('ta');
   private cmds = viewChild<ChatCommandsComponent>('cmds');
@@ -265,14 +274,14 @@ export class WriteBarComponent implements OnDestroy {
     const t = this.text().trim(), files = this.files();
     if (this.chat.isStreaming()) {
       if (files.length) { this.tell(tr('The files go when this answer ends: press Send again then.')); return; }
-      if (t) { this.chat.queue(t); this.clear(); }
+      if (t) { this.chat.queue(t, this.about()); this.clear(); }
       return;
     }
     if (!t && !files.length) return;
     if (files.length) {
       this.files.set([]);                               // the pictures stay alive: the message shows them
-      void this.chat.sendDocuments(files.map(f => f.file), t, this.where(), this.mode(), this.context() || undefined);
-    } else void this.chat.sendMessage(t, this.where(), this.mode(), 'generic', this.context() || undefined);
+      void this.chat.sendDocuments(files.map(f => f.file), t, this.where(), this.mode(), this.about());
+    } else void this.chat.sendMessage(t, this.where(), this.mode(), 'generic', this.about());
     this.clear();
     this.sent.emit();
   }
@@ -286,7 +295,7 @@ export class WriteBarComponent implements OnDestroy {
   }
   sendWaiting(id: string): void {
     const t = this.chat.unqueue(id);
-    if (t && !this.chat.isStreaming()) void this.chat.sendMessage(t, this.where(), this.mode(), 'generic', this.context() || undefined);
+    if (t && !this.chat.isStreaming()) void this.chat.sendMessage(t, this.where(), this.mode(), 'generic', this.about());
   }
   editWaiting(id: string): void {
     const t = this.chat.unqueue(id);
@@ -412,7 +421,7 @@ export class WriteBarComponent implements OnDestroy {
     this.letGo.set(false);
     const out = await this.note.stop(cancel);
     if (!out) return;
-    void this.chat.sendVoice(out.blob, this.note.mime, out.seconds, this.where(), this.mode(), this.context() || undefined);
+    void this.chat.sendVoice(out.blob, this.note.mime, out.seconds, this.where(), this.mode(), this.about());
     this.sent.emit();
   }
 

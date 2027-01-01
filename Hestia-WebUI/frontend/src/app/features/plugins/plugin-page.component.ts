@@ -72,7 +72,7 @@ export class PluginPageComponent {
     return f.part() === 'offline' ? `${text} ${tr('A part is not here yet.')}` : text;
   });
   /** What the page before gave to the frame. */
-  private leave(): void { this.mascot.seat.set(null); this.mascot.box.set(false); this.plugins.side.set([]); }
+  private leave(): void { this.mascot.seat.set(null); this.mascot.box.set(false); this.plugins.side.set([]); this.plugins.here.set(null); }
   readonly hasSettings = computed(() => this.settings.modulesById().has(this.route().module));
 
   private url = toSignal(this.router.events.pipe(

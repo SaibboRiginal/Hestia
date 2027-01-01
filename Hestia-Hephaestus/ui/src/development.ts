@@ -191,6 +191,8 @@ export class HephaestusDevelopment extends HestiaElement {
     const len = this.store?.transcript.length ?? 0;
     if (chat && this.stick && len !== this.lastLen) requestAnimationFrame(() => { chat.scrollTop = chat.scrollHeight; });
     this.lastLen = len;
+    const t = this.store?.task;
+    if (this.host) this.host.here?.(t ? titleOf(t).slice(0, 80) : '', t ? { task: t.id, state: t.state, workdoc: t.workdoc || '' } : {});
   }
 
   // ── navigation ─────────────────────────────────────────────────────────

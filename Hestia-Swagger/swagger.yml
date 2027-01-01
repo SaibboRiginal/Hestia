@@ -6705,9 +6705,9 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object, properties: {minutes: {type: number}, until: {type: string, format: date-time}}}
+            schema: {type: object, properties: {minutes: {type: number}, until: {type: string, format: date-time, description: "without a zone = the owner's clock"}}}
       responses:
-        "200": {description: current state}
+        "200": {description: "Current state, `dnd_until` first, on the owner's clock"}
     delete:
       tags: [Chronos — Presence]
       summary: Do not disturb off. MCP tool `presence_dnd_off`

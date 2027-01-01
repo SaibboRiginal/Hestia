@@ -227,6 +227,7 @@ export class WardrobePiece extends WardrobeElement {
     if (r.ok) { this.host.toast(hard ? tr('Deleted') : tr('Archived'), 'success'); this.host.navigate(this.p.kind === 'accessory' ? 'accessories' : 'pieces'); }
   }
 
+  updated() { if (this.p?.name) this.host.here?.(this.p.name, { piece: this.p.name }); }
   render() {
     const p = this.p, m = this.m;
     if (p === undefined) return html`<div class="page"><hxk-state kind="loading"></hxk-state></div>`;
